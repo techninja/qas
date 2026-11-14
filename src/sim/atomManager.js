@@ -61,12 +61,15 @@ export function canAtomBond(atom, partner = null) {
   const el = ELEMENTS[atom.symbol];
   if (!el || el.maxBonds === 0) return false;
   const bonds = getAtomBonds(atom.id);
-  if (atom.symbol === 'O' && bonds.length === 2 && partner?.symbol === 'H' && partner.charge > 0) {
-    const hasNa = bonds.some((b) => {
-      const o = getAtomById(b.a === atom.id ? b.b : b.a);
-      return o?.symbol === 'Na';
-    });
-    if (!hasNa) return true;
+  // O can take a 3rd bond only for bare H⁺ proton solvation → H₃O⁺
+  if (
+    atom.symbol === 'O' &&
+    bonds.length === 2 &&
+    partner?.symbol === 'H' &&
+    partner.charge === 1 &&
+    partner.electrons === 0
+  ) {
+    return true;
   }
   return bonds.length < el.maxBonds;
 }

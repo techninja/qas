@@ -57,6 +57,21 @@ export function getThermalDomain(tempK) {
   };
 }
 
+const LOG_MIN = Math.log10(0.5); // ~0 K floor
+const LOG_MAX = Math.log10(8000);
+
+/** Convert linear slider position (0–1000) → K */
+export function sliderToK(pos) {
+  if (pos <= 0) return 0;
+  return Math.round(Math.pow(10, LOG_MIN + (pos / 1000) * (LOG_MAX - LOG_MIN)));
+}
+
+/** Convert K → linear slider position (0–1000) */
+export function kToSlider(k) {
+  if (k <= 0) return 0;
+  return Math.round(((Math.log10(Math.max(0.5, k)) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 1000);
+}
+
 /**
  * @param {number} tempK
  * @returns {string}

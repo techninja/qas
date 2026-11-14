@@ -9,6 +9,7 @@ import { createBond, addReactionLog } from '#sim/bondManager.js';
 import { resetField } from '#sim/presets.js';
 import { updateThermalBathUI } from '#sim/uiReadouts.js';
 import { updateExperimentHud } from '#sim/experimentHud.js';
+import { kToSlider } from '#utils/thermalDomain.js';
 
 export { updateExperimentHud } from '#sim/experimentHud.js';
 
@@ -52,7 +53,7 @@ export function loadClassicExperiment(key) {
   SimState.experimentCompleted = false;
   SimState.bathTemp = key === 'peroxide_decomp' ? 220 : 298;
   const sl = document.getElementById('sliderTemp');
-  if (sl) sl.value = SimState.bathTemp;
+  if (sl) sl.value = kToSlider(SimState.bathTemp);
   updateThermalBathUI();
   const { cx, cy } = dims();
 

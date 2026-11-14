@@ -117,42 +117,6 @@ const MOLECULE_CATALOG_A = [
     ],
     bonds: [[0, 1]],
   },
-  {
-    key: 'NaOH',
-    formula: 'NaOH',
-    macroName: 'Sodium Hydroxide',
-    wikiUrl: 'https://en.wikipedia.org/wiki/Sodium_hydroxide',
-    description: 'Strong inorganic base; readily neutralizes acids into water and salt.',
-    atoms: [
-      { s: 'Na', dx: -48, dy: 0 },
-      { s: 'O', dx: 5, dy: 0 },
-      { s: 'H', dx: 50, dy: 0 },
-    ],
-    bonds: [
-      [0, 1],
-      [1, 2],
-    ],
-  },
-  {
-    key: 'CH4',
-    formula: 'CH₄',
-    macroName: 'Methane',
-    wikiUrl: 'https://en.wikipedia.org/wiki/Methane',
-    description: 'Simplest tetrahedral alkane (4×C–H bonds at 411 kJ/mol); nonpolar gas.',
-    atoms: [
-      { s: 'C', dx: 0, dy: 0 },
-      { s: 'H', dx: -46, dy: -46 },
-      { s: 'H', dx: 46, dy: -46 },
-      { s: 'H', dx: -46, dy: 46 },
-      { s: 'H', dx: 46, dy: 46 },
-    ],
-    bonds: [
-      [0, 1],
-      [0, 2],
-      [0, 3],
-      [0, 4],
-    ],
-  },
 ];
 
 export const MOLECULE_CATALOG = [...MOLECULE_CATALOG_A, ...MOLECULE_CATALOG_B];

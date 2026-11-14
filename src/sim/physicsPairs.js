@@ -63,6 +63,38 @@ export function applyPairForces(a, b) {
       return true; // signal continue
     }
   }
+  // Na + H₂O single displacement at room temp (132 px trigger)
+  const isNaWater =
+    (a.symbol === 'Na' && b.symbol === 'O') || (a.symbol === 'O' && b.symbol === 'Na');
+  if (isNaWater && dist < 132 && SimState.bathTemp < 3800) {
+    const na = a.symbol === 'Na' ? a : b;
+    const o = a.symbol === 'O' ? a : b;
+    const oHBonds = getAtomBonds(o.id).filter((bd) => {
+      const nb = bd.a === o.id ? bd.b : bd.a;
+      const nbAtom = SimState.atoms.find((x) => x.id === nb);
+      return nbAtom?.symbol === 'H';
+    });
+    if (oHBonds.length >= 1 && getAtomBonds(na.id).length === 0) {
+      const bondIdx = SimState.bonds.indexOf(oHBonds[0]);
+      const hId = oHBonds[0].a === o.id ? oHBonds[0].b : oHBonds[0].a;
+      const h = SimState.atoms.find((x) => x.id === hId);
+      if (h && bondIdx !== -1) {
+        SimState.bonds.splice(bondIdx, 1);
+        h.charge = 0;
+        h.electrons = 1;
+        h.vx = (h.x - o.x) * 0.08 + (Math.random() - 0.5) * 1.5;
+        h.vy = (h.y - o.y) * 0.08 - 1.2;
+        h.cooldown = 45;
+        na.charge = +1;
+        na.electrons = 10;
+        o.charge = -1;
+        o.electrons = 9;
+        createBond(na, o, false);
+        return true;
+      }
+    }
+  }
+
   const cap = (ELEMENTS[a.symbol].covRadius + ELEMENTS[b.symbol].covRadius) * 1.15;
   if (
     !(a.symbol === 'Na' && b.symbol === 'Na') &&

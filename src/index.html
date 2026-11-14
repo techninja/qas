@@ -146,12 +146,12 @@
         </div>
         <!-- Bath Controls -->
         <div class="px-3 py-2.5 bg-slate-950/95 border-t border-slate-800/80 flex flex-col gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400 font-medium whitespace-nowrap">Thermal Bath:</span>
+            <input id="sliderTemp" type="range" min="0" max="1000" step="1" value="660" class="flex-1 accent-cyan-500 cursor-pointer">
+            <span id="labelTemp" class="mono text-cyan-300 font-semibold whitespace-nowrap">298 K · 25°C · 77°F</span>
+          </div>
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
-              <span class="text-slate-400 font-medium whitespace-nowrap">Thermal Bath:</span>
-              <input id="sliderTemp" type="range" min="0" max="8000" step="1" value="298" class="w-36 sm:w-48 accent-cyan-500 cursor-pointer">
-              <span id="labelTemp" class="mono text-cyan-300 font-semibold">298 K · 25°C · 77°F</span>
-            </div>
             <div class="flex flex-wrap items-center gap-1">
               <button type="button" data-temp-jump="0" class="temp-jump-btn px-2 py-0.5 rounded text-[11px] mono bg-indigo-950/80 hover:bg-indigo-900/80 text-indigo-300 border border-indigo-700/50">BEC ~0K</button>
               <button type="button" data-temp-jump="77" class="temp-jump-btn px-2 py-0.5 rounded text-[11px] mono bg-sky-950/80 hover:bg-sky-900/80 text-sky-300 border border-sky-700/50">Cryo 77K</button>

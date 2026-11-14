@@ -1,5 +1,5 @@
 /**
- * Sandbox control events — bath, inspector, tabs, modal, log, audio.
+ * Sandbox control events — bath, inspector, tabs, log, audio.
  * @module pages/sandbox/sandboxEventsControls
  */
 
@@ -11,12 +11,12 @@ import { triggerProtonTunneling } from '#sim/reactions.js';
 import { updateInspectorUI, renderActiveMoleculesPanel, renderReactionLog } from '#sim/ui.js';
 import { updateThermalBathUI, updateMacroscopicReadouts } from '#sim/uiReadouts.js';
 import { initAudioIfNeeded } from '#utils/audioSynth.js';
-import { formatTempUnits } from '#utils/thermalDomain.js';
+import { formatTempUnits, sliderToK, kToSlider } from '#utils/thermalDomain.js';
 
 export function bindControlEvents() {
   document.getElementById('btnHeatShock').addEventListener('click', () => {
     SimState.bathTemp = Math.min(8000, SimState.bathTemp + 1400);
-    document.getElementById('sliderTemp').value = SimState.bathTemp;
+    document.getElementById('sliderTemp').value = kToSlider(SimState.bathTemp);
     updateThermalBathUI();
     SimState.atoms.forEach((a) => {
       const s = 5.2 / Math.sqrt(Math.max(1, a.mass));
@@ -27,7 +27,7 @@ export function bindControlEvents() {
   });
   document.getElementById('btnCoolBath').addEventListener('click', () => {
     SimState.bathTemp = 298;
-    document.getElementById('sliderTemp').value = 298;
+    document.getElementById('sliderTemp').value = kToSlider(298);
     updateThermalBathUI();
     SimState.atoms.forEach((a) => {
       a.vx *= 0.25;
@@ -36,14 +36,14 @@ export function bindControlEvents() {
     addReactionLog('Bath reset to 298K.', -80, 'Cooling');
   });
   document.getElementById('sliderTemp').addEventListener('input', (e) => {
-    SimState.bathTemp = parseInt(e.target.value, 10);
+    SimState.bathTemp = sliderToK(parseInt(e.target.value, 10));
     updateThermalBathUI();
   });
   document.querySelectorAll('.temp-jump-btn').forEach((b) =>
     b.addEventListener('click', () => {
       const t = parseInt(b.dataset.tempJump, 10);
       SimState.bathTemp = t;
-      document.getElementById('sliderTemp').value = t;
+      document.getElementById('sliderTemp').value = kToSlider(t);
       updateThermalBathUI();
       if (t <= 5)
         SimState.atoms.forEach((a) => {
@@ -135,58 +135,5 @@ export function bindControlEvents() {
     document.getElementById('audioLabel').textContent = SimState.audioEnabled
       ? 'Audio On'
       : 'Audio Off';
-  });
-  document
-    .getElementById('btnToggleRawMolJson')
-    .addEventListener('click', () =>
-      document.getElementById('rawMolJsonView')?.classList.toggle('hidden'),
-    );
-  document.getElementById('btnDownloadMolJson').addEventListener('click', () => {
-    const b = new Blob([document.getElementById('rawMolJsonView').textContent], {
-      type: 'application/json',
-    });
-    const u = URL.createObjectURL(b),
-      a = document.createElement('a');
-    a.href = u;
-    a.download = 'molecules.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(u);
-  });
-  const modal = document.getElementById('archModal');
-  document
-    .getElementById('btnArchModal')
-    .addEventListener('click', () => modal.classList.remove('hidden'));
-  document
-    .getElementById('btnCloseArchModal')
-    .addEventListener('click', () => modal.classList.add('hidden'));
-  document
-    .getElementById('btnDismissArch')
-    .addEventListener('click', () => modal.classList.add('hidden'));
-  document.getElementById('btnExportStateJson').addEventListener('click', () => {
-    const b = new Blob(
-      [
-        JSON.stringify(
-          {
-            exportedAt: new Date().toISOString(),
-            bathTempK: SimState.bathTemp,
-            atoms: SimState.atoms,
-            bonds: SimState.bonds,
-          },
-          null,
-          2,
-        ),
-      ],
-      { type: 'application/json' },
-    );
-    const u = URL.createObjectURL(b),
-      a = document.createElement('a');
-    a.href = u;
-    a.download = 'qas_state.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(u);
   });
 }
