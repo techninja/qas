@@ -5,7 +5,6 @@
 
 import SimState from '#store/SimState.js';
 import { addReactionLog } from '#sim/bondManager.js';
-import { checkAndRunActivatedReactions } from '#sim/reactions.js';
 import { loadPreset } from '#sim/presets.js';
 import { loadClassicExperiment } from '#sim/experiments.js';
 import { updateInspectorUI } from '#sim/ui.js';
@@ -194,16 +193,13 @@ export function bindFieldEvents() {
     .forEach((b) => b.addEventListener('click', () => loadClassicExperiment(b.dataset.exp)));
 
   document.getElementById('btnSparkIgnition').addEventListener('click', () => {
-    if (!checkAndRunActivatedReactions(true)) {
-      const cx = sim.width * 0.5,
-        cy = sim.height * 0.5;
-      SimState.atoms.forEach((a) => {
-        if (a.symbol === 'Ar') return;
-        a.vx += (cx - a.x) * 0.035 + (Math.random() - 0.5) * 2.5;
-        a.vy += (cy - a.y) * 0.035 + (Math.random() - 0.5) * 2.5;
-      });
-      SimState.waves.push({ x: cx, y: cy, r: 8, maxR: 110, alpha: 0.85, color: '#f59e0b' });
-      addReactionLog('Injected Activation Spark (Eₐ).', 0, 'Activation');
-    }
+    const cx = sim.width * 0.5, cy = sim.height * 0.5;
+    SimState.atoms.forEach((a) => {
+      if (a.symbol === 'Ar') return;
+      a.vx += (cx - a.x) * 0.035 + (Math.random() - 0.5) * 2.5;
+      a.vy += (cy - a.y) * 0.035 + (Math.random() - 0.5) * 2.5;
+    });
+    SimState.waves.push({ x: cx, y: cy, r: 8, maxR: 110, alpha: 0.85, color: '#f59e0b' });
+    addReactionLog('Injected Activation Spark (Eₐ).', 0, 'Activation');
   });
 }

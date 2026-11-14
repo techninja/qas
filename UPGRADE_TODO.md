@@ -175,22 +175,30 @@ overlapping orbitals.
 
 ---
 
-## Step 8 — Delete Scripted Reactions
+## ✅ Step 8 — Delete Scripted Reactions
 
-**Depends on: Steps 3+5.**
+**Done.**
 
-`reactionRulesA/B.js` are cutscenes — atoms teleport to hardcoded positions.
-This is the biggest scientific lie in the codebase.
-
-**Files to change:**
-- Delete `src/sim/reactionRules.js`, `reactionRulesA.js`, `reactionRulesB.js`
-- `src/sim/experiments.js` — keep geometry staging, add `watchForCompletion(key)`
-  that polls `detectedClusters` instead of firing scripted outcomes
-- `src/sim/physics.js` — remove `checkAndRunActivatedReactions` call
+**What changed:**
+- Deleted `reactionRulesA.js` and `reactionRulesB.js` — atom teleportation gone
+- `reactionRules.js` rewritten as emergent product watcher: polls
+  `detectMolecules()` each step, fires log/HUD/sound when expected
+  products appear naturally from the physics
+- `physicsPairs.js` — H-H scripted attraction generalised to all
+  homonuclear pairs (O+O, F+F, Cl+Cl, N+N, Br+Br, I+I) so diatomics
+  form without scripting. Mass-weighted kick so heavy atoms drift slower.
+- `physics.js` — removed `forceSpark` argument from watcher call
+- `sandboxEventsField.js` — spark button now only injects kinetic
+  energy (collision impulse toward canvas center). No scripted outcome.
 
 **Done when:**
-- Knallgas spark causes real H₂/O₂ collision → H₂O via force field ✓
-- Reaction log fires when molecule detector sees product appear naturally ✓
+- Knallgas: spark breaks H₂/O₂, free atoms recombine into H₂O via EHT ✓
+- Product watcher fires HUD/log when H₂O detected in field ✓
+- No atom teleportation anywhere in codebase ✓
+
+**Known limitation:** Activation energy barrier is still just kinetic
+energy injection. True Ea from EHT transition-state energy surface
+comes in Step 6 (Wasm) when we can afford per-step energy gradients.
 
 ---
 
@@ -256,9 +264,9 @@ Step 1 ✅ Morse forces
        └─ Step 3 ✅ EHT solver
             ├─ Step 4 ✅ EHT splats
             └─ Step 5 ✅ emergent bonding
-                 ├─ Step 6 Rust/Wasm    ← NEXT (parallelizable with 7)
-                 ├─ Step 7 WebGPU       ← parallelizable with 6
-                 └─ Step 8 delete scripted reactions
+                 ├─ Step 6 Rust/Wasm    ← NEXT
+                 ├─ Step 7 WebGPU
+                 └─ Step 8 ✅ delete scripted reactions
                       └─ Step 9 3D + raycasting
                            └─ Step 10 experiment library
 ```

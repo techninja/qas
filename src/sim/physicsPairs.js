@@ -61,27 +61,6 @@ export function applyPairForces(a, b) {
       b.vy -= (ny * cf) / Math.max(1, b.mass * 0.3);
     }
   }
-  if (
-    a.symbol === 'H' &&
-    b.symbol === 'H' &&
-    a.charge === 0 &&
-    b.charge === 0 &&
-    getAtomBonds(a.id).length === 0 &&
-    getAtomBonds(b.id).length === 0 &&
-    dist < 380
-  ) {
-    const hkick = 0.65 * (dist / 380);
-    a.vx += nx * hkick;
-    a.vy += ny * hkick;
-    b.vx -= nx * hkick;
-    b.vy -= ny * hkick;
-    if (dist < 85) {
-      a.cooldown = 0;
-      b.cooldown = 0;
-      createBond(a, b, false);
-      return true; // signal continue
-    }
-  }
   // Na + H₂O single displacement at room temp (132 px trigger)
   const isNaWater =
     (a.symbol === 'Na' && b.symbol === 'O') || (a.symbol === 'O' && b.symbol === 'Na');
@@ -112,6 +91,23 @@ export function applyPairForces(a, b) {
         return true;
       }
     }
+  }
+
+  // Homonuclear attraction: same-element unbonded pairs that can still bond drift together
+  // Generalises the old H-H-only rule to O2, F2, Cl2, N2, Br2, I2 etc.
+  if (
+    a.symbol === b.symbol &&
+    a.charge === 0 && b.charge === 0 &&
+    elA.maxBonds > 0 &&
+    getAtomBonds(a.id).length < elA.maxBonds &&
+    getAtomBonds(b.id).length < elB.maxBonds &&
+    dist < 380
+  ) {
+    const hkick = 0.55 * (dist / 380) / Math.sqrt(Math.max(1, elA.defaultMass ?? 1));
+    a.vx += nx * hkick;
+    a.vy += ny * hkick;
+    b.vx -= nx * hkick;
+    b.vy -= ny * hkick;
   }
 
   // Emergent bond formation: EHT ΔE < threshold (replaces distance-only cap)

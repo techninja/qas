@@ -108,8 +108,7 @@ export function stepPhysics(width, height) {
     }
   }
   if (tensionHud) tensionHud.classList.toggle('hidden', !showTension);
-  if (!SimState.experimentCompleted && SimState.atoms.length >= 4)
-    checkAndRunActivatedReactions(false);
+  if (!SimState.experimentCompleted) checkAndRunActivatedReactions();
 
   // EHT solver — run every 5 physics steps, per bonded cluster, skip noble gases
   SimState.ehtStep = (SimState.ehtStep + 1) % 5;
