@@ -81,6 +81,7 @@ export function renderMorseCurve() {
   let partner = atom.symbol === 'H' ? 'F' : 'H',
     De = 565,
     r0 = 92,
+    alpha = 2.219,
     ratio = 1.0;
   if (bonds.length > 0) {
     const b = bonds[0],
@@ -89,12 +90,14 @@ export function renderMorseCurve() {
       partner = other.symbol;
       De = b.De;
       r0 = b.r0_pm;
+      alpha = b.alpha ?? 2.219;
       ratio = Math.hypot(other.x - atom.x, other.y - atom.y) / b.eqDist;
     }
   } else {
     const p = getBondParams(atom.symbol, partner);
     De = p.De;
     r0 = p.r0;
+    alpha = p.alpha ?? 2.219;
   }
   document.getElementById('morseBondLabel').textContent = `${atom.symbol}–${partner} Potential`;
   document.getElementById('morseDe').textContent = `${De} kJ/mol`;
@@ -115,14 +118,16 @@ export function renderMorseCurve() {
   ctx.beginPath();
   for (let px = 35; px < w - 15; px++) {
     const rn = 0.55 + ((px - 35) / (w - 50)) * 2.2,
-      e = 1 - Math.exp(-1.85 * (rn - 1)),
+      s = rn - 1,
+      e = 1 - Math.exp(-alpha * s),
       py = Math.max(10, Math.min(h - 10, zY - (e * e - 1) * depth));
     px === 35 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
   }
   ctx.stroke();
   const cr = Math.max(0.65, Math.min(2.6, ratio)),
     mx = 35 + ((cr - 0.55) / 2.2) * (w - 50),
-    me = 1 - Math.exp(-1.85 * (cr - 1)),
+    ms = cr - 1,
+    me = 1 - Math.exp(-alpha * ms),
     my = Math.max(12, Math.min(h - 12, zY - (me * me - 1) * depth));
   ctx.fillStyle = '#f43f5e';
   ctx.beginPath();

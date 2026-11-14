@@ -59,6 +59,7 @@ export function createBond(atomA, atomB, silent = false) {
     b: atomB.id,
     De: params.De,
     r0_pm: params.r0,
+    alpha: params.alpha ?? 1.8,
     eqDist,
     ionicPct,
   });

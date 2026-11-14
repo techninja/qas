@@ -11,6 +11,9 @@
  * @property {number} nextId
  * @property {number|null} selectedAtomId
  * @property {number|null} draggingAtomId
+ * @property {Set<number>} selectedMoleculeIds
+ * @property {number|null} lastTapAtomId
+ * @property {number} lastTapTime
  * @property {number} pointerX
  * @property {number} pointerY
  * @property {number} bathTemp
@@ -26,6 +29,7 @@
  * @property {boolean} audioEnabled
  * @property {AudioContext|null} audioCtx
  * @property {{ time:string, text:string, deltaH:number, tag:string }[]} reactionLog
+ * @property {number} morseScale
  */
 
 /** @type {SimState} */
@@ -36,6 +40,9 @@ const SimState = {
   nextId: 1,
   selectedAtomId: null,
   draggingAtomId: null,
+  selectedMoleculeIds: new Set(),
+  lastTapAtomId: null,
+  lastTapTime: 0,
   pointerX: 0,
   pointerY: 0,
   bathTemp: 298,
@@ -51,6 +58,7 @@ const SimState = {
   audioEnabled: false,
   audioCtx: null,
   reactionLog: [],
+  morseScale: 0.00018,
 };
 
 export default SimState;

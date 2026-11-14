@@ -9,6 +9,8 @@ import { getAtomById } from '#sim/atomManager.js';
 import { detectMolecules } from '#sim/moleculeDetector.js';
 import { drawAtom } from '#sim/rendererAtoms.js';
 import { drawPhaseEffects, drawWavefronts } from '#sim/rendererEffects.js';
+import { drawMoleculeSelection } from '#sim/rendererOverlay.js';
+import { refreshMoleculeSelection } from '#pages/sandbox/sandboxEventsField.js';
 
 export function renderSimulation() {
   const canvas = document.getElementById('simCanvas');
@@ -17,6 +19,7 @@ export function renderSimulation() {
     w = canvas.width,
     h = canvas.height;
   ctx.clearRect(0, 0, w, h);
+  refreshMoleculeSelection();
 
   ctx.strokeStyle = 'rgba(30,41,59,0.35)';
   ctx.lineWidth = 1;
@@ -74,6 +77,7 @@ export function renderSimulation() {
   ctx.restore();
 
   for (const atom of SimState.atoms) drawAtom(ctx, atom);
+  drawMoleculeSelection(ctx);
   drawPhaseEffects(ctx);
 
   if (SimState.showMolLabels) {

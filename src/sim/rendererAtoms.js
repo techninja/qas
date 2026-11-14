@@ -54,7 +54,7 @@ export function drawAtom(ctx, atom) {
     ctx.globalAlpha = 1;
   }
 
-  if (sel) {
+  if (sel && !SimState.selectedMoleculeIds.has(atom.id)) {
     ctx.strokeStyle = '#22d3ee';
     ctx.lineWidth = 1.8;
     ctx.setLineDash([4, 4]);

@@ -20,9 +20,19 @@ export function applyPairForces(a, b) {
   );
   if (bonded) return false;
 
-  const minCore = (ELEMENTS[a.symbol].covRadius + ELEMENTS[b.symbol].covRadius) * 0.78;
-  if (dist < minCore) {
-    const f = (minCore - dist) * 0.18;
+  const elA = ELEMENTS[a.symbol],
+    elB = ELEMENTS[b.symbol];
+  // Lennard-Jones 12-6 (Lorentz-Berthelot mixing rules)
+  // sigma scaled by 0.56 px/pm to match Morse eqDist convention
+  const sigma = (elA.sigma + elB.sigma) * 0.5 * 0.56;
+  const eps = Math.sqrt(elA.epsilon * elB.epsilon);
+  const cutoff = sigma * 3.5;
+  if (dist < cutoff) {
+    const safeDist = Math.max(dist, sigma * 0.55);
+    const sr = sigma / safeDist,
+      sr6 = sr * sr * sr * sr * sr * sr;
+    const raw = ((24 * eps) / safeDist) * (2 * sr6 * sr6 - sr6) * 8;
+    const f = Math.min(2.0, Math.max(-2.0, raw));
     if (a.id !== SimState.draggingAtomId) {
       a.vx -= (nx * f) / Math.max(1, a.mass * 0.25);
       a.vy -= (ny * f) / Math.max(1, a.mass * 0.25);

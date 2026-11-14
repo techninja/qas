@@ -45,10 +45,6 @@ export function stepPhysics(width, height) {
       const s = 1 / Math.sqrt(Math.max(1, atom.mass));
       atom.vx += (Math.random() - 0.5) * jitter * s;
       atom.vy += (Math.random() - 0.5) * jitter * s;
-      if (SimState.bathTemp <= 5) {
-        atom.vx *= 0.84;
-        atom.vy *= 0.84;
-      }
     }
   }
 
@@ -98,7 +94,9 @@ export function stepPhysics(width, height) {
       );
       continue;
     }
-    const f = stretch * 0.085 * (bond.De / 400);
+    const _a = bond.alpha ?? 1.8,
+      _e = Math.exp((-_a * stretch) / bond.eqDist);
+    const f = 2 * _a * bond.De * _e * (1 - _e) * SimState.morseScale;
     if (a.id !== SimState.draggingAtomId) {
       a.vx += (nx * f) / Math.max(1, Math.sqrt(a.mass) * 0.6);
       a.vy += (ny * f) / Math.max(1, Math.sqrt(a.mass) * 0.6);
@@ -115,13 +113,29 @@ export function stepPhysics(width, height) {
   const pad = 42;
   for (const atom of SimState.atoms) {
     if (atom.id === SimState.draggingAtomId) {
-      atom.x = SimState.pointerX;
-      atom.y = SimState.pointerY;
-      atom.vx = 0;
-      atom.vy = 0;
-      continue;
+      if (SimState.selectedMoleculeIds.size > 1) {
+        // steer toward pointer, fall through to Verlet so position actually updates
+        atom.vx = (SimState.pointerX - atom.x) * 0.28;
+        atom.vy = (SimState.pointerY - atom.y) * 0.28;
+      } else {
+        atom.x = SimState.pointerX;
+        atom.y = SimState.pointerY;
+        atom.vx = 0;
+        atom.vy = 0;
+        continue;
+      }
     }
-    const drag = SimState.bathTemp > 1500 ? 0.985 : 0.965;
+    // drag scales with temperature: near-zero at BEC, loose at high temp
+    const drag =
+      SimState.bathTemp <= 5
+        ? 0.96
+        : SimState.bathTemp < 77
+          ? 0.975
+          : SimState.bathTemp < 298
+            ? 0.982
+            : SimState.bathTemp > 1500
+              ? 0.995
+              : 0.988;
     atom.vx *= drag;
     atom.vy *= drag;
     atom.x += atom.vx;
