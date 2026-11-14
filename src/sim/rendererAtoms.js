@@ -13,7 +13,14 @@ import { ELEMENTS } from '#data/elements.js';
 export function drawAtom(ctx, atom) {
   const el = ELEMENTS[atom.symbol];
   const sel = atom.id === SimState.selectedAtomId;
-  const cr = el.covRadius * (1.28 + Math.max(-0.35, (atom.electrons - el.Z) * 0.22));
+
+  // EHT density scale: look up this atom in the current solver output
+  const ehtIdx = SimState.ehtAtomIds.indexOf(atom.id);
+  const ehtDensity = ehtIdx >= 0 && SimState.atomDensity ? SimState.atomDensity[ehtIdx] : null;
+  // normalise density to a 0.8–1.4 scale factor relative to baseline of 2.0
+  const densityScale = ehtDensity != null ? Math.max(0.8, Math.min(1.6, ehtDensity / 2.0)) : 1.0;
+
+  const cr = el.covRadius * (1.28 + Math.max(-0.35, (atom.electrons - el.Z) * 0.22)) * densityScale;
 
   if (SimState.showGaussian && atom.electrons > 0) {
     const pulse = 1 + Math.sin(atom.phase) * 0.05,
@@ -44,8 +51,9 @@ export function drawAtom(ctx, atom) {
   }
 
   if (SimState.showMonteCarlo && atom.electrons > 0) {
+    const dotCount = Math.round(Math.min(36, (ehtDensity ?? atom.electrons * 0.5) * 6));
     ctx.fillStyle = el.color;
-    for (let d = 0; d < Math.min(36, atom.electrons * 4); d++) {
+    for (let d = 0; d < dotCount; d++) {
       const sa = atom.phase * (1.1 + (d % 3) * 0.4) + d * 2.39996;
       const rs = (0.22 + 0.65 * Math.abs(Math.sin(d * 1.7 + atom.phase * 0.8))) * cr;
       ctx.globalAlpha = 0.55;

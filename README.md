@@ -66,40 +66,42 @@ Zero-build ES modules served directly by Express. No bundler.
 ```
 src/
 ├── data/
-│   ├── elements.js         # ELEMENTS db — Z, mass, chi, covRadius, epsilon, sigma
+│   ├── elements.js         # ELEMENTS db — 16 elements, full EHT + LJ + bond params
 │   ├── bondHelpers.js      # getBondParams, computeMorseAlpha, Pauling ionic %
-│   └── molecules.js        # MOLECULE_CATALOG + classifyCluster()
+│   ├── moleculeClassifier.js  # classifyCluster — Hill formula, known molecule lookup
+│   └── molecules.js        # MOLECULE_CATALOG + spawn recipes
 ├── store/
 │   └── SimState.js         # Mutable simulation state singleton
 ├── sim/
 │   ├── atomManager.js      # createAtom, getAtomById, getAtomBonds, canAtomBond
 │   ├── bondManager.js      # createBond, breakBond, addReactionLog
-│   ├── physics.js          # stepPhysics — Verlet, Morse gradient, thermal bath
+│   ├── physics.js          # stepPhysics — Verlet, Morse gradient, EHT every 5 steps
 │   ├── physicsPairs.js     # Lennard-Jones vdW, Coulomb, bond formation threshold
+│   ├── ehtSolver.js        # solveEHT — S matrix, Löwdin, Jacobi, Aufbau, density
 │   ├── reactions.js        # Experiment presets, activated reactions, proton tunneling
-│   ├── renderer.js         # renderSimulation — grid, bonds, atoms, labels
-│   ├── rendererAtoms.js    # Per-atom Gaussian splat + Monte Carlo |Ψ|² dots
+│   ├── renderer.js         # renderSimulation — grid, bonds, EHT-driven splats, labels
+│   ├── rendererAtoms.js    # Per-atom Gaussian splat driven by EHT atomDensity
 │   ├── rendererEffects.js  # Phase effects, wavefronts
-│   ├── rendererOverlay.js  # Molecule selection hull outline
+│   ├── rendererOverlay.js  # Molecule selection convex hull outline
+│   ├── elementPicker.js    # Periodic table overlay with search
 │   ├── inspectors.js       # Quark QCD + Morse curve canvas renderers
 │   └── ui.js               # DOM sync — inspector, log, molecule panels
 ├── utils/
+│   ├── matrixMath.js       # Jacobi diagonalization + Löwdin S^{-1/2}
 │   ├── thermalDomain.js    # getThermalDomain + formatTempUnits
 │   └── audioSynth.js       # Web Audio procedural quantum sounds
 ├── pages/
 │   └── sandbox/
 │       ├── sandbox-view.js       # Page component + RAF loop
-│       └── sandboxEventsField.js # Pointer events, tap/drag, molecule selection
+│       └── sandboxEventsField.js # Pointer events, tap/drag, throw, molecule selection
 ├── router/
 │   └── index.js            # app-router → sandbox-view
 └── index.html              # Shell: importmap, Tailwind CDN, full QAS markup
 ```
 
-All `.js` and `.css` source files are ≤ 150 lines (spec enforced via `npm run watch`).
-
 ---
 
-## Current Physics
+## Current Physics & Features
 
 | Feature | Status | Notes |
 |---|---|---|
@@ -109,22 +111,52 @@ All `.js` and `.css` source files are ≤ 150 lines (spec enforced via `npm run 
 | Lennard-Jones vdW | ✅ | ε, σ per element, Lorentz-Berthelot mixing |
 | Coulomb ion forces | ✅ | Charged pair attraction/repulsion |
 | Thermal bath | ✅ | BEC → Cryo → Room → Pyrolysis → Plasma |
+| EHT orbital solver | ✅ | Jacobi + Löwdin, runs every 5 steps on bonded cluster |
+| EHT-driven splats | ✅ | Splat radius + dot count from atomDensity |
+| Bond midpoint glow | ✅ | Opacity from EHT bond order magnitude |
 | Molecule selection | ✅ | Tap=cluster, double-tap=atom, convex hull outline |
-| Scripted reactions | ⚠️ | Cutscenes, not emergent — to be replaced in Step 8 |
-| Orbital rendering | ⚠️ | Cosmetic only — EHT coefficients coming in Step 3 |
-| Bond formation | ⚠️ | Distance threshold hack — EHT energy surface in Step 5 |
+| Throw on release | ✅ | Pointer velocity impulse, mass-weighted |
+| Element picker | ✅ | Periodic table overlay with search, 16 elements |
+| Scripted reactions | ⚠️ | Cutscenes, not emergent — Step 8 |
+| Emergent bonding | ⚠️ | Distance threshold — EHT energy surface in Step 5 |
 | 3D coordinates | ❌ | Step 9 |
 | Rust/Wasm kernel | ❌ | Step 6 |
 | WebGPU renderer | ❌ | Step 7 |
 
 ---
 
+## Elements
+
+16 elements currently in simulation:
+
+| Symbol | Name | Unlocks |
+|---|---|---|
+| H, ²D | Hydrogen / Deuterium | H₂, HF, H₂O, acids, isotope inertia |
+| C | Carbon | CH₄, CO₂, organic chemistry |
+| N | Nitrogen | N₂, NH₃, Haber process |
+| O | Oxygen | H₂O, O₂, combustion, rust |
+| F | Fluorine | HF, NaF, strongest covalent bond |
+| Na | Sodium | NaCl, Na+H₂O displacement |
+| Mg | Magnesium | MgO bright combustion |
+| P | Phosphorus | ATP, DNA backbone |
+| S | Sulfur | SO₂ acid rain, H₂S |
+| Cl | Chlorine | HCl, NaCl, Cl₂ |
+| Ar | Argon | Noble gas vdW clustering |
+| K | Potassium | K+H₂O (more violent than Na) |
+| Ca | Calcium | CaCO₃ decomposition |
+| Fe | Iron | Rust, Haber catalyst |
+| Br | Bromine | HBr, flame retardants |
+| I | Iodine | I₂ sublimation, iodine clock |
+
+---
+
 ## Interaction
 
+- **＋ Spawn Atom** — periodic table picker with search
 - **Tap** a bonded molecule → selects whole cluster (dashed convex hull), drag throws it
 - **Double-tap** an atom in a molecule → selects individual atom, drag stretches bonds
-- **Tap** a lone atom → direct drag
-- **Bond Force slider** — tune Morse scale factor for current sim units
+- **Tap** a lone atom → direct drag and throw
+- **Bond Force slider** — tune Morse scale factor
 - **Thermal Bath slider** — continuous temperature from BEC to Super Plasma
 
 ---

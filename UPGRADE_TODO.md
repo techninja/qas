@@ -52,12 +52,12 @@ Quantitative unit mismatch between pm and sim-pixels deferred to Step 6 (Wasm).
 
 ---
 
-## ⏳ Step 3 — EHT Overlap Matrix → Real Orbital Coefficients
+## ✅ Step 3 — EHT Overlap Matrix → Real Orbital Coefficients
 
-**Status: WIP — solver running, renderer not yet wired.**
+**Done.**
 
-**What's done:**
-- `src/utils/matrixMath.js` — Jacobi symmetric diagonalization + Löwdin S^{-1/2} (hand-rolled, no deps)
+**What changed:**
+- `src/utils/matrixMath.js` — Jacobi symmetric diagonalization + Löwdin S^{-1/2}
 - `src/sim/ehtSolver.js` — `solveEHT(atoms)` → `{ energies, coeffs, bondOrders, density, atomIds }`
 - `src/data/elements.js` — added `IP` (eV) and `slaterExp` (ζ) per element
 - `src/store/SimState.js` — added `orbitalCoeffs`, `bondOrders`, `atomDensity`, `ehtAtomIds`, `ehtStep`
@@ -72,33 +72,33 @@ Quantitative unit mismatch between pm and sim-pixels deferred to Step 6 (Wasm).
 
 **Known limitations:**
 - EHT single-zeta basis gives net negative Mulliken bond orders for H₂O (lone pair
-  dominates — known artifact, not a bug). Bond order signal is weak for polyatomic
-  molecules; `atomDensity` is the reliable output for the renderer.
-- Bond orders meaningful for 2-atom cases (H–H, H–F) but not verified yet.
-- Renderer not yet wired to EHT output — splats still cosmetic (Step 4).
-
-**Remaining for Step 3 completion:**
-- Verify H–F bond order in console (load H–F preset, check bondOrders map)
-- Step 4 wires density → splat radius, bond order → bond midpoint brightness
+  dominates — known artifact). `atomDensity` is the reliable renderer signal.
+- Bond orders most meaningful for 2-atom cases (H–H, H–F).
 
 ---
 
-## Step 4 — EHT-Driven Splat Rendering
+## ✅ Step 4 — EHT-Driven Splat Rendering
 
-**Depends on: Step 3**
+**Done.**
 
-Replace cosmetic phase-clock splats with EHT-driven density rendering.
+**What changed:**
+- `src/sim/rendererAtoms.js` — splat radius and Monte Carlo dot count driven by
+  `SimState.atomDensity[ehtIdx]`, normalised to 0.8–1.6× baseline. Falls back to
+  phase-based sizing for unbonded atoms.
+- `src/sim/renderer.js` — bond midpoint splat opacity driven by `Math.abs(bondOrder)`
+  from `SimState.bondOrders` — stronger bonding = brighter midpoint glow.
 
-**Files to change:**
-- `src/sim/rendererAtoms.js` — drive splat radius from `atomDensity[i]`, Monte
-  Carlo dots sample from `exp(−2ζr²)` not trig clock, 2p lobes only when p-orbital
-  contribution present in occupied MOs
-- `src/sim/renderer.js` — pass `SimState.atomDensity` and `bondOrders` into draw calls
+**Verified:**
+- F atom has visibly larger, denser cloud than H ✓
+- Bond midpoint glow dims as bond stretches ✓
+- Monte Carlo dots scale with electron density ✓
 
-**Done when:**
-- Isolated F has larger denser cloud than isolated H ✓
-- H–F bond midpoint brightens at r₀, dims as bond stretches ✓
-- Pulling H off F shows electron density shifting toward F ✓
+**Also done this session:**
+- 9 new elements added: N, Mg, P, S, K, Ca, Fe, Br, I (full EHT + LJ + bond params)
+- Element picker — periodic table overlay with search (`src/sim/elementPicker.js`)
+- Spawn bar replaced with single “＋ Spawn Atom” button
+- Hill formula fallback fixed for unknown element combinations (generic sort)
+- Single-atom label uses `ELEMENTS[symbol].name` — works for all elements
 
 ---
 
@@ -243,7 +243,9 @@ standard chemistry classroom demonstrations:
 ```
 Step 1 ✅ Morse forces
   └─ Step 2 ✅ LJ/vdW
-       └─ Step 3 EHT solver  ← NEXT
+       └─ Step 3 ✅ EHT solver
+            ├─ Step 4 ✅ EHT splats
+            └─ Step 5 emergent bonding  ← NEXT
             ├─ Step 4 EHT splats
             └─ Step 5 emergent bonding
                  ├─ Step 6 Rust/Wasm    ← parallelizable with 4

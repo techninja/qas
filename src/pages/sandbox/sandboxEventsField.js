@@ -9,6 +9,7 @@ import { checkAndRunActivatedReactions } from '#sim/reactions.js';
 import { loadPreset } from '#sim/presets.js';
 import { loadClassicExperiment } from '#sim/experiments.js';
 import { updateInspectorUI } from '#sim/ui.js';
+import { openElementPicker } from '#sim/elementPicker.js';
 
 const DOUBLE_TAP_MS = 300;
 const DRAG_THRESHOLD = 6; // px movement before a tap becomes a drag
@@ -150,6 +151,8 @@ export function bindFieldEvents() {
       labelMorse.textContent = `×${(v / 18).toFixed(2)}`;
     });
   }
+
+  document.getElementById('btnOpenPicker')?.addEventListener('click', openElementPicker);
 
   document
     .querySelectorAll('.preset-btn')

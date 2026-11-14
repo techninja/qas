@@ -4,6 +4,7 @@
  */
 
 import { MOLECULE_BY_KEY } from '#data/moleculeCatalog.js';
+import { ELEMENTS } from '#data/elements.js';
 
 /**
  * @param {{ symbol:string, mass:number, charge:number }[]} atoms
@@ -31,16 +32,7 @@ export function classifyCluster(atoms) {
         'https://en.wikipedia.org/wiki/Hydronium',
         'Unbound hydrogen nucleus; rapidly protonates water to form H₃O⁺.',
       );
-    const names = {
-      H: 'Hydrogen',
-      C: 'Carbon',
-      O: 'Oxygen',
-      F: 'Fluorine',
-      Na: 'Sodium',
-      Cl: 'Chlorine',
-      Ar: 'Argon',
-    };
-    const el = names[a.symbol] || a.symbol;
+    const el = ELEMENTS[a.symbol]?.name ?? a.symbol;
     return stub(
       a.symbol,
       a.charge !== 0 ? `${a.symbol}${a.charge > 0 ? '+' : '⁻'}` : `${a.symbol}·`,
@@ -88,15 +80,14 @@ export function classifyCluster(atoms) {
   if (n === 2 && f === 2) return MOLECULE_BY_KEY['F2'];
   if (n === 2 && cl === 2) return MOLECULE_BY_KEY['Cl2'];
 
-  const order = ['C', 'H', 'O', 'F', 'Na', 'Cl', 'Ar'];
-  const hill = order
-    .filter((s) => counts[s])
-    .map((s) => s + (counts[s] > 1 ? counts[s] : ''))
-    .join('');
+  const allSymbols = [...new Set(atoms.map(a => a.symbol))].sort((a, b) =>
+    a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? -1 : b === 'H' ? 1 : a.localeCompare(b)
+  );
+  const hill = allSymbols.map(s => s + (counts[s] > 1 ? counts[s] : '')).join('');
   return stub(
     hill,
     hill,
-    `Cluster (${hill})`,
+    hill,
     'https://en.wikipedia.org/wiki/Glossary_of_chemical_formulae',
     'Transiently bonded molecular intermediate.',
   );

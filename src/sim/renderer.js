@@ -46,9 +46,13 @@ export function renderSimulation() {
     const cx = (a.x + b.x) * 0.5 + (b.x - a.x) * sf,
       cy = (a.y + b.y) * 0.5 + (b.y - a.y) * sf;
     if (SimState.showGaussian) {
+      // bond order from EHT scales midpoint splat opacity
+      const boKey1 = `${bond.a}-${bond.b}`, boKey2 = `${bond.b}-${bond.a}`;
+      const bo = SimState.bondOrders.get(boKey1) ?? SimState.bondOrders.get(boKey2) ?? 0.5;
+      const boAlpha = Math.max(0.12, Math.min(0.55, Math.abs(bo) * 0.4 + 0.15));
       const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 54);
-      g.addColorStop(0, 'rgba(56,189,248,0.36)');
-      g.addColorStop(0.5, 'rgba(99,102,241,0.16)');
+      g.addColorStop(0, `rgba(56,189,248,${boAlpha})`);
+      g.addColorStop(0.5, `rgba(99,102,241,${(boAlpha * 0.45).toFixed(2)})`);
       g.addColorStop(1, 'rgba(15,23,42,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
