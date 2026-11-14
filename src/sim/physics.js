@@ -38,8 +38,7 @@ function applyAngleForces() {
         const θ = Math.acos(cosθ);
         const dθ = θ - θ0;
         if (Math.abs(dθ) < 0.001) continue;
-        // kθ in pm units — scaled for pm distances (was 0.0012 in px)
-        const kθ = 0.0038;
+        const kθ = 0.0022; // pm units, tuned against scaled jitter
         const sinθ = Math.sqrt(Math.max(1e-6, 1 - cosθ*cosθ));
         // Gradient of θ w.r.t. position of a: (c_hat - cosθ·a_hat) / (ra·sinθ)
         const fMag = -kθ * dθ / sinθ;
@@ -69,10 +68,10 @@ export function stepPhysics(width, height) {
   const tempRatio = SimState.bathTemp / 298;
   const jitter =
     SimState.bathTemp <= 5
-      ? 0.0005
+      ? 0.0005 * SimState.pxPerPm
       : tempRatio <= 2
-        ? tempRatio * 0.05
-        : Math.pow(tempRatio, 1.38) * 0.095;
+        ? tempRatio * 0.05 * SimState.pxPerPm
+        : Math.pow(tempRatio, 1.38) * 0.095 * SimState.pxPerPm;
 
   for (const atom of SimState.atoms) {
     if (atom.cooldown > 0) atom.cooldown--;
