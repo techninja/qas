@@ -115,6 +115,25 @@ export function applyPairForces(a, b) {
     b.vx -= nx * hkick; b.vy -= ny * hkick; b.vz -= nz * hkick;
   }
 
+  // Heteronuclear H attraction: free H drifts toward heavy atoms with open valence.
+  // Prevents H from orbiting at LJ equilibrium distance without ever entering bond cap.
+  const isHpair = (a.symbol === 'H') !== (b.symbol === 'H');
+  if (isHpair && dist < 320) {
+    const h = a.symbol === 'H' ? a : b;
+    const x = a.symbol === 'H' ? b : a;
+    const elX = ELEMENTS[x.symbol];
+    if (
+      getAtomBonds(h.id).length === 0 &&
+      getAtomBonds(x.id).length < elX.maxBonds &&
+      h.cooldown === 0 &&
+      x.cooldown === 0
+    ) {
+      const pull = 0.18 * (dist / 320);
+      const sign = a.symbol === 'H' ? 1 : -1;
+      a.vx += nx * pull * sign; a.vy += ny * pull * sign; a.vz += nz * pull * sign;
+      b.vx -= nx * pull * sign; b.vy -= ny * pull * sign; b.vz -= nz * pull * sign;
+    }
+  }
   // Emergent bond formation: EHT ΔE < threshold
   // Skip noble gases — they have maxBonds=0 and closed shells
   if (elA.maxBonds === 0 || elB.maxBonds === 0) return false;

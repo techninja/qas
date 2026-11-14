@@ -58,16 +58,20 @@ export function loadClassicExperiment(key) {
   const { cx, cy } = dims();
 
   if (key === 'knallgas') {
+    // Spawn H2 molecules with correct H-H eqDist (74pm * 0.56 = 41px)
+    const hhEq = 74 * 0.56;
     const h1 = createAtom('H', cx - 150, cy - 55, 0.25, 0.1),
-      h2 = createAtom('H', cx - 108, cy - 55, 0.25, 0.1);
+      h2 = createAtom('H', cx - 150 + hhEq, cy - 55, 0.25, 0.1);
     createBond(h1, h2, true);
     const h3 = createAtom('H', cx - 150, cy + 65, 0.25, -0.1),
-      h4 = createAtom('H', cx - 108, cy + 65, 0.25, -0.1);
+      h4 = createAtom('H', cx - 150 + hhEq, cy + 65, 0.25, -0.1);
     createBond(h3, h4, true);
-    const o1 = createAtom('O', cx + 95, cy - 26, -0.2, 0.05),
-      o2 = createAtom('O', cx + 95, cy + 28, -0.2, 0.05);
+    // O2: O-O single bond eqDist (148pm * 0.56 = 82.9px)
+    const ooEq = 148 * 0.56;
+    const o1 = createAtom('O', cx + 95, cy, -0.2, 0.05),
+      o2 = createAtom('O', cx + 95 + ooEq, cy, -0.2, 0.05);
     createBond(o1, o2, true);
-    createAtom('Ar', cx + 190, cy - 90, -0.1, 0.1, 40);
+    createAtom('Ar', cx + 220, cy - 90, -0.1, 0.1, 40);
     SimState.selectedAtomId = o1.id;
     addReactionLog('Staged 2H₂+O₂: apply Spark/Heat to ignite!', 0, 'Experiment');
   } else if (key === 'methane_burn') {
