@@ -7,7 +7,7 @@
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 
-const ATOM_STRIDE = 10;
+const ATOM_STRIDE = 12; // x y vx vy vz z mass charge epsilon sigma_px IP maxBonds
 
 let _wasm = null;
 let _ready = false;
@@ -48,12 +48,14 @@ export function stepPhysicsWasm(_width, _height) {
     atomBuf[base + 1] = a.y;
     atomBuf[base + 2] = a.vx;
     atomBuf[base + 3] = a.vy;
-    atomBuf[base + 4] = a.mass;
-    atomBuf[base + 5] = a.charge;
-    atomBuf[base + 6] = el.epsilon ?? 0.1;
-    atomBuf[base + 7] = (el.sigma ?? 150) * 0.56; // pm → px
-    atomBuf[base + 8] = el.IP ?? 10;
-    atomBuf[base + 9] = el.maxBonds ?? 0;
+    atomBuf[base + 4] = a.vz ?? 0;
+    atomBuf[base + 5] = a.z ?? 0;
+    atomBuf[base + 6] = a.mass;
+    atomBuf[base + 7] = a.charge;
+    atomBuf[base + 8] = el.epsilon ?? 0.1;
+    atomBuf[base + 9] = (el.sigma ?? 150) * 0.56;
+    atomBuf[base + 10] = el.IP ?? 10;
+    atomBuf[base + 11] = el.maxBonds ?? 0;
   }
 
   // Pack bonded pairs as flat u32 index pairs
@@ -70,6 +72,7 @@ export function stepPhysicsWasm(_width, _height) {
   for (let i = 0; i < na; i++) {
     atoms[i].vx = result[i * ATOM_STRIDE + 2];
     atoms[i].vy = result[i * ATOM_STRIDE + 3];
+    atoms[i].vz = result[i * ATOM_STRIDE + 4];
   }
 
   return true;

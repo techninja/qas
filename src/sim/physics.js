@@ -47,6 +47,7 @@ export function stepPhysics(width, height) {
       const s = 1 / Math.sqrt(Math.max(1, atom.mass));
       atom.vx += (Math.random() - 0.5) * jitter * s;
       atom.vy += (Math.random() - 0.5) * jitter * s;
+      atom.vz += (Math.random() - 0.5) * jitter * s * 0.3; // gentler z jitter — keeps molecules near plane
     }
   }
 
@@ -72,9 +73,11 @@ export function stepPhysics(width, height) {
     }
     const dx = b.x - a.x,
       dy = b.y - a.y,
-      dist = Math.sqrt(Math.max(1, dx * dx + dy * dy));
+      dz = b.z - a.z,
+      dist = Math.sqrt(Math.max(1, dx * dx + dy * dy + dz * dz));
     const nx = dx / dist,
       ny = dy / dist,
+      nz = dz / dist,
       stretch = dist - bond.eqDist;
     if (SimState.draggingAtomId === a.id || SimState.draggingAtomId === b.id) {
       showTension = true;
@@ -106,10 +109,12 @@ export function stepPhysics(width, height) {
     if (a.id !== SimState.draggingAtomId) {
       a.vx += (nx * f) / Math.max(1, Math.sqrt(a.mass) * 0.6);
       a.vy += (ny * f) / Math.max(1, Math.sqrt(a.mass) * 0.6);
+      a.vz += (nz * f) / Math.max(1, Math.sqrt(a.mass) * 0.6);
     }
     if (b.id !== SimState.draggingAtomId) {
       b.vx -= (nx * f) / Math.max(1, Math.sqrt(b.mass) * 0.6);
       b.vy -= (ny * f) / Math.max(1, Math.sqrt(b.mass) * 0.6);
+      b.vz -= (nz * f) / Math.max(1, Math.sqrt(b.mass) * 0.6);
     }
   }
   if (tensionHud) tensionHud.classList.toggle('hidden', !showTension);
@@ -183,8 +188,12 @@ export function stepPhysics(width, height) {
               : 0.988;
     atom.vx *= drag;
     atom.vy *= drag;
+    atom.vz *= drag;
     atom.x += atom.vx;
     atom.y += atom.vy;
+    atom.z += atom.vz;
+    // z soft wall — gentle restoring force toward z=0 (glass slide)
+    atom.vz -= atom.z * 0.008;
     if (atom.x < pad) {
       atom.x = pad;
       atom.vx = Math.abs(atom.vx) * 0.8;

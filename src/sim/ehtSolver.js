@@ -11,7 +11,7 @@ const K_WH = 1.75; // Wolfsberg-Helmholtz constant
 
 /** px → Bohr via 0.56 px/pm scale and 1 Bohr = 52.9 pm */
 function distBohr(a, b) {
-  const px = Math.hypot(b.x - a.x, b.y - a.y);
+  const px = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
   return px / (0.56 * 52.9);
 }
 

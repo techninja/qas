@@ -11,6 +11,7 @@ are real quantum coefficients. Temperature means something.
 **Done.** Replaced Hookean spring with real Morse gradient `dV/dr`.
 
 **What changed:**
+
 - `BOND_TABLE` — added literature `alpha` (Å⁻¹) per bond type
 - `bondHelpers.js` — added `computeMorseAlpha(De, r0, mu)` export
 - `bondManager.js` — stores `alpha` on bond object at creation
@@ -19,6 +20,7 @@ are real quantum coefficients. Temperature means something.
 - `SimState.js` — added `morseScale` (tunable via Bond Force slider)
 
 **Verified:**
+
 - Asymmetric well: stiff near r₀, softening toward dissociation ✓
 - H–H dissociates before H–F at same stretch ✓
 - Morse curve inspector tracks red dot correctly ✓
@@ -35,12 +37,14 @@ unit handling in Step 6/9.
 **Done.** Replaced hard-core linear repulsion with full 12-6 LJ.
 
 **What changed:**
+
 - `elements.js` — added `epsilon` (kJ/mol) and `sigma` (pm) per element
 - `physicsPairs.js` — LJ with Lorentz-Berthelot mixing, `sigma * 0.56` px/pm
   scale to match Morse convention, `safeDist` floor at `0.55σ`, force cap `±2`
 - `physics.js` — temperature-dependent drag replaces fixed `0.965`
 
 **Verified:**
+
 - 4 Ar atoms cluster at cryo temps, disperse at pyrolysis ✓
 - No blowup on spawn overlap (safeDist floor) ✓
 - LJ force profile: repulsive below σ, attractive well at 1.12σ, tails to 3.5σ ✓
@@ -57,6 +61,7 @@ Quantitative unit mismatch between pm and sim-pixels deferred to Step 6 (Wasm).
 **Done.**
 
 **What changed:**
+
 - `src/utils/matrixMath.js` — Jacobi symmetric diagonalization + Löwdin S^{-1/2}
 - `src/sim/ehtSolver.js` — `solveEHT(atoms)` → `{ energies, coeffs, bondOrders, density, atomIds }`
 - `src/data/elements.js` — added `IP` (eV) and `slaterExp` (ζ) per element
@@ -65,12 +70,14 @@ Quantitative unit mismatch between pm and sim-pixels deferred to Step 6 (Wasm).
 - `src/sim/physicsPairs.js` — noble gases no longer attract reactive atoms via LJ
 
 **Verified:**
+
 - H₂O density: O=2.96, H=2.49/2.46 — O correctly higher ✓
 - No NaN in density or coefficients ✓
 - Solver runs in <1ms for N≤8, no frame drop ✓
 - Ar no longer rips H off water molecules ✓
 
 **Known limitations:**
+
 - EHT single-zeta basis gives net negative Mulliken bond orders for H₂O (lone pair
   dominates — known artifact). `atomDensity` is the reliable renderer signal.
 - Bond orders most meaningful for 2-atom cases (H–H, H–F).
@@ -82,6 +89,7 @@ Quantitative unit mismatch between pm and sim-pixels deferred to Step 6 (Wasm).
 **Done.**
 
 **What changed:**
+
 - `src/sim/rendererAtoms.js` — splat radius and Monte Carlo dot count driven by
   `SimState.atomDensity[ehtIdx]`, normalised to 0.8–1.6× baseline. Falls back to
   phase-based sizing for unbonded atoms.
@@ -89,11 +97,13 @@ Quantitative unit mismatch between pm and sim-pixels deferred to Step 6 (Wasm).
   from `SimState.bondOrders` — stronger bonding = brighter midpoint glow.
 
 **Verified:**
+
 - F atom has visibly larger, denser cloud than H ✓
 - Bond midpoint glow dims as bond stretches ✓
 - Monte Carlo dots scale with electron density ✓
 
 **Also done this session:**
+
 - 9 new elements added: N, Mg, P, S, K, Ca, Fe, Br, I (full EHT + LJ + bond params)
 - Element picker — periodic table overlay with search (`src/sim/elementPicker.js`)
 - Spawn bar replaced with single “＋ Spawn Atom” button
@@ -107,6 +117,7 @@ Quantitative unit mismatch between pm and sim-pixels deferred to Step 6 (Wasm).
 **Done.**
 
 **What changed:**
+
 - `src/sim/ehtSolver.js` — added `computePairEnergy(atomA, atomB)` fast path: analytic
   2×2 EHT solve (no Jacobi, no matrix alloc). Returns total electronic energy in eV.
 - `src/sim/physicsPairs.js` — replaced `dist < cap → createBond` with:
@@ -115,6 +126,7 @@ Quantitative unit mismatch between pm and sim-pixels deferred to Step 6 (Wasm).
   3. EHT ΔE check: `computePairEnergy(a,b) − (−IP_A − IP_B) < −0.5 eV` → bond forms
 
 **Verified (node sanity check):**
+
 - H–H at r0=74pm: ΔE = −8.1 eV ✓ (bonds)
 - H–O at r0=96pm: ΔE = −21.3 eV ✓ (bonds)
 - F–H at r0=92pm: ΔE = −24.1 eV ✓ (bonds)
@@ -134,6 +146,7 @@ This becomes more meaningful in Step 6 when Wasm gives real pm units.
 **Done.**
 
 **What changed:**
+
 - `wasm-kernel/Cargo.toml` + `wasm-kernel/src/lib.rs` — Verlet + Morse + LJ + Coulomb
   in Rust. Units: pm, amu, eV. `wasm-bindgen` export: `step_physics(atoms, bonds, ...)`.
   Atom stride=10, bond stride=5 flat f64 arrays.
@@ -152,6 +165,7 @@ This becomes more meaningful in Step 6 when Wasm gives real pm units.
   excluded from git and spec watch.
 
 **Verified:**
+
 - `wasm-pack build` succeeds: 15K `.wasm` binary ✅
 - `node scripts/build-wasm.js` copies to `src/vendor/wasm-kernel/` ✅
 - Import map resolves `#wasm-kernel` to `/vendor/wasm-kernel/wasm_kernel.js` ✅
@@ -173,12 +187,14 @@ Canvas 2D `createRadialGradient` is CPU-bound, can't accumulate density across
 overlapping orbitals.
 
 **Plan:**
+
 1. WebGPU adapter at init, Canvas 2D fallback
 2. Storage buffer: `[x, y, sigma, r, g, b, alpha]` per atom
 3. Instanced billboarded quads, WGSL Gaussian fragment shader
 4. Additive blending — overlapping orbitals accumulate density naturally
 
 **Files to add:**
+
 - `src/sim/webgpuRenderer.js`
 - `src/sim/shaders/orbital.wgsl`
 
@@ -191,6 +207,7 @@ overlapping orbitals.
 **Done.**
 
 **What changed:**
+
 - Deleted `reactionRulesA.js` and `reactionRulesB.js` — atom teleportation gone
 - `reactionRules.js` rewritten as emergent product watcher: polls
   `detectMolecules()` each step, fires log/HUD/sound when expected
@@ -203,6 +220,7 @@ overlapping orbitals.
   energy (collision impulse toward canvas center). No scripted outcome.
 
 **Done when:**
+
 - Knallgas: spark breaks H₂/O₂, free atoms recombine into H₂O via EHT ✓
 - Product watcher fires HUD/log when H₂O detected in field ✓
 - No atom teleportation anywhere in codebase ✓
@@ -213,23 +231,44 @@ comes in Step 6 (Wasm) when we can afford per-step energy gradients.
 
 ---
 
-## Step 9 — 3D Coordinates + Raycasting
+## Step 9 — 3D Coordinates + VSEPR Angle Forces
 
 **Depends on: Step 8.**
 
 Everything is 2D. Bond angles (H₂O 104.5°, CH₄ 109.5°) are meaningless in 2D.
-VSEPR geometry, DNA base pairing, crystal lattice all require 3D.
+VSEPR geometry requires 3D — angle forces between bonded triplets only work
+correctly when atoms can move out of plane.
 
-**Files to change:**
+**Phase 1 — coords + physics (this session):**
+
 - `src/store/SimState.js` — add `z`, `vz` to atom typedef
-- `src/sim/atomManager.js` — `createAtom` gets optional `z`
-- `src/sim/physics.js` / `wasmBridge.js` — 3D Verlet, Morse, LJ
-- `src/sim/renderer.js` — project `(x,y,z)` → screen with depth sort
-- `src/pages/sandbox/sandboxEventsField.js` — ray-sphere intersection hit test
+- `src/sim/atomManager.js` — `createAtom` gets `z=0, vz=0`
+- `src/sim/physics.js` — 3D Verlet (add z/vz), 3D distance in Morse loop
+- `src/sim/physicsPairs.js` — 3D distance in LJ + Coulomb + bond formation
+- `src/sim/ehtSolver.js` — `distBohr` uses 3D hypot
+- `src/sim/renderer.js` — orthographic projection: screenX=x, screenY=y,
+  depth hint on splat radius `* (1 + z * kDepth)`, depth-sort atoms before draw
+- `src/pages/sandbox/sandboxEventsField.js` — hit test unchanged (2D screen coords)
+- `src/sim/wasmBridge.js` — pack/unpack z/vz (stride 12)
+- `wasm-kernel/src/lib.rs` — 3D distance in LJ + Coulomb
+
+**Phase 2 — VSEPR angle forces (next session):**
+
+- `src/sim/physics.js` — angle force between bonded triplets A-B-C:
+  `F = kθ · (θ - θ₀) · ∂θ/∂r` pushing toward target angle
+- `src/data/elements.js` — add `vseprAngle` per element (O=104.5°, C=109.5°, N=107°)
+- Spawn recipes updated to place atoms at correct 3D geometry
+
+**Renderer vision (glass slide):**
+Orthographic top-down. Canvas aspect ratio stays wide. z gives depth cues only
+(splat size ±10%, no perspective distortion). Molecules rotate freely in 3D,
+user sees the 2D projection — like a microscope slide.
 
 **Done when:**
+
 - H₂O spawns at 104.5° and holds angle under thermal jitter ✓
 - CH₄ tetrahedral geometry stable ✓
+- Ar clustering still works (3D LJ) ✓
 
 ---
 
@@ -241,6 +280,7 @@ With emergent reactions and 3D geometry, expand the experiment catalog to cover
 standard chemistry classroom demonstrations:
 
 **Priority 1 — already stageable, need emergent reactions:**
+
 - Knallgas 2H₂ + O₂ → 2H₂O *(currently scripted)*
 - CH₄ + 2O₂ → CO₂ + 2H₂O combustion *(currently scripted)*
 - HCl + NaOH → NaCl + H₂O *(currently scripted)*
@@ -248,18 +288,21 @@ standard chemistry classroom demonstrations:
 - H₂O₂ → H₂O + O₂ decomposition *(currently scripted)*
 
 **Priority 2 — need new elements (N, S, P, Ca, Mg):**
+
 - NH₃ synthesis N₂ + 3H₂ → 2NH₃ (Haber process)
 - SO₂ + H₂O → H₂SO₃ acid rain
 - CaCO₃ → CaO + CO₂ thermal decomposition (limestone)
 - Mg + O₂ → MgO (bright combustion)
 
 **Priority 3 — need 3D + zoom:**
+
 - NaCl crystal lattice formation
 - Ice crystal H-bond network
 - Ozone O₃ UV photolysis
 - CO₂ IR absorption (greenhouse effect)
 
 **Priority 4 — need quantum solver + WebGPU:**
+
 - Emission spectra — H atom Balmer series
 - Photoelectric effect — photon energy threshold
 - Radioactive decay — α, β⁻, γ with daughter products
@@ -276,6 +319,7 @@ The app is heading toward a tablet-first classroom tool. The current layout
 landscape, and the toolbar rows eat canvas space.
 
 **Vision:**
+
 - Canvas fills the entire screen — no fixed side panel
 - All UI lives in collapsible floating "windows" that can be dragged, minimised,
   or dismissed: Inspector, Reaction Log, Molecules, Morse Well, Thermal Bath
@@ -287,6 +331,7 @@ landscape, and the toolbar rows eat canvas space.
   `position:absolute` panel system
 
 **Files to change:**
+
 - `src/index.html` — remove `lg:grid-cols-12`, make canvas full-bleed
 - `src/sim/elementPicker.js` — convert overlay modal to drawer (reuse Lab pattern)
 - `src/pages/sandbox/sandboxEventsField.js` — add pinch-zoom + two-finger pan
@@ -294,6 +339,7 @@ landscape, and the toolbar rows eat canvas space.
 - Each inspector tab becomes a standalone panel component
 
 **Done when:**
+
 - App usable on iPad in landscape with no horizontal scroll ✓
 - All panels collapsible to icon/tab strip along one edge ✓
 - Periodic table is a drawer, not a modal ✓

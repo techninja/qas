@@ -9,18 +9,19 @@ import { ELEMENTS } from '#data/elements.js';
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {import('#sim/atomManager.js').Atom} atom
+ * @param {number} [z]
  */
-export function drawAtom(ctx, atom) {
+export function drawAtom(ctx, atom, z = 0) {
   const el = ELEMENTS[atom.symbol];
   const sel = atom.id === SimState.selectedAtomId;
+  const depthScale = 1 + z * 0.0008; // ±~8% size at z=±100px
 
   // EHT density scale: look up this atom in the current solver output
   const ehtIdx = SimState.ehtAtomIds.indexOf(atom.id);
   const ehtDensity = ehtIdx >= 0 && SimState.atomDensity ? SimState.atomDensity[ehtIdx] : null;
-  // normalise density to a 0.8–1.4 scale factor relative to baseline of 2.0
   const densityScale = ehtDensity != null ? Math.max(0.8, Math.min(1.6, ehtDensity / 2.0)) : 1.0;
 
-  const cr = el.covRadius * (1.28 + Math.max(-0.35, (atom.electrons - el.Z) * 0.22)) * densityScale;
+  const cr = el.covRadius * (1.28 + Math.max(-0.35, (atom.electrons - el.Z) * 0.22)) * densityScale * depthScale;
 
   if (SimState.showGaussian && atom.electrons > 0) {
     const pulse = 1 + Math.sin(atom.phase) * 0.05,

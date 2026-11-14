@@ -15,10 +15,12 @@ const _atomRefE = (sym) => -ELEMENTS[sym].IP;
 /** @param {import('#sim/atomManager.js').Atom} a @param {import('#sim/atomManager.js').Atom} b */
 export function applyPairForces(a, b) {
   const dx = b.x - a.x,
-    dy = b.y - a.y;
-  const dist = Math.sqrt(Math.max(1, dx * dx + dy * dy));
+    dy = b.y - a.y,
+    dz = b.z - a.z;
+  const dist = Math.sqrt(Math.max(1, dx * dx + dy * dy + dz * dz));
   const nx = dx / dist,
-    ny = dy / dist;
+    ny = dy / dist,
+    nz = dz / dist;
   const bonded = SimState.bonds.some(
     (bd) => (bd.a === a.id && bd.b === b.id) || (bd.a === b.id && bd.b === a.id),
   );
@@ -43,10 +45,12 @@ export function applyPairForces(a, b) {
       if (a.id !== SimState.draggingAtomId) {
         a.vx -= (nx * f) / Math.max(1, a.mass * 0.25);
         a.vy -= (ny * f) / Math.max(1, a.mass * 0.25);
+        a.vz -= (nz * f) / Math.max(1, a.mass * 0.25);
       }
       if (b.id !== SimState.draggingAtomId) {
         b.vx += (nx * f) / Math.max(1, b.mass * 0.25);
         b.vy += (ny * f) / Math.max(1, b.mass * 0.25);
+        b.vz += (nz * f) / Math.max(1, b.mass * 0.25);
       }
     }
   }
@@ -55,10 +59,12 @@ export function applyPairForces(a, b) {
     if (a.id !== SimState.draggingAtomId) {
       a.vx += (nx * cf) / Math.max(1, a.mass * 0.3);
       a.vy += (ny * cf) / Math.max(1, a.mass * 0.3);
+      a.vz += (nz * cf) / Math.max(1, a.mass * 0.3);
     }
     if (b.id !== SimState.draggingAtomId) {
       b.vx -= (nx * cf) / Math.max(1, b.mass * 0.3);
       b.vy -= (ny * cf) / Math.max(1, b.mass * 0.3);
+      b.vz -= (nz * cf) / Math.max(1, b.mass * 0.3);
     }
   }
   // Na + H₂O single displacement at room temp (132 px trigger)
@@ -105,17 +111,16 @@ export function applyPairForces(a, b) {
     dist < 380
   ) {
     const hkick = (0.55 * (dist / 380)) / Math.sqrt(Math.max(1, elA.defaultMass ?? 1));
-    a.vx += nx * hkick;
-    a.vy += ny * hkick;
-    b.vx -= nx * hkick;
-    b.vy -= ny * hkick;
+    a.vx += nx * hkick; a.vy += ny * hkick; a.vz += nz * hkick;
+    b.vx -= nx * hkick; b.vy -= ny * hkick; b.vz -= nz * hkick;
   }
 
   // Emergent bond formation: EHT ΔE < threshold
   // Skip noble gases — they have maxBonds=0 and closed shells
   if (elA.maxBonds === 0 || elB.maxBonds === 0) return false;
   // Same-element pairs: only bond if both are fully unbonded (prevents O3, Cl3 chains)
-  const bondsA = getAtomBonds(a.id).length, bondsB = getAtomBonds(b.id).length;
+  const bondsA = getAtomBonds(a.id).length,
+    bondsB = getAtomBonds(b.id).length;
   if (a.symbol === b.symbol && (bondsA > 0 || bondsB > 0)) return false;
   const cap = (elA.covRadius + elB.covRadius) * 1.15;
   if (

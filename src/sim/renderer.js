@@ -81,7 +81,9 @@ export function renderSimulation() {
   }
   ctx.restore();
 
-  for (const atom of SimState.atoms) drawAtom(ctx, atom);
+  // Depth sort — atoms with lower z (further away) drawn first
+  const sorted = [...SimState.atoms].sort((a, b) => a.z - b.z);
+  for (const atom of sorted) drawAtom(ctx, atom, atom.z);
   drawMoleculeSelection(ctx);
   drawPhaseEffects(ctx);
 
