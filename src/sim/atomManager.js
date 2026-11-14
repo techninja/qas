@@ -5,6 +5,7 @@
 
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
+import { pxToPm } from '#utils/coords.js';
 
 /**
  * @typedef {{ id:number, symbol:string, mass:number, neutrons:number, electrons:number, charge:number, x:number, y:number, z:number, vx:number, vy:number, vz:number, phase:number, cooldown:number }} Atom
@@ -19,7 +20,7 @@ import { ELEMENTS } from '#data/elements.js';
  * @param {number} [customCharge]
  * @returns {Atom}
  */
-export function createAtom(symbol, x, y, vx = 0, vy = 0, customMass = null, customCharge = 0, z = 0) {
+export function createAtom(symbol, x_px, y_px, vx = 0, vy = 0, customMass = null, customCharge = 0, z = 0) {
   const el = ELEMENTS[symbol];
   const mass = customMass ?? el.defaultMass;
   const atom = {
@@ -29,7 +30,7 @@ export function createAtom(symbol, x, y, vx = 0, vy = 0, customMass = null, cust
     neutrons: Math.max(0, Math.round(mass - el.Z)),
     electrons: Math.max(0, el.Z - customCharge),
     charge: customCharge,
-    x, y, z,
+    x: pxToPm(x_px), y: pxToPm(y_px), z,
     vx, vy, vz: 0,
     phase: Math.random() * Math.PI * 2,
     cooldown: 0,

@@ -33,7 +33,7 @@ export function applyPairForces(a, b) {
     nobleB = elB.maxBonds === 0;
   const mixedNoble = nobleA !== nobleB;
   {
-    const sigma = (elA.sigma + elB.sigma) * 0.5 * 0.56;
+    const sigma = (elA.sigma + elB.sigma) * 0.5; // pm, no conversion needed
     const eps = Math.sqrt(elA.epsilon * elB.epsilon);
     const cutoff = sigma * 3.5;
     if (dist < cutoff) {
@@ -54,7 +54,7 @@ export function applyPairForces(a, b) {
       }
     }
   }
-  if (a.charge !== 0 && b.charge !== 0 && dist < 240) {
+  if (a.charge !== 0 && b.charge !== 0 && dist < 240 / SimState.pxPerPm) {
     const cf = -(a.charge * b.charge * 18) / Math.max(400, dist * dist);
     if (a.id !== SimState.draggingAtomId) {
       a.vx += (nx * cf) / Math.max(1, a.mass * 0.3);
@@ -70,7 +70,7 @@ export function applyPairForces(a, b) {
   // Na + H₂O single displacement at room temp (132 px trigger)
   const isNaWater =
     (a.symbol === 'Na' && b.symbol === 'O') || (a.symbol === 'O' && b.symbol === 'Na');
-  if (isNaWater && dist < 132 && SimState.bathTemp < 3800) {
+  if (isNaWater && dist < 132 / SimState.pxPerPm && SimState.bathTemp < 3800) {
     const na = a.symbol === 'Na' ? a : b;
     const o = a.symbol === 'O' ? a : b;
     const oHBonds = getAtomBonds(o.id).filter((bd) => {
@@ -86,8 +86,8 @@ export function applyPairForces(a, b) {
         SimState.bonds.splice(bondIdx, 1);
         h.charge = 0;
         h.electrons = 1;
-        h.vx = (h.x - o.x) * 0.08 + (Math.random() - 0.5) * 1.5;
-        h.vy = (h.y - o.y) * 0.08 - 1.2;
+        h.vx = (h.x - o.x) * 0.08 + (Math.random() - 0.5) * (1.5 / SimState.pxPerPm);
+        h.vy = (h.y - o.y) * 0.08 - (1.2 / SimState.pxPerPm);
         h.cooldown = 45;
         na.charge = +1;
         na.electrons = 10;
@@ -110,7 +110,7 @@ export function applyPairForces(a, b) {
     getAtomBonds(b.id).length === 0 &&
     dist < 380
   ) {
-    const hkick = (0.55 * (dist / 380)) / Math.sqrt(Math.max(1, elA.defaultMass ?? 1));
+    const hkick = (0.55 * (dist / (380 / SimState.pxPerPm))) / Math.sqrt(Math.max(1, elA.defaultMass ?? 1));
     a.vx += nx * hkick; a.vy += ny * hkick; a.vz += nz * hkick;
     b.vx -= nx * hkick; b.vy -= ny * hkick; b.vz -= nz * hkick;
   }
@@ -118,7 +118,7 @@ export function applyPairForces(a, b) {
   // Heteronuclear H attraction: free H drifts toward heavy atoms with open valence.
   // Prevents H from orbiting at LJ equilibrium distance without ever entering bond cap.
   const isHpair = (a.symbol === 'H') !== (b.symbol === 'H');
-  if (isHpair && dist < 320) {
+  if (isHpair && dist < 320 / SimState.pxPerPm) {
     const h = a.symbol === 'H' ? a : b;
     const x = a.symbol === 'H' ? b : a;
     const elX = ELEMENTS[x.symbol];
@@ -141,8 +141,8 @@ export function applyPairForces(a, b) {
   const bondsA = getAtomBonds(a.id).length,
     bondsB = getAtomBonds(b.id).length;
   if (a.symbol === b.symbol && (bondsA > 0 || bondsB > 0)) return false;
-  // cap in px: covRadius is in pm, convert via 0.56 scale
-  const cap = (elA.covRadius + elB.covRadius) * 1.3 * 0.56;
+  // cap in pm: covRadius is already in pm
+  const cap = (elA.covRadius + elB.covRadius) * 1.3;
   if (
     !(a.symbol === 'Na' && b.symbol === 'Na') &&
     dist < cap &&

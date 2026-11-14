@@ -11,6 +11,7 @@ import { applyPairForces } from '#sim/physicsPairs.js';
 import { checkAndRunActivatedReactions } from '#sim/reactionRules.js';
 import { solveEHT } from '#sim/ehtSolver.js';
 import { stepPhysicsWasm, wasmReady } from '#sim/wasmBridge.js';
+import { pxToPm } from '#utils/coords.js';
 
 /**
  * VSEPR harmonic angle forces — for each A-B-C triplet where B has vseprAngle,
@@ -62,6 +63,9 @@ function applyAngleForces() {
 /** @param {number} width @param {number} height */
 export function stepPhysics(width, height) {
   if (SimState.paused) return;
+  const widthPm = width / SimState.pxPerPm;
+  const heightPm = height / SimState.pxPerPm;
+  const padPm = 42 / SimState.pxPerPm;
   const tempRatio = SimState.bathTemp / 298;
   const jitter =
     SimState.bathTemp <= 5
@@ -92,15 +96,16 @@ export function stepPhysics(width, height) {
     }
     if (atom.id !== SimState.draggingAtomId) {
       const s = 1 / Math.sqrt(Math.max(1, atom.mass));
+      // jitter in pm/step — ~0.5pm at room temp, scales with tempRatio
       atom.vx += (Math.random() - 0.5) * jitter * s;
       atom.vy += (Math.random() - 0.5) * jitter * s;
-      atom.vz += (Math.random() - 0.5) * jitter * s * 0.3; // gentler z jitter — keeps molecules near plane
+      atom.vz += (Math.random() - 0.5) * jitter * s * 0.3;
     }
   }
 
   // Wasm replaces only the O(N²) pair forces (LJ + Coulomb).
   // Bond formation (EHT gate) still runs in JS physicsPairs via the else path.
-  if (!wasmReady() || !stepPhysicsWasm(width, height)) {
+  if (!wasmReady() || !stepPhysicsWasm(widthPm, heightPm)) {
     outer: for (let i = 0; i < SimState.atoms.length; i++) {
       for (let j = i + 1; j < SimState.atoms.length; j++) {
         if (applyPairForces(SimState.atoms[i], SimState.atoms[j])) continue outer;
@@ -208,11 +213,9 @@ export function stepPhysics(width, height) {
     }
   }
 
-  const pad = 42;
   for (const atom of SimState.atoms) {
     if (atom.id === SimState.draggingAtomId) {
       if (SimState.selectedMoleculeIds.size > 1) {
-        // steer toward pointer, fall through to Verlet so position actually updates
         atom.vx = (SimState.pointerX - atom.x) * 0.28;
         atom.vy = (SimState.pointerY - atom.y) * 0.28;
       } else {
@@ -240,23 +243,11 @@ export function stepPhysics(width, height) {
     atom.x += atom.vx;
     atom.y += atom.vy;
     atom.z += atom.vz;
-    // z soft wall — gentle restoring force toward z=0 (glass slide)
+    // z soft wall in pm — restoring toward z=0 (glass slide)
     atom.vz -= atom.z * 0.008;
-    if (atom.x < pad) {
-      atom.x = pad;
-      atom.vx = Math.abs(atom.vx) * 0.8;
-    }
-    if (atom.x > width - pad) {
-      atom.x = width - pad;
-      atom.vx = -Math.abs(atom.vx) * 0.8;
-    }
-    if (atom.y < pad) {
-      atom.y = pad;
-      atom.vy = Math.abs(atom.vy) * 0.8;
-    }
-    if (atom.y > height - pad) {
-      atom.y = height - pad;
-      atom.vy = -Math.abs(atom.vy) * 0.8;
-    }
+    if (atom.x < padPm) { atom.x = padPm; atom.vx = Math.abs(atom.vx) * 0.8; }
+    if (atom.x > widthPm - padPm) { atom.x = widthPm - padPm; atom.vx = -Math.abs(atom.vx) * 0.8; }
+    if (atom.y < padPm) { atom.y = padPm; atom.vy = Math.abs(atom.vy) * 0.8; }
+    if (atom.y > heightPm - padPm) { atom.y = heightPm - padPm; atom.vy = -Math.abs(atom.vy) * 0.8; }
   }
 }

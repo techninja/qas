@@ -8,6 +8,7 @@ import { addReactionLog } from '#sim/bondManager.js';
 import { updateInspectorUI } from '#sim/ui.js';
 import { openElementPicker, spawnAt } from '#sim/elementPicker.js';
 import { ELEMENTS } from '#data/elements.js';
+import { sx, sy, pxToPm } from '#utils/coords.js';
 
 const DOUBLE_TAP_MS = 300;
 const DRAG_THRESHOLD = 6; // px movement before a tap becomes a drag
@@ -54,11 +55,8 @@ export function bindFieldEvents() {
     let pick = null,
       min = maxDist;
     for (const a of SimState.atoms) {
-      const d = Math.hypot(a.x - p.x, a.y - p.y);
-      if (d < min) {
-        min = d;
-        pick = a;
-      }
+      const d = Math.hypot(sx(a.x) - p.x, sy(a.y) - p.y);
+      if (d < min) { min = d; pick = a; }
     }
     return pick;
   }
@@ -69,8 +67,8 @@ export function bindFieldEvents() {
 
   sim.addEventListener('pointerdown', (e) => {
     const p = coords(e);
-    SimState.pointerX = p.x;
-    SimState.pointerY = p.y;
+    SimState.pointerX = pxToPm(p.x);
+    SimState.pointerY = pxToPm(p.y);
     tapDownPos = p;
 
     // Shift+click: spawn armed element at cursor
@@ -119,8 +117,8 @@ export function bindFieldEvents() {
       pointerVel.y = p.y - lastPointerPos.y;
     }
     lastPointerPos = p;
-    SimState.pointerX = p.x;
-    SimState.pointerY = p.y;
+    SimState.pointerX = pxToPm(p.x);
+    SimState.pointerY = pxToPm(p.y);
     if (!tapDownPos) return;
     const moved = Math.hypot(p.x - tapDownPos.x, p.y - tapDownPos.y);
     if (moved > DRAG_THRESHOLD && SimState.selectedAtomId !== null)
@@ -137,8 +135,8 @@ export function bindFieldEvents() {
       for (const id of ids) {
         const a = SimState.atoms.find((x) => x.id === id);
         if (a) {
-          a.vx += (pointerVel.x * THROW_SCALE) / Math.sqrt(Math.max(1, a.mass));
-          a.vy += (pointerVel.y * THROW_SCALE) / Math.sqrt(Math.max(1, a.mass));
+          a.vx += (pointerVel.x * THROW_SCALE) / (SimState.pxPerPm * Math.sqrt(Math.max(1, a.mass)));
+          a.vy += (pointerVel.y * THROW_SCALE) / (SimState.pxPerPm * Math.sqrt(Math.max(1, a.mass)));
         }
       }
     }
@@ -184,14 +182,14 @@ export function bindFieldEvents() {
   document.getElementById('btnOpenPicker')?.addEventListener('click', openElementPicker);
 
   document.getElementById('btnSparkIgnition').addEventListener('click', () => {
-    const cx = sim.width * 0.5,
-      cy = sim.height * 0.5;
+    const cx = pxToPm(sim.width * 0.5),
+      cy = pxToPm(sim.height * 0.5);
     SimState.atoms.forEach((a) => {
       if (a.symbol === 'Ar') return;
-      a.vx += (cx - a.x) * 0.035 + (Math.random() - 0.5) * 2.5;
-      a.vy += (cy - a.y) * 0.035 + (Math.random() - 0.5) * 2.5;
+      a.vx += (cx - a.x) * 0.035 + (Math.random() - 0.5) * (2.5 / SimState.pxPerPm);
+      a.vy += (cy - a.y) * 0.035 + (Math.random() - 0.5) * (2.5 / SimState.pxPerPm);
     });
-    SimState.waves.push({ x: cx, y: cy, r: 8, maxR: 110, alpha: 0.85, color: '#f59e0b' });
+    SimState.waves.push({ x: sx(cx), y: sy(cy), r: 8, maxR: 110, alpha: 0.85, color: '#f59e0b' });
     addReactionLog('Injected Activation Spark (Eₐ).', 0, 'Activation');
   });
 }

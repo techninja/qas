@@ -53,7 +53,7 @@ export function stepPhysicsWasm(_width, _height) {
     atomBuf[base + 6] = a.mass;
     atomBuf[base + 7] = a.charge;
     atomBuf[base + 8] = el.epsilon ?? 0.1;
-    atomBuf[base + 9] = (el.sigma ?? 150) * 0.56;
+    atomBuf[base + 9] = el.sigma ?? 150; // pm, no conversion
     atomBuf[base + 10] = el.IP ?? 10;
     atomBuf[base + 11] = el.maxBonds ?? 0;
   }

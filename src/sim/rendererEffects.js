@@ -5,6 +5,7 @@
 
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
+import { sx, sy } from '#utils/coords.js';
 
 /** @param {CanvasRenderingContext2D} ctx */
 export function drawPhaseEffects(ctx) {
@@ -12,13 +13,13 @@ export function drawPhaseEffects(ctx) {
     ctx.save();
     for (const atom of SimState.atoms) {
       const r = ELEMENTS[atom.symbol].covRadius * 2.15;
-      const g = ctx.createRadialGradient(atom.x, atom.y, 4, atom.x, atom.y, r);
+      const g = ctx.createRadialGradient(sx(atom.x), sy(atom.y), 4, sx(atom.x), sy(atom.y), r);
       g.addColorStop(0, 'rgba(99,102,241,0.22)');
       g.addColorStop(0.6, 'rgba(34,211,238,0.10)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(atom.x, atom.y, r, 0, Math.PI * 2);
+      ctx.arc(sx(atom.x), sy(atom.y), r, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -30,14 +31,14 @@ export function drawPhaseEffects(ctx) {
       const a = SimState.atoms[i],
         b = SimState.atoms[(i + 1) % SimState.atoms.length];
       if (a.symbol === 'Ar' || b.symbol === 'Ar') continue;
-      if (Math.hypot(b.x - a.x, b.y - a.y) < 190 && Math.random() < 0.35) {
+      if (Math.hypot(sx(b.x) - sx(a.x), sy(b.y) - sy(a.y)) < 190 && Math.random() < 0.35) {
         ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
+        ctx.moveTo(sx(a.x), sy(a.y));
         ctx.lineTo(
-          (a.x + b.x) * 0.5 + (Math.random() - 0.5) * 18,
-          (a.y + b.y) * 0.5 + (Math.random() - 0.5) * 18,
+          (sx(a.x) + sx(b.x)) * 0.5 + (Math.random() - 0.5) * 18,
+          (sy(a.y) + sy(b.y)) * 0.5 + (Math.random() - 0.5) * 18,
         );
-        ctx.lineTo(b.x, b.y);
+        ctx.lineTo(sx(b.x), sy(b.y));
         ctx.stroke();
       }
     }

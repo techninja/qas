@@ -6,6 +6,7 @@
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { getAtomById } from '#sim/atomManager.js';
+import { sx, sy } from '#utils/coords.js';
 
 const PAD = 10;
 
@@ -78,7 +79,7 @@ export function drawMoleculeSelection(ctx) {
     const a = getAtomById(id);
     if (!a) continue;
     const r = (ELEMENTS[a.symbol]?.covRadius ?? 40) * 0.38 + PAD;
-    circles.push({ x: a.x, y: a.y, r });
+    circles.push({ x: sx(a.x), y: sy(a.y), r });
   }
   if (!circles.length) return;
   ctx.save();

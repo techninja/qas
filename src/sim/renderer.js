@@ -11,6 +11,7 @@ import { drawAtom } from '#sim/rendererAtoms.js';
 import { drawPhaseEffects, drawWavefronts } from '#sim/rendererEffects.js';
 import { drawMoleculeSelection } from '#sim/rendererOverlay.js';
 import { refreshMoleculeSelection } from '#pages/sandbox/sandboxEventsField.js';
+import { sx, sy } from '#utils/coords.js';
 
 export function renderSimulation() {
   const canvas = document.getElementById('simCanvas');
@@ -41,10 +42,11 @@ export function renderSimulation() {
     const a = getAtomById(bond.a),
       b = getAtomById(bond.b);
     if (!a || !b) continue;
+    const ax = sx(a.x), ay = sy(a.y), bx = sx(b.x), by = sy(b.y);
     const dChi = (ELEMENTS[b.symbol].chi || 2.2) - (ELEMENTS[a.symbol].chi || 2.2);
     const sf = Math.max(-0.32, Math.min(0.32, dChi * 0.14));
-    const cx = (a.x + b.x) * 0.5 + (b.x - a.x) * sf,
-      cy = (a.y + b.y) * 0.5 + (b.y - a.y) * sf;
+    const cx = (ax + bx) * 0.5 + (bx - ax) * sf,
+      cy = (ay + by) * 0.5 + (by - ay) * sf;
     if (SimState.showGaussian) {
       // bond order from EHT scales midpoint splat opacity
       const boKey1 = `${bond.a}-${bond.b}`,
@@ -60,30 +62,30 @@ export function renderSimulation() {
       ctx.arc(cx, cy, 54, 0, Math.PI * 2);
       ctx.fill();
     }
-    const dist = Math.hypot(b.x - a.x, b.y - a.y),
-      strain = Math.min(1, Math.max(0, (dist - bond.eqDist) / bond.eqDist));
+    const dist = Math.hypot(bx - ax, by - ay),
+      strain = Math.min(1, Math.max(0, (dist - bond.eqDist * SimState.pxPerPm) / (bond.eqDist * SimState.pxPerPm)));
     ctx.strokeStyle =
       strain > 0.35 ? `rgba(251,113,133,${0.85 - strain * 0.4})` : 'rgba(148,163,184,0.55)';
     ctx.lineWidth = bond.ionicPct > 55 ? 2 : 3;
     if (bond.ionicPct > 55) ctx.setLineDash([5, 5]);
     else ctx.setLineDash([]);
     ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
     ctx.stroke();
     ctx.setLineDash([]);
     if (SimState.showDipoles && Math.abs(dChi) >= 0.35) {
       ctx.fillStyle = 'rgba(226,232,240,0.78)';
       ctx.font = '500 10px "JetBrains Mono",monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(`Δχ=${Math.abs(dChi).toFixed(2)}`, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5 - 8);
+      ctx.fillText(`Δχ=${Math.abs(dChi).toFixed(2)}`, (ax + bx) * 0.5, (ay + by) * 0.5 - 8);
     }
   }
   ctx.restore();
 
   // Depth sort — atoms with lower z (further away) drawn first
   const sorted = [...SimState.atoms].sort((a, b) => a.z - b.z);
-  for (const atom of sorted) drawAtom(ctx, atom, atom.z);
+  for (const atom of sorted) drawAtom(ctx, atom, sx(atom.x), sy(atom.y), atom.z);
   drawMoleculeSelection(ctx);
   drawPhaseEffects(ctx);
 
@@ -100,17 +102,17 @@ export function renderSimulation() {
             ? 'Argon (Still Refuses to Bond)'
             : 'Argon (Inert Monatomic)'
           : `${cl.info.macroName} (${cl.info.formula})`;
-      const py = Math.min(h - 14, cl.bottomY + 26),
+      const py = Math.min(h - 14, sy(cl.bottomY) + 26),
         pw = ctx.measureText(text).width + 12;
       ctx.fillStyle = 'rgba(15,23,42,0.82)';
       ctx.strokeStyle = 'rgba(56,189,248,0.35)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(cl.cx - pw * 0.5, py - 9, pw, 17, 6);
+      ctx.roundRect(sx(cl.cx) - pw * 0.5, py - 9, pw, 17, 6);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#e2e8f0';
-      ctx.fillText(text, cl.cx, py);
+      ctx.fillText(text, sx(cl.cx), py);
     }
     ctx.restore();
   }
