@@ -38,7 +38,7 @@ export function createBond(atomA, atomB, silent = false) {
     return false;
   const params = getBondParams(atomA.symbol, atomB.symbol);
   const ionicPct = computePaulingIonicPercent(atomA.symbol, atomB.symbol);
-  const eqDist = Math.max(48, Math.min(96, params.r0 * 0.56));
+  const eqDist = params.r0 * 0.56;
   if (ionicPct >= 60) {
     const elA = ELEMENTS[atomA.symbol],
       elB = ELEMENTS[atomB.symbol];
@@ -64,7 +64,8 @@ export function createBond(atomA, atomB, silent = false) {
     ionicPct,
   });
   // Bleed relative velocity on bond formation so atoms don't immediately bounce apart
-  const dvx = atomB.vx - atomA.vx, dvy = atomB.vy - atomA.vy;
+  const dvx = atomB.vx - atomA.vx,
+    dvy = atomB.vy - atomA.vy;
   const bleed = 0.45;
   atomA.vx += dvx * bleed * 0.5;
   atomA.vy += dvy * bleed * 0.5;
@@ -98,7 +99,9 @@ export function breakBond(bondIndex, reason = 'Dissociation') {
   SimState.bonds.splice(bondIndex, 1);
   if (atomA && atomB) {
     // Cooldown scales with bond strength — strong bonds leave longer refractory period
-    const cd = Math.round(20 + Math.min(bond.De, 600) * 0.06);
+    // H gets a short cooldown so it can quickly find a new partner after dissociation
+    const isH = atomA.symbol === 'H' || atomB.symbol === 'H';
+    const cd = isH ? 8 : Math.round(20 + Math.min(bond.De, 600) * 0.06);
     atomA.cooldown = cd;
     atomB.cooldown = cd;
     const dChi = Math.abs(ELEMENTS[atomA.symbol].chi - ELEMENTS[atomB.symbol].chi);

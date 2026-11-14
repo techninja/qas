@@ -141,7 +141,8 @@ export function applyPairForces(a, b) {
   const bondsA = getAtomBonds(a.id).length,
     bondsB = getAtomBonds(b.id).length;
   if (a.symbol === b.symbol && (bondsA > 0 || bondsB > 0)) return false;
-  const cap = (elA.covRadius + elB.covRadius) * 1.15;
+  // cap in px: covRadius is in pm, convert via 0.56 scale
+  const cap = (elA.covRadius + elB.covRadius) * 1.3 * 0.56;
   if (
     !(a.symbol === 'Na' && b.symbol === 'Na') &&
     dist < cap &&

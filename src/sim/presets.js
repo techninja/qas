@@ -35,7 +35,7 @@ export function loadPreset(key) {
     const f1 = createAtom('F', cx - 120, cy - 30, 0.3, 0.1, 19),
       h1 = createAtom('H', cx - 64, cy - 30, 0.3, 0.1);
     createBond(f1, h1, true);
-    // H₂O at 104.5°: O at center, H atoms at ±52.25° from vertical
+    // H₂O at 104.5°: O-H eqDist = 96pm * 0.56 = 53.76px
     const ohPx = 96 * 0.56, θh = 104.5 * Math.PI / 180;
     const hDx = Math.sin(θh / 2) * ohPx, hDy = Math.cos(θh / 2) * ohPx;
     const o1 = createAtom('O', cx + 45, cy - 20, -0.25, 0.15);
