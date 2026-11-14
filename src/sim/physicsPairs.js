@@ -108,7 +108,7 @@ export function applyPairForces(a, b) {
     elA.maxBonds > 0 &&
     getAtomBonds(a.id).length === 0 &&
     getAtomBonds(b.id).length === 0 &&
-    dist < 380
+    dist < 679 // 380px in pm
   ) {
     const hkick = (0.55 * (dist / (380 / SimState.pxPerPm))) / Math.sqrt(Math.max(1, elA.defaultMass ?? 1));
     a.vx += nx * hkick; a.vy += ny * hkick; a.vz += nz * hkick;
@@ -128,7 +128,7 @@ export function applyPairForces(a, b) {
       h.cooldown === 0 &&
       x.cooldown === 0
     ) {
-      const pull = 0.18 * (dist / 320);
+      const pull = 0.18 * (dist / (320 / SimState.pxPerPm));
       const sign = a.symbol === 'H' ? 1 : -1;
       a.vx += nx * pull * sign; a.vy += ny * pull * sign; a.vz += nz * pull * sign;
       b.vx -= nx * pull * sign; b.vy -= ny * pull * sign; b.vz -= nz * pull * sign;

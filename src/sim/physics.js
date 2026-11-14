@@ -38,8 +38,8 @@ function applyAngleForces() {
         const θ = Math.acos(cosθ);
         const dθ = θ - θ0;
         if (Math.abs(dθ) < 0.001) continue;
-        // kθ in sim units — tuned to be stiff but not fight Morse
-        const kθ = 0.0012;
+        // kθ in pm units — scaled for pm distances (was 0.0012 in px)
+        const kθ = 0.0038;
         const sinθ = Math.sqrt(Math.max(1e-6, 1 - cosθ*cosθ));
         // Gradient of θ w.r.t. position of a: (c_hat - cosθ·a_hat) / (ra·sinθ)
         const fMag = -kθ * dθ / sinθ;

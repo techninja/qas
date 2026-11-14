@@ -152,7 +152,7 @@ export function bindFieldEvents() {
   if (sliderMorse) {
     sliderMorse.addEventListener('input', () => {
       const v = Number(sliderMorse.value);
-      SimState.morseScale = v * 0.00001;
+      SimState.morseScale = v * 0.0000178; // maps slider 18 → 0.00032 default
       labelMorse.textContent = `×${(v / 18).toFixed(2)}`;
     });
   }
