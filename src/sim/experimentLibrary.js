@@ -98,9 +98,12 @@ export function bindLabDrawer() {
       btn.textContent = t;
       btn.addEventListener('click', () => {
         activeTag = activeTag === t ? '' : t;
-        tagBar.querySelectorAll('.lab-tag-btn').forEach(b =>
-          b.classList.toggle('ring-1', b.dataset.tag === activeTag)
-        );
+        tagBar.querySelectorAll('.lab-tag-btn').forEach(b => {
+          const sel = b.dataset.tag === activeTag;
+          b.classList.toggle('ring-2', sel);
+          b.classList.toggle('scale-110', sel);
+          b.classList.toggle('opacity-50', !sel && activeTag !== '');
+        });
         refresh();
       });
       tagBar.appendChild(btn);
@@ -110,7 +113,7 @@ export function bindLabDrawer() {
   document.getElementById('labClearSearch')?.addEventListener('click', () => {
     if (search) search.value = '';
     activeTag = '';
-    drawer.querySelectorAll('.lab-tag-btn').forEach(b => b.classList.remove('ring-1'));
+    drawer.querySelectorAll('.lab-tag-btn').forEach(b => { b.classList.remove('ring-2'); b.classList.remove('opacity-100'); b.classList.remove('opacity-60'); });
     refresh();
   });
 
