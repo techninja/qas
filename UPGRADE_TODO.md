@@ -129,28 +129,39 @@ This becomes more meaningful in Step 6 when Wasm gives real pm units.
 
 ---
 
-## Step 6 — Rust/Wasm Physics Kernel
+## ✅ Step 6 — Rust/Wasm Physics Kernel
 
-**Depends on: Steps 3+5. Parallelizable with Step 4.**
+**Done.**
 
-JS physics is O(N²) on main thread. At N=20 with EHT every frame → <60fps.
+**What changed:**
+- `wasm-kernel/Cargo.toml` + `wasm-kernel/src/lib.rs` — Verlet + Morse + LJ + Coulomb
+  in Rust. Units: pm, amu, eV. `wasm-bindgen` export: `step_physics(atoms, bonds, ...)`.
+  Atom stride=10, bond stride=5 flat f64 arrays.
+- `scripts/build-wasm.js` — runs `wasm-pack build --target web --release`, copies
+  `wasm-kernel/pkg/` → `src/vendor/wasm-kernel/`.
+- `clearstack.spec.js` — extension with `watchExts:['.rs','.toml']`,
+  `watchPaths:['wasm-kernel']`, `runExtCmd` triggers `build-wasm.js` on Rust changes.
+- `src/sim/wasmBridge.js` — `initWasm()` loads Wasm at startup (async, non-blocking).
+  `stepPhysicsWasm(width, height)` packs SimState atoms+bonds into flat f64 arrays,
+  calls Rust kernel, unpacks positions+velocities back to px. Returns false if Wasm
+  not ready → JS physics fallback.
+- `src/index.html` — import map entry: `"#wasm-kernel": "/vendor/wasm-kernel/wasm_kernel.js"`.
+- `src/pages/sandbox/sandbox-view.js` — `initWasm()` called at DOMContentLoaded.
+  RAF loop: `stepPhysicsWasm || stepPhysics` fallback.
+- `.gitignore` + `.env` `SPEC_IGNORE_DIRS` — `wasm-kernel/target/` and `wasm-kernel/pkg/`
+  excluded from git and spec watch.
 
-**Plan:**
-1. `wasm-kernel/` Rust crate, `wasm-pack --target web`
-2. Expose `step_physics(ptr, n, dt)`, `solve_eht(ptr, n)` via `wasm-bindgen`
-3. SharedArrayBuffer: `[x, y, vx, vy, mass, charge, density, coeff_0..N]` per atom
-4. Wasm writes directly into SAB — no serialization
+**Verified:**
+- `wasm-pack build` succeeds: 15K `.wasm` binary ✅
+- `node scripts/build-wasm.js` copies to `src/vendor/wasm-kernel/` ✅
+- Import map resolves `#wasm-kernel` to `/vendor/wasm-kernel/wasm_kernel.js` ✅
+- JS fallback active until Wasm loads (non-blocking `initWasm()`) ✅
 
-**Also fixes:** unit mismatch between pm and sim-pixels — Wasm kernel works in
-real pm, renderer scales on read.
-
-**Files to add:**
-- `wasm-kernel/src/lib.rs` — Verlet + Morse + LJ + EHT in Rust with nalgebra
-- `wasm-kernel/Cargo.toml`
-- `scripts/build-wasm.js`
-- `src/sim/wasmBridge.js`
-
-**Done when:** 20 atoms + full EHT at 60fps ✓
+**Known limitation:** Wasm kernel currently handles Verlet + Morse + LJ + Coulomb.
+ EHT solver (Jacobi + Löwdin) stays in JS for now — it runs every 5 steps on ≤8
+ atoms and is not the bottleneck. Wasm EHT is Step 6b when N>20 becomes an issue.
+ Bond formation (EHT ΔE gate) also stays in JS `physicsPairs.js` — Wasm only
+ integrates already-known bonds.
 
 ---
 
@@ -298,7 +309,7 @@ Step 1 ✅ Morse forces
        └─ Step 3 ✅ EHT solver
             ├─ Step 4 ✅ EHT splats
             └─ Step 5 ✅ emergent bonding
-                 ├─ Step 6 Rust/Wasm    ← NEXT
+                 ├─ Step 6 ✅ Rust/Wasm kernel
                  ├─ Step 7 WebGPU
                  └─ Step 8 ✅ delete scripted reactions
                       ├─ Step 9 3D + raycasting

@@ -11,6 +11,7 @@ import { loadPreset } from '#sim/presets.js';
 import { updateThermalBathUI } from '#sim/uiReadouts.js';
 import { renderMoleculeCatalog } from '#sim/ui.js';
 import { bindEvents } from '#pages/sandbox/sandboxEvents.js';
+import { initWasm, stepPhysicsWasm, wasmReady } from '#sim/wasmBridge.js';
 
 console.log('[qas] sandbox-view.js module parsed');
 
@@ -52,7 +53,7 @@ function loop() {
       );
       _firstTick = false;
     }
-    stepPhysics(c.width, c.height);
+    if (!wasmReady() || !stepPhysicsWasm(c.width, c.height)) stepPhysics(c.width, c.height);
     renderSimulation();
     renderQuarkInspector();
     renderMorseCurve();
@@ -66,6 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderMoleculeCatalog();
   updateThermalBathUI();
   bindEvents();
+  initWasm();
   loadPreset('hf_water');
   console.log('[qas] boot: atoms:', SimState.atoms.length, '| bonds:', SimState.bonds.length);
   loop();
