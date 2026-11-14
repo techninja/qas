@@ -1,0 +1,73 @@
+/**
+ * Sandbox page bootstrap — canvas resize, RAF loop.
+ * @module pages/sandbox/sandbox-view
+ */
+
+import SimState from '#store/SimState.js';
+import { stepPhysics } from '#sim/physics.js';
+import { renderSimulation } from '#sim/renderer.js';
+import { renderQuarkInspector, renderMorseCurve } from '#sim/inspectors.js';
+import { loadPreset } from '#sim/presets.js';
+import { updateThermalBathUI } from '#sim/uiReadouts.js';
+import { renderMoleculeCatalog } from '#sim/ui.js';
+import { bindEvents } from '#pages/sandbox/sandboxEvents.js';
+
+console.log('[qas] sandbox-view.js module parsed');
+
+function resizeCanvases() {
+  const cont = document.getElementById('canvasContainer'),
+    sim = document.getElementById('simCanvas');
+  if (cont && sim) {
+    sim.width = cont.clientWidth || 720;
+    sim.height = cont.clientHeight || 460;
+    console.log('[qas] simCanvas sized:', sim.width, 'x', sim.height);
+  } else {
+    console.warn('[qas] resizeCanvases: missing cont or sim', { cont, sim });
+  }
+  const qc = document.getElementById('quarkCanvas');
+  if (qc?.parentElement) {
+    qc.width = qc.parentElement.clientWidth || 300;
+    qc.height = qc.parentElement.clientHeight || 176;
+  }
+  const mc = document.getElementById('morseCanvas');
+  if (mc?.parentElement) {
+    mc.width = mc.parentElement.clientWidth || 300;
+    mc.height = mc.parentElement.clientHeight || 192;
+  }
+}
+
+let raf = null;
+let _firstTick = true;
+function loop() {
+  const c = document.getElementById('simCanvas');
+  if (c) {
+    if (_firstTick) {
+      console.log(
+        '[qas] loop first tick — canvas:',
+        c.width,
+        'x',
+        c.height,
+        '| atoms:',
+        SimState.atoms.length,
+      );
+      _firstTick = false;
+    }
+    stepPhysics(c.width, c.height);
+    renderSimulation();
+    renderQuarkInspector();
+    renderMorseCurve();
+  }
+  raf = requestAnimationFrame(loop);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  console.log('[qas] DOMContentLoaded');
+  resizeCanvases();
+  renderMoleculeCatalog();
+  updateThermalBathUI();
+  bindEvents();
+  loadPreset('hf_water');
+  console.log('[qas] boot: atoms:', SimState.atoms.length, '| bonds:', SimState.bonds.length);
+  loop();
+  window.addEventListener('resize', resizeCanvases);
+});

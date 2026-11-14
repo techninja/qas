@@ -1,0 +1,72 @@
+/**
+ * Atom creation and query helpers.
+ * @module sim/atomManager
+ */
+
+import SimState from '#store/SimState.js';
+import { ELEMENTS } from '#data/elements.js';
+
+/**
+ * @typedef {{ id:number, symbol:string, mass:number, neutrons:number, electrons:number, charge:number, x:number, y:number, vx:number, vy:number, phase:number, cooldown:number }} Atom
+ * @typedef {{ a:number, b:number, De:number, r0_pm:number, eqDist:number, ionicPct:number }} Bond
+ */
+
+/**
+ * @param {string} symbol
+ * @param {number} x @param {number} y
+ * @param {number} [vx] @param {number} [vy]
+ * @param {number|null} [customMass]
+ * @param {number} [customCharge]
+ * @returns {Atom}
+ */
+export function createAtom(symbol, x, y, vx = 0, vy = 0, customMass = null, customCharge = 0) {
+  const el = ELEMENTS[symbol];
+  const mass = customMass ?? el.defaultMass;
+  const atom = {
+    id: SimState.nextId++,
+    symbol,
+    mass,
+    neutrons: Math.max(0, Math.round(mass - el.Z)),
+    electrons: Math.max(0, el.Z - customCharge),
+    charge: customCharge,
+    x,
+    y,
+    vx,
+    vy,
+    phase: Math.random() * Math.PI * 2,
+    cooldown: 0,
+  };
+  SimState.atoms.push(atom);
+  if (SimState.selectedAtomId === null) SimState.selectedAtomId = atom.id;
+  return atom;
+}
+
+/** @param {number} id @returns {Atom|null} */
+export function getAtomById(id) {
+  return SimState.atoms.find((a) => a.id === id) ?? null;
+}
+
+/** @param {number} atomId @returns {Bond[]} */
+export function getAtomBonds(atomId) {
+  return SimState.bonds.filter((b) => b.a === atomId || b.b === atomId);
+}
+
+/**
+ * @param {Atom} atom
+ * @param {Atom|null} [partner]
+ * @returns {boolean}
+ */
+export function canAtomBond(atom, partner = null) {
+  if (SimState.bathTemp > 3800) return false;
+  const el = ELEMENTS[atom.symbol];
+  if (!el || el.maxBonds === 0) return false;
+  const bonds = getAtomBonds(atom.id);
+  if (atom.symbol === 'O' && bonds.length === 2 && partner?.symbol === 'H' && partner.charge > 0) {
+    const hasNa = bonds.some((b) => {
+      const o = getAtomById(b.a === atom.id ? b.b : b.a);
+      return o?.symbol === 'Na';
+    });
+    if (!hasNa) return true;
+  }
+  return bonds.length < el.maxBonds;
+}

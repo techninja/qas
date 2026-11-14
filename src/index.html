@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quantum Atomic Sandbox</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>html,body{background:#060913;color:#e2e8f0;margin:0}</style>
+    <script src="/vendor/tailwind/tailwind.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      body { font-family: 'Inter', sans-serif; background-color: #060913; color: #e2e8f0; overflow-x: hidden; user-select: none; }
+      .mono { font-family: 'JetBrains Mono', monospace; }
+      canvas { touch-action: none; }
+      ::-webkit-scrollbar { width: 6px; height: 6px; }
+      ::-webkit-scrollbar-track { background: #0f172a; }
+      ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "hybrids": "/vendor/hybrids/index.js",
+          "#store/": "/store/",
+          "#utils/": "/utils/",
+          "#data/": "/data/",
+          "#sim/": "/sim/",
+          "#atoms/": "/components/atoms/",
+          "#molecules/": "/components/molecules/",
+          "#organisms/": "/components/organisms/",
+          "#templates/": "/components/templates/",
+          "#pages/": "/pages/"
+        }
+      }
+    </script>
+  </head>
+  <body class="min-h-screen flex flex-col bg-[#060913] text-slate-100">
+    <!-- Top Telemetry Bar -->
+    <header class="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-bold text-white mono text-sm">Ψ²</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Quantum Atomic Sandbox</h1>
+            <span class="text-[10px] mono uppercase px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Gaussian Splat PoC</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Stochastic Electron Probability Clouds · Morse Potential Bonding · Isotope Inertia · Quark QCD</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center gap-2">
+          <span class="text-[11px] text-slate-400">Solution pH</span>
+          <span id="readoutPh" class="text-xs sm:text-sm font-semibold mono text-emerald-400">7.00</span>
+          <span id="readoutPhLabel" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Neutral</span>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center gap-2">
+          <span class="text-[11px] text-slate-400">Bond ΣE</span>
+          <span id="readoutEnergy" class="text-xs sm:text-sm font-semibold mono text-cyan-400">0 kJ/mol</span>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center gap-2">
+          <span class="text-[11px] text-slate-400">Last ΔH</span>
+          <span id="readoutDeltaH" class="text-xs sm:text-sm font-semibold mono text-amber-400">0 kJ/mol</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btnAudioToggle" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition flex items-center gap-1.5">
+            <span id="audioIcon">🔇</span><span class="hidden md:inline" id="audioLabel">Audio Off</span>
+          </button>
+          <button id="btnArchModal" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 transition">Antigravity Spec</button>
+        </div>
+      </div>
+    </header>
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-0 overflow-hidden">
+      <!-- Left: Quantum Field -->
+      <section class="lg:col-span-8 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-800/80 relative bg-[#050811]">
+        <!-- Toolbar -->
+        <div class="p-2.5 bg-slate-950/70 border-b border-slate-800/80 flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Presets:</span>
+              <button type="button" data-preset="hf_water" class="preset-btn px-2.5 py-1 rounded text-xs font-medium bg-cyan-600/25 text-cyan-200 border border-cyan-500/50 transition">1. HF + H₂O Ionization &amp; Ar</button>
+              <button type="button" data-preset="h2_f2" class="preset-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition">2. H₂ + F₂ → 2HF (-543 kJ)</button>
+              <button type="button" data-preset="nacl_water" class="preset-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition">3. Na⁺Cl⁻ Ionic + Ar Bath</button>
+              <button type="button" data-preset="isotope_ch4" class="preset-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition">4. Isotope Inertia (¹H vs ²D + C)</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btnHeatShock" type="button" class="px-2.5 py-1 rounded text-xs font-medium bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition">⚡ Thermal Pulse</button>
+              <button id="btnCoolBath" type="button" class="px-2.5 py-1 rounded text-xs font-medium bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 transition">❄️ Cool Bath</button>
+              <button id="btnClearField" type="button" class="px-2 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-400 border border-slate-800 transition">Clear</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-900">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 mr-1">🧪 Classic Experiments:</span>
+              <button type="button" data-exp="knallgas" class="exp-btn px-2.5 py-1 rounded text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/40 transition">🔥 2H₂ + O₂ Ignition</button>
+              <button type="button" data-exp="methane_burn" class="exp-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-amber-200/90 border border-slate-800 transition">💥 CH₄ + 2O₂ Combustion</button>
+              <button type="button" data-exp="neutralization" class="exp-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-emerald-200/90 border border-slate-800 transition">🧪 HCl + NaOH Neutralization</button>
+              <button type="button" data-exp="sodium_water" class="exp-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-rose-200/90 border border-slate-800 transition">⚡ Na Metal + H₂O</button>
+              <button type="button" data-exp="peroxide_decomp" class="exp-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-sky-200/90 border border-slate-800 transition">🫧 2H₂O₂ Disproportionation</button>
+            </div>
+            <button id="btnSparkIgnition" type="button" class="px-2.5 py-1 rounded text-xs font-semibold bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-400/50 transition">✨ Spark / Collide (Eₐ)</button>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-900">
+            <div class="flex flex-wrap items-center gap-1">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Spawn:</span>
+              <button type="button" data-spawn="H" data-mass="1" class="spawn-btn px-2 py-0.5 rounded text-xs mono bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-700">+¹H</button>
+              <button type="button" data-spawn="H" data-mass="2" class="spawn-btn px-2 py-0.5 rounded text-xs mono bg-slate-900 hover:bg-slate-800 text-teal-300 border border-slate-700">+²D</button>
+              <button type="button" data-spawn="C" data-mass="12" class="spawn-btn px-2 py-0.5 rounded text-xs mono bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-slate-700">+¹²C</button>
+              <button type="button" data-spawn="O" data-mass="16" class="spawn-btn px-2 py-0.5 rounded text-xs mono bg-slate-900 hover:bg-slate-800 text-rose-300 border border-slate-700">+¹⁶O</button>
+              <button type="button" data-spawn="F" data-mass="19" class="spawn-btn px-2 py-0.5 rounded text-xs mono bg-slate-900 hover:bg-slate-800 text-lime-300 border border-slate-700">+¹⁹F</button>
+              <button type="button" data-spawn="Na" data-mass="23" class="spawn-btn px-2 py-0.5 rounded text-xs mono bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700">+²³Na</button>
+              <button type="button" data-spawn="Cl" data-mass="35" class="spawn-btn px-2 py-0.5 rounded text-xs mono bg-slate-900 hover:bg-slate-800 text-green-300 border border-slate-700">+³⁵Cl</button>
+              <button type="button" data-spawn="Ar" data-mass="40" class="spawn-btn px-2 py-0.5 rounded text-xs mono bg-slate-900 hover:bg-slate-800 text-purple-300 border border-slate-700">+⁴⁰Ar</button>
+              <button type="button" id="btnSpawnProton" class="px-2 py-0.5 rounded text-xs mono bg-rose-950/70 hover:bg-rose-900/70 text-rose-200 border border-rose-700/50">+H⁺</button>
+              <button type="button" id="btnSpawnHydroxide" class="px-2 py-0.5 rounded text-xs mono bg-blue-950/70 hover:bg-blue-900/70 text-blue-200 border border-blue-700/50">+OH⁻</button>
+            </div>
+            <div class="flex items-center gap-3 text-xs text-slate-300">
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkGaussian" checked class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Gaussian Splats</span></label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkMonteCarlo" checked class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>|Ψ|² Cloud Dots</span></label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkDipoles" checked class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Dipoles (Δχ)</span></label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkMolLabels" checked class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Molecule Names</span></label>
+            </div>
+          </div>
+        </div>
+        <!-- Canvas -->
+        <div id="canvasContainer" class="relative flex-1 min-h-[380px] sm:min-h-[480px] w-full overflow-hidden">
+          <canvas id="simCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+          <div id="expGuideHud" class="hidden absolute top-3 left-3 z-10 bg-slate-950/90 backdrop-blur border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-xs max-w-md shadow-xl">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span id="expStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                <span id="expTitleHud" class="font-bold text-white">Classic Experiment Staged</span>
+              </div>
+              <span id="expStateBadge" class="text-[10px] mono uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">Awaiting Eₐ</span>
+            </div>
+            <p id="expPromptHud" class="text-[11px] text-slate-300 mt-1 leading-snug"></p>
+          </div>
+          <div class="absolute bottom-3 left-3 pointer-events-none flex flex-col gap-1 bg-slate-950/80 backdrop-blur border border-slate-800/80 rounded-lg px-3 py-2 text-[11px] text-slate-300 max-w-xs">
+            <div class="font-medium text-white flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span><span>Interactive Quantum Field</span></div>
+            <p class="text-slate-400 leading-snug">Drag atoms together to trigger Morse bonding, or pull bonded atoms apart to feel dissociation tension. Click any atom to inspect.</p>
+          </div>
+          <div id="tensionHud" class="hidden absolute top-3 right-3 pointer-events-none bg-slate-950/90 border border-amber-500/40 rounded-lg px-3 py-2 text-xs mono">
+            <div class="text-amber-300 font-semibold">Mechanical Bond Strain</div>
+            <div id="tensionReadout" class="text-slate-200 mt-0.5"></div>
+          </div>
+        </div>
+        <!-- Bath Controls -->
+        <div class="px-3 py-2.5 bg-slate-950/95 border-t border-slate-800/80 flex flex-col gap-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+              <span class="text-slate-400 font-medium whitespace-nowrap">Thermal Bath:</span>
+              <input id="sliderTemp" type="range" min="0" max="8000" step="1" value="298" class="w-36 sm:w-48 accent-cyan-500 cursor-pointer">
+              <span id="labelTemp" class="mono text-cyan-300 font-semibold">298 K · 25°C · 77°F</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+              <button type="button" data-temp-jump="0" class="temp-jump-btn px-2 py-0.5 rounded text-[11px] mono bg-indigo-950/80 hover:bg-indigo-900/80 text-indigo-300 border border-indigo-700/50">BEC ~0K</button>
+              <button type="button" data-temp-jump="77" class="temp-jump-btn px-2 py-0.5 rounded text-[11px] mono bg-sky-950/80 hover:bg-sky-900/80 text-sky-300 border border-sky-700/50">Cryo 77K</button>
+              <button type="button" data-temp-jump="298" class="temp-jump-btn px-2 py-0.5 rounded text-[11px] mono bg-emerald-950/80 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-700/50">Room 77°F</button>
+              <button type="button" data-temp-jump="2200" class="temp-jump-btn px-2 py-0.5 rounded text-[11px] mono bg-amber-950/80 hover:bg-amber-900/80 text-amber-300 border border-amber-700/50">Pyrolysis</button>
+              <button type="button" data-temp-jump="6500" class="temp-jump-btn px-2 py-0.5 rounded text-[11px] mono bg-rose-950/80 hover:bg-rose-900/80 text-rose-300 border border-rose-700/50">🔥 Super Plasma</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btnPauseSim" type="button" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-medium">⏸ Pause</button>
+              <button id="btnProtonTransfer" type="button" class="px-2.5 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-medium">⇄ Tunnel H⁺</button>
+            </div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-800/90 rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="thermalDomainBadge" class="text-[11px] mono font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Room Temperature</span>
+              <span id="thermalDomainDesc" class="text-[11px] text-slate-300"></span>
+            </div>
+            <a id="thermalDomainWiki" href="https://en.wikipedia.org/wiki/State_of_matter" target="_blank" rel="noopener noreferrer" class="text-[11px] mono text-cyan-400 hover:text-cyan-300 underline whitespace-nowrap">Phase Wiki ↗</a>
+          </div>
+        </div>
+      </section>
+      <!-- Right: Inspector -->
+      <aside class="lg:col-span-4 flex flex-col bg-slate-950/60 overflow-y-auto max-h-[calc(100vh-56px)]">
+        <div class="grid grid-cols-4 border-b border-slate-800 bg-slate-950 text-[11px] font-medium">
+          <button type="button" data-tab="tabInspector" class="tab-btn py-2.5 px-1.5 border-b-2 border-cyan-400 text-cyan-300 bg-slate-900/60">Atom &amp; Quarks</button>
+          <button type="button" data-tab="tabMolecules" class="tab-btn py-2.5 px-1.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200">Molecules</button>
+          <button type="button" data-tab="tabMorse" class="tab-btn py-2.5 px-1.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200">Morse Well &amp; Δχ</button>
+          <button type="button" data-tab="tabLog" class="tab-btn py-2.5 px-1.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200">Reaction Log</button>
+        </div>
+        <!-- Tab: Atom Inspector -->
+        <div id="tabInspector" class="tab-pane p-3.5 flex flex-col gap-3">
+          <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center gap-3">
+              <div id="inspBadge" class="w-12 h-12 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex flex-col items-center justify-center mono">
+                <span id="inspMassSup" class="text-[10px] text-cyan-300 leading-none">19</span>
+                <span id="inspSymbol" class="text-lg font-bold text-white leading-tight">F</span>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 id="inspName" class="text-sm font-bold text-white">Fluorine-19</h2>
+                  <span id="inspChargeBadge" class="text-[11px] mono px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300">q = 0</span>
+                </div>
+                <p id="inspConfig" class="text-xs mono text-slate-400 mt-0.5">1s² 2s² 2p⁵ · χ = 3.98</p>
+              </div>
+            </div>
+            <div class="text-right mono text-xs"><div class="text-slate-400">Inertia Mass</div><div id="inspMassVal" class="text-sm font-semibold text-emerald-400">19.0 u</div></div>
+          </div>
+          <div class="bg-slate-900/80 border border-cyan-500/30 rounded-xl p-3 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] mono uppercase px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Current Species</span>
+                <span id="inspMolName" class="text-xs font-bold text-white">—</span>
+                <span id="inspMolFormula" class="text-xs mono text-emerald-300"></span>
+              </div>
+              <a id="inspMolWiki" href="#" target="_blank" rel="noopener noreferrer" class="text-[11px] mono text-cyan-400 hover:text-cyan-300 underline whitespace-nowrap">Wikipedia ↗</a>
+            </div>
+            <p id="inspMolDesc" class="text-[11px] text-slate-300 leading-snug"></p>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-800/90 rounded-xl p-3 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-300">Isotope Nucleons &amp; Valence Shell</span>
+              <span id="inspStability" class="text-[10px] mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Stable Isotope</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 flex items-center justify-between">
+                <div><div class="text-[10px] text-slate-400">Neutrons (N)</div><div id="inspNeutronCount" class="mono font-semibold text-slate-200">10 n⁰</div></div>
+                <div class="flex items-center gap-1">
+                  <button type="button" id="btnRemoveNeutron" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">-</button>
+                  <button type="button" id="btnAddNeutron" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">+</button>
+                </div>
+              </div>
+              <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 flex items-center justify-between">
+                <div><div class="text-[10px] text-slate-400">Electrons (e⁻)</div><div id="inspElectronCount" class="mono font-semibold text-cyan-300">9 e⁻</div></div>
+                <div class="flex items-center gap-1">
+                  <button type="button" id="btnIonizeMinus" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">-</button>
+                  <button type="button" id="btnIonizePlus" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-800/90 rounded-xl p-3 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <div><h3 class="text-xs font-semibold text-slate-200">Subatomic Quark &amp; Nucleon View</h3><p class="text-[11px] text-slate-400">Proton (uud=+1e) &amp; Neutron (udd=0e) strong-force confinement</p></div>
+              <span class="text-[10px] mono text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-1.5 py-0.5 rounded">QCD Flux</span>
+            </div>
+            <div class="relative h-44 w-full bg-[#04070e] rounded-lg border border-slate-800 overflow-hidden">
+              <canvas id="quarkCanvas" class="w-full h-full block"></canvas>
+              <div class="absolute bottom-1.5 left-2 right-2 flex items-center justify-between text-[10px] mono text-slate-400 pointer-events-none">
+                <span><strong class="text-rose-400">u</strong> quark (+⅔e) · <strong class="text-sky-400">d</strong> quark (-⅓e)</span>
+                <span id="quarkCountReadout">27 valence quarks</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Tab: Molecules -->
+        <div id="tabMolecules" class="tab-pane hidden p-3.5 flex flex-col gap-3">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <div><h3 class="text-xs font-semibold text-white">Active Species in Quantum Field</h3><p class="text-[11px] text-slate-400">Live connected-component graph detection</p></div>
+              <span id="activeMolCountBadge" class="text-[10px] mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">0 species</span>
+            </div>
+            <div id="activeMoleculesList" class="flex flex-col gap-1.5 max-h-44 overflow-y-auto pr-1"></div>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><h3 class="text-xs font-semibold text-white">Common Small Molecules JSON Catalog</h3><p class="text-[11px] text-slate-400">Click +Spawn to drop into field</p></div>
+              <div class="flex items-center gap-1.5">
+                <button id="btnToggleRawMolJson" type="button" class="px-2 py-1 rounded text-[11px] mono bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700">{ } JSON</button>
+                <button id="btnDownloadMolJson" type="button" class="px-2 py-1 rounded text-[11px] mono bg-cyan-600/25 hover:bg-cyan-600/35 text-cyan-200 border border-cyan-500/40">⬇ .json</button>
+              </div>
+            </div>
+            <pre id="rawMolJsonView" class="hidden bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-[10px] mono text-emerald-300 max-h-56 overflow-auto select-all"></pre>
+            <div id="moleculeCatalogList" class="flex flex-col gap-2 max-h-[340px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+        <!-- Tab: Morse -->
+        <div id="tabMorse" class="tab-pane hidden p-3.5 flex flex-col gap-3">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center justify-between mb-1">
+              <h3 class="text-xs font-semibold text-white">Morse Potential Energy Curve V(r)</h3>
+              <span id="morseBondLabel" class="text-xs mono text-cyan-300 font-semibold">H–F Bond</span>
+            </div>
+            <div class="relative h-48 w-full bg-[#04070e] rounded-lg border border-slate-800 overflow-hidden">
+              <canvas id="morseCanvas" class="w-full h-full block"></canvas>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mt-2.5 text-center mono text-[11px]">
+              <div class="bg-slate-950 p-1.5 rounded border border-slate-800"><div class="text-slate-400 text-[10px]">Dissociation Dₑ</div><div id="morseDe" class="text-cyan-300 font-semibold">565 kJ/mol</div></div>
+              <div class="bg-slate-950 p-1.5 rounded border border-slate-800"><div class="text-slate-400 text-[10px]">Equilibrium r₀</div><div id="morseR0" class="text-emerald-300 font-semibold">92 pm</div></div>
+              <div class="bg-slate-950 p-1.5 rounded border border-slate-800"><div class="text-slate-400 text-[10px]">Pauling % Ionic</div><div id="morseIonic" class="text-amber-300 font-semibold">54.7%</div></div>
+            </div>
+          </div>
+        </div>
+        <!-- Tab: Log -->
+        <div id="tabLog" class="tab-pane hidden p-3.5 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <div><h3 class="text-xs font-semibold text-white">Spontaneous Reaction &amp; Enthalpy Feed</h3><p class="text-[11px] text-slate-400">Tracks bond snaps (ΔH &lt; 0) and dissociations (ΔH &gt; 0)</p></div>
+            <button id="btnClearLog" type="button" class="text-[11px] px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400">Clear Log</button>
+          </div>
+          <div id="reactionLogList" class="flex flex-col gap-2 max-h-[380px] overflow-y-auto pr-1 text-xs mono"></div>
+        </div>
+      </aside>
+    </main>
+    <!-- Arch Modal -->
+    <div id="archModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 shadow-2xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <span class="text-[10px] mono uppercase px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Clearstack / Wasm Ready</span>
+            <h2 class="text-base font-bold text-white mt-1">Taking This Sandbox into Antigravity IDE</h2>
+          </div>
+          <button id="btnCloseArchModal" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+        </div>
+        <div class="text-xs text-slate-300 space-y-3 leading-relaxed">
+          <p>This live Canvas prototype runs the <strong>Gaussian Splat Orbital Renderer</strong>, <strong>Morse Potential Solver</strong>, and <strong>Pauling Electronegativity Charge-Transfer Engine</strong> in zero-build ES JavaScript.</p>
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2 mono text-[11px]">
+            <div class="text-cyan-300 font-semibold">// Antigravity Agentic Workflow</div>
+            <div>1. <span class="text-emerald-400">rust-wasm-kernel/</span>: Offload pairwise Morse + Coulomb to Rust (<code class="text-amber-300">wasm-pack build --target web</code>).</div>
+            <div>2. <span class="text-emerald-400">webgpu-splat-pass/</span>: Bind instanced Gaussian orbital lobes to a WGSL compute/fragment pipeline.</div>
+            <div>3. <span class="text-emerald-400">antigravity /swarm</span>: Dispatch parallel agents to compile the Rust Wasm crate and benchmark 60fps splat density.</div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+          <button id="btnExportStateJson" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-600 hover:bg-cyan-500 text-white transition">⬇ Export Sandbox State (JSON)</button>
+          <button id="btnDismissArch" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Back to Simulation</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/pages/sandbox/sandbox-view.js"></script>
+    <script>
+      (function(){const es=new EventSource('/_reload');es.addEventListener('reload',()=>location.reload());es.onerror=()=>{es.close();setTimeout(()=>location.reload(),500);};}());
+      window.addEventListener('unhandledrejection',e=>console.error('[qas]',e.reason));
+      window.addEventListener('error',e=>console.error('[qas]',e.message,e.lineno));
+    </script>
+  </body>
+</html>

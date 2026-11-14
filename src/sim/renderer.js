@@ -1,0 +1,108 @@
+/**
+ * Main simulation canvas renderer — grid, bonds, atoms, labels.
+ * @module sim/renderer
+ */
+
+import SimState from '#store/SimState.js';
+import { ELEMENTS } from '#data/elements.js';
+import { getAtomById } from '#sim/atomManager.js';
+import { detectMolecules } from '#sim/moleculeDetector.js';
+import { drawAtom } from '#sim/rendererAtoms.js';
+import { drawPhaseEffects, drawWavefronts } from '#sim/rendererEffects.js';
+
+export function renderSimulation() {
+  const canvas = document.getElementById('simCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d'),
+    w = canvas.width,
+    h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(30,41,59,0.35)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < w; x += 48) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = 0; y < h; y += 48) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  ctx.save();
+  for (const bond of SimState.bonds) {
+    const a = getAtomById(bond.a),
+      b = getAtomById(bond.b);
+    if (!a || !b) continue;
+    const dChi = (ELEMENTS[b.symbol].chi || 2.2) - (ELEMENTS[a.symbol].chi || 2.2);
+    const sf = Math.max(-0.32, Math.min(0.32, dChi * 0.14));
+    const cx = (a.x + b.x) * 0.5 + (b.x - a.x) * sf,
+      cy = (a.y + b.y) * 0.5 + (b.y - a.y) * sf;
+    if (SimState.showGaussian) {
+      const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 54);
+      g.addColorStop(0, 'rgba(56,189,248,0.36)');
+      g.addColorStop(0.5, 'rgba(99,102,241,0.16)');
+      g.addColorStop(1, 'rgba(15,23,42,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 54, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const dist = Math.hypot(b.x - a.x, b.y - a.y),
+      strain = Math.min(1, Math.max(0, (dist - bond.eqDist) / bond.eqDist));
+    ctx.strokeStyle =
+      strain > 0.35 ? `rgba(251,113,133,${0.85 - strain * 0.4})` : 'rgba(148,163,184,0.55)';
+    ctx.lineWidth = bond.ionicPct > 55 ? 2 : 3;
+    if (bond.ionicPct > 55) ctx.setLineDash([5, 5]);
+    else ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (SimState.showDipoles && Math.abs(dChi) >= 0.35) {
+      ctx.fillStyle = 'rgba(226,232,240,0.78)';
+      ctx.font = '500 10px "JetBrains Mono",monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Δχ=${Math.abs(dChi).toFixed(2)}`, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5 - 8);
+    }
+  }
+  ctx.restore();
+
+  for (const atom of SimState.atoms) drawAtom(ctx, atom);
+  drawPhaseEffects(ctx);
+
+  if (SimState.showMolLabels) {
+    const clusters = detectMolecules();
+    ctx.save();
+    ctx.font = '600 10px "Inter",sans-serif';
+    ctx.textAlign = 'center';
+    for (const cl of clusters) {
+      if (cl.atoms.length < 2 && !(cl.atoms.length === 1 && cl.atoms[0].symbol === 'Ar')) continue;
+      const text =
+        cl.atoms.length === 1 && cl.atoms[0].symbol === 'Ar'
+          ? SimState.bathTemp > 3800
+            ? 'Argon (Still Refuses to Bond)'
+            : 'Argon (Inert Monatomic)'
+          : `${cl.info.macroName} (${cl.info.formula})`;
+      const py = Math.min(h - 14, cl.bottomY + 26),
+        pw = ctx.measureText(text).width + 12;
+      ctx.fillStyle = 'rgba(15,23,42,0.82)';
+      ctx.strokeStyle = 'rgba(56,189,248,0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(cl.cx - pw * 0.5, py - 9, pw, 17, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(text, cl.cx, py);
+    }
+    ctx.restore();
+  }
+
+  drawWavefronts(ctx);
+}
