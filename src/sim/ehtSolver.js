@@ -30,21 +30,26 @@ function overlapSTO(zetaA, zetaB, rBohr) {
  * @returns {number} total EHT energy in eV
  */
 export function computePairEnergy(atomA, atomB) {
-  const elA = ELEMENTS[atomA.symbol], elB = ELEMENTS[atomB.symbol];
+  const elA = ELEMENTS[atomA.symbol],
+    elB = ELEMENTS[atomB.symbol];
   const r = distBohr(atomA, atomB);
   const s01 = overlapSTO(elA.slaterExp, elB.slaterExp, r);
   // 2×2 H matrix
-  const h00 = -elA.IP, h11 = -elB.IP;
+  const h00 = -elA.IP,
+    h11 = -elB.IP;
   const h01 = 0.5 * K_WH * (h00 + h11) * s01;
   // Löwdin: S = [[1, s],[s, 1]], eigenvalues 1±s → S^{-1/2} = [[a+b, a-b],[a-b, a+b]]
   // where a=0.5/sqrt(1+s), b=0.5/sqrt(1-s)
-  const sp = Math.max(1e-9, 1 + s01), sm = Math.max(1e-9, 1 - s01);
-  const a = 0.5 / Math.sqrt(sp), b = 0.5 / Math.sqrt(sm);
-  const p = a + b, q = a - b; // S^{-1/2} = [[p,q],[q,p]]
+  const sp = Math.max(1e-9, 1 + s01),
+    sm = Math.max(1e-9, 1 - s01);
+  const a = 0.5 / Math.sqrt(sp),
+    b = 0.5 / Math.sqrt(sm);
+  const p = a + b,
+    q = a - b; // S^{-1/2} = [[p,q],[q,p]]
   // H' = S^{-1/2} H S^{-1/2}
-  const hp00 = p*p*h00 + 2*p*q*h01 + q*q*h11;
-  const hp11 = q*q*h00 + 2*p*q*h01 + p*p*h11;
-  const hp01 = p*q*h00 + (p*p+q*q)*h01 + p*q*h11;
+  const hp00 = p * p * h00 + 2 * p * q * h01 + q * q * h11;
+  const hp11 = q * q * h00 + 2 * p * q * h01 + p * p * h11;
+  const hp01 = p * q * h00 + (p * p + q * q) * h01 + p * q * h11;
   // eigenvalues of 2×2 symmetric: (tr ± sqrt(tr²-4det))/2
   const tr = hp00 + hp11;
   const disc = Math.max(0, (hp00 - hp11) ** 2 + 4 * hp01 * hp01);

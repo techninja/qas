@@ -47,7 +47,8 @@ export function renderSimulation() {
       cy = (a.y + b.y) * 0.5 + (b.y - a.y) * sf;
     if (SimState.showGaussian) {
       // bond order from EHT scales midpoint splat opacity
-      const boKey1 = `${bond.a}-${bond.b}`, boKey2 = `${bond.b}-${bond.a}`;
+      const boKey1 = `${bond.a}-${bond.b}`,
+        boKey2 = `${bond.b}-${bond.a}`;
       const bo = SimState.bondOrders.get(boKey1) ?? SimState.bondOrders.get(boKey2) ?? 0.5;
       const boAlpha = Math.max(0.12, Math.min(0.55, Math.abs(bo) * 0.4 + 0.15));
       const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 54);

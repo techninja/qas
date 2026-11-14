@@ -12,11 +12,11 @@ import { playQuantumSound } from '#utils/audioSynth.js';
 
 // Expected products per experiment key: all must appear for completion.
 const PRODUCTS = {
-  knallgas:       { needs: ['H2O'],        dH: -484, type: 'Combustion',     sound: 565 },
-  methane_burn:   { needs: ['CO2','H2O'],  dH: -802, type: 'Combustion',     sound: 600 },
-  neutralization: { needs: ['NaCl','H2O'], dH:  -57, type: 'Neutralization', sound: 459 },
-  sodium_water:   { needs: ['NaOH','H2'],  dH: -368, type: 'Redox',          sound: 520 },
-  peroxide_decomp:{ needs: ['H2O','O2'],   dH: -196, type: 'Decomposition',  sound: 495 },
+  knallgas: { needs: ['H2O'], dH: -484, type: 'Combustion', sound: 565 },
+  methane_burn: { needs: ['CO2', 'H2O'], dH: -802, type: 'Combustion', sound: 600 },
+  neutralization: { needs: ['NaCl', 'H2O'], dH: -57, type: 'Neutralization', sound: 459 },
+  sodium_water: { needs: ['NaOH', 'H2'], dH: -368, type: 'Redox', sound: 520 },
+  peroxide_decomp: { needs: ['H2O', 'O2'], dH: -196, type: 'Decomposition', sound: 495 },
 };
 
 /** Called every physics step from physics.js. No-op if no active experiment. */
@@ -32,7 +32,8 @@ export function checkAndRunActivatedReactions() {
   // All products detected — reaction complete
   SimState.experimentCompleted = true;
   const canvas = document.getElementById('simCanvas');
-  const cx = (canvas?.width ?? 720) * 0.5, cy = (canvas?.height ?? 460) * 0.5;
+  const cx = (canvas?.width ?? 720) * 0.5,
+    cy = (canvas?.height ?? 460) * 0.5;
   SimState.waves.push({ x: cx, y: cy, r: 14, maxR: 155, alpha: 0.95, color: '#34d399' });
   playQuantumSound('bond', spec.sound);
   addReactionLog(

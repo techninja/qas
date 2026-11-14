@@ -256,6 +256,40 @@ standard chemistry classroom demonstrations:
 
 ---
 
+## Step 11 — Fullscreen Tablet UI / Collapsible Window System
+
+**Depends on: nothing — can be done any time after Step 8.**
+
+The app is heading toward a tablet-first classroom tool. The current layout
+(fixed left canvas + right inspector panel) doesn't work on a 10" tablet in
+landscape, and the toolbar rows eat canvas space.
+
+**Vision:**
+- Canvas fills the entire screen — no fixed side panel
+- All UI lives in collapsible floating "windows" that can be dragged, minimised,
+  or dismissed: Inspector, Reaction Log, Molecules, Morse Well, Thermal Bath
+- Lab drawer (already done) is the pattern — extend it to all panels
+- Periodic table picker becomes a drawer (same pattern as Lab), not a modal
+- Touch-first: all controls reachable with one thumb, no hover states required
+- Multitouch: two-finger pinch to zoom canvas, two-finger drag to pan
+- `lg:grid-cols-12` layout replaced with a single full-bleed canvas +
+  `position:absolute` panel system
+
+**Files to change:**
+- `src/index.html` — remove `lg:grid-cols-12`, make canvas full-bleed
+- `src/sim/elementPicker.js` — convert overlay modal to drawer (reuse Lab pattern)
+- `src/pages/sandbox/sandboxEventsField.js` — add pinch-zoom + two-finger pan
+- New `src/sim/windowManager.js` — draggable/collapsible panel primitives
+- Each inspector tab becomes a standalone panel component
+
+**Done when:**
+- App usable on iPad in landscape with no horizontal scroll ✓
+- All panels collapsible to icon/tab strip along one edge ✓
+- Periodic table is a drawer, not a modal ✓
+- Pinch-zoom works on canvas ✓
+
+---
+
 ## Dependency Order
 
 ```
@@ -267,8 +301,9 @@ Step 1 ✅ Morse forces
                  ├─ Step 6 Rust/Wasm    ← NEXT
                  ├─ Step 7 WebGPU
                  └─ Step 8 ✅ delete scripted reactions
-                      └─ Step 9 3D + raycasting
-                           └─ Step 10 experiment library
+                      ├─ Step 9 3D + raycasting
+                      ├─ Step 10 experiment library
+                      └─ Step 11 fullscreen tablet UI  ← parallelizable any time
 ```
 
 ---

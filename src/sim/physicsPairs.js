@@ -93,26 +93,30 @@ export function applyPairForces(a, b) {
     }
   }
 
-  // Homonuclear attraction: same-element unbonded pairs that can still bond drift together
-  // Generalises the old H-H-only rule to O2, F2, Cl2, N2, Br2, I2 etc.
+  // Homonuclear attraction: only for fully unbonded atoms (prevents O4/O5 chains)
+  // H2, O2, F2, Cl2, N2, Br2, I2 — atoms with no existing bonds drift toward each other
   if (
     a.symbol === b.symbol &&
-    a.charge === 0 && b.charge === 0 &&
+    a.charge === 0 &&
+    b.charge === 0 &&
     elA.maxBonds > 0 &&
-    getAtomBonds(a.id).length < elA.maxBonds &&
-    getAtomBonds(b.id).length < elB.maxBonds &&
+    getAtomBonds(a.id).length === 0 &&
+    getAtomBonds(b.id).length === 0 &&
     dist < 380
   ) {
-    const hkick = 0.55 * (dist / 380) / Math.sqrt(Math.max(1, elA.defaultMass ?? 1));
+    const hkick = (0.55 * (dist / 380)) / Math.sqrt(Math.max(1, elA.defaultMass ?? 1));
     a.vx += nx * hkick;
     a.vy += ny * hkick;
     b.vx -= nx * hkick;
     b.vy -= ny * hkick;
   }
 
-  // Emergent bond formation: EHT ΔE < threshold (replaces distance-only cap)
+  // Emergent bond formation: EHT ΔE < threshold
   // Skip noble gases — they have maxBonds=0 and closed shells
   if (elA.maxBonds === 0 || elB.maxBonds === 0) return false;
+  // Same-element pairs: only bond if both are fully unbonded (prevents O3, Cl3 chains)
+  const bondsA = getAtomBonds(a.id).length, bondsB = getAtomBonds(b.id).length;
+  if (a.symbol === b.symbol && (bondsA > 0 || bondsB > 0)) return false;
   const cap = (elA.covRadius + elB.covRadius) * 1.15;
   if (
     !(a.symbol === 'Na' && b.symbol === 'Na') &&

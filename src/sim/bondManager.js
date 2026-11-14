@@ -63,6 +63,13 @@ export function createBond(atomA, atomB, silent = false) {
     eqDist,
     ionicPct,
   });
+  // Bleed relative velocity on bond formation so atoms don't immediately bounce apart
+  const dvx = atomB.vx - atomA.vx, dvy = atomB.vy - atomA.vy;
+  const bleed = 0.45;
+  atomA.vx += dvx * bleed * 0.5;
+  atomA.vy += dvy * bleed * 0.5;
+  atomB.vx -= dvx * bleed * 0.5;
+  atomB.vy -= dvy * bleed * 0.5;
   SimState.waves.push({
     x: (atomA.x + atomB.x) * 0.5,
     y: (atomA.y + atomB.y) * 0.5,
@@ -90,8 +97,10 @@ export function breakBond(bondIndex, reason = 'Dissociation') {
     atomB = getAtomById(bond.b);
   SimState.bonds.splice(bondIndex, 1);
   if (atomA && atomB) {
-    atomA.cooldown = 38;
-    atomB.cooldown = 38;
+    // Cooldown scales with bond strength — strong bonds leave longer refractory period
+    const cd = Math.round(20 + Math.min(bond.De, 600) * 0.06);
+    atomA.cooldown = cd;
+    atomB.cooldown = cd;
     const dChi = Math.abs(ELEMENTS[atomA.symbol].chi - ELEMENTS[atomB.symbol].chi);
     if (dChi >= 0.9 && (atomA.symbol === 'H' || atomB.symbol === 'H')) {
       const h = atomA.symbol === 'H' ? atomA : atomB;

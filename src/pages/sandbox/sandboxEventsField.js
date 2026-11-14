@@ -5,8 +5,6 @@
 
 import SimState from '#store/SimState.js';
 import { addReactionLog } from '#sim/bondManager.js';
-import { loadPreset } from '#sim/presets.js';
-import { loadClassicExperiment } from '#sim/experiments.js';
 import { updateInspectorUI } from '#sim/ui.js';
 import { openElementPicker, spawnAt } from '#sim/elementPicker.js';
 import { ELEMENTS } from '#data/elements.js';
@@ -164,7 +162,7 @@ export function bindFieldEvents() {
   // Populate element dropdown
   const elSelect = document.getElementById('spawnElementSelect');
   if (elSelect) {
-    Object.values(ELEMENTS).forEach(e => {
+    Object.values(ELEMENTS).forEach((e) => {
       const opt = document.createElement('option');
       opt.value = e.symbol;
       opt.textContent = `${e.symbol} — ${e.name}`;
@@ -185,15 +183,9 @@ export function bindFieldEvents() {
 
   document.getElementById('btnOpenPicker')?.addEventListener('click', openElementPicker);
 
-  document
-    .querySelectorAll('.preset-btn')
-    .forEach((b) => b.addEventListener('click', () => loadPreset(b.dataset.preset)));
-  document
-    .querySelectorAll('.exp-btn')
-    .forEach((b) => b.addEventListener('click', () => loadClassicExperiment(b.dataset.exp)));
-
   document.getElementById('btnSparkIgnition').addEventListener('click', () => {
-    const cx = sim.width * 0.5, cy = sim.height * 0.5;
+    const cx = sim.width * 0.5,
+      cy = sim.height * 0.5;
     SimState.atoms.forEach((a) => {
       if (a.symbol === 'Ar') return;
       a.vx += (cx - a.x) * 0.035 + (Math.random() - 0.5) * 2.5;

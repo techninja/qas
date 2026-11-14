@@ -9,11 +9,29 @@ import SimState from '#store/SimState.js';
 
 // Periodic table grid positions [symbol, row, col]
 const GRID = [
-  ['H',1,1],                                                            ['He',1,18],
-  ['Li',2,1],['Be',2,2],                    ['B',2,13],['C',2,14],['N',2,15],['O',2,16],['F',2,17],['Ne',2,18],
-  ['Na',3,1],['Mg',3,2],                    ['Al',3,13],['Si',3,14],['P',3,15],['S',3,16],['Cl',3,17],['Ar',3,18],
-  ['K',4,1],['Ca',4,2],['Fe',4,8],          ['Br',4,17],
-  ['I',5,17],
+  ['H', 1, 1],
+  ['He', 1, 18],
+  ['Li', 2, 1],
+  ['Be', 2, 2],
+  ['B', 2, 13],
+  ['C', 2, 14],
+  ['N', 2, 15],
+  ['O', 2, 16],
+  ['F', 2, 17],
+  ['Ne', 2, 18],
+  ['Na', 3, 1],
+  ['Mg', 3, 2],
+  ['Al', 3, 13],
+  ['Si', 3, 14],
+  ['P', 3, 15],
+  ['S', 3, 16],
+  ['Cl', 3, 17],
+  ['Ar', 3, 18],
+  ['K', 4, 1],
+  ['Ca', 4, 2],
+  ['Fe', 4, 8],
+  ['Br', 4, 17],
+  ['I', 5, 17],
 ];
 
 const AVAILABLE = new Set(Object.keys(ELEMENTS));
@@ -29,7 +47,15 @@ function el(tag, cls, html = '') {
 export function spawnAt(symbol, x, y, charge = 0) {
   const elem = ELEMENTS[symbol];
   if (!elem) return null;
-  const atom = createAtom(symbol, x, y, (Math.random()-0.5)*0.4, (Math.random()-0.5)*0.4, elem.defaultMass, charge);
+  const atom = createAtom(
+    symbol,
+    x,
+    y,
+    (Math.random() - 0.5) * 0.4,
+    (Math.random() - 0.5) * 0.4,
+    elem.defaultMass,
+    charge,
+  );
   SimState.selectedAtomId = atom.id;
   return atom;
 }
@@ -50,15 +76,19 @@ function buildGrid(filter = '') {
 
   if (query) {
     // search mode — flat list of matches
-    Object.values(ELEMENTS).filter(e =>
-      e.symbol.toLowerCase().includes(query) || e.name.toLowerCase().includes(query)
-    ).forEach(e => {
-      const btn = el('button', `picker-cell available`, `<span class="sym">${e.symbol}</span><span class="num">${e.Z}</span>`);
-      btn.style.setProperty('--el-color', e.color);
-      btn.title = e.name;
-      btn.addEventListener('click', () => spawnElement(e.symbol));
-      wrap.appendChild(btn);
-    });
+    Object.values(ELEMENTS)
+      .filter((e) => e.symbol.toLowerCase().includes(query) || e.name.toLowerCase().includes(query))
+      .forEach((e) => {
+        const btn = el(
+          'button',
+          `picker-cell available`,
+          `<span class="sym">${e.symbol}</span><span class="num">${e.Z}</span>`,
+        );
+        btn.style.setProperty('--el-color', e.color);
+        btn.title = e.name;
+        btn.addEventListener('click', () => spawnElement(e.symbol));
+        wrap.appendChild(btn);
+      });
     return;
   }
 
@@ -67,9 +97,10 @@ function buildGrid(filter = '') {
   GRID.forEach(([sym, row, col]) => {
     const avail = AVAILABLE.has(sym);
     const e = ELEMENTS[sym];
-    const btn = el('button',
+    const btn = el(
+      'button',
       `picker-cell ${avail ? 'available' : 'unavailable'}`,
-      `<span class="sym">${sym}</span>${e ? `<span class="num">${e.Z}</span>` : ''}`
+      `<span class="sym">${sym}</span>${e ? `<span class="num">${e.Z}</span>` : ''}`,
     );
     btn.style.gridRow = row;
     btn.style.gridColumn = col;
@@ -86,11 +117,19 @@ function closePicker() {
 }
 
 export function openElementPicker() {
-  if (document.getElementById('elementPickerOverlay')) { closePicker(); return; }
+  if (document.getElementById('elementPickerOverlay')) {
+    closePicker();
+    return;
+  }
 
-  const overlay = el('div', 'fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 bg-slate-950/70 backdrop-blur-sm');
+  const overlay = el(
+    'div',
+    'fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 bg-slate-950/70 backdrop-blur-sm',
+  );
   overlay.id = 'elementPickerOverlay';
-  overlay.addEventListener('click', e => { if (e.target === overlay) closePicker(); });
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closePicker();
+  });
 
   overlay.innerHTML = `
     <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col gap-3 p-4">

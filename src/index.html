@@ -77,28 +77,12 @@
         <div class="p-2.5 bg-slate-950/70 border-b border-slate-800/80 flex flex-col gap-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Presets:</span>
-              <button type="button" data-preset="hf_water" class="preset-btn px-2.5 py-1 rounded text-xs font-medium bg-cyan-600/25 text-cyan-200 border border-cyan-500/50 transition">1. HF + H₂O Ionization &amp; Ar</button>
-              <button type="button" data-preset="h2_f2" class="preset-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition">2. H₂ + F₂ → 2HF (-543 kJ)</button>
-              <button type="button" data-preset="nacl_water" class="preset-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition">3. Na⁺Cl⁻ Ionic + Ar Bath</button>
-              <button type="button" data-preset="isotope_ch4" class="preset-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition">4. Isotope Inertia (¹H vs ²D + C)</button>
-            </div>
-            <div class="flex items-center gap-1.5">
+              <button id="btnToggleLab" type="button" class="px-3 py-1.5 rounded text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 transition">🧪 Lab ▾</button>
+              <button id="btnSparkIgnition" type="button" class="px-2.5 py-1 rounded text-xs font-semibold bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-400/50 transition">✨ Spark (Eₐ)</button>
               <button id="btnHeatShock" type="button" class="px-2.5 py-1 rounded text-xs font-medium bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition">⚡ Thermal Pulse</button>
               <button id="btnCoolBath" type="button" class="px-2.5 py-1 rounded text-xs font-medium bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 transition">❄️ Cool Bath</button>
               <button id="btnClearField" type="button" class="px-2 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-400 border border-slate-800 transition">Clear</button>
             </div>
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-900">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 mr-1">🧪 Classic Experiments:</span>
-              <button type="button" data-exp="knallgas" class="exp-btn px-2.5 py-1 rounded text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/40 transition">🔥 2H₂ + O₂ Ignition</button>
-              <button type="button" data-exp="methane_burn" class="exp-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-amber-200/90 border border-slate-800 transition">💥 CH₄ + 2O₂ Combustion</button>
-              <button type="button" data-exp="neutralization" class="exp-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-emerald-200/90 border border-slate-800 transition">🧪 HCl + NaOH Neutralization</button>
-              <button type="button" data-exp="sodium_water" class="exp-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-rose-200/90 border border-slate-800 transition">⚡ Na Metal + H₂O</button>
-              <button type="button" data-exp="peroxide_decomp" class="exp-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-sky-200/90 border border-slate-800 transition">🫧 2H₂O₂ Disproportionation</button>
-            </div>
-            <button id="btnSparkIgnition" type="button" class="px-2.5 py-1 rounded text-xs font-semibold bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-400/50 transition">✨ Spark / Collide (Eₐ)</button>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-900">
             <div class="flex flex-wrap items-center gap-1">
@@ -125,6 +109,17 @@
         </div>
         <!-- Canvas -->
         <div id="canvasContainer" class="relative flex-1 min-h-[380px] sm:min-h-[480px] w-full overflow-hidden">
+          <!-- Lab Drawer -->
+          <div id="labDrawer" class="hidden absolute top-0 left-0 right-0 z-20 bg-slate-950/97 backdrop-blur border-b border-amber-500/30 flex flex-col gap-2 p-3 max-h-[55%] overflow-y-auto">
+            <div class="flex items-center gap-2">
+              <input id="labSearch" type="text" placeholder="Search by name, formula, or tag…"
+                class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+              <button id="labClearSearch" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs border border-slate-700">✕ Clear</button>
+              <button id="labDrawerClose" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs border border-slate-700">Close ▴</button>
+            </div>
+            <div id="labTagBar" class="flex flex-wrap gap-1.5"></div>
+            <div id="labCardList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
           <canvas id="simCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
           <div id="expGuideHud" class="hidden absolute top-3 left-3 z-10 bg-slate-950/90 backdrop-blur border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-xs max-w-md shadow-xl">
             <div class="flex items-center justify-between gap-2">

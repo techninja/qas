@@ -80,10 +80,10 @@ export function classifyCluster(atoms) {
   if (n === 2 && f === 2) return MOLECULE_BY_KEY['F2'];
   if (n === 2 && cl === 2) return MOLECULE_BY_KEY['Cl2'];
 
-  const allSymbols = [...new Set(atoms.map(a => a.symbol))].sort((a, b) =>
-    a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? -1 : b === 'H' ? 1 : a.localeCompare(b)
+  const allSymbols = [...new Set(atoms.map((a) => a.symbol))].sort((a, b) =>
+    a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? -1 : b === 'H' ? 1 : a.localeCompare(b),
   );
-  const hill = allSymbols.map(s => s + (counts[s] > 1 ? counts[s] : '')).join('');
+  const hill = allSymbols.map((s) => s + (counts[s] > 1 ? counts[s] : '')).join('');
   return stub(
     hill,
     hill,
