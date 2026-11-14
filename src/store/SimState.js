@@ -30,6 +30,11 @@
  * @property {AudioContext|null} audioCtx
  * @property {{ time:string, text:string, deltaH:number, tag:string }[]} reactionLog
  * @property {number} morseScale
+ * @property {Float64Array|null} atomDensity
+ * @property {Map<string,number>} bondOrders
+ * @property {Float64Array|null} orbitalCoeffs
+ * @property {number[]} ehtAtomIds
+ * @property {number} ehtStep
  */
 
 /** @type {SimState} */
@@ -59,6 +64,11 @@ const SimState = {
   audioCtx: null,
   reactionLog: [],
   morseScale: 0.00018,
+  atomDensity: null,
+  bondOrders: new Map(),
+  orbitalCoeffs: null,
+  ehtAtomIds: [],
+  ehtStep: 0,
 };
 
 export default SimState;

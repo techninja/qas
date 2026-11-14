@@ -3,7 +3,6 @@
  * @module data/elements
  */
 
-/** @type {Record<string, { symbol:string, name:string, Z:number, defaultMass:number, isotopes:number[], isotopeNames:Record<number,string>, chi:number, maxBonds:number, valenceTarget:number, baseValence:number, covRadius:number, color:string, glow:string, config:string }>} */
 export const ELEMENTS = {
   H: {
     symbol: 'H',
@@ -19,6 +18,8 @@ export const ELEMENTS = {
     covRadius: 32,
     epsilon: 0.3,
     sigma: 120,
+    IP: 13.6,
+    slaterExp: 1.2,
     color: '#38bdf8',
     glow: 'rgba(56,189,248,0.48)',
     config: '1s¹',
@@ -37,6 +38,8 @@ export const ELEMENTS = {
     covRadius: 46,
     epsilon: 0.36,
     sigma: 170,
+    IP: 11.26,
+    slaterExp: 1.63,
     color: '#10b981',
     glow: 'rgba(16,185,129,0.45)',
     config: '1s² 2s² 2p²',
@@ -55,6 +58,8 @@ export const ELEMENTS = {
     covRadius: 44,
     epsilon: 0.65,
     sigma: 152,
+    IP: 13.62,
+    slaterExp: 2.28,
     color: '#f43f5e',
     glow: 'rgba(244,63,94,0.48)',
     config: '1s² 2s² 2p⁴',
@@ -73,6 +78,8 @@ export const ELEMENTS = {
     covRadius: 42,
     epsilon: 0.55,
     sigma: 147,
+    IP: 17.42,
+    slaterExp: 2.55,
     color: '#a3e635',
     glow: 'rgba(163,230,53,0.50)',
     config: '1s² 2s² 2p⁵',
@@ -91,6 +98,8 @@ export const ELEMENTS = {
     covRadius: 58,
     epsilon: 0.5,
     sigma: 227,
+    IP: 5.14,
+    slaterExp: 0.73,
     color: '#f59e0b',
     glow: 'rgba(245,158,11,0.45)',
     config: '[Ne] 3s¹',
@@ -109,6 +118,8 @@ export const ELEMENTS = {
     covRadius: 54,
     epsilon: 1.06,
     sigma: 175,
+    IP: 13.01,
+    slaterExp: 2.03,
     color: '#22c55e',
     glow: 'rgba(34,197,94,0.45)',
     config: '[Ne] 3s² 3p⁵',
@@ -127,6 +138,8 @@ export const ELEMENTS = {
     covRadius: 56,
     epsilon: 1.0,
     sigma: 188,
+    IP: 15.76,
+    slaterExp: 2.16,
     color: '#a855f7',
     glow: 'rgba(168,85,247,0.42)',
     config: '[Ne] 3s² 3p⁶ (Closed Octet)',

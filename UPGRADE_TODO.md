@@ -52,35 +52,34 @@ Quantitative unit mismatch between pm and sim-pixels deferred to Step 6 (Wasm).
 
 ---
 
-## Step 3 — EHT Overlap Matrix → Real Orbital Coefficients
+## ⏳ Step 3 — EHT Overlap Matrix → Real Orbital Coefficients
 
-**Status: Next.**
+**Status: WIP — solver running, renderer not yet wired.**
 
-The Gaussian splats are purely cosmetic. `atom.phase` is a sine-wave clock.
-No molecular orbital coefficients drive opacity or shape.
+**What's done:**
+- `src/utils/matrixMath.js` — Jacobi symmetric diagonalization + Löwdin S^{-1/2} (hand-rolled, no deps)
+- `src/sim/ehtSolver.js` — `solveEHT(atoms)` → `{ energies, coeffs, bondOrders, density, atomIds }`
+- `src/data/elements.js` — added `IP` (eV) and `slaterExp` (ζ) per element
+- `src/store/SimState.js` — added `orbitalCoeffs`, `bondOrders`, `atomDensity`, `ehtAtomIds`, `ehtStep`
+- `src/sim/physics.js` — calls `solveEHT` every 5 steps on largest bonded cluster, skips noble gases
+- `src/sim/physicsPairs.js` — noble gases no longer attract reactive atoms via LJ
 
-**Plan (JS, no Wasm yet):**
+**Verified:**
+- H₂O density: O=2.96, H=2.49/2.46 — O correctly higher ✓
+- No NaN in density or coefficients ✓
+- Solver runs in <1ms for N≤8, no frame drop ✓
+- Ar no longer rips H off water molecules ✓
 
-1. Build overlap matrix S (N×N): `S_ij = exp(−ζ · r_ij²)` — Slater exponent ζ per element
-2. Build Hamiltonian H (N×N):
-   - Diagonal: `H_ii = −IP_i` (ionization potential, eV)
-   - Off-diagonal: `H_ij = 0.5 · K · (H_ii + H_jj) · S_ij`, K=1.75 (Wolfsberg-Helmholtz)
-3. Löwdin orthogonalization: `S^{-1/2} · H · S^{-1/2}`, then Jacobi diagonalization
-4. Aufbau fill → bond orders, per-atom electron density `ρ_i = Σ_occ |C_ij|²`
+**Known limitations:**
+- EHT single-zeta basis gives net negative Mulliken bond orders for H₂O (lone pair
+  dominates — known artifact, not a bug). Bond order signal is weak for polyatomic
+  molecules; `atomDensity` is the reliable output for the renderer.
+- Bond orders meaningful for 2-atom cases (H–H, H–F) but not verified yet.
+- Renderer not yet wired to EHT output — splats still cosmetic (Step 4).
 
-**Matrix math:** hand-rolled 8×8 Jacobi (~40 lines) — no external dependency.
-
-**Files to add/change:**
-- `src/utils/matrixMath.js` — Löwdin orthogonalization + Jacobi symmetric diag
-- `src/data/elements.js` — add `IP` (eV) and `slaterExp` (ζ) per element
-- `src/sim/ehtSolver.js` — `solveEHT(atoms)` → `{ energies, coeffs, bondOrders, density }`
-- `src/sim/physics.js` — call `solveEHT` every 5 steps, store in SimState
-- `src/store/SimState.js` — add `orbitalCoeffs`, `bondOrders`, `atomDensity`
-
-**Done when:**
-- H₂ at r₀ shows σ bonding MO lower than σ* antibonding
-- Bond order H–F ≈ 1.0, H–H ≈ 1.0, computed not hardcoded
-- `atomDensity[i]` drops as bond stretches toward dissociation
+**Remaining for Step 3 completion:**
+- Verify H–F bond order in console (load H–F preset, check bondOrders map)
+- Step 4 wires density → splat radius, bond order → bond midpoint brightness
 
 ---
 

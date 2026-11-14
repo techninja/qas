@@ -22,24 +22,27 @@ export function applyPairForces(a, b) {
 
   const elA = ELEMENTS[a.symbol],
     elB = ELEMENTS[b.symbol];
-  // Lennard-Jones 12-6 (Lorentz-Berthelot mixing rules)
-  // sigma scaled by 0.56 px/pm to match Morse eqDist convention
-  const sigma = (elA.sigma + elB.sigma) * 0.5 * 0.56;
-  const eps = Math.sqrt(elA.epsilon * elB.epsilon);
-  const cutoff = sigma * 3.5;
-  if (dist < cutoff) {
-    const safeDist = Math.max(dist, sigma * 0.55);
-    const sr = sigma / safeDist,
-      sr6 = sr * sr * sr * sr * sr * sr;
-    const raw = ((24 * eps) / safeDist) * (2 * sr6 * sr6 - sr6) * 8;
-    const f = Math.min(2.0, Math.max(-2.0, raw));
-    if (a.id !== SimState.draggingAtomId) {
-      a.vx -= (nx * f) / Math.max(1, a.mass * 0.25);
-      a.vy -= (ny * f) / Math.max(1, a.mass * 0.25);
-    }
-    if (b.id !== SimState.draggingAtomId) {
-      b.vx += (nx * f) / Math.max(1, b.mass * 0.25);
-      b.vy += (ny * f) / Math.max(1, b.mass * 0.25);
+  // LJ: noble gases only interact with other noble gases, not reactive atoms
+  const nobleA = elA.maxBonds === 0,
+    nobleB = elB.maxBonds === 0;
+  if (nobleA === nobleB) {
+    const sigma = (elA.sigma + elB.sigma) * 0.5 * 0.56;
+    const eps = Math.sqrt(elA.epsilon * elB.epsilon);
+    const cutoff = sigma * 3.5;
+    if (dist < cutoff) {
+      const safeDist = Math.max(dist, sigma * 0.55);
+      const sr = sigma / safeDist,
+        sr6 = sr * sr * sr * sr * sr * sr;
+      const raw = ((24 * eps) / safeDist) * (2 * sr6 * sr6 - sr6) * 8;
+      const f = Math.min(2.0, Math.max(-2.0, raw));
+      if (a.id !== SimState.draggingAtomId) {
+        a.vx -= (nx * f) / Math.max(1, a.mass * 0.25);
+        a.vy -= (ny * f) / Math.max(1, a.mass * 0.25);
+      }
+      if (b.id !== SimState.draggingAtomId) {
+        b.vx += (nx * f) / Math.max(1, b.mass * 0.25);
+        b.vy += (ny * f) / Math.max(1, b.mass * 0.25);
+      }
     }
   }
   if (a.charge !== 0 && b.charge !== 0 && dist < 240) {

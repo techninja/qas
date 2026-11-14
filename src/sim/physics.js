@@ -9,6 +9,7 @@ import { getAtomById, getAtomBonds } from '#sim/atomManager.js';
 import { breakBond } from '#sim/bondManager.js';
 import { applyPairForces } from '#sim/physicsPairs.js';
 import { checkAndRunActivatedReactions } from '#sim/reactionRules.js';
+import { solveEHT } from '#sim/ehtSolver.js';
 
 /** @param {number} width @param {number} height */
 export function stepPhysics(width, height) {
@@ -109,6 +110,46 @@ export function stepPhysics(width, height) {
   if (tensionHud) tensionHud.classList.toggle('hidden', !showTension);
   if (!SimState.experimentCompleted && SimState.atoms.length >= 4)
     checkAndRunActivatedReactions(false);
+
+  // EHT solver — run every 5 physics steps, per bonded cluster, skip noble gases
+  SimState.ehtStep = (SimState.ehtStep + 1) % 5;
+  if (SimState.ehtStep === 0 && SimState.bonds.length > 0) {
+    // find connected clusters via union-find
+    const visited = new Set();
+    const clusters = [];
+    for (const bond of SimState.bonds) {
+      if (visited.has(bond.a) && visited.has(bond.b)) continue;
+      // BFS from bond.a
+      const cluster = new Set([bond.a]);
+      const queue = [bond.a];
+      while (queue.length) {
+        const id = queue.shift();
+        for (const b of SimState.bonds) {
+          const other = b.a === id ? b.b : b.b === id ? b.a : null;
+          if (other !== null && !cluster.has(other)) {
+            cluster.add(other);
+            queue.push(other);
+          }
+        }
+      }
+      cluster.forEach((id) => visited.add(id));
+      clusters.push(cluster);
+    }
+    // solve EHT on largest cluster (most interesting)
+    const largest = clusters.sort((a, b) => b.size - a.size)[0];
+    if (largest) {
+      const clusterAtoms = SimState.atoms
+        .filter((a) => largest.has(a.id) && ELEMENTS[a.symbol].maxBonds > 0)
+        .slice(0, 8);
+      if (clusterAtoms.length >= 2) {
+        const result = solveEHT(clusterAtoms);
+        SimState.atomDensity = result.density;
+        SimState.orbitalCoeffs = result.coeffs;
+        SimState.bondOrders = result.bondOrders;
+        SimState.ehtAtomIds = result.atomIds;
+      }
+    }
+  }
 
   const pad = 42;
   for (const atom of SimState.atoms) {
