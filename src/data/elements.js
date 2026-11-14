@@ -29,6 +29,7 @@ export const BOND_TABLE = {
   'H-N':   { De: 391, r0: 101, alpha: 1.948 },
   'H-O':   { De: 459, r0: 96,  alpha: 2.203 },
   'F-H':   { De: 565, r0: 92,  alpha: 2.219 },
+  'H-P':   { De: 322, r0: 144, alpha: 1.780 },
   'H-S':   { De: 363, r0: 134, alpha: 1.814 },
   'H-Br':  { De: 366, r0: 141, alpha: 1.869 },
   'H-I':   { De: 297, r0: 161, alpha: 1.724 },

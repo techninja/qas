@@ -9,7 +9,8 @@ import { checkAndRunActivatedReactions } from '#sim/reactions.js';
 import { loadPreset } from '#sim/presets.js';
 import { loadClassicExperiment } from '#sim/experiments.js';
 import { updateInspectorUI } from '#sim/ui.js';
-import { openElementPicker } from '#sim/elementPicker.js';
+import { openElementPicker, spawnAt } from '#sim/elementPicker.js';
+import { ELEMENTS } from '#data/elements.js';
 
 const DOUBLE_TAP_MS = 300;
 const DRAG_THRESHOLD = 6; // px movement before a tap becomes a drag
@@ -74,6 +75,15 @@ export function bindFieldEvents() {
     SimState.pointerX = p.x;
     SimState.pointerY = p.y;
     tapDownPos = p;
+
+    // Shift+click: spawn armed element at cursor
+    if (e.shiftKey) {
+      const sym = document.getElementById('spawnElementSelect')?.value;
+      const charge = parseInt(document.getElementById('spawnChargeSelect')?.value ?? '0', 10);
+      if (sym) spawnAt(sym, p.x, p.y, charge);
+      return;
+    }
+
     const pick = nearestAtom(p);
     if (!pick) {
       SimState.selectedMoleculeIds.clear();
@@ -151,6 +161,28 @@ export function bindFieldEvents() {
       labelMorse.textContent = `×${(v / 18).toFixed(2)}`;
     });
   }
+
+  // Populate element dropdown
+  const elSelect = document.getElementById('spawnElementSelect');
+  if (elSelect) {
+    Object.values(ELEMENTS).forEach(e => {
+      const opt = document.createElement('option');
+      opt.value = e.symbol;
+      opt.textContent = `${e.symbol} — ${e.name}`;
+      elSelect.appendChild(opt);
+    });
+  }
+
+  // Spawn button
+  document.getElementById('btnSpawnSelected')?.addEventListener('click', () => {
+    const sym = elSelect?.value;
+    const charge = parseInt(document.getElementById('spawnChargeSelect')?.value ?? '0', 10);
+    if (!sym) return;
+    const canvas = document.getElementById('simCanvas');
+    const cx = (canvas?.width ?? 600) * 0.5 + (Math.random() - 0.5) * 80;
+    const cy = (canvas?.height ?? 400) * 0.5 + (Math.random() - 0.5) * 60;
+    spawnAt(sym, cx, cy, charge);
+  });
 
   document.getElementById('btnOpenPicker')?.addEventListener('click', openElementPicker);
 

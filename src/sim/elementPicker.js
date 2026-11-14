@@ -25,14 +25,20 @@ function el(tag, cls, html = '') {
   return e;
 }
 
-function spawnElement(symbol) {
+/** Spawn at explicit canvas coords — used by toolbar and shift+click. */
+export function spawnAt(symbol, x, y, charge = 0) {
   const elem = ELEMENTS[symbol];
-  if (!elem) return;
-  const canvas = document.getElementById('simCanvas');
-  const cx = (canvas?.width ?? 600) * 0.5 + (Math.random() - 0.5) * 120;
-  const cy = (canvas?.height ?? 400) * 0.5 + (Math.random() - 0.5) * 80;
-  const atom = createAtom(symbol, cx, cy, (Math.random()-0.5)*0.5, (Math.random()-0.5)*0.5, elem.defaultMass);
+  if (!elem) return null;
+  const atom = createAtom(symbol, x, y, (Math.random()-0.5)*0.4, (Math.random()-0.5)*0.4, elem.defaultMass, charge);
   SimState.selectedAtomId = atom.id;
+  return atom;
+}
+
+function spawnElement(symbol) {
+  const canvas = document.getElementById('simCanvas');
+  const cx = (canvas?.width ?? 600) * 0.5 + (Math.random() - 0.5) * 80;
+  const cy = (canvas?.height ?? 400) * 0.5 + (Math.random() - 0.5) * 60;
+  spawnAt(symbol, cx, cy);
   closePicker();
 }
 

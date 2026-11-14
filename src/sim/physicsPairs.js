@@ -7,6 +7,10 @@ import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { getAtomBonds, canAtomBond } from '#sim/atomManager.js';
 import { createBond } from '#sim/bondManager.js';
+import { computePairEnergy } from '#sim/ehtSolver.js';
+
+// Unbonded reference energy for a single atom: HOMO = -IP in EHT diagonal
+const _atomRefE = (sym) => -ELEMENTS[sym].IP;
 
 /** @param {import('#sim/atomManager.js').Atom} a @param {import('#sim/atomManager.js').Atom} b */
 export function applyPairForces(a, b) {
@@ -22,10 +26,11 @@ export function applyPairForces(a, b) {
 
   const elA = ELEMENTS[a.symbol],
     elB = ELEMENTS[b.symbol];
-  // LJ: noble gases only interact with other noble gases, not reactive atoms
+  // LJ vdW: all pairs — noble+reactive uses reduced scale so Ar drifts but doesn't bond
   const nobleA = elA.maxBonds === 0,
     nobleB = elB.maxBonds === 0;
-  if (nobleA === nobleB) {
+  const mixedNoble = nobleA !== nobleB;
+  {
     const sigma = (elA.sigma + elB.sigma) * 0.5 * 0.56;
     const eps = Math.sqrt(elA.epsilon * elB.epsilon);
     const cutoff = sigma * 3.5;
@@ -33,7 +38,7 @@ export function applyPairForces(a, b) {
       const safeDist = Math.max(dist, sigma * 0.55);
       const sr = sigma / safeDist,
         sr6 = sr * sr * sr * sr * sr * sr;
-      const raw = ((24 * eps) / safeDist) * (2 * sr6 * sr6 - sr6) * 8;
+      const raw = ((24 * eps) / safeDist) * (2 * sr6 * sr6 - sr6) * (mixedNoble ? 1.5 : 8);
       const f = Math.min(2.0, Math.max(-2.0, raw));
       if (a.id !== SimState.draggingAtomId) {
         a.vx -= (nx * f) / Math.max(1, a.mass * 0.25);
@@ -65,10 +70,11 @@ export function applyPairForces(a, b) {
     getAtomBonds(b.id).length === 0 &&
     dist < 380
   ) {
-    a.vx += nx * 0.65;
-    a.vy += ny * 0.65;
-    b.vx -= nx * 0.65;
-    b.vy -= ny * 0.65;
+    const hkick = 0.65 * (dist / 380);
+    a.vx += nx * hkick;
+    a.vy += ny * hkick;
+    b.vx -= nx * hkick;
+    b.vy -= ny * hkick;
     if (dist < 85) {
       a.cooldown = 0;
       b.cooldown = 0;
@@ -108,7 +114,10 @@ export function applyPairForces(a, b) {
     }
   }
 
-  const cap = (ELEMENTS[a.symbol].covRadius + ELEMENTS[b.symbol].covRadius) * 1.15;
+  // Emergent bond formation: EHT ΔE < threshold (replaces distance-only cap)
+  // Skip noble gases — they have maxBonds=0 and closed shells
+  if (elA.maxBonds === 0 || elB.maxBonds === 0) return false;
+  const cap = (elA.covRadius + elB.covRadius) * 1.15;
   if (
     !(a.symbol === 'Na' && b.symbol === 'Na') &&
     dist < cap &&
@@ -116,7 +125,10 @@ export function applyPairForces(a, b) {
     b.cooldown === 0 &&
     canAtomBond(a, b) &&
     canAtomBond(b, a)
-  )
-    createBond(a, b, false);
+  ) {
+    const eRef = _atomRefE(a.symbol) + _atomRefE(b.symbol);
+    const ePair = computePairEnergy(a, b);
+    if (ePair - eRef < -0.5) createBond(a, b, false);
+  }
   return false;
 }

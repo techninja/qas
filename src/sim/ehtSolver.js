@@ -9,22 +9,51 @@ import { jacobi, loewdinInvSqrt, matMul } from '#utils/matrixMath.js';
 
 const K_WH = 1.75; // Wolfsberg-Helmholtz constant
 
-/**
- * Distance between two atoms in sim pixels, converted to Bohr via 0.56 px/pm → pm → Bohr.
- * 1 Bohr = 52.9 pm. Scale: px → pm via /0.56, pm → Bohr via /52.9
- */
+/** px → Bohr via 0.56 px/pm scale and 1 Bohr = 52.9 pm */
 function distBohr(a, b) {
   const px = Math.hypot(b.x - a.x, b.y - a.y);
   return px / (0.56 * 52.9);
 }
 
-/**
- * Slater-type overlap integral approximation: S_ij = exp(-ζ_avg * r²_bohr * 0.3)
- * Simplified but captures the exponential decay correctly.
- */
+/** Slater-type overlap integral approximation */
 function overlapSTO(zetaA, zetaB, rBohr) {
   const zetaAvg = (zetaA + zetaB) * 0.5;
   return Math.exp(-zetaAvg * rBohr * rBohr * 0.18);
+}
+
+/**
+ * Fast 2-atom EHT energy — returns total electronic energy (eV) for the pair at current positions.
+ * Unbonded reference: E_ref = −IP_A − IP_B (each atom's HOMO = −IP in EHT diagonal).
+ * ΔE = computePairEnergy(a,b) − E_ref < 0 means bonding is energetically favourable.
+ * @param {import('#sim/atomManager.js').Atom} atomA
+ * @param {import('#sim/atomManager.js').Atom} atomB
+ * @returns {number} total EHT energy in eV
+ */
+export function computePairEnergy(atomA, atomB) {
+  const elA = ELEMENTS[atomA.symbol], elB = ELEMENTS[atomB.symbol];
+  const r = distBohr(atomA, atomB);
+  const s01 = overlapSTO(elA.slaterExp, elB.slaterExp, r);
+  // 2×2 H matrix
+  const h00 = -elA.IP, h11 = -elB.IP;
+  const h01 = 0.5 * K_WH * (h00 + h11) * s01;
+  // Löwdin: S = [[1, s],[s, 1]], eigenvalues 1±s → S^{-1/2} = [[a+b, a-b],[a-b, a+b]]
+  // where a=0.5/sqrt(1+s), b=0.5/sqrt(1-s)
+  const sp = Math.max(1e-9, 1 + s01), sm = Math.max(1e-9, 1 - s01);
+  const a = 0.5 / Math.sqrt(sp), b = 0.5 / Math.sqrt(sm);
+  const p = a + b, q = a - b; // S^{-1/2} = [[p,q],[q,p]]
+  // H' = S^{-1/2} H S^{-1/2}
+  const hp00 = p*p*h00 + 2*p*q*h01 + q*q*h11;
+  const hp11 = q*q*h00 + 2*p*q*h01 + p*p*h11;
+  const hp01 = p*q*h00 + (p*p+q*q)*h01 + p*q*h11;
+  // eigenvalues of 2×2 symmetric: (tr ± sqrt(tr²-4det))/2
+  const tr = hp00 + hp11;
+  const disc = Math.max(0, (hp00 - hp11) ** 2 + 4 * hp01 * hp01);
+  const e1 = (tr - Math.sqrt(disc)) * 0.5; // bonding MO
+  const e2 = (tr + Math.sqrt(disc)) * 0.5; // antibonding MO
+  // Aufbau: fill valence electrons (2 per MO)
+  const totalV = Math.max(0, elA.baseValence) + Math.max(0, elB.baseValence);
+  const nOcc = Math.min(2, Math.ceil(totalV / 2));
+  return nOcc >= 2 ? 2 * e1 + 2 * e2 : 2 * e1;
 }
 
 /**
