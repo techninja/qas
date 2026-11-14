@@ -12,6 +12,53 @@ import { checkAndRunActivatedReactions } from '#sim/reactionRules.js';
 import { solveEHT } from '#sim/ehtSolver.js';
 import { stepPhysicsWasm, wasmReady } from '#sim/wasmBridge.js';
 
+/**
+ * VSEPR harmonic angle forces — for each A-B-C triplet where B has vseprAngle,
+ * apply restoring force pushing the angle toward θ₀.
+ */
+function applyAngleForces() {
+  for (const b of SimState.atoms) {
+    const θ0 = ELEMENTS[b.symbol].vseprAngle;
+    if (!θ0) continue;
+    const bBonds = SimState.bonds.filter((bd) => bd.a === b.id || bd.b === b.id);
+    if (bBonds.length < 2) continue;
+    const neighbors = bBonds.map((bd) => getAtomById(bd.a === b.id ? bd.b : bd.a)).filter(Boolean);
+    // All unique A-B-C triplets
+    for (let i = 0; i < neighbors.length; i++) {
+      for (let j = i + 1; j < neighbors.length; j++) {
+        const a = neighbors[i], c = neighbors[j];
+        const ax = a.x - b.x, ay = a.y - b.y, az = a.z - b.z;
+        const cx = c.x - b.x, cy = c.y - b.y, cz = c.z - b.z;
+        const ra = Math.sqrt(ax*ax + ay*ay + az*az);
+        const rc = Math.sqrt(cx*cx + cy*cy + cz*cz);
+        if (ra < 1 || rc < 1) continue;
+        const dot = (ax*cx + ay*cy + az*cz) / (ra * rc);
+        const cosθ = Math.max(-1, Math.min(1, dot));
+        const θ = Math.acos(cosθ);
+        const dθ = θ - θ0;
+        if (Math.abs(dθ) < 0.001) continue;
+        // kθ in sim units — tuned to be stiff but not fight Morse
+        const kθ = 0.0012;
+        const sinθ = Math.sqrt(Math.max(1e-6, 1 - cosθ*cosθ));
+        // Gradient of θ w.r.t. position of a: (c_hat - cosθ·a_hat) / (ra·sinθ)
+        const fMag = -kθ * dθ / sinθ;
+        const fax = fMag * (cx/rc - cosθ * ax/ra) / ra;
+        const fay = fMag * (cy/rc - cosθ * ay/ra) / ra;
+        const faz = fMag * (cz/rc - cosθ * az/ra) / ra;
+        const fcx = fMag * (ax/ra - cosθ * cx/rc) / rc;
+        const fcy = fMag * (ay/ra - cosθ * cy/rc) / rc;
+        const fcz = fMag * (az/ra - cosθ * cz/rc) / rc;
+        if (a.id !== SimState.draggingAtomId) { a.vx += fax; a.vy += fay; a.vz += faz; }
+        if (c.id !== SimState.draggingAtomId) { c.vx += fcx; c.vy += fcy; c.vz += fcz; }
+        // Newton's 3rd: b gets equal and opposite
+        if (b.id !== SimState.draggingAtomId) {
+          b.vx -= fax + fcx; b.vy -= fay + fcy; b.vz -= faz + fcz;
+        }
+      }
+    }
+  }
+}
+
 /** @param {number} width @param {number} height */
 export function stepPhysics(width, height) {
   if (SimState.paused) return;
@@ -118,6 +165,7 @@ export function stepPhysics(width, height) {
     }
   }
   if (tensionHud) tensionHud.classList.toggle('hidden', !showTension);
+  applyAngleForces();
   if (!SimState.experimentCompleted) checkAndRunActivatedReactions();
 
   // EHT solver — run every 5 physics steps, per bonded cluster, skip noble gases

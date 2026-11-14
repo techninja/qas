@@ -43,6 +43,7 @@ export const ELEMENTS = {
     color: '#10b981',
     glow: 'rgba(16,185,129,0.45)',
     config: '1s² 2s² 2p²',
+    vseprAngle: 1.9106, // 109.5° tetrahedral
   },
   N: {
     symbol: 'N',
@@ -63,6 +64,7 @@ export const ELEMENTS = {
     color: '#818cf8',
     glow: 'rgba(129,140,248,0.48)',
     config: '1s² 2s² 2p³',
+    vseprAngle: 1.8675, // 107.0° pyramidal
   },
   O: {
     symbol: 'O',
@@ -83,6 +85,7 @@ export const ELEMENTS = {
     color: '#f43f5e',
     glow: 'rgba(244,63,94,0.48)',
     config: '1s² 2s² 2p⁴',
+    vseprAngle: 1.8238, // 104.5° bent
   },
   F: {
     symbol: 'F',
@@ -163,6 +166,7 @@ export const ELEMENTS = {
     color: '#fb923c',
     glow: 'rgba(251,146,60,0.48)',
     config: '[Ne] 3s² 3p³',
+    vseprAngle: 1.8675, // 107.0° pyramidal
   },
   S: {
     symbol: 'S',
@@ -183,6 +187,7 @@ export const ELEMENTS = {
     color: '#facc15',
     glow: 'rgba(250,204,21,0.48)',
     config: '[Ne] 3s² 3p⁴',
+    vseprAngle: 1.8151, // 104.0° bent (like H2S)
   },
   Cl: {
     symbol: 'Cl',

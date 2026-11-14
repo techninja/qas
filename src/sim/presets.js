@@ -35,14 +35,17 @@ export function loadPreset(key) {
     const f1 = createAtom('F', cx - 120, cy - 30, 0.3, 0.1, 19),
       h1 = createAtom('H', cx - 64, cy - 30, 0.3, 0.1);
     createBond(f1, h1, true);
-    const o1 = createAtom('O', cx + 45, cy - 20, -0.25, 0.15),
-      h2 = createAtom('H', cx + 5, cy + 18, -0.25, 0.15),
-      h3 = createAtom('H', cx + 88, cy + 18, -0.25, 0.15);
+    // H₂O at 104.5°: O at center, H atoms at ±52.25° from vertical
+    const ohPx = 96 * 0.56, θh = 104.5 * Math.PI / 180;
+    const hDx = Math.sin(θh / 2) * ohPx, hDy = Math.cos(θh / 2) * ohPx;
+    const o1 = createAtom('O', cx + 45, cy - 20, -0.25, 0.15);
+    const h2 = createAtom('H', cx + 45 - hDx, cy - 20 + hDy, -0.25, 0.15);
+    const h3 = createAtom('H', cx + 45 + hDx, cy - 20 + hDy, -0.25, 0.15);
     createBond(o1, h2, true);
     createBond(o1, h3, true);
-    const o2 = createAtom('O', cx - 30, cy + 110, 0.15, -0.2),
-      h4 = createAtom('H', cx - 72, cy + 145, 0.15, -0.2),
-      h5 = createAtom('H', cx + 14, cy + 145, 0.15, -0.2);
+    const o2 = createAtom('O', cx - 30, cy + 110, 0.15, -0.2);
+    const h4 = createAtom('H', cx - 30 - hDx, cy + 110 + hDy, 0.15, -0.2);
+    const h5 = createAtom('H', cx - 30 + hDx, cy + 110 + hDy, 0.15, -0.2);
     createBond(o2, h4, true);
     createBond(o2, h5, true);
     createAtom('Ar', cx + 165, cy - 95, -0.18, 0.12, 40);

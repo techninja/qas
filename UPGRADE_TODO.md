@@ -310,6 +310,42 @@ standard chemistry classroom demonstrations:
 
 ---
 
+## Step 12 — Force Field Visualization Mode
+
+**Depends on: Step 9. Parallelizable with Step 11.**
+
+Users default to a gravity/planets mental model. The actual forces here —
+Morse potential wells, LJ vdW attraction/repulsion, Coulomb, VSEPR angle
+torque — are qualitatively different and non-intuitive. A toggleable overlay
+that makes these fields *visible* would be a strong teaching tool.
+
+**Vision:**
+- Toggle button: "⚡ Fields" overlays a color-coded Gaussian splat of the
+  force landscape on the canvas
+- Each force type gets a distinct color channel:
+  - Morse bond tension: amber → red gradient along bond axis
+  - LJ vdW: blue (attractive well) / orange (repulsive core) halo around atoms
+  - Coulomb: cyan (+) / magenta (−) field lines between charged atoms
+  - VSEPR angle torque: green arc showing angular deviation from θ₀
+- Intensity encodes magnitude — faint at equilibrium, vivid under strain
+- Additive blending so overlapping fields accumulate naturally
+- Pedagogical labels: "Pauli repulsion", "London dispersion", "Morse well",
+  "VSEPR restoring torque" on hover/tap
+
+**Files to add:**
+- `src/sim/rendererFields.js` — computes and draws force field overlay
+
+**Files to change:**
+- `src/sim/renderer.js` — call `drawFieldOverlay(ctx)` when mode active
+- `src/index.html` — Fields toggle button in toolbar
+
+**Done when:**
+- LJ repulsive core visible as orange halo when two atoms overlap ✓
+- Morse bond tension colors amber→red as bond stretches ✓
+- VSEPR arc shows green at 104.5°, red when distorted ✓
+
+---
+
 ## Step 11 — Fullscreen Tablet UI / Collapsible Window System
 
 **Depends on: nothing — can be done any time after Step 8.**
