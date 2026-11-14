@@ -10,6 +10,7 @@ import { breakBond } from '#sim/bondManager.js';
 import { applyPairForces } from '#sim/physicsPairs.js';
 import { checkAndRunActivatedReactions } from '#sim/reactionRules.js';
 import { solveEHT } from '#sim/ehtSolver.js';
+import { stepPhysicsWasm, wasmReady } from '#sim/wasmBridge.js';
 
 /** @param {number} width @param {number} height */
 export function stepPhysics(width, height) {
@@ -49,9 +50,13 @@ export function stepPhysics(width, height) {
     }
   }
 
-  outer: for (let i = 0; i < SimState.atoms.length; i++) {
-    for (let j = i + 1; j < SimState.atoms.length; j++) {
-      if (applyPairForces(SimState.atoms[i], SimState.atoms[j])) continue outer;
+  // Wasm replaces only the O(N²) pair forces (LJ + Coulomb).
+  // Bond formation (EHT gate) still runs in JS physicsPairs via the else path.
+  if (!wasmReady() || !stepPhysicsWasm(width, height)) {
+    outer: for (let i = 0; i < SimState.atoms.length; i++) {
+      for (let j = i + 1; j < SimState.atoms.length; j++) {
+        if (applyPairForces(SimState.atoms[i], SimState.atoms[j])) continue outer;
+      }
     }
   }
 

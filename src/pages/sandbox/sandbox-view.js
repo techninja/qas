@@ -53,7 +53,7 @@ function loop() {
       );
       _firstTick = false;
     }
-    if (!wasmReady() || !stepPhysicsWasm(c.width, c.height)) stepPhysics(c.width, c.height);
+    stepPhysics(c.width, c.height);
     renderSimulation();
     renderQuarkInspector();
     renderMorseCurve();
