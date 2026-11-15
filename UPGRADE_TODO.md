@@ -406,24 +406,28 @@ These are the immediate next experiments to run. Each one has a clear pass/fail.
   break (break rule threshold), fragments don’t recombine (Coulomb/EHT gate)
 - **Debug:** Shift+D during ramp, check bond events log for break reasons
 
+### 1. H₂O thermal dissociation
+- Load HF + 2 H₂O preset, ramp bath to 3098K
+- **Pass:** O-H bonds break, H⁺ and O⁻ fragments visible, labels correct
+- **Result ✅:** All 4 O-H bonds break between 2917–2972K (onset thr=2760K correct).
+  Bond break logging confirmed: stochastic rule firing correctly, chance values
+  match formula. KE explosion after break (H at 160 kJ/mol) is physically correct
+  — light H takes most kinetic energy from broken O-H by momentum conservation.
+
 ### 2. H⁺ + O⁻ recombination (ionic snap)
 - Manually rip O from H₂O, observe H⁺ and O⁻ fragments
 - **Pass:** Coulomb attraction pulls them back together, new O-H bond forms
-- **Fail modes:** fragments drift apart without bonding (Coulomb too weak,
-  cooldown too long, EHT gate rejecting ionic pair)
-- **Debug:** Shift+D, check bond event rejections and dE values for H⁺-O⁻ pair
-
-### 3. F-H bond stability across temperature range
-- Load HF + 2 H₂O, step through BEC → Room → Pyrolysis
-- **Pass:** F-H stable at room temp, dissociates only above ~5600K onset
-  (De=565 kJ/mol → thr = 0.05×565/R = 3398K onset)
-- **Fail modes:** F-H breaks at room temp (break rule too aggressive),
-  never breaks at plasma (break rule too conservative)
-
-### 4. Ar inertness
-- Ar should never bond to anything at any temperature
-- **Pass:** Ar label stays “Argon (Inert Monatomic)” throughout
-- **Fail modes:** Ar bonds to H or O (maxBonds guard failing)
+- **Status ⚠️:** Not yet working. Diagnosed issues:
+  1. Molecule-drag coefficient (0.28) was whipping bonded H to 25000 kJ/mol on
+     release, causing immediate mechanical strain breaks. Fixed to 0.12.
+  2. fi=0 angle fix was causing slow bond expansion — replaced with fi=-(fj+fk)
+     minus radial projections along each bond direction.
+  3. Ionic capture radius widened to 2.5× covRadius for opposite-charge pairs
+     (was 1.3× — H⁺ never got within covalent range at room-temp velocities).
+  4. Coulomb force may still be too weak to pull H⁺ back against thermal motion
+     at 298K — needs re-test after drag fix.
+- **Next:** Re-test manual rip at 298K with new drag coefficient. Check bond
+  event log for 'formed' or 'rejected' events on H⁺-O⁻ approach.
 
 ---
 

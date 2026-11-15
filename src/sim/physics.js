@@ -13,6 +13,7 @@ import { checkBondFormation } from '#sim/physicsPairs.js';
 import { checkAndRunActivatedReactions } from '#sim/reactionRules.js';
 import { solveEHT } from '#sim/ehtSolver.js';
 import { stepPhysicsWasm, wasmReady } from '#sim/wasmBridge.js';
+import { logBondEvent } from '#sim/physicsDebug.js';
 
 /** @param {number} width @param {number} height */
 export function stepPhysics(width, height) {
@@ -88,9 +89,11 @@ export function stepPhysics(width, height) {
       }
     }
     if (dist > bond.eqDist * 2.15 || Math.random() < breakChance) {
-      breakBond(i,
-        SimState.bathTemp > 3800 ? 'Super Plasma'
-          : dist > bond.eqDist * 2.15 ? 'Mechanical Strain' : 'Thermal Pyrolysis');
+      const reason = SimState.bathTemp > 3800 ? 'Super Plasma'
+        : dist > bond.eqDist * 2.15 ? 'Mechanical Strain' : 'Thermal Pyrolysis';
+      logBondEvent('broken', `${a.symbol}${bond.a}-${b.symbol}${bond.b}`,
+        `T=${Math.round(SimState.bathTemp)}K chance=${breakChance.toFixed(3)} dist=${dist.toFixed(0)}pm eqDist=${bond.eqDist.toFixed(0)}pm`);
+      breakBond(i, reason);
     }
   }
   if (tensionHud) tensionHud.classList.toggle('hidden', !showTension);
@@ -135,8 +138,8 @@ export function stepPhysics(width, height) {
   for (const atom of SimState.atoms) {
     if (atom.id === SimState.draggingAtomId) {
       if (SimState.selectedMoleculeIds.size > 1) {
-        atom.vx = (SimState.pointerX - atom.x) * 0.28;
-        atom.vy = (SimState.pointerY - atom.y) * 0.28;
+        atom.vx = (SimState.pointerX - atom.x) * 0.12;
+        atom.vy = (SimState.pointerY - atom.y) * 0.12;
       } else {
         atom.x = SimState.pointerX;
         atom.y = SimState.pointerY;

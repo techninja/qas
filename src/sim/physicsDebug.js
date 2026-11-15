@@ -12,15 +12,17 @@
 
 import { ELEMENTS } from '#data/elements.js';
 
-const ATOM_STRIDE = 10;
-const RING_SIZE   = 120;
-const R_GAS       = 0.0083144626;
+const ATOM_STRIDE  = 10;
+const RING_SIZE    = 120;
+const MAX_WINDOWS  = 4;  // auto-stop after this many dumps (~8s at 60fps)
+const R_GAS        = 0.0083144626;
 
-let _capturing = false;
-let _autodump  = false;
-let _frameNum  = 0;
-let _frames    = []; // [{frame, angles[], ke_mean, ke_target}]
-let _events    = []; // bond formation/break events
+let _capturing     = false;
+let _autodump      = false;
+let _frameNum      = 0;
+let _frames        = [];
+let _events        = [];
+let _windowsDumped = 0;
 
 export function initPhysicsDebug(autostart = false) {
   if (autostart) {
@@ -42,7 +44,7 @@ export function initPhysicsDebug(autostart = false) {
   });
 }
 
-function _reset() { _frames = []; _events = []; _frameNum = 0; }
+function _reset() { _frames = []; _events = []; _frameNum = 0; _windowsDumped = 0; }
 
 /**
  * Call once per Wasm frame.
@@ -102,9 +104,6 @@ export function physicsDebugFrame(atoms, bonds, outBuf, idToIdx, bathTemp) {
     if (!keBySpecies[sym]) keBySpecies[sym] = { sum: 0, n: 0 };
     keBySpecies[sym].sum += ke;
     keBySpecies[sym].n++;
-    if (frame === 1) {
-      console.log(`[physicsDebug] f1 atom[${i}] ${sym}${atoms[i].id} mass=${atoms[i].mass} vx=${vx.toFixed(4)} vy=${vy.toFixed(4)} KE=${ke.toFixed(4)}`);
-    }
   }
 
   // --- KE ---
@@ -123,9 +122,15 @@ export function physicsDebugFrame(atoms, bonds, outBuf, idToIdx, bathTemp) {
   if (_frames.length > RING_SIZE) _frames.shift();
 
   if (_autodump && _frameNum >= RING_SIZE) {
-    _autodump  = false;
-    _capturing = false;
+    _windowsDumped++;
     _print();
+    if (_windowsDumped >= MAX_WINDOWS) {
+      _autodump  = false;
+      _capturing = false;
+      console.info(`[physicsDebug] 🔴 auto-stopped after ${MAX_WINDOWS} windows — Shift+D to restart`);
+    } else {
+      _reset();
+    }
   }
 }
 

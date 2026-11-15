@@ -109,7 +109,15 @@ fn accumulate_forces(buf: &mut [f64], snap: &[f64], n: usize, bonds: &[f64], ang
         let fky = -k_eff * (uy - cos_t*vy) / rk;
         buf[ji*ATOM_STRIDE+4] += fjx; buf[ji*ATOM_STRIDE+5] += fjy;
         buf[ki*ATOM_STRIDE+4] += fkx; buf[ki*ATOM_STRIDE+5] += fky;
-        // ci gets zero — no radial compression on center atom
+        // fi = -(fj+fk) but strip radial components along each bond to prevent
+        // bond expansion in 2D. Project fi onto tangents of both bonds, apply half each.
+        let fix = -(fjx + fkx);
+        let fiy = -(fjy + fky);
+        // tangent of j-bond at ci: perp to ux/uy
+        let tj_dot = fix*ux + fiy*uy;
+        let tk_dot = fix*vx + fiy*vy;
+        buf[ci*ATOM_STRIDE+4] += fix - tj_dot*ux*0.5 - tk_dot*vx*0.5;
+        buf[ci*ATOM_STRIDE+5] += fiy - tj_dot*uy*0.5 - tk_dot*vy*0.5;
     }
 
     // Non-bonded: LJ + Coulomb — exclude 1-2 and 1-3

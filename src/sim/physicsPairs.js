@@ -31,18 +31,22 @@ export function checkBondFormation(a, b) {
 
   const dx = b.x - a.x, dy = b.y - a.y;
   const dist = Math.sqrt(dx*dx + dy*dy);
-  const cap = (elA.covRadius + elB.covRadius) * 1.3;
+  // Ionic pairs (opposite charges) get a wider capture radius — Coulomb pulls
+  // them together but they need to get within bonding range to snap.
+  const ionicCapture = (a.charge * b.charge < 0);
+  const cap = (elA.covRadius + elB.covRadius) * (ionicCapture ? 2.5 : 1.3);
 
   if (dist > cap) return false;
 
+  // Within covalent range — log regardless of EHT outcome
   const label = `${a.symbol}${a.id}-${b.symbol}${b.id}`;
   const eRef  = _atomRefE(a.symbol) + _atomRefE(b.symbol);
   const dE    = computePairEnergy(a, b) - eRef;
   if (dE < -0.5) {
-    logBondEvent('formed', label, `dE=${dE.toFixed(2)} eV, dist=${dist.toFixed(0)}pm`);
+    logBondEvent('formed',   label, `dE=${dE.toFixed(2)} eV, dist=${dist.toFixed(0)}pm`);
     createBond(a, b, false);
     return true;
   }
-  logBondEvent('rejected', label, `dE=${dE.toFixed(2)} eV >= -0.5, dist=${dist.toFixed(0)}pm`);
+  logBondEvent('rejected', label, `dE=${dE.toFixed(2)} eV >= -0.5, dist=${dist.toFixed(0)}pm, cap=${cap.toFixed(0)}pm`);
   return false;
 }
