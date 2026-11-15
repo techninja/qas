@@ -147,35 +147,41 @@ This becomes more meaningful in Step 6 when Wasm gives real pm units.
 
 **What changed:**
 
-- `wasm-kernel/Cargo.toml` + `wasm-kernel/src/lib.rs` — Verlet + Morse + LJ + Coulomb
-  in Rust. Units: pm, amu, eV. `wasm-bindgen` export: `step_physics(atoms, bonds, ...)`.
-  Atom stride=10, bond stride=5 flat f64 arrays.
-- `scripts/build-wasm.js` — runs `wasm-pack build --target web --release`, copies
-  `wasm-kernel/pkg/` → `src/vendor/wasm-kernel/`.
-- `clearstack.spec.js` — extension with `watchExts:['.rs','.toml']`,
-  `watchPaths:['wasm-kernel']`, `runExtCmd` triggers `build-wasm.js` on Rust changes.
-- `src/sim/wasmBridge.js` — `initWasm()` loads Wasm at startup (async, non-blocking).
-  `stepPhysicsWasm(width, height)` packs SimState atoms+bonds into flat f64 arrays,
-  calls Rust kernel, unpacks positions+velocities back to px. Returns false if Wasm
-  not ready → JS physics fallback.
-- `src/index.html` — import map entry: `"#wasm-kernel": "/vendor/wasm-kernel/wasm_kernel.js"`.
-- `src/pages/sandbox/sandbox-view.js` — `initWasm()` called at DOMContentLoaded.
-  RAF loop: `stepPhysicsWasm || stepPhysics` fallback.
-- `.gitignore` + `.env` `SPEC_IGNORE_DIRS` — `wasm-kernel/target/` and `wasm-kernel/pkg/`
-  excluded from git and spec watch.
+- `wasm-kernel/Cargo.toml` + `wasm-kernel/src/lib.rs` — BAOAB Langevin integrator
+  (6 × 0.25fs substeps per frame). Units: pm/fs/u/kJ·mol⁻¹. Owns all forces:
+  Morse, LJ, Coulomb, UFF angle. Atom stride=10, bond stride=5, angle stride=6.
+- Pure 2D: z/vz eliminated from Wasm and all JS. ATOM_STRIDE reduced 15→10.
+  Root cause: old z-drift bug — Langevin noise on vz with no restoring force
+  caused z random-walk, spuriously stretching Morse distances and collapsing bonds.
+- BAOAB thermostat: γ=0.05 fs⁻¹ (τ=20fs ≈ 2×T_vib O-H). splitmix64 finalizer
+  for per-atom RNG seed — fixes zero-seed bug that injected 37σ velocity spikes.
+- morseScale corrected 0.00032→1.0. Bond break rule fixed (was treating kJ/mol
+  as K). O uffX1 corrected 350→304pm (vdW sigma, not UFF bond parameter).
+- Temperature ramping: `targetBathTemp` + α=0.05 ramp prevents thermal shock.
+- JS fallback physics deleted. Wasm owns all forces; JS owns bond formation/breaking,
+  EHT, drag, boundary clamp.
+- `src/sim/physicsDebug.js` — new debug module: angle fidelity, thermostat KE
+  per species, bond events, splitmix64-verified RNG distribution.
+- fi=0 angle fix: center atom gets no radial compression in 2D (fj/fk are
+  provably purely tangential; fi=-(fj+fk) has radial components that compress
+  bonds in 2D — suppressed, Langevin bath absorbs momentum difference).
 
-**Verified:**
+**Verified (physicsDebug.js):**
 
-- `wasm-pack build` succeeds: 15K `.wasm` binary ✅
-- `node scripts/build-wasm.js` copies to `src/vendor/wasm-kernel/` ✅
-- Import map resolves `#wasm-kernel` to `/vendor/wasm-kernel/wasm_kernel.js` ✅
-- JS fallback active until Wasm loads (non-blocking `initWasm()`) ✅
+- H-O-H angle: target=104.51° mean_err≈0° σ=4° max|err|=12° at 298K ✓
+- Thermostat KE: mean(all)=0.99, mean(f60+)=0.85 at 298K ✓
+- Per-species KE spread (F/H/O/Ar) within ±30-40% — expected for N=9 atoms ✓
+- No monotonic energy drain; no zero-seed RNG spikes ✓
+- wasm-sha256-prefix=9bd9f0e4 (γ=0.05 build) ✓
 
-**Known limitation:** Wasm kernel currently handles Verlet + Morse + LJ + Coulomb.
- EHT solver (Jacobi + Löwdin) stays in JS for now — it runs every 5 steps on ≤8
- atoms and is not the bottleneck. Wasm EHT is Step 6b when N>20 becomes an issue.
- Bond formation (EHT ΔE gate) also stays in JS `physicsPairs.js` — Wasm only
- integrates already-known bonds.
+**Known limitation — pure 2D is a temporary simplification:**
+Real molecules exist in 3D. The current pure-2D kernel is a stable base, but
+the correct long-term model is 3D with a soft z-confinement potential (see Step 9).
+This keeps molecules near the viewing plane (microscope-slide metaphor) while
+allowing correct 3D geometry, chirality, and out-of-plane bending.
+
+**Known limitation:** EHT solver (Jacobi + Löwdin) stays in JS — runs every
+5 steps on ≤8 atoms, not the bottleneck. Wasm EHT is Step 6b when N>20.
 
 ---
 
@@ -231,44 +237,49 @@ comes in Step 6 (Wasm) when we can afford per-step energy gradients.
 
 ---
 
-## Step 9 — 3D Coordinates + VSEPR Angle Forces
+## Step 9 — 3D Coordinates + z-Confinement + VSEPR Angle Forces
 
 **Depends on: Step 8.**
 
-Everything is 2D. Bond angles (H₂O 104.5°, CH₄ 109.5°) are meaningless in 2D.
-VSEPR geometry requires 3D — angle forces between bonded triplets only work
-correctly when atoms can move out of plane.
+**Vision — microscope-slide model:**
+Molecules exist in full 3D. The canvas is an orthographic top-down projection
+— like a microscope slide. Atoms move freely in x/y/z; the renderer projects
+onto xy. z gives depth cues only (±10% splat size, no perspective distortion).
+Chirality, out-of-plane bending, and stereochemistry fall out naturally.
 
-**Phase 1 — coords + physics (this session):**
+**Why pure-2D was a temporary fix:**
+The old 3D code had a z-drift bug: Langevin noise on vz with no restoring force
+caused z to random-walk, spuriously stretching Morse distances. The fix was to
+eliminate z entirely (Step 6). The correct long-term fix is a soft z-confinement
+potential that keeps atoms near z=0 without hard-constraining them.
 
-- `src/store/SimState.js` — add `z`, `vz` to atom typedef
+**Phase 1 — restore 3D + z-confinement:**
+
+- `wasm-kernel/src/lib.rs` — restore x/y/z/vx/vy/vz (ATOM_STRIDE 10→15).
+  Add z-confinement: `F_z = -k_z · z` per atom, `k_z ~ 0.01 × k_morse_OH`
+  so confinement frequency << bond frequency. Thermostat applies to vz too.
+- `src/sim/wasmBridge.js` — pack/unpack z/vz, stride 10→15
 - `src/sim/atomManager.js` — `createAtom` gets `z=0, vz=0`
-- `src/sim/physics.js` — 3D Verlet (add z/vz), 3D distance in Morse loop
-- `src/sim/physicsPairs.js` — 3D distance in LJ + Coulomb + bond formation
 - `src/sim/ehtSolver.js` — `distBohr` uses 3D hypot
-- `src/sim/renderer.js` — orthographic projection: screenX=x, screenY=y,
-  depth hint on splat radius `* (1 + z * kDepth)`, depth-sort atoms before draw
-- `src/pages/sandbox/sandboxEventsField.js` — hit test unchanged (2D screen coords)
-- `src/sim/wasmBridge.js` — pack/unpack z/vz (stride 12)
-- `wasm-kernel/src/lib.rs` — 3D distance in LJ + Coulomb
+- `src/sim/physicsPairs.js` — 3D distance in bond formation check
+- `src/sim/renderer.js` — depth hint: splat radius `× (1 + z × kDepth)`,
+  depth-sort atoms before draw
+- `src/sim/physicsDebug.js` — add z-drift monitor (should stay near 0)
 
-**Phase 2 — VSEPR angle forces (next session):**
+**Phase 2 — correct 3D spawn geometry:**
 
-- `src/sim/physics.js` — angle force between bonded triplets A-B-C:
-  `F = kθ · (θ - θ₀) · ∂θ/∂r` pushing toward target angle
-- `src/data/elements.js` — add `vseprAngle` per element (O=104.5°, C=109.5°, N=107°)
-- Spawn recipes updated to place atoms at correct 3D geometry
-
-**Renderer vision (glass slide):**
-Orthographic top-down. Canvas aspect ratio stays wide. z gives depth cues only
-(splat size ±10%, no perspective distortion). Molecules rotate freely in 3D,
-user sees the 2D projection — like a microscope slide.
+- `src/sim/presets.js` — H₂O spawns with H atoms at correct 3D positions
+  (104.5° in the xy plane, z=0). CH₄ tetrahedral. NH₃ pyramidal.
+- Verify angle forces work correctly in 3D (fi=0 fix no longer needed —
+  out-of-plane motion absorbs the radial component naturally)
 
 **Done when:**
 
-- H₂O spawns at 104.5° and holds angle under thermal jitter ✓
+- H₂O holds 104.5° ±3° at 298K in 3D ✓
+- z stays within ±20pm (confinement working) ✓
 - CH₄ tetrahedral geometry stable ✓
 - Ar clustering still works (3D LJ) ✓
+- physicsDebug z-drift monitor shows no random walk ✓
 
 ---
 
@@ -383,9 +394,40 @@ landscape, and the toolbar rows eat canvas space.
 
 ---
 
-## Dependency Order
+## Chemistry Confirmations — Pre-Step-9 Validation
 
-```
+**Before restoring 3D, verify the 2D physics base is chemically correct.**
+These are the immediate next experiments to run. Each one has a clear pass/fail.
+
+### 1. H₂O thermal dissociation
+- Load HF + 2 H₂O preset, ramp bath to 3098K
+- **Pass:** O-H bonds break, H⁺ and O⁻ fragments visible, labels correct
+- **Fail modes:** instant explosion (thermal shock — check ramp), bonds never
+  break (break rule threshold), fragments don’t recombine (Coulomb/EHT gate)
+- **Debug:** Shift+D during ramp, check bond events log for break reasons
+
+### 2. H⁺ + O⁻ recombination (ionic snap)
+- Manually rip O from H₂O, observe H⁺ and O⁻ fragments
+- **Pass:** Coulomb attraction pulls them back together, new O-H bond forms
+- **Fail modes:** fragments drift apart without bonding (Coulomb too weak,
+  cooldown too long, EHT gate rejecting ionic pair)
+- **Debug:** Shift+D, check bond event rejections and dE values for H⁺-O⁻ pair
+
+### 3. F-H bond stability across temperature range
+- Load HF + 2 H₂O, step through BEC → Room → Pyrolysis
+- **Pass:** F-H stable at room temp, dissociates only above ~5600K onset
+  (De=565 kJ/mol → thr = 0.05×565/R = 3398K onset)
+- **Fail modes:** F-H breaks at room temp (break rule too aggressive),
+  never breaks at plasma (break rule too conservative)
+
+### 4. Ar inertness
+- Ar should never bond to anything at any temperature
+- **Pass:** Ar label stays “Argon (Inert Monatomic)” throughout
+- **Fail modes:** Ar bonds to H or O (maxBonds guard failing)
+
+---
+
+
 Step 1 ✅ Morse forces
   └─ Step 2 ✅ LJ/vdW
        └─ Step 3 ✅ EHT solver
