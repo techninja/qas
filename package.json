@@ -41,6 +41,7 @@
     "postinstall": "node scripts/setup.js",
     "test": "node scripts/test.js",
     "spec": "node scripts/spec.js",
+    "build:wasm": "node scripts/build-wasm.js",
     "release": "node scripts/release.js"
   },
   "dependencies": {

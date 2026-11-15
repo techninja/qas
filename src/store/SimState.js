@@ -17,6 +17,7 @@
  * @property {number} pointerX
  * @property {number} pointerY
  * @property {number} bathTemp
+ * @property {number} targetBathTemp
  * @property {boolean} paused
  * @property {boolean} showGaussian
  * @property {boolean} showMonteCarlo
@@ -51,6 +52,7 @@ const SimState = {
   pointerX: 0,
   pointerY: 0,
   bathTemp: 298,
+  targetBathTemp: 298,
   paused: false,
   showGaussian: true,
   showMonteCarlo: true,
@@ -63,7 +65,7 @@ const SimState = {
   audioEnabled: false,
   audioCtx: null,
   reactionLog: [],
-  morseScale: 0.00032,
+  morseScale: 1.0,
   pxPerPm: 0.56,
   atomDensity: null,
   bondOrders: new Map(),

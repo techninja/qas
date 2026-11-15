@@ -9,10 +9,10 @@ import { jacobi, loewdinInvSqrt, matMul } from '#utils/matrixMath.js';
 
 const K_WH = 1.75; // Wolfsberg-Helmholtz constant
 
-/** px → Bohr via 0.56 px/pm scale and 1 Bohr = 52.9 pm */
+/** Distance in Bohr between two atoms (2D) */
 function distBohr(a, b) {
-  const pm = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
-  return pm / 52.9; // 1 Bohr = 52.9 pm
+  const pm = Math.hypot(b.x - a.x, b.y - a.y);
+  return pm / 52.9;
 }
 
 /** Slater-type overlap integral approximation */
@@ -115,15 +115,28 @@ export function solveEHT(atoms) {
   for (let mo = 0; mo < nOcc; mo++)
     for (let i = 0; i < n; i++) density[i] += 2 * sortedC[i * n + mo] * sortedC[i * n + mo];
 
-  // Bond orders: P_ij = Σ_occ 2·C_i·S_ij·C_j (Mulliken, overlap-weighted)
+  // Wiberg Bond Index (Löwdin) — uses C_L = Cprime (eigenvectors in orthonormal Löwdin basis)
+  // P_L[μ][ν] = Σ_k_occ n_k · C_L[μ][k] · C_L[ν][k]
+  // WBI_AB = Σ_{μ∈A} Σ_{ν∈B} (P_L[μ][ν])²   (always ≥ 0, no negative bond orders)
+  // Löwdin charge: q_A = Z_A_val - P_L[μ][μ]
+  const sortedCL = new Float64Array(n * n); // Cprime sorted by energy
+  for (let col = 0; col < n; col++)
+    for (let row = 0; row < n; row++) sortedCL[row * n + col] = Cprime[row * n + order[col]];
+
+  const PL = new Float64Array(n * n);
+  for (let mo = 0; mo < nOcc; mo++)
+    for (let mu = 0; mu < n; mu++)
+      for (let nu = 0; nu < n; nu++)
+        PL[mu * n + nu] += 2 * sortedCL[mu * n + mo] * sortedCL[nu * n + mo];
+
+  // Overwrite density with Löwdin diagonal
+  for (let i = 0; i < n; i++) density[i] = PL[i * n + i];
+
+  // WBI_AB = Σ_{μ∈A} Σ_{ν∈B} P_L[μ][ν]² — one orbital per atom in this basis, so μ=i, ν=j
   const bondOrders = new Map();
   for (let i = 0; i < n; i++)
-    for (let j = i + 1; j < n; j++) {
-      let p = 0;
-      for (let mo = 0; mo < nOcc; mo++)
-        p += 2 * sortedC[i * n + mo] * S[i * n + j] * sortedC[j * n + mo];
-      bondOrders.set(`${sub[i].id}-${sub[j].id}`, p);
-    }
+    for (let j = i + 1; j < n; j++)
+      bondOrders.set(`${sub[i].id}-${sub[j].id}`, PL[i * n + j] ** 2);
 
   return { energies: sortedE, coeffs: sortedC, bondOrders, density, atomIds: sub.map((a) => a.id) };
 }

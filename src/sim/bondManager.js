@@ -38,7 +38,7 @@ export function createBond(atomA, atomB, silent = false) {
     return false;
   const params = getBondParams(atomA.symbol, atomB.symbol);
   const ionicPct = computePaulingIonicPercent(atomA.symbol, atomB.symbol);
-  const eqDist = params.r0 * 0.56;
+  const eqDist = params.r0; // pm — matches BAOAB unit system
   if (ionicPct >= 60) {
     const elA = ELEMENTS[atomA.symbol],
       elB = ELEMENTS[atomB.symbol];

@@ -15,18 +15,18 @@ import { formatTempUnits, sliderToK, kToSlider } from '#utils/thermalDomain.js';
 
 export function bindControlEvents() {
   document.getElementById('btnHeatShock').addEventListener('click', () => {
-    SimState.bathTemp = Math.min(8000, SimState.bathTemp + 1400);
-    document.getElementById('sliderTemp').value = kToSlider(SimState.bathTemp);
+    SimState.targetBathTemp = Math.min(8000, SimState.targetBathTemp + 1400);
+    document.getElementById('sliderTemp').value = kToSlider(SimState.targetBathTemp);
     updateThermalBathUI();
     SimState.atoms.forEach((a) => {
       const s = 5.2 / Math.sqrt(Math.max(1, a.mass));
       a.vx += (Math.random() - 0.5) * s * 2;
       a.vy += (Math.random() - 0.5) * s * 2;
     });
-    addReactionLog(`Thermal Shock: ${formatTempUnits(SimState.bathTemp)}`, +180, 'Thermal');
+    addReactionLog(`Thermal Shock: ${formatTempUnits(SimState.targetBathTemp)}`, +180, 'Thermal');
   });
   document.getElementById('btnCoolBath').addEventListener('click', () => {
-    SimState.bathTemp = 298;
+    SimState.targetBathTemp = 298;
     document.getElementById('sliderTemp').value = kToSlider(298);
     updateThermalBathUI();
     SimState.atoms.forEach((a) => {
@@ -36,13 +36,13 @@ export function bindControlEvents() {
     addReactionLog('Bath reset to 298K.', -80, 'Cooling');
   });
   document.getElementById('sliderTemp').addEventListener('input', (e) => {
-    SimState.bathTemp = sliderToK(parseInt(e.target.value, 10));
+    SimState.targetBathTemp = sliderToK(parseInt(e.target.value, 10));
     updateThermalBathUI();
   });
   document.querySelectorAll('.temp-jump-btn').forEach((b) =>
     b.addEventListener('click', () => {
       const t = parseInt(b.dataset.tempJump, 10);
-      SimState.bathTemp = t;
+      SimState.targetBathTemp = t;
       document.getElementById('sliderTemp').value = kToSlider(t);
       updateThermalBathUI();
       if (t <= 5)

@@ -21,4 +21,9 @@ execSync('wasm-pack build --target web --out-dir pkg --release', {
 
 if (existsSync(outDir)) rmSync(outDir, { recursive: true });
 cpSync(resolve(kernelDir, 'pkg'), outDir, { recursive: true });
-console.log('✅ wasm-kernel → src/vendor/wasm-kernel/');
+
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+const wasm = readFileSync(resolve(outDir, 'wasm_kernel_bg.wasm'));
+const hash = createHash('sha256').update(wasm).digest('hex').slice(0, 8);
+console.log(`✅ wasm-kernel → src/vendor/wasm-kernel/  sha256=${hash}`);

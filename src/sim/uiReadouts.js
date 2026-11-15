@@ -8,7 +8,7 @@ import { getAtomBonds } from '#sim/atomManager.js';
 import { getThermalDomain, formatTempUnits } from '#utils/thermalDomain.js';
 
 export function updateThermalBathUI() {
-  const t = SimState.bathTemp,
+  const t = SimState.targetBathTemp,
     dom = getThermalDomain(t);
   const lbl = document.getElementById('labelTemp');
   if (lbl) lbl.textContent = formatTempUnits(t);

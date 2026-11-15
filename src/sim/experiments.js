@@ -52,6 +52,7 @@ export function loadClassicExperiment(key) {
   SimState.activeExperiment = key;
   SimState.experimentCompleted = false;
   SimState.bathTemp = key === 'peroxide_decomp' ? 220 : 298;
+  SimState.targetBathTemp = SimState.bathTemp;
   const sl = document.getElementById('sliderTemp');
   if (sl) sl.value = kToSlider(SimState.bathTemp);
   updateThermalBathUI();

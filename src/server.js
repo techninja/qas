@@ -29,6 +29,13 @@ watch('src', { recursive: true }, () => {
 
 app.use(express.static('src'));
 
+// Inject server-side env flags as a JS module so the browser can read them.
+// Set QAS_PHYSICS_DEBUG=1 in .env.local to auto-start bond capture from frame 0.
+app.get('/debug-config.js', (_req, res) => {
+  res.setHeader('Content-Type', 'application/javascript');
+  res.send(`export const PHYSICS_DEBUG_AUTOSTART = ${process.env.QAS_PHYSICS_DEBUG === '1'};\n`);
+});
+
 app.use((req, res, next) => {
   if (req.method === 'GET' && !req.path.includes('.')) {
     return res.sendFile('index.html', { root: 'src' });

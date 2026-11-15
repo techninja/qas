@@ -13,6 +13,11 @@ import { drawMoleculeSelection } from '#sim/rendererOverlay.js';
 import { refreshMoleculeSelection } from '#pages/sandbox/sandboxEventsField.js';
 import { sx, sy } from '#utils/coords.js';
 
+/** @type {Map<string, number>} EMA of kinetic temperature keyed on sorted atom ID string */
+const _tempEma = new Map();
+/** @type {Map<string, {cx:number, by:number}>} EMA of label position keyed on sorted atom ID string */
+const _posEma  = new Map();
+
 export function renderSimulation() {
   const canvas = document.getElementById('simCanvas');
   if (!canvas) return;
@@ -83,9 +88,7 @@ export function renderSimulation() {
   }
   ctx.restore();
 
-  // Depth sort — atoms with lower z (further away) drawn first
-  const sorted = [...SimState.atoms].sort((a, b) => a.z - b.z);
-  for (const atom of sorted) drawAtom(ctx, atom, sx(atom.x), sy(atom.y), atom.z);
+  for (const atom of SimState.atoms) drawAtom(ctx, atom, sx(atom.x), sy(atom.y));
   drawMoleculeSelection(ctx);
   drawPhaseEffects(ctx);
 
@@ -95,24 +98,66 @@ export function renderSimulation() {
     ctx.font = '600 10px "Inter",sans-serif';
     ctx.textAlign = 'center';
     for (const cl of clusters) {
-      if (cl.atoms.length < 2 && !(cl.atoms.length === 1 && cl.atoms[0].symbol === 'Ar')) continue;
+      if (!cl.atoms.length) continue;
       const text =
         cl.atoms.length === 1 && cl.atoms[0].symbol === 'Ar'
           ? SimState.bathTemp > 3800
             ? 'Argon (Still Refuses to Bond)'
             : 'Argon (Inert Monatomic)'
           : `${cl.info.macroName} (${cl.info.formula})`;
-      const py = Math.min(h - 14, sy(cl.bottomY) + 26),
-        pw = ctx.measureText(text).width + 12;
+
+      // Smoothed kinetic temperature — EMA keyed on sorted atom IDs
+      // α=0.008 → τ≈125 frames (~2s at 60fps); seed from bathTemp so new clusters don't flash
+      const clKey = cl.atoms.map((a) => a.id).sort((a, b) => a - b).join(',');
+      const nAtoms = cl.atoms.length;
+      const ke2 = cl.atoms.reduce((s, a) => s + a.mass * (a.vx * a.vx + a.vy * a.vy), 0);
+      const nDof = Math.max(1, 2 * nAtoms - (nAtoms > 1 ? 3 : 0));
+      const tInst = ke2 / (nDof * 0.0083144626);
+      const prev = _tempEma.get(clKey) ?? SimState.bathTemp;
+      const tSmooth = prev + 0.008 * (tInst - prev);
+      _tempEma.set(clKey, tSmooth);
+
+      // Smoothed label position — α=0.12 (~8 frame lag) damps bond-vibration jitter
+      const prevPos = _posEma.get(clKey) ?? { cx: cl.cx, by: cl.bottomY };
+      const sCx = prevPos.cx + 0.12 * (cl.cx      - prevPos.cx);
+      const sBy = prevPos.by + 0.12 * (cl.bottomY - prevPos.by);
+      _posEma.set(clKey, { cx: sCx, by: sBy });
+      const labelX = sx(sCx);
+      const labelY = Math.min(h - 28, sy(sBy) + 52);
+
+      const bath = SimState.bathTemp;
+      const delta = tSmooth - bath;
+      const sign = delta >= 0 ? '+' : '−';
+      const absDelta = Math.abs(delta);
+      const tLabel = absDelta < 5
+        ? `≈ ${Math.round(bath)} K`
+        : `${sign}${absDelta < 10 ? absDelta.toFixed(1) : Math.round(absDelta)} K`;
+
+      const pw = ctx.measureText(text).width + 12;
       ctx.fillStyle = 'rgba(15,23,42,0.82)';
       ctx.strokeStyle = 'rgba(56,189,248,0.35)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(sx(cl.cx) - pw * 0.5, py - 9, pw, 17, 6);
+      ctx.roundRect(labelX - pw * 0.5, labelY - 9, pw, 17, 6);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#e2e8f0';
-      ctx.fillText(text, sx(cl.cx), py);
+      ctx.fillText(text, labelX, labelY);
+
+      ctx.font = '500 9px "JetBrains Mono",monospace';
+      const tColor = delta < -50 ? '#67e8f9'
+        : delta < 5   ? '#86efac'
+        : delta < 200 ? '#fde68a'
+        : '#fca5a5';
+      ctx.fillStyle = tColor;
+      ctx.fillText(tLabel, labelX, labelY + 13);
+      ctx.font = '600 10px "Inter",sans-serif';
+    }
+    // Evict keys for clusters that no longer exist
+    if (_tempEma.size > 64) {
+      const live = new Set(clusters.map((cl) => cl.atoms.map((a) => a.id).sort((a, b) => a - b).join(',')));
+      for (const k of _tempEma.keys()) if (!live.has(k)) _tempEma.delete(k);
+      for (const k of _posEma.keys())  if (!live.has(k)) _posEma.delete(k);
     }
     ctx.restore();
   }

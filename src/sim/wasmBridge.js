@@ -1,16 +1,66 @@
 /**
- * Wasm physics bridge — replaces O(N²) pairwise LJ+Coulomb with Rust kernel.
- * Bond forces, Verlet, EHT, and bond formation stay in JS.
+ * Wasm physics bridge — BAOAB Langevin integrator (Morse + LJ + Coulomb + angles, 6 substeps/frame).
+ * Wasm owns all physics. JS owns: bond formation/breaking, EHT, rendering.
  * @module sim/wasmBridge
  */
 
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
+import { physicsDebugFrame } from '#sim/physicsDebug.js';
 
-const ATOM_STRIDE = 12; // x y vx vy vz z mass charge epsilon sigma_px IP maxBonds
+// x y  vx vy  fx fy  mass charge  uffD1 uffX1
+const ATOM_STRIDE = 10;
+// a_idx b_idx De r0 alpha
+const BOND_STRIDE = 5;
+// center j k cos_theta0 sin2_theta0 ktheta
+const ANGLE_STRIDE = 6;
+
+/**
+ * Build UFF angle triplet buffer for Wasm.
+ * Returns Float64Array of [center, j, k, cosθ0, sin2θ0, kθ] per triplet.
+ */
+function _buildAngleBuf(atoms, bonds, idToIdx) {
+  const triplets = [];
+  for (const b of atoms) {
+    const elB = ELEMENTS[b.symbol];
+    if (!elB.uffTheta0 || elB.maxBonds < 2) continue;
+    const bBonds = bonds.filter((bd) => bd.a === b.id || bd.b === b.id);
+    if (bBonds.length < 2) continue;
+    const bi = idToIdx.get(b.id);
+    if (bi === undefined) continue;
+
+    const neighbors = bBonds.map((bd) => ({
+      atom: atoms[idToIdx.get(bd.a === b.id ? bd.b : bd.a)],
+      r0_A: (bd.r0_pm ?? 150) / 100,
+    })).filter((n) => n.atom);
+
+    const theta0 = elB.uffTheta0 * Math.PI / 180;
+    const cos0 = Math.cos(theta0);
+    const sin2 = Math.max(0, 1 - cos0 * cos0);
+
+    for (let i = 0; i < neighbors.length; i++) {
+      for (let j = i + 1; j < neighbors.length; j++) {
+        const { atom: a, r0_A: r_BA } = neighbors[i];
+        const { atom: c, r0_A: r_BC } = neighbors[j];
+        const ai = idToIdx.get(a.id), ci = idToIdx.get(c.id);
+        if (ai === undefined || ci === undefined) continue;
+
+        const r_AC = Math.sqrt(r_BA ** 2 + r_BC ** 2 - 2 * r_BA * r_BC * cos0);
+        const beta = 2779.0 / (r_BA * r_BC);
+        const elA = ELEMENTS[a.symbol], elC = ELEMENTS[c.symbol];
+        const ktheta = beta * (elA.uffZStar * elC.uffZStar / r_AC ** 5) *
+          (3 * r_BA * r_BC * sin2 - r_AC ** 2 * cos0);
+
+        triplets.push(bi, ai, ci, cos0, sin2, ktheta);
+      }
+    }
+  }
+  return new Float64Array(triplets);
+}
 
 let _wasm = null;
 let _ready = false;
+let _frameCount = 0;
 
 export async function initWasm() {
   try {
@@ -18,61 +68,80 @@ export async function initWasm() {
     await mod.default();
     _wasm = mod;
     _ready = true;
-    console.info('[wasmBridge] Wasm kernel loaded ✅');
+    const wasmResp = await fetch('/vendor/wasm-kernel/wasm_kernel_bg.wasm');
+    const wasmBuf = await wasmResp.arrayBuffer();
+    const hashBuf = await crypto.subtle.digest('SHA-256', wasmBuf);
+    const hash = Array.from(new Uint8Array(hashBuf)).slice(0, 4).map((b) => b.toString(16).padStart(2, '0')).join('');
+    console.info(`[wasmBridge] BAOAB kernel loaded ✅ wasm-sha256-prefix=${hash}`);
   } catch (e) {
-    console.warn('[wasmBridge] Wasm unavailable, JS physics active:', e.message);
+    console.error('[wasmBridge] Wasm failed to load — simulation unavailable:', e.message);
   }
 }
 
 export const wasmReady = () => _ready;
 
 /**
- * Apply pairwise LJ+Coulomb forces via Wasm, write velocities back to SimState atoms.
- * Positions are read-only — Verlet stays in JS.
- * @param {number} _width unused, kept for call-site symmetry
- * @param {number} _height unused
+ * Run one frame of BAOAB integration (6 × 0.25 fs substeps) via Wasm.
+ * Writes positions and velocities back to SimState atoms.
  */
-export function stepPhysicsWasm(_width, _height) {
+export function stepPhysicsWasm() {
   if (!_ready) return false;
 
   const atoms = SimState.atoms;
   const bonds = SimState.bonds;
   const na = atoms.length;
+  if (na === 0) return true;
 
   const atomBuf = new Float64Array(na * ATOM_STRIDE);
   for (let i = 0; i < na; i++) {
     const a = atoms[i];
     const el = ELEMENTS[a.symbol];
-    const base = i * ATOM_STRIDE;
-    atomBuf[base + 0] = a.x;
-    atomBuf[base + 1] = a.y;
-    atomBuf[base + 2] = a.vx;
-    atomBuf[base + 3] = a.vy;
-    atomBuf[base + 4] = a.vz ?? 0;
-    atomBuf[base + 5] = a.z ?? 0;
-    atomBuf[base + 6] = a.mass;
-    atomBuf[base + 7] = a.charge;
-    atomBuf[base + 8] = el.epsilon ?? 0.1;
-    atomBuf[base + 9] = el.sigma ?? 150; // pm, no conversion
-    atomBuf[base + 10] = el.IP ?? 10;
-    atomBuf[base + 11] = el.maxBonds ?? 0;
+    const b = i * ATOM_STRIDE;
+    atomBuf[b + 0] = a.x;
+    atomBuf[b + 1] = a.y;
+    atomBuf[b + 2] = a.vx;
+    atomBuf[b + 3] = a.vy;
+    atomBuf[b + 4] = 0; atomBuf[b + 5] = 0; // fx fy
+    atomBuf[b + 6] = a.mass;
+    atomBuf[b + 7] = a.charge;
+    atomBuf[b + 8] = el.uffD1 ?? 0.1;
+    atomBuf[b + 9] = el.uffX1 ?? 150;
   }
 
-  // Pack bonded pairs as flat u32 index pairs
   const idToIdx = new Map(atoms.map((a, i) => [a.id, i]));
-  const pairBuf = new Uint32Array(bonds.length * 2);
+  const angleBuf = _buildAngleBuf(atoms, bonds, idToIdx);
+
+  const bondBuf = new Float64Array(bonds.length * BOND_STRIDE);
   for (let i = 0; i < bonds.length; i++) {
-    pairBuf[i * 2 + 0] = idToIdx.get(bonds[i].a) ?? 0;
-    pairBuf[i * 2 + 1] = idToIdx.get(bonds[i].b) ?? 0;
+    const bd = bonds[i];
+    const b = i * BOND_STRIDE;
+    bondBuf[b + 0] = idToIdx.get(bd.a) ?? 0;
+    bondBuf[b + 1] = idToIdx.get(bd.b) ?? 0;
+    bondBuf[b + 2] = bd.De ?? 400;
+    bondBuf[b + 3] = bd.r0_pm ?? bd.eqDist ?? 150;
+    bondBuf[b + 4] = bd.alpha ?? 1.8;
   }
 
-  const result = _wasm.apply_pair_forces(atomBuf, pairBuf, na);
+  const result = _wasm.baoab_step(
+    atomBuf,
+    bondBuf,
+    angleBuf,
+    na,
+    SimState.bathTemp,
+    SimState.morseScale ?? 1.0,
+    BigInt(_frameCount++),
+  );
 
-  // Write back only velocities — positions updated by JS Verlet
+  physicsDebugFrame(atoms, bonds, result, idToIdx, SimState.bathTemp);
+
   for (let i = 0; i < na; i++) {
-    atoms[i].vx = result[i * ATOM_STRIDE + 2];
-    atoms[i].vy = result[i * ATOM_STRIDE + 3];
-    atoms[i].vz = result[i * ATOM_STRIDE + 4];
+    const a = atoms[i];
+    if (a.id === SimState.draggingAtomId) continue;
+    const b = i * ATOM_STRIDE;
+    a.x  = result[b + 0];
+    a.y  = result[b + 1];
+    a.vx = result[b + 2];
+    a.vy = result[b + 3];
   }
 
   return true;

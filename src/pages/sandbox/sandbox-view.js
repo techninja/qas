@@ -12,6 +12,8 @@ import { updateThermalBathUI } from '#sim/uiReadouts.js';
 import { renderMoleculeCatalog } from '#sim/ui.js';
 import { bindEvents } from '#pages/sandbox/sandboxEvents.js';
 import { initWasm, stepPhysicsWasm, wasmReady } from '#sim/wasmBridge.js';
+import { initPhysicsDebug } from '#sim/physicsDebug.js';
+import { PHYSICS_DEBUG_AUTOSTART } from '/debug-config.js';
 
 console.log('[qas] sandbox-view.js module parsed');
 
@@ -68,6 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
   updateThermalBathUI();
   bindEvents();
   initWasm();
+  initPhysicsDebug(PHYSICS_DEBUG_AUTOSTART);
   loadPreset('hf_water');
   console.log('[qas] boot: atoms:', SimState.atoms.length, '| bonds:', SimState.bonds.length);
   loop();
