@@ -16,7 +16,7 @@ import { ELEMENTS } from '#data/elements.js';
 export function drawAtom(ctx, atom, screenX, screenY, z = 0) {
   const el = ELEMENTS[atom.symbol];
   const sel = atom.id === SimState.selectedAtomId;
-  const depthScale = 1 + z * 0.0008;
+  const depthScale = Math.max(0.5, Math.min(2.0, 1 + z * 0.005));
 
   // EHT density scale: look up this atom in the current solver output
   const ehtIdx = SimState.ehtAtomIds.indexOf(atom.id);

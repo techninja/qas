@@ -38,10 +38,10 @@ function applyAngleForces() {
         const θ = Math.acos(cosθ);
         const dθ = θ - θ0;
         if (Math.abs(dθ) < 0.001) continue;
-        const kθ = 0.0022; // pm units, tuned against scaled jitter
+        const kθ = 37; // pm units — must overcome jitter (0.028 pm/step at 298K)
         const sinθ = Math.sqrt(Math.max(1e-6, 1 - cosθ*cosθ));
         // Gradient of θ w.r.t. position of a: (c_hat - cosθ·a_hat) / (ra·sinθ)
-        const fMag = -kθ * dθ / sinθ;
+        const fMag = kθ * dθ / sinθ;
         const fax = fMag * (cx/rc - cosθ * ax/ra) / ra;
         const fay = fMag * (cy/rc - cosθ * ay/ra) / ra;
         const faz = fMag * (cz/rc - cosθ * az/ra) / ra;
@@ -98,7 +98,7 @@ export function stepPhysics(width, height) {
       // jitter in pm/step — ~0.5pm at room temp, scales with tempRatio
       atom.vx += (Math.random() - 0.5) * jitter * s;
       atom.vy += (Math.random() - 0.5) * jitter * s;
-      atom.vz += (Math.random() - 0.5) * jitter * s * 0.3;
+      atom.vz += (Math.random() - 0.5) * jitter * s;
     }
   }
 
@@ -242,8 +242,8 @@ export function stepPhysics(width, height) {
     atom.x += atom.vx;
     atom.y += atom.vy;
     atom.z += atom.vz;
-    // z soft wall in pm — restoring toward z=0 (glass slide)
-    atom.vz -= atom.z * 0.008;
+    // z soft wall in pm — soft glass-slide restoring force
+    atom.vz -= atom.z * 0.0002;
     if (atom.x < padPm) { atom.x = padPm; atom.vx = Math.abs(atom.vx) * 0.8; }
     if (atom.x > widthPm - padPm) { atom.x = widthPm - padPm; atom.vx = -Math.abs(atom.vx) * 0.8; }
     if (atom.y < padPm) { atom.y = padPm; atom.vy = Math.abs(atom.vy) * 0.8; }
