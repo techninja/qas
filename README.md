@@ -21,6 +21,7 @@ should be able to pull this up on a tablet, hand it to a student, and let them
 throw sodium into water and watch what actually happens.
 
 **Near-term experiment targets (chemistry class demos):**
+
 - Knallgas — 2H₂ + O₂ → 2H₂O (explosive recombination)
 - Combustion — CH₄ + 2O₂ → CO₂ + 2H₂O
 - Acid-base — HCl + NaOH → NaCl + H₂O
@@ -31,6 +32,7 @@ throw sodium into water and watch what actually happens.
 - Isotope inertia — ¹H vs ²D vibrational mass difference
 
 **Medium-term (needs 3D + more elements):**
+
 - Molecular geometry — H₂O 104.5°, CH₄ tetrahedral, NH₃ pyramidal
 - Ozone O₃ formation and UV photolysis
 - CO₂ greenhouse IR absorption
@@ -39,6 +41,7 @@ throw sodium into water and watch what actually happens.
 - DNA base pairing (A-T, G-C hydrogen bonds)
 
 **Long-term (needs quantum solver + WebGPU):**
+
 - Emission spectra — electron orbital transitions, Bohr model
 - Photoelectric effect — photon energy threshold for electron ejection
 - Radioactive decay — α emission, β⁻, γ radiation
