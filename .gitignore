@@ -3,4 +3,5 @@ src/vendor/
 src/icons.json
 data/db.json
 .env.local
-wasm-kernel/target/\nwasm-kernel/pkg/
+wasm-kernel/target/
+wasm-kernel/pkg/
