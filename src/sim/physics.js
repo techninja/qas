@@ -50,7 +50,9 @@ export function stepPhysics(width, height) {
   }
 
   if (!wasmReady()) return; // Wasm not loaded yet — skip frame
-  stepPhysicsWasm();
+  // timeScale<1 in aim mode — probabilistic frame skip keeps physics correct
+  // (Langevin thermostat is stateless per-frame, so skipping frames ≡ slower time)
+  if (Math.random() < SimState.timeScale) stepPhysicsWasm();
 
   // Bond formation check (EHT gate)
   outer: for (let i = 0; i < SimState.atoms.length; i++) {
@@ -60,8 +62,6 @@ export function stepPhysics(width, height) {
   }
 
   // Bond breaking
-  const tensionHud = document.getElementById('tensionHud');
-  let showTension = false;
   const R_GAS = 0.0083144626;
   for (let i = SimState.bonds.length - 1; i >= 0; i--) {
     const bond = SimState.bonds[i];
@@ -71,22 +71,13 @@ export function stepPhysics(width, height) {
     const dx = b.x - a.x, dy = b.y - a.y;
     const dist = Math.sqrt(Math.max(1, dx*dx + dy*dy));
 
-    if (SimState.draggingAtomId === a.id || SimState.draggingAtomId === b.id) {
-      showTension = true;
-      const rPm = Math.round((dist / bond.eqDist) * bond.r0_pm);
-      const exp = 1 - Math.exp(-0.018 * Math.max(-40, dist - bond.eqDist));
-      document.getElementById('tensionReadout').textContent =
-        `${a.symbol}–${b.symbol}: r=${rPm}pm | V(r)=${Math.round(bond.De * exp * exp - bond.De)} kJ/mol`;
-    }
-
     let breakChance = 0;
     if (SimState.bathTemp > 3800) {
       breakChance = 0.35;
     } else {
       const thr = 0.05 * bond.De / R_GAS;
-      if (SimState.bathTemp > thr) {
+      if (SimState.bathTemp > thr)
         breakChance = Math.min(0.3, (SimState.bathTemp - thr) / (0.10 * bond.De / R_GAS));
-      }
     }
     if (dist > bond.eqDist * 2.15 || Math.random() < breakChance) {
       const reason = SimState.bathTemp > 3800 ? 'Super Plasma'
@@ -96,7 +87,6 @@ export function stepPhysics(width, height) {
       breakBond(i, reason);
     }
   }
-  if (tensionHud) tensionHud.classList.toggle('hidden', !showTension);
 
   if (!SimState.experimentCompleted) checkAndRunActivatedReactions();
 
@@ -134,20 +124,8 @@ export function stepPhysics(width, height) {
     }
   }
 
-  // Drag + boundary
+  // Boundary
   for (const atom of SimState.atoms) {
-    if (atom.id === SimState.draggingAtomId) {
-      if (SimState.selectedMoleculeIds.size > 1) {
-        atom.vx = (SimState.pointerX - atom.x) * 0.12;
-        atom.vy = (SimState.pointerY - atom.y) * 0.12;
-      } else {
-        atom.x = SimState.pointerX;
-        atom.y = SimState.pointerY;
-        atom.vx = 0;
-        atom.vy = 0;
-        continue;
-      }
-    }
     if (atom.x < padPm)            { atom.x = padPm;            atom.vx =  Math.abs(atom.vx) * 0.8; }
     if (atom.x > widthPm  - padPm) { atom.x = widthPm  - padPm; atom.vx = -Math.abs(atom.vx) * 0.8; }
     if (atom.y < padPm)            { atom.y = padPm;            atom.vy =  Math.abs(atom.vy) * 0.8; }

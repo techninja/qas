@@ -72,6 +72,13 @@ const SimState = {
   orbitalCoeffs: null,
   ehtAtomIds: [],
   ehtStep: 0,
+  /** 0..1 — 1=realtime, <1=slow-motion aiming mode */
+  timeScale: 1.0,
+  /**
+   * Non-null while user is aiming a throw.
+   * @type {{ids:Set<number>, startPx:{x:number,y:number}, curPx:{x:number,y:number}}|null}
+   */
+  aimState: null,
 };
 
 export default SimState;

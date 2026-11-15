@@ -163,4 +163,105 @@ export function renderSimulation() {
   }
 
   drawWavefronts(ctx);
+  _drawAimArrow(ctx, w, h);
+}
+
+/**
+ * Draw aim arrow + energy badge when user is in aim mode.
+ * Slingshot convention: arrow points from curPx → startPx (fire direction).
+ * Energy uses same log scale as the impulse calculation in sandboxEventsField.
+ */
+function _drawAimArrow(ctx, w, h) {
+  const aim = SimState.aimState;
+  if (!aim) return;
+  const { startPx: s, curPx: c } = aim;
+
+  // Fire direction vector (slingshot: pull back → fires forward)
+  const dvx = s.x - c.x, dvy = s.y - c.y;
+  const lenPx = Math.hypot(dvx, dvy);
+  if (lenPx < 2) return;
+
+  const diagPx = Math.hypot(w, h);
+  const frac = Math.min(1, lenPx / (diagPx * 0.5));
+  // Match sandboxEventsField energy formula exactly
+  const MAX_LAUNCH_KJ = 8000;
+  const launchKJ = Math.exp(frac * Math.log(MAX_LAUNCH_KJ));
+  // Convert kJ/mol → eV/molecule  (1 kJ/mol = 0.010364 eV)
+  const launchEV = launchKJ * 0.010364;
+
+  const ux = dvx / lenPx, uy = dvy / lenPx;
+  // Arrow tip is at startPx (the selected atom's original position)
+  const tipX = s.x, tipY = s.y;
+  // Tail at curPx (where user dragged to)
+  const tailX = c.x, tailY = c.y;
+
+  // Color: green→yellow→red by energy fraction
+  const r = Math.round(Math.min(255, frac * 2 * 255));
+  const g = Math.round(Math.min(255, (1 - frac) * 2 * 255));
+  const arrowColor = `rgb(${r},${g},60)`;
+
+  ctx.save();
+  ctx.globalAlpha = 0.88;
+
+  // Shaft
+  ctx.strokeStyle = arrowColor;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(tailX, tailY);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Arrowhead at tip
+  const headLen = 14;
+  const angle = Math.atan2(uy, ux);
+  ctx.fillStyle = arrowColor;
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(tipX - headLen * Math.cos(angle - 0.42), tipY - headLen * Math.sin(angle - 0.42));
+  ctx.lineTo(tipX - headLen * Math.cos(angle + 0.42), tipY - headLen * Math.sin(angle + 0.42));
+  ctx.closePath();
+  ctx.fill();
+
+  // Angle label (degrees from +X axis, 0–360)
+  const angleDeg = ((Math.atan2(-uy, ux) * 180 / Math.PI) + 360) % 360;
+
+  // Energy label — log scale display
+  let energyLabel, energyColor;
+  if (launchEV < 0.1) {
+    energyLabel = `${(launchEV * 1000).toFixed(0)} meV`;
+    energyColor = '#86efac';
+  } else if (launchEV < 1000) {
+    energyLabel = `${launchEV.toFixed(2)} eV`;
+    energyColor = launchEV < 10 ? '#86efac' : launchEV < 100 ? '#fde68a' : '#fca5a5';
+  } else {
+    energyLabel = `${(launchEV / 1000).toFixed(2)} keV`;
+    energyColor = '#f87171';
+  }
+
+  // Badge near midpoint of arrow
+  const midX = (tipX + tailX) * 0.5;
+  const midY = (tipY + tailY) * 0.5;
+  const badge = `${angleDeg.toFixed(0)}°  ${energyLabel}`;
+  ctx.font = '600 11px "JetBrains Mono",monospace';
+  const bw = ctx.measureText(badge).width + 14;
+  ctx.globalAlpha = 0.92;
+  ctx.fillStyle = 'rgba(15,23,42,0.88)';
+  ctx.strokeStyle = arrowColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(midX - bw * 0.5, midY - 10, bw, 18, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = energyColor;
+  ctx.textAlign = 'center';
+  ctx.fillText(badge, midX, midY + 3);
+
+  // Slow-motion indicator
+  ctx.font = '500 10px "Inter",sans-serif';
+  ctx.fillStyle = 'rgba(148,163,184,0.7)';
+  ctx.fillText('⏱ aim mode', midX, midY + 18);
+
+  ctx.restore();
 }
