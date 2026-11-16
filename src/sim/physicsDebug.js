@@ -12,7 +12,7 @@
 
 import { ELEMENTS } from '#data/elements.js';
 
-const ATOM_STRIDE  = 11;
+const ATOM_STRIDE  = 14;
 const RING_SIZE    = 120;
 const MAX_WINDOWS  = 4;  // auto-stop after this many dumps (~8s at 60fps)
 const R_GAS        = 0.0083144626;
@@ -94,29 +94,32 @@ export function physicsDebugFrame(atoms, bonds, outBuf, idToIdx, bathTemp) {
     }
   }
 
-  // --- KE per species ---
+  // --- KE per species + z-drift ---
   const keBySpecies = {};
+  let zSumAbs = 0;
   for (let i = 0; i < atoms.length; i++) {
     const b  = i * ATOM_STRIDE;
-    const vx = outBuf[b + 2], vy = outBuf[b + 3];
-    const ke = 0.5 * atoms[i].mass * (vx * vx + vy * vy);
+    const vx = outBuf[b + 3], vy = outBuf[b + 4], vz = outBuf[b + 5];
+    const ke = 0.5 * atoms[i].mass * (vx * vx + vy * vy + vz * vz);
     const sym = atoms[i].symbol;
     if (!keBySpecies[sym]) keBySpecies[sym] = { sum: 0, n: 0 };
     keBySpecies[sym].sum += ke;
     keBySpecies[sym].n++;
+    zSumAbs += Math.abs(outBuf[b + 2]);
   }
+  const zMeanAbs = zSumAbs / Math.max(1, atoms.length);
 
   // --- KE ---
   let ke_sum = 0;
   for (let i = 0; i < atoms.length; i++) {
     const b  = i * ATOM_STRIDE;
-    const vx = outBuf[b + 2], vy = outBuf[b + 3];
-    ke_sum += 0.5 * atoms[i].mass * (vx * vx + vy * vy);
+    const vx = outBuf[b + 3], vy = outBuf[b + 4], vz = outBuf[b + 5];
+    ke_sum += 0.5 * atoms[i].mass * (vx * vx + vy * vy + vz * vz);
   }
   const ke_mean   = +(ke_sum / atoms.length).toFixed(3);
-  const ke_target = +(R_GAS * bathTemp).toFixed(3);
+  const ke_target = +(R_GAS * bathTemp).toFixed(3); // per DOF; 3D = 3 DOF
 
-  _frames.push({ frame, angles, ke_mean, ke_target, keBySpecies, bathTemp });
+  _frames.push({ frame, angles, ke_mean, ke_target, keBySpecies, bathTemp, zMeanAbs });
 
   // Trim to ring
   if (_frames.length > RING_SIZE) _frames.shift();
@@ -203,6 +206,13 @@ function _print() {
   }
 
   // --- Bond events ---
+  const zVals = _frames.map((f) => f.zMeanAbs).filter((v) => v !== undefined);
+  if (zVals.length) {
+    const zMean = zVals.reduce((s, v) => s + v, 0) / zVals.length;
+    const zMax  = Math.max(...zVals);
+    console.log(`z-drift: mean|z|=${zMean.toFixed(1)}pm  max|z|=${zMax.toFixed(1)}pm  (target <20pm)`);
+  }
+
   if (_events.length) {
     console.group(`Bond events (${_events.length})`);
     console.table(_events);

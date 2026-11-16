@@ -29,8 +29,8 @@ export function checkBondFormation(a, b) {
   if (!canAtomBond(a, b) || !canAtomBond(b, a)) return false;
   if (a.cooldown > 0 || b.cooldown > 0) return false;
 
-  const dx = b.x - a.x, dy = b.y - a.y;
-  const dist = Math.sqrt(dx*dx + dy*dy);
+  const dx = b.x - a.x, dy = b.y - a.y, dz = (b.z ?? 0) - (a.z ?? 0);
+  const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
   // Ionic pairs (opposite charges) get a wider capture radius — Coulomb pulls
   // them together but they need to get within bonding range to snap.
   const ionicCapture = (a.charge * b.charge < 0);

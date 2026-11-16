@@ -11,6 +11,7 @@ import { drawAtom } from '#sim/rendererAtoms.js';
 import { drawPhaseEffects, drawWavefronts } from '#sim/rendererEffects.js';
 import { drawMoleculeSelection } from '#sim/rendererOverlay.js';
 import { refreshMoleculeSelection } from '#pages/sandbox/sandboxEventsField.js';
+import { _formatEv, _formatSpeed, _speedToEv } from '#pages/sandbox/sandboxEventsField.js';
 import { sx, sy } from '#utils/coords.js';
 
 /** @type {Map<string, number>} EMA of kinetic temperature keyed on sorted atom ID string */
@@ -88,7 +89,9 @@ export function renderSimulation() {
   }
   ctx.restore();
 
-  for (const atom of SimState.atoms) drawAtom(ctx, atom, sx(atom.x), sy(atom.y));
+  // Depth-sort atoms by z (descending = back to front, z>0 is toward viewer)
+  const sortedAtoms = [...SimState.atoms].sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
+  for (const atom of sortedAtoms) drawAtom(ctx, atom, sx(atom.x), sy(atom.y), atom.z ?? 0);
   drawMoleculeSelection(ctx);
   drawPhaseEffects(ctx);
 
@@ -167,84 +170,82 @@ export function renderSimulation() {
 }
 
 /**
- * Draw aim arrow + energy badge when user is in aim mode.
- * Slingshot convention: arrow points from curPx → startPx (fire direction).
- * Energy uses same log scale as the impulse calculation in sandboxEventsField.
+ * Draw aim circle + arrow when user is in aim mode.
+ * Arrow origin = cluster CoM. Aim circle shows the max-range boundary.
+ * Slingshot: arrow points from curPx → comPx (fire direction = opposite of drag).
  */
 function _drawAimArrow(ctx, w, h) {
   const aim = SimState.aimState;
   if (!aim) return;
-  const { startPx: s, curPx: c } = aim;
+  const { comPx: com, curPx: cur, radiusPx, frac } = aim;
+  if (frac < 0.01) return;
 
-  // Fire direction vector (slingshot: pull back → fires forward)
-  const dvx = s.x - c.x, dvy = s.y - c.y;
-  const lenPx = Math.hypot(dvx, dvy);
-  if (lenPx < 2) return;
+  // Log-scale speed matching sandboxEventsField exactly
+  const maxV = SimState.launchMaxSpeedPmFs;
+  const speed = Math.exp(frac * Math.log(maxV + 1)) - 1; // pm/fs
 
-  const diagPx = Math.hypot(w, h);
-  const frac = Math.min(1, lenPx / (diagPx * 0.5));
-  // Match sandboxEventsField energy formula exactly
-  const MAX_LAUNCH_KJ = 8000;
-  const launchKJ = Math.exp(frac * Math.log(MAX_LAUNCH_KJ));
-  // Convert kJ/mol → eV/molecule  (1 kJ/mol = 0.010364 eV)
-  const launchEV = launchKJ * 0.010364;
+  // Actual KE for this cluster: ½mv² in eV
+  let clusterM = 0;
+  for (const id of aim.ids) {
+    const a = SimState.atoms.find((x) => x.id === id);
+    if (a) clusterM += a.mass;
+  }
+  clusterM = Math.max(1, clusterM);
+  const launchEV = _speedToEv(speed, clusterM);
 
-  const ux = dvx / lenPx, uy = dvy / lenPx;
-  // Arrow tip is at startPx (the selected atom's original position)
-  const tipX = s.x, tipY = s.y;
-  // Tail at curPx (where user dragged to)
-  const tailX = c.x, tailY = c.y;
-
-  // Color: green→yellow→red by energy fraction
+  // Color: green→yellow→red by frac
   const r = Math.round(Math.min(255, frac * 2 * 255));
   const g = Math.round(Math.min(255, (1 - frac) * 2 * 255));
   const arrowColor = `rgb(${r},${g},60)`;
 
   ctx.save();
-  ctx.globalAlpha = 0.88;
 
-  // Shaft
+  // Aim circle — faint ring showing max-range boundary
+  ctx.globalAlpha = 0.22;
+  ctx.strokeStyle = arrowColor;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 6]);
+  ctx.beginPath();
+  ctx.arc(com.x, com.y, radiusPx, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Shaft: from drag point (cur) to CoM (com) — slingshot direction
+  ctx.globalAlpha = 0.88;
   ctx.strokeStyle = arrowColor;
   ctx.lineWidth = 2.5;
   ctx.setLineDash([6, 4]);
   ctx.beginPath();
-  ctx.moveTo(tailX, tailY);
-  ctx.lineTo(tipX, tipY);
+  ctx.moveTo(cur.x, cur.y);
+  ctx.lineTo(com.x, com.y);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Arrowhead at tip
+  // Arrowhead at CoM (fire direction)
   const headLen = 14;
-  const angle = Math.atan2(uy, ux);
+  const angle = Math.atan2(com.y - cur.y, com.x - cur.x);
   ctx.fillStyle = arrowColor;
   ctx.beginPath();
-  ctx.moveTo(tipX, tipY);
-  ctx.lineTo(tipX - headLen * Math.cos(angle - 0.42), tipY - headLen * Math.sin(angle - 0.42));
-  ctx.lineTo(tipX - headLen * Math.cos(angle + 0.42), tipY - headLen * Math.sin(angle + 0.42));
+  ctx.moveTo(com.x, com.y);
+  ctx.lineTo(com.x - headLen * Math.cos(angle - 0.42), com.y - headLen * Math.sin(angle - 0.42));
+  ctx.lineTo(com.x - headLen * Math.cos(angle + 0.42), com.y - headLen * Math.sin(angle + 0.42));
   ctx.closePath();
   ctx.fill();
 
-  // Angle label (degrees from +X axis, 0–360)
-  const angleDeg = ((Math.atan2(-uy, ux) * 180 / Math.PI) + 360) % 360;
+  // Angle of fire direction (standard math convention, 0–360° from +X)
+  const fireDx = com.x - cur.x, fireDy = com.y - cur.y;
+  const angleDeg = ((Math.atan2(-fireDy, fireDx) * 180 / Math.PI) + 360) % 360;
 
-  // Energy label — log scale display
-  let energyLabel, energyColor;
-  if (launchEV < 0.1) {
-    energyLabel = `${(launchEV * 1000).toFixed(0)} meV`;
-    energyColor = '#86efac';
-  } else if (launchEV < 1000) {
-    energyLabel = `${launchEV.toFixed(2)} eV`;
-    energyColor = launchEV < 10 ? '#86efac' : launchEV < 100 ? '#fde68a' : '#fca5a5';
-  } else {
-    energyLabel = `${(launchEV / 1000).toFixed(2)} keV`;
-    energyColor = '#f87171';
-  }
+  // Energy badge — midpoint of shaft
+  const midX = (com.x + cur.x) * 0.5;
+  const midY = (com.y + cur.y) * 0.5;
+  const energyStr = _formatEv(launchEV);
+  const speedStr  = _formatSpeed(speed);
+  const energyColor = frac < 0.33 ? '#86efac' : frac < 0.66 ? '#fde68a' : '#fca5a5';
+  const badge = `${angleDeg.toFixed(0)}°  ${energyStr}  ${speedStr}`;
 
-  // Badge near midpoint of arrow
-  const midX = (tipX + tailX) * 0.5;
-  const midY = (tipY + tailY) * 0.5;
-  const badge = `${angleDeg.toFixed(0)}°  ${energyLabel}`;
   ctx.font = '600 11px "JetBrains Mono",monospace';
+  ctx.textAlign = 'center';
   const bw = ctx.measureText(badge).width + 14;
   ctx.globalAlpha = 0.92;
   ctx.fillStyle = 'rgba(15,23,42,0.88)';
@@ -255,13 +256,19 @@ function _drawAimArrow(ctx, w, h) {
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = energyColor;
-  ctx.textAlign = 'center';
   ctx.fillText(badge, midX, midY + 3);
+
+  // Max energy label on circle edge (in fire direction)
+  const edgeX = com.x + (fireDx / Math.hypot(fireDx, fireDy)) * radiusPx;
+  const edgeY = com.y + (fireDy / Math.hypot(fireDx, fireDy)) * radiusPx;
+  ctx.font = '500 9px "JetBrains Mono",monospace';
+  ctx.fillStyle = 'rgba(148,163,184,0.65)';
+  ctx.fillText(`max ${_formatEv(_speedToEv(maxV, clusterM))}`, edgeX, edgeY - 8);
 
   // Slow-motion indicator
   ctx.font = '500 10px "Inter",sans-serif';
   ctx.fillStyle = 'rgba(148,163,184,0.7)';
-  ctx.fillText('⏱ aim mode', midX, midY + 18);
+  ctx.fillText('⏱ aim mode', midX, midY + 16);
 
   ctx.restore();
 }

@@ -1,0 +1,15 @@
+{
+  "name": "wasm-kernel",
+  "type": "module",
+  "version": "0.1.0",
+  "files": [
+    "wasm_kernel_bg.wasm",
+    "wasm_kernel.js",
+    "wasm_kernel.d.ts"
+  ],
+  "main": "wasm_kernel.js",
+  "types": "wasm_kernel.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

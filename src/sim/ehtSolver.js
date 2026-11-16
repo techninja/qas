@@ -9,9 +9,9 @@ import { jacobi, loewdinInvSqrt, matMul } from '#utils/matrixMath.js';
 
 const K_WH = 1.75; // Wolfsberg-Helmholtz constant
 
-/** Distance in Bohr between two atoms (2D) */
+/** Distance in Bohr between two atoms (3D) */
 function distBohr(a, b) {
-  const pm = Math.hypot(b.x - a.x, b.y - a.y);
+  const pm = Math.hypot(b.x - a.x, b.y - a.y, (b.z ?? 0) - (a.z ?? 0));
   return pm / 52.9;
 }
 

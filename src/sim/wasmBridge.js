@@ -8,8 +8,8 @@ import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { physicsDebugFrame } from '#sim/physicsDebug.js';
 
-// x y  vx vy  fx fy  mass charge  uffD1 uffX1  t_eff
-const ATOM_STRIDE = 11;
+// x y z  vx vy vz  fx fy fz  mass charge  uffD1 uffX1  t_eff
+const ATOM_STRIDE = 14;
 // frames over which thermostat re-engages after a throw (smooth blend)
 const THROW_COAST_FRAMES = 40; // ~0.67s at 60fps
 /** @type {Map<number, number>} atomId → remaining coast frames */
@@ -53,11 +53,9 @@ function _buildAngleBuf(atoms, bonds, idToIdx) {
         const beta = 2779.0 / (r_BA * r_BC);
         const elA = ELEMENTS[a.symbol], elC = ELEMENTS[c.symbol];
         const ktheta = beta * (elA.uffZStar * elC.uffZStar / r_AC ** 5) *
-          (3 * r_BA * r_BC * sin2 - r_AC ** 2 * cos0) * 0.05;
-        // 0.05 scale: UFF ktheta=1939 gives angle/bond force ratio ~0.47 at 20deg.
-        // Target ratio ~0.02-0.05 (real H2O bend/stretch freq ratio^2 = (1595/3657)^2 = 0.19,
-        // but in 2D without out-of-plane relief the restoring must be much softer).
-        // 0.05 → ratio ~0.03, prevents mechanical strain breaks at 298K.
+          (3 * r_BA * r_BC * sin2 - r_AC ** 2 * cos0) * 0.1;
+        // 3D: fi=-(fj+fk) correct but still has in-plane radial component.
+        // Scale 0.1: angle/bond ratio ~0.047, keeps angle shape without bond expansion.
 
         triplets.push(bi, ai, ci, cos0, sin2, ktheta);
       }
@@ -107,25 +105,24 @@ export function stepPhysicsWasm() {
     const b = i * ATOM_STRIDE;
     atomBuf[b + 0] = a.x;
     atomBuf[b + 1] = a.y;
-    atomBuf[b + 2] = a.vx;
-    atomBuf[b + 3] = a.vy;
-    atomBuf[b + 4] = 0; atomBuf[b + 5] = 0; // fx fy
-    atomBuf[b + 6] = a.mass;
-    atomBuf[b + 7] = a.charge;
-    atomBuf[b + 8] = el.uffD1 ?? 0.1;
-    atomBuf[b + 9] = el.uffX1 ?? 150;
+    atomBuf[b + 2] = a.z ?? 0;
+    atomBuf[b + 3] = a.vx;
+    atomBuf[b + 4] = a.vy;
+    atomBuf[b + 5] = a.vz ?? 0;
+    atomBuf[b + 6] = 0; atomBuf[b + 7] = 0; atomBuf[b + 8] = 0; // fx fy fz
+    atomBuf[b + 9] = a.mass;
+    atomBuf[b + 10] = a.charge;
+    atomBuf[b + 11] = el.uffD1 ?? 0.1;
+    atomBuf[b + 12] = el.uffX1 ?? 150;
     // t_eff: smoothly blend from atom's KE temp → bathTemp over coast window.
-    // At coast=FRAMES: t_eff = KE_temp (thermostat neutral, preserves velocity).
-    // At coast=0: t_eff = bathTemp (full re-equilibration).
-    // Linear blend avoids the hard cliff that caused sudden deceleration.
     const coast = _throwCoast.get(a.id) ?? 0;
     if (coast > 0) {
       const frac = coast / THROW_COAST_FRAMES;
-      const v2 = a.vx * a.vx + a.vy * a.vy;
-      const tKE = (v2 * a.mass) / (2 * 0.0083144626);
-      atomBuf[b + 10] = SimState.bathTemp + frac * (tKE - SimState.bathTemp);
+      const v2 = a.vx * a.vx + a.vy * a.vy + (a.vz ?? 0) * (a.vz ?? 0);
+      const tKE = (v2 * a.mass) / (3 * 0.0083144626); // 3D: 3 DOF
+      atomBuf[b + 13] = SimState.bathTemp + frac * (tKE - SimState.bathTemp);
     } else {
-      atomBuf[b + 10] = SimState.bathTemp;
+      atomBuf[b + 13] = SimState.bathTemp;
     }
   }
 
@@ -161,8 +158,10 @@ export function stepPhysicsWasm() {
     const b = i * ATOM_STRIDE;
     a.x  = result[b + 0];
     a.y  = result[b + 1];
-    a.vx = result[b + 2];
-    a.vy = result[b + 3];
+    a.z  = result[b + 2];
+    a.vx = result[b + 3];
+    a.vy = result[b + 4];
+    a.vz = result[b + 5];
     // Decrement coast counter
     const rem = _throwCoast.get(a.id);
     if (rem !== undefined) {

@@ -30,8 +30,8 @@ export function createAtom(symbol, x_px, y_px, vx = 0, vy = 0, customMass = null
     neutrons: Math.max(0, Math.round(mass - el.Z)),
     electrons: Math.max(0, el.Z - customCharge),
     charge: customCharge,
-    x: pxToPm(x_px), y: pxToPm(y_px),
-    vx, vy,
+    x: pxToPm(x_px), y: pxToPm(y_px), z: 0,
+    vx, vy, vz: 0,
     phase: Math.random() * Math.PI * 2,
     cooldown: 0,
   };
