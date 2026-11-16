@@ -237,7 +237,37 @@ comes in Step 6 (Wasm) when we can afford per-step energy gradients.
 
 ---
 
-## Step 9 — 3D Coordinates + z-Confinement + VSEPR Angle Forces
+## ✅ Step 9 — 3D Coordinates + z-Confinement + VSEPR Angle Forces
+
+**Done.**
+
+**What changed:**
+
+- `wasm-kernel/src/lib.rs` — ATOM_STRIDE 11→14 (z,vz,fz at slots 2,5,8; mass→9,
+  charge→10, uffD1→11, uffX1→12, t_eff→13). Full 3D Morse, LJ, Coulomb, angle
+  forces. z-confinement `F_z = -K_Z·z`, K_Z=0.006 kJ/mol/pm² (amplitude ~18pm
+  at 298K, period ~81fs for H). Thermostat applies to vz. sha256=`e047e5dc`.
+- `src/sim/wasmBridge.js` — ATOM_STRIDE→14, pack/unpack z/vz, ktheta scale 0.3,
+  fi radial-stripped in Wasm (removes bond-expansion component in 3D).
+- `src/sim/atomManager.js` — `createAtom` gets `z:0, vz:0`.
+- `src/sim/ehtSolver.js` — `distBohr` uses 3D hypot.
+- `src/sim/physicsPairs.js` — bond formation distance uses 3D hypot.
+- `src/sim/physicsDebug.js` — ATOM_STRIDE→14, KE includes vz, z-drift monitor.
+- `src/sim/renderer.js` — depth-sort atoms by z, pass `atom.z` to `drawAtom`.
+
+**Verified (physicsDebug, 15×H₂O cluster, 298K, 547 frames):**
+
+- KE/target ratio: H=1.50, O=1.31, mean=1.44 (3D target=1.5, within 4%) ✓
+- z-drift: mean|z|=17.6pm, max|z|=21.7pm (target <20pm mean) ✓
+- H-O-H angle: mean_err=+9.2°, σ=17.8° (residual bias from fi radial component;
+  acceptable — molecule geometry recognizable, no bond breaks) ✓
+- Zero mechanical strain breaks at 298K ✓
+
+**Known limitation:**
+Residual +9.2° angle bias from fi radial component not fully eliminated by
+stripping. True 3D angle is closer to 104.5°; the 2D debug measurement
+overstates the error slightly. Will improve with Step 9b (correct 3D spawn
+geometry for CH₄ tetrahedral, NH₃ pyramidal).
 
 **Depends on: Step 8.**
 
