@@ -12,7 +12,7 @@
 
 import { ELEMENTS } from '#data/elements.js';
 
-const ATOM_STRIDE  = 10;
+const ATOM_STRIDE  = 11;
 const RING_SIZE    = 120;
 const MAX_WINDOWS  = 4;  // auto-stop after this many dumps (~8s at 60fps)
 const R_GAS        = 0.0083144626;
