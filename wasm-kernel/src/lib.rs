@@ -119,7 +119,16 @@ fn accumulate_forces(buf: &mut [f64], snap: &[f64], n: usize, bonds: &[f64], ang
         let fkz = -k_eff * (uz - cos_t*vz) / rk;
         buf[ji*ATOM_STRIDE+6] += fjx; buf[ji*ATOM_STRIDE+7] += fjy; buf[ji*ATOM_STRIDE+8] += fjz;
         buf[ki*ATOM_STRIDE+6] += fkx; buf[ki*ATOM_STRIDE+7] += fky; buf[ki*ATOM_STRIDE+8] += fkz;
-        buf[ci*ATOM_STRIDE+6] -= fjx+fkx; buf[ci*ATOM_STRIDE+7] -= fjy+fky; buf[ci*ATOM_STRIDE+8] -= fjz+fkz;
+        // fi = -(fj+fk), strip radial components along each bond to prevent
+        // bond expansion. Works correctly in 3D.
+        let fix = -(fjx + fkx);
+        let fiy = -(fjy + fky);
+        let fiz = -(fjz + fkz);
+        let tj_dot = fix*ux + fiy*uy + fiz*uz;
+        let tk_dot = fix*vx + fiy*vy + fiz*vz;
+        buf[ci*ATOM_STRIDE+6] += fix - tj_dot*ux*0.5 - tk_dot*vx*0.5;
+        buf[ci*ATOM_STRIDE+7] += fiy - tj_dot*uy*0.5 - tk_dot*vy*0.5;
+        buf[ci*ATOM_STRIDE+8] += fiz - tj_dot*uz*0.5 - tk_dot*vz*0.5;
     }
 
     // Non-bonded: LJ + Coulomb (3D) — exclude 1-2 and 1-3

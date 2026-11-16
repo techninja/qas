@@ -53,9 +53,8 @@ function _buildAngleBuf(atoms, bonds, idToIdx) {
         const beta = 2779.0 / (r_BA * r_BC);
         const elA = ELEMENTS[a.symbol], elC = ELEMENTS[c.symbol];
         const ktheta = beta * (elA.uffZStar * elC.uffZStar / r_AC ** 5) *
-          (3 * r_BA * r_BC * sin2 - r_AC ** 2 * cos0) * 0.1;
-        // 3D: fi=-(fj+fk) correct but still has in-plane radial component.
-        // Scale 0.1: angle/bond ratio ~0.047, keeps angle shape without bond expansion.
+          (3 * r_BA * r_BC * sin2 - r_AC ** 2 * cos0) * 0.3;
+        // Scale 0.3: angle/bond ratio ~0.14. fi radial-stripped in Wasm.
 
         triplets.push(bi, ai, ci, cos0, sin2, ktheta);
       }
