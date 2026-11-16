@@ -2,11 +2,18 @@
  * Sandbox field events — canvas pointer, presets, experiments, spark.
  *
  * Interaction model:
- *   pointerdown  → select nearest atom/molecule (tap = select, no immediate drag)
+ *   pointerdown  → select nearest atom/molecule (no movement yet)
  *   pointermove  → once past DRAG_THRESHOLD, enter AIM mode:
- *                  sim slows to timeScale=AIM_TIME_SCALE, aim arrow drawn by renderer
- *   pointerup    → if aiming: fire impulse proportional to aim vector; restore timeScale
- *                  if no drag: confirm selection only
+ *                  sim slows to AIM_TIME_SCALE, aim arrow drawn by renderer
+ *   pointerup    → fire impulse; restore timeScale
+ *
+ * Energy model:
+ *   A fixed aim circle of radius AIM_RADIUS_PX is drawn around the cluster CoM.
+ *   Dragging to the edge = SimState.launchMaxSpeedPmFs pm/fs launch speed.
+ *   Log scale within that circle: v(frac) = exp(frac × ln(maxSpeed+1)) − 1 pm/fs.
+ *   Displayed energy = ½mv² in eV for the actual cluster mass — so Ar shows
+ *   40× more eV than H at the same drag distance (same speed, more mass).
+ *   Slingshot convention: drag direction reversed for fire vector.
  *
  * @module pages/sandbox/sandboxEventsField
  */
@@ -17,14 +24,11 @@ import { updateInspectorUI } from '#sim/ui.js';
 import { openElementPicker, spawnAt } from '#sim/elementPicker.js';
 import { ELEMENTS } from '#data/elements.js';
 import { sx, sy, pxToPm } from '#utils/coords.js';
+import { registerThrow } from '#sim/wasmBridge.js';
 
-const DOUBLE_TAP_MS    = 300;
-const DRAG_THRESHOLD   = 8;   // px before tap becomes aim
-const AIM_TIME_SCALE   = 0.08; // sim speed while aiming (≈8% realtime)
-
-// Max launch energy in kJ/mol — maps to full arrow length (canvas diagonal)
-// 1 kJ/mol ≈ 0.01036 eV/molecule; we display in eV for single-particle feel
-const MAX_LAUNCH_KJ    = 8000; // ~83 eV — well above bond dissociation, below nuclear
+const DOUBLE_TAP_MS  = 300;
+const DRAG_THRESHOLD = 8;    // px before tap becomes aim
+const AIM_TIME_SCALE = 0.08; // sim speed while aiming
 
 /** Walk bonds to collect all atom ids in the same connected cluster as `startId`. */
 function clusterIds(startId) {
@@ -53,6 +57,39 @@ export function refreshMoleculeSelection() {
   else SimState.selectedMoleculeIds = fresh;
 }
 
+/** Screen-space center of mass for a set of atom ids. */
+function clusterCoMPx(ids) {
+  let wx = 0, wy = 0, totalM = 0;
+  for (const id of ids) {
+    const a = SimState.atoms.find((x) => x.id === id);
+    if (!a) continue;
+    wx += sx(a.x) * a.mass;
+    wy += sy(a.y) * a.mass;
+    totalM += a.mass;
+  }
+  return totalM > 0 ? { x: wx / totalM, y: wy / totalM } : { x: 0, y: 0 };
+}
+
+/** Total mass of a set of atom ids (u). */
+function clusterMass(ids) {
+  let m = 0;
+  for (const id of ids) {
+    const a = SimState.atoms.find((x) => x.id === id);
+    if (a) m += a.mass;
+  }
+  return Math.max(1, m);
+}
+
+/**
+ * Compute aim radius in px — fixed visual circle, always reachable from center.
+ * Capped so it fits even on small canvases.
+ */
+function aimRadiusPx() {
+  const canvas = document.getElementById('simCanvas');
+  if (!canvas) return 120;
+  return Math.min(140, Math.min(canvas.width, canvas.height) * 0.32);
+}
+
 export function bindFieldEvents() {
   const sim = document.getElementById('simCanvas');
 
@@ -70,16 +107,6 @@ export function bindFieldEvents() {
       if (d < min) { min = d; pick = a; }
     }
     return pick;
-  }
-
-  /** Total mass of a set of atom ids (u). */
-  function clusterMass(ids) {
-    let m = 0;
-    for (const id of ids) {
-      const a = SimState.atoms.find((x) => x.id === id);
-      if (a) m += a.mass;
-    }
-    return Math.max(1, m);
   }
 
   let tapDownPos = null;
@@ -126,12 +153,10 @@ export function bindFieldEvents() {
       SimState.selectedMoleculeIds = ids;
       SimState.selectedAtomId = pick.id;
     } else {
-      // Lone atom
       SimState.selectedMoleculeIds.clear();
       SimState.selectedAtomId = pick.id;
     }
 
-    // Clear any previous aim
     SimState.aimState = null;
     SimState.draggingAtomId = null;
     updateInspectorUI();
@@ -140,21 +165,35 @@ export function bindFieldEvents() {
   sim.addEventListener('pointermove', (e) => {
     if (!tapDownPos || SimState.selectedAtomId === null) return;
     const p = coords(e);
-    const moved = Math.hypot(p.x - tapDownPos.x, p.y - tapDownPos.y);
 
-    if (!aiming && moved > DRAG_THRESHOLD) {
+    const ids = SimState.selectedMoleculeIds.size > 1
+      ? SimState.selectedMoleculeIds
+      : new Set([SimState.selectedAtomId]);
+    const com = clusterCoMPx(ids);
+    const rPx = aimRadiusPx();
+
+    // Drag vector from CoM (not from tapDownPos) — circle is always centered on atom
+    const dvx = p.x - com.x;
+    const dvy = p.y - com.y;
+    const lenFromCom = Math.hypot(dvx, dvy);
+
+    if (!aiming && lenFromCom > DRAG_THRESHOLD) {
       aiming = true;
       SimState.timeScale = AIM_TIME_SCALE;
     }
 
     if (aiming) {
-      const ids = SimState.selectedMoleculeIds.size > 1
-        ? SimState.selectedMoleculeIds
-        : new Set([SimState.selectedAtomId]);
+      // Clamp drag to aim circle boundary so energy is bounded
+      const clampedLen = Math.min(lenFromCom, rPx);
+      const ux = lenFromCom > 0 ? dvx / lenFromCom : 1;
+      const uy = lenFromCom > 0 ? dvy / lenFromCom : 0;
       SimState.aimState = {
         ids,
-        startPx: tapDownPos,
-        curPx: p,
+        comPx: com,
+        // curPx is the clamped drag point (for arrow tail display)
+        curPx: { x: com.x + ux * clampedLen, y: com.y + uy * clampedLen },
+        radiusPx: rPx,
+        frac: clampedLen / rPx,
       };
     }
   });
@@ -164,36 +203,25 @@ export function bindFieldEvents() {
     SimState.timeScale = 1.0;
 
     if (aiming && SimState.aimState) {
-      const { ids, startPx, curPx } = SimState.aimState;
+      const { ids, comPx, curPx, frac } = SimState.aimState;
 
-      // Aim vector: from release point BACK to start (slingshot convention —
-      // drag right → fires left; more intuitive for "pull back and release")
-      const dvx = startPx.x - curPx.x; // px
-      const dvy = startPx.y - curPx.y;
-      const lenPx = Math.hypot(dvx, dvy);
+      if (frac > 0.01) {
+        // Log-scale speed: 0→1 maps 0→launchMaxSpeedPmFs pm/fs
+        const maxV = SimState.launchMaxSpeedPmFs;
+        const speed = Math.exp(frac * Math.log(maxV + 1)) - 1; // pm/fs
 
-      if (lenPx > 2) {
-        const canvas = document.getElementById('simCanvas');
-        const diagPx = Math.hypot(canvas.width, canvas.height);
-
-        // Log-scale energy: 0→1 fraction of canvas diagonal maps 1→MAX_LAUNCH_KJ
-        const frac = Math.min(1, lenPx / (diagPx * 0.5));
-        const launchKJ = Math.exp(frac * Math.log(MAX_LAUNCH_KJ)); // 1..MAX_LAUNCH_KJ kJ/mol
-
-        // KE = ½mv² → v = sqrt(2·KE/m)  (pm/fs, u, kJ/mol)
-        // R_GAS not needed here — KE in kJ/mol, mass in u, v in pm/fs
-        // 1 kJ/mol / 1 u = 1 pm²/fs² (unit system is consistent)
-        const totalMass = clusterMass(ids);
-        const speed = Math.sqrt(2 * launchKJ / totalMass); // pm/fs for whole cluster CoM
-
-        const ux = dvx / lenPx, uy = dvy / lenPx;
-
-        for (const id of ids) {
-          const a = SimState.atoms.find((x) => x.id === id);
-          if (!a) continue;
-          // Each atom gets the same velocity impulse (rigid-body approximation for throw)
-          a.vx += ux * speed;
-          a.vy += uy * speed;
+        // Slingshot: fire direction is OPPOSITE to drag direction from CoM
+        const dvx = curPx.x - comPx.x;
+        const dvy = curPx.y - comPx.y;
+        const len = Math.hypot(dvx, dvy);
+        if (len > 0) {
+          const ux = -dvx / len;
+          const uy = -dvy / len;
+          for (const id of ids) {
+            const a = SimState.atoms.find((x) => x.id === id);
+            if (a) { a.vx += ux * speed; a.vy += uy * speed; }
+          }
+          registerThrow(ids);
         }
       }
     }
@@ -204,7 +232,6 @@ export function bindFieldEvents() {
     SimState.draggingAtomId = null;
   });
 
-  // Cancel aim on pointer leave
   sim.addEventListener('pointercancel', () => {
     SimState.timeScale = 1.0;
     SimState.aimState = null;
@@ -222,6 +249,23 @@ export function bindFieldEvents() {
       SimState.morseScale = v * 0.0000178;
       labelMorse.textContent = `×${(v / 18).toFixed(2)}`;
     });
+  }
+
+  // Launch speed slider — 6 decades: ~1meV nudge (H) → ~1GeV cosmic ray
+  // spd = 10^(-0.36 + v*6/100) pm/fs
+  // v=0: 0.44 pm/fs (H: 1meV)  v=33: 44 pm/fs (H: 10eV)  v=67: 4400 pm/fs (H: 100keV)  v=100: 440k pm/fs (H: 1GeV)
+  const sliderLaunch = document.getElementById('sliderLaunchEnergy');
+  const labelLaunch  = document.getElementById('labelLaunchEnergy');
+  if (sliderLaunch) {
+    const updateLaunch = () => {
+      const v = Number(sliderLaunch.value);
+      const spd = Math.pow(10, -0.36 + v * 6 / 100);
+      SimState.launchMaxSpeedPmFs = spd;
+      const evH = _speedToEv(spd, 1);
+      labelLaunch.textContent = `${_formatSpeed(spd)} · H:${_formatEv(evH)}`;
+    };
+    sliderLaunch.addEventListener('input', updateLaunch);
+    updateLaunch();
   }
 
   // Populate element dropdown
@@ -259,4 +303,29 @@ export function bindFieldEvents() {
     SimState.waves.push({ x: sx(cx), y: sy(cy), r: 8, maxR: 110, alpha: 0.85, color: '#f59e0b' });
     addReactionLog('Injected Activation Spark (Eₐ).', 0, 'Activation');
   });
+}
+
+/** ½mv² in eV. mass in u, speed in pm/fs. 1 u·(pm/fs)² = 1 kJ/mol = 0.010364 eV */
+export function _speedToEv(speedPmFs, massU) {
+  return 0.5 * massU * speedPmFs * speedPmFs * 0.010364;
+}
+
+/** Format speed in pm/fs with fraction-of-c annotation. */
+export function _formatSpeed(v) {
+  const c = 299.792; // pm/fs
+  const frac = v / c;
+  if (frac >= 100)  return `${(frac).toFixed(0)}c`;
+  if (frac >= 1)    return `${frac.toFixed(frac >= 10 ? 0 : 1)}c`;
+  if (frac >= 0.01) return `${(frac * 100).toFixed(frac >= 0.1 ? 1 : 2)}%c`;
+  if (v >= 1)       return `${v.toFixed(2)} pm/fs`;
+  return                   `${(v * 1000).toFixed(1)} fm/fs`;
+}
+
+/** Format eV value with appropriate unit prefix. */
+export function _formatEv(ev) {
+  if (ev < 0.001)  return `${(ev * 1e6).toFixed(0)} μeV`;
+  if (ev < 1)      return `${(ev * 1000).toFixed(1)} meV`;
+  if (ev < 1000)   return `${ev < 10 ? ev.toFixed(2) : ev.toFixed(0)} eV`;
+  if (ev < 1e6)    return `${(ev / 1000).toFixed(ev < 1e4 ? 2 : 0)} keV`;
+  return               `${(ev / 1e6).toFixed(2)} MeV`;
 }

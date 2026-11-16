@@ -8,8 +8,12 @@ import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { physicsDebugFrame } from '#sim/physicsDebug.js';
 
-// x y  vx vy  fx fy  mass charge  uffD1 uffX1
-const ATOM_STRIDE = 10;
+// x y  vx vy  fx fy  mass charge  uffD1 uffX1  t_eff
+const ATOM_STRIDE = 11;
+// frames over which thermostat re-engages after a throw (smooth blend)
+const THROW_COAST_FRAMES = 40; // ~0.67s at 60fps
+/** @type {Map<number, number>} atomId → remaining coast frames */
+const _throwCoast = new Map();
 // a_idx b_idx De r0 alpha
 const BOND_STRIDE = 5;
 // center j k cos_theta0 sin2_theta0 ktheta
@@ -106,6 +110,19 @@ export function stepPhysicsWasm() {
     atomBuf[b + 7] = a.charge;
     atomBuf[b + 8] = el.uffD1 ?? 0.1;
     atomBuf[b + 9] = el.uffX1 ?? 150;
+    // t_eff: smoothly blend from atom's KE temp → bathTemp over coast window.
+    // At coast=FRAMES: t_eff = KE_temp (thermostat neutral, preserves velocity).
+    // At coast=0: t_eff = bathTemp (full re-equilibration).
+    // Linear blend avoids the hard cliff that caused sudden deceleration.
+    const coast = _throwCoast.get(a.id) ?? 0;
+    if (coast > 0) {
+      const frac = coast / THROW_COAST_FRAMES;
+      const v2 = a.vx * a.vx + a.vy * a.vy;
+      const tKE = (v2 * a.mass) / (2 * 0.0083144626);
+      atomBuf[b + 10] = SimState.bathTemp + frac * (tKE - SimState.bathTemp);
+    } else {
+      atomBuf[b + 10] = SimState.bathTemp;
+    }
   }
 
   const idToIdx = new Map(atoms.map((a, i) => [a.id, i]));
@@ -142,7 +159,18 @@ export function stepPhysicsWasm() {
     a.y  = result[b + 1];
     a.vx = result[b + 2];
     a.vy = result[b + 3];
+    // Decrement coast counter
+    const rem = _throwCoast.get(a.id);
+    if (rem !== undefined) {
+      if (rem <= 1) _throwCoast.delete(a.id);
+      else _throwCoast.set(a.id, rem - 1);
+    }
   }
 
   return true;
+}
+
+/** Register atom ids as freshly thrown — suspends thermostat for THROW_COAST_FRAMES. */
+export function registerThrow(ids) {
+  for (const id of ids) _throwCoast.set(id, THROW_COAST_FRAMES);
 }
