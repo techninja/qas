@@ -34,7 +34,7 @@ export function checkBondFormation(a, b) {
   // Ionic pairs (opposite charges) get a wider capture radius — Coulomb pulls
   // them together but they need to get within bonding range to snap.
   const ionicCapture = (a.charge * b.charge < 0);
-  const cap = (elA.covRadius + elB.covRadius) * (ionicCapture ? 2.5 : 1.3);
+  const cap = (elA.covRadius + elB.covRadius) * (ionicCapture ? 4.0 : 1.3);
 
   if (dist > cap) return false;
 
