@@ -251,15 +251,15 @@ export function bindFieldEvents() {
     });
   }
 
-  // Launch speed slider — 6 decades: ~1meV nudge (H) → ~1GeV cosmic ray
-  // spd = 10^(-0.36 + v*6/100) pm/fs
-  // v=0: 0.44 pm/fs (H: 1meV)  v=33: 44 pm/fs (H: 10eV)  v=67: 4400 pm/fs (H: 100keV)  v=100: 440k pm/fs (H: 1GeV)
+  // Launch speed slider — 6 decades: ~2meV nudge (H) → ~2GeV cosmic ray
+  // spd = 10^(-0.21 + v*6/100) pm/fs  (shifted +0.15 from previous to double energy at every point)
+  // v=0: 0.62 pm/fs (H: 2meV)  v=33: 62 pm/fs (H: 20eV)  v=67: 6200 pm/fs (H: 200keV)  v=100: 617k pm/fs (H: 2GeV)
   const sliderLaunch = document.getElementById('sliderLaunchEnergy');
   const labelLaunch  = document.getElementById('labelLaunchEnergy');
   if (sliderLaunch) {
     const updateLaunch = () => {
       const v = Number(sliderLaunch.value);
-      const spd = Math.pow(10, -0.36 + v * 6 / 100);
+      const spd = Math.pow(10, -0.21 + v * 6 / 100);
       SimState.launchMaxSpeedPmFs = spd;
       const evH = _speedToEv(spd, 1);
       labelLaunch.textContent = `${_formatSpeed(spd)} · H:${_formatEv(evH)}`;

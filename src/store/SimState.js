@@ -75,8 +75,8 @@ const SimState = {
   /** 0..1 — 1=realtime, <1=slow-motion aiming mode */
   timeScale: 1.0,
   /** Maximum launch speed in pm/fs at full aim-circle drag. Log-scaled slider.
-   * Default 44 pm/fs ≈ 10 eV for H, 400 eV for Ar (slider=33 on 6-decade range). */
-  launchMaxSpeedPmFs: 44.0,
+   * Default 62 pm/fs ≈ 20 eV for H, 800 eV for Ar (slider=33 on 6-decade range). */
+  launchMaxSpeedPmFs: 62.0,
   /**
    * Non-null while user is aiming a throw.
    * @type {{ids:Set<number>, comPx:{x:number,y:number}, curPx:{x:number,y:number}, radiusPx:number}|null}
