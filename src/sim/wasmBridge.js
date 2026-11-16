@@ -53,7 +53,10 @@ function _buildAngleBuf(atoms, bonds, idToIdx) {
         const beta = 2779.0 / (r_BA * r_BC);
         const elA = ELEMENTS[a.symbol], elC = ELEMENTS[c.symbol];
         const ktheta = beta * (elA.uffZStar * elC.uffZStar / r_AC ** 5) *
-          (3 * r_BA * r_BC * sin2 - r_AC ** 2 * cos0);
+          (3 * r_BA * r_BC * sin2 - r_AC ** 2 * cos0) * 0.3;
+        // 0.3 scale: raw UFF ktheta gives angle/bond stiffness ratio ~0.47,
+        // causing angle force to overpower Morse and stretch bonds to 2.5-3× r0.
+        // 0.3 brings ratio to ~0.14 (angles softer than bonds, physically correct).
 
         triplets.push(bi, ai, ci, cos0, sin2, ktheta);
       }
