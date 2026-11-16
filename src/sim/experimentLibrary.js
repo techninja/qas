@@ -8,7 +8,16 @@ import { loadClassicExperiment } from '#sim/experiments.js';
 
 const CATALOG = [
   {
-    key: 'hf_water',
+    key: 'water_cluster',
+    loader: 'preset',
+    icon: '🫧',
+    name: 'Water Cluster (15 H₂O)',
+    equation: '15 H₂O → polar network',
+    dH: '0',
+    tags: ['polar', 'h-bond', 'stress-test'],
+    desc: '15 water molecules at 298K. Watch H-bond clustering and test angle force stability.',
+  },
+  {
     loader: 'preset',
     icon: '💧',
     name: 'HF + Water Ionization',
@@ -114,6 +123,8 @@ const TAG_CLS = {
   carbon: 'bg-green-500/20 text-green-300 border-green-500/30',
   oxygen: 'bg-red-500/20 text-red-300 border-red-500/30',
   inertia: 'bg-slate-500/20 text-slate-300 border-slate-500/30',
+  'h-bond': 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  'stress-test': 'bg-violet-500/20 text-violet-300 border-violet-500/30',
 };
 
 const ALL_TAGS = [...new Set(CATALOG.flatMap((e) => e.tags))];

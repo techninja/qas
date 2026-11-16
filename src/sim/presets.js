@@ -107,10 +107,40 @@ export function loadPreset(key) {
     createAtom('Ar', cx + 180, cy, 0, 0, 40);
     SimState.selectedAtomId = d1.id;
     addReactionLog('Loaded CH₂D₂: compare ¹H vs ²D vibrational inertia.', -1644, 'Isotopes');
+  } else if (key === 'water_cluster') {
+    // 15 H₂O molecules in a 5×3 grid, randomly oriented, spaced 350pm apart.
+    // Tests angle force stability, H-bond clustering, and thermostat equilibration.
+    const spacing = 350 * p; // px between molecule centers
+    const cols = 5, rows = 3;
+    const startX = cx - (cols - 1) * spacing * 0.5;
+    const startY = cy - (rows - 1) * spacing * 0.5;
+    const hDx = 42.507, hDy = 32.913; // px for 104.5° / 96pm at pxPerPm=0.56
+    let count = 0;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const mx = startX + col * spacing;
+        const my = startY + row * spacing;
+        // Random rotation so molecules aren't all aligned
+        const angle = (count * 137.5) % 360 * Math.PI / 180; // golden angle spread
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        const rotate = (dx, dy) => ({
+          x: dx * cos - dy * sin,
+          y: dx * sin + dy * cos,
+        });
+        const h1off = rotate(-hDx, hDy);
+        const h2off = rotate( hDx, hDy);
+        const o = createAtom('O', mx, my);
+        const h1 = createAtom('H', mx + h1off.x, my + h1off.y);
+        const h2 = createAtom('H', mx + h2off.x, my + h2off.y);
+        createBond(o, h1, true);
+        createBond(o, h2, true);
+        count++;
+      }
+    }
+    addReactionLog('Loaded 15 H₂O — watch polar clustering and H-bond network.', 0, 'Preset');
   }
 
   document.querySelectorAll('.preset-btn').forEach((b) => {
-    b.className =
       b.dataset.preset === key
         ? 'preset-btn px-2.5 py-1 rounded text-xs font-medium bg-cyan-600/25 text-cyan-200 border border-cyan-500/50 transition'
         : 'preset-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition';
