@@ -5,21 +5,24 @@
 
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
-import { sx, sy } from '#utils/coords.js';
-
-/** @param {CanvasRenderingContext2D} ctx */
-export function drawPhaseEffects(ctx) {
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {(pm:number)=>number} sxd
+ * @param {(pm:number)=>number} syd
+ */
+export function drawPhaseEffects(ctx, sxd, syd) {
   if (SimState.bathTemp <= 5 && SimState.atoms.length > 0) {
     ctx.save();
     for (const atom of SimState.atoms) {
       const r = ELEMENTS[atom.symbol].covRadius * 2.15;
-      const g = ctx.createRadialGradient(sx(atom.x), sy(atom.y), 4, sx(atom.x), sy(atom.y), r);
+      const ax = sxd(atom.x), ay = syd(atom.y);
+      const g = ctx.createRadialGradient(ax, ay, 4, ax, ay, r);
       g.addColorStop(0, 'rgba(99,102,241,0.22)');
       g.addColorStop(0.6, 'rgba(34,211,238,0.10)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(sx(atom.x), sy(atom.y), r, 0, Math.PI * 2);
+      ctx.arc(ax, ay, r, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -31,14 +34,12 @@ export function drawPhaseEffects(ctx) {
       const a = SimState.atoms[i],
         b = SimState.atoms[(i + 1) % SimState.atoms.length];
       if (a.symbol === 'Ar' || b.symbol === 'Ar') continue;
-      if (Math.hypot(sx(b.x) - sx(a.x), sy(b.y) - sy(a.y)) < 190 && Math.random() < 0.35) {
+      const ax = sxd(a.x), ay = syd(a.y), bx = sxd(b.x), by = syd(b.y);
+      if (Math.hypot(bx - ax, by - ay) < 190 && Math.random() < 0.35) {
         ctx.beginPath();
-        ctx.moveTo(sx(a.x), sy(a.y));
-        ctx.lineTo(
-          (sx(a.x) + sx(b.x)) * 0.5 + (Math.random() - 0.5) * 18,
-          (sy(a.y) + sy(b.y)) * 0.5 + (Math.random() - 0.5) * 18,
-        );
-        ctx.lineTo(sx(b.x), sy(b.y));
+        ctx.moveTo(ax, ay);
+        ctx.lineTo((ax+bx)*0.5 + (Math.random()-0.5)*18, (ay+by)*0.5 + (Math.random()-0.5)*18);
+        ctx.lineTo(bx, by);
         ctx.stroke();
       }
     }

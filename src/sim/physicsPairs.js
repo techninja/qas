@@ -31,9 +31,14 @@ export function checkBondFormation(a, b) {
 
   const dx = b.x - a.x, dy = b.y - a.y, dz = (b.z ?? 0) - (a.z ?? 0);
   const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+
   // Ionic pairs (opposite charges) get a wider capture radius — Coulomb pulls
   // them together but they need to get within bonding range to snap.
-  const ionicCapture = (a.charge * b.charge < 0);
+  // Ionic capture only for genuinely ionic pairs (NaCl-type, ionic% >= 50).
+  // Polar covalent bonds (H-O, H-F) use normal covalent cap — they get charges
+  // assigned on break but should recombine at covalent distances, not 4x.
+  const ionicPct = (1 - Math.exp(-0.25 * Math.pow(Math.abs(elA.chi - elB.chi), 2))) * 100;
+  const ionicCapture = (a.charge * b.charge < 0) && ionicPct >= 50;
   const cap = (elA.covRadius + elB.covRadius) * (ionicCapture ? 4.0 : 1.3);
 
   if (dist > cap) return false;

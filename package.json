@@ -42,6 +42,8 @@
     "test": "node scripts/test.js",
     "spec": "node scripts/spec.js",
     "build:wasm": "node scripts/build-wasm.js",
+    "sim:gen": "node scripts/gen_scene.js",
+    "sim": "cargo run --manifest-path wasm-kernel/Cargo.toml --features cli --bin qas_sim --release --",
     "release": "node scripts/release.js"
   },
   "dependencies": {

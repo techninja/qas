@@ -1,16 +1,90 @@
 /* tslint:disable */
 /* eslint-disable */
 
-export function baoab_step(atoms: Float64Array | number[], bonds: Float64Array | number[], angles: Float64Array | number[], n_atoms: number, bath_temp: number, morse_scale: number, rng_seed: bigint): Float64Array;
+export function get_active_slots(): Uint32Array;
+
+export function get_atom_kinematics(): Float64Array;
+
+export function get_bond_events(): Int32Array;
+
+export function get_bonds(): Float64Array;
+
+export function get_n_atoms(): number;
+
+export function get_positions(): Float64Array;
+
+export function step_frame(): number;
+
+export function wasm_add_atom(x: number, y: number, z: number, vx: number, vy: number, vz: number, mass: number, charge: number, el_idx: number, t_eff: number): number;
+
+/**
+ * Add a velocity impulse to a single atom by slot (pm/fs).
+ */
+export function wasm_add_impulse(slot: number, dvx: number, dvy: number): void;
+
+export function wasm_init(): void;
+
+export function wasm_remove_atom(slot: number): void;
+
+export function wasm_seed_bond(slot_i: number, slot_j: number, de: number, r0: number, alpha: number): void;
+
+export function wasm_set_angles(data: Float64Array | number[]): void;
+
+export function wasm_set_bath(bath_temp: number, morse_scale: number): void;
+
+export function wasm_set_bounds(width_pm: number, height_pm: number, pad_pm: number, depth_pm: number): void;
+
+export function wasm_set_charge(slot: number, charge: number): void;
+
+export function wasm_set_drag(drag_slot: number, x: number, y: number): void;
+
+export function wasm_set_element_table(data: Float64Array | number[]): void;
+
+export function wasm_set_gamma(gamma: number): void;
+
+export function wasm_set_pair_table(data: Float64Array | number[]): void;
+
+/**
+ * Set 3D harmonic trap parameters.
+ * cx/cy/cz: trap center (pm). k_xy/k_z: stiffness (kJ/mol/pm²). g_z: z damping.
+ */
+export function wasm_set_trap(cx: number, cy: number, cz: number, k_xy: number, k_z: number, g_z: number): void;
+
+/**
+ * Spark ignition — stretches all bonds past Morse inflection, kicks free atoms.
+ * cx_pm/cy_pm: canvas center in pm (free atoms kicked toward this point).
+ */
+export function wasm_spark(cx_pm: number, cy_pm: number): void;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
-    readonly baoab_step: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: bigint) => [number, number];
+    readonly get_active_slots: () => [number, number];
+    readonly get_atom_kinematics: () => [number, number];
+    readonly get_bond_events: () => [number, number];
+    readonly get_bonds: () => [number, number];
+    readonly get_n_atoms: () => number;
+    readonly get_positions: () => [number, number];
+    readonly step_frame: () => number;
+    readonly wasm_add_atom: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
+    readonly wasm_add_impulse: (a: number, b: number, c: number) => void;
+    readonly wasm_init: () => void;
+    readonly wasm_remove_atom: (a: number) => void;
+    readonly wasm_seed_bond: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly wasm_set_angles: (a: number, b: number) => void;
+    readonly wasm_set_bath: (a: number, b: number) => void;
+    readonly wasm_set_bounds: (a: number, b: number, c: number, d: number) => void;
+    readonly wasm_set_charge: (a: number, b: number) => void;
+    readonly wasm_set_drag: (a: number, b: number, c: number) => void;
+    readonly wasm_set_element_table: (a: number, b: number) => void;
+    readonly wasm_set_gamma: (a: number) => void;
+    readonly wasm_set_pair_table: (a: number, b: number) => void;
+    readonly wasm_set_trap: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+    readonly wasm_spark: (a: number, b: number) => void;
     readonly __wbindgen_externrefs: WebAssembly.Table;
-    readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_start: () => void;
 }
 

@@ -60,13 +60,23 @@ const SimState = {
   showMolLabels: true,
   detectedClusters: [],
   activeExperiment: null,
+  activeExperimentSpec: null,
   experimentCompleted: false,
+  pendingIgnition: null,  // { type:'spark'|'thermal', frame? } — consumed by physics.js
   lastDeltaH: 0,
   audioEnabled: false,
   audioCtx: null,
   reactionLog: [],
   morseScale: 1.0,
+  gamma: 0.05,        // Langevin friction fs⁻¹ — 0.05 single molecule, 0.30 dense cluster
   pxPerPm: 0.56,
+  // PBC domain size in pm — kept in sync with Wasm state by wasmBridge.
+  // Renderer uses these (not canvas size) to draw ghost atoms at wrap edges.
+  domainW: 2000.0,
+  domainH: 1200.0,
+  domainDepth: 600.0,  // z-domain depth — atoms wrap within [-300, 300]pm
+  // Harmonic trap (optical tweezer analog) — set by preset loader, applied at rehydrate.
+  trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
   atomDensity: null,
   bondOrders: new Map(),
   orbitalCoeffs: null,

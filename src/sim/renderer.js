@@ -28,19 +28,62 @@ export function renderSimulation() {
   ctx.clearRect(0, 0, w, h);
   refreshMoleculeSelection();
 
+  // Auto-zoom: fit the PBC domain into the canvas with a small margin.
+  // EMA-smoothed so zoom changes don't snap. Updates SimState.pxPerPm.
+  const dw = SimState.domainW || 2000;
+  const dh = SimState.domainH || 1200;
+  const targetPxPerPm = Math.min(w / dw, h / dh) * 0.92;
+  SimState.pxPerPm += (targetPxPerPm - SimState.pxPerPm) * 0.04;
+  // Canvas offset so the domain is centered
+  const offX = (w - dw * SimState.pxPerPm) * 0.5;
+  const offY = (h - dh * SimState.pxPerPm) * 0.5;
+
   ctx.strokeStyle = 'rgba(30,41,59,0.35)';
   ctx.lineWidth = 1;
-  for (let x = 0; x < w; x += 48) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, h);
-    ctx.stroke();
+  // Grid drawn within the domain area
+  ctx.save();
+  ctx.translate(offX, offY);
+  const domW = dw * SimState.pxPerPm;
+  const domH = dh * SimState.pxPerPm;
+  for (let x = 0; x < domW; x += 48) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, domH); ctx.stroke();
   }
-  for (let y = 0; y < h; y += 48) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-    ctx.stroke();
+  for (let y = 0; y < domH; y += 48) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(domW, y); ctx.stroke();
+  }
+  // Domain boundary — faint dashed outline so PBC edge is visible
+  ctx.strokeStyle = 'rgba(56,189,248,0.18)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([6, 6]);
+  ctx.strokeRect(0, 0, domW, domH);
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Domain-aware coordinate helpers (include centering offset)
+  const ppm  = SimState.pxPerPm;
+  const sxd  = (pm) => pm * ppm + offX;
+  const syd  = (pm) => pm * ppm + offY;
+  const domPxW = dw * ppm, domPxH = dh * ppm;
+
+  // MIC displacement in pm — mirrors physics.rs mic()
+  const micD = (d, domain) => d - domain * Math.round(d / domain);
+
+  // Draw one bond segment given screen start point and MIC delta in px.
+  // Also draws a ghost copy on the opposite side when the bond crosses a wrap edge.
+  function _drawBond(ctx, ax, ay, dxPx, dyPx, strokeFn) {
+    strokeFn(ax, ay, ax + dxPx, ay + dyPx);
+    // Ghost copies: if the bond endpoint lands outside the domain rect, mirror it
+    const bx = ax + dxPx, by = ay + dyPx;
+    const crossX = bx < offX || bx > offX + domPxW;
+    const crossY = by < offY || by > offY + domPxH;
+    const shiftX = crossX ? (bx < offX ? domPxW : -domPxW) : 0;
+    const shiftY = crossY ? (by < offY ? domPxH : -domPxH) : 0;
+    if (crossX || crossY) {
+      ctx.globalAlpha = 0.28;
+      strokeFn(ax + shiftX, ay + shiftY, bx + shiftX, by + shiftY);
+      if (crossX && crossY) strokeFn(ax + shiftX, ay, bx + shiftX, by);
+      ctx.globalAlpha = 1.0;
+    }
   }
 
   ctx.save();
@@ -48,60 +91,103 @@ export function renderSimulation() {
     const a = getAtomById(bond.a),
       b = getAtomById(bond.b);
     if (!a || !b) continue;
-    const ax = sx(a.x), ay = sy(a.y), bx = sx(b.x), by = sy(b.y);
+    const ax = sxd(a.x), ay = syd(a.y);
+    // MIC: find shortest-path displacement from a to b in pm, convert to px
+    const dxPx = micD(b.x - a.x, dw) * ppm;
+    const dyPx = micD(b.y - a.y, dh) * ppm;
+    const midX = ax + dxPx * 0.5, midY = ay + dyPx * 0.5;
     const dChi = (ELEMENTS[b.symbol].chi || 2.2) - (ELEMENTS[a.symbol].chi || 2.2);
     const sf = Math.max(-0.32, Math.min(0.32, dChi * 0.14));
-    const cx = (ax + bx) * 0.5 + (bx - ax) * sf,
-      cy = (ay + by) * 0.5 + (by - ay) * sf;
+    const cx = ax + dxPx * (0.5 + sf),
+      cy = ay + dyPx * (0.5 + sf);
     if (SimState.showGaussian) {
-      // bond order from EHT scales midpoint splat opacity
       const boKey1 = `${bond.a}-${bond.b}`,
         boKey2 = `${bond.b}-${bond.a}`;
       const bo = SimState.bondOrders.get(boKey1) ?? SimState.bondOrders.get(boKey2) ?? 0.5;
       const boAlpha = Math.max(0.12, Math.min(0.55, Math.abs(bo) * 0.4 + 0.15));
+      // Scale glow by depth — background bonds are dimmer
+      const zAvg = ((a.z ?? 0) + (b.z ?? 0)) * 0.5;
+      const depthFade = Math.max(0.3, Math.min(1.0, 1 + zAvg * 0.002));
       const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 54);
-      g.addColorStop(0, `rgba(56,189,248,${boAlpha})`);
-      g.addColorStop(0.5, `rgba(99,102,241,${(boAlpha * 0.45).toFixed(2)})`);
+      g.addColorStop(0, `rgba(56,189,248,${(boAlpha * depthFade).toFixed(2)})`);
+      g.addColorStop(0.5, `rgba(99,102,241,${(boAlpha * depthFade * 0.45).toFixed(2)})`);
       g.addColorStop(1, 'rgba(15,23,42,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(cx, cy, 54, 0, Math.PI * 2);
       ctx.fill();
     }
-    const dist = Math.hypot(bx - ax, by - ay),
-      strain = Math.min(1, Math.max(0, (dist - bond.eqDist * SimState.pxPerPm) / (bond.eqDist * SimState.pxPerPm)));
-    ctx.strokeStyle =
-      strain > 0.35 ? `rgba(251,113,133,${0.85 - strain * 0.4})` : 'rgba(148,163,184,0.55)';
+    const distPx = Math.hypot(dxPx, dyPx);
+    const strain = Math.min(1, Math.max(0, (distPx / ppm - bond.eqDist) / bond.eqDist));
+    const strokeStyle = strain > 0.35 ? `rgba(251,113,133,${0.85 - strain * 0.4})` : 'rgba(148,163,184,0.55)';
     ctx.lineWidth = bond.ionicPct > 55 ? 2 : 3;
     if (bond.ionicPct > 55) ctx.setLineDash([5, 5]);
     else ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(bx, by);
-    ctx.stroke();
+    ctx.strokeStyle = strokeStyle;
+    _drawBond(ctx, ax, ay, dxPx, dyPx, (x1, y1, x2, y2) => {
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    });
     ctx.setLineDash([]);
-    if (SimState.showDipoles && Math.abs(dChi) >= 0.35) {
+    if (SimState.showDipoles && Math.abs(dChi) >= 0.35 && SimState.atoms.length <= 6) {
       ctx.fillStyle = 'rgba(226,232,240,0.78)';
       ctx.font = '500 10px "JetBrains Mono",monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(`Δχ=${Math.abs(dChi).toFixed(2)}`, (ax + bx) * 0.5, (ay + by) * 0.5 - 8);
+      ctx.fillText(`Δχ=${Math.abs(dChi).toFixed(2)}`, midX, midY - 8);
     }
   }
   ctx.restore();
 
   // Depth-sort atoms by z (descending = back to front, z>0 is toward viewer)
   const sortedAtoms = [...SimState.atoms].sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
-  for (const atom of sortedAtoms) drawAtom(ctx, atom, sx(atom.x), sy(atom.y), atom.z ?? 0);
-  drawMoleculeSelection(ctx);
-  drawPhaseEffects(ctx);
+
+  // Ghost atoms: render each atom in all 8 neighboring PBC tiles that
+  // overlap the visible canvas. This correctly handles edges and corners
+  // without any threshold logic — if the ghost tile is on screen, draw it.
+  for (const atom of sortedAtoms) {
+    for (let tx = -1; tx <= 1; tx++) {
+      for (let ty = -1; ty <= 1; ty++) {
+        if (tx === 0 && ty === 0) continue; // primary copy drawn below
+        const gx = sxd(atom.x + tx * dw);
+        const gy = syd(atom.y + ty * dh);
+        // Skip if entirely off-screen
+        if (gx < -60 || gx > w + 60 || gy < -60 || gy > h + 60) continue;
+        ctx.globalAlpha = 0.28;
+        drawAtom(ctx, atom, gx, gy, atom.z ?? 0);
+        ctx.globalAlpha = 1.0;
+      }
+    }
+  }
+
+  for (const atom of sortedAtoms) drawAtom(ctx, atom, sxd(atom.x), syd(atom.y), atom.z ?? 0);
+
+  // Depth fog: faint dark disc over atoms well behind the viewing plane (z < -60pm)
+  // Reinforces the depth sort visually without obscuring atom labels
+  for (const atom of sortedAtoms) {
+    const z = atom.z ?? 0;
+    if (z >= -60) continue;
+    const fogAlpha = Math.min(0.38, (-z - 60) * 0.0008);
+    const cr = (ELEMENTS[atom.symbol]?.covRadius ?? 40) * 0.56 * Math.max(0.45, 1 + z * 0.0028);
+    ctx.globalAlpha = fogAlpha;
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(sxd(atom.x), syd(atom.y), cr * 1.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1.0;
+  }
+  drawMoleculeSelection(ctx, sxd, syd, dw, dh);
+  drawPhaseEffects(ctx, sxd, syd);
 
   if (SimState.showMolLabels) {
     const clusters = detectMolecules();
     ctx.save();
     ctx.font = '600 10px "Inter",sans-serif';
     ctx.textAlign = 'center';
+    const drawnLabelPositions = []; // for overlap culling
+    const isDense = clusters.length > 6;
     for (const cl of clusters) {
       if (!cl.atoms.length) continue;
+      // In dense scenes skip lone atoms — too much noise
+      if (isDense && cl.atoms.length === 1) continue;
       const text =
         cl.atoms.length === 1 && cl.atoms[0].symbol === 'Ar'
           ? SimState.bathTemp > 3800
@@ -125,9 +211,12 @@ export function renderSimulation() {
       const sCx = prevPos.cx + 0.12 * (cl.cx      - prevPos.cx);
       const sBy = prevPos.by + 0.12 * (cl.bottomY - prevPos.by);
       _posEma.set(clKey, { cx: sCx, by: sBy });
-      const labelX = sx(sCx);
-      const labelY = Math.min(h - 28, sy(sBy) + 52);
+      const labelX = sxd(sCx);
+      const labelY = Math.min(h - 28, syd(sBy) + 52);
 
+      // Cull if another label is within 75px
+      if (drawnLabelPositions.some(([lx, ly]) => Math.hypot(labelX - lx, labelY - ly) < 75)) continue;
+      drawnLabelPositions.push([labelX, labelY]);
       const bath = SimState.bathTemp;
       const delta = tSmooth - bath;
       const sign = delta >= 0 ? '+' : '−';

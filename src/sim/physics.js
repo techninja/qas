@@ -1,34 +1,26 @@
 /**
- * Physics step — delegates integration entirely to Wasm BAOAB kernel.
- * JS handles: phase animation, ionisation state, bond break decisions,
- * bond formation check, EHT, drag, boundary clamping.
+ * Physics step — Wasm owns integration, forces, boundary, bond sync.
+ * JS handles: phase animation, ionisation state, EHT, reaction watcher.
  * @module sim/physics
  */
 
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
-import { getAtomById, getAtomBonds } from '#sim/atomManager.js';
-import { breakBond } from '#sim/bondManager.js';
-import { checkBondFormation } from '#sim/physicsPairs.js';
+import { getAtomBonds } from '#sim/atomManager.js';
 import { checkAndRunActivatedReactions } from '#sim/reactionRules.js';
 import { solveEHT } from '#sim/ehtSolver.js';
-import { stepPhysicsWasm, wasmReady } from '#sim/wasmBridge.js';
-import { logBondEvent } from '#sim/physicsDebug.js';
+import { stepPhysicsWasm, wasmReady, wasmSpark } from '#sim/wasmBridge.js';
 
 /** @param {number} width @param {number} height */
 export function stepPhysics(width, height) {
   if (SimState.paused) return;
-  // Ramp bathTemp toward targetBathTemp — prevents thermal shock from instant jumps.
-  // alpha=0.05 → 90% of the way there in ~43 frames (0.7s at 60fps).
+
+  // Ramp bathTemp toward targetBathTemp — prevents thermal shock.
   SimState.bathTemp += (SimState.targetBathTemp - SimState.bathTemp) * 0.05;
-  const widthPm  = width  / SimState.pxPerPm;
-  const heightPm = height / SimState.pxPerPm;
-  const padPm    = 42     / SimState.pxPerPm;
   const tempRatio = SimState.bathTemp / 298;
 
-  // Phase animation + ionisation — always runs
+  // Phase animation + ionisation — always runs (rendering only, no physics)
   for (const atom of SimState.atoms) {
-    if (atom.cooldown > 0) atom.cooldown--;
     atom.phase +=
       (SimState.bathTemp <= 5 ? 0.015 : 0.04 + Math.min(0.28, tempRatio * 0.03)) +
       (1 / Math.sqrt(atom.mass)) * 0.04;
@@ -49,56 +41,36 @@ export function stepPhysics(width, height) {
     }
   }
 
-  if (!wasmReady()) return; // Wasm not loaded yet — skip frame
-  // timeScale<1 in aim mode — probabilistic frame skip keeps physics correct
-  // (Langevin thermostat is stateless per-frame, so skipping frames ≡ slower time)
+  if (!wasmReady()) return;
+
+  // Pending ignition — fire spark at the configured frame after scene load
+  if (SimState.pendingIgnition) {
+    const ig = SimState.pendingIgnition;
+    ig._frame = (ig._frame ?? 0) + 1;
+    if (ig._frame >= (ig.frame ?? 10)) {
+      if (ig.type === 'spark') {
+        const canvas = document.getElementById('simCanvas');
+        const cx = (canvas?.width  ?? 720) * 0.5 / (SimState.pxPerPm || 0.56);
+        const cy = (canvas?.height ?? 460) * 0.5 / (SimState.pxPerPm || 0.56);
+        wasmSpark(cx, cy);
+      }
+      SimState.pendingIgnition = null;
+    }
+  }
+
   if (Math.random() < SimState.timeScale) stepPhysicsWasm();
-
-  // Bond formation check (EHT gate)
-  outer: for (let i = 0; i < SimState.atoms.length; i++) {
-    for (let j = i + 1; j < SimState.atoms.length; j++) {
-      if (checkBondFormation(SimState.atoms[i], SimState.atoms[j])) continue outer;
-    }
-  }
-
-  // Bond breaking
-  const R_GAS = 0.0083144626;
-  for (let i = SimState.bonds.length - 1; i >= 0; i--) {
-    const bond = SimState.bonds[i];
-    const a = getAtomById(bond.a), b = getAtomById(bond.b);
-    if (!a || !b) { SimState.bonds.splice(i, 1); continue; }
-
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const dist = Math.sqrt(Math.max(1, dx*dx + dy*dy));
-
-    let breakChance = 0;
-    if (SimState.bathTemp > 3800) {
-      breakChance = 0.35;
-    } else {
-      const thr = 0.05 * bond.De / R_GAS;
-      if (SimState.bathTemp > thr)
-        breakChance = Math.min(0.3, (SimState.bathTemp - thr) / (0.10 * bond.De / R_GAS));
-    }
-    if (dist > bond.eqDist * 2.15 || Math.random() < breakChance) {
-      const reason = SimState.bathTemp > 3800 ? 'Super Plasma'
-        : dist > bond.eqDist * 2.15 ? 'Mechanical Strain' : 'Thermal Pyrolysis';
-      logBondEvent('broken', `${a.symbol}${bond.a}-${b.symbol}${bond.b}`,
-        `T=${Math.round(SimState.bathTemp)}K chance=${breakChance.toFixed(3)} dist=${dist.toFixed(0)}pm eqDist=${bond.eqDist.toFixed(0)}pm`);
-      breakBond(i, reason);
-    }
-  }
 
   if (!SimState.experimentCompleted) checkAndRunActivatedReactions();
 
   // EHT solver — every 5 steps, largest bonded cluster, skip noble gases
   SimState.ehtStep = (SimState.ehtStep + 1) % 5;
   if (SimState.ehtStep === 0 && SimState.bonds.length > 0) {
-    const visited = new Set();
+    const visited  = new Set();
     const clusters = [];
     for (const bond of SimState.bonds) {
       if (visited.has(bond.a) && visited.has(bond.b)) continue;
       const cluster = new Set([bond.a]);
-      const queue = [bond.a];
+      const queue   = [bond.a];
       while (queue.length) {
         const id = queue.shift();
         for (const bd of SimState.bonds) {
@@ -116,19 +88,11 @@ export function stepPhysics(width, height) {
         .slice(0, 8);
       if (clusterAtoms.length >= 2) {
         const result = solveEHT(clusterAtoms);
-        SimState.atomDensity = result.density;
-        SimState.orbitalCoeffs = result.coeffs;
-        SimState.bondOrders = result.bondOrders;
-        SimState.ehtAtomIds = result.atomIds;
+        SimState.atomDensity    = result.density;
+        SimState.orbitalCoeffs  = result.coeffs;
+        SimState.bondOrders     = result.bondOrders;
+        SimState.ehtAtomIds     = result.atomIds;
       }
     }
-  }
-
-  // Boundary
-  for (const atom of SimState.atoms) {
-    if (atom.x < padPm)            { atom.x = padPm;            atom.vx =  Math.abs(atom.vx) * 0.8; }
-    if (atom.x > widthPm  - padPm) { atom.x = widthPm  - padPm; atom.vx = -Math.abs(atom.vx) * 0.8; }
-    if (atom.y < padPm)            { atom.y = padPm;            atom.vy =  Math.abs(atom.vy) * 0.8; }
-    if (atom.y > heightPm - padPm) { atom.y = heightPm - padPm; atom.vy = -Math.abs(atom.vy) * 0.8; }
   }
 }

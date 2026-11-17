@@ -6,7 +6,6 @@
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { getAtomById } from '#sim/atomManager.js';
-import { sx, sy } from '#utils/coords.js';
 
 const PAD = 10;
 
@@ -71,15 +70,29 @@ function drawRoundedHull(ctx, circles) {
   ctx.stroke();
 }
 
-/** @param {CanvasRenderingContext2D} ctx */
-export function drawMoleculeSelection(ctx) {
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {(pm:number)=>number} sxd
+ * @param {(pm:number)=>number} syd
+ * @param {number} dw domain width pm
+ * @param {number} dh domain height pm
+ */
+export function drawMoleculeSelection(ctx, sxd, syd, dw, dh) {
   if (!SimState.selectedMoleculeIds.size) return;
+  // Pick first selected atom as MIC reference
+  const ids = [...SimState.selectedMoleculeIds];
+  const refAtom = getAtomById(ids[0]);
+  if (!refAtom) return;
   const circles = [];
-  for (const id of SimState.selectedMoleculeIds) {
+  for (const id of ids) {
     const a = getAtomById(id);
     if (!a) continue;
+    const dx = a.x - refAtom.x;
+    const dy = a.y - refAtom.y;
+    const mx = dx - dw * Math.round(dx / dw);
+    const my = dy - dh * Math.round(dy / dh);
     const r = (ELEMENTS[a.symbol]?.covRadius ?? 40) * 0.38 + PAD;
-    circles.push({ x: sx(a.x), y: sy(a.y), r });
+    circles.push({ x: sxd(refAtom.x + mx), y: syd(refAtom.y + my), r });
   }
   if (!circles.length) return;
   ctx.save();

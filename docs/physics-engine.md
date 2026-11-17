@@ -109,6 +109,49 @@ F_LJ = (1-BO_ij) · (12·ε_ij/r) · (sr⁶·sr⁶ - sr⁶)    sr = x_ij/r
 
 Ar: `x₁ = 386.8 pm`, `D₁ = 0.774 kJ/mol` (~0.31 kT at 298 K) → condenses below ~87 K only.
 
+### Hard-Core Backstop
+
+The LJ repulsion wall is force-capped at `F_MAX = 150 kJ/mol/pm`. At thermal
+velocity (~1.5 pm/fs for H at 298 K) with `Δt_frame = N_sub × Δt = 1.5 fs/frame`,
+two free molecules can close ~2.25 pm/frame. If they approach faster than `F_MAX`
+can deflect, they overshoot the LJ wall and hit the Morse inner wall in a single
+frame, injecting `~De × (eu-1)²` energy (~400 kJ/mol for O-H) as KE.
+
+The stability analysis in the BAOAB section only covers the **bonded** stiffest
+mode (O-H stretch, `ω·Δt = 0.17`). The **non-bonded collision** case is not
+covered by that analysis — it requires a separate backstop.
+
+**Hard-core overlap resolution** (applied once per frame after `apply_boundary`,
+before `schmitt_sync`):
+
+For every non-bonded pair `(i,j)` with `r < r_min = 0.65 × ½(σ_i + σ_j)`:
+
+```
+// Position correction — push apart symmetrically
+push = (r_min - r) / 2
+r_i -= push × n̂
+r_j += push × n̂
+
+// Elastic impulse — reflect relative velocity along normal
+Δv = v_j - v_i
+v_n = Δv · n̂
+if v_n < 0:                          // approaching
+    J = -2 × v_n / (1/m_i + 1/m_j)  // elastic collision impulse
+    v_i -= J/m_i × n̂
+    v_j += J/m_j × n̂
+```
+
+This is conservative (no energy injection) and O(N²) — same cost as the pairwise
+force loop. The `0.65` threshold matches the existing LJ `safe` clamp so the
+backstop only fires when the force cap has already failed to prevent penetration.
+
+**What this does not fix:** if `r_min` is chosen too large it will interfere with
+bond formation (two atoms approaching to form a bond will be bounced). The `0.65`
+factor keeps the backstop well inside the LJ minimum (`r_min ≈ 0.73 × σ_ij`) and
+outside the Morse inner wall (`r_wall ≈ r₀ - 1.15/α ≈ 0.5 × r₀ ≈ 0.33 × σ_ij`).
+
+---
+
 ### Screened Coulomb
 
 ```
@@ -311,12 +354,19 @@ or lets molecules flip edge-on (small k).
 
 **Two-part replacement per connected cluster:**
 
-**1. Centroid z-restraint** (no internal distortion):
+**1. Per-atom z-restraint** (replaces centroid-only):
+
+The centroid approach keeps `z_cm ≈ 0` but allows individual atoms to random-walk
+in z. By ~180 frames at 298 K, atoms drift ~50 pm in z — enough that two atoms
+from different molecules fall within `r₀` in 3D despite correct xy separation,
+triggering the Morse inner wall. Per-atom restraint prevents this:
+
 ```
-F_z_i = -m_i · k_cm · z̄ - m_i · γ_cm · v̄_z
+F_z_i = -m_i × (K_Z × z_i + G_Z × vz_i)
 ```
-Applied to all atoms proportional to mass. Keeps the molecule near the glass slide
-without straining bonds.
+
+Critical damping condition: `G_Z = 2 × sqrt(K_Z)` (for unit mass H).
+With `K_Z = 2.0`, `G_Z = 2.83`: period = 4.4 fs, fully damped in ~9 fs.
 
 **2. Principal-plane alignment torque** (keeps H₂O face-on):
 

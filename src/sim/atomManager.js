@@ -6,6 +6,7 @@
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { pxToPm } from '#utils/coords.js';
+import { wasmAddAtom, wasmRemoveAtom } from '#sim/wasmBridge.js';
 
 /**
  * @typedef {{ id:number, symbol:string, mass:number, neutrons:number, electrons:number, charge:number, x:number, y:number, vx:number, vy:number, phase:number, cooldown:number }} Atom
@@ -36,8 +37,18 @@ export function createAtom(symbol, x_px, y_px, vx = 0, vy = 0, customMass = null
     cooldown: 0,
   };
   SimState.atoms.push(atom);
+  atom.wasmSlot = wasmAddAtom(atom);
   if (SimState.selectedAtomId === null) SimState.selectedAtomId = atom.id;
   return atom;
+}
+
+/** @param {number} id */
+export function removeAtom(id) {
+  const idx = SimState.atoms.findIndex((a) => a.id === id);
+  if (idx < 0) return;
+  wasmRemoveAtom(id);
+  SimState.atoms.splice(idx, 1);
+  if (SimState.selectedAtomId === id) SimState.selectedAtomId = null;
 }
 
 /** @param {number} id @returns {Atom|null} */

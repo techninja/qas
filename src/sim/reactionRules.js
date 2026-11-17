@@ -1,5 +1,6 @@
 /**
  * Emergent reaction watcher — polls molecule detector for expected products.
+ * Reads expected_products from SimState.activeExperimentSpec (unified catalog).
  * No atom teleportation. Reactions succeed when the physics produces them.
  * @module sim/reactionRules
  */
@@ -10,36 +11,49 @@ import { addReactionLog } from '#sim/bondManager.js';
 import { updateExperimentHud } from '#sim/experimentHud.js';
 import { playQuantumSound } from '#utils/audioSynth.js';
 
-// Expected products per experiment key: all must appear for completion.
-const PRODUCTS = {
-  knallgas: { needs: ['H2O'], dH: -484, type: 'Combustion', sound: 565 },
-  methane_burn: { needs: ['CO2', 'H2O'], dH: -802, type: 'Combustion', sound: 600 },
-  neutralization: { needs: ['NaCl', 'H2O'], dH: -57, type: 'Neutralization', sound: 459 },
-  sodium_water: { needs: ['NaOH', 'H2'], dH: -368, type: 'Redox', sound: 520 },
-  peroxide_decomp: { needs: ['H2O', 'O2'], dH: -196, type: 'Decomposition', sound: 495 },
+// Sound frequencies per experiment (fallback 520 Hz)
+const SOUNDS = {
+  knallgas:       565,
+  methane_burn:   600,
+  neutralization: 459,
+  sodium_water:   520,
+  peroxide_decomp:495,
+  h2_f2:          543,
 };
 
 /** Called every physics step from physics.js. No-op if no active experiment. */
 export function checkAndRunActivatedReactions() {
   if (!SimState.activeExperiment || SimState.experimentCompleted) return false;
-  const spec = PRODUCTS[SimState.activeExperiment];
-  if (!spec) return false;
+  const spec = SimState.activeExperimentSpec;
+  if (!spec?.expected_products?.length) return false;
 
   const clusters = detectMolecules();
-  const keys = new Set(clusters.map((c) => c.info.key));
-  if (!spec.needs.every((k) => keys.has(k))) return false;
+  const formulaCounts = new Map();
+  for (const cl of clusters) {
+    const f = cl.info.key;
+    if (f) formulaCounts.set(f, (formulaCounts.get(f) ?? 0) + 1);
+  }
 
-  // All products detected — reaction complete
+  // Find the highest-tier verdict whose threshold is met
+  let bestVerdict = null;
+  for (const p of spec.expected_products) {
+    const count = formulaCounts.get(p.formula) ?? 0;
+    if (count >= p.min_count) bestVerdict = p.verdict;
+  }
+  if (!bestVerdict) return false;
+
   SimState.experimentCompleted = true;
   const canvas = document.getElementById('simCanvas');
-  const cx = (canvas?.width ?? 720) * 0.5,
-    cy = (canvas?.height ?? 460) * 0.5;
+  const cx = (canvas?.width  ?? 720) * 0.5;
+  const cy = (canvas?.height ?? 460) * 0.5;
   SimState.waves.push({ x: cx, y: cy, r: 14, maxR: 155, alpha: 0.95, color: '#34d399' });
-  playQuantumSound('bond', spec.sound);
+  playQuantumSound('bond', SOUNDS[spec.id] ?? 520);
+
+  const dH = parseInt(spec.dH) || 0;
   addReactionLog(
-    `${spec.needs.join('+')} detected — emergent reaction complete! (ΔH=${spec.dH} kJ/mol)`,
-    spec.dH,
-    spec.type,
+    `${spec.equation} — ${bestVerdict}! (ΔH=${spec.dH} kJ/mol)`,
+    dH,
+    spec.tags[0] ?? 'Reaction',
   );
   updateExperimentHud(true);
   return true;

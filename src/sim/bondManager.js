@@ -8,6 +8,7 @@ import { ELEMENTS } from '#data/elements.js';
 import { getBondParams, computePaulingIonicPercent } from '#data/bondHelpers.js';
 import { getAtomById } from '#sim/atomManager.js';
 import { playQuantumSound } from '#utils/audioSynth.js';
+import { syncAngles, wasmSetDrag } from '#sim/wasmBridge.js';
 
 export { detectMolecules } from '#sim/moleculeDetector.js';
 
@@ -79,6 +80,7 @@ export function createBond(atomA, atomB, silent = false) {
     alpha: 0.85,
     color: '#22d3ee',
   });
+  syncAngles();
   if (!silent) {
     playQuantumSound('bond', params.De);
     addReactionLog(
@@ -98,21 +100,11 @@ export function breakBond(bondIndex, reason = 'Dissociation') {
     atomB = getAtomById(bond.b);
   SimState.bonds.splice(bondIndex, 1);
   if (atomA && atomB) {
-    // Cooldown scales with bond strength — strong bonds leave longer refractory period
-    // H gets a short cooldown so it can quickly find a new partner after dissociation
+    // Cooldown: H gets short cooldown, heavier atoms scale with bond strength
     const isH = atomA.symbol === 'H' || atomB.symbol === 'H';
-    const cd = isH ? 8 : Math.round(20 + Math.min(bond.De, 600) * 0.06);
+    const cd = isH ? 8 : Math.round(8 + Math.min(bond.De, 600) * 0.04);
     atomA.cooldown = cd;
     atomB.cooldown = cd;
-    const dChi = Math.abs(ELEMENTS[atomA.symbol].chi - ELEMENTS[atomB.symbol].chi);
-    if (dChi >= 0.9 && (atomA.symbol === 'H' || atomB.symbol === 'H')) {
-      const h = atomA.symbol === 'H' ? atomA : atomB;
-      const x = atomA.symbol === 'H' ? atomB : atomA;
-      h.charge = +1;
-      h.electrons = 0;
-      x.charge = -1;
-      x.electrons = ELEMENTS[x.symbol].Z + 1;
-    }
     SimState.waves.push({
       x: (atomA.x + atomB.x) * 0.5,
       y: (atomA.y + atomB.y) * 0.5,
@@ -121,6 +113,7 @@ export function breakBond(bondIndex, reason = 'Dissociation') {
       alpha: 0.75,
       color: '#fb7185',
     });
+    syncAngles();
     playQuantumSound('break', bond.De);
     addReactionLog(
       `${atomA.symbol}–${atomB.symbol} dissociated (${reason})`,

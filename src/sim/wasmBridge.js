@@ -1,178 +1,403 @@
 /**
- * Wasm physics bridge — BAOAB Langevin integrator (Morse + LJ + Coulomb + angles, 6 substeps/frame).
- * Wasm owns all physics. JS owns: bond formation/breaking, EHT, rendering.
+ * Wasm physics bridge — persistent Wasm-owned state.
+ * Wasm owns: atoms, bonds, forces, Schmitt trigger, cooldowns, boundary, plasma break.
+ * JS owns: EHT (rendering), audio/log/wave effects, rendering, spawn/despawn.
  * @module sim/wasmBridge
  */
 
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
-import { physicsDebugFrame } from '#sim/physicsDebug.js';
+import { BOND_TABLE } from '#data/elements.js';
+import { getBondParams } from '#data/bondHelpers.js';
+import { createBond, breakBond } from '#sim/bondManager.js';
+import { physicsDebugFrame, logBondEvent } from '#sim/physicsDebug.js';
 
-// x y z  vx vy vz  fx fy fz  mass charge  uffD1 uffX1  t_eff
-const ATOM_STRIDE = 14;
-// frames over which thermostat re-engages after a throw (smooth blend)
-const THROW_COAST_FRAMES = 40; // ~0.67s at 60fps
-/** @type {Map<number, number>} atomId → remaining coast frames */
-const _throwCoast = new Map();
-// a_idx b_idx De r0 alpha
-const BOND_STRIDE = 5;
-// center j k cos_theta0 sin2_theta0 ktheta
-const ANGLE_STRIDE = 6;
+// Element symbol → index (must match order passed to wasm_set_element_table)
+const EL_SYMBOLS = ['H','C','N','O','F','Na','Mg','P','S','Cl','Ar','K','Ca','Fe','Br','I'];
+export const elIndex = (sym) => EL_SYMBOLS.indexOf(sym);
 
-/**
- * Build UFF angle triplet buffer for Wasm.
- * Returns Float64Array of [center, j, k, cosθ0, sin2θ0, kθ] per triplet.
- */
-function _buildAngleBuf(atoms, bonds, idToIdx) {
-  const triplets = [];
-  for (const b of atoms) {
-    const elB = ELEMENTS[b.symbol];
-    if (!elB.uffTheta0 || elB.maxBonds < 2) continue;
-    const bBonds = bonds.filter((bd) => bd.a === b.id || bd.b === b.id);
-    if (bBonds.length < 2) continue;
-    const bi = idToIdx.get(b.id);
-    if (bi === undefined) continue;
+const N_EL       = 16;
+const EL_STRIDE  = 6;  // lj_eps, lj_sig, reaxV, reaxKover, reaxCsat, maxBonds
+const PAIR_STRIDE = 4; // De, r0, alpha, is_noble
 
-    const neighbors = bBonds.map((bd) => ({
-      atom: atoms[idToIdx.get(bd.a === b.id ? bd.b : bd.a)],
-      r0_A: (bd.r0_pm ?? 150) / 100,
-    })).filter((n) => n.atom);
+// Slot → atom id mapping (JS side mirror)
+const _slotToId  = new Map();
+const _idToSlot  = new Map();
+let _lastElBuf   = null;
+let _lastPairBuf = null;
 
-    const theta0 = elB.uffTheta0 * Math.PI / 180;
-    const cos0 = Math.cos(theta0);
-    const sin2 = Math.max(0, 1 - cos0 * cos0);
-
-    for (let i = 0; i < neighbors.length; i++) {
-      for (let j = i + 1; j < neighbors.length; j++) {
-        const { atom: a, r0_A: r_BA } = neighbors[i];
-        const { atom: c, r0_A: r_BC } = neighbors[j];
-        const ai = idToIdx.get(a.id), ci = idToIdx.get(c.id);
-        if (ai === undefined || ci === undefined) continue;
-
-        const r_AC = Math.sqrt(r_BA ** 2 + r_BC ** 2 - 2 * r_BA * r_BC * cos0);
-        const beta = 2779.0 / (r_BA * r_BC);
-        const elA = ELEMENTS[a.symbol], elC = ELEMENTS[c.symbol];
-        const ktheta = beta * (elA.uffZStar * elC.uffZStar / r_AC ** 5) *
-          (3 * r_BA * r_BC * sin2 - r_AC ** 2 * cos0) * 0.3;
-        // Scale 0.3: angle/bond ratio ~0.14. fi radial-stripped in Wasm.
-
-        triplets.push(bi, ai, ci, cos0, sin2, ktheta);
-      }
-    }
-  }
-  return new Float64Array(triplets);
-}
-
-let _wasm = null;
-let _ready = false;
+let _wasm   = null;
+let _ready  = false;
 let _frameCount = 0;
+let _onReady = null;
+let _suppressAdd = false;
 
-export async function initWasm() {
+// ─── Init ─────────────────────────────────────────────────────────────────────
+
+export async function initWasm(onReady) {
+  _onReady = onReady ?? null;
   try {
     const mod = await import('#wasm-kernel');
     await mod.default();
     _wasm = mod;
+
+    _wasm.wasm_init();
+    _sendElementTable();
+    _sendPairTable();
+
     _ready = true;
-    const wasmResp = await fetch('/vendor/wasm-kernel/wasm_kernel_bg.wasm');
-    const wasmBuf = await wasmResp.arrayBuffer();
-    const hashBuf = await crypto.subtle.digest('SHA-256', wasmBuf);
-    const hash = Array.from(new Uint8Array(hashBuf)).slice(0, 4).map((b) => b.toString(16).padStart(2, '0')).join('');
-    console.info(`[wasmBridge] BAOAB kernel loaded ✅ wasm-sha256-prefix=${hash}`);
+
+    if (_onReady) _onReady();
+
+    // SHA-256 hash log — diagnostic only, requires secure context (HTTPS/localhost).
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      fetch('/vendor/wasm-kernel/wasm_kernel_bg.wasm')
+        .then((r) => r.arrayBuffer())
+        .then((buf) => crypto.subtle.digest('SHA-256', buf))
+        .then((hashBuf) => {
+          const hash = Array.from(new Uint8Array(hashBuf)).slice(0, 4)
+            .map((b) => b.toString(16).padStart(2, '0')).join('');
+          console.info(`[wasmBridge] persistent kernel loaded ✅ sha256=${hash}`);
+        })
+        .catch(() => {});
+    } else {
+      console.info('[wasmBridge] persistent kernel loaded ✅ (hash unavailable over HTTP)');
+    }
   } catch (e) {
-    console.error('[wasmBridge] Wasm failed to load — simulation unavailable:', e.message);
+    console.error('[wasmBridge] Wasm failed to load:', e.message);
   }
 }
 
 export const wasmReady = () => _ready;
 
+function _sendElementTable() {
+  const buf = new Float64Array(N_EL * EL_STRIDE);
+  for (let i = 0; i < N_EL; i++) {
+    const el = ELEMENTS[EL_SYMBOLS[i]];
+    const b  = i * EL_STRIDE;
+    buf[b  ] = el.epsilon  ?? 0.1;
+    buf[b+1] = el.sigma    ?? 150;
+    buf[b+2] = el.reaxV    ?? 1.0;
+    buf[b+3] = el.reaxKover ?? 300.0;
+    buf[b+4] = el.reaxCsat  ?? 0.1;
+    buf[b+5] = el.maxBonds  ?? 0;
+  }
+  _lastElBuf = buf;
+  _wasm.wasm_set_element_table(buf);
+}
+
+function _sendPairTable() {
+  const buf = new Float64Array(N_EL * N_EL * PAIR_STRIDE);
+  for (let ei = 0; ei < N_EL; ei++) {
+    for (let ej = 0; ej < N_EL; ej++) {
+      const symA = EL_SYMBOLS[ei], symB = EL_SYMBOLS[ej];
+      const elA  = ELEMENTS[symA],  elB  = ELEMENTS[symB];
+      const noble = elA.maxBonds === 0 || elB.maxBonds === 0;
+      const p    = noble ? { De: 0, r0: 200, alpha: 1.8 } : getBondParams(symA, symB);
+      const base = (ei * N_EL + ej) * PAIR_STRIDE;
+      buf[base  ] = p.De;
+      buf[base+1] = p.r0;
+      buf[base+2] = p.alpha ?? 1.8;
+      buf[base+3] = noble ? 1 : 0;
+    }
+  }
+  _lastPairBuf = buf;
+  _wasm.wasm_set_pair_table(buf);
+}
+
+// ─── Atom lifecycle ───────────────────────────────────────────────────────────
+
 /**
- * Run one frame of BAOAB integration (6 × 0.25 fs substeps) via Wasm.
- * Writes positions and velocities back to SimState atoms.
+ * Register a JS atom with Wasm. Called from createAtom in atomManager.js.
+ * Returns the Wasm slot index stored on atom.wasmSlot.
+ */
+export function wasmAddAtom(atom) {
+  if (!_ready || _suppressAdd) return -1;
+  const ei = elIndex(atom.symbol);
+  if (ei < 0) return -1;
+  const slot = _wasm.wasm_add_atom(
+    atom.x, atom.y, atom.z ?? 0,
+    atom.vx ?? 0, atom.vy ?? 0, atom.vz ?? 0,
+    atom.mass, atom.charge ?? 0,
+    ei,
+    SimState.bathTemp,
+  );
+  _slotToId.set(slot, atom.id);
+  _idToSlot.set(atom.id, slot);
+  return slot;
+}
+
+/** Unregister a JS atom from Wasm. Called from removeAtom in atomManager.js. */
+export function wasmRemoveAtom(atomId) {
+  if (!_ready) return;
+  const slot = _idToSlot.get(atomId);
+  if (slot === undefined) return;
+  _wasm.wasm_remove_atom(slot);
+  _slotToId.delete(slot);
+  _idToSlot.delete(atomId);
+}
+
+/** Wipe all Wasm state and slot maps. Called from resetField. */
+export function wasmReset() {
+  if (!_ready) return;
+  _wasm.wasm_init();
+  _wasm.wasm_set_element_table(_lastElBuf);
+  _wasm.wasm_set_pair_table(_lastPairBuf);
+  _slotToId.clear();
+  _idToSlot.clear();
+  _suppressAdd = true; // suppress wasmAddAtom until rehydrateWasm clears this
+}
+
+/**
+ * Register all existing SimState atoms+bonds into Wasm.
+ * Called after initWasm resolves when atoms were spawned before Wasm was ready.
+ */
+export function rehydrateWasm() {
+  if (!_ready) return;
+  _suppressAdd = false; // re-enable wasmAddAtom for future createAtom calls
+  _slotToId.clear();
+  _idToSlot.clear();
+  for (const atom of SimState.atoms) {
+    const ei = elIndex(atom.symbol);
+    if (ei < 0) continue;
+    const slot = _wasm.wasm_add_atom(
+      atom.x, atom.y, atom.z ?? 0,
+      atom.vx ?? 0, atom.vy ?? 0, atom.vz ?? 0,
+      atom.mass, atom.charge ?? 0,
+      ei,
+      SimState.bathTemp,
+    );
+    atom.wasmSlot = slot;
+    _slotToId.set(slot, atom.id);
+    _idToSlot.set(atom.id, slot);
+  }
+  // Seed pre-existing bonds as already-latched so Schmitt trigger
+  // doesn't fire FORMED events for them on the first frame.
+  for (const bd of SimState.bonds) {
+    const si = _idToSlot.get(bd.a);
+    const sj = _idToSlot.get(bd.b);
+    if (si === undefined || sj === undefined) continue;
+    _wasm.wasm_seed_bond(si, sj, bd.De ?? 400, bd.r0_pm ?? 150, bd.alpha ?? 1.8);
+  }
+  syncAngles();
+  // Fix domain size from the canvas at rehydrate time.
+  // PBC wraps within this domain for the lifetime of the scene.
+  const canvas = document.querySelector('canvas');
+  if (canvas) {
+    const ppm = SimState.pxPerPm;
+    const dw  = canvas.width  / ppm;
+    const dh  = canvas.height / ppm;
+    const dd  = SimState.domainDepth ?? 600.0;
+    _wasm.wasm_set_bounds(dw, dh, 42 / ppm, dd);
+    SimState.domainW = dw;
+    SimState.domainH = dh;
+    // Set trap center to domain center; k_xy/k_z from SimState (set by preset loader)
+    const trap = SimState.trap ?? { k_xy: 0.0, k_z: 0.02, g_z: 0.03 };
+    _wasm.wasm_set_trap(dw * 0.5, dh * 0.5, 0.0, trap.k_xy, trap.k_z, trap.g_z);
+  }
+  console.info(`[wasmBridge] rehydrated ${SimState.atoms.length} atoms, ${SimState.bonds.length} bonds`);
+}
+
+/** Update drag target in Wasm. Pass atomId=-1 to clear. */
+export function wasmSetDrag(atomId, xPm, yPm) {
+  if (!_ready) return;
+  if (atomId < 0) {
+    _wasm.wasm_set_drag(-1, 0, 0);
+    return;
+  }
+  const slot = _idToSlot.get(atomId) ?? -1;
+  _wasm.wasm_set_drag(slot, xPm, yPm);
+}
+
+/** Add a velocity impulse to an atom by id (dvx, dvy in pm/fs). */
+export function wasmAddImpulse(atomId, dvx, dvy) {
+  if (!_ready) return;
+  const slot = _idToSlot.get(atomId);
+  if (slot === undefined) return;
+  _wasm.wasm_add_impulse(slot, dvx, dvy);
+}
+
+/** Spark ignition — stretches bonds, kicks free atoms toward canvas center. */
+export function wasmSpark(cxPm, cyPm) {
+  if (!_ready) return;
+  _wasm.wasm_spark(cxPm, cyPm);
+}
+
+// ─── Per-frame step ───────────────────────────────────────────────────────────
+
+/**
+ * Run one frame of BAOAB integration via Wasm.
+ * Reads bond events and syncs SimState.bonds[] + fires audio/log/wave.
+ * Reads positions and syncs SimState.atoms[].
  */
 export function stepPhysicsWasm() {
   if (!_ready) return false;
+  if (SimState.atoms.length === 0) return true;
 
-  const atoms = SimState.atoms;
-  const bonds = SimState.bonds;
-  const na = atoms.length;
-  if (na === 0) return true;
+  // Sync bath temp + morseScale + gamma into Wasm
+  _wasm.wasm_set_bath(SimState.bathTemp, SimState.morseScale ?? 1.0);
+  _wasm.wasm_set_gamma(SimState.gamma ?? 0.05);
 
-  const atomBuf = new Float64Array(na * ATOM_STRIDE);
-  for (let i = 0; i < na; i++) {
-    const a = atoms[i];
-    const el = ELEMENTS[a.symbol];
-    const b = i * ATOM_STRIDE;
-    atomBuf[b + 0] = a.x;
-    atomBuf[b + 1] = a.y;
-    atomBuf[b + 2] = a.z ?? 0;
-    atomBuf[b + 3] = a.vx;
-    atomBuf[b + 4] = a.vy;
-    atomBuf[b + 5] = a.vz ?? 0;
-    atomBuf[b + 6] = 0; atomBuf[b + 7] = 0; atomBuf[b + 8] = 0; // fx fy fz
-    atomBuf[b + 9] = a.mass;
-    atomBuf[b + 10] = a.charge;
-    atomBuf[b + 11] = el.uffD1 ?? 0.1;
-    atomBuf[b + 12] = el.uffX1 ?? 150;
-    // t_eff: smoothly blend from atom's KE temp → bathTemp over coast window.
-    const coast = _throwCoast.get(a.id) ?? 0;
-    if (coast > 0) {
-      const frac = coast / THROW_COAST_FRAMES;
-      const v2 = a.vx * a.vx + a.vy * a.vy + (a.vz ?? 0) * (a.vz ?? 0);
-      const tKE = (v2 * a.mass) / (3 * 0.0083144626); // 3D: 3 DOF
-      atomBuf[b + 13] = SimState.bathTemp + frac * (tKE - SimState.bathTemp);
-    } else {
-      atomBuf[b + 13] = SimState.bathTemp;
-    }
+  // Domain size is fixed at rehydrate time — do not resize per frame.
+  // PBC wraps atoms within the domain; renderer zooms to fit.
+
+  // Run physics
+  const nEvents = _wasm.step_frame();
+
+  // Read bond events → fire JS side effects
+  if (nEvents > 0) {
+    const events = _wasm.get_bond_events();
+    _processBondEvents(events, nEvents);
   }
 
-  const idToIdx = new Map(atoms.map((a, i) => [a.id, i]));
-  const angleBuf = _buildAngleBuf(atoms, bonds, idToIdx);
+  // Read positions → sync SimState.atoms
+  const positions = _wasm.get_positions();
+  const slots     = _wasm.get_active_slots();
+  const kin       = _wasm.get_atom_kinematics();
 
-  const bondBuf = new Float64Array(bonds.length * BOND_STRIDE);
-  for (let i = 0; i < bonds.length; i++) {
-    const bd = bonds[i];
-    const b = i * BOND_STRIDE;
-    bondBuf[b + 0] = idToIdx.get(bd.a) ?? 0;
-    bondBuf[b + 1] = idToIdx.get(bd.b) ?? 0;
-    bondBuf[b + 2] = bd.De ?? 400;
-    bondBuf[b + 3] = bd.r0_pm ?? bd.eqDist ?? 150;
-    bondBuf[b + 4] = bd.alpha ?? 1.8;
+  for (let si = 0; si < slots.length; si++) {
+    const slot   = slots[si];
+    const atomId = _slotToId.get(slot);
+    if (atomId === undefined) continue;
+    const atom = SimState.atoms.find((a) => a.id === atomId);
+    if (!atom) continue;
+    if (atom.id === SimState.draggingAtomId) continue;
+    atom.x  = positions[si * 3    ];
+    atom.y  = positions[si * 3 + 1];
+    atom.z  = positions[si * 3 + 2];
+    atom.vx = kin[si * 6 + 3];
+    atom.vy = kin[si * 6 + 4];
+    atom.vz = kin[si * 6 + 5];
   }
 
-  const result = _wasm.baoab_step(
-    atomBuf,
-    bondBuf,
-    angleBuf,
-    na,
+  // Sync SimState.bonds[] from Wasm bond list (for EHT + rendering)
+  _syncBondList();
+
+  const idToDebug = new Map();
+  for (let si = 0; si < slots.length; si++) {
+    const id = _slotToId.get(slots[si]);
+    if (id !== undefined) idToDebug.set(id, si);
+  }
+  physicsDebugFrame(
+    SimState.atoms, SimState.bonds,
+    _buildDebugBuf(kin),
+    idToDebug,
     SimState.bathTemp,
-    SimState.morseScale ?? 1.0,
-    BigInt(_frameCount++),
   );
 
-  physicsDebugFrame(atoms, bonds, result, idToIdx, SimState.bathTemp);
-
-  for (let i = 0; i < na; i++) {
-    const a = atoms[i];
-    if (a.id === SimState.draggingAtomId) continue;
-    const b = i * ATOM_STRIDE;
-    a.x  = result[b + 0];
-    a.y  = result[b + 1];
-    a.z  = result[b + 2];
-    a.vx = result[b + 3];
-    a.vy = result[b + 4];
-    a.vz = result[b + 5];
-    // Decrement coast counter
-    const rem = _throwCoast.get(a.id);
-    if (rem !== undefined) {
-      if (rem <= 1) _throwCoast.delete(a.id);
-      else _throwCoast.set(a.id, rem - 1);
-    }
-  }
-
+  _frameCount++;
   return true;
 }
 
-/** Register atom ids as freshly thrown — suspends thermostat for THROW_COAST_FRAMES. */
-export function registerThrow(ids) {
-  for (const id of ids) _throwCoast.set(id, THROW_COAST_FRAMES);
+// ─── Bond event processing ────────────────────────────────────────────────────
+
+const EVENT_STRIDE = 3;
+
+function _processBondEvents(events, nEvents) {
+  for (let e = 0; e < nEvents; e++) {
+    const si   = events[e * EVENT_STRIDE    ];
+    const sj   = events[e * EVENT_STRIDE + 1];
+    const kind = events[e * EVENT_STRIDE + 2]; // 1=formed, -1=broken
+    const idA  = _slotToId.get(si);
+    const idB  = _slotToId.get(sj);
+    if (idA === undefined || idB === undefined) continue;
+    const atomA = SimState.atoms.find((a) => a.id === idA);
+    const atomB = SimState.atoms.find((a) => a.id === idB);
+    if (!atomA || !atomB) continue;
+
+    if (kind === 1) {
+      createBond(atomA, atomB, false);
+      logBondEvent(1, `${atomA.symbol}-${atomB.symbol}`);
+    } else {
+      const idx = SimState.bonds.findIndex(
+        (bd) => (bd.a === idA && bd.b === idB) || (bd.a === idB && bd.b === idA),
+      );
+      if (idx >= 0) {
+        logBondEvent(-1, `${atomA.symbol}-${atomB.symbol}`);
+        breakBond(idx, 'Dissociation');
+      }
+    }
+  }
 }
+
+/** Rebuild SimState.bonds[] from Wasm's authoritative bond list. */
+function _syncBondList() {
+  const wasmBonds = _wasm.get_bonds();
+  const WBSTRIDE  = 5;
+  const nWasm     = wasmBonds.length / WBSTRIDE;
+
+  // Don't strip JS bonds until Wasm has latched at least one bond.
+  // On the first frames after rehydrate, BO_ij hasn't risen above ON threshold
+  // yet for pre-existing bonds — stripping here would clear the render state.
+  if (nWasm === 0) return;
+
+  const wasmPairs = new Set();
+  for (let b = 0; b < nWasm; b++) {
+    const si = wasmBonds[b * WBSTRIDE    ];
+    const sj = wasmBonds[b * WBSTRIDE + 1];
+    const idA = _slotToId.get(si), idB = _slotToId.get(sj);
+    if (idA !== undefined && idB !== undefined) {
+      wasmPairs.add(`${Math.min(idA,idB)}-${Math.max(idA,idB)}`);
+    }
+  }
+
+  for (let k = SimState.bonds.length - 1; k >= 0; k--) {
+    const bd  = SimState.bonds[k];
+    const key = `${Math.min(bd.a,bd.b)}-${Math.max(bd.a,bd.b)}`;
+    if (!wasmPairs.has(key)) SimState.bonds.splice(k, 1);
+  }
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Pass kin buffer directly — already [x,y,z,vx,vy,vz] per slot at KIN_STRIDE=6. */
+function _buildDebugBuf(kin) {
+  return kin;
+}
+
+/** Rebuild angle buffer in Wasm after bond topology changes. */
+export function syncAngles() {
+  if (!_ready) return;
+  const atoms  = SimState.atoms;
+  const bonds  = SimState.bonds;
+  const idToSi = new Map(atoms.map((a) => [a.id, _idToSlot.get(a.id)]));
+  const triplets = [];
+
+  for (const center of atoms) {
+    const elB = ELEMENTS[center.symbol];
+    if (!elB.uffTheta0 || elB.maxBonds < 2) continue;
+    const ci = idToSi.get(center.id);
+    if (ci === undefined) continue;
+
+    const cBonds = bonds.filter((bd) => bd.a === center.id || bd.b === center.id);
+    if (cBonds.length < 2) continue;
+
+    const neighbors = cBonds.map((bd) => ({
+      atom: atoms.find((a) => a.id === (bd.a === center.id ? bd.b : bd.a)),
+      r0_A: (bd.r0_pm ?? 150) / 100,
+    })).filter((n) => n.atom);
+
+    const theta0 = elB.uffTheta0 * Math.PI / 180;
+    const cos0   = Math.cos(theta0);
+    const sin2   = Math.max(0, 1 - cos0 * cos0);
+
+    for (let i = 0; i < neighbors.length; i++) {
+      for (let j = i + 1; j < neighbors.length; j++) {
+        const { atom: a, r0_A: r_BA } = neighbors[i];
+        const { atom: c, r0_A: r_BC } = neighbors[j];
+        const ai = idToSi.get(a.id), cj = idToSi.get(c.id);
+        if (ai === undefined || cj === undefined) continue;
+
+        const r_AC   = Math.sqrt(r_BA**2 + r_BC**2 - 2*r_BA*r_BC*cos0);
+        const beta   = 2779.0 / (r_BA * r_BC);
+        const elA    = ELEMENTS[a.symbol], elC = ELEMENTS[c.symbol];
+        const ktheta = beta * (elA.uffZStar * elC.uffZStar / r_AC**5) *
+          (3*r_BA*r_BC*sin2 - r_AC**2*cos0) * 0.3;
+
+        triplets.push(ci, ai, cj, cos0, sin2, ktheta);
+      }
+    }
+  }
+  _wasm.wasm_set_angles(new Float64Array(triplets));
+}
+

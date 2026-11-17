@@ -24,7 +24,7 @@ import { updateInspectorUI } from '#sim/ui.js';
 import { openElementPicker, spawnAt } from '#sim/elementPicker.js';
 import { ELEMENTS } from '#data/elements.js';
 import { sx, sy, pxToPm } from '#utils/coords.js';
-import { registerThrow } from '#sim/wasmBridge.js';
+import { wasmAddImpulse, wasmSpark, wasmSetDrag } from '#sim/wasmBridge.js';
 
 const DOUBLE_TAP_MS  = 300;
 const DRAG_THRESHOLD = 8;    // px before tap becomes aim
@@ -195,6 +195,15 @@ export function bindFieldEvents() {
         radiusPx: rPx,
         frac: clampedLen / rPx,
       };
+    } else if (SimState.selectedMoleculeIds.size <= 1) {
+      // Single atom direct drag — sync position into Wasm
+      const atom = SimState.atoms.find((a) => a.id === SimState.selectedAtomId);
+      if (atom) {
+        const xPm = p.x / SimState.pxPerPm;
+        const yPm = p.y / SimState.pxPerPm;
+        wasmSetDrag(atom.id, xPm, yPm);
+        SimState.draggingAtomId = atom.id;
+      }
     }
   });
 
@@ -218,10 +227,8 @@ export function bindFieldEvents() {
           const ux = -dvx / len;
           const uy = -dvy / len;
           for (const id of ids) {
-            const a = SimState.atoms.find((x) => x.id === id);
-            if (a) { a.vx += ux * speed; a.vy += uy * speed; }
+            wasmAddImpulse(id, ux * speed, uy * speed);
           }
-          registerThrow(ids);
         }
       }
     }
@@ -230,12 +237,14 @@ export function bindFieldEvents() {
     tapDownPos = null;
     SimState.aimState = null;
     SimState.draggingAtomId = null;
+    wasmSetDrag(-1, 0, 0);
   });
 
   sim.addEventListener('pointercancel', () => {
     SimState.timeScale = 1.0;
     SimState.aimState = null;
     SimState.draggingAtomId = null;
+    wasmSetDrag(-1, 0, 0);
     aiming = false;
     tapDownPos = null;
   });
@@ -250,6 +259,33 @@ export function bindFieldEvents() {
       labelMorse.textContent = `×${(v / 18).toFixed(2)}`;
     });
   }
+
+  // Friction γ slider — log scale: v=0→0.001 fs⁻¹, v=14→0.05, v=75→0.30, v=100→0.60
+  // gamma = 10^(-3 + v * 3.78 / 100)
+  const sliderGamma = document.getElementById('sliderGamma');
+  const labelGamma  = document.getElementById('labelGamma');
+  const gammaFromSlider = (v) => Math.pow(10, -3 + v * 3.78 / 100);
+  const sliderFromGamma = (g) => Math.round((Math.log10(g) + 3) / 3.78 * 100);
+  if (sliderGamma) {
+    const updateGamma = () => {
+      const g = gammaFromSlider(Number(sliderGamma.value));
+      SimState.gamma = g;
+      const tau = 1 / g;
+      labelGamma.textContent = `${g < 0.1 ? g.toFixed(3) : g.toFixed(2)} fs⁻¹ (τ=${tau < 10 ? tau.toFixed(1) : Math.round(tau)}fs)`;
+    };
+    sliderGamma.addEventListener('input', updateGamma);
+    updateGamma();
+  }
+
+  // Sync slider position when preset changes gamma
+  document.addEventListener('preset-loaded', () => {
+    if (sliderGamma) {
+      sliderGamma.value = sliderFromGamma(SimState.gamma);
+      const g = SimState.gamma;
+      const tau = 1 / g;
+      labelGamma.textContent = `${g < 0.1 ? g.toFixed(3) : g.toFixed(2)} fs⁻¹ (τ=${tau < 10 ? tau.toFixed(1) : Math.round(tau)}fs)`;
+    }
+  });
 
   // Launch speed slider — 6 decades: ~2meV nudge (H) → ~2GeV cosmic ray
   // spd = 10^(-0.21 + v*6/100) pm/fs  (shifted +0.15 from previous to double energy at every point)
@@ -293,14 +329,10 @@ export function bindFieldEvents() {
   document.getElementById('btnOpenPicker')?.addEventListener('click', openElementPicker);
 
   document.getElementById('btnSparkIgnition').addEventListener('click', () => {
-    const cx = pxToPm(sim.width * 0.5),
-      cy = pxToPm(sim.height * 0.5);
-    SimState.atoms.forEach((a) => {
-      if (a.symbol === 'Ar') return;
-      a.vx += (cx - a.x) * 0.035 + (Math.random() - 0.5) * (2.5 / SimState.pxPerPm);
-      a.vy += (cy - a.y) * 0.035 + (Math.random() - 0.5) * (2.5 / SimState.pxPerPm);
-    });
-    SimState.waves.push({ x: sx(cx), y: sy(cy), r: 8, maxR: 110, alpha: 0.85, color: '#f59e0b' });
+    const cxPm = sim.width  * 0.5 / SimState.pxPerPm;
+    const cyPm = sim.height * 0.5 / SimState.pxPerPm;
+    wasmSpark(cxPm, cyPm);
+    SimState.waves.push({ x: sim.width*0.5, y: sim.height*0.5, r: 8, maxR: 110, alpha: 0.85, color: '#f59e0b' });
     addReactionLog('Injected Activation Spark (Eₐ).', 0, 'Activation');
   });
 }

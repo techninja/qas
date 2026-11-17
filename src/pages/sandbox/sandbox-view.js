@@ -11,7 +11,7 @@ import { loadPreset } from '#sim/presets.js';
 import { updateThermalBathUI } from '#sim/uiReadouts.js';
 import { renderMoleculeCatalog } from '#sim/ui.js';
 import { bindEvents } from '#pages/sandbox/sandboxEvents.js';
-import { initWasm, stepPhysicsWasm, wasmReady } from '#sim/wasmBridge.js';
+import { initWasm, wasmReady, rehydrateWasm } from '#sim/wasmBridge.js';
 import { initPhysicsDebug } from '#sim/physicsDebug.js';
 import { PHYSICS_DEBUG_AUTOSTART } from '/debug-config.js';
 
@@ -69,9 +69,12 @@ document.addEventListener('DOMContentLoaded', () => {
   renderMoleculeCatalog();
   updateThermalBathUI();
   bindEvents();
-  initWasm();
-  initPhysicsDebug(PHYSICS_DEBUG_AUTOSTART);
   loadPreset('hf_water');
+  initWasm(() => {
+    rehydrateWasm();
+    console.info('[qas] Wasm ready — rehydrated', SimState.atoms.length, 'atoms');
+  });
+  initPhysicsDebug(PHYSICS_DEBUG_AUTOSTART);
   console.log('[qas] boot: atoms:', SimState.atoms.length, '| bonds:', SimState.bonds.length);
   loop();
   window.addEventListener('resize', resizeCanvases);

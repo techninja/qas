@@ -1,38 +1,212 @@
 /* @ts-self-types="./wasm_kernel.d.ts" */
 
 /**
- * @param {Float64Array | number[]} atoms
- * @param {Float64Array | number[]} bonds
- * @param {Float64Array | number[]} angles
- * @param {number} n_atoms
- * @param {number} bath_temp
- * @param {number} morse_scale
- * @param {bigint} rng_seed
+ * @returns {Uint32Array}
+ */
+export function get_active_slots() {
+    const ret = wasm.get_active_slots();
+    var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+}
+
+/**
  * @returns {Float64Array}
  */
-export function baoab_step(atoms, bonds, angles, n_atoms, bath_temp, morse_scale, rng_seed) {
-    const val4 = +n_atoms;
-    const val5 = +bath_temp;
-    const val6 = +morse_scale;
-    const val7 = BigInt.asIntN(64, rng_seed);
-    let ptr0, len0, ptr1, len1, ptr2, len2;
-    try {
-        ptr0 = passArrayF64ToWasm0(atoms, wasm.__wbindgen_malloc);
-        len0 = WASM_VECTOR_LEN;
-        ptr1 = passArrayF64ToWasm0(bonds, wasm.__wbindgen_malloc);
-        len1 = WASM_VECTOR_LEN;
-        ptr2 = passArrayF64ToWasm0(angles, wasm.__wbindgen_malloc);
-        len2 = WASM_VECTOR_LEN;
-    } catch (e) {
-        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
-        throw e;
-    }
-    const ret = wasm.baoab_step(ptr0, len0, ptr1, len1, ptr2, len2, val4, val5, val6, val7);
-    var v8 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+export function get_atom_kinematics() {
+    const ret = wasm.get_atom_kinematics();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
-    return v8;
+    return v1;
+}
+
+/**
+ * @returns {Int32Array}
+ */
+export function get_bond_events() {
+    const ret = wasm.get_bond_events();
+    var v1 = getArrayI32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+}
+
+/**
+ * @returns {Float64Array}
+ */
+export function get_bonds() {
+    const ret = wasm.get_bonds();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
+ * @returns {number}
+ */
+export function get_n_atoms() {
+    const ret = wasm.get_n_atoms();
+    return ret >>> 0;
+}
+
+/**
+ * @returns {Float64Array}
+ */
+export function get_positions() {
+    const ret = wasm.get_positions();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
+ * @returns {number}
+ */
+export function step_frame() {
+    const ret = wasm.step_frame();
+    return ret >>> 0;
+}
+
+/**
+ * @param {number} x
+ * @param {number} y
+ * @param {number} z
+ * @param {number} vx
+ * @param {number} vy
+ * @param {number} vz
+ * @param {number} mass
+ * @param {number} charge
+ * @param {number} el_idx
+ * @param {number} t_eff
+ * @returns {number}
+ */
+export function wasm_add_atom(x, y, z, vx, vy, vz, mass, charge, el_idx, t_eff) {
+    const ret = wasm.wasm_add_atom(x, y, z, vx, vy, vz, mass, charge, el_idx, t_eff);
+    return ret >>> 0;
+}
+
+/**
+ * Add a velocity impulse to a single atom by slot (pm/fs).
+ * @param {number} slot
+ * @param {number} dvx
+ * @param {number} dvy
+ */
+export function wasm_add_impulse(slot, dvx, dvy) {
+    wasm.wasm_add_impulse(slot, dvx, dvy);
+}
+
+export function wasm_init() {
+    wasm.wasm_init();
+}
+
+/**
+ * @param {number} slot
+ */
+export function wasm_remove_atom(slot) {
+    wasm.wasm_remove_atom(slot);
+}
+
+/**
+ * @param {number} slot_i
+ * @param {number} slot_j
+ * @param {number} de
+ * @param {number} r0
+ * @param {number} alpha
+ */
+export function wasm_seed_bond(slot_i, slot_j, de, r0, alpha) {
+    wasm.wasm_seed_bond(slot_i, slot_j, de, r0, alpha);
+}
+
+/**
+ * @param {Float64Array | number[]} data
+ */
+export function wasm_set_angles(data) {
+    const ptr0 = passArrayF64ToWasm0(data, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.wasm_set_angles(ptr0, len0);
+}
+
+/**
+ * @param {number} bath_temp
+ * @param {number} morse_scale
+ */
+export function wasm_set_bath(bath_temp, morse_scale) {
+    wasm.wasm_set_bath(bath_temp, morse_scale);
+}
+
+/**
+ * @param {number} width_pm
+ * @param {number} height_pm
+ * @param {number} pad_pm
+ * @param {number} depth_pm
+ */
+export function wasm_set_bounds(width_pm, height_pm, pad_pm, depth_pm) {
+    wasm.wasm_set_bounds(width_pm, height_pm, pad_pm, depth_pm);
+}
+
+/**
+ * @param {number} slot
+ * @param {number} charge
+ */
+export function wasm_set_charge(slot, charge) {
+    wasm.wasm_set_charge(slot, charge);
+}
+
+/**
+ * @param {number} drag_slot
+ * @param {number} x
+ * @param {number} y
+ */
+export function wasm_set_drag(drag_slot, x, y) {
+    wasm.wasm_set_drag(drag_slot, x, y);
+}
+
+/**
+ * @param {Float64Array | number[]} data
+ */
+export function wasm_set_element_table(data) {
+    const ptr0 = passArrayF64ToWasm0(data, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.wasm_set_element_table(ptr0, len0);
+}
+
+/**
+ * @param {number} gamma
+ */
+export function wasm_set_gamma(gamma) {
+    wasm.wasm_set_gamma(gamma);
+}
+
+/**
+ * @param {Float64Array | number[]} data
+ */
+export function wasm_set_pair_table(data) {
+    const ptr0 = passArrayF64ToWasm0(data, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.wasm_set_pair_table(ptr0, len0);
+}
+
+/**
+ * Set 3D harmonic trap parameters.
+ * cx/cy/cz: trap center (pm). k_xy/k_z: stiffness (kJ/mol/pm²). g_z: z damping.
+ * @param {number} cx
+ * @param {number} cy
+ * @param {number} cz
+ * @param {number} k_xy
+ * @param {number} k_z
+ * @param {number} g_z
+ */
+export function wasm_set_trap(cx, cy, cz, k_xy, k_z, g_z) {
+    wasm.wasm_set_trap(cx, cy, cz, k_xy, k_z, g_z);
+}
+
+/**
+ * Spark ignition — stretches all bonds past Morse inflection, kicks free atoms.
+ * cx_pm/cy_pm: canvas center in pm (free atoms kicked toward this point).
+ * @param {number} cx_pm
+ * @param {number} cy_pm
+ */
+export function wasm_spark(cx_pm, cy_pm) {
+    wasm.wasm_spark(cx_pm, cy_pm);
 }
 function __wbg_get_imports() {
     const import0 = {
@@ -57,12 +231,38 @@ function getArrayF64FromWasm0(ptr, len) {
     return getFloat64ArrayMemory0().subarray(ptr / 8, ptr / 8 + len);
 }
 
+function getArrayI32FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getInt32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
+function getArrayU32FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
 let cachedFloat64ArrayMemory0 = null;
 function getFloat64ArrayMemory0() {
     if (cachedFloat64ArrayMemory0 === null || cachedFloat64ArrayMemory0.byteLength === 0) {
         cachedFloat64ArrayMemory0 = new Float64Array(wasm.memory.buffer);
     }
     return cachedFloat64ArrayMemory0;
+}
+
+let cachedInt32ArrayMemory0 = null;
+function getInt32ArrayMemory0() {
+    if (cachedInt32ArrayMemory0 === null || cachedInt32ArrayMemory0.byteLength === 0) {
+        cachedInt32ArrayMemory0 = new Int32Array(wasm.memory.buffer);
+    }
+    return cachedInt32ArrayMemory0;
+}
+
+let cachedUint32ArrayMemory0 = null;
+function getUint32ArrayMemory0() {
+    if (cachedUint32ArrayMemory0 === null || cachedUint32ArrayMemory0.byteLength === 0) {
+        cachedUint32ArrayMemory0 = new Uint32Array(wasm.memory.buffer);
+    }
+    return cachedUint32ArrayMemory0;
 }
 
 function passArrayF64ToWasm0(arg, malloc) {
@@ -80,6 +280,8 @@ function __wbg_finalize_init(instance, module) {
     wasm = instance.exports;
     wasmModule = module;
     cachedFloat64ArrayMemory0 = null;
+    cachedInt32ArrayMemory0 = null;
+    cachedUint32ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;
 }

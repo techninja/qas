@@ -1,149 +1,133 @@
 /**
- * Classic experiment loaders and metadata.
+ * Experiment loader — reads unified catalog spec, spawns atoms/bonds, wires ignition.
  * @module sim/experiments
  */
 
 import SimState from '#store/SimState.js';
+import { ELEMENTS, BOND_TABLE } from '#data/elements.js';
+import { getBondParams } from '#data/bondHelpers.js';
 import { createAtom } from '#sim/atomManager.js';
 import { createBond, addReactionLog } from '#sim/bondManager.js';
 import { resetField } from '#sim/presets.js';
 import { updateThermalBathUI } from '#sim/uiReadouts.js';
 import { updateExperimentHud } from '#sim/experimentHud.js';
 import { kToSlider } from '#utils/thermalDomain.js';
+import { rehydrateWasm, wasmReady, wasmSpark } from '#sim/wasmBridge.js';
+import { EXPERIMENT_CATALOG, getExperiment } from '#data/experimentCatalog.js';
 
 export { updateExperimentHud } from '#sim/experimentHud.js';
 
-function dims() {
-  const c = document.getElementById('simCanvas');
-  return { cx: (c?.width || 720) * 0.5, cy: (c?.height || 460) * 0.52 };
+// Re-export catalog metadata for HUD (replaces old CLASSIC_EXPERIMENTS)
+export const CLASSIC_EXPERIMENTS = Object.fromEntries(
+  EXPERIMENT_CATALOG.map((e) => [e.id, {
+    title:    e.name,
+    prompt:   e.desc,
+    doneText: e.expected_products.length
+      ? `${e.equation} (ΔH=${e.dH} kJ/mol)`
+      : e.desc,
+  }])
+);
+
+/** Gaussian random via Box-Muller */
+function randn() {
+  const u = Math.max(1e-10, Math.random()), v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-export const CLASSIC_EXPERIMENTS = {
-  knallgas: {
-    title: '2H₂+O₂ Spark Ignition',
-    prompt: 'Metastable at 298K. Hit Spark, Thermal Pulse, or drag H₂ into O₂ (T>700K)!',
-    doneText: 'BOOM! 2H₂+O₂→2H₂O (ΔH=−484 kJ/mol)!',
-  },
-  methane_burn: {
-    title: 'CH₄+2O₂ Combustion',
-    prompt: 'Heat bath past 800K, click Spark, or slam O₂ into CH₄.',
-    doneText: 'CH₄+2O₂→CO₂+2H₂O (ΔH=−802 kJ/mol)!',
-  },
-  neutralization: {
-    title: 'HCl+NaOH Neutralization',
-    prompt: 'Drag HCl into NaOH or click Spark to transfer H⁺ to OH⁻.',
-    doneText: 'HCl+NaOH→NaCl+H₂O (ΔH=−57 kJ/mol)!',
-  },
-  sodium_water: {
-    title: '2Na+2H₂O Displacement',
-    prompt: 'Drag Na into H₂O or click Spark to eject H₂ gas.',
-    doneText: '2Na+2H₂O→2NaOH+H₂↑ (ΔH=−368 kJ/mol)!',
-  },
-  peroxide_decomp: {
-    title: '2H₂O₂ Disproportionation',
-    prompt: 'Warm bath >420K, tug O–O bond, or click Spark.',
-    doneText: '2H₂O₂→2H₂O+O₂↑ (ΔH=−196 kJ/mol)!',
-  },
-};
+/** Maxwell-Boltzmann velocity component for mass m at temp T (pm/fs) */
+function mbv(mass, T) {
+  return randn() * Math.sqrt(0.0083144626 * T / mass);
+}
 
-/** @param {string} key */
-export function loadClassicExperiment(key) {
+/**
+ * Load any experiment from the unified catalog by id.
+ * Also accepts a full spec object directly (for future dynamic experiments).
+ * @param {string|object} idOrSpec
+ */
+export function loadClassicExperiment(idOrSpec) {
+  const spec = typeof idOrSpec === 'string' ? getExperiment(idOrSpec) : idOrSpec;
+  if (!spec) { console.warn('[experiments] unknown id:', idOrSpec); return; }
+
   resetField();
-  SimState.activeExperiment = key;
-  SimState.experimentCompleted = false;
-  SimState.bathTemp = key === 'peroxide_decomp' ? 220 : 298;
-  SimState.targetBathTemp = SimState.bathTemp;
-  const sl = document.getElementById('sliderTemp');
-  if (sl) sl.value = kToSlider(SimState.bathTemp);
-  updateThermalBathUI();
-  const { cx, cy } = dims();
+  SimState.activeExperiment      = spec.id;
+  SimState.activeExperimentSpec  = spec;
+  SimState.experimentCompleted   = false;
 
-  if (key === 'knallgas') {
-    // Spawn H2 molecules with correct H-H eqDist (74pm * 0.56 = 41px)
-    const hhEq = 74 * 0.56;
-    const h1 = createAtom('H', cx - 150, cy - 55, 0.25, 0.1),
-      h2 = createAtom('H', cx - 150 + hhEq, cy - 55, 0.25, 0.1);
-    createBond(h1, h2, true);
-    const h3 = createAtom('H', cx - 150, cy + 65, 0.25, -0.1),
-      h4 = createAtom('H', cx - 150 + hhEq, cy + 65, 0.25, -0.1);
-    createBond(h3, h4, true);
-    // O2: O-O single bond eqDist (148pm * 0.56 = 82.9px)
-    const ooEq = 148 * 0.56;
-    const o1 = createAtom('O', cx + 95, cy, -0.2, 0.05),
-      o2 = createAtom('O', cx + 95 + ooEq, cy, -0.2, 0.05);
-    createBond(o1, o2, true);
-    createAtom('Ar', cx + 220, cy - 90, -0.1, 0.1, 40);
-    SimState.selectedAtomId = o1.id;
-    addReactionLog('Staged 2H₂+O₂: apply Spark/Heat to ignite!', 0, 'Experiment');
-  } else if (key === 'methane_burn') {
-    const c = createAtom('C', cx - 115, cy, 0.18),
-      h1 = createAtom('H', cx - 160, cy - 45, 0.18),
-      h2 = createAtom('H', cx - 70, cy - 45, 0.18),
-      h3 = createAtom('H', cx - 160, cy + 45, 0.18),
-      h4 = createAtom('H', cx - 70, cy + 45, 0.18);
-    createBond(c, h1, true);
-    createBond(c, h2, true);
-    createBond(c, h3, true);
-    createBond(c, h4, true);
-    const o1 = createAtom('O', cx + 115, cy - 70, -0.2, 0.08),
-      o2 = createAtom('O', cx + 168, cy - 70, -0.2, 0.08);
-    createBond(o1, o2, true);
-    const o3 = createAtom('O', cx + 115, cy + 70, -0.2, -0.08),
-      o4 = createAtom('O', cx + 168, cy + 70, -0.2, -0.08);
-    createBond(o3, o4, true);
-    SimState.selectedAtomId = c.id;
-    addReactionLog('Staged CH₄+2O₂: needs heat >800K or collision!', 0, 'Experiment');
-  } else if (key === 'neutralization') {
-    const cl = createAtom('Cl', cx - 155, cy, 0.22),
-      hA = createAtom('H', cx - 98, cy, 0.22);
-    createBond(cl, hA, true);
-    const na = createAtom('Na', cx + 75, cy, -0.18),
-      oB = createAtom('O', cx + 135, cy, -0.18),
-      hB = createAtom('H', cx + 185, cy, -0.18);
-    createBond(na, oB, true);
-    createBond(oB, hB, true);
-    SimState.selectedAtomId = hA.id;
-    addReactionLog('Staged HCl+NaOH: drag together or click Spark!', 0, 'Experiment');
-  } else if (key === 'sodium_water') {
-    createAtom('Na', cx - 175, cy - 82, 0.22, 0.02);
-    createAtom('Na', cx - 175, cy + 82, 0.22, -0.02);
-    const o1 = createAtom('O', cx + 65, cy - 55, -0.15),
-      h1 = createAtom('H', cx + 22, cy - 25, -0.15),
-      h2 = createAtom('H', cx + 108, cy - 25, -0.15);
-    createBond(o1, h1, true);
-    createBond(o1, h2, true);
-    const o2 = createAtom('O', cx + 65, cy + 65, -0.15),
-      h3 = createAtom('H', cx + 22, cy + 95, -0.15),
-      h4 = createAtom('H', cx + 108, cy + 95, -0.15);
-    createBond(o2, h3, true);
-    createBond(o2, h4, true);
-    createAtom('Ar', cx + 195, cy, -0.1, 0.1, 40);
-    SimState.selectedAtomId = SimState.atoms[0].id;
-    addReactionLog('Staged 2Na+2H₂O: drag Na into H₂O!', 0, 'Experiment');
-  } else if (key === 'peroxide_decomp') {
-    const o1 = createAtom('O', cx - 115, cy - 15, 0.12, 0.05),
-      o2 = createAtom('O', cx - 58, cy - 15, 0.12, 0.05);
-    const h1 = createAtom('H', cx - 148, cy + 25, 0.12, 0.05),
-      h2 = createAtom('H', cx - 25, cy - 55, 0.12, 0.05);
-    createBond(o1, o2, true);
-    createBond(o1, h1, true);
-    createBond(o2, h2, true);
-    const o3 = createAtom('O', cx + 65, cy + 15, -0.12, -0.05),
-      o4 = createAtom('O', cx + 122, cy + 15, -0.12, -0.05);
-    const h3 = createAtom('H', cx + 32, cy + 55, -0.12, -0.05),
-      h4 = createAtom('H', cx + 155, cy - 25, -0.12, -0.05);
-    createBond(o3, o4, true);
-    createBond(o3, h3, true);
-    createBond(o4, h4, true);
-    SimState.selectedAtomId = o1.id;
-    addReactionLog('Staged 2H₂O₂: warm bath >420K or Spark to decompose!', 0, 'Experiment');
+  // Physics params from spec
+  const T = spec.physics.bath_temp;
+  SimState.bathTemp       = T;
+  SimState.targetBathTemp = T;
+  SimState.gamma          = spec.physics.gamma;
+  SimState.domainDepth    = spec.domain.depth_pm;
+  SimState.trap           = { ...spec.trap };
+
+  const sl = document.getElementById('sliderTemp');
+  if (sl) sl.value = kToSlider(T);
+  updateThermalBathUI();
+
+  // Domain center in pm — positions in catalog are pm relative to center
+  const ppm = SimState.pxPerPm || 0.56;
+  const canvas = document.getElementById('simCanvas');
+  const cxPx = (canvas?.width  || 720) * 0.5;
+  const cyPx = (canvas?.height || 460) * 0.5;
+  const zSpread = spec.physics.z_spread_pm ?? 0;
+
+  // Spawn atoms — positions are pm relative to domain center, convert to px for createAtom
+  const spawnedAtoms = spec.atoms.map((a) => {
+    const el = ELEMENTS[a.sym];
+    const mass = a.mass ?? el.defaultMass;
+    const z    = (a.z ?? 0) + (zSpread > 0 ? randn() * zSpread * 0.5 : 0);
+    const vx   = a.vx ?? (T > 0 ? mbv(mass, T) : 0);
+    const vy   = a.vy ?? (T > 0 ? mbv(mass, T) : 0);
+    const vz   = a.vz ?? (T > 0 ? mbv(mass, T) * 0.5 : 0);
+    const atom = createAtom(a.sym, cxPx + a.x * ppm, cyPx + a.y * ppm, vx, vy, mass, a.charge ?? 0);
+    atom.z  = z;
+    atom.vz = vz;
+    return atom;
+  });
+
+  // Spawn bonds
+  for (const bd of spec.bonds) {
+    const atomA = spawnedAtoms[bd.i], atomB = spawnedAtoms[bd.j];
+    if (!atomA || !atomB) continue;
+    const bond = createBond(atomA, atomB, true);
+    if (bd.params && bond) Object.assign(bond, bd.params);
   }
 
-  document.querySelectorAll('.exp-btn').forEach((b) => {
-    b.className =
-      b.dataset.exp === key
-        ? 'exp-btn px-2.5 py-1 rounded text-xs font-medium bg-amber-500/25 text-amber-200 border border-amber-400/60 transition'
-        : 'exp-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition';
+  // Sync angles after all bonds exist
+  if (wasmReady()) {
+    // angles are rebuilt by syncAngles from the bond topology
+    // (angle triplets in spec are hints; syncAngles derives ktheta from UFF)
+  }
+
+  // Ignition wiring
+  if (spec.ignition.type === 'thermal') {
+    SimState.targetBathTemp = spec.ignition.temp_K ?? 450;
+    const sl2 = document.getElementById('sliderTemp');
+    if (sl2) sl2.value = kToSlider(SimState.targetBathTemp);
+    updateThermalBathUI();
+  }
+  // 'spark' ignition is fired by the RAF loop via SimState.pendingIgnition
+  if (spec.ignition.type === 'spark') {
+    SimState.pendingIgnition = { type: 'spark', frame: spec.ignition.frame ?? 10 };
+  }
+
+  // Highlight first non-Ar atom
+  const first = spawnedAtoms.find((a) => a.symbol !== 'Ar');
+  if (first) SimState.selectedAtomId = first.id;
+
+  addReactionLog(`Loaded ${spec.name}`, 0, 'Experiment');
+
+  document.querySelectorAll('.exp-btn,.lab-stage-btn').forEach((b) => {
+    const active = b.dataset.exp === spec.id || b.dataset.labKey === spec.id;
+    b.className = active
+      ? b.className.replace(/bg-\S+/, 'bg-amber-500/25').replace(/text-\S+/, 'text-amber-200').replace(/border-\S+/, 'border-amber-400/60')
+      : b.className;
   });
+
   updateExperimentHud(false);
+  if (wasmReady()) rehydrateWasm();
 }
+
+/** Kept for back-compat — delegates to loadClassicExperiment */
+export function loadPresetById(id) { loadClassicExperiment(id); }

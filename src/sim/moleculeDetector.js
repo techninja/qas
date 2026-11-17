@@ -30,16 +30,25 @@ export function detectMolecules() {
       });
     }
     if (comp.length) {
-      let cx = 0,
-        maxY = -Infinity;
+      const dw = SimState.domainW || 2000;
+      const dh = SimState.domainH || 1200;
+      // MIC-aware centroid: accumulate displacements from first atom
+      const ref = comp[0];
+      let sumX = 0, maxY = -Infinity;
       comp.forEach((a) => {
-        cx += a.x;
-        if (a.y > maxY) maxY = a.y;
+        const dx = a.x - ref.x;
+        const dy = a.y - ref.y;
+        const mx = dx - dw * Math.round(dx / dw);
+        const my = dy - dh * Math.round(dy / dh);
+        sumX += mx;
+        const wy = ((ref.y + my) % dh + dh) % dh;
+        if (wy > maxY) maxY = wy;
       });
+      const cx = ((ref.x + sumX / comp.length) % dw + dw) % dw;
       clusters.push({
         atoms: comp,
         atomIds: comp.map((a) => a.id),
-        cx: cx / comp.length,
+        cx,
         bottomY: maxY,
         info: classifyCluster(comp),
       });

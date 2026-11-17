@@ -12,9 +12,9 @@
 
 import { ELEMENTS } from '#data/elements.js';
 
-const ATOM_STRIDE  = 14;
+const KIN_STRIDE  = 6;  // x y z vx vy vz per atom (from get_atom_kinematics)
 const RING_SIZE    = 120;
-const MAX_WINDOWS  = 4;  // auto-stop after this many dumps (~8s at 60fps)
+const MAX_WINDOWS  = 4;
 const R_GAS        = 0.0083144626;
 
 let _capturing     = false;
@@ -50,22 +50,22 @@ function _reset() { _frames = []; _events = []; _frameNum = 0; _windowsDumped = 
  * Call once per Wasm frame.
  * @param {object[]} atoms
  * @param {object[]} bonds
- * @param {Float64Array} outBuf  result from baoab_step
- * @param {Map<number,number>} idToIdx
+ * @param {Float64Array} outBuf  [x,y,z,vx,vy,vz] per atom in slot order (KIN_STRIDE=6)
+ * @param {Map<number,number>} idToIdx  atomId → slot-order index
  * @param {number} bathTemp
  */
 export function physicsDebugFrame(atoms, bonds, outBuf, idToIdx, bathTemp) {
   if (!_capturing) return;
   const frame = _frameNum++;
 
-  // --- Angles ---
+  // --- Angles (use x,y,z from outBuf at KIN_STRIDE offsets) ---
   const angles = [];
   for (const center of atoms) {
     const el = ELEMENTS[center.symbol];
     if (!el.uffTheta0 || el.maxBonds < 2) continue;
     const ci = idToIdx.get(center.id);
     if (ci === undefined) continue;
-    const cx = outBuf[ci * ATOM_STRIDE], cy = outBuf[ci * ATOM_STRIDE + 1];
+    const cx = outBuf[ci * KIN_STRIDE], cy = outBuf[ci * KIN_STRIDE + 1];
 
     const nbrs = bonds
       .filter((bd) => bd.a === center.id || bd.b === center.id)
@@ -73,10 +73,10 @@ export function physicsDebugFrame(atoms, bonds, outBuf, idToIdx, bathTemp) {
         const nid = bd.a === center.id ? bd.b : bd.a;
         const ni  = idToIdx.get(nid);
         if (ni === undefined) return null;
-        const nx = outBuf[ni * ATOM_STRIDE] - cx;
-        const ny = outBuf[ni * ATOM_STRIDE + 1] - cy;
+        const nx = outBuf[ni * KIN_STRIDE    ] - cx;
+        const ny = outBuf[ni * KIN_STRIDE + 1] - cy;
         const r  = Math.hypot(nx, ny);
-        return r > 0 ? { sym: atoms[ni].symbol, ux: nx / r, uy: ny / r } : null;
+        return r > 0 ? { sym: atoms[ni]?.symbol, ux: nx / r, uy: ny / r } : null;
       })
       .filter(Boolean);
 
@@ -98,9 +98,9 @@ export function physicsDebugFrame(atoms, bonds, outBuf, idToIdx, bathTemp) {
   const keBySpecies = {};
   let zSumAbs = 0;
   for (let i = 0; i < atoms.length; i++) {
-    const b  = i * ATOM_STRIDE;
+    const b  = i * KIN_STRIDE;
     const vx = outBuf[b + 3], vy = outBuf[b + 4], vz = outBuf[b + 5];
-    const ke = 0.5 * atoms[i].mass * (vx * vx + vy * vy + vz * vz);
+    const ke = 0.5 * atoms[i].mass * (vx*vx + vy*vy + vz*vz);
     const sym = atoms[i].symbol;
     if (!keBySpecies[sym]) keBySpecies[sym] = { sum: 0, n: 0 };
     keBySpecies[sym].sum += ke;
@@ -109,19 +109,21 @@ export function physicsDebugFrame(atoms, bonds, outBuf, idToIdx, bathTemp) {
   }
   const zMeanAbs = zSumAbs / Math.max(1, atoms.length);
 
-  // --- KE ---
+  // --- Total KE ---
   let ke_sum = 0;
   for (let i = 0; i < atoms.length; i++) {
-    const b  = i * ATOM_STRIDE;
+    const b  = i * KIN_STRIDE;
     const vx = outBuf[b + 3], vy = outBuf[b + 4], vz = outBuf[b + 5];
-    ke_sum += 0.5 * atoms[i].mass * (vx * vx + vy * vy + vz * vz);
+    ke_sum += 0.5 * atoms[i].mass * (vx*vx + vy*vy + vz*vz);
   }
   const ke_mean   = +(ke_sum / atoms.length).toFixed(3);
-  const ke_target = +(R_GAS * bathTemp).toFixed(3); // per DOF; 3D = 3 DOF
+  const ke_target = +(R_GAS * bathTemp).toFixed(3);
 
-  _frames.push({ frame, angles, ke_mean, ke_target, keBySpecies, bathTemp, zMeanAbs });
+  // --- Bond count snapshot ---
+  const nBonds = bonds.length;
 
-  // Trim to ring
+  _frames.push({ frame, angles, ke_mean, ke_target, keBySpecies, bathTemp, zMeanAbs, nBonds });
+
   if (_frames.length > RING_SIZE) _frames.shift();
 
   if (_autodump && _frameNum >= RING_SIZE) {
@@ -138,14 +140,13 @@ export function physicsDebugFrame(atoms, bonds, outBuf, idToIdx, bathTemp) {
 }
 
 /**
- * Log a bond formation attempt. Call from physicsPairs.js.
- * @param {'formed'|'rejected'} outcome
- * @param {string} label  e.g. 'H1-O3'
- * @param {string} reason e.g. 'valence full' | 'dist=89pm < 0.85×r0=82pm'
+ * Log a bond event from Wasm. Called from wasmBridge._processBondEvents.
+ * @param {1|-1} kind  1=formed, -1=broken
+ * @param {string} label  e.g. 'H-O'
  */
-export function logBondEvent(outcome, label, reason) {
+export function logBondEvent(kind, label) {
   if (!_capturing) return;
-  _events.push({ frame: _frameNum, outcome, label, reason });
+  _events.push({ frame: _frameNum, outcome: kind === 1 ? 'formed' : 'broken', label });
 }
 
 function _print() {
@@ -189,6 +190,12 @@ function _print() {
   console.log(`  KE/target ratio: mean(all)=${rMean.toFixed(2)}${ rLateMean !== null ? `  mean(f60+)=${rLateMean.toFixed(2)}` : ''} (1.0 = perfect thermostat)`);
   console.groupEnd();
 
+  // --- Bond count stability ---
+  const bondCounts = _frames.map((f) => f.nBonds);
+  const bcMean = bondCounts.reduce((s, v) => s + v, 0) / bondCounts.length;
+  const bcMin  = Math.min(...bondCounts);
+  const bcMax  = Math.max(...bondCounts);
+  console.log(`Bond count: mean=${bcMean.toFixed(1)}  min=${bcMin}  max=${bcMax}  (stable = min===max)`);
   // --- Per-species KE summary ---
   console.group('KE by species (mean f60+, target=2.478 kJ/mol each)');
   const speciesSums = {};

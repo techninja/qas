@@ -4,10 +4,20 @@ version = "0.1.0"
 edition = "2021"
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "qas_sim"
+path = "src/bin/qas_sim.rs"
+required-features = ["cli"]
+
+[features]
+cli = ["serde", "serde_json"]
 
 [dependencies]
 wasm-bindgen = "0.2"
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
 
 [profile.release]
 opt-level = 3
