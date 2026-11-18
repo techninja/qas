@@ -82,8 +82,10 @@ const SimState = {
   orbitalCoeffs: null,
   ehtAtomIds: [],
   ehtStep: 0,
-  /** 0..1 — 1=realtime, <1=slow-motion aiming mode */
+  /** 0..1 — 1=realtime, <1=slow-motion when step_frame() exceeds budget */
   timeScale: 1.0,
+  /** EMA of step_frame() wall time in ms — updated each physics tick */
+  stepMs: 0,
   /** Maximum launch speed in pm/fs at full aim-circle drag. Log-scaled slider.
    * Default 62 pm/fs ≈ 20 eV for H, 800 eV for Ar (slider=33 on 6-decade range). */
   launchMaxSpeedPmFs: 62.0,

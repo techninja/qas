@@ -58,7 +58,14 @@ export function stepPhysics(width, height) {
     }
   }
 
-  if (Math.random() < SimState.timeScale) stepPhysicsWasm();
+  // Slow-motion scheduler: measure step_frame() wall time, EMA-smooth,
+  // drop timeScale so physics runs at budget/actual of real speed.
+  const _BUDGET_MS = 12.0;
+  const t0 = performance.now();
+  stepPhysicsWasm();
+  const dt = performance.now() - t0;
+  SimState.stepMs = SimState.stepMs * 0.9 + dt * 0.1;
+  SimState.timeScale = Math.min(1.0, _BUDGET_MS / Math.max(SimState.stepMs, 0.1));
 
   if (!SimState.experimentCompleted) checkAndRunActivatedReactions();
 

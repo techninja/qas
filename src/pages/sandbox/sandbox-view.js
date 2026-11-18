@@ -41,6 +41,7 @@ function resizeCanvases() {
 
 let raf = null;
 let _firstTick = true;
+const _badge = () => document.getElementById('speedBadge');
 function loop() {
   const c = document.getElementById('simCanvas');
   if (c) {
@@ -59,6 +60,18 @@ function loop() {
     renderSimulation();
     renderQuarkInspector();
     renderMorseCurve();
+
+    // Slow-motion badge — show when timeScale drops below 0.95
+    const badge = _badge();
+    if (badge) {
+      const ts = SimState.timeScale;
+      if (ts < 0.95) {
+        badge.textContent = `⏱ ${ts.toFixed(2)}×`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
   }
   raf = requestAnimationFrame(loop);
 }
