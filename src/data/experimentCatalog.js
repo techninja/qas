@@ -311,7 +311,7 @@ export const EXPERIMENT_CATALOG = [
     // 4-cluster 2×2 grid: each cluster = O₂ + 2 axial H₂
     // Layout per cluster: H-H ←120pm→ O==O ←120pm→ H-H
     ...(() => {
-      const OO_HALF = 60, H2_DIST = 120, H2_LEN = 74;
+      const OO_HALF = 60, H2_DIST = 240, H2_LEN = 74;
       const CLUSTER_HALF = OO_HALF + H2_DIST + H2_LEN;
       const COL = 2 * CLUSTER_HALF + 300;
       const ROW = 400;

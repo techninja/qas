@@ -203,6 +203,38 @@ pub fn accumulate_forces(st: &mut State) {
 
     let mut bo_sum = vec![0.0f64; MAX_ATOMS];
 
+    // ── Special-bonds exclusion list (LAMMPS principle) ───────────────────────
+    // 1-2: latched bonded pairs → zero LJ + zero Coulomb (handled by Morse).
+    // 1-3: pairs sharing a common bonded neighbor → zero LJ (angle geometry).
+    // Stored as a flat bitset: excl[i] has bit j set if (i,j) is excluded.
+    // MAX_ATOMS=512 → 512/64 = 8 u64 words per atom → 512*8 = 4096 u64 total.
+    const WORDS: usize = MAX_ATOMS / 64;
+    let mut excl = vec![0u64; MAX_ATOMS * WORDS];
+    let excl_set   = |excl: &mut Vec<u64>, a: usize, b: usize| {
+        excl[a * WORDS + b/64] |= 1u64 << (b & 63);
+        excl[b * WORDS + a/64] |= 1u64 << (a & 63);
+    };
+    let excl_test  = |excl: &Vec<u64>, a: usize, b: usize| -> bool {
+        excl[a * WORDS + b/64] & (1u64 << (b & 63)) != 0
+    };
+    for b in 0..st.n_bonds {
+        if st.bonds[b*BOND_STRIDE+6] < 0.5 || st.bonds[b*BOND_STRIDE+5] < 0.5 { continue; }
+        let bi = st.bonds[b*BOND_STRIDE  ] as usize;
+        let bj = st.bonds[b*BOND_STRIDE+1] as usize;
+        excl_set(&mut excl, bi, bj); // 1-2
+        // 1-3: all other bonds sharing bi or bj
+        for c in 0..st.n_bonds {
+            if c == b { continue; }
+            if st.bonds[c*BOND_STRIDE+6] < 0.5 || st.bonds[c*BOND_STRIDE+5] < 0.5 { continue; }
+            let ci = st.bonds[c*BOND_STRIDE  ] as usize;
+            let cj = st.bonds[c*BOND_STRIDE+1] as usize;
+            if ci == bi { excl_set(&mut excl, cj, bj); }
+            else if cj == bi { excl_set(&mut excl, ci, bj); }
+            if ci == bj { excl_set(&mut excl, cj, bi); }
+            else if cj == bj { excl_set(&mut excl, ci, bi); }
+        }
+    }
+
     for si in 0..n {
         for sj in (si + 1)..n {
             let i = slots[si]; let j = slots[sj];
@@ -220,6 +252,8 @@ pub fn accumulate_forces(st: &mut State) {
             let bo = if noble { 0.0 } else { bond_order(r, r0) };
             bo_sum[i] += bo; bo_sum[j] += bo;
 
+            let excluded = excl_test(&excl, i, j);
+
             let al_pm = al / 100.0;
             let f_morse = if bo > 1e-6 {
                 let u  = (al_pm * (r - r0)).max(-1.15);
@@ -227,12 +261,17 @@ pub fn accumulate_forces(st: &mut State) {
                 (2.0 * al_pm * de * st.morse_scale * eu * (eu - bo)).clamp(-F_MAX, F_MAX)
             } else { 0.0 };
 
-            let lj_w = 1.0 - bo;
+            // 1-2 and 1-3 latched pairs: LJ fully excluded.
+            // Unlatched pairs within bonding range (bo > BO_ON): also exclude LJ —
+            // the Morse potential already handles the repulsive wall at short range.
+            // This is the LAMMPS "special_bonds" principle: bonding interactions
+            // and non-bonded interactions must not double-count the same pair.
+            let lj_w = if excluded || bo >= BO_ON { 0.0 } else { 1.0 - bo };
             let eps_i = st.atoms[i*ATOM_STRIDE+11]; let eps_j = st.atoms[j*ATOM_STRIDE+11];
             let sig_i = st.atoms[i*ATOM_STRIDE+12]; let sig_j = st.atoms[j*ATOM_STRIDE+12];
             let sig_ij = (sig_i + sig_j) * 0.5;
             let eps_ij = (eps_i * eps_j).sqrt();
-            let f_lj = if r < sig_ij * 3.5 {
+            let f_lj = if lj_w > 0.0 && r < sig_ij * 3.5 {
                 let safe = r.max(sig_ij * 0.7);
                 let sr = sig_ij / safe; let sr6 = sr.powi(6);
                 ((4.0 * eps_ij / safe) * (12.0*sr6*sr6 - 6.0*sr6) * lj_w).clamp(-F_MAX, F_MAX)
@@ -242,8 +281,18 @@ pub fn accumulate_forces(st: &mut State) {
             st.atoms[i*ATOM_STRIDE+6] += nx*f_pair; st.atoms[i*ATOM_STRIDE+7] += ny*f_pair; st.atoms[i*ATOM_STRIDE+8] += nz*f_pair;
             st.atoms[j*ATOM_STRIDE+6] -= nx*f_pair; st.atoms[j*ATOM_STRIDE+7] -= ny*f_pair; st.atoms[j*ATOM_STRIDE+8] -= nz*f_pair;
 
+            // Coulomb: excluded for 1-2 pairs (bonded charge handled by Morse).
+            // 1-3 pairs keep Coulomb — H···H across O is the water dipole interaction.
+            // excl covers both 1-2 and 1-3; re-check bond table to distinguish them.
             let qi = st.atoms[i*ATOM_STRIDE+10]; let qj = st.atoms[j*ATOM_STRIDE+10];
-            if qi != 0.0 && qj != 0.0 {
+            let is_12 = (0..st.n_bonds).any(|b| {
+                st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 && {
+                    let bi = st.bonds[b*BOND_STRIDE  ] as usize;
+                    let bj = st.bonds[b*BOND_STRIDE+1] as usize;
+                    (bi==i && bj==j) || (bi==j && bj==i)
+                }
+            });
+            if qi != 0.0 && qj != 0.0 && !is_12 {
                 let f_c = (-(K_COUL * qi * qj) / ((r2 + 400.0) * r)).clamp(-F_MAX, F_MAX);
                 st.atoms[i*ATOM_STRIDE+6] += nx*f_c; st.atoms[i*ATOM_STRIDE+7] += ny*f_c; st.atoms[i*ATOM_STRIDE+8] += nz*f_c;
                 st.atoms[j*ATOM_STRIDE+6] -= nx*f_c; st.atoms[j*ATOM_STRIDE+7] -= ny*f_c; st.atoms[j*ATOM_STRIDE+8] -= nz*f_c;
@@ -364,7 +413,7 @@ pub fn accumulate_forces(st: &mut State) {
                         let dzab = st.atoms[bb*ATOM_STRIDE+2] - st.atoms[a*ATOM_STRIDE+2];
                         let (dxab, dyab, dzab) = mic(dxab_raw, dyab_raw, dzab, st.width_pm, st.height_pm, st.depth_pm);
                         let r_ab = (dxab*dxab + dyab*dyab + dzab*dzab).sqrt().max(1.0);
-                        if r_ab >= 2.4 * r0_ab { continue; } // distance cutoff
+                        if r_ab >= 1.8 * r0_ab { continue; } // distance cutoff — 1.8×r0 keeps LEPS inside Morse well
 
                     let ec = st.el_idx[bc];
                     let (de_bc, r0_bc, al_bc, _) = pair_params(st, eb, ec);

@@ -34,7 +34,7 @@ const HH = BOND_TABLE['H-H'];
 const OO = BOND_TABLE['O-O'];
 
 const W = 2000, H_DIM = 1200;
-const OO_HALF = 60, H2_DIST = 120, H2_LEN = 74;
+const OO_HALF = 60, H2_DIST = 240, H2_LEN = 74;
 const CLUSTER_HALF = OO_HALF + H2_DIST + H2_LEN;
 const COL = 2 * CLUSTER_HALF + 300;
 const ROW = 400;
