@@ -59,12 +59,18 @@ export function refreshMoleculeSelection() {
 
 /** Screen-space center of mass for a set of atom ids. */
 function clusterCoMPx(ids) {
+  const ppm  = SimState.pxPerPm;
+  const dw   = SimState.domainW ?? 2000;
+  const dh   = SimState.domainH ?? 1200;
+  const canvas = document.getElementById('simCanvas');
+  const offX = canvas ? (canvas.width  - dw * ppm) * 0.5 : 0;
+  const offY = canvas ? (canvas.height - dh * ppm) * 0.5 : 0;
   let wx = 0, wy = 0, totalM = 0;
   for (const id of ids) {
     const a = SimState.atoms.find((x) => x.id === id);
     if (!a) continue;
-    wx += sx(a.x) * a.mass;
-    wy += sy(a.y) * a.mass;
+    wx += (a.x * ppm + offX) * a.mass;
+    wy += (a.y * ppm + offY) * a.mass;
     totalM += a.mass;
   }
   return totalM > 0 ? { x: wx / totalM, y: wy / totalM } : { x: 0, y: 0 };
@@ -101,9 +107,14 @@ export function bindFieldEvents() {
   }
 
   function nearestAtom(p, maxDist = 48) {
+    const ppm  = SimState.pxPerPm;
+    const dw   = SimState.domainW ?? 2000;
+    const dh   = SimState.domainH ?? 1200;
+    const offX = (sim.width  - dw * ppm) * 0.5;
+    const offY = (sim.height - dh * ppm) * 0.5;
     let pick = null, min = maxDist;
     for (const a of SimState.atoms) {
-      const d = Math.hypot(sx(a.x) - p.x, sy(a.y) - p.y);
+      const d = Math.hypot(a.x * ppm + offX - p.x, a.y * ppm + offY - p.y);
       if (d < min) { min = d; pick = a; }
     }
     return pick;
@@ -197,10 +208,16 @@ export function bindFieldEvents() {
       };
     } else if (SimState.selectedMoleculeIds.size <= 1) {
       // Single atom direct drag — sync position into Wasm
+      // Convert canvas px → domain pm (account for domain centering offset)
       const atom = SimState.atoms.find((a) => a.id === SimState.selectedAtomId);
       if (atom) {
-        const xPm = p.x / SimState.pxPerPm;
-        const yPm = p.y / SimState.pxPerPm;
+        const ppm  = SimState.pxPerPm;
+        const dw   = SimState.domainW ?? 2000;
+        const dh   = SimState.domainH ?? 1200;
+        const offX = (sim.width  - dw * ppm) * 0.5;
+        const offY = (sim.height - dh * ppm) * 0.5;
+        const xPm  = (p.x - offX) / ppm;
+        const yPm  = (p.y - offY) / ppm;
         wasmSetDrag(atom.id, xPm, yPm);
         SimState.draggingAtomId = atom.id;
       }
@@ -329,8 +346,9 @@ export function bindFieldEvents() {
   document.getElementById('btnOpenPicker')?.addEventListener('click', openElementPicker);
 
   document.getElementById('btnSparkIgnition').addEventListener('click', () => {
-    const cxPm = sim.width  * 0.5 / SimState.pxPerPm;
-    const cyPm = sim.height * 0.5 / SimState.pxPerPm;
+    // Spark at domain center (not canvas center)
+    const cxPm = (SimState.domainW ?? 2000) * 0.5;
+    const cyPm = (SimState.domainH ?? 1200) * 0.5;
     wasmSpark(cxPm, cyPm);
     SimState.waves.push({ x: sim.width*0.5, y: sim.height*0.5, r: 8, maxR: 110, alpha: 0.85, color: '#f59e0b' });
     addReactionLog('Injected Activation Spark (Eₐ).', 0, 'Activation');

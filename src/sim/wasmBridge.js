@@ -180,18 +180,15 @@ export function rehydrateWasm() {
     _wasm.wasm_seed_bond(si, sj, bd.De ?? 400, bd.r0_pm ?? 150, bd.alpha ?? 1.8);
   }
   syncAngles();
-  // Fix domain size from the canvas at rehydrate time.
-  // PBC wraps within this domain for the lifetime of the scene.
+  // Use scene domain dimensions from SimState (set by loadClassicExperiment).
+  // pxPerPm is owned by the renderer — don't touch it here.
   const canvas = document.querySelector('canvas');
   if (canvas) {
+    const dw = SimState.domainW ?? 2000.0;
+    const dh = SimState.domainH ?? 1200.0;
+    const dd = SimState.domainDepth ?? 600.0;
     const ppm = SimState.pxPerPm;
-    const dw  = canvas.width  / ppm;
-    const dh  = canvas.height / ppm;
-    const dd  = SimState.domainDepth ?? 600.0;
     _wasm.wasm_set_bounds(dw, dh, 42 / ppm, dd);
-    SimState.domainW = dw;
-    SimState.domainH = dh;
-    // Set trap center to domain center; k_xy/k_z from SimState (set by preset loader)
     const trap = SimState.trap ?? { k_xy: 0.0, k_z: 0.02, g_z: 0.03 };
     _wasm.wasm_set_trap(dw * 0.5, dh * 0.5, 0.0, trap.k_xy, trap.k_z, trap.g_z);
   }

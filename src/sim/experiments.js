@@ -59,27 +59,35 @@ export function loadClassicExperiment(idOrSpec) {
   SimState.targetBathTemp = T;
   SimState.gamma          = spec.physics.gamma;
   SimState.domainDepth    = spec.domain.depth_pm;
+  SimState.domainW        = spec.domain.width_pm;
+  SimState.domainH        = spec.domain.height_pm;
   SimState.trap           = { ...spec.trap };
+
+  // Compute pxPerPm immediately so atom positions are correct at spawn time.
+  // Scene domain is the authority — canvas is a viewport that zooms to fit.
+  const canvas = document.getElementById('simCanvas');
+  if (canvas) {
+    SimState.pxPerPm = Math.min(
+      canvas.width  / spec.domain.width_pm,
+      canvas.height / spec.domain.height_pm,
+    ) * 0.92;
+  }
 
   const sl = document.getElementById('sliderTemp');
   if (sl) sl.value = kToSlider(T);
   updateThermalBathUI();
 
-  // Domain center in pm — positions in catalog are pm relative to center
-  const ppm = SimState.pxPerPm || 0.56;
-  const canvas = document.getElementById('simCanvas');
-  const cxPx = (canvas?.width  || 720) * 0.5;
-  const cyPx = (canvas?.height || 460) * 0.5;
+  // Atom positions are pm relative to scene domain center.
+  const domCx = spec.domain.width_pm  * 0.5;
+  const domCy = spec.domain.height_pm * 0.5;
+  const ppm   = SimState.pxPerPm;
   const zSpread = spec.physics.z_spread_pm ?? 0;
 
-  // Spawn atoms — positions are pm relative to domain center, convert to px for createAtom.
-  // Velocities always start at zero — thermostat heats from rest, matching CLI scene files.
-  // MB injection here was the primary source of CLI/browser behavioral divergence.
   const spawnedAtoms = spec.atoms.map((a) => {
     const el = ELEMENTS[a.sym];
     const mass = a.mass ?? el.defaultMass;
     const z    = (a.z ?? 0) + (zSpread > 0 ? randn() * zSpread * 0.5 : 0);
-    const atom = createAtom(a.sym, cxPx + a.x * ppm, cyPx + a.y * ppm, 0, 0, mass, a.charge ?? 0);
+    const atom = createAtom(a.sym, (domCx + a.x) * ppm, (domCy + a.y) * ppm, 0, 0, mass, a.charge ?? 0);
     atom.z  = z;
     atom.vz = 0;
     return atom;
@@ -99,17 +107,14 @@ export function loadClassicExperiment(idOrSpec) {
     // (angle triplets in spec are hints; syncAngles derives ktheta from UFF)
   }
 
-  // Ignition wiring
+  // Ignition: thermal ramp only (user triggers spark manually via ✨ button).
   if (spec.ignition.type === 'thermal') {
     SimState.targetBathTemp = spec.ignition.temp_K ?? 450;
     const sl2 = document.getElementById('sliderTemp');
     if (sl2) sl2.value = kToSlider(SimState.targetBathTemp);
     updateThermalBathUI();
   }
-  // 'spark' ignition is fired by the RAF loop via SimState.pendingIgnition
-  if (spec.ignition.type === 'spark') {
-    SimState.pendingIgnition = { type: 'spark', frame: spec.ignition.frame ?? 10 };
-  }
+  // spark ignition is user-triggered via the ✨ Spark button — not auto-fired here.
 
   // Highlight first non-Ar atom
   const first = spawnedAtoms.find((a) => a.symbol !== 'Ar');

@@ -28,13 +28,10 @@ export function renderSimulation() {
   ctx.clearRect(0, 0, w, h);
   refreshMoleculeSelection();
 
-  // Auto-zoom: fit the PBC domain into the canvas with a small margin.
-  // EMA-smoothed so zoom changes don't snap. Updates SimState.pxPerPm.
+  // pxPerPm is set at experiment load time (zoom=fit to scene domain).
+  // Renderer uses it as-is — no per-frame drift.
   const dw = SimState.domainW || 2000;
   const dh = SimState.domainH || 1200;
-  const targetPxPerPm = Math.min(w / dw, h / dh) * 0.92;
-  SimState.pxPerPm += (targetPxPerPm - SimState.pxPerPm) * 0.04;
-  // Canvas offset so the domain is centered
   const offX = (w - dw * SimState.pxPerPm) * 0.5;
   const offY = (h - dh * SimState.pxPerPm) * 0.5;
 
