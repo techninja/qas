@@ -4,7 +4,7 @@
  * The wasm_bindgen API is only compiled for wasm32 targets.
  */
 
-pub mod physics;
+pub mod physics; // split into physics/mod.rs + submodules
 
 #[cfg(target_arch = "wasm32")]
 mod wasm_api {

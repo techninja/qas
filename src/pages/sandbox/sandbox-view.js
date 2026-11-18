@@ -84,9 +84,11 @@ document.addEventListener('DOMContentLoaded', () => {
   bindEvents();
   loadPreset('hf_water');
   initWasm(() => {
-    // loadPreset's dynamic import resolves after Wasm is ready and calls
-    // rehydrateWasm() itself via loadClassicExperiment — don't double-rehydrate here.
     console.info('[qas] Wasm ready —', SimState.atoms.length, 'atoms pending rehydrate');
+    // If loadPreset resolved before Wasm was ready, atoms exist but were never
+    // registered — rehydrate now. If loadPreset hasn't resolved yet, it will
+    // call rehydrateWasm() itself at the end of loadClassicExperiment.
+    if (SimState.atoms.length > 0) rehydrateWasm();
   });
   initPhysicsDebug(PHYSICS_DEBUG_AUTOSTART);
   console.log('[qas] boot: atoms:', SimState.atoms.length, '| bonds:', SimState.bonds.length);
