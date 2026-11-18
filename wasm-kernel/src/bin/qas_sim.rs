@@ -90,6 +90,22 @@ struct TrapDef {
     #[serde(default = "default_g_z")] g_z: f64,
 }
 
+fn default_ignition_type() -> String { "none".into() }
+
+#[derive(Deserialize)]
+struct IgnitionDef {
+    #[serde(rename = "type", default = "default_ignition_type")]
+    kind:    String,
+    #[serde(default)]
+    frame:   Option<u64>,
+    #[serde(default)]
+    temp_k:  Option<f64>,
+}
+
+impl Default for IgnitionDef {
+    fn default() -> Self { IgnitionDef { kind: "none".into(), frame: None, temp_k: None } }
+}
+
 #[derive(Deserialize)]
 struct Scene {
     bath_temp:   f64,
@@ -102,8 +118,11 @@ struct Scene {
     gamma:       f64,
     #[serde(default = "default_depth")]
     depth_pm:    f64,
+    /// Legacy flat field — superseded by ignition.frame
     #[serde(default)]
     ignition_frame: Option<u64>,
+    #[serde(default)]
+    ignition:    IgnitionDef,
     #[serde(default)]
     trap:        Option<TrapDef>,
     pair_table:  Vec<f64>,
@@ -113,6 +132,13 @@ struct Scene {
     bonds:       Vec<BondDef>,
     #[serde(default)]
     angles:      Vec<AngleDef>,
+}
+
+impl Scene {
+    /// Resolve ignition frame from either ignition.frame or legacy ignition_frame.
+    fn spark_frame(&self) -> Option<u64> {
+        self.ignition.frame.or(self.ignition_frame)
+    }
 }
 
 #[derive(Deserialize)]
@@ -611,7 +637,7 @@ fn main() {
         if do_spark {
             let cx = st.width_pm * 0.5;
             let cy = st.height_pm * 0.5;
-            let spark_f = scene.ignition_frame.unwrap_or(10);
+            let spark_f = scene.spark_frame().unwrap_or(10);
             for _ in 0..spark_f { step_frame_inner(&mut st); }
             spark(&mut st, cx, cy);
             eprintln!("[spark] fired at frame {spark_f}, cx={cx:.0}pm cy={cy:.0}pm");

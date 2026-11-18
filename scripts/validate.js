@@ -12,6 +12,17 @@ const SIM_ARGS = ['run', '--manifest-path', 'wasm-kernel/Cargo.toml', '--feature
 const WATER = 'scenes/water_cluster.json';
 const KNALL = 'scenes/knallgas.json';
 
+// Regenerate canonical scenes from catalog before running tests.
+// This ensures CLI and browser use identical geometry, zero initial velocities,
+// and the same el_table/pair_table/ktheta.
+import { execSync } from 'node:child_process';
+try {
+  execSync('node scripts/gen_scene.js water_cluster knallgas', { stdio: 'inherit' });
+} catch (e) {
+  console.error('gen_scene.js failed:', e.message);
+  process.exit(1);
+}
+
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 function run(sceneAndArgs) {

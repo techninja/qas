@@ -72,17 +72,16 @@ export function loadClassicExperiment(idOrSpec) {
   const cyPx = (canvas?.height || 460) * 0.5;
   const zSpread = spec.physics.z_spread_pm ?? 0;
 
-  // Spawn atoms — positions are pm relative to domain center, convert to px for createAtom
+  // Spawn atoms — positions are pm relative to domain center, convert to px for createAtom.
+  // Velocities always start at zero — thermostat heats from rest, matching CLI scene files.
+  // MB injection here was the primary source of CLI/browser behavioral divergence.
   const spawnedAtoms = spec.atoms.map((a) => {
     const el = ELEMENTS[a.sym];
     const mass = a.mass ?? el.defaultMass;
     const z    = (a.z ?? 0) + (zSpread > 0 ? randn() * zSpread * 0.5 : 0);
-    const vx   = a.vx ?? (T > 0 ? mbv(mass, T) : 0);
-    const vy   = a.vy ?? (T > 0 ? mbv(mass, T) : 0);
-    const vz   = a.vz ?? (T > 0 ? mbv(mass, T) * 0.5 : 0);
-    const atom = createAtom(a.sym, cxPx + a.x * ppm, cyPx + a.y * ppm, vx, vy, mass, a.charge ?? 0);
+    const atom = createAtom(a.sym, cxPx + a.x * ppm, cyPx + a.y * ppm, 0, 0, mass, a.charge ?? 0);
     atom.z  = z;
-    atom.vz = vz;
+    atom.vz = 0;
     return atom;
   });
 

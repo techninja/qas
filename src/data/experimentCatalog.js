@@ -302,7 +302,7 @@ export const EXPERIMENT_CATALOG = [
     domain: { width_pm: 2000, height_pm: 1200, depth_pm: 600, pad_pm: 75 },
     physics: { bath_temp: 298, gamma: 0.005, morse_scale: 1.0, z_spread_pm: 80 },
     trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
-    ignition: { type: 'spark', frame: 80 },
+    ignition: { type: 'spark', frame: 3 },
     expected_products: [
       { formula: 'H2O', min_count: 1, verdict: 'PARTIAL' },
       { formula: 'H2O', min_count: 4, verdict: 'COMPLETE' },

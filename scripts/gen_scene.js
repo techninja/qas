@@ -1,13 +1,27 @@
 #!/usr/bin/env node
-// Generates scenes/water_cluster.json — 15 H₂O at 298K
-// Matches unified experiment spec schema (Step 16).
-// Run: node scripts/gen_scene.js
+/**
+ * gen_scene.js — serialize any experiment catalog entry to a CLI-compatible scene JSON.
+ *
+ * Usage:
+ *   node scripts/gen_scene.js                    # regenerate all scenes
+ *   node scripts/gen_scene.js water_cluster      # single experiment
+ *   node scripts/gen_scene.js knallgas water_cluster
+ *
+ * Output: scenes/<id>.json
+ *
+ * The generated JSON is the single source of truth for both CLI and browser.
+ * Browser loadClassicExperiment() reads the same file via fetch at rehydrate time (future).
+ * For now, validate.js regenerates before running T4/T5 to ensure CLI parity.
+ */
 
 import { ELEMENTS, BOND_TABLE } from '../src/data/elements.js';
+import { EXPERIMENT_CATALOG } from '../src/data/experimentCatalog.js';
 import { writeFileSync, mkdirSync } from 'fs';
 
 const EL_ORDER = ['H','C','N','O','F','Na','Mg','P','S','Cl','Ar','K','Ca','Fe','Br','I'];
 const N = EL_ORDER.length;
+
+// ── Shared tables (same for every scene) ─────────────────────────────────────
 
 const el_table = [];
 for (const sym of EL_ORDER) {
@@ -22,7 +36,7 @@ for (let a = 0; a < N; a++) {
     const symA = EL_ORDER[a], symB = EL_ORDER[b];
     const key = [symA, symB].sort().join('-');
     const bp = BOND_TABLE[key] ?? { De: 310, r0: 135, alpha: 1.8 };
-    const noble = (symA === 'Ar' || symB === 'Ar');
+    const noble = ELEMENTS[symA].maxBonds === 0 || ELEMENTS[symB].maxBonds === 0;
     pair_table[base  ] = bp.De;
     pair_table[base+1] = bp.r0;
     pair_table[base+2] = bp.alpha;
@@ -30,110 +44,122 @@ for (let a = 0; a < N; a++) {
   }
 }
 
-const HO = BOND_TABLE['H-O'];
-const R_GAS = 0.0083144626, T = 298.0;
+// ── UFF ktheta (matches syncAngles in wasmBridge.js exactly) ─────────────────
 
-function mbVel(mass) {
-  const u1 = Math.random() || 1e-10, u2 = Math.random();
-  const n1 = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-  const n2 = Math.sqrt(-2 * Math.log(u1)) * Math.sin(2 * Math.PI * u2);
-  const sigma = Math.sqrt(R_GAS * T / mass);
-  return [n1 * sigma, n2 * sigma];
+function uffKtheta(symA, symB, symC) {
+  const elA = ELEMENTS[symA], elB = ELEMENTS[symB], elC = ELEMENTS[symC];
+  if (!elB.uffTheta0) return 0;
+  const bpBA = BOND_TABLE[[symA, symB].sort().join('-')] ?? { r0: 150 };
+  const bpBC = BOND_TABLE[[symB, symC].sort().join('-')] ?? { r0: 150 };
+  const r_BA = bpBA.r0 / 100; // pm → Å
+  const r_BC = bpBC.r0 / 100;
+  const theta0 = elB.uffTheta0 * Math.PI / 180;
+  const cos0 = Math.cos(theta0);
+  const sin2 = Math.max(0, 1 - cos0 * cos0);
+  const r_AC = Math.sqrt(r_BA**2 + r_BC**2 - 2*r_BA*r_BC*cos0);
+  const beta = 2779.0 / (r_BA * r_BC);
+  return beta * (elA.uffZStar * elC.uffZStar / r_AC**5) * (3*r_BA*r_BC*sin2 - r_AC**2*cos0);
 }
 
-function randn() {
-  const u = Math.random() || 1e-10, v = Math.random();
-  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+// ── Catalog → scene JSON ──────────────────────────────────────────────────────
+
+function serializeExperiment(spec) {
+  const { domain, physics, trap, ignition } = spec;
+
+  // Domain center — catalog positions are relative to center
+  const cx = domain.width_pm  * 0.5;
+  const cy = domain.height_pm * 0.5;
+
+  // Atoms: translate from center-relative to absolute pm.
+  // Velocities: always zero — thermostat heats from rest, same as CLI.
+  // (MB velocity injection in the browser was the source of CLI/browser divergence.)
+  const atoms = spec.atoms.map((a) => {
+    const el = ELEMENTS[a.sym];
+    return {
+      x:      cx + a.x,
+      y:      cy + a.y,
+      z:      a.z ?? 0,
+      vx:     0,
+      vy:     0,
+      vz:     0,
+      mass:   a.mass ?? el.defaultMass,
+      charge: a.charge ?? 0,
+      el_idx: EL_ORDER.indexOf(a.sym),
+      symbol: a.sym,
+    };
+  });
+
+  // Bonds: resolve params from BOND_TABLE (or spec override)
+  const bonds = spec.bonds.map((bd) => {
+    const symA = spec.atoms[bd.i].sym, symB = spec.atoms[bd.j].sym;
+    const key = [symA, symB].sort().join('-');
+    const bp = bd.params ?? BOND_TABLE[key] ?? { De: 310, r0: 135, alpha: 1.8 };
+    return { i: bd.i, j: bd.j, de: bp.De, r0: bp.r0, alpha: bp.alpha };
+  });
+
+  // Angles: compute ktheta analytically from UFF Eq. 13
+  const angles = (spec.angles ?? []).map((ang) => {
+    const symB = spec.atoms[ang.center].sym;
+    const symA = spec.atoms[ang.j].sym;
+    const symC = spec.atoms[ang.k].sym;
+    const elB = ELEMENTS[symB];
+    const theta0 = elB.uffTheta0 * Math.PI / 180;
+    const cos0 = Math.cos(theta0);
+    const sin2 = Math.max(0, 1 - cos0 * cos0);
+    const ktheta = uffKtheta(symA, symB, symC);
+    return { center: ang.center, j: ang.j, k: ang.k, cos0, sin2, ktheta };
+  });
+
+  return {
+    id:   spec.id,
+    name: spec.name,
+
+    bath_temp:   physics.bath_temp,
+    morse_scale: physics.morse_scale ?? 1.0,
+    gamma:       physics.gamma,
+
+    width_pm:  domain.width_pm,
+    height_pm: domain.height_pm,
+    depth_pm:  domain.depth_pm,
+    pad_pm:    domain.pad_pm,
+
+    trap: { k_xy: trap.k_xy, k_z: trap.k_z, g_z: trap.g_z },
+
+    ignition: {
+      type:    ignition.type,
+      frame:   ignition.frame   ?? null,
+      temp_K:  ignition.temp_K  ?? null,
+    },
+    // Legacy field read by CLI --spark flag
+    ignition_frame: ignition.frame ?? null,
+
+    expected_products: spec.expected_products ?? [],
+
+    pair_table,
+    el_table,
+    atoms,
+    bonds,
+    angles,
+  };
 }
 
-const atoms = [], bonds = [], angles = [];
-const COLS = 5, ROWS = 3, SX = 350, SY = 350;
-const ORIGIN_X = 200, ORIGIN_Y = 200;
-const Z_SPREAD = 50; // pm — realistic 3D spread
-
-const SIN52 = Math.sin(52.25 * Math.PI / 180);
-const COS52 = Math.cos(52.25 * Math.PI / 180);
-const theta0 = 104.51 * Math.PI / 180;
-const cos0 = Math.cos(theta0), sin2 = 1 - cos0*cos0;
-// UFF Eq. 13 analytic ktheta for H-O-H (kJ/mol/rad²) — matches syncAngles in wasmBridge.js
-const ktheta = (() => {
-  const r_BA = 0.96, r_BC = 0.96; // O-H bond in Å
-  const r_AC2 = r_BA**2 + r_BC**2 - 2*r_BA*r_BC*cos0;
-  const r_AC  = Math.sqrt(r_AC2);
-  const beta  = 2779 / (r_BA * r_BC);
-  return beta * (0.712 * 0.712 / r_AC**5) * (3*r_BA*r_BC*sin2 - r_AC2*cos0);
-})();
-
-let atomIdx = 0;
-for (let row = 0; row < ROWS; row++) {
-  for (let col = 0; col < COLS; col++) {
-    const cx = ORIGIN_X + col * SX;
-    const cy = ORIGIN_Y + row * SY;
-    const cz = randn() * Z_SPREAD * 0.5;
-
-    const [ovx, ovy] = mbVel(16);
-    const oIdx = atomIdx++;
-    atoms.push({ x: cx, y: cy, z: cz, vx: ovx, vy: ovy, vz: 0,
-      mass: 16, charge: -0.66, el_idx: 3, symbol: 'O' });
-
-    const h1x = cx + 96 * SIN52, h1y = cy + 96 * COS52;
-    const [h1vx, h1vy] = mbVel(1);
-    const h1Idx = atomIdx++;
-    atoms.push({ x: h1x, y: h1y, z: cz + 10, vx: h1vx, vy: h1vy, vz: 0,
-      mass: 1, charge: 0.33, el_idx: 0, symbol: 'H' });
-
-    const h2x = cx - 96 * SIN52, h2y = cy + 96 * COS52;
-    const [h2vx, h2vy] = mbVel(1);
-    const h2Idx = atomIdx++;
-    atoms.push({ x: h2x, y: h2y, z: cz - 10, vx: h2vx, vy: h2vy, vz: 0,
-      mass: 1, charge: 0.33, el_idx: 0, symbol: 'H' });
-
-    bonds.push({ i: oIdx, j: h1Idx, de: HO.De, r0: HO.r0, alpha: HO.alpha });
-    bonds.push({ i: oIdx, j: h2Idx, de: HO.De, r0: HO.r0, alpha: HO.alpha });
-    angles.push({ center: oIdx, j: h1Idx, k: h2Idx, cos0, sin2, ktheta });
-  }
-}
-
-const scene = {
-  // Catalog metadata
-  id: 'water_cluster',
-  name: 'Water Cluster (15 H₂O)',
-  equation: '15 H₂O → polar network',
-  dH: 0,
-  tags: ['polar', 'h-bond', 'stress-test'],
-
-  // Physics
-  bath_temp: 298.0,
-  morse_scale: 1.0,
-  gamma: 0.30,
-
-  // Domain
-  width_pm: 2000.0,
-  height_pm: 1200.0,
-  depth_pm: 600.0,
-  pad_pm: 75.0,
-
-  // Trap
-  trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
-
-  // Ignition
-  ignition: { type: 'none' },
-
-  // Expected products
-  expected_products: [],
-
-  // Camera
-  camera: { zoom: 'fit' },
-
-  // Tables
-  pair_table,
-  el_table,
-  atoms,
-  bonds,
-  angles,
-};
+// ── Main ──────────────────────────────────────────────────────────────────────
 
 mkdirSync('scenes', { recursive: true });
-writeFileSync('scenes/water_cluster.json', JSON.stringify(scene, null, 2));
-console.log(`Written scenes/water_cluster.json — ${atoms.length} atoms, ${bonds.length} bonds, ${angles.length} angles`);
-console.log('15 H₂O, z-spread ±50pm, no ignition');
+
+const ids = process.argv.slice(2);
+const toGen = ids.length
+  ? EXPERIMENT_CATALOG.filter((e) => ids.includes(e.id))
+  : EXPERIMENT_CATALOG;
+
+if (!toGen.length) {
+  console.error('No matching experiments found. Available:', EXPERIMENT_CATALOG.map((e) => e.id).join(', '));
+  process.exit(1);
+}
+
+for (const spec of toGen) {
+  const scene = serializeExperiment(spec);
+  const path = `scenes/${spec.id}.json`;
+  writeFileSync(path, JSON.stringify(scene, null, 2));
+  console.log(`✓ ${path}  (${scene.atoms.length} atoms, ${scene.bonds.length} bonds, ${scene.angles.length} angles, ignition=${scene.ignition.type}${scene.ignition.frame ? '@'+scene.ignition.frame : ''})`);
+}
