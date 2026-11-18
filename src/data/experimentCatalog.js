@@ -17,67 +17,51 @@
  */
 
 import { BOND_TABLE } from '#data/elements.js';
+import { fromSmiles, splitSmiles } from '#data/smilesLayout.js';
 
 // ─── Geometry helpers (pm, origin = domain center) ───────────────────────────
 
+/**
+ * Place N copies of a molecule (given as SMILES) in a grid.
+ * dx/dy: grid spacing in pm. Returns { atoms, bonds, angles }.
+ */
+function grid(smi, positions, opts = {}) {
+  const out = { atoms: [], bonds: [], angles: [] };
+  for (const [gx, gy, gz = 0] of positions) {
+    const mol = fromSmiles(smi, { z: gz, ...opts });
+    const off = out.atoms.length;
+    mol.atoms.forEach((a) => out.atoms.push({ ...a, x: a.x + gx, y: a.y + gy, z: a.z + gz }));
+    mol.bonds.forEach((b) => out.bonds.push({ i: b.i+off, j: b.j+off, ...(b.params ? { params: b.params } : {}) }));
+    mol.angles.forEach((a) => out.angles.push({ center: a.center+off, j: a.j+off, k: a.k+off }));
+  }
+  return out;
+}
+
+/** Merge pre-built { atoms, bonds, angles } objects, offsetting indices. */
+function merge(...mols) {
+  const out = { atoms: [], bonds: [], angles: [] };
+  for (const m of mols) {
+    const off = out.atoms.length;
+    out.atoms.push(...m.atoms);
+    (m.bonds  ?? []).forEach((b) => out.bonds.push({ i: b.i+off, j: b.j+off, ...(b.params ? { params: b.params } : {}) }));
+    (m.angles ?? []).forEach((a) => out.angles.push({ center: a.center+off, j: a.j+off, k: a.k+off }));
+  }
+  return out;
+}
+
+// Convenience single-molecule builders (SMILES-backed)
+const H2O  = (ox, oy, oz = 0) => { const m = fromSmiles('O',   { z: oz }); return shiftMol(m, ox, oy); };
+const O2   = (ox, oy, oz = 0) => { const m = fromSmiles('O=O', { z: oz, charges: false }); return shiftMol(m, ox, oy); };
+const H2   = (ox, oy, oz = 0) => { const m = fromSmiles('[H][H]', { z: oz, charges: false }); return shiftMol(m, ox, oy); };
+const CH4  = (cx, cy, cz = 0) => { const m = fromSmiles('C',   { z: cz }); return shiftMol(m, cx, cy); };
+
+function shiftMol(mol, dx, dy) {
+  return { ...mol, atoms: mol.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })) };
+}
+
 const SIN52 = Math.sin(52.25 * Math.PI / 180);
 const COS52 = Math.cos(52.25 * Math.PI / 180);
-// H₂O: O at origin, H at ±52.25° from +x, r=96pm
-// Partial charges: TIP3P model — O=-0.834e, H=+0.417e (scaled to ±0.66/0.33 for our unit system)
-const H2O = (ox, oy, oz = 0) => ({
-  atoms: [
-    { sym: 'O', x: ox,              y: oy,              z: oz,       charge: -0.66 },
-    { sym: 'H', x: ox + 96*SIN52,   y: oy + 96*COS52,   z: oz,       charge:  0.33 },
-    { sym: 'H', x: ox - 96*SIN52,   y: oy + 96*COS52,   z: oz,       charge:  0.33 },
-  ],
-  bonds: [[0,1],[0,2]],
-  angles: [[0,1,2]],
-});
-
-// CH₄: true tetrahedral 3D, C at origin, r=109pm
-// Tetrahedral unit vectors: (1,1,1),(-1,-1,1),(-1,1,-1),(1,-1,-1) normalised × 109pm
 const T = 109 / Math.sqrt(3);
-const CH4 = (cx, cy, cz = 0) => ({
-  atoms: [
-    { sym: 'C', x: cx,       y: cy,       z: cz       },
-    { sym: 'H', x: cx + T,   y: cy + T,   z: cz + T   },
-    { sym: 'H', x: cx - T,   y: cy - T,   z: cz + T   },
-    { sym: 'H', x: cx - T,   y: cy + T,   z: cz - T   },
-    { sym: 'H', x: cx + T,   y: cy - T,   z: cz - T   },
-  ],
-  bonds: [[0,1],[0,2],[0,3],[0,4]],
-  angles: [[0,1,2],[0,1,3],[0,1,4],[0,2,3],[0,2,4],[0,3,4]],
-});
-
-// O₂: double bond, r0=121pm, along x axis
-const O2 = (ox, oy, oz = 0) => ({
-  atoms: [
-    { sym: 'O', x: ox - 60.5, y: oy, z: oz },
-    { sym: 'O', x: ox + 60.5, y: oy, z: oz },
-  ],
-  bonds: [[0,1]],
-});
-
-// H₂: r0=74pm, along x axis
-const H2 = (ox, oy, oz = 0) => ({
-  atoms: [
-    { sym: 'H', x: ox - 37, y: oy, z: oz },
-    { sym: 'H', x: ox + 37, y: oy, z: oz },
-  ],
-  bonds: [[0,1]],
-});
-
-/** Merge multiple molecule geometries, offsetting bond/angle indices. */
-function merge(...mols) {
-  const atoms = [], bonds = [], angles = [];
-  for (const m of mols) {
-    const off = atoms.length;
-    atoms.push(...m.atoms);
-    (m.bonds  ?? []).forEach(([i,j])    => bonds.push({ i: i+off, j: j+off }));
-    (m.angles ?? []).forEach(([c,j,k])  => angles.push({ center: c+off, j: j+off, k: k+off }));
-  }
-  return { atoms, bonds, angles };
-}
 
 // ─── Catalog ─────────────────────────────────────────────────────────────────
 

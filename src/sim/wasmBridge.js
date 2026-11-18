@@ -391,7 +391,7 @@ export function syncAngles() {
         const ktheta = beta * (elA.uffZStar * elC.uffZStar / r_AC**5) *
           (3*r_BA*r_BC*sin2 - r_AC**2*cos0);
 
-        triplets.push(ci, ai, cj, cos0, sin2, ktheta);
+        triplets.push(ci, ai, cj, cos0, sin2, ktheta, neighbors[i].r0_A * 100, neighbors[j].r0_A * 100);
       }
     }
   }

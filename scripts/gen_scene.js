@@ -97,7 +97,7 @@ function serializeExperiment(spec) {
     return { i: bd.i, j: bd.j, de: bp.De, r0: bp.r0, alpha: bp.alpha };
   });
 
-  // Angles: compute ktheta analytically from UFF Eq. 13
+  // Angles: compute ktheta analytically from UFF Eq. 13, include r0 for BO gate
   const angles = (spec.angles ?? []).map((ang) => {
     const symB = spec.atoms[ang.center].sym;
     const symA = spec.atoms[ang.j].sym;
@@ -107,7 +107,10 @@ function serializeExperiment(spec) {
     const cos0 = Math.cos(theta0);
     const sin2 = Math.max(0, 1 - cos0 * cos0);
     const ktheta = uffKtheta(symA, symB, symC);
-    return { center: ang.center, j: ang.j, k: ang.k, cos0, sin2, ktheta };
+    const bpBA = BOND_TABLE[[symA, symB].sort().join('-')] ?? { r0: 150 };
+    const bpBC = BOND_TABLE[[symB, symC].sort().join('-')] ?? { r0: 150 };
+    return { center: ang.center, j: ang.j, k: ang.k, cos0, sin2, ktheta,
+             r0_ba: bpBA.r0, r0_bc: bpBC.r0 };
   });
 
   return {

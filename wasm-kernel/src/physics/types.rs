@@ -5,7 +5,7 @@ pub const BOND_STRIDE:  usize = 7;
 pub const PAIR_STRIDE:  usize = 4;
 pub const EL_STRIDE:    usize = 6;
 pub const REAX_STRIDE:  usize = 3;
-pub const ANGLE_STRIDE: usize = 6;
+pub const ANGLE_STRIDE: usize = 8;
 pub const EVENT_STRIDE: usize = 3;
 
 pub const DT:           f64 = 0.25;

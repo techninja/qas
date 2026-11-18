@@ -164,6 +164,8 @@ struct BondDef {
 struct AngleDef {
     center: usize, j: usize, k: usize,
     cos0: f64, sin2: f64, ktheta: f64,
+    #[serde(default)] r0_ba: f64,  // pm — equilibrium B-A bond length (for BO gate)
+    #[serde(default)] r0_bc: f64,  // pm — equilibrium B-C bond length (for BO gate)
 }
 
 // ── Scene loader ──────────────────────────────────────────────────────────────
@@ -233,6 +235,8 @@ fn load_scene(st: &mut State, scene: &Scene) {
             st.angles[k*ANGLE_STRIDE+3] = ang.cos0;
             st.angles[k*ANGLE_STRIDE+4] = ang.sin2;
             st.angles[k*ANGLE_STRIDE+5] = ang.ktheta;
+            st.angles[k*ANGLE_STRIDE+6] = ang.r0_ba;
+            st.angles[k*ANGLE_STRIDE+7] = ang.r0_bc;
         }
         st.n_angles = scene.angles.len().min(MAX_ANGLES);
     }

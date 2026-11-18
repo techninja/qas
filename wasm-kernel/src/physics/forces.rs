@@ -299,27 +299,40 @@ pub fn accumulate_forces(st: &mut State) {
         }
     }
 
-    // UFF cosine angle forces
+    // UFF cosine angle forces — BO-gated (LAMMPS f7/f8 analogue)
     for a in 0..st.n_angles {
-        let ci  = st.angles[a*ANGLE_STRIDE  ] as usize;
-        let ji  = st.angles[a*ANGLE_STRIDE+1] as usize;
-        let ki  = st.angles[a*ANGLE_STRIDE+2] as usize;
+        let ci   = st.angles[a*ANGLE_STRIDE  ] as usize;
+        let ji   = st.angles[a*ANGLE_STRIDE+1] as usize;
+        let ki   = st.angles[a*ANGLE_STRIDE+2] as usize;
         let cos0 = st.angles[a*ANGLE_STRIDE+3];
         let sin2 = st.angles[a*ANGLE_STRIDE+4];
         let kth  = st.angles[a*ANGLE_STRIDE+5];
+        let r0_ba = st.angles[a*ANGLE_STRIDE+6]; // pm — equilibrium B-A bond length
+        let r0_bc = st.angles[a*ANGLE_STRIDE+7]; // pm — equilibrium B-C bond length
         if !st.active[ci] || !st.active[ji] || !st.active[ki] { continue; }
-        let jx = st.atoms[ji*ATOM_STRIDE  ] - st.atoms[ci*ATOM_STRIDE  ];
-        let jy = st.atoms[ji*ATOM_STRIDE+1] - st.atoms[ci*ATOM_STRIDE+1];
-        let jz = st.atoms[ji*ATOM_STRIDE+2] - st.atoms[ci*ATOM_STRIDE+2];
-        let kx = st.atoms[ki*ATOM_STRIDE  ] - st.atoms[ci*ATOM_STRIDE  ];
-        let ky = st.atoms[ki*ATOM_STRIDE+1] - st.atoms[ci*ATOM_STRIDE+1];
-        let kz = st.atoms[ki*ATOM_STRIDE+2] - st.atoms[ci*ATOM_STRIDE+2];
+        let (jx, jy, jz) = mic(
+            st.atoms[ji*ATOM_STRIDE  ] - st.atoms[ci*ATOM_STRIDE  ],
+            st.atoms[ji*ATOM_STRIDE+1] - st.atoms[ci*ATOM_STRIDE+1],
+            st.atoms[ji*ATOM_STRIDE+2] - st.atoms[ci*ATOM_STRIDE+2],
+            st.width_pm, st.height_pm, st.depth_pm,
+        );
+        let (kx, ky, kz) = mic(
+            st.atoms[ki*ATOM_STRIDE  ] - st.atoms[ci*ATOM_STRIDE  ],
+            st.atoms[ki*ATOM_STRIDE+1] - st.atoms[ci*ATOM_STRIDE+1],
+            st.atoms[ki*ATOM_STRIDE+2] - st.atoms[ci*ATOM_STRIDE+2],
+            st.width_pm, st.height_pm, st.depth_pm,
+        );
         let rj = (jx*jx+jy*jy+jz*jz).sqrt().max(20.0);
         let rk = (kx*kx+ky*ky+kz*kz).sqrt().max(20.0);
+        // Gate by bond order — angle force vanishes as bonds break
+        let bo_ba = bond_order(rj, r0_ba);
+        let bo_bc = bond_order(rk, r0_bc);
+        let gate  = bo_ba * bo_bc;
+        if gate < 1e-6 { continue; }
         let ux = jx/rj; let uy = jy/rj; let uz = jz/rj;
         let vx = kx/rk; let vy = ky/rk; let vz = kz/rk;
         let cos_t = (ux*vx+uy*vy+uz*vz).max(-0.9999).min(0.9999);
-        let k_eff = if sin2 < 1e-6 { kth } else { kth / sin2 * (cos_t - cos0) };
+        let k_eff = gate * if sin2 < 1e-6 { kth } else { kth / sin2 * (cos_t - cos0) };
         let fjx = -k_eff*(vx-cos_t*ux)/rj; let fjy = -k_eff*(vy-cos_t*uy)/rj; let fjz = -k_eff*(vz-cos_t*uz)/rj;
         let fkx = -k_eff*(ux-cos_t*vx)/rk; let fky = -k_eff*(uy-cos_t*vy)/rk; let fkz = -k_eff*(uz-cos_t*vz)/rk;
         st.atoms[ji*ATOM_STRIDE+6] += fjx; st.atoms[ji*ATOM_STRIDE+7] += fjy; st.atoms[ji*ATOM_STRIDE+8] += fjz;
