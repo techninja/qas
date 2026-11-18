@@ -82,6 +82,8 @@ pub struct State {
     pub events:     Vec<i32>,
     pub n_events:   usize,
     pub positions:  Vec<f64>,
+    pub spark_cooldown: u32,  // frames remaining where same-element re-bonding is suppressed
+    pub spark_ke_thresh: f64, // KE threshold below which spark_cooldown is cleared early
 }
 
 impl State {
@@ -118,6 +120,8 @@ impl State {
             events:     vec![0i32; MAX_EVENTS * EVENT_STRIDE],
             n_events:   0,
             positions:  vec![0.0; MAX_ATOMS * 3],
+            spark_cooldown: 0,
+            spark_ke_thresh: 0.0,
         }
     }
 
@@ -622,10 +626,11 @@ pub fn schmitt_sync(st: &mut State) {
             let latched = bond_idx.map(|b| st.bonds[b*BOND_STRIDE+5] > 0.5).unwrap_or(false);
 
             if !latched && bo >= BO_ON && st.cooldowns[i] == 0 && st.cooldowns[j] == 0 {
-                // O-O re-bond guard: if both atoms are O, skip if either already
-                // has a latched bond to a different element (i.e. an O-H bond forming).
-                // Prevents free O atoms from re-bonding as O-O instead of capturing H.
+                // O-O re-bond guard: block same-element bonding during spark_cooldown
+                // (O atoms must reach H₂ before they can re-bond as O-O), and also
+                // when either O already has a foreign bond (O-H forming).
                 if ei == ej && ei == 3 {
+                    if st.spark_cooldown > 0 { continue; }
                     let has_foreign_bond = |atom: usize| (0..st.n_bonds).any(|b| {
                         st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 && {
                             let bi = st.bonds[b*BOND_STRIDE  ] as usize;
@@ -794,6 +799,15 @@ pub fn apply_plasma_break(st: &mut State) {
 
 pub fn decrement_cooldowns(st: &mut State) {
     for &i in &st.slots { if st.cooldowns[i] > 0 { st.cooldowns[i] -= 1; } }
+    if st.spark_cooldown > 0 {
+        // Clear early if KE has dropped below threshold (system has cooled enough
+        // that O-H bonds can survive; O-O re-bonding is now less likely to win).
+        if st.spark_ke_thresh > 0.0 && total_ke(st) < st.spark_ke_thresh {
+            st.spark_cooldown = 0;
+        } else {
+            st.spark_cooldown -= 1;
+        }
+    }
 }
 
 pub fn update_positions_cache(st: &mut State) {
@@ -851,7 +865,10 @@ pub fn spark(st: &mut State, cx: f64, cy: f64) {
         let r_inflect = r0b + (2.0_f64.ln()) / al_pm;
         let u_inf = al_pm * (r_inflect - r0b);
         let pe_inflect = de * (1.0 - (-u_inf).exp()).powi(2);  // = De/4
-        let v_rel = (2.0 * pe_inflect / mu).sqrt() * 1.5;
+        // 0.6×: just enough to cross the Morse inflection point and dissociate.
+        // 1.5× was injecting 176× ke_target, preventing O-H recombination.
+        // The Morse repulsive wall carries atoms past BO_OFF once they cross r_inflect.
+        let v_rel = (2.0 * pe_inflect / mu).sqrt() * 0.6;
         let va = v_rel * mj / (mi + mj);
         let vb = v_rel * mi / (mi + mj);
         st.atoms[i*ATOM_STRIDE+3] -= nx * va;
@@ -873,6 +890,11 @@ pub fn spark(st: &mut State, cx: f64, cy: f64) {
         st.atoms[i*ATOM_STRIDE+3] += (cx - ax) * 0.05 + n1 * rand;
         st.atoms[i*ATOM_STRIDE+4] += (cy - ay) * 0.05 + n2 * rand;
     }
+    // Suppress same-element re-bonding until system KE drops below 3× target
+    // AND at least 3000 frames have elapsed (gives O atoms time to reach H₂).
+    // Hard cap: 6000 frames maximum.
+    st.spark_ke_thresh = R_GAS * st.bath_temp * st.n_atoms as f64 * 3.0;
+    st.spark_cooldown = 6000;
 }
 
 /// Update Langevin friction coefficient at runtime. Recomputes c1/c2.

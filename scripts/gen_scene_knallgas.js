@@ -92,7 +92,7 @@ const scene = {
   // Physics
   bath_temp: 298.0,
   morse_scale: 1.0,
-  gamma: 0.010,
+  gamma: 0.005,
 
   // Domain
   width_pm: W,
@@ -104,7 +104,8 @@ const scene = {
   trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
 
   // Ignition
-  ignition: { type: 'spark', frame: 10 },
+  ignition: { type: 'spark', frame: 80 },
+  ignition_frame: 80,
 
   // Expected products
   expected_products: [
@@ -126,4 +127,4 @@ const scene = {
 mkdirSync('scenes', { recursive: true });
 writeFileSync('scenes/knallgas.json', JSON.stringify(scene, null, 2));
 console.log(`Written scenes/knallgas.json — ${atoms.length} atoms, ${bonds.length} bonds`);
-console.log('4×O₂ + 8×H₂ in 2×2 grid, z-spread ±80pm, spark at frame 10');
+console.log('4×O₂ + 8×H₂ in 2×2 grid, z-spread ±80pm, spark at frame 80');

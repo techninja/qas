@@ -9,7 +9,7 @@
   ],
   "bath_temp": 298,
   "morse_scale": 1,
-  "gamma": 0.01,
+  "gamma": 0.005,
   "width_pm": 2000,
   "height_pm": 1200,
   "depth_pm": 600,
@@ -21,8 +21,9 @@
   },
   "ignition": {
     "type": "spark",
-    "frame": 10
+    "frame": 80
   },
+  "ignition_frame": 80,
   "expected_products": [
     {
       "formula": "H2O",

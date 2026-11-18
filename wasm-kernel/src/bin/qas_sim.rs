@@ -97,6 +97,8 @@ struct Scene {
     #[serde(default = "default_depth")]
     depth_pm:    f64,
     #[serde(default)]
+    ignition_frame: Option<u64>,
+    #[serde(default)]
     trap:        Option<TrapDef>,
     pair_table:  Vec<f64>,
     el_table:    Vec<f64>,
@@ -559,9 +561,10 @@ fn main() {
         if do_spark {
             let cx = st.width_pm * 0.5;
             let cy = st.height_pm * 0.5;
-            for _ in 0..10 { step_frame_inner(&mut st); }
+            let spark_f = scene.ignition_frame.unwrap_or(10);
+            for _ in 0..spark_f { step_frame_inner(&mut st); }
             spark(&mut st, cx, cy);
-            eprintln!("[spark] fired at frame 10, cx={cx:.0}pm cy={cy:.0}pm");
+            eprintln!("[spark] fired at frame {spark_f}, cx={cx:.0}pm cy={cy:.0}pm");
         }
         run_single(&mut st, n_frames, sep, dump_atoms, dump_bo);
         if do_reaction { print_reaction_summary(&st); }

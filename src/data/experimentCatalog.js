@@ -300,16 +300,16 @@ export const EXPERIMENT_CATALOG = [
     tags: ['combustion', 'spark'],
     desc: 'Metastable at 298K. Spark breaks O=O — freed O· attacks H₂ via LEPS chain.',
     domain: { width_pm: 2000, height_pm: 1200, depth_pm: 600, pad_pm: 75 },
-    physics: { bath_temp: 298, gamma: 0.010, morse_scale: 1.0, z_spread_pm: 80 },
+    physics: { bath_temp: 298, gamma: 0.005, morse_scale: 1.0, z_spread_pm: 80 },
     trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
-    ignition: { type: 'spark', frame: 10 },
+    ignition: { type: 'spark', frame: 80 },
     expected_products: [
       { formula: 'H2O', min_count: 1, verdict: 'PARTIAL' },
       { formula: 'H2O', min_count: 4, verdict: 'COMPLETE' },
     ],
     camera: { zoom: 'fit' },
     // 4-cluster 2×2 grid: each cluster = O₂ + 2 axial H₂
-    // Layout per cluster: H-H ←120pm→ O==O ←120pm→ H-H
+    // Layout per cluster: H-H ←240pm→ O==O ←240pm→ H-H
     ...(() => {
       const OO_HALF = 60, H2_DIST = 240, H2_LEN = 74;
       const CLUSTER_HALF = OO_HALF + H2_DIST + H2_LEN;
