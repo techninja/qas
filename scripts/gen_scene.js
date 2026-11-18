@@ -54,8 +54,15 @@ const Z_SPREAD = 50; // pm — realistic 3D spread
 const SIN52 = Math.sin(52.25 * Math.PI / 180);
 const COS52 = Math.cos(52.25 * Math.PI / 180);
 const theta0 = 104.51 * Math.PI / 180;
-const cos0 = Math.cos(theta0), sin2 = Math.sin(theta0) ** 2;
-const ktheta = 386.0;
+const cos0 = Math.cos(theta0), sin2 = 1 - cos0*cos0;
+// UFF Eq. 13 analytic ktheta for H-O-H (kJ/mol/rad²) — matches syncAngles in wasmBridge.js
+const ktheta = (() => {
+  const r_BA = 0.96, r_BC = 0.96; // O-H bond in Å
+  const r_AC2 = r_BA**2 + r_BC**2 - 2*r_BA*r_BC*cos0;
+  const r_AC  = Math.sqrt(r_AC2);
+  const beta  = 2779 / (r_BA * r_BC);
+  return beta * (0.712 * 0.712 / r_AC**5) * (3*r_BA*r_BC*sin2 - r_AC2*cos0);
+})();
 
 let atomIdx = 0;
 for (let row = 0; row < ROWS; row++) {

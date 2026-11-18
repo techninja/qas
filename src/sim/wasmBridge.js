@@ -392,7 +392,7 @@ export function syncAngles() {
         const beta   = 2779.0 / (r_BA * r_BC);
         const elA    = ELEMENTS[a.symbol], elC = ELEMENTS[c.symbol];
         const ktheta = beta * (elA.uffZStar * elC.uffZStar / r_AC**5) *
-          (3*r_BA*r_BC*sin2 - r_AC**2*cos0) * 0.3;
+          (3*r_BA*r_BC*sin2 - r_AC**2*cos0);
 
         triplets.push(ci, ai, cj, cos0, sin2, ktheta);
       }
