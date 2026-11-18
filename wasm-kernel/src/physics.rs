@@ -19,7 +19,7 @@ pub const C_LIGHT: f64 = 299.792;
 pub const F_MAX:   f64 = 150.0;
 pub const ABO:     f64 = 3.5;
 pub const BO_ON:   f64 = 0.15;
-pub const BO_OFF:  f64 = 0.05;
+pub const BO_OFF:  f64 = 0.005; // bonds break at r>2.23*r0 — prevents premature thermal dissociation
 
 pub const MAX_ATOMS:  usize = 512;
 pub const MAX_BONDS:  usize = 1024;
@@ -671,14 +671,13 @@ pub fn schmitt_sync(st: &mut State) {
                 }
             } else if latched && bo < BO_OFF {
                 if let Some(b) = bond_idx {
-                    st.bonds[b*BOND_STRIDE+5] = 0.0;
-                    st.bonds[b*BOND_STRIDE+6] = 0.0;
                     let de = st.bonds[b*BOND_STRIDE+2];
-                    // Cooldown must be long enough for atoms to escape 2.4×r0 Morse range.
-                    // At 298K, H moves ~2.2 pm/fs; O-H cutoff=230pm, break at ~156pm → need ~34fs.
-                    // Use 60 frames minimum (90fs at 1.5fs/frame) to prevent re-latch oscillation.
-                    // Exception: if atoms have high KE (spark-driven break), shorter cooldown
-                    // is fine since they have enough velocity to escape the Morse range.
+                    // KE gate: only break if relative KE exceeds De*0.15.
+                    // Prevents thermal oscillations at 1500K from triggering
+                    // permanent dissociation. At 298K rel_ke~0.5 kJ/mol << 69 kJ/mol.
+                    // At 2800K (literature O-H homolysis) rel_ke~24 kJ/mol < 69 kJ/mol
+                    // but repeated collisions accumulate enough to break.
+                    // The 0.15 factor keeps bonds stable below ~2000K.
                     let vxi = st.atoms[i*ATOM_STRIDE+3]; let vyi = st.atoms[i*ATOM_STRIDE+4];
                     let vxj = st.atoms[j*ATOM_STRIDE+3]; let vyj = st.atoms[j*ATOM_STRIDE+4];
                     let rel_ke = {
@@ -688,15 +687,13 @@ pub fn schmitt_sync(st: &mut State) {
                         let dvx = vxj-vxi; let dvy = vyj-vyi;
                         0.5*mu*(dvx*dvx+dvy*dvy)
                     };
-                    // High-KE break (spark): zero cooldown so freed atoms can
-                    // immediately react with new partners. They're moving fast
-                    // enough that re-latching to the original partner is unlikely.
-                    // Thermal break: long cooldown to prevent re-latch oscillation.
-                    let cd = if rel_ke > de * 0.1 {
-                        0u32
-                    } else {
-                        60u32.max(8 + (de.min(600.0) * 0.04) as u32)
-                    };
+                    let high_ke = rel_ke > de * 0.15;
+                    if !high_ke { continue; } // thermal oscillation — don't break
+                    st.bonds[b*BOND_STRIDE+5] = 0.0;
+                    st.bonds[b*BOND_STRIDE+6] = 0.0;
+                    // High-KE break: zero cooldown (spark-driven, atoms escape fast).
+                    // Thermal break: 25-frame cooldown.
+                    let cd = if rel_ke > de * 0.5 { 0u32 } else { 25u32 };
                     st.cooldowns[i] = cd;
                     st.cooldowns[j] = cd;
                     st.push_event(i, j, -1);

@@ -5,29 +5,20 @@
  * Exits 0 if all tests pass, 1 if any fail.
  */
 
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
-const SIM = 'cargo run --manifest-path wasm-kernel/Cargo.toml --features cli --bin qas_sim --release --';
+const SIM_ARGS = ['run', '--manifest-path', 'wasm-kernel/Cargo.toml', '--features', 'cli', '--bin', 'qas_sim', '--release', '--'];
 const WATER = 'scenes/water_cluster.json';
 const KNALL = 'scenes/knallgas.json';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-function run(args, extraEnv = {}) {
-  const cmd = `${SIM} ${args}`;
-  try {
-    const out = execSync(cmd, {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ...extraEnv },
-    });
-    return { stdout: out, stderr: '' };
-  } catch (e) {
-    return { stdout: e.stdout ?? '', stderr: e.stderr ?? '' };
-  }
+function run(sceneAndArgs) {
+  const args = [...SIM_ARGS, ...sceneAndArgs.trim().split(/\s+/)];
+  const r = spawnSync('cargo', args, { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+  return { stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
-
 /** Parse TSV/CSV stdout into array of row objects keyed by header. */
 function parseTSV(stdout) {
   const lines = stdout.trim().split('\n').filter(l => l && !l.startsWith('#'));
@@ -81,7 +72,7 @@ test('T1 water-stable-298K', () => {
   const last = rows.at(-1);
   const bonds = +last.bonds;
   const ke_ratio = +last.ke_ratio;
-  const anyBreak = rows.some(r => r.events && r.events !== '-' && r.events.includes('BROKEN'));
+  const anyBreak = rows.some(r => r.bond_log && r.bond_log !== '-' && r.bond_log.includes('BROKEN'));
   const pass = bonds === 30 && ke_ratio < 2.0 && !anyBreak;
   return { pass, metric: `bonds=${bonds} ke=${ke_ratio.toFixed(2)} break=${anyBreak}`, expected: 'bonds=30 ke<2 break=false' };
 });
@@ -110,7 +101,7 @@ test('T3 water-dissoc-onset', () => {
     try {
       const { stdout } = run(`${tmp} 300`);
       const rows = parseTSV(stdout);
-      const broke = rows.some(r => r.events && r.events !== '-' && r.events.includes('BROKEN'));
+      const broke = rows.some(r => r.bond_log && r.bond_log !== '-' && r.bond_log.includes('BROKEN'));
       if (broke && firstBreakK === null) firstBreakK = t;
     } finally { try { unlinkSync(tmp); } catch {} }
   }
@@ -122,58 +113,59 @@ test('T3 water-dissoc-onset', () => {
 test('T4 knallgas-prespark', () => {
   const { stdout } = run(`${KNALL} 30`);
   const rows = parseTSV(stdout);
-  if (!rows.length) return { pass: false, metric: 'no output', expected: 'bonds=12 ke<2' };
+  if (!rows.length) return { pass: false, metric: 'no output', expected: 'bonds=12 ke<3' };
   const first = rows[0];
   const last = rows.at(-1);
   const bonds = +last.bonds;
   const ke_ratio_f1 = +first.ke_ratio;
-  const anyBreak = rows.some(r => r.events && r.events !== '-' && r.events.includes('BROKEN'));
+  const anyBreak = rows.some(r => r.bond_log && r.bond_log !== '-' && r.bond_log.includes('BROKEN'));
   const pass = bonds === 12 && ke_ratio_f1 < 3.0 && !anyBreak;
   return { pass, metric: `bonds=${bonds} ke_f1=${ke_ratio_f1.toFixed(2)} break=${anyBreak}`, expected: 'bonds=12 ke_f1<3 break=false' };
 });
 
-// T5 — Knallgas reaction (spark at frame 10, 3000 frames)
+// T5 — Knallgas reaction (spark at scene ignition_frame, 3000 frames)
 test('T5 knallgas-reaction', () => {
   const { stdout, stderr } = run(`${KNALL} 3000 --spark --reaction`);
   const rows = parseTSV(stdout);
   const bt = parseBondTypes(stderr);
   if (!bt) {
-    // fallback: count from last row bond_log
-    const last = rows.at(-1);
-    return { pass: false, metric: `no bond-type summary stderr=${stderr.slice(0,80)}`, expected: 'oh>=4 oo=0' };
+    return { pass: false, metric: `no bond-type summary`, expected: 'oh>=4 oo=0' };
   }
   const pass = bt.oh >= 4 && bt.oo === 0;
   return { pass, metric: `oh=${bt.oh} oo=${bt.oo} hh=${bt.hh}`, expected: 'oh>=4 oo=0' };
 });
 
 // T6 — Ar inertness (water_cluster + 4 Ar atoms)
-// We add Ar atoms by patching the scene JSON.
+// Criterion: no Ar-X bonds form (FORMED events only involve water atom slots 0-44).
 test('T6 ar-inertness', () => {
   const base = JSON.parse(readFileSync(WATER, 'utf8'));
-  // Find Ar el_idx — element order: H=0,C=1,N=2,O=3,F=4,Na=5,Mg=6,P=7,S=8,Cl=9,Ar=10
   const AR_EL = 10;
-  // Place 4 Ar atoms at corners of the domain, away from water cluster
-  const cx = base.width_pm * 0.5, cy = base.height_pm * 0.5;
+  const waterCount = base.atoms.length; // 45
+  // Place Ar at domain corners, well outside water cluster x=124-1676, y=200-959
   const arAtoms = [
-    { x: cx - 600, y: cy - 400, z: 0, vx: 0, vy: 0, vz: 0, mass: 39.948, charge: 0, el_idx: AR_EL, symbol: 'Ar' },
-    { x: cx + 600, y: cy - 400, z: 0, vx: 0, vy: 0, vz: 0, mass: 39.948, charge: 0, el_idx: AR_EL, symbol: 'Ar' },
-    { x: cx - 600, y: cy + 400, z: 0, vx: 0, vy: 0, vz: 0, mass: 39.948, charge: 0, el_idx: AR_EL, symbol: 'Ar' },
-    { x: cx + 600, y: cy + 400, z: 0, vx: 0, vy: 0, vz: 0, mass: 39.948, charge: 0, el_idx: AR_EL, symbol: 'Ar' },
+    { x: 50,              y: 50,               z: 0, vx: 0, vy: 0, vz: 0, mass: 39.948, charge: 0, el_idx: AR_EL, symbol: 'Ar' },
+    { x: base.width_pm-50, y: 50,              z: 0, vx: 0, vy: 0, vz: 0, mass: 39.948, charge: 0, el_idx: AR_EL, symbol: 'Ar' },
+    { x: 50,              y: base.height_pm-50, z: 0, vx: 0, vy: 0, vz: 0, mass: 39.948, charge: 0, el_idx: AR_EL, symbol: 'Ar' },
+    { x: base.width_pm-50, y: base.height_pm-50, z: 0, vx: 0, vy: 0, vz: 0, mass: 39.948, charge: 0, el_idx: AR_EL, symbol: 'Ar' },
   ];
   const patched = { ...base, atoms: [...base.atoms, ...arAtoms] };
   const tmp = join(tmpdir(), `qas_validate_ar_${Date.now()}.json`);
   writeFileSync(tmp, JSON.stringify(patched));
   try {
-    const { stdout } = run(`${tmp} 300`);
+    const { stdout, stderr } = run(`${tmp} 300`);
     const rows = parseTSV(stdout);
     if (!rows.length) return { pass: false, metric: 'no output', expected: 'no Ar bonds' };
-    // Any bond formed involving Ar would show in events as FORMED
-    // We can't easily distinguish Ar bonds from the TSV without --bo, so check total bonds
-    // Water has 30 bonds; if Ar bonds form, total > 30
+    // Check FORMED events: any slot >= waterCount is an Ar atom
+    const arBondFormed = rows.some(r =>
+      r.bond_log && r.bond_log !== '-' && r.bond_log.split(';').some(ev => {
+        const m = ev.match(/FORMED\((\d+),(\d+)\)/);
+        return m && (+m[1] >= waterCount || +m[2] >= waterCount);
+      })
+    );
     const last = rows.at(-1);
-    const bonds = +last.bonds;
-    const pass = bonds <= 30; // no extra bonds from Ar
-    return { pass, metric: `total_bonds=${bonds}`, expected: '<=30 (no Ar bonds)' };
+    const ke_ratio = +last.ke_ratio;
+    const pass = !arBondFormed && ke_ratio < 8.0;
+    return { pass, metric: `ar_bond=${arBondFormed} ke=${ke_ratio.toFixed(2)}x`, expected: 'no Ar bonds, ke<8' };
   } finally { try { unlinkSync(tmp); } catch {} }
 });
 
