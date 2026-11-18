@@ -10,6 +10,10 @@
  *   cargo run --features cli --bin qas_sim -- scenes/water_cluster.json 600 --sweep
  *   cargo run --features cli --bin qas_sim -- scenes/water_cluster.json 600 --sweep --csv
  *
+ *   # Parallel sweeps (Rayon — all sweep modes, CLI only)
+ *   cargo run --features parallel --bin qas_sim -- scenes/knallgas.json 3000 --sweep-spark
+ *   npm run sim:par -- scenes/knallgas.json 3000 --sweep-spark
+ *
  *   # Spark × gamma sweep — 2D grid (gamma × spark_frame), reports OH/OO/HH bond counts
  *   cargo run --features cli --bin qas_sim -- scenes/knallgas.json 3000 --sweep-spark
  *   cargo run --features cli --bin qas_sim -- scenes/knallgas.json 3000 --sweep-spark --csv
@@ -43,6 +47,8 @@
 use wasm_kernel::physics::*;
 use serde::Deserialize;
 use std::{env, fs, process};
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
 
 // ── Spike detection parameters ────────────────────────────────────────────────
 const SPIKE_RATIO:        f64 = 3.0;   // KE > 3× rolling mean = spike
@@ -426,29 +432,46 @@ fn print_reaction_summary(st: &State) {
 fn run_sweep_spark(scene: &Scene, n_frames: u64, sep: &str) {
     println!("gamma{sep}tau_fs{sep}spark_f{sep}oh{sep}oo{sep}hh{sep}total{sep}verdict");
 
-    for &gamma in GAMMA_VALUES {
-        for &spark_f in SPARK_FRAMES {
-            if spark_f >= n_frames { continue; }
+    // Build flat list of (gamma, spark_f) pairs, skipping invalid combos
+    let pairs: Vec<(f64, u64)> = GAMMA_VALUES.iter()
+        .flat_map(|&g| SPARK_FRAMES.iter().map(move |&sf| (g, sf)))
+        .filter(|&(_, sf)| sf < n_frames)
+        .collect();
 
-            let mut st = State::new();
-            load_scene(&mut st, scene);
-            set_gamma(&mut st, gamma);
+    #[cfg(feature = "parallel")]
+    let rows: Vec<_> = pairs.par_iter().map(|&(gamma, spark_f)| {
+        sweep_spark_row(scene, n_frames, gamma, spark_f)
+    }).collect();
 
-            for _ in 0..spark_f { step_frame_inner(&mut st); }
-            let cx = st.width_pm * 0.5;
-            let cy = st.height_pm * 0.5;
-            spark(&mut st, cx, cy);
-            for _ in spark_f..n_frames { step_frame_inner(&mut st); }
+    #[cfg(not(feature = "parallel"))]
+    let rows: Vec<_> = pairs.iter().map(|&(gamma, spark_f)| {
+        sweep_spark_row(scene, n_frames, gamma, spark_f)
+    }).collect();
 
-            let final_bonds  = count_bonds(&st);
-            let (oh, oo, hh) = bond_counts_by_type(&st);
-            let tau = 1.0 / gamma;
-            let rxn = rxn_verdict(oh, oo, hh);
-
-            println!("{:.3}{sep}{:.1}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}",
-                gamma, tau, spark_f, oh, oo, hh, final_bonds, rxn);
-        }
+    // Sort by (gamma, spark_f) for deterministic output
+    let mut rows = rows;
+    rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap().then(a.1.cmp(&b.1)));
+    for (gamma, spark_f, oh, oo, hh, total, rxn) in rows {
+        let tau = 1.0 / gamma;
+        println!("{:.3}{sep}{:.1}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}",
+            gamma, tau, spark_f, oh, oo, hh, total, rxn);
     }
+}
+
+fn sweep_spark_row(scene: &Scene, n_frames: u64, gamma: f64, spark_f: u64)
+    -> (f64, u64, usize, usize, usize, usize, String)
+{
+    let mut st = State::new();
+    load_scene(&mut st, scene);
+    set_gamma(&mut st, gamma);
+    for _ in 0..spark_f { step_frame_inner(&mut st); }
+    let cx = st.width_pm * 0.5;
+    let cy = st.height_pm * 0.5;
+    spark(&mut st, cx, cy);
+    for _ in spark_f..n_frames { step_frame_inner(&mut st); }
+    let total = count_bonds(&st);
+    let (oh, oo, hh) = bond_counts_by_type(&st);
+    (gamma, spark_f, oh, oo, hh, total, rxn_verdict(oh, oo, hh))
 }
 
 // ── Morse × Spark sweep ───────────────────────────────────────────────────────
@@ -457,28 +480,43 @@ fn run_sweep_spark(scene: &Scene, n_frames: u64, sep: &str) {
 fn run_sweep_morse(scene: &Scene, n_frames: u64, sep: &str) {
     println!("morse{sep}spark_f{sep}oh{sep}oo{sep}hh{sep}total{sep}rxn");
 
-    for &morse in MORSE_VALUES {
-        for &spark_f in SPARK_FRAMES {
-            if spark_f >= n_frames { continue; }
+    let pairs: Vec<(f64, u64)> = MORSE_VALUES.iter()
+        .flat_map(|&m| SPARK_FRAMES.iter().map(move |&sf| (m, sf)))
+        .filter(|&(_, sf)| sf < n_frames)
+        .collect();
 
-            let mut st = State::new();
-            load_scene(&mut st, scene);
-            st.morse_scale = morse;
+    #[cfg(feature = "parallel")]
+    let rows: Vec<_> = pairs.par_iter().map(|&(morse, spark_f)| {
+        sweep_morse_row(scene, n_frames, morse, spark_f)
+    }).collect();
 
-            for _ in 0..spark_f { step_frame_inner(&mut st); }
-            let cx = st.width_pm * 0.5;
-            let cy = st.height_pm * 0.5;
-            spark(&mut st, cx, cy);
-            for _ in spark_f..n_frames { step_frame_inner(&mut st); }
+    #[cfg(not(feature = "parallel"))]
+    let rows: Vec<_> = pairs.iter().map(|&(morse, spark_f)| {
+        sweep_morse_row(scene, n_frames, morse, spark_f)
+    }).collect();
 
-            let (oh, oo, hh) = bond_counts_by_type(&st);
-            let total = count_bonds(&st);
-            let rxn   = rxn_verdict(oh, oo, hh);
-
-            println!("{:.2}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}",
-                morse, spark_f, oh, oo, hh, total, rxn);
-        }
+    let mut rows = rows;
+    rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap().then(a.1.cmp(&b.1)));
+    for (morse, spark_f, oh, oo, hh, total, rxn) in rows {
+        println!("{:.2}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}",
+            morse, spark_f, oh, oo, hh, total, rxn);
     }
+}
+
+fn sweep_morse_row(scene: &Scene, n_frames: u64, morse: f64, spark_f: u64)
+    -> (f64, u64, usize, usize, usize, usize, String)
+{
+    let mut st = State::new();
+    load_scene(&mut st, scene);
+    st.morse_scale = morse;
+    for _ in 0..spark_f { step_frame_inner(&mut st); }
+    let cx = st.width_pm * 0.5;
+    let cy = st.height_pm * 0.5;
+    spark(&mut st, cx, cy);
+    for _ in spark_f..n_frames { step_frame_inner(&mut st); }
+    let (oh, oo, hh) = bond_counts_by_type(&st);
+    let total = count_bonds(&st);
+    (morse, spark_f, oh, oo, hh, total, rxn_verdict(oh, oo, hh))
 }
 
 // ── Gamma sweep ───────────────────────────────────────────────────────────────
@@ -486,29 +524,21 @@ fn run_sweep_morse(scene: &Scene, n_frames: u64, sep: &str) {
 fn run_sweep(scene: &Scene, n_frames: u64, sep: &str) {
     println!("gamma{sep}tau_fs{sep}first_spike{sep}spike_ke_ratio{sep}bonds_at_spike{sep}bonds_lost{sep}recovered{sep}final_bonds{sep}final_ke_ratio{sep}verdict");
 
-    for &gamma in GAMMA_VALUES {
-        let mut st = State::new();
-        load_scene(&mut st, scene);
-        set_gamma(&mut st, gamma);
+    #[cfg(feature = "parallel")]
+    let rows: Vec<_> = GAMMA_VALUES.par_iter().map(|&gamma| {
+        sweep_gamma_row(scene, n_frames, gamma)
+    }).collect();
 
-        let ke_target      = R_GAS * st.bath_temp * st.n_atoms as f64;
-        let initial_bonds  = count_bonds(&st);
-        let mut detector   = SpikeDetector::new(ke_target, initial_bonds);
+    #[cfg(not(feature = "parallel"))]
+    let rows: Vec<_> = GAMMA_VALUES.iter().map(|&gamma| {
+        sweep_gamma_row(scene, n_frames, gamma)
+    }).collect();
 
-        for _ in 0..n_frames {
-            let n_ev  = step_frame_inner(&mut st);
-            let ke    = total_ke(&st);
-            let bonds = count_bonds(&st);
-            detector.feed(st.frame_count, ke, bonds);
-            let _ = n_ev;
-        }
-
-        let final_bonds    = count_bonds(&st);
-        let final_ke_ratio = total_ke(&st) / ke_target;
-        let tau            = 1.0 / gamma;
-        let verdict        = detector.verdict(final_bonds, final_ke_ratio);
-        let bonds_lost     = initial_bonds.saturating_sub(final_bonds);
-
+    let mut rows = rows;
+    rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+    for (gamma, tau, initial_bonds, final_bonds, final_ke_ratio, detector) in rows {
+        let verdict    = detector.verdict(final_bonds, final_ke_ratio);
+        let bonds_lost = initial_bonds.saturating_sub(final_bonds);
         match detector.spike_frame {
             None => println!("{:.3}{sep}{:.1}{sep}-{sep}-{sep}-{sep}{}{sep}-{sep}{}{sep}{:.2}{sep}{}",
                 gamma, tau, bonds_lost, final_bonds, final_ke_ratio, verdict),
@@ -517,6 +547,26 @@ fn run_sweep(scene: &Scene, n_frames: u64, sep: &str) {
                 bonds_lost, detector.recovered(), final_bonds, final_ke_ratio, verdict),
         }
     }
+}
+
+fn sweep_gamma_row(scene: &Scene, n_frames: u64, gamma: f64)
+    -> (f64, f64, usize, usize, f64, SpikeDetector)
+{
+    let mut st = State::new();
+    load_scene(&mut st, scene);
+    set_gamma(&mut st, gamma);
+    let ke_target     = R_GAS * st.bath_temp * st.n_atoms as f64;
+    let initial_bonds = count_bonds(&st);
+    let mut detector  = SpikeDetector::new(ke_target, initial_bonds);
+    for _ in 0..n_frames {
+        let ke    = { step_frame_inner(&mut st); total_ke(&st) };
+        let bonds = count_bonds(&st);
+        detector.feed(st.frame_count, ke, bonds);
+    }
+    let final_bonds    = count_bonds(&st);
+    let final_ke_ratio = total_ke(&st) / ke_target;
+    let tau            = 1.0 / gamma;
+    (gamma, tau, initial_bonds, final_bonds, final_ke_ratio, detector)
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────

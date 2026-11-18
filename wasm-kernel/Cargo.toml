@@ -12,12 +12,14 @@ path = "src/bin/qas_sim.rs"
 required-features = ["cli"]
 
 [features]
-cli = ["serde", "serde_json"]
+cli      = ["serde", "serde_json"]
+parallel = ["cli", "rayon"]
 
 [dependencies]
 wasm-bindgen = "0.2"
-serde = { version = "1", features = ["derive"], optional = true }
+serde     = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
+rayon     = { version = "1", optional = true }
 
 [profile.release]
 opt-level = 3
