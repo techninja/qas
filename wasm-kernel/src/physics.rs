@@ -27,6 +27,62 @@ pub const MAX_ANGLES: usize = 2048;
 pub const MAX_EVENTS: usize = 256;
 pub const N_ELEMENTS: usize = 16;
 
+// ── Cell list ─────────────────────────────────────────────────────────────────
+// Linked-list cell decomposition. R_CUT covers LJ (sig*3.5 ≤ 794pm) and
+// Morse (2.4*r0 ≤ 480pm). Cells are R_CUT-sized cubes; each atom lives in
+// exactly one cell. Neighbor search visits the 3³=27 surrounding cells.
+// For N=500 in a 2000×1200×600 domain: ~3×2×1 = 6 cells → ~83 atoms/cell.
+// Rebuild is O(N); pair search is O(N × avg_neighbors) ≈ O(N) for sparse.
+pub const R_CUT: f64 = 800.0; // pm — global pair cutoff
+
+pub struct CellList {
+    pub nx: usize, pub ny: usize, pub nz: usize,
+    pub head: Vec<i32>,
+    pub next: Vec<i32>,
+    pub cell_of: Vec<i32>,
+    seen: Vec<u64>,  // dedup bitset for cell_pair_list, reused across calls
+}
+
+impl CellList {
+    pub fn new() -> Self {
+        CellList {
+            nx: 1, ny: 1, nz: 1,
+            head: vec![-1i32; 64],
+            next: vec![-1i32; MAX_ATOMS],
+            cell_of: vec![-1i32; MAX_ATOMS],
+            seen: vec![0u64; MAX_ATOMS * (MAX_ATOMS / 64)],
+        }
+    }
+
+    /// Rebuild from current atom positions. Called once per frame via rebuild_from.
+    pub fn rebuild_from(&mut self, atoms: &[f64], slots: &[usize], w: f64, h: f64, depth_pm: f64) {
+        let ew = w.max(R_CUT);
+        let eh = h.max(R_CUT);
+        let d  = if depth_pm > 0.0 { depth_pm.max(R_CUT) } else { R_CUT };
+        self.nx = (ew / R_CUT).ceil() as usize;
+        self.ny = (eh / R_CUT).ceil() as usize;
+        self.nz = (d  / R_CUT).ceil() as usize;
+        let ncells = self.nx * self.ny * self.nz;
+        if self.head.len() < ncells { self.head.resize(ncells, -1); }
+        for c in &mut self.head[..ncells] { *c = -1; }
+        for &i in slots {
+            let cx = ((atoms[i*ATOM_STRIDE  ].rem_euclid(ew)) / R_CUT) as usize;
+            let cy = ((atoms[i*ATOM_STRIDE+1].rem_euclid(eh)) / R_CUT) as usize;
+            let cz = if depth_pm > 0.0 {
+                (((atoms[i*ATOM_STRIDE+2] + d*0.5).rem_euclid(d)) / R_CUT) as usize
+            } else { 0 };
+            let cx = cx.min(self.nx - 1);
+            let cy = cy.min(self.ny - 1);
+            let cz = cz.min(self.nz - 1);
+            let cell = cx + cy * self.nx + cz * self.nx * self.ny;
+            self.next[i] = self.head[cell];
+            self.head[cell] = i as i32;
+            self.cell_of[i] = cell as i32;
+        }
+    }
+
+}
+
 /// 3D harmonic trap — optical tweezer / magnetic trap analog.
 /// Confines atoms near (cx, cy, cz) with independent xy and z stiffness.
 /// k_xy/k_z in kJ/mol/pm². g_xy/g_z are velocity damping coefficients.
@@ -72,18 +128,19 @@ pub struct State {
     pub height_pm:  f64,
     pub pad_pm:     f64,
     pub depth_pm:   f64,
-    pub trap:        Trap,   // z-domain for PBC wrap (0 = no z-PBC, use spring only)
+    pub trap:        Trap,
     pub bath_temp:  f64,
     pub morse_scale: f64,
-    pub gamma:       f64,   // Langevin friction coefficient (fs⁻¹)
-    pub c1:          f64,   // exp(-γ·Δt)
-    pub c2:          f64,   // sqrt(1 - c1²)
+    pub gamma:       f64,
+    pub c1:          f64,
+    pub c2:          f64,
     pub frame_count: u64,
     pub events:     Vec<i32>,
     pub n_events:   usize,
     pub positions:  Vec<f64>,
-    pub spark_cooldown: u32,  // frames remaining where same-element re-bonding is suppressed
-    pub spark_ke_thresh: f64, // KE threshold below which spark_cooldown is cleared early
+    pub spark_cooldown: u32,
+    pub spark_ke_thresh: f64,
+    pub cell_list:  CellList,
 }
 
 impl State {
@@ -122,6 +179,7 @@ impl State {
             positions:  vec![0.0; MAX_ATOMS * 3],
             spark_cooldown: 0,
             spark_ke_thresh: 0.0,
+            cell_list: CellList::new(),
         }
     }
 
@@ -239,106 +297,98 @@ pub fn accumulate_forces(st: &mut State) {
         }
     }
 
-    for si in 0..n {
-        for sj in (si + 1)..n {
-            let i = slots[si]; let j = slots[sj];
-            let ei = st.el_idx[i]; let ej = st.el_idx[j];
-            let (de, r0, al, noble) = pair_params(st, ei, ej);
+    // Pair list from cell list — rebuilt here since accumulate_forces is called
+    // 12× per frame (2× per BAOAB substep × 6 substeps) and positions change each call.
+    let pair_list = {
+        let (w, h, d) = (st.width_pm, st.height_pm, st.depth_pm);
+        st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d);
+        cell_pair_list(st)
+    };
 
-            let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
-            let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
-            let dz = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
-            let (dx, dy, dz) = mic(dx_raw, dy_raw, dz, st.width_pm, st.height_pm, st.depth_pm);
-            let r2 = (dx*dx + dy*dy + dz*dz).max(1.0);
-            let r  = r2.sqrt();
-            let nx = dx/r; let ny = dy/r; let nz = dz/r;
+    for &(i, j) in &pair_list {
+        let ei = st.el_idx[i]; let ej = st.el_idx[j];
+        let (de, r0, al, noble) = pair_params(st, ei, ej);
 
-            let bo = if noble { 0.0 } else { bond_order(r, r0) };
-            bo_sum[i] += bo; bo_sum[j] += bo;
+        let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
+        let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
+        let dz = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
+        let (dx, dy, dz) = mic(dx_raw, dy_raw, dz, st.width_pm, st.height_pm, st.depth_pm);
+        let r2 = (dx*dx + dy*dy + dz*dz).max(1.0);
+        let r  = r2.sqrt();
+        let nx = dx/r; let ny = dy/r; let nz = dz/r;
 
-            let excluded = excl_test(&excl, i, j);
+        let bo = if noble { 0.0 } else { bond_order(r, r0) };
+        bo_sum[i] += bo; bo_sum[j] += bo;
 
-            let al_pm = al / 100.0;
-            let f_morse = if bo > 1e-6 {
-                let u  = (al_pm * (r - r0)).max(-1.15);
-                let eu = (-u).exp();
-                (2.0 * al_pm * de * st.morse_scale * eu * (eu - bo)).clamp(-F_MAX, F_MAX)
-            } else { 0.0 };
+        let excluded = excl_test(&excl, i, j);
 
-            // 1-2 and 1-3 latched pairs: LJ fully excluded.
-            // Unlatched pairs within bonding range (bo > BO_ON): also exclude LJ —
-            // the Morse potential already handles the repulsive wall at short range.
-            // This is the LAMMPS "special_bonds" principle: bonding interactions
-            // and non-bonded interactions must not double-count the same pair.
-            let lj_w = if excluded || bo >= BO_ON { 0.0 } else { 1.0 - bo };
-            let eps_i = st.atoms[i*ATOM_STRIDE+11]; let eps_j = st.atoms[j*ATOM_STRIDE+11];
-            let sig_i = st.atoms[i*ATOM_STRIDE+12]; let sig_j = st.atoms[j*ATOM_STRIDE+12];
-            let sig_ij = (sig_i + sig_j) * 0.5;
-            let eps_ij = (eps_i * eps_j).sqrt();
-            let f_lj = if lj_w > 0.0 && r < sig_ij * 3.5 {
-                let safe = r.max(sig_ij * 0.7);
-                let sr = sig_ij / safe; let sr6 = sr.powi(6);
-                ((4.0 * eps_ij / safe) * (12.0*sr6*sr6 - 6.0*sr6) * lj_w).clamp(-F_MAX, F_MAX)
-            } else { 0.0 };
+        let al_pm = al / 100.0;
+        let f_morse = if bo > 1e-6 {
+            let u  = (al_pm * (r - r0)).max(-1.15);
+            let eu = (-u).exp();
+            (2.0 * al_pm * de * st.morse_scale * eu * (eu - bo)).clamp(-F_MAX, F_MAX)
+        } else { 0.0 };
 
-            let f_pair = (-f_morse + f_lj).clamp(-F_MAX, F_MAX);
-            st.atoms[i*ATOM_STRIDE+6] += nx*f_pair; st.atoms[i*ATOM_STRIDE+7] += ny*f_pair; st.atoms[i*ATOM_STRIDE+8] += nz*f_pair;
-            st.atoms[j*ATOM_STRIDE+6] -= nx*f_pair; st.atoms[j*ATOM_STRIDE+7] -= ny*f_pair; st.atoms[j*ATOM_STRIDE+8] -= nz*f_pair;
+        let lj_w = if excluded || bo >= BO_ON { 0.0 } else { 1.0 - bo };
+        let eps_i = st.atoms[i*ATOM_STRIDE+11]; let eps_j = st.atoms[j*ATOM_STRIDE+11];
+        let sig_i = st.atoms[i*ATOM_STRIDE+12]; let sig_j = st.atoms[j*ATOM_STRIDE+12];
+        let sig_ij = (sig_i + sig_j) * 0.5;
+        let eps_ij = (eps_i * eps_j).sqrt();
+        let f_lj = if lj_w > 0.0 && r < sig_ij * 3.5 {
+            let safe = r.max(sig_ij * 0.7);
+            let sr = sig_ij / safe; let sr6 = sr.powi(6);
+            ((4.0 * eps_ij / safe) * (12.0*sr6*sr6 - 6.0*sr6) * lj_w).clamp(-F_MAX, F_MAX)
+        } else { 0.0 };
 
-            // Coulomb: excluded for 1-2 pairs (bonded charge handled by Morse).
-            // 1-3 pairs keep Coulomb — H···H across O is the water dipole interaction.
-            // excl covers both 1-2 and 1-3; re-check bond table to distinguish them.
-            let qi = st.atoms[i*ATOM_STRIDE+10]; let qj = st.atoms[j*ATOM_STRIDE+10];
-            let is_12 = (0..st.n_bonds).any(|b| {
-                st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 && {
-                    let bi = st.bonds[b*BOND_STRIDE  ] as usize;
-                    let bj = st.bonds[b*BOND_STRIDE+1] as usize;
-                    (bi==i && bj==j) || (bi==j && bj==i)
-                }
-            });
-            if qi != 0.0 && qj != 0.0 && !is_12 {
-                let f_c = (-(K_COUL * qi * qj) / ((r2 + 400.0) * r)).clamp(-F_MAX, F_MAX);
-                st.atoms[i*ATOM_STRIDE+6] += nx*f_c; st.atoms[i*ATOM_STRIDE+7] += ny*f_c; st.atoms[i*ATOM_STRIDE+8] += nz*f_c;
-                st.atoms[j*ATOM_STRIDE+6] -= nx*f_c; st.atoms[j*ATOM_STRIDE+7] -= ny*f_c; st.atoms[j*ATOM_STRIDE+8] -= nz*f_c;
+        let f_pair = (-f_morse + f_lj).clamp(-F_MAX, F_MAX);
+        st.atoms[i*ATOM_STRIDE+6] += nx*f_pair; st.atoms[i*ATOM_STRIDE+7] += ny*f_pair; st.atoms[i*ATOM_STRIDE+8] += nz*f_pair;
+        st.atoms[j*ATOM_STRIDE+6] -= nx*f_pair; st.atoms[j*ATOM_STRIDE+7] -= ny*f_pair; st.atoms[j*ATOM_STRIDE+8] -= nz*f_pair;
+
+        let qi = st.atoms[i*ATOM_STRIDE+10]; let qj = st.atoms[j*ATOM_STRIDE+10];
+        let is_12 = (0..st.n_bonds).any(|b| {
+            st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 && {
+                let bi = st.bonds[b*BOND_STRIDE  ] as usize;
+                let bj = st.bonds[b*BOND_STRIDE+1] as usize;
+                (bi==i && bj==j) || (bi==j && bj==i)
             }
+        });
+        if qi != 0.0 && qj != 0.0 && !is_12 {
+            let f_c = (-(K_COUL * qi * qj) / ((r2 + 400.0) * r)).clamp(-F_MAX, F_MAX);
+            st.atoms[i*ATOM_STRIDE+6] += nx*f_c; st.atoms[i*ATOM_STRIDE+7] += ny*f_c; st.atoms[i*ATOM_STRIDE+8] += nz*f_c;
+            st.atoms[j*ATOM_STRIDE+6] -= nx*f_c; st.atoms[j*ATOM_STRIDE+7] -= ny*f_c; st.atoms[j*ATOM_STRIDE+8] -= nz*f_c;
         }
     }
 
-    for si in 0..n {
-        for sj in (si + 1)..n {
-            let i = slots[si]; let j = slots[sj];
-            let ei = st.el_idx[i]; let ej = st.el_idx[j];
-            let (_, r0, _, noble) = pair_params(st, ei, ej);
-            if noble { continue; }
+    for &(i, j) in &pair_list {
+        let ei = st.el_idx[i]; let ej = st.el_idx[j];
+        let (_, r0, _, noble) = pair_params(st, ei, ej);
+        if noble { continue; }
 
-            let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
-            let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
-            let dz = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
-            let (dx, dy, dz) = mic(dx_raw, dy_raw, dz, st.width_pm, st.height_pm, st.depth_pm);
-            let r  = (dx*dx + dy*dy + dz*dz).sqrt().max(1.0);
-            let nx = dx/r; let ny = dy/r; let nz = dz/r;
+        let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
+        let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
+        let dz = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
+        let (dx, dy, dz) = mic(dx_raw, dy_raw, dz, st.width_pm, st.height_pm, st.depth_pm);
+        let r  = (dx*dx + dy*dy + dz*dz).sqrt().max(1.0);
+        let nx = dx/r; let ny = dy/r; let nz = dz/r;
 
-            let bo = bond_order(r, r0);
-            if bo < 1e-4 { continue; }
+        let bo = bond_order(r, r0);
+        if bo < 1e-4 { continue; }
 
-            let dbo_dr = if r <= r0 { 0.0 } else {
-                let s = (r - r0) / r0;
-                -2.0 * ABO * s / r0 * bo
-            };
+        let dbo_dr = if r <= r0 { 0.0 } else {
+            let s = (r - r0) / r0;
+            -2.0 * ABO * s / r0 * bo
+        };
 
-            let vi_i  = st.reax[i*REAX_STRIDE  ]; let ko_i = st.reax[i*REAX_STRIDE+1]; let cs_i = st.reax[i*REAX_STRIDE+2];
-            let vi_j  = st.reax[j*REAX_STRIDE  ]; let ko_j = st.reax[j*REAX_STRIDE+1]; let cs_j = st.reax[j*REAX_STRIDE+2];
-            let di = (bo_sum[i] - vi_i).max(0.0);
-            let dj = (bo_sum[j] - vi_j).max(0.0);
-            let dv_i = if di > 1e-6 { ko_i * di * (2.0 + cs_i*di) / (1.0 + cs_i*di).powi(2) } else { 0.0 };
-            let dv_j = if dj > 1e-6 { ko_j * dj * (2.0 + cs_j*dj) / (1.0 + cs_j*dj).powi(2) } else { 0.0 };
+        let vi_i  = st.reax[i*REAX_STRIDE  ]; let ko_i = st.reax[i*REAX_STRIDE+1]; let cs_i = st.reax[i*REAX_STRIDE+2];
+        let vi_j  = st.reax[j*REAX_STRIDE  ]; let ko_j = st.reax[j*REAX_STRIDE+1]; let cs_j = st.reax[j*REAX_STRIDE+2];
+        let di = (bo_sum[i] - vi_i).max(0.0);
+        let dj = (bo_sum[j] - vi_j).max(0.0);
+        let dv_i = if di > 1e-6 { ko_i * di * (2.0 + cs_i*di) / (1.0 + cs_i*di).powi(2) } else { 0.0 };
+        let dv_j = if dj > 1e-6 { ko_j * dj * (2.0 + cs_j*dj) / (1.0 + cs_j*dj).powi(2) } else { 0.0 };
 
-            // dbo_dr < 0, dv > 0 → product < 0 → repulsive in this convention
-            // (atoms[i+6] += nx*negative pushes i away from j)
-            let f_over = ((dv_i + dv_j) * dbo_dr).clamp(-F_MAX, F_MAX);
-            st.atoms[i*ATOM_STRIDE+6] += nx*f_over; st.atoms[i*ATOM_STRIDE+7] += ny*f_over; st.atoms[i*ATOM_STRIDE+8] += nz*f_over;
-            st.atoms[j*ATOM_STRIDE+6] -= nx*f_over; st.atoms[j*ATOM_STRIDE+7] -= ny*f_over; st.atoms[j*ATOM_STRIDE+8] -= nz*f_over;
-        }
+        let f_over = ((dv_i + dv_j) * dbo_dr).clamp(-F_MAX, F_MAX);
+        st.atoms[i*ATOM_STRIDE+6] += nx*f_over; st.atoms[i*ATOM_STRIDE+7] += ny*f_over; st.atoms[i*ATOM_STRIDE+8] += nz*f_over;
+        st.atoms[j*ATOM_STRIDE+6] -= nx*f_over; st.atoms[j*ATOM_STRIDE+7] -= ny*f_over; st.atoms[j*ATOM_STRIDE+8] -= nz*f_over;
     }
 
     // ── 3D-LEPS exchange surface (Sato 1955 + angle-dependent Ks) ─────────────────────
@@ -598,20 +648,18 @@ pub fn baoab_substeps(st: &mut State) {
 }
 
 pub fn schmitt_sync(st: &mut State) {
-    let slots = st.slots.clone();
-    let n = slots.len();
+    // Use cell list pair list — same R_CUT=800pm covers all Morse bonding ranges.
+    let pair_list = cell_pair_list(st);
 
-    for si in 0..n {
-        for sj in (si + 1)..n {
-            let i = slots[si]; let j = slots[sj];
-            let ei = st.el_idx[i]; let ej = st.el_idx[j];
-            let (_, r0, _, noble) = pair_params(st, ei, ej);
-            if noble { continue; }
+    for &(i, j) in &pair_list {
+        let ei = st.el_idx[i]; let ej = st.el_idx[j];
+        let (_, r0, _, noble) = pair_params(st, ei, ej);
+        if noble { continue; }
 
-            let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
-            let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
-            let dz = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
-            let (dx, dy, dz) = mic(dx_raw, dy_raw, dz, st.width_pm, st.height_pm, st.depth_pm);
+        let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
+        let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
+        let dz = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
+        let (dx, dy, dz) = mic(dx_raw, dy_raw, dz, st.width_pm, st.height_pm, st.depth_pm);
             let r  = (dx*dx+dy*dy+dz*dz).sqrt().max(1.0);
             let bo = bond_order(r, r0);
 
@@ -700,7 +748,6 @@ pub fn schmitt_sync(st: &mut State) {
                     st.angles_dirty = true;
                 }
             }
-        }
     }
 }
 
@@ -724,48 +771,42 @@ pub fn apply_boundary(st: &mut State) {
     // Hard-core overlap resolution: non-bonded atom pairs that penetrate
     // inside sig_ij*0.65 get pushed apart and velocities reflected.
     // Prevents Morse inner-wall hits when molecules collide faster than F_MAX can deflect.
-    let slots = st.slots.clone();
-    let n = slots.len();
-    for si in 0..n {
-        for sj in (si+1)..n {
-            let i = slots[si]; let j = slots[sj];
-            // Skip bonded pairs
-            let bonded = (0..st.n_bonds).any(|b| {
-                st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 && {
-                    let bi = st.bonds[b*BOND_STRIDE  ] as usize;
-                    let bj = st.bonds[b*BOND_STRIDE+1] as usize;
-                    (bi==i && bj==j) || (bi==j && bj==i)
-                }
-            });
-            if bonded { continue; }
+    let pair_list = cell_pair_list(st);
+    for &(i, j) in &pair_list {
+        let bonded = (0..st.n_bonds).any(|b| {
+            st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 && {
+                let bi = st.bonds[b*BOND_STRIDE  ] as usize;
+                let bj = st.bonds[b*BOND_STRIDE+1] as usize;
+                (bi==i && bj==j) || (bi==j && bj==i)
+            }
+        });
+        if bonded { continue; }
 
-            let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
-            let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
-            let dz = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
-            let (dx, dy, dz) = mic(dx_raw, dy_raw, dz, st.width_pm, st.height_pm, st.depth_pm);
-            let r2 = dx*dx + dy*dy + dz*dz;
-            let sig_i = st.atoms[i*ATOM_STRIDE+12];
-            let sig_j = st.atoms[j*ATOM_STRIDE+12];
-            let r_min = (sig_i + sig_j) * 0.325; // 0.65 * 0.5 * (sig_i+sig_j)
-            let r_min2 = r_min * r_min;
-            if r2 < r_min2 && r2 > 0.01 {
-                let r = r2.sqrt();
-                let nx = dx/r; let ny = dy/r; let nz = dz/r;
-                let push = (r_min - r) * 0.5;
-                st.atoms[i*ATOM_STRIDE  ] -= nx*push; st.atoms[i*ATOM_STRIDE+1] -= ny*push; st.atoms[i*ATOM_STRIDE+2] -= nz*push;
-                st.atoms[j*ATOM_STRIDE  ] += nx*push; st.atoms[j*ATOM_STRIDE+1] += ny*push; st.atoms[j*ATOM_STRIDE+2] += nz*push;
-                // Reflect relative velocity along normal
-                let dvx = st.atoms[j*ATOM_STRIDE+3] - st.atoms[i*ATOM_STRIDE+3];
-                let dvy = st.atoms[j*ATOM_STRIDE+4] - st.atoms[i*ATOM_STRIDE+4];
-                let dvz = st.atoms[j*ATOM_STRIDE+5] - st.atoms[i*ATOM_STRIDE+5];
-                let vn = dvx*nx + dvy*ny + dvz*nz;
-                if vn < 0.0 {
-                    let mi = st.atoms[i*ATOM_STRIDE+9].max(1.0);
-                    let mj = st.atoms[j*ATOM_STRIDE+9].max(1.0);
-                    let j_imp = -2.0 * vn / (1.0/mi + 1.0/mj);
-                    st.atoms[i*ATOM_STRIDE+3] -= j_imp/mi * nx; st.atoms[i*ATOM_STRIDE+4] -= j_imp/mi * ny; st.atoms[i*ATOM_STRIDE+5] -= j_imp/mi * nz;
-                    st.atoms[j*ATOM_STRIDE+3] += j_imp/mj * nx; st.atoms[j*ATOM_STRIDE+4] += j_imp/mj * ny; st.atoms[j*ATOM_STRIDE+5] += j_imp/mj * nz;
-                }
+        let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
+        let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
+        let dz = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
+        let (dx, dy, dz) = mic(dx_raw, dy_raw, dz, st.width_pm, st.height_pm, st.depth_pm);
+        let r2 = dx*dx + dy*dy + dz*dz;
+        let sig_i = st.atoms[i*ATOM_STRIDE+12];
+        let sig_j = st.atoms[j*ATOM_STRIDE+12];
+        let r_min = (sig_i + sig_j) * 0.325;
+        let r_min2 = r_min * r_min;
+        if r2 < r_min2 && r2 > 0.01 {
+            let r = r2.sqrt();
+            let nx = dx/r; let ny = dy/r; let nz = dz/r;
+            let push = (r_min - r) * 0.5;
+            st.atoms[i*ATOM_STRIDE  ] -= nx*push; st.atoms[i*ATOM_STRIDE+1] -= ny*push; st.atoms[i*ATOM_STRIDE+2] -= nz*push;
+            st.atoms[j*ATOM_STRIDE  ] += nx*push; st.atoms[j*ATOM_STRIDE+1] += ny*push; st.atoms[j*ATOM_STRIDE+2] += nz*push;
+            let dvx = st.atoms[j*ATOM_STRIDE+3] - st.atoms[i*ATOM_STRIDE+3];
+            let dvy = st.atoms[j*ATOM_STRIDE+4] - st.atoms[i*ATOM_STRIDE+4];
+            let dvz = st.atoms[j*ATOM_STRIDE+5] - st.atoms[i*ATOM_STRIDE+5];
+            let vn = dvx*nx + dvy*ny + dvz*nz;
+            if vn < 0.0 {
+                let mi = st.atoms[i*ATOM_STRIDE+9].max(1.0);
+                let mj = st.atoms[j*ATOM_STRIDE+9].max(1.0);
+                let j_imp = -2.0 * vn / (1.0/mi + 1.0/mj);
+                st.atoms[i*ATOM_STRIDE+3] -= j_imp/mi * nx; st.atoms[i*ATOM_STRIDE+4] -= j_imp/mi * ny; st.atoms[i*ATOM_STRIDE+5] -= j_imp/mi * nz;
+                st.atoms[j*ATOM_STRIDE+3] += j_imp/mj * nx; st.atoms[j*ATOM_STRIDE+4] += j_imp/mj * ny; st.atoms[j*ATOM_STRIDE+5] += j_imp/mj * nz;
             }
         }
     }
@@ -815,7 +856,65 @@ pub fn update_positions_cache(st: &mut State) {
     }
 }
 
-/// Add a velocity impulse to a single atom slot (pm/fs).
+/// Build a unique (i,j) pair list from the cell list.
+pub fn cell_pair_list(st: &mut State) -> Vec<(usize, usize)> {
+    let w = st.width_pm; let h = st.height_pm; let d_pm = st.depth_pm;
+    let d = if d_pm > 0.0 { d_pm } else { R_CUT };
+    const WORDS: usize = MAX_ATOMS / 64;
+    const OFFSETS: [(i32,i32,i32); 27] = [
+        (-1,-1,-1),(0,-1,-1),(1,-1,-1),
+        (-1, 0,-1),(0, 0,-1),(1, 0,-1),
+        (-1, 1,-1),(0, 1,-1),(1, 1,-1),
+        (-1,-1, 0),(0,-1, 0),(1,-1, 0),
+        (-1, 0, 0),(0, 0, 0),(1, 0, 0),
+        (-1, 1, 0),(0, 1, 0),(1, 1, 0),
+        (-1,-1, 1),(0,-1, 1),(1,-1, 1),
+        (-1, 0, 1),(0, 0, 1),(1, 0, 1),
+        (-1, 1, 1),(0, 1, 1),(1, 1, 1),
+    ];
+    let mut pairs: Vec<(usize,usize)> = Vec::with_capacity(st.n_atoms * 8);
+    let (nx, ny, nz) = (st.cell_list.nx as i32, st.cell_list.ny as i32, st.cell_list.nz as i32);
+    // Clear only the rows used by active slots
+    for &i in &st.slots { for w in 0..WORDS { st.cell_list.seen[i*WORDS+w] = 0; } }
+    for cz in 0..nz { for cy in 0..ny { for cx in 0..nx {
+        let cell_a = (cx + cy*nx + cz*nx*ny) as usize;
+        for &(ox,oy,oz) in &OFFSETS {
+            let bx = ((cx+ox).rem_euclid(nx)) as usize;
+            let by = ((cy+oy).rem_euclid(ny)) as usize;
+            let bz = ((cz+oz).rem_euclid(nz)) as usize;
+            let cell_b = bx + by*st.cell_list.nx + bz*st.cell_list.nx*st.cell_list.ny;
+            let mut ii = st.cell_list.head[cell_a];
+            while ii >= 0 {
+                let i = ii as usize;
+                let mut jj = st.cell_list.head[cell_b];
+                while jj >= 0 {
+                    let j = jj as usize;
+                    if i != j {
+                        let (a, b) = if i < j { (i, j) } else { (j, i) };
+                        let word = a * WORDS + b / 64;
+                        let bit  = 1u64 << (b & 63);
+                        if st.cell_list.seen[word] & bit == 0 {
+                            st.cell_list.seen[word] |= bit;
+                            let dx_raw = st.atoms[b*ATOM_STRIDE  ] - st.atoms[a*ATOM_STRIDE  ];
+                            let dy_raw = st.atoms[b*ATOM_STRIDE+1] - st.atoms[a*ATOM_STRIDE+1];
+                            let dz_raw = st.atoms[b*ATOM_STRIDE+2] - st.atoms[a*ATOM_STRIDE+2];
+                            let dx = dx_raw - w*(dx_raw/w).round();
+                            let dy = dy_raw - h*(dy_raw/h).round();
+                            let dz = if d_pm > 0.0 { dz_raw - d*(dz_raw/d).round() } else { dz_raw };
+                            if dx*dx + dy*dy + dz*dz < R_CUT*R_CUT {
+                                pairs.push((a, b));
+                            }
+                        }
+                    }
+                    jj = st.cell_list.next[j];
+                }
+                ii = st.cell_list.next[i];
+            }
+        }
+    }}}
+    pairs
+}
+
 pub fn add_impulse(st: &mut State, slot: usize, dvx: f64, dvy: f64) {
     if slot >= MAX_ATOMS || !st.active[slot] { return; }
     st.atoms[slot*ATOM_STRIDE+3] += dvx;
@@ -910,6 +1009,10 @@ pub fn set_trap(st: &mut State, trap: Trap) {
 pub fn step_frame_inner(st: &mut State) -> u32 {
     if st.n_atoms == 0 { return 0; }
     st.n_events = 0;
+    // Rebuild cell list once — reused by accumulate_forces, schmitt_sync, apply_boundary.
+    // Split borrow: extract fields needed by rebuild, then call.
+    let (w, h, d) = (st.width_pm, st.height_pm, st.depth_pm);
+    st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d);
     baoab_substeps(st);
     apply_boundary(st);
     apply_plasma_break(st);
