@@ -42,13 +42,12 @@ export function wasm_set_element_table(data: Float64Array | number[]): void;
 
 export function wasm_set_gamma(gamma: number): void;
 
-export function wasm_set_pair_table(data: Float64Array | number[]): void;
-
 /**
- * Set 3D harmonic trap parameters.
- * cx/cy/cz: trap center (pm). k_xy/k_z: stiffness (kJ/mol/pm²). g_z: z damping.
+ * Isotropic confinement stiffness (kJ/mol/pm²). 0 = pure PBC.
  */
-export function wasm_set_trap(cx: number, cy: number, cz: number, k_xy: number, k_z: number, g_z: number): void;
+export function wasm_set_k_iso(k_iso: number): void;
+
+export function wasm_set_pair_table(data: Float64Array | number[]): void;
 
 /**
  * Spark ignition — stretches all bonds past Morse inflection, kicks free atoms.
@@ -79,8 +78,8 @@ export interface InitOutput {
     readonly wasm_set_drag: (a: number, b: number, c: number) => void;
     readonly wasm_set_element_table: (a: number, b: number) => void;
     readonly wasm_set_gamma: (a: number) => void;
+    readonly wasm_set_k_iso: (a: number) => void;
     readonly wasm_set_pair_table: (a: number, b: number) => void;
-    readonly wasm_set_trap: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly wasm_spark: (a: number, b: number) => void;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

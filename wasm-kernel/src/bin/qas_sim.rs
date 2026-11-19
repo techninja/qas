@@ -76,19 +76,6 @@ const MORSE_VALUES: &[f64] = &[0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0];
 fn default_pad()   -> f64 { 75.0 }
 fn default_gamma() -> f64 { 0.30 }
 fn default_depth() -> f64 { 600.0 }
-fn default_k_z()   -> f64 { 0.02 }
-fn default_g_z()   -> f64 { 0.03 }
-
-#[derive(Deserialize)]
-struct TrapDef {
-    #[serde(default)] cx:   f64,  // 0 = use scene center
-    #[serde(default)] cy:   f64,
-    #[serde(default)] cz:   f64,
-    #[serde(default)] k_xy: f64,
-    #[serde(default = "default_k_z")] k_z: f64,
-    #[serde(default)] g_xy: f64,
-    #[serde(default = "default_g_z")] g_z: f64,
-}
 
 fn default_ignition_type() -> String { "none".into() }
 
@@ -116,6 +103,8 @@ struct Scene {
     pad_pm:      f64,
     #[serde(default = "default_gamma")]
     gamma:       f64,
+    #[serde(default)]
+    k_iso:       f64,
     #[serde(default = "default_depth")]
     depth_pm:    f64,
     /// Legacy flat field — superseded by ignition.frame
@@ -123,8 +112,6 @@ struct Scene {
     ignition_frame: Option<u64>,
     #[serde(default)]
     ignition:    IgnitionDef,
-    #[serde(default)]
-    trap:        Option<TrapDef>,
     pair_table:  Vec<f64>,
     el_table:    Vec<f64>,
     atoms:       Vec<AtomDef>,
@@ -177,14 +164,7 @@ fn load_scene(st: &mut State, scene: &Scene) {
     st.height_pm   = scene.height_pm;
     st.pad_pm      = scene.pad_pm;
     st.depth_pm    = scene.depth_pm;
-    // Load trap — cx/cy default to scene center if zero
-    if let Some(t) = &scene.trap {
-        let cx = if t.cx == 0.0 { scene.width_pm  * 0.5 } else { t.cx };
-        let cy = if t.cy == 0.0 { scene.height_pm * 0.5 } else { t.cy };
-        set_trap(st, Trap { cx, cy, cz: t.cz, k_xy: t.k_xy, k_z: t.k_z, g_xy: t.g_xy, g_z: t.g_z });
-    } else {
-        st.trap = Trap::default_for(scene.width_pm, scene.height_pm);
-    }
+    set_k_iso(st, scene.k_iso);
     set_gamma(&mut *st, scene.gamma);
 
     let el_len = scene.el_table.len().min(st.el_table.len());
@@ -382,9 +362,9 @@ fn run_single(st: &mut State, n_frames: u64, sep: &str, dump_atoms: bool, dump_b
                     st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 &&
                     (st.bonds[b*BOND_STRIDE] as usize == i || st.bonds[b*BOND_STRIDE+1] as usize == i)
                 });
-                eprintln!("A\t{}\t{}\t{}\t{:.1}\t{:.1}\t{:.3}\t{:.3}\t{}\t{}",
+                eprintln!("A\t{}\t{}\t{}\t{:.1}\t{:.1}\t{:.1}\t{:.3}\t{:.3}\t{}\t{}",
                     st.frame_count, i, sym,
-                    st.atoms[i*ATOM_STRIDE], st.atoms[i*ATOM_STRIDE+1],
+                    st.atoms[i*ATOM_STRIDE], st.atoms[i*ATOM_STRIDE+1], st.atoms[i*ATOM_STRIDE+2],
                     st.atoms[i*ATOM_STRIDE+3], st.atoms[i*ATOM_STRIDE+4],
                     st.cooldowns[i], bonded as u8);
             }
@@ -456,6 +436,22 @@ fn print_reaction_summary(st: &State) {
     );
 }
 
+/// General bond-type summary — all latched bonds by sorted symbol pair.
+fn print_bond_summary(st: &State) {
+    const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
+    let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for b in 0..st.n_bonds {
+        if st.bonds[b*BOND_STRIDE+6] < 0.5 || st.bonds[b*BOND_STRIDE+5] < 0.5 { continue; }
+        let ei = st.el_idx[st.bonds[b*BOND_STRIDE  ] as usize];
+        let ej = st.el_idx[st.bonds[b*BOND_STRIDE+1] as usize];
+        let sa = EL_SYMS.get(ei).unwrap_or(&"?");
+        let sb = EL_SYMS.get(ej).unwrap_or(&"?");
+        let key = if sa <= sb { format!("{}{}", sa, sb) } else { format!("{}{}", sb, sa) };
+        *counts.entry(key).or_insert(0) += 1;
+    }
+    let summary: Vec<String> = counts.iter().map(|(k,v)| format!("{}:{}", k, v)).collect();
+    eprintln!("  bonds  {}", summary.join(" "));
+}
 // ── Spark × Gamma sweep ───────────────────────────────────────────────────────
 // 2D grid: for each (gamma, spark_frame) pair, run the scene and report
 // bond-type counts at end. Primary diagnostic for Knallgas completion.
@@ -620,6 +616,7 @@ fn main() {
     let dump_atoms   = args.iter().any(|a| a == "--atoms");
     let dump_bo      = args.iter().any(|a| a == "--bo");
     let do_reaction  = args.iter().any(|a| a == "--reaction");
+    let do_bonds     = args.iter().any(|a| a == "--bonds");
     let sep          = if csv { "," } else { "\t" };
 
     let json = fs::read_to_string(scene_path).unwrap_or_else(|e| {
@@ -648,5 +645,6 @@ fn main() {
         }
         run_single(&mut st, n_frames, sep, dump_atoms, dump_bo);
         if do_reaction { print_reaction_summary(&st); }
+        if do_bonds    { print_bond_summary(&st); }
     }
 }

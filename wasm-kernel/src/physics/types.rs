@@ -75,21 +75,6 @@ impl CellList {
     }
 }
 
-// ── Trap ──────────────────────────────────────────────────────────────────────
-#[derive(Clone, Copy)]
-pub struct Trap {
-    pub cx: f64, pub cy: f64, pub cz: f64,
-    pub k_xy: f64, pub k_z: f64,
-    pub g_xy: f64, pub g_z: f64,
-}
-
-impl Trap {
-    pub fn default_for(width: f64, height: f64) -> Self {
-        Trap { cx: width*0.5, cy: height*0.5, cz: 0.0,
-               k_xy: 0.0, k_z: 0.02, g_xy: 0.0, g_z: 0.03 }
-    }
-}
-
 // ── State ─────────────────────────────────────────────────────────────────────
 pub struct State {
     pub atoms:        Vec<f64>,
@@ -113,7 +98,8 @@ pub struct State {
     pub height_pm:    f64,
     pub pad_pm:       f64,
     pub depth_pm:     f64,
-    pub trap:         Trap,
+    /// Isotropic confinement toward domain center (kJ/mol/pm²). 0 = pure PBC.
+    pub k_iso:        f64,
     pub bath_temp:    f64,
     pub morse_scale:  f64,
     pub gamma:        f64,
@@ -152,7 +138,7 @@ impl State {
             height_pm:  1200.0,
             pad_pm:     75.0,
             depth_pm:   600.0,
-            trap:       Trap::default_for(2000.0, 1200.0),
+            k_iso:      0.0,
             bath_temp:  298.0,
             morse_scale: 1.0,
             gamma:      0.30,

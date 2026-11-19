@@ -159,11 +159,10 @@ mod wasm_api {
         STATE.with(|s| set_gamma(&mut s.borrow_mut(), gamma));
     }
 
-    /// Set 3D harmonic trap parameters.
-    /// cx/cy/cz: trap center (pm). k_xy/k_z: stiffness (kJ/mol/pm²). g_z: z damping.
+    /// Isotropic confinement stiffness (kJ/mol/pm²). 0 = pure PBC.
     #[wasm_bindgen]
-    pub fn wasm_set_trap(cx: f64, cy: f64, cz: f64, k_xy: f64, k_z: f64, g_z: f64) {
-        STATE.with(|s| set_trap(&mut s.borrow_mut(), Trap { cx, cy, cz, k_xy, k_z, g_xy: 0.0, g_z }));
+    pub fn wasm_set_k_iso(k_iso: f64) {
+        STATE.with(|s| set_k_iso(&mut s.borrow_mut(), k_iso));
     }
 
     /// Add a velocity impulse to a single atom by slot (pm/fs).

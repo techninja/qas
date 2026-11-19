@@ -61,7 +61,7 @@ export function loadClassicExperiment(idOrSpec) {
   SimState.domainDepth    = spec.domain.depth_pm;
   SimState.domainW        = spec.domain.width_pm;
   SimState.domainH        = spec.domain.height_pm;
-  SimState.trap           = { ...spec.trap };
+  SimState.k_iso          = spec.k_iso ?? 0.0;
 
   // Compute pxPerPm immediately so atom positions are correct at spawn time.
   // Scene domain is the authority — canvas is a viewport that zooms to fit.

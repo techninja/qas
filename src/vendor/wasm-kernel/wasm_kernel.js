@@ -177,26 +177,20 @@ export function wasm_set_gamma(gamma) {
 }
 
 /**
+ * Isotropic confinement stiffness (kJ/mol/pm²). 0 = pure PBC.
+ * @param {number} k_iso
+ */
+export function wasm_set_k_iso(k_iso) {
+    wasm.wasm_set_k_iso(k_iso);
+}
+
+/**
  * @param {Float64Array | number[]} data
  */
 export function wasm_set_pair_table(data) {
     const ptr0 = passArrayF64ToWasm0(data, wasm.__wbindgen_malloc);
     const len0 = WASM_VECTOR_LEN;
     wasm.wasm_set_pair_table(ptr0, len0);
-}
-
-/**
- * Set 3D harmonic trap parameters.
- * cx/cy/cz: trap center (pm). k_xy/k_z: stiffness (kJ/mol/pm²). g_z: z damping.
- * @param {number} cx
- * @param {number} cy
- * @param {number} cz
- * @param {number} k_xy
- * @param {number} k_z
- * @param {number} g_z
- */
-export function wasm_set_trap(cx, cy, cz, k_xy, k_z, g_z) {
-    wasm.wasm_set_trap(cx, cy, cz, k_xy, k_z, g_z);
 }
 
 /**

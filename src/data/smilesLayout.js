@@ -177,38 +177,110 @@ export function fromSmiles(smi, opts = {}) {
 }
 
 /**
- * Convenience: parse a mixture SMILES like "O=O.[H][H].[H][H]"
- * and tile N copies of each fragment across the domain.
+ * Apply a random 3D rotation to molecule atom positions (in-place copy).
+ * Uses a uniformly-distributed random rotation matrix (Arvo 1992).
+ */
+export function rotateMol3D(mol, rng) {
+  // Random rotation via quaternion from three uniform randoms
+  const u1 = rng(), u2 = rng(), u3 = rng();
+  const sq1 = Math.sqrt(1 - u1), sq2 = Math.sqrt(u1);
+  const t1 = 2 * Math.PI * u2, t2 = 2 * Math.PI * u3;
+  const qw = sq1 * Math.sin(t1), qx = sq1 * Math.cos(t1);
+  const qy = sq2 * Math.sin(t2), qz = sq2 * Math.cos(t2);
+  // Quaternion → rotation matrix
+  const R = [
+    1-2*(qy*qy+qz*qz),   2*(qx*qy-qz*qw),   2*(qx*qz+qy*qw),
+      2*(qx*qy+qz*qw), 1-2*(qx*qx+qz*qz),   2*(qy*qz-qx*qw),
+      2*(qx*qz-qy*qw),   2*(qy*qz+qx*qw), 1-2*(qx*qx+qy*qy),
+  ];
+  return {
+    ...mol,
+    atoms: mol.atoms.map((a) => ({
+      ...a,
+      x: R[0]*a.x + R[1]*a.y + R[2]*a.z,
+      y: R[3]*a.x + R[4]*a.y + R[5]*a.z,
+      z: R[6]*a.x + R[7]*a.y + R[8]*a.z,
+    })),
+  };
+}
+
+/**
+ * Pack a mixture of molecules into a 3D domain volume.
  *
- * @param {string} smi  SMILES with '.' separating fragments
- * @param {number} count  total molecule count (each fragment type repeated proportionally)
- * @param {object} [opts]  passed to fromSmiles
+ * @param {object} opts
+ * @param {Array<{smiles:string, count:number}>} opts.components
+ * @param {number} opts.spacing_pm   target center-to-center spacing (pm)
+ * @param {number} opts.width_pm
+ * @param {number} opts.height_pm
+ * @param {number} opts.depth_pm
+ * @param {number} [opts.pad_pm]     domain padding (default 75)
+ * @param {number} [opts.seed]       RNG seed for reproducibility (default 42)
  * @returns {{ atoms, bonds, angles }}
  */
-export function tiledMixture(smi, count, opts = {}) {
-  // Split on '.' but respect brackets
-  const frags = splitSmiles(smi);
-  const perFrag = Math.max(1, Math.round(count / frags.length));
+export function packMixture({ components, spacing_pm, width_pm, height_pm, depth_pm, pad_pm = 75, seed = 42 }) {
+  // Seeded xorshift RNG → uniform [0,1)
+  let s = BigInt(seed === 0 ? 1 : seed);
+  const rng = () => {
+    s ^= s << 13n; s ^= s >> 7n; s ^= s << 17n;
+    s &= 0xFFFFFFFFFFFFFFFFn;
+    return Number(s & 0x1FFFFFFFFFFFFFn) / 2**53;
+  };
 
-  const all = { atoms: [], bonds: [], angles: [] };
-  // Tile in a grid — positions will be overridden by caller via domain offsets
-  const cols = Math.ceil(Math.sqrt(frags.length * perFrag));
-  let slot = 0;
-  for (const frag of frags) {
-    for (let rep = 0; rep < perFrag; rep++) {
-      const col = slot % cols;
-      const row = Math.floor(slot / cols);
-      const dx = (col - cols / 2) * 350;
-      const dy = (row - Math.ceil(frags.length * perFrag / cols) / 2) * 350;
-      const mol = fromSmiles(frag, opts);
-      const off = all.atoms.length;
-      mol.atoms.forEach((a) => all.atoms.push({ ...a, x: a.x + dx, y: a.y + dy }));
-      mol.bonds.forEach((b) => all.bonds.push({ i: b.i + off, j: b.j + off, ...(b.params ? { params: b.params } : {}) }));
-      mol.angles.forEach((a) => all.angles.push({ center: a.center + off, j: a.j + off, k: a.k + off }));
-      slot++;
-    }
+  // Build flat list of SMILES to place.
+  // interleave:true alternates components for better spatial mixing (e.g. H2+F2).
+  const queue = [];
+  if (components.length > 1 && components[0].interleave) {
+    const maxCount = Math.max(...components.map(c => c.count));
+    for (let i = 0; i < maxCount; i++)
+      for (const { smiles, count, bondParams } of components)
+        if (i < count) queue.push({ smiles, bondParams });
+  } else {
+    for (const { smiles, count, bondParams } of components)
+      for (let i = 0; i < count; i++) queue.push({ smiles, bondParams });
   }
-  return all;
+
+  // Usable volume bounds (center-relative, matching catalog convention)
+  const hw = width_pm  * 0.5 - pad_pm;
+  const hh = height_pm * 0.5 - pad_pm;
+  const hd = depth_pm  * 0.5 - pad_pm;
+  const atomMinSep = 220; // pm — safely outside LJ repulsive wall for all element pairs
+
+  const placedAtoms = []; // flat list of all placed atom positions [x,y,z]
+  const out = { atoms: [], bonds: [], angles: [] };
+
+  for (const { smiles, bondParams } of queue) {
+    // Try to place with rejection sampling (max 500 attempts per molecule)
+    let placed = false;
+    for (let attempt = 0; attempt < 500 && !placed; attempt++) {
+      const cx = (rng() * 2 - 1) * hw;
+      const cy = (rng() * 2 - 1) * hh;
+      const cz = (rng() * 2 - 1) * hd;
+      // Check atom-to-atom separation against all previously placed atoms
+      let mol = fromSmiles(smiles, { charges: true });
+      mol = rotateMol3D(mol, rng);
+      const candidateAtoms = mol.atoms.map((a) => [a.x + cx, a.y + cy, a.z + cz]);
+      const ok = candidateAtoms.every(([ax, ay, az]) =>
+        placedAtoms.every(([px, py, pz]) => {
+          const d2 = (ax-px)**2 + (ay-py)**2 + (az-pz)**2;
+          return d2 >= atomMinSep * atomMinSep;
+        })
+      );
+      if (!ok) continue;
+      placedAtoms.push(...candidateAtoms);
+      const off = out.atoms.length;
+      mol.atoms.forEach((a) => out.atoms.push({ ...a, x: a.x + cx, y: a.y + cy, z: a.z + cz }));
+      mol.bonds.forEach((b) => {
+        const key = `${b.i}-${b.j}`;
+        const params = bondParams?.[key] ?? b.params;
+        out.bonds.push({ i: b.i+off, j: b.j+off, ...(params ? { params } : {}) });
+      });
+      mol.angles.forEach((a) => out.angles.push({ center: a.center+off, j: a.j+off, k: a.k+off }));
+      placed = true;
+    }
+    // If placement fails after 500 attempts, skip (domain too dense)
+  }
+
+  return out;
 }
 
 /**

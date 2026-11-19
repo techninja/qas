@@ -8,11 +8,7 @@
   "height_pm": 1200,
   "depth_pm": 400,
   "pad_pm": 75,
-  "trap": {
-    "k_xy": 0,
-    "k_z": 0.02,
-    "g_z": 0.03
-  },
+  "k_iso": 0,
   "ignition": {
     "type": "spark",
     "frame": 10,

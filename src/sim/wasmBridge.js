@@ -189,8 +189,7 @@ export function rehydrateWasm() {
     const dd = SimState.domainDepth ?? 600.0;
     const ppm = SimState.pxPerPm;
     _wasm.wasm_set_bounds(dw, dh, 42 / ppm, dd);
-    const trap = SimState.trap ?? { k_xy: 0.0, k_z: 0.02, g_z: 0.03 };
-    _wasm.wasm_set_trap(dw * 0.5, dh * 0.5, 0.0, trap.k_xy, trap.k_z, trap.g_z);
+    _wasm.wasm_set_k_iso(SimState.k_iso ?? 0.0);
   }
   console.info(`[wasmBridge] rehydrated ${SimState.atoms.length} atoms, ${SimState.bonds.length} bonds`);
 }

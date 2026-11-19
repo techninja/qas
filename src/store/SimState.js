@@ -75,8 +75,8 @@ const SimState = {
   domainW: 2000.0,
   domainH: 1200.0,
   domainDepth: 600.0,  // z-domain depth — atoms wrap within [-300, 300]pm
-  // Harmonic trap (optical tweezer analog) — set by preset loader, applied at rehydrate.
-  trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
+  // Isotropic confinement stiffness (kJ/mol/pm²). 0 = pure PBC.
+  k_iso: 0.0,
   atomDensity: null,
   bondOrders: new Map(),
   orbitalCoeffs: null,

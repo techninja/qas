@@ -61,19 +61,17 @@ pub fn cell_pair_list(st: &mut State) -> Vec<(usize, usize)> {
 pub fn accumulate_forces(st: &mut State) {
     let slots = st.slots.clone();
 
-    // Harmonic trap
-    let trap = st.trap;
-    for &i in &slots {
-        let m  = st.atoms[i*ATOM_STRIDE+9];
-        let dx = st.atoms[i*ATOM_STRIDE  ] - trap.cx;
-        let dy = st.atoms[i*ATOM_STRIDE+1] - trap.cy;
-        let z  = st.atoms[i*ATOM_STRIDE+2] - trap.cz;
-        let vx = st.atoms[i*ATOM_STRIDE+3];
-        let vy = st.atoms[i*ATOM_STRIDE+4];
-        let vz = st.atoms[i*ATOM_STRIDE+5];
-        st.atoms[i*ATOM_STRIDE+6] += m * (-(trap.k_xy * dx + trap.g_xy * vx));
-        st.atoms[i*ATOM_STRIDE+7] += m * (-(trap.k_xy * dy + trap.g_xy * vy));
-        st.atoms[i*ATOM_STRIDE+8] += m * (-(trap.k_z  * z  + trap.g_z  * vz));
+    // Isotropic confinement — soft pressure toward domain center (k_iso=0 → pure PBC)
+    if st.k_iso > 0.0 {
+        let cx = st.width_pm * 0.5; let cy = st.height_pm * 0.5;
+        for &i in &slots {
+            let dx = st.atoms[i*ATOM_STRIDE  ] - cx;
+            let dy = st.atoms[i*ATOM_STRIDE+1] - cy;
+            let dz = st.atoms[i*ATOM_STRIDE+2];
+            st.atoms[i*ATOM_STRIDE+6] -= st.k_iso * dx;
+            st.atoms[i*ATOM_STRIDE+7] -= st.k_iso * dy;
+            st.atoms[i*ATOM_STRIDE+8] -= st.k_iso * dz;
+        }
     }
 
     let mut bo_sum = vec![0.0f64; MAX_ATOMS];

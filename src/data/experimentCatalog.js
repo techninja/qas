@@ -69,61 +69,28 @@ export const EXPERIMENT_CATALOG = [
 
   // ── Water sphere ───────────────────────────────────────────────────────────
   {
-    id: 'water_sphere',
+        id: 'water_sphere',
     name: 'Water Droplet (H-bond sphere)',
     icon: '💧',
     equation: 'nH₂O → (H₂O)ₙ droplet',
     dH: '0',
     tags: ['polar', 'h-bond', 'cluster'],
-    desc: '12 water molecules randomly placed in 3D at 200K. Polar H-bonds and gentle trap pull them into a droplet.',
+    desc: '12 water molecules in 3D at 200K. Coulomb dipole forces pull them into a droplet.',
     domain: { width_pm: 2000, height_pm: 1200, depth_pm: 800, pad_pm: 75 },
-    physics: { bath_temp: 200, gamma: 0.30, morse_scale: 1.0, z_spread_pm: 0 },
-    trap: { k_xy: 0.0001, k_z: 0.0001, g_z: 0.01 },
+    physics: { bath_temp: 200, gamma: 0.30, morse_scale: 1.0 },
+    k_iso: 0.00005,
     ignition: { type: 'none' },
     expected_products: [],
     camera: { zoom: 'fit' },
-    ...(() => {
-      // Random 3D placement with min separation 380pm between O atoms.
-      // Molecules placed in a cube ±350pm from center.
-      // At 77K the thermostat will damp the initial KE quickly (gamma=0.30, tau=3.3fs).
-      const N = 12, MIN_SEP = 360, BOX = 340;
-      const placed = []; // O positions
-      const mols = [];
-      let attempts = 0;
-      while (placed.length < N && attempts < 50000) {
-        attempts++;
-        const x = (Math.random() * 2 - 1) * BOX;
-        const y = (Math.random() * 2 - 1) * BOX;
-        const z = (Math.random() * 2 - 1) * BOX;
-        if (placed.some(([px,py,pz]) => Math.hypot(x-px,y-py,z-pz) < MIN_SEP)) continue;
-        placed.push([x, y, z]);
-        // Orient H₂O randomly
-        const phi   = Math.random() * Math.PI * 2;
-        const theta = Math.acos(2 * Math.random() - 1);
-        const nx = Math.sin(theta)*Math.cos(phi);
-        const ny = Math.sin(theta)*Math.sin(phi);
-        const nz = Math.cos(theta);
-        // Perpendicular vector for H spread
-        const px2 = nz, py2 = 0, pz2 = -nx;
-        const plen = Math.hypot(px2, py2, pz2) || 1;
-        const px3 = px2/plen, py3 = py2/plen, pz3 = pz2/plen;
-        mols.push({
-          atoms: [
-            { sym:'O', x, y, z },
-            { sym:'H', x: x+96*(COS52*nx+SIN52*px3), y: y+96*(COS52*ny+SIN52*py3), z: z+96*(COS52*nz+SIN52*pz3) },
-            { sym:'H', x: x+96*(COS52*nx-SIN52*px3), y: y+96*(COS52*ny-SIN52*py3), z: z+96*(COS52*nz-SIN52*pz3) },
-          ],
-          bonds: [[0,1],[0,2]],
-          angles: [[0,1,2]],
-        });
-      }
-      return merge(...mols);
-    })(),
+    mixture: {
+      spacing_pm: 360,
+      components: [ { smiles: 'O', count: 12 } ],
+    },
   },
 
   // ── Water cluster ──────────────────────────────────────────────────────────
   {
-    id: 'water_cluster',
+        id: 'water_cluster',
     name: 'Water Cluster (15 H₂O)',
     icon: '🫧',
     equation: '15 H₂O → polar network',
@@ -131,20 +98,15 @@ export const EXPERIMENT_CATALOG = [
     tags: ['polar', 'h-bond', 'stress-test'],
     desc: '15 water molecules at 298K. Watch H-bond clustering and test angle force stability.',
     domain: { width_pm: 2000, height_pm: 1200, depth_pm: 600, pad_pm: 75 },
-    physics: { bath_temp: 298, gamma: 0.30, morse_scale: 1.0, z_spread_pm: 50 },
-    trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
+    physics: { bath_temp: 298, gamma: 0.30, morse_scale: 1.0 },
+    k_iso: 0.0,
     ignition: { type: 'none' },
     expected_products: [],
     camera: { zoom: 'fit' },
-    ...(() => {
-      const COLS = 5, ROWS = 3, SX = 350, SY = 350;
-      const ox = -(COLS-1)*SX*0.5, oy = -(ROWS-1)*SY*0.5;
-      const mols = [];
-      for (let r = 0; r < ROWS; r++)
-        for (let c = 0; c < COLS; c++)
-          mols.push(H2O(ox + c*SX, oy + r*SY));
-      return merge(...mols);
-    })(),
+    mixture: {
+      spacing_pm: 340,
+      components: [ { smiles: 'O', count: 15 } ],
+    },
   },
 
   // ── HF + Water ─────────────────────────────────────────────────────────────
@@ -158,7 +120,7 @@ export const EXPERIMENT_CATALOG = [
     desc: 'Strongest H-bond. HF donates H⁺ to water → hydronium. Ar bath included.',
     domain: { width_pm: 2000, height_pm: 1200, depth_pm: 400, pad_pm: 75 },
     physics: { bath_temp: 298, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 20 },
-    trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
+    k_iso: 0.0,
     ignition: { type: 'none' },
     expected_products: [],
     camera: { zoom: 'fit' },
@@ -193,25 +155,22 @@ export const EXPERIMENT_CATALOG = [
     dH: '−543',
     tags: ['combustion', 'halogen'],
     desc: 'Explosive at room temp. Weak F–F (155) vs strong H–F (565 kJ/mol).',
-    domain: { width_pm: 2000, height_pm: 1200, depth_pm: 400, pad_pm: 75 },
-    physics: { bath_temp: 298, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 20 },
-    trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
+    domain: { width_pm: 2000, height_pm: 1200, depth_pm: 600, pad_pm: 75 },
+    physics: { bath_temp: 298, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 0 },
+    k_iso: 0.0,
     ignition: { type: 'spark', frame: 10 },
     expected_products: [
       { formula: 'HF', min_count: 1, verdict: 'PARTIAL' },
       { formula: 'HF', min_count: 2, verdict: 'COMPLETE' },
     ],
     camera: { zoom: 'fit' },
-    atoms: [
-      { sym: 'H', x: -150, y: -37, z:  10 },
-      { sym: 'H', x: -150, y:  37, z: -10 },
-      { sym: 'F', x:  120, y: -71, z:  10 },
-      { sym: 'F', x:  120, y:  71, z: -10 },
-      { sym: 'H', x:  -40, y:  120, z:  0, mass: 1 },
-      { sym: 'F', x:   40, y:  120, z:  0 },
-    ],
-    bonds: [{ i: 0, j: 1 }, { i: 2, j: 3 }],
-    angles: [],
+    mixture: {
+      spacing_pm: 420,
+      components: [
+        { smiles: '[H][H]', count: 4, interleave: true },
+        { smiles: 'FF',     count: 4 },
+      ],
+    },
   },
 
   // ── NaCl + Water ───────────────────────────────────────────────────────────
@@ -225,7 +184,7 @@ export const EXPERIMENT_CATALOG = [
     desc: 'Ionic vs covalent. Watch Coulomb forces and dipole alignment.',
     domain: { width_pm: 2000, height_pm: 1200, depth_pm: 400, pad_pm: 75 },
     physics: { bath_temp: 298, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 20 },
-    trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
+    k_iso: 0.0,
     ignition: { type: 'none' },
     expected_products: [],
     camera: { zoom: 'fit' },
@@ -255,7 +214,7 @@ export const EXPERIMENT_CATALOG = [
     desc: '²D vibrates slower than ¹H — same bond, double the mass.',
     domain: { width_pm: 2000, height_pm: 1200, depth_pm: 400, pad_pm: 75 },
     physics: { bath_temp: 298, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 0 },
-    trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
+    k_iso: 0.0,
     ignition: { type: 'none' },
     expected_products: [],
     camera: { zoom: 'fit' },
@@ -284,31 +243,21 @@ export const EXPERIMENT_CATALOG = [
     tags: ['combustion', 'spark'],
     desc: 'Metastable at 298K. Spark breaks O=O — freed O· attacks H₂ via LEPS chain.',
     domain: { width_pm: 2000, height_pm: 1200, depth_pm: 600, pad_pm: 75 },
-    physics: { bath_temp: 298, gamma: 0.005, morse_scale: 1.0, z_spread_pm: 80 },
-    trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
-    ignition: { type: 'spark', frame: 3 },
+    physics: { bath_temp: 298, gamma: 0.005, morse_scale: 1.0, z_spread_pm: 0 },
+    k_iso: 0.0,
+    ignition: { type: 'spark', frame: 10 },
     expected_products: [
       { formula: 'H2O', min_count: 1, verdict: 'PARTIAL' },
       { formula: 'H2O', min_count: 4, verdict: 'COMPLETE' },
     ],
     camera: { zoom: 'fit' },
-    // 4-cluster 2×2 grid: each cluster = O₂ + 2 axial H₂
-    // Layout per cluster: H-H ←240pm→ O==O ←240pm→ H-H
-    ...(() => {
-      const OO_HALF = 60, H2_DIST = 240, H2_LEN = 74;
-      const CLUSTER_HALF = OO_HALF + H2_DIST + H2_LEN;
-      const COL = 2 * CLUSTER_HALF + 300;
-      const ROW = 400;
-      const clusters = [];
-      for (const [dx, dy] of [[-COL/2,-ROW/2],[COL/2,-ROW/2],[-COL/2,ROW/2],[COL/2,ROW/2]]) {
-        clusters.push(
-          O2(dx, dy),
-          H2(dx - OO_HALF - H2_DIST - H2_LEN/2, dy),
-          H2(dx + OO_HALF + H2_DIST + H2_LEN/2, dy),
-        );
-      }
-      return merge(...clusters);
-    })(),
+    mixture: {
+      spacing_pm: 350,
+      components: [
+        { smiles: 'O=O',    count: 4 },
+        { smiles: '[H][H]', count: 8 },
+      ],
+    },
   },
 
   // ── Methane combustion ─────────────────────────────────────────────────────
@@ -320,23 +269,22 @@ export const EXPERIMENT_CATALOG = [
     dH: '−802',
     tags: ['combustion', 'carbon'],
     desc: 'Natural gas burning. Strong C–H bonds need high activation energy.',
-    domain: { width_pm: 2000, height_pm: 1200, depth_pm: 500, pad_pm: 75 },
-    physics: { bath_temp: 298, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 40 },
-    trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
+    domain: { width_pm: 2000, height_pm: 1200, depth_pm: 600, pad_pm: 75 },
+    physics: { bath_temp: 298, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 0 },
+    k_iso: 0.0,
     ignition: { type: 'spark', frame: 10 },
     expected_products: [
       { formula: 'CO2', min_count: 1, verdict: 'PARTIAL' },
       { formula: 'H2O', min_count: 2, verdict: 'COMPLETE' },
     ],
     camera: { zoom: 'fit' },
-    ...(() => {
-      const m = merge(
-        CH4(-115, 0),
-        O2( 200, -80),
-        O2( 200,  80),
-      );
-      return m;
-    })(),
+    mixture: {
+      spacing_pm: 380,
+      components: [
+        { smiles: 'C',   count: 4 },
+        { smiles: 'O=O', count: 8 },
+      ],
+    },
   },
 
   // ── Acid-base neutralization ───────────────────────────────────────────────
@@ -350,7 +298,7 @@ export const EXPERIMENT_CATALOG = [
     desc: 'H⁺ from HCl transfers to OH⁻. Drag molecules together or Spark.',
     domain: { width_pm: 2000, height_pm: 1200, depth_pm: 400, pad_pm: 75 },
     physics: { bath_temp: 298, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 20 },
-    trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
+    k_iso: 0.0,
     ignition: { type: 'spark', frame: 10 },
     expected_products: [
       { formula: 'NaCl', min_count: 1, verdict: 'PARTIAL' },
@@ -379,7 +327,7 @@ export const EXPERIMENT_CATALOG = [
     desc: 'Na displaces H from water, ejecting H₂ gas. Violent in real life.',
     domain: { width_pm: 2000, height_pm: 1200, depth_pm: 400, pad_pm: 75 },
     physics: { bath_temp: 298, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 20 },
-    trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
+    k_iso: 0.0,
     ignition: { type: 'spark', frame: 10 },
     expected_products: [
       { formula: 'NaOH', min_count: 1, verdict: 'PARTIAL' },
@@ -416,35 +364,22 @@ export const EXPERIMENT_CATALOG = [
     dH: '−196',
     tags: ['decomposition', 'oxygen'],
     desc: 'Weak O–O single bond breaks thermally. Warm >420K or Spark.',
-    domain: { width_pm: 2000, height_pm: 1200, depth_pm: 400, pad_pm: 75 },
-    physics: { bath_temp: 220, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 20 },
-    trap: { k_xy: 0.0, k_z: 0.02, g_z: 0.03 },
+    domain: { width_pm: 2000, height_pm: 1200, depth_pm: 600, pad_pm: 75 },
+    physics: { bath_temp: 220, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 0 },
+    k_iso: 0.0,
     ignition: { type: 'thermal', temp_K: 450 },
     expected_products: [
       { formula: 'H2O', min_count: 1, verdict: 'PARTIAL' },
       { formula: 'O2',  min_count: 1, verdict: 'COMPLETE' },
     ],
     camera: { zoom: 'fit' },
-    // Two H₂O₂ molecules. O-O is single bond (De=146, r0=148) — overridden via params.
-    atoms: [
-      { sym: 'O', x: -115, y: -15, z:  15 },
-      { sym: 'O', x:  -58, y: -15, z: -15 },
-      { sym: 'H', x: -148, y:  25, z:  15 },
-      { sym: 'H', x:  -25, y: -55, z: -15 },
-      { sym: 'O', x:   65, y:  15, z:  15 },
-      { sym: 'O', x:  122, y:  15, z: -15 },
-      { sym: 'H', x:   32, y:  55, z:  15 },
-      { sym: 'H', x:  155, y: -25, z: -15 },
-    ],
-    bonds: [
-      { i:0, j:1, params: { De:146, r0:148, alpha:2.659 } },
-      { i:0, j:2 },
-      { i:1, j:3 },
-      { i:4, j:5, params: { De:146, r0:148, alpha:2.659 } },
-      { i:4, j:6 },
-      { i:5, j:7 },
-    ],
-    angles: [],
+    mixture: {
+      spacing_pm: 380,
+      // O-O single bond override via params in gen_scene
+      components: [
+        { smiles: 'OO', count: 6, bondParams: { '0-1': { De: 146, r0: 148, alpha: 2.659 } } },
+      ],
+    },
   },
 ];
 

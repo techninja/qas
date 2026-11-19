@@ -16,6 +16,7 @@
 
 import { ELEMENTS, BOND_TABLE } from '../src/data/elements.js';
 import { EXPERIMENT_CATALOG } from '../src/data/experimentCatalog.js';
+import { packMixture } from '../src/data/smilesLayout.js';
 import { writeFileSync, mkdirSync } from 'fs';
 
 const EL_ORDER = ['H','C','N','O','F','Na','Mg','P','S','Cl','Ar','K','Ca','Fe','Br','I'];
@@ -64,54 +65,85 @@ function uffKtheta(symA, symB, symC) {
 // ── Catalog → scene JSON ──────────────────────────────────────────────────────
 
 function serializeExperiment(spec) {
-  const { domain, physics, trap, ignition } = spec;
+  const { domain, physics, ignition } = spec;
 
   // Domain center — catalog positions are relative to center
   const cx = domain.width_pm  * 0.5;
   const cy = domain.height_pm * 0.5;
 
-  // Atoms: translate from center-relative to absolute pm.
-  // Velocities: always zero — thermostat heats from rest, same as CLI.
-  // (MB velocity injection in the browser was the source of CLI/browser divergence.)
-  const atoms = spec.atoms.map((a) => {
-    const el = ELEMENTS[a.sym];
-    return {
-      x:      cx + a.x,
-      y:      cy + a.y,
-      z:      a.z ?? 0,
-      vx:     0,
-      vy:     0,
-      vz:     0,
-      mass:   a.mass ?? el.defaultMass,
+  // Atoms/bonds/angles: from mixture spec if present, else from catalog
+  let atoms, bonds, angles;
+  if (spec.mixture) {
+    const packed = packMixture({
+      ...spec.mixture,
+      width_pm:  domain.width_pm,
+      height_pm: domain.height_pm,
+      depth_pm:  domain.depth_pm,
+      pad_pm:    domain.pad_pm,
+    });
+    // Translate from center-relative to absolute pm (packMixture uses center-relative)
+    atoms  = packed.atoms.map((a) => ({
+      x: cx + a.x, y: cy + a.y, z: a.z ?? 0,
+      vx: 0, vy: 0, vz: 0,
+      mass:   a.mass ?? ELEMENTS[a.sym]?.defaultMass ?? 1,
       charge: a.charge ?? 0,
       el_idx: EL_ORDER.indexOf(a.sym),
       symbol: a.sym,
-    };
-  });
-
-  // Bonds: resolve params from BOND_TABLE (or spec override)
-  const bonds = spec.bonds.map((bd) => {
-    const symA = spec.atoms[bd.i].sym, symB = spec.atoms[bd.j].sym;
-    const key = [symA, symB].sort().join('-');
-    const bp = bd.params ?? BOND_TABLE[key] ?? { De: 310, r0: 135, alpha: 1.8 };
-    return { i: bd.i, j: bd.j, de: bp.De, r0: bp.r0, alpha: bp.alpha };
-  });
-
-  // Angles: compute ktheta analytically from UFF Eq. 13, include r0 for BO gate
-  const angles = (spec.angles ?? []).map((ang) => {
-    const symB = spec.atoms[ang.center].sym;
-    const symA = spec.atoms[ang.j].sym;
-    const symC = spec.atoms[ang.k].sym;
-    const elB = ELEMENTS[symB];
-    const theta0 = elB.uffTheta0 * Math.PI / 180;
-    const cos0 = Math.cos(theta0);
-    const sin2 = Math.max(0, 1 - cos0 * cos0);
-    const ktheta = uffKtheta(symA, symB, symC);
-    const bpBA = BOND_TABLE[[symA, symB].sort().join('-')] ?? { r0: 150 };
-    const bpBC = BOND_TABLE[[symB, symC].sort().join('-')] ?? { r0: 150 };
-    return { center: ang.center, j: ang.j, k: ang.k, cos0, sin2, ktheta,
-             r0_ba: bpBA.r0, r0_bc: bpBC.r0 };
-  });
+    }));
+    bonds  = packed.bonds.map((bd) => {
+      const symA = packed.atoms[bd.i].sym, symB = packed.atoms[bd.j].sym;
+      const key  = [symA, symB].sort().join('-');
+      const bp   = bd.params ?? BOND_TABLE[key] ?? { De: 310, r0: 135, alpha: 1.8 };
+      return { i: bd.i, j: bd.j, de: bp.De, r0: bp.r0, alpha: bp.alpha };
+    });
+    angles = packed.angles.map((ang) => {
+      const symB = packed.atoms[ang.center].sym;
+      const symA = packed.atoms[ang.j].sym;
+      const symC = packed.atoms[ang.k].sym;
+      const elB  = ELEMENTS[symB];
+      const theta0 = elB.uffTheta0 * Math.PI / 180;
+      const cos0   = Math.cos(theta0);
+      const sin2   = Math.max(0, 1 - cos0 * cos0);
+      const ktheta = uffKtheta(symA, symB, symC);
+      const bpBA   = BOND_TABLE[[symA, symB].sort().join('-')] ?? { r0: 150 };
+      const bpBC   = BOND_TABLE[[symB, symC].sort().join('-')] ?? { r0: 150 };
+      return { center: ang.center, j: ang.j, k: ang.k, cos0, sin2, ktheta,
+               r0_ba: bpBA.r0, r0_bc: bpBC.r0 };
+    });
+  } else {
+    // Hand-authored atoms array
+    atoms = spec.atoms.map((a) => {
+      const el = ELEMENTS[a.sym];
+      return {
+        x: cx + a.x, y: cy + a.y, z: a.z ?? 0,
+        vx: 0, vy: 0, vz: 0,
+        mass:   a.mass ?? el.defaultMass,
+        charge: a.charge ?? 0,
+        el_idx: EL_ORDER.indexOf(a.sym),
+        symbol: a.sym,
+      };
+    });
+    bonds = spec.bonds.map((bd) => {
+      const symA = spec.atoms[bd.i].sym, symB = spec.atoms[bd.j].sym;
+      const key  = [symA, symB].sort().join('-');
+      const bp   = bd.params ?? BOND_TABLE[key] ?? { De: 310, r0: 135, alpha: 1.8 };
+      return { i: bd.i, j: bd.j, de: bp.De, r0: bp.r0, alpha: bp.alpha };
+    });
+    angles = (spec.angles ?? []).map((ang) => {
+      const symB   = spec.atoms[ang.center].sym;
+      const symA   = spec.atoms[ang.j].sym;
+      const symC   = spec.atoms[ang.k].sym;
+      const elB    = ELEMENTS[symB];
+      const theta0 = elB.uffTheta0 * Math.PI / 180;
+      const cos0   = Math.cos(theta0);
+      const sin2   = Math.max(0, 1 - cos0 * cos0);
+      const ktheta = uffKtheta(symA, symB, symC);
+      const bpBA   = BOND_TABLE[[symA, symB].sort().join('-')] ?? { r0: 150 };
+      const bpBC   = BOND_TABLE[[symB, symC].sort().join('-')] ?? { r0: 150 };
+      return { center: ang.center, j: ang.j, k: ang.k, cos0, sin2, ktheta,
+               r0_ba: bpBA.r0, r0_bc: bpBC.r0 };
+    });
+  }
 
   return {
     id:   spec.id,
@@ -126,7 +158,7 @@ function serializeExperiment(spec) {
     depth_pm:  domain.depth_pm,
     pad_pm:    domain.pad_pm,
 
-    trap: { k_xy: trap.k_xy, k_z: trap.k_z, g_z: trap.g_z },
+    k_iso: spec.k_iso ?? 0.0,
 
     ignition: {
       type:    ignition.type,

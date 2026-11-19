@@ -155,8 +155,8 @@ pub fn set_gamma(st: &mut State, gamma: f64) {
     st.c2 = (1.0 - st.c1 * st.c1).sqrt();
 }
 
-pub fn set_trap(st: &mut State, trap: Trap) {
-    st.trap = trap;
+pub fn set_k_iso(st: &mut State, k_iso: f64) {
+    st.k_iso = k_iso;
 }
 
 pub fn count_bonds(st: &State) -> usize {
