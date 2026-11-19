@@ -82,15 +82,26 @@ fn default_ignition_type() -> String { "none".into() }
 #[derive(Deserialize)]
 struct IgnitionDef {
     #[serde(rename = "type", default = "default_ignition_type")]
-    kind:    String,
+    kind:       String,
     #[serde(default)]
-    frame:   Option<u64>,
+    frame:      Option<u64>,
     #[serde(default)]
-    temp_k:  Option<f64>,
+    temp_k:     Option<f64>,
+    /// Energy injection mode: "discharge" | "photon" | "collision"
+    #[serde(default)]
+    mode:       Option<String>,
+    /// Element symbols for photon targeting (e.g. "F", "O")
+    #[serde(default)]
+    el_a:       Option<String>,
+    #[serde(default)]
+    el_b:       Option<String>,
+    /// Energy per bond/atom in kJ/mol
+    #[serde(default)]
+    energy_kj:  Option<f64>,
 }
 
 impl Default for IgnitionDef {
-    fn default() -> Self { IgnitionDef { kind: "none".into(), frame: None, temp_k: None } }
+    fn default() -> Self { IgnitionDef { kind: "none".into(), frame: None, temp_k: None, mode: None, el_a: None, el_b: None, energy_kj: None } }
 }
 
 #[derive(Deserialize)]
@@ -125,6 +136,26 @@ impl Scene {
     /// Resolve ignition frame from either ignition.frame or legacy ignition_frame.
     fn spark_frame(&self) -> Option<u64> {
         self.ignition.frame.or(self.ignition_frame)
+    }
+
+    /// Fire the ignition event on a loaded State.
+    fn fire_ignition(&self, st: &mut State) {
+        const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
+        let mode_str = self.ignition.mode.as_deref().unwrap_or("discharge");
+        let mode: u8 = match mode_str {
+            "photon"    => 0,
+            "discharge" => 1,
+            "collision" => 2,
+            _           => 1,
+        };
+        let el_a = self.ignition.el_a.as_deref()
+            .and_then(|s| EL_SYMS.iter().position(|&e| e == s))
+            .unwrap_or(255);
+        let el_b = self.ignition.el_b.as_deref()
+            .and_then(|s| EL_SYMS.iter().position(|&e| e == s))
+            .unwrap_or(255);
+        let energy_kj = self.ignition.energy_kj.unwrap_or(0.0);
+        inject_energy(st, mode, el_a, el_b, energy_kj);
     }
 }
 
@@ -378,13 +409,13 @@ fn run_single(st: &mut State, n_frames: u64, sep: &str, dump_atoms: bool, dump_b
                 for sj in (si+1)..n {
                     let i = slots[si]; let j = slots[sj];
                     let ei = st.el_idx[i]; let ej = st.el_idx[j];
-                    let (_, r0, _, noble) = pair_params(st, ei, ej);
+                    let (_, r0, _, noble, r_pi, p_bo3, p_bo4) = pair_params(st, ei, ej);
                     if noble { continue; }
                     let dx = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
                     let dy = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
                     let dz = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
                     let r  = (dx*dx+dy*dy+dz*dz).sqrt();
-                    let bo = bond_order(r, r0);
+                    let bo = bond_order_total(r, r0, r_pi, p_bo3, p_bo4);
                     if bo < 0.01 { continue; }
                     let sym_i = EL_SYMS.get(ei).unwrap_or(&"?");
                     let sym_j = EL_SYMS.get(ej).unwrap_or(&"?");
@@ -491,9 +522,7 @@ fn sweep_spark_row(scene: &Scene, n_frames: u64, gamma: f64, spark_f: u64)
     load_scene(&mut st, scene);
     set_gamma(&mut st, gamma);
     for _ in 0..spark_f { step_frame_inner(&mut st); }
-    let cx = st.width_pm * 0.5;
-    let cy = st.height_pm * 0.5;
-    spark(&mut st, cx, cy);
+    scene.fire_ignition(&mut st);
     for _ in spark_f..n_frames { step_frame_inner(&mut st); }
     let total = count_bonds(&st);
     let (oh, oo, hh) = bond_counts_by_type(&st);
@@ -536,9 +565,7 @@ fn sweep_morse_row(scene: &Scene, n_frames: u64, morse: f64, spark_f: u64)
     load_scene(&mut st, scene);
     st.morse_scale = morse;
     for _ in 0..spark_f { step_frame_inner(&mut st); }
-    let cx = st.width_pm * 0.5;
-    let cy = st.height_pm * 0.5;
-    spark(&mut st, cx, cy);
+    scene.fire_ignition(&mut st);
     for _ in spark_f..n_frames { step_frame_inner(&mut st); }
     let (oh, oo, hh) = bond_counts_by_type(&st);
     let total = count_bonds(&st);
@@ -636,12 +663,11 @@ fn main() {
         let mut st = State::new();
         load_scene(&mut st, &scene);
         if do_spark {
-            let cx = st.width_pm * 0.5;
-            let cy = st.height_pm * 0.5;
             let spark_f = scene.spark_frame().unwrap_or(10);
             for _ in 0..spark_f { step_frame_inner(&mut st); }
-            spark(&mut st, cx, cy);
-            eprintln!("[spark] fired at frame {spark_f}, cx={cx:.0}pm cy={cy:.0}pm");
+            scene.fire_ignition(&mut st);
+            eprintln!("[ignition] fired at frame {spark_f} mode={}",
+                scene.ignition.mode.as_deref().unwrap_or("discharge"));
         }
         run_single(&mut st, n_frames, sep, dump_atoms, dump_bo);
         if do_reaction { print_reaction_summary(&st); }

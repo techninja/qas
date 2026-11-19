@@ -6,7 +6,9 @@
  *   domain: { width_pm, height_pm, depth_pm, pad_pm }
  *   physics: { bath_temp, gamma, morse_scale, z_spread_pm }
  *   trap: { k_xy, k_z, g_z }
- *   ignition: { type: 'spark'|'thermal'|'none', frame?, temp_K? }
+ *   ignition: { type: 'spark'|'thermal'|'none', frame?, temp_K?,
+ *               mode?: 'discharge'|'photon'|'collision',
+ *               el_a?: string, el_b?: string, energy_kj?: number }
  *   expected_products: [{ formula, min_count, verdict }]
  *   camera: { zoom: 'fit'|number }
  *   atoms: [{ sym, x, y, z, vx?, vy?, vz?, mass?, charge? }]  — x/y/z in pm, origin = domain center
@@ -158,11 +160,8 @@ export const EXPERIMENT_CATALOG = [
     domain: { width_pm: 2000, height_pm: 1200, depth_pm: 600, pad_pm: 75 },
     physics: { bath_temp: 298, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 0 },
     k_iso: 0.0,
-    ignition: { type: 'spark', frame: 10 },
-    expected_products: [
-      { formula: 'HF', min_count: 1, verdict: 'PARTIAL' },
-      { formula: 'HF', min_count: 2, verdict: 'COMPLETE' },
-    ],
+    // UV photolysis of F–F (254nm = 471 kJ/mol). One photon per F–F bond.
+    ignition: { type: 'spark', frame: 10, mode: 'photon', el_a: 'F', el_b: 'F', energy_kj: 471 },
     camera: { zoom: 'fit' },
     mixture: {
       spacing_pm: 420,

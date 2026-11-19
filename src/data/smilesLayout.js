@@ -45,7 +45,7 @@ function defaultCharge(sym, bondedSyms) {
  * Place atoms in 2D using a DFS tree walk.
  * Returns positions as Float64Array of [x0,y0, x1,y1, ...] in pm, origin = centroid.
  */
-function layoutGraph(atoms, bonds) {
+function layoutGraph(atoms, bonds, bondParamsOverride = {}) {
   const n = atoms.length;
   const x = new Float64Array(n);
   const y = new Float64Array(n);
@@ -81,7 +81,9 @@ function layoutGraph(atoms, bonds) {
 
     children.forEach(({ to, order }, ci) => {
       const angle = startAngle + ci * spread;
-      const r = bondLength(symB, atoms[to].sym);
+      // Check bondParams override first (keyed as "i-j" with sorted indices)
+      const bkey = [node, to].sort((a,b)=>a-b).join('-');
+      const r = bondParamsOverride[bkey]?.r0 ?? bondLength(symB, atoms[to].sym);
       dfs(to, node, px + r * Math.cos(angle), py + r * Math.sin(angle), angle);
     });
   };
@@ -120,13 +122,13 @@ function layoutGraph(atoms, bonds) {
  * @returns {{ atoms, bonds, angles }}
  */
 export function fromSmiles(smi, opts = {}) {
-  const { z = 0, zSpread = 0, charges = true } = opts;
+  const { z = 0, zSpread = 0, charges = true, bondParams = {} } = opts;
 
   const graph = expandHydrogens(parseSmiles(smi));
   const { atoms: gatoms, bonds: gbonds } = graph;
   const n = gatoms.length;
 
-  const { x, y } = layoutGraph(gatoms, gbonds);
+  const { x, y } = layoutGraph(gatoms, gbonds, bondParams);
 
   // Adjacency for charge assignment
   const adj = Array.from({ length: n }, () => []);
@@ -256,7 +258,7 @@ export function packMixture({ components, spacing_pm, width_pm, height_pm, depth
       const cy = (rng() * 2 - 1) * hh;
       const cz = (rng() * 2 - 1) * hd;
       // Check atom-to-atom separation against all previously placed atoms
-      let mol = fromSmiles(smiles, { charges: true });
+      let mol = fromSmiles(smiles, { charges: true, bondParams });
       mol = rotateMol3D(mol, rng);
       const candidateAtoms = mol.atoms.map((a) => [a.x + cx, a.y + cy, a.z + cz]);
       const ok = candidateAtoms.every(([ax, ay, az]) =>

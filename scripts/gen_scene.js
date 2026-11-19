@@ -30,18 +30,33 @@ for (const sym of EL_ORDER) {
   el_table.push(e.epsilon, e.sigma, e.reaxV, e.reaxKover, e.reaxCsat, e.maxBonds);
 }
 
-const pair_table = new Array(N * N * 4).fill(0);
+// π BO parameters from LAMMPS ffield.reax (pbo3, pbo4, r_pi in pm from cov.r2).
+// pbo3=1 in ffield means no π component for that pair.
+const PI_PARAMS = {
+  'O-O': [111.4, -0.2716, 7.8369],
+  'C-C': [123.9, -0.2086, 8.6394],
+  'C-O': [117.5, -0.2763, 7.0279],
+  'C-N': [120.2, -0.3456, 7.0651],
+  'N-N': [116.5, -0.1873, 10.5092],
+  'N-O': [113.9, -0.3263, 7.0000],
+};
+
+const pair_table = new Array(N * N * 7).fill(0);
 for (let a = 0; a < N; a++) {
   for (let b = 0; b < N; b++) {
-    const base = (a * N + b) * 4;
+    const base = (a * N + b) * 7;
     const symA = EL_ORDER[a], symB = EL_ORDER[b];
     const key = [symA, symB].sort().join('-');
     const bp = BOND_TABLE[key] ?? { De: 310, r0: 135, alpha: 1.8 };
     const noble = ELEMENTS[symA].maxBonds === 0 || ELEMENTS[symB].maxBonds === 0;
+    const pi = PI_PARAMS[key] ?? [0, 0, 0];
     pair_table[base  ] = bp.De;
     pair_table[base+1] = bp.r0;
     pair_table[base+2] = bp.alpha;
     pair_table[base+3] = noble ? 1 : 0;
+    pair_table[base+4] = pi[0]; // r_pi
+    pair_table[base+5] = pi[1]; // p_bo3
+    pair_table[base+6] = pi[2]; // p_bo4
   }
 }
 
@@ -161,9 +176,13 @@ function serializeExperiment(spec) {
     k_iso: spec.k_iso ?? 0.0,
 
     ignition: {
-      type:    ignition.type,
-      frame:   ignition.frame   ?? null,
-      temp_K:  ignition.temp_K  ?? null,
+      type:      ignition.type,
+      frame:     ignition.frame     ?? null,
+      temp_K:    ignition.temp_K    ?? null,
+      mode:      ignition.mode      ?? null,
+      el_a:      ignition.el_a      ?? null,
+      el_b:      ignition.el_b      ?? null,
+      energy_kj: ignition.energy_kj ?? null,
     },
     // Legacy field read by CLI --spark flag
     ignition_frame: ignition.frame ?? null,

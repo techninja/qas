@@ -11,6 +11,7 @@ export const step_frame: () => number;
 export const wasm_add_atom: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
 export const wasm_add_impulse: (a: number, b: number, c: number) => void;
 export const wasm_init: () => void;
+export const wasm_inject_energy: (a: number, b: number, c: number, d: number) => void;
 export const wasm_remove_atom: (a: number) => void;
 export const wasm_seed_bond: (a: number, b: number, c: number, d: number, e: number) => void;
 export const wasm_set_angles: (a: number, b: number) => void;

@@ -18,7 +18,7 @@ export const elIndex = (sym) => EL_SYMBOLS.indexOf(sym);
 
 const N_EL       = 16;
 const EL_STRIDE  = 6;  // lj_eps, lj_sig, reaxV, reaxKover, reaxCsat, maxBonds
-const PAIR_STRIDE = 4; // De, r0, alpha, is_noble
+const PAIR_STRIDE = 7; // De, r0, alpha, is_noble, r_pi, p_bo3, p_bo4
 
 // Slot → atom id mapping (JS side mirror)
 const _slotToId  = new Map();
@@ -86,6 +86,17 @@ function _sendElementTable() {
   _wasm.wasm_set_element_table(buf);
 }
 
+// π BO parameters from LAMMPS ffield.reax (pbo3, pbo4, r_pi in pm from cov.r2).
+// pbo3=1 in ffield means no π component for that pair.
+const PI_PARAMS = {
+  'O-O': [111.4, -0.2716, 7.8369],
+  'C-C': [123.9, -0.2086, 8.6394],
+  'C-O': [117.5, -0.2763, 7.0279],
+  'C-N': [120.2, -0.3456, 7.0651],
+  'N-N': [116.5, -0.1873, 10.5092],
+  'N-O': [113.9, -0.3263, 7.0000],
+};
+
 function _sendPairTable() {
   const buf = new Float64Array(N_EL * N_EL * PAIR_STRIDE);
   for (let ei = 0; ei < N_EL; ei++) {
@@ -94,11 +105,16 @@ function _sendPairTable() {
       const elA  = ELEMENTS[symA],  elB  = ELEMENTS[symB];
       const noble = elA.maxBonds === 0 || elB.maxBonds === 0;
       const p    = noble ? { De: 0, r0: 200, alpha: 1.8 } : getBondParams(symA, symB);
+      const key  = [symA, symB].sort().join('-');
+      const pi   = PI_PARAMS[key] ?? [0, 0, 0];
       const base = (ei * N_EL + ej) * PAIR_STRIDE;
       buf[base  ] = p.De;
       buf[base+1] = p.r0;
       buf[base+2] = p.alpha ?? 1.8;
       buf[base+3] = noble ? 1 : 0;
+      buf[base+4] = pi[0];
+      buf[base+5] = pi[1];
+      buf[base+6] = pi[2];
     }
   }
   _lastPairBuf = buf;
@@ -213,10 +229,25 @@ export function wasmAddImpulse(atomId, dvx, dvy) {
   _wasm.wasm_add_impulse(slot, dvx, dvy);
 }
 
-/** Spark ignition — stretches bonds, kicks free atoms toward canvas center. */
+/** Spark ignition — discharge mode (backward compat). */
 export function wasmSpark(cxPm, cyPm) {
   if (!_ready) return;
   _wasm.wasm_spark(cxPm, cyPm);
+}
+
+/**
+ * Targeted energy injection.
+ * mode: 'discharge'|'photon'|'collision'
+ * elA/elB: element symbols for photon targeting (null = any)
+ * energyKj: kJ/mol per bond/atom
+ */
+export function wasmInjectEnergy(mode, elA, elB, energyKj) {
+  if (!_ready) return;
+  const MODE = { discharge: 1, photon: 0, collision: 2 };
+  const modeInt = MODE[mode] ?? 1;
+  const elAIdx = elA ? EL_SYMBOLS.indexOf(elA) : 255;
+  const elBIdx = elB ? EL_SYMBOLS.indexOf(elB) : 255;
+  _wasm.wasm_inject_energy(modeInt, elAIdx < 0 ? 255 : elAIdx, elBIdx < 0 ? 255 : elBIdx, energyKj ?? 0);
 }
 
 // ─── Per-frame step ───────────────────────────────────────────────────────────

@@ -24,6 +24,13 @@ export function wasm_add_impulse(slot: number, dvx: number, dvy: number): void;
 
 export function wasm_init(): void;
 
+/**
+ * Targeted energy injection.
+ * mode: 0=photon (bond-selective), 1=discharge (old spark), 2=collision (uniform kick)
+ * el_a/el_b: element indices to target (255=any). energy_kj: kJ/mol per bond/atom.
+ */
+export function wasm_inject_energy(mode: number, el_a: number, el_b: number, energy_kj: number): void;
+
 export function wasm_remove_atom(slot: number): void;
 
 export function wasm_seed_bond(slot_i: number, slot_j: number, de: number, r0: number, alpha: number): void;
@@ -69,6 +76,7 @@ export interface InitOutput {
     readonly wasm_add_atom: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly wasm_add_impulse: (a: number, b: number, c: number) => void;
     readonly wasm_init: () => void;
+    readonly wasm_inject_energy: (a: number, b: number, c: number, d: number) => void;
     readonly wasm_remove_atom: (a: number) => void;
     readonly wasm_seed_bond: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasm_set_angles: (a: number, b: number) => void;

@@ -77,6 +77,7 @@ const SimState = {
   domainDepth: 600.0,  // z-domain depth — atoms wrap within [-300, 300]pm
   // Isotropic confinement stiffness (kJ/mol/pm²). 0 = pure PBC.
   k_iso: 0.0,
+  currentIgnition: null,  // ignition block from current experiment spec
   atomDensity: null,
   bondOrders: new Map(),
   orbitalCoeffs: null,

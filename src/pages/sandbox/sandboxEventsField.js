@@ -24,7 +24,7 @@ import { updateInspectorUI } from '#sim/ui.js';
 import { openElementPicker, spawnAt } from '#sim/elementPicker.js';
 import { ELEMENTS } from '#data/elements.js';
 import { sx, sy, pxToPm } from '#utils/coords.js';
-import { wasmAddImpulse, wasmSpark, wasmSetDrag } from '#sim/wasmBridge.js';
+import { wasmAddImpulse, wasmSpark, wasmInjectEnergy, wasmSetDrag } from '#sim/wasmBridge.js';
 
 const DOUBLE_TAP_MS  = 300;
 const DRAG_THRESHOLD = 8;    // px before tap becomes aim
@@ -346,12 +346,17 @@ export function bindFieldEvents() {
   document.getElementById('btnOpenPicker')?.addEventListener('click', openElementPicker);
 
   document.getElementById('btnSparkIgnition').addEventListener('click', () => {
-    // Spark at domain center (not canvas center)
+    const ign = SimState.currentIgnition;
     const cxPm = (SimState.domainW ?? 2000) * 0.5;
     const cyPm = (SimState.domainH ?? 1200) * 0.5;
-    wasmSpark(cxPm, cyPm);
+    if (ign?.mode && ign.mode !== 'discharge') {
+      wasmInjectEnergy(ign.mode, ign.el_a ?? null, ign.el_b ?? null, ign.energy_kj ?? 0);
+      addReactionLog(`Injected ${ign.mode} (${ign.energy_kj ?? '?'} kJ/mol).`, 0, 'Activation');
+    } else {
+      wasmSpark(cxPm, cyPm);
+      addReactionLog('Injected Activation Spark (Eₐ).', 0, 'Activation');
+    }
     SimState.waves.push({ x: sim.width*0.5, y: sim.height*0.5, r: 8, maxR: 110, alpha: 0.85, color: '#f59e0b' });
-    addReactionLog('Injected Activation Spark (Eₐ).', 0, 'Activation');
   });
 }
 

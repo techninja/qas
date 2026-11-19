@@ -2,7 +2,7 @@
 
 pub const ATOM_STRIDE:  usize = 14;
 pub const BOND_STRIDE:  usize = 7;
-pub const PAIR_STRIDE:  usize = 4;
+pub const PAIR_STRIDE:  usize = 7;
 pub const EL_STRIDE:    usize = 6;
 pub const REAX_STRIDE:  usize = 3;
 pub const ANGLE_STRIDE: usize = 8;
@@ -187,7 +187,7 @@ pub fn normal(rng: &mut u64) -> f64 {
 }
 
 #[inline]
-pub fn bond_order(r: f64, r0: f64) -> f64 {
+pub fn bond_order_sigma(r: f64, r0: f64) -> f64 {
     if r <= r0 { return 1.0; }
     let cutoff = 2.4 * r0;
     if r >= cutoff { return 0.0; }
@@ -195,14 +195,31 @@ pub fn bond_order(r: f64, r0: f64) -> f64 {
     (-ABO * s * s).exp()
 }
 
-pub fn pair_params(st: &State, ei: usize, ej: usize) -> (f64, f64, f64, bool) {
+/// π component: ReaxFF BO_pi = exp(p_bo3 * (r/r_pi)^p_bo4). r_pi=0 → no π.
+#[inline]
+pub fn bond_order_pi(r: f64, r_pi: f64, p_bo3: f64, p_bo4: f64) -> f64 {
+    if r_pi < 1.0 { return 0.0; }
+    let x = (r / r_pi).powf(p_bo4);
+    (p_bo3 * x).exp()
+}
+
+#[inline]
+pub fn bond_order_total(r: f64, r0: f64, r_pi: f64, p_bo3: f64, p_bo4: f64) -> f64 {
+    bond_order_sigma(r, r0) + bond_order_pi(r, r_pi, p_bo3, p_bo4)
+}
+
+/// Returns (de, r0, alpha, noble, r_pi, p_bo3, p_bo4)
+pub fn pair_params(st: &State, ei: usize, ej: usize) -> (f64, f64, f64, bool, f64, f64, f64) {
     let (a, b) = if ei <= ej { (ei, ej) } else { (ej, ei) };
-    let base = (a * N_ELEMENTS + b) * PAIR_STRIDE;
+    let base  = (a * N_ELEMENTS + b) * PAIR_STRIDE;
     let de    = st.pair_table[base];
     let r0    = st.pair_table[base + 1];
     let alpha = st.pair_table[base + 2];
     let noble = st.pair_table[base + 3] > 0.5;
-    (de, r0, alpha, noble)
+    let r_pi  = st.pair_table[base + 4];
+    let p_bo3 = st.pair_table[base + 5];
+    let p_bo4 = st.pair_table[base + 6];
+    (de, r0, alpha, noble, r_pi, p_bo3, p_bo4)
 }
 
 /// Minimum-image displacement under PBC.

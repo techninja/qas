@@ -111,7 +111,7 @@ pub fn accumulate_forces(st: &mut State) {
 
     for &(i, j) in &pair_list {
         let ei = st.el_idx[i]; let ej = st.el_idx[j];
-        let (de, r0, al, noble) = pair_params(st, ei, ej);
+        let (de, r0, al, noble, r_pi, p_bo3, p_bo4) = pair_params(st, ei, ej);
         let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
         let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
         let dz     = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
@@ -119,14 +119,15 @@ pub fn accumulate_forces(st: &mut State) {
         let r2 = (dx*dx + dy*dy + dz*dz).max(1.0);
         let r  = r2.sqrt();
         let nx = dx/r; let ny = dy/r; let nz = dz/r;
-        let bo = if noble { 0.0 } else { bond_order(r, r0) };
-        bo_sum[i] += bo; bo_sum[j] += bo;
+        let bo_s = if noble { 0.0 } else { bond_order_sigma(r, r0) };
+        let bo   = if noble { 0.0 } else { bo_s + bond_order_pi(r, r_pi, p_bo3, p_bo4) };
+        bo_sum[i] += bo_s; bo_sum[j] += bo_s; // overcoord uses σ-only (π correction implicit)
         let excluded = excl_test(&excl, i, j);
         let al_pm = al / 100.0;
-        let f_morse = if bo > 1e-6 {
+        let f_morse = if bo_s > 1e-6 {
             let u  = (al_pm * (r - r0)).max(-1.15);
             let eu = (-u).exp();
-            (2.0 * al_pm * de * st.morse_scale * eu * (eu - bo)).clamp(-F_MAX, F_MAX)
+            (2.0 * al_pm * de * st.morse_scale * eu * (eu - bo_s)).clamp(-F_MAX, F_MAX)
         } else { 0.0 };
         let lj_w = if excluded || bo >= BO_ON { 0.0 } else { 1.0 - bo };
         let eps_i = st.atoms[i*ATOM_STRIDE+11]; let eps_j = st.atoms[j*ATOM_STRIDE+11];
@@ -159,7 +160,7 @@ pub fn accumulate_forces(st: &mut State) {
     // ReaxFF overcoordination
     for &(i, j) in &pair_list {
         let ei = st.el_idx[i]; let ej = st.el_idx[j];
-        let (_, r0, _, noble) = pair_params(st, ei, ej);
+        let (_, r0, _, noble, r_pi, p_bo3, p_bo4) = pair_params(st, ei, ej);
         if noble { continue; }
         let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
         let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
@@ -167,7 +168,7 @@ pub fn accumulate_forces(st: &mut State) {
         let (dx, dy, dz) = mic(dx_raw, dy_raw, dz, st.width_pm, st.height_pm, st.depth_pm);
         let r = (dx*dx + dy*dy + dz*dz).sqrt().max(1.0);
         let nx = dx/r; let ny = dy/r; let nz = dz/r;
-        let bo = bond_order(r, r0);
+        let bo = bond_order_sigma(r, r0);
         if bo < 1e-4 { continue; }
         let dbo_dr = if r <= r0 { 0.0 } else {
             let s = (r - r0) / r0;
@@ -188,10 +189,11 @@ pub fn accumulate_forces(st: &mut State) {
     {
         let sato = |el: usize| -> (f64, f64, f64) {
             match el {
-                0 => (0.15, 0.08, -1.0000),
-                1 => (0.18, 0.25, -0.3333),
-                2 => (0.18, 0.25, -0.2870),
-                3 => (0.18, 0.25, -0.2505),
+                0 => (0.15, 0.08, -1.0000), // H
+                1 => (0.18, 0.25, -0.3333), // C
+                2 => (0.18, 0.25, -0.2870), // N
+                3 => (0.18, 0.25, -0.2505), // O
+                4 => (0.15, 0.08, -1.0000), // F — back-attack, same geometry as H
                 _ => (0.00, 0.00,  0.0000),
             }
         };
@@ -238,7 +240,7 @@ pub fn accumulate_forces(st: &mut State) {
                     let eb = st.el_idx[bb];
                     let (ks0_b, ks_ang_b, cos_ts_b) = sato(eb);
                     if ks0_b == 0.0 { continue; }
-                    let (de_ab, r0_ab, al_ab, noble_ab) = pair_params(st, ea, eb);
+                    let (de_ab, r0_ab, al_ab, noble_ab, _, _, _) = pair_params(st, ea, eb);
                     if noble_ab { continue; }
                     let dxab_raw = st.atoms[bb*ATOM_STRIDE  ] - st.atoms[a*ATOM_STRIDE  ];
                     let dyab_raw = st.atoms[bb*ATOM_STRIDE+1] - st.atoms[a*ATOM_STRIDE+1];
@@ -247,8 +249,8 @@ pub fn accumulate_forces(st: &mut State) {
                     let r_ab = (dxab*dxab + dyab*dyab + dzab*dzab).sqrt().max(1.0);
                     if r_ab >= 1.8 * r0_ab { continue; }
                     let ec = st.el_idx[bc];
-                    let (de_bc, r0_bc, al_bc, _)      = pair_params(st, eb, ec);
-                    let (de_ca, r0_ca, al_ca, noble_ca) = pair_params(st, ec, ea);
+                    let (de_bc, r0_bc, al_bc, _, _, _, _) = pair_params(st, eb, ec);
+                    let (de_ca, r0_ca, al_ca, noble_ca, _, _, _) = pair_params(st, ec, ea);
                     if noble_ca { continue; }
                     let dxbc_raw = st.atoms[bc*ATOM_STRIDE  ] - st.atoms[bb*ATOM_STRIDE  ];
                     let dybc_raw = st.atoms[bc*ATOM_STRIDE+1] - st.atoms[bb*ATOM_STRIDE+1];
@@ -323,8 +325,8 @@ pub fn accumulate_forces(st: &mut State) {
         let rj = (jx*jx+jy*jy+jz*jz).sqrt().max(20.0);
         let rk = (kx*kx+ky*ky+kz*kz).sqrt().max(20.0);
         // Gate by bond order — angle force vanishes as bonds break
-        let bo_ba = bond_order(rj, r0_ba);
-        let bo_bc = bond_order(rk, r0_bc);
+        let bo_ba = bond_order_sigma(rj, r0_ba);
+        let bo_bc = bond_order_sigma(rk, r0_bc);
         let gate  = bo_ba * bo_bc;
         if gate < 1e-6 { continue; }
         let ux = jx/rj; let uy = jy/rj; let uz = jz/rj;

@@ -178,6 +178,14 @@ mod wasm_api {
         STATE.with(|s| spark(&mut s.borrow_mut(), cx_pm, cy_pm));
     }
 
+    /// Targeted energy injection.
+    /// mode: 0=photon (bond-selective), 1=discharge (old spark), 2=collision (uniform kick)
+    /// el_a/el_b: element indices to target (255=any). energy_kj: kJ/mol per bond/atom.
+    #[wasm_bindgen]
+    pub fn wasm_inject_energy(mode: u8, el_a: usize, el_b: usize, energy_kj: f64) {
+        STATE.with(|s| inject_energy(&mut s.borrow_mut(), mode, el_a, el_b, energy_kj));
+    }
+
     #[wasm_bindgen]
     pub fn step_frame() -> u32 {
         STATE.with(|s| step_frame_inner(&mut s.borrow_mut()))

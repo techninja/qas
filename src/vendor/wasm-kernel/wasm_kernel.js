@@ -99,6 +99,19 @@ export function wasm_init() {
 }
 
 /**
+ * Targeted energy injection.
+ * mode: 0=photon (bond-selective), 1=discharge (old spark), 2=collision (uniform kick)
+ * el_a/el_b: element indices to target (255=any). energy_kj: kJ/mol per bond/atom.
+ * @param {number} mode
+ * @param {number} el_a
+ * @param {number} el_b
+ * @param {number} energy_kj
+ */
+export function wasm_inject_energy(mode, el_a, el_b, energy_kj) {
+    wasm.wasm_inject_energy(mode, el_a, el_b, energy_kj);
+}
+
+/**
  * @param {number} slot
  */
 export function wasm_remove_atom(slot) {
