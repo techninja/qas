@@ -25,6 +25,7 @@ pub const MAX_BONDS:    usize = 1024;
 pub const MAX_ANGLES:   usize = 2048;
 pub const MAX_EVENTS:   usize = 256;
 pub const N_ELEMENTS:   usize = 16;
+pub const MORSE_SEED_STRIDE: usize = 5; // i, j, de, r0, alpha
 
 // ── Cell list ─────────────────────────────────────────────────────────────────
 pub const R_CUT: f64 = 800.0; // pm — global pair cutoff
@@ -112,6 +113,10 @@ pub struct State {
     pub spark_cooldown:   u32,
     pub spark_ke_thresh:  f64,
     pub cell_list:    CellList,
+    /// Per-atom-pair Morse override: [i, j, de, r0, alpha] × n_morse_seed.
+    /// Written at scene load; never cleared by compute_bond_list.
+    pub morse_seed:   Vec<f64>,
+    pub n_morse_seed: usize,
 }
 
 impl State {
@@ -151,6 +156,8 @@ impl State {
             spark_cooldown: 0,
             spark_ke_thresh: 0.0,
             cell_list:  CellList::new(),
+            morse_seed:   vec![0.0; MAX_BONDS * MORSE_SEED_STRIDE],
+            n_morse_seed: 0,
         }
     }
 
@@ -229,4 +236,19 @@ pub fn mic(dx: f64, dy: f64, dz: f64, w: f64, h: f64, d: f64) -> (f64, f64, f64)
     let dy = dy - h * (dy / h).round();
     let dz = if d > 0.0 { dz - d * (dz / d).round() } else { dz };
     (dx, dy, dz)
+}
+
+/// Look up per-atom-pair Morse override. Returns (de, r0, alpha) or None.
+#[inline]
+pub fn morse_override(st: &State, i: usize, j: usize) -> Option<(f64, f64, f64)> {
+    let (a, b) = if i < j { (i, j) } else { (j, i) };
+    for k in 0..st.n_morse_seed {
+        let base = k * MORSE_SEED_STRIDE;
+        let si = st.morse_seed[base  ] as usize;
+        let sj = st.morse_seed[base+1] as usize;
+        if si == a && sj == b {
+            return Some((st.morse_seed[base+2], st.morse_seed[base+3], st.morse_seed[base+4]));
+        }
+    }
+    None
 }

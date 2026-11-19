@@ -101,7 +101,7 @@ pub fn inject_energy(st: &mut State, mode: u8, el_a: usize, el_b: usize, energy_
     st.spark_cooldown = 6000;
 }
 
-/// Photon: deposit energy_kj into each pair with BO > BO_REPORT matching el_a–el_b.
+/// Photon: deposit energy_kj into each pair matching el_a–el_b with BO > BO_REPORT_OFF.
 fn inject_photon(st: &mut State, el_a: usize, el_b: usize, energy_kj: f64) {
     let any = 255usize;
     let slots = st.slots.clone();

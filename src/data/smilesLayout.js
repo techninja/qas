@@ -219,7 +219,7 @@ export function rotateMol3D(mol, rng) {
  * @param {number} [opts.seed]       RNG seed for reproducibility (default 42)
  * @returns {{ atoms, bonds, angles }}
  */
-export function packMixture({ components, spacing_pm, width_pm, height_pm, depth_pm, pad_pm = 75, seed = 42 }) {
+export function packMixture({ components, spacing_pm, width_pm, height_pm, depth_pm, pad_pm = 75, seed = 42, atomMinSep = 220 }) {
   // Seeded xorshift RNG → uniform [0,1)
   let s = BigInt(seed === 0 ? 1 : seed);
   const rng = () => {
@@ -245,7 +245,7 @@ export function packMixture({ components, spacing_pm, width_pm, height_pm, depth
   const hw = width_pm  * 0.5 - pad_pm;
   const hh = height_pm * 0.5 - pad_pm;
   const hd = depth_pm  * 0.5 - pad_pm;
-  const atomMinSep = 220; // pm — safely outside LJ repulsive wall for all element pairs
+  const atomMinSep_val = atomMinSep; // pm — safely outside LJ repulsive wall
 
   const placedAtoms = []; // flat list of all placed atom positions [x,y,z]
   const out = { atoms: [], bonds: [], angles: [] };
@@ -264,7 +264,7 @@ export function packMixture({ components, spacing_pm, width_pm, height_pm, depth
       const ok = candidateAtoms.every(([ax, ay, az]) =>
         placedAtoms.every(([px, py, pz]) => {
           const d2 = (ax-px)**2 + (ay-py)**2 + (az-pz)**2;
-          return d2 >= atomMinSep * atomMinSep;
+          return d2 >= atomMinSep_val * atomMinSep_val;
         })
       );
       if (!ok) continue;

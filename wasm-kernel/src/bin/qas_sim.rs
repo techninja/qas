@@ -2,52 +2,28 @@
  * qas_sim — headless CLI simulation harness.
  *
  * Usage:
- *   # Single run, TSV per-frame output
  *   cargo run --features cli --bin qas_sim -- scenes/water_cluster.json 600
- *   cargo run --features cli --bin qas_sim -- scenes/water_cluster.json 600 --csv
- *
- *   # Gamma sweep — runs scene N times across log-spaced gamma values
- *   cargo run --features cli --bin qas_sim -- scenes/water_cluster.json 600 --sweep
- *   cargo run --features cli --bin qas_sim -- scenes/water_cluster.json 600 --sweep --csv
- *
- *   # Parallel sweeps (Rayon — all sweep modes, CLI only)
- *   cargo run --features parallel --bin qas_sim -- scenes/knallgas.json 3000 --sweep-spark
- *   npm run sim:par -- scenes/knallgas.json 3000 --sweep-spark
- *
- *   # Spark × gamma sweep — 2D grid (gamma × spark_frame), reports OH/OO/HH bond counts
- *   cargo run --features cli --bin qas_sim -- scenes/knallgas.json 3000 --sweep-spark
- *   cargo run --features cli --bin qas_sim -- scenes/knallgas.json 3000 --sweep-spark --csv
- *
- *   # Morse × spark sweep — 2D grid (morse_scale × spark_frame) at scene gamma
- *   cargo run --features cli --bin qas_sim -- scenes/knallgas.json 3000 --sweep-morse
- *   cargo run --features cli --bin qas_sim -- scenes/knallgas.json 3000 --sweep-morse --csv
- *
- *   # Single run with reaction summary (bond-type breakdown)
  *   cargo run --features cli --bin qas_sim -- scenes/knallgas.json 3000 --spark --reaction
+ *   cargo run --features cli --bin qas_sim -- scenes/knallgas.json 3000 --sweep-spark
+ *   cargo run --features cli --bin qas_sim -- scenes/knallgas.json 3000 --sweep-morse
+ *   cargo run --features cli --bin qas_sim -- scenes/knallgas.json 3000 --sweep-photon
+ *   cargo run --features cli --bin qas_sim -- scenes/water_cluster.json 600 --sweep
  *
- * Spike detection:
- *   A KE spike is flagged when KE > SPIKE_RATIO * rolling_mean(KE, window=20).
- *   On first spike: records frame, ke_ratio, bonds_lost, and whether KE recovered
- *   within RECOVERY_FRAMES frames (ke_ratio back below RECOVERY_THRESHOLD).
+ * All sweeps run in parallel via Rayon (always enabled for cli builds).
  *
  * Output columns (single run):
- *   frame  ke_kj  ke_target  ke_ratio  bonds  z_mean_pm  z_max_pm  events  bond_log
+ *   frame  ke_kj  ke_target  ke_ratio  bonds  z_mean_pm  z_max_pm  spike  events  bond_log
+ *
+ * Output columns (spark/morse/photon sweep):
+ *   <axis1>  spark_f  oh  oo  hh  total  rxn
  *
  * Output columns (gamma sweep):
- *   gamma  tau_fs  first_spike_frame  spike_ke_ratio  bonds_at_spike
- *   bonds_lost  recovered  final_bonds  final_ke_ratio  verdict
- *
- * Output columns (spark sweep):
- *   gamma  tau_fs  spark_f  oh  oo  hh  total  rxn
- *
- * Output columns (morse sweep):
- *   morse  spark_f  oh  oo  hh  total  rxn
+ *   gamma  tau_fs  first_spike  spike_ke_ratio  bonds_at_spike  bonds_lost  recovered  final_bonds  final_ke_ratio  verdict
  */
 
 use wasm_kernel::physics::*;
 use serde::Deserialize;
 use std::{env, fs, process};
-#[cfg(feature = "parallel")]
 use rayon::prelude::*;
 
 // ── Spike detection parameters ────────────────────────────────────────────────
@@ -68,8 +44,23 @@ const GAMMA_VALUES: &[f64] = &[
 const SPARK_FRAMES: &[u64] = &[3, 5, 10, 20, 40, 80, 160];
 
 // ── Morse scale sweep ─────────────────────────────────────────────────────────
-// Scales bond well depth De. >1 = deeper wells, harder to knock apart.
 const MORSE_VALUES: &[f64] = &[0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0];
+
+// ── Photon energy sweep ───────────────────────────────────────────────────────
+// kJ/mol deposited per target bond. Covers sub-threshold to well above De.
+const PHOTON_ENERGY_VALUES: &[f64] = &[
+    50.0, 100.0, 150.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 800.0,
+];
+
+/// Run `f` over `items` in parallel (Rayon), return results.
+fn par_sweep<T, R, F>(items: Vec<T>, f: F) -> Vec<R>
+where
+    T: Send + Sync + Copy,
+    R: Send,
+    F: Fn(T) -> R + Send + Sync,
+{
+    items.par_iter().map(|&x| f(x)).collect()
+}
 
 // ── Scene / atom definitions ──────────────────────────────────────────────────
 
@@ -235,6 +226,21 @@ fn load_scene(st: &mut State, scene: &Scene) {
         st.bonds[b*BOND_STRIDE+5] = 1.0;
         st.bonds[b*BOND_STRIDE+6] = 1.0;
         if b >= st.n_bonds { st.n_bonds = b + 1; }
+        // Write Morse override if params differ from pair_table defaults
+        let ei = st.el_idx[bond.i]; let ej = st.el_idx[bond.j];
+        let (de_pt, r0_pt, al_pt, _, _, _, _) = pair_params(&st, ei, ej);
+        if (bond.de - de_pt).abs() > 0.5 || (bond.r0 - r0_pt).abs() > 0.5 || (bond.alpha - al_pt).abs() > 0.001 {
+            let k = st.n_morse_seed;
+            if k < MAX_BONDS {
+                let (a, bb) = if bond.i < bond.j { (bond.i, bond.j) } else { (bond.j, bond.i) };
+                st.morse_seed[k*MORSE_SEED_STRIDE  ] = a as f64;
+                st.morse_seed[k*MORSE_SEED_STRIDE+1] = bb as f64;
+                st.morse_seed[k*MORSE_SEED_STRIDE+2] = bond.de;
+                st.morse_seed[k*MORSE_SEED_STRIDE+3] = bond.r0;
+                st.morse_seed[k*MORSE_SEED_STRIDE+4] = bond.alpha;
+                st.n_morse_seed += 1;
+            }
+        }
     }
 
     if !scene.angles.is_empty() {
@@ -484,34 +490,19 @@ fn print_bond_summary(st: &State) {
     eprintln!("  bonds  {}", summary.join(" "));
 }
 // ── Spark × Gamma sweep ───────────────────────────────────────────────────────
-// 2D grid: for each (gamma, spark_frame) pair, run the scene and report
-// bond-type counts at end. Primary diagnostic for Knallgas completion.
 fn run_sweep_spark(scene: &Scene, n_frames: u64, sep: &str) {
     println!("gamma{sep}tau_fs{sep}spark_f{sep}oh{sep}oo{sep}hh{sep}total{sep}verdict");
-
-    // Build flat list of (gamma, spark_f) pairs, skipping invalid combos
     let pairs: Vec<(f64, u64)> = GAMMA_VALUES.iter()
         .flat_map(|&g| SPARK_FRAMES.iter().map(move |&sf| (g, sf)))
         .filter(|&(_, sf)| sf < n_frames)
         .collect();
-
-    #[cfg(feature = "parallel")]
-    let rows: Vec<_> = pairs.par_iter().map(|&(gamma, spark_f)| {
-        sweep_spark_row(scene, n_frames, gamma, spark_f)
-    }).collect();
-
-    #[cfg(not(feature = "parallel"))]
-    let rows: Vec<_> = pairs.iter().map(|&(gamma, spark_f)| {
-        sweep_spark_row(scene, n_frames, gamma, spark_f)
-    }).collect();
-
-    // Sort by (gamma, spark_f) for deterministic output
-    let mut rows = rows;
+    let mut rows: Vec<_> = pairs.par_iter()
+        .map(|&(gamma, spark_f)| sweep_spark_row(scene, n_frames, gamma, spark_f))
+        .collect();
     rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap().then(a.1.cmp(&b.1)));
     for (gamma, spark_f, oh, oo, hh, total, rxn) in rows {
-        let tau = 1.0 / gamma;
         println!("{:.3}{sep}{:.1}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}",
-            gamma, tau, spark_f, oh, oo, hh, total, rxn);
+            gamma, 1.0/gamma, spark_f, oh, oo, hh, total, rxn);
     }
 }
 
@@ -530,27 +521,15 @@ fn sweep_spark_row(scene: &Scene, n_frames: u64, gamma: f64, spark_f: u64)
 }
 
 // ── Morse × Spark sweep ───────────────────────────────────────────────────────
-// 2D grid: for each (morse_scale × spark_frame) at scene gamma.
-// Reveals whether deeper bond wells allow O-H bonds to survive post-reaction.
 fn run_sweep_morse(scene: &Scene, n_frames: u64, sep: &str) {
     println!("morse{sep}spark_f{sep}oh{sep}oo{sep}hh{sep}total{sep}rxn");
-
     let pairs: Vec<(f64, u64)> = MORSE_VALUES.iter()
         .flat_map(|&m| SPARK_FRAMES.iter().map(move |&sf| (m, sf)))
         .filter(|&(_, sf)| sf < n_frames)
         .collect();
-
-    #[cfg(feature = "parallel")]
-    let rows: Vec<_> = pairs.par_iter().map(|&(morse, spark_f)| {
-        sweep_morse_row(scene, n_frames, morse, spark_f)
-    }).collect();
-
-    #[cfg(not(feature = "parallel"))]
-    let rows: Vec<_> = pairs.iter().map(|&(morse, spark_f)| {
-        sweep_morse_row(scene, n_frames, morse, spark_f)
-    }).collect();
-
-    let mut rows = rows;
+    let mut rows: Vec<_> = pairs.par_iter()
+        .map(|&(morse, spark_f)| sweep_morse_row(scene, n_frames, morse, spark_f))
+        .collect();
     rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap().then(a.1.cmp(&b.1)));
     for (morse, spark_f, oh, oo, hh, total, rxn) in rows {
         println!("{:.2}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}",
@@ -573,21 +552,11 @@ fn sweep_morse_row(scene: &Scene, n_frames: u64, morse: f64, spark_f: u64)
 }
 
 // ── Gamma sweep ───────────────────────────────────────────────────────────────
-
 fn run_sweep(scene: &Scene, n_frames: u64, sep: &str) {
     println!("gamma{sep}tau_fs{sep}first_spike{sep}spike_ke_ratio{sep}bonds_at_spike{sep}bonds_lost{sep}recovered{sep}final_bonds{sep}final_ke_ratio{sep}verdict");
-
-    #[cfg(feature = "parallel")]
-    let rows: Vec<_> = GAMMA_VALUES.par_iter().map(|&gamma| {
-        sweep_gamma_row(scene, n_frames, gamma)
-    }).collect();
-
-    #[cfg(not(feature = "parallel"))]
-    let rows: Vec<_> = GAMMA_VALUES.iter().map(|&gamma| {
-        sweep_gamma_row(scene, n_frames, gamma)
-    }).collect();
-
-    let mut rows = rows;
+    let mut rows: Vec<_> = GAMMA_VALUES.par_iter()
+        .map(|&gamma| sweep_gamma_row(scene, n_frames, gamma))
+        .collect();
     rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
     for (gamma, tau, initial_bonds, final_bonds, final_ke_ratio, detector) in rows {
         let verdict    = detector.verdict(final_bonds, final_ke_ratio);
@@ -622,6 +591,42 @@ fn sweep_gamma_row(scene: &Scene, n_frames: u64, gamma: f64)
     (gamma, tau, initial_bonds, final_bonds, final_ke_ratio, detector)
 }
 
+// ── Photon energy × Spark sweep ────────────────────────────────────────────────────
+fn run_sweep_photon(scene: &Scene, n_frames: u64, sep: &str) {
+    println!("energy_kj{sep}spark_f{sep}oh{sep}oo{sep}hh{sep}total{sep}rxn");
+    let pairs: Vec<(f64, u64)> = PHOTON_ENERGY_VALUES.iter()
+        .flat_map(|&e| SPARK_FRAMES.iter().map(move |&sf| (e, sf)))
+        .filter(|&(_, sf)| sf < n_frames)
+        .collect();
+    let mut rows: Vec<_> = pairs.par_iter()
+        .map(|&(energy_kj, spark_f)| sweep_photon_row(scene, n_frames, energy_kj, spark_f))
+        .collect();
+    rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap().then(a.1.cmp(&b.1)));
+    for (energy_kj, spark_f, oh, oo, hh, total, rxn) in rows {
+        println!("{:.0}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}",
+            energy_kj, spark_f, oh, oo, hh, total, rxn);
+    }
+}
+
+fn sweep_photon_row(scene: &Scene, n_frames: u64, energy_kj: f64, spark_f: u64)
+    -> (f64, u64, usize, usize, usize, usize, String)
+{
+    let mut st = State::new();
+    load_scene(&mut st, scene);
+    // Override ignition energy, keep mode/el_a/el_b from scene
+    for _ in 0..spark_f { step_frame_inner(&mut st); }
+    let mode_str = scene.ignition.mode.as_deref().unwrap_or("discharge");
+    let mode: u8 = match mode_str { "photon" => 0, "collision" => 2, _ => 1 };
+    const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
+    let el_a = scene.ignition.el_a.as_deref().and_then(|s| EL_SYMS.iter().position(|&e| e == s)).unwrap_or(255);
+    let el_b = scene.ignition.el_b.as_deref().and_then(|s| EL_SYMS.iter().position(|&e| e == s)).unwrap_or(255);
+    inject_energy(&mut st, mode, el_a, el_b, energy_kj);
+    for _ in spark_f..n_frames { step_frame_inner(&mut st); }
+    let (oh, oo, hh) = bond_counts_by_type(&st);
+    let total = count_bonds(&st);
+    (energy_kj, spark_f, oh, oo, hh, total, rxn_verdict(oh, oo, hh))
+}
+
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 fn main() {
@@ -638,6 +643,7 @@ fn main() {
     let sweep        = args.iter().any(|a| a == "--sweep");
     let sweep_spark  = args.iter().any(|a| a == "--sweep-spark");
     let sweep_morse  = args.iter().any(|a| a == "--sweep-morse");
+    let sweep_photon = args.iter().any(|a| a == "--sweep-photon");
     let csv          = args.iter().any(|a| a == "--csv");
     let do_spark     = args.iter().any(|a| a == "--spark");
     let dump_atoms   = args.iter().any(|a| a == "--atoms");
@@ -657,6 +663,8 @@ fn main() {
         run_sweep_morse(&scene, n_frames, sep);
     } else if sweep_spark {
         run_sweep_spark(&scene, n_frames, sep);
+    } else if sweep_photon {
+        run_sweep_photon(&scene, n_frames, sep);
     } else if sweep {
         run_sweep(&scene, n_frames, sep);
     } else {

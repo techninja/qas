@@ -95,6 +95,8 @@ function serializeExperiment(spec) {
       height_pm: domain.height_pm,
       depth_pm:  domain.depth_pm,
       pad_pm:    domain.pad_pm,
+      seed:      spec.mixture.seed ?? 42,
+      atomMinSep: spec.mixture.atomMinSep ?? 220,
     });
     // Translate from center-relative to absolute pm (packMixture uses center-relative)
     atoms  = packed.atoms.map((a) => ({

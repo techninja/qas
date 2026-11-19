@@ -12,8 +12,8 @@ path = "src/bin/qas_sim.rs"
 required-features = ["cli"]
 
 [features]
-cli      = ["serde", "serde_json"]
-parallel = ["cli", "rayon"]
+cli      = ["serde", "serde_json", "rayon"]
+parallel = ["cli"]
 
 [dependencies]
 wasm-bindgen = "0.2"

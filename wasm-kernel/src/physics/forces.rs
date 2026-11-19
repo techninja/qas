@@ -120,7 +120,8 @@ pub fn accumulate_forces(st: &mut State) {
 
     for &(i, j) in &pair_list {
         let ei = st.el_idx[i]; let ej = st.el_idx[j];
-        let (de, r0, al, noble, r_pi, p_bo3, p_bo4) = pair_params(st, ei, ej);
+        let (de_pt, r0_pt, al_pt, noble, r_pi, p_bo3, p_bo4) = pair_params(st, ei, ej);
+        let (de, r0, al) = morse_override(st, i, j).unwrap_or((de_pt, r0_pt, al_pt));
         let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
         let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
         let dz     = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
@@ -261,7 +262,11 @@ pub fn accumulate_forces(st: &mut State) {
                     let dzab     = st.atoms[bb*ATOM_STRIDE+2] - st.atoms[a*ATOM_STRIDE+2];
                     let (dxab, dyab, dzab) = mic(dxab_raw, dyab_raw, dzab, st.width_pm, st.height_pm, st.depth_pm);
                     let r_ab = (dxab*dxab + dyab*dyab + dzab*dzab).sqrt().max(1.0);
-                    if r_ab >= 1.8 * r0_ab { continue; }
+                    // Cutoff: 1.8×r0 for most bonds; 2.5× for H-H and F-F
+                    // (needed for O•+H₂ and F•+H₂ reactions at safe molecule separation)
+                    let leps_cutoff = if (eb == 0 && st.el_idx[bc] == 0)
+                        || (eb == 4 && st.el_idx[bc] == 4) { 2.5 } else { 1.8 };
+                    if r_ab >= leps_cutoff * r0_ab { continue; }
                     let ec = st.el_idx[bc];
                     let (de_bc, r0_bc, al_bc, _, _, _, _) = pair_params(st, eb, ec);
                     let (de_ca, r0_ca, al_ca, noble_ca, _, _, _) = pair_params(st, ec, ea);
@@ -296,8 +301,17 @@ pub fn accumulate_forces(st: &mut State) {
                     let v_morse_bc = de_bc * (x_bc*x_bc - 2.0*x_bc);
                     let v_leps = q_ab + q_bc + q_ca - w;
                     if (v_leps - v_morse_bc).abs() < 1e-8 { continue; }
+                    // Delta-LEPS: subtract the two-body B-C Morse gradient so LEPS only
+                    // contributes the exchange correction on top of the existing Morse loop.
+                    // Only subtract when r_bc > r0_bc (stretched bond); at compression the
+                    // Morse is repulsive and LEPS should remain repulsive.
+                    let bo_s_bc = bond_order_sigma(r_bc, r0_bc);
+                    let f_morse_bc_2body = if r_bc > r0_bc {
+                        2.0 * al_bc_pm * de_bc * x_bc * (x_bc - bo_s_bc)
+                    } else { 0.0 };
                     let f_ab = -(dq_dr_fn(de_ab, al_ab_pm, r_ab, r0_ab, ks) - (2.0*j_ab - j_bc - j_ca) * wi * dj_ab).clamp(-F_MAX, F_MAX);
-                    let f_bc = -(dq_dr_fn(de_bc, al_bc_pm, r_bc, r0_bc, ks) - (2.0*j_bc - j_ca - j_ab) * wi * dj_bc).clamp(-F_MAX, F_MAX);
+                    let f_bc_leps = dq_dr_fn(de_bc, al_bc_pm, r_bc, r0_bc, ks) - (2.0*j_bc - j_ca - j_ab) * wi * dj_bc;
+                    let f_bc = (-(f_bc_leps - f_morse_bc_2body)).clamp(-F_MAX, F_MAX);
                     let f_ca = -(dq_dr_fn(de_ca, al_ca_pm, r_ca, r0_ca, ks) - (2.0*j_ca - j_ab - j_bc) * wi * dj_ca).clamp(-F_MAX, F_MAX);
                     st.atoms[a*ATOM_STRIDE+6]  += nab_x*f_ab - nca_x*f_ca;
                     st.atoms[a*ATOM_STRIDE+7]  += nab_y*f_ab - nca_y*f_ca;

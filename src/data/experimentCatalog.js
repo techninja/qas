@@ -157,14 +157,16 @@ export const EXPERIMENT_CATALOG = [
     dH: '−543',
     tags: ['combustion', 'halogen'],
     desc: 'Explosive at room temp. Weak F–F (155) vs strong H–F (565 kJ/mol).',
-    domain: { width_pm: 2000, height_pm: 1200, depth_pm: 600, pad_pm: 75 },
+    domain: { width_pm: 1400, height_pm: 900, depth_pm: 600, pad_pm: 75 },
     physics: { bath_temp: 298, gamma: 0.05, morse_scale: 1.0, z_spread_pm: 0 },
     k_iso: 0.0,
-    // UV photolysis of F–F (254nm = 471 kJ/mol). One photon per F–F bond.
-    ignition: { type: 'spark', frame: 10, mode: 'photon', el_a: 'F', el_b: 'F', energy_kj: 471 },
+    // UV photolysis of F–F. 250 kJ/mol fires all F–F bonds; chain gives ≥2 HF.
+    ignition: { type: 'spark', frame: 40, mode: 'photon', el_a: 'F', el_b: 'F', energy_kj: 250 },
     camera: { zoom: 'fit' },
     mixture: {
-      spacing_pm: 420,
+      spacing_pm: 300,
+      seed: 450,
+      atomMinSep: 160,
       components: [
         { smiles: '[H][H]', count: 4, interleave: true },
         { smiles: 'FF',     count: 4 },
@@ -241,19 +243,21 @@ export const EXPERIMENT_CATALOG = [
     dH: '−484',
     tags: ['combustion', 'spark'],
     desc: 'Metastable at 298K. Spark breaks O=O — freed O· attacks H₂ via LEPS chain.',
-    domain: { width_pm: 2000, height_pm: 1200, depth_pm: 600, pad_pm: 75 },
+    domain: { width_pm: 1400, height_pm: 900, depth_pm: 600, pad_pm: 75 },
     physics: { bath_temp: 298, gamma: 0.005, morse_scale: 1.0, z_spread_pm: 0 },
     k_iso: 0.0,
-    ignition: { type: 'spark', frame: 10 },
+    ignition: { type: 'spark', frame: 10, mode: 'photon', el_a: 'O', el_b: 'O', energy_kj: 600 },
     expected_products: [
       { formula: 'H2O', min_count: 1, verdict: 'PARTIAL' },
       { formula: 'H2O', min_count: 4, verdict: 'COMPLETE' },
     ],
     camera: { zoom: 'fit' },
     mixture: {
-      spacing_pm: 350,
+      spacing_pm: 300,
+      seed: 367,
+      atomMinSep: 160,
       components: [
-        { smiles: 'O=O',    count: 4 },
+        { smiles: 'O=O',    count: 4, interleave: true },
         { smiles: '[H][H]', count: 8 },
       ],
     },

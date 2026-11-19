@@ -259,6 +259,21 @@ mod wasm_api {
             st.bonds[b*BOND_STRIDE+5] = 1.0;
             st.bonds[b*BOND_STRIDE+6] = 1.0;
             if b >= st.n_bonds { st.n_bonds = b + 1; }
+            // Write Morse override if params differ from pair_table defaults
+            let ei = st.el_idx[slot_i]; let ej = st.el_idx[slot_j];
+            let (de_pt, r0_pt, al_pt, _, _, _, _) = pair_params(&st, ei, ej);
+            if (de - de_pt).abs() > 0.5 || (r0 - r0_pt).abs() > 0.5 || (alpha - al_pt).abs() > 0.001 {
+                let k = st.n_morse_seed;
+                if k < MAX_BONDS {
+                    let (a, bb) = if slot_i < slot_j { (slot_i, slot_j) } else { (slot_j, slot_i) };
+                    st.morse_seed[k*MORSE_SEED_STRIDE  ] = a as f64;
+                    st.morse_seed[k*MORSE_SEED_STRIDE+1] = bb as f64;
+                    st.morse_seed[k*MORSE_SEED_STRIDE+2] = de;
+                    st.morse_seed[k*MORSE_SEED_STRIDE+3] = r0;
+                    st.morse_seed[k*MORSE_SEED_STRIDE+4] = alpha;
+                    st.n_morse_seed += 1;
+                }
+            }
         });
     }
 
