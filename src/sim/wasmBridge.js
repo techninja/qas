@@ -353,11 +353,6 @@ function _syncBondList() {
   const WBSTRIDE  = 5;
   const nWasm     = wasmBonds.length / WBSTRIDE;
 
-  // Don't strip JS bonds until Wasm has latched at least one bond.
-  // On the first frames after rehydrate, BO_ij hasn't risen above ON threshold
-  // yet for pre-existing bonds — stripping here would clear the render state.
-  if (nWasm === 0) return;
-
   const wasmPairs = new Set();
   for (let b = 0; b < nWasm; b++) {
     const si = wasmBonds[b * WBSTRIDE    ];

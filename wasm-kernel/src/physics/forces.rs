@@ -76,7 +76,8 @@ pub fn accumulate_forces(st: &mut State) {
 
     let mut bo_sum = vec![0.0f64; MAX_ATOMS];
 
-    // 1-2 / 1-3 exclusion bitset
+    // 1-2 / 1-3 exclusion bitset — built from BO(r) directly, no bond list needed.
+    // Pass 1: mark 1-2 pairs (bo_s > BO_ON). Pass 2: mark 1-3 pairs.
     const WORDS: usize = MAX_ATOMS / 64;
     let mut excl = vec![0u64; MAX_ATOMS * WORDS];
     let excl_set = |excl: &mut Vec<u64>, a: usize, b: usize| {
@@ -86,28 +87,36 @@ pub fn accumulate_forces(st: &mut State) {
     let excl_test = |excl: &Vec<u64>, a: usize, b: usize| -> bool {
         excl[a * WORDS + b/64] & (1u64 << (b & 63)) != 0
     };
-    for b in 0..st.n_bonds {
-        if st.bonds[b*BOND_STRIDE+6] < 0.5 || st.bonds[b*BOND_STRIDE+5] < 0.5 { continue; }
-        let bi = st.bonds[b*BOND_STRIDE  ] as usize;
-        let bj = st.bonds[b*BOND_STRIDE+1] as usize;
-        excl_set(&mut excl, bi, bj);
-        for c in 0..st.n_bonds {
-            if c == b { continue; }
-            if st.bonds[c*BOND_STRIDE+6] < 0.5 || st.bonds[c*BOND_STRIDE+5] < 0.5 { continue; }
-            let ci = st.bonds[c*BOND_STRIDE  ] as usize;
-            let cj = st.bonds[c*BOND_STRIDE+1] as usize;
-            if ci == bi { excl_set(&mut excl, cj, bj); }
-            else if cj == bi { excl_set(&mut excl, ci, bj); }
-            if ci == bj { excl_set(&mut excl, cj, bi); }
-            else if cj == bj { excl_set(&mut excl, ci, bi); }
-        }
-    }
-
+    // Pre-build cell pair list for exclusion pass
     let pair_list = {
         let (w, h, d) = (st.width_pm, st.height_pm, st.depth_pm);
         st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d);
         cell_pair_list(st)
     };
+    // Pass 1: 1-2 bonds from BO
+    for &(i, j) in &pair_list {
+        let ei = st.el_idx[i]; let ej = st.el_idx[j];
+        let (_, r0, _, noble, _, _, _) = pair_params(st, ei, ej);
+        if noble { continue; }
+        let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
+        let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
+        let dz_raw = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
+        let (dx, dy, dz) = mic(dx_raw, dy_raw, dz_raw, st.width_pm, st.height_pm, st.depth_pm);
+        let r = (dx*dx+dy*dy+dz*dz).sqrt().max(1.0);
+        if bond_order_sigma(r, r0) > BO_ON { excl_set(&mut excl, i, j); }
+    }
+    // Pass 2: 1-3 pairs — any two atoms that share a common 1-2 neighbor
+    for k in 0..MAX_ATOMS {
+        if !st.active[k] { continue; }
+        // collect neighbors of k
+        let mut nb = [0usize; 8]; let mut nn = 0usize;
+        for &(i, j) in &pair_list {
+            if nn >= 8 { break; }
+            if i == k && excl_test(&excl, i, j) { nb[nn] = j; nn += 1; }
+            else if j == k && excl_test(&excl, i, j) { nb[nn] = i; nn += 1; }
+        }
+        for a in 0..nn { for b in (a+1)..nn { excl_set(&mut excl, nb[a], nb[b]); } }
+    }
 
     for &(i, j) in &pair_list {
         let ei = st.el_idx[i]; let ej = st.el_idx[j];
@@ -143,14 +152,7 @@ pub fn accumulate_forces(st: &mut State) {
         st.atoms[i*ATOM_STRIDE+6] += nx*f_pair; st.atoms[i*ATOM_STRIDE+7] += ny*f_pair; st.atoms[i*ATOM_STRIDE+8] += nz*f_pair;
         st.atoms[j*ATOM_STRIDE+6] -= nx*f_pair; st.atoms[j*ATOM_STRIDE+7] -= ny*f_pair; st.atoms[j*ATOM_STRIDE+8] -= nz*f_pair;
         let qi = st.atoms[i*ATOM_STRIDE+10]; let qj = st.atoms[j*ATOM_STRIDE+10];
-        let is_12 = (0..st.n_bonds).any(|b| {
-            st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 && {
-                let bi = st.bonds[b*BOND_STRIDE  ] as usize;
-                let bj = st.bonds[b*BOND_STRIDE+1] as usize;
-                (bi==i && bj==j) || (bi==j && bj==i)
-            }
-        });
-        if qi != 0.0 && qj != 0.0 && !is_12 {
+        if qi != 0.0 && qj != 0.0 && !excl_test(&excl, i, j) {
             let f_c = (-(K_COUL * qi * qj) / ((r2 + 400.0) * r)).clamp(-F_MAX, F_MAX);
             st.atoms[i*ATOM_STRIDE+6] += nx*f_c; st.atoms[i*ATOM_STRIDE+7] += ny*f_c; st.atoms[i*ATOM_STRIDE+8] += nz*f_c;
             st.atoms[j*ATOM_STRIDE+6] -= nx*f_c; st.atoms[j*ATOM_STRIDE+7] -= ny*f_c; st.atoms[j*ATOM_STRIDE+8] -= nz*f_c;
@@ -223,24 +225,36 @@ pub fn accumulate_forces(st: &mut State) {
             let a  = slots[si];
             let ea = st.el_idx[a];
             if st.el_table[ea * EL_STRIDE + 5] == 0.0 { continue; }
-            let a_is_free = (0..st.n_bonds).all(|k| {
-                st.bonds[k*BOND_STRIDE+6] < 0.5 || st.bonds[k*BOND_STRIDE+5] < 0.5 || {
-                    let ki = st.bonds[k*BOND_STRIDE  ] as usize;
-                    let kj = st.bonds[k*BOND_STRIDE+1] as usize;
-                    ki != a && kj != a
-                }
+            let a_is_free = !slots.iter().any(|&nb| {
+                if nb == a { return false; }
+                let enb = st.el_idx[nb];
+                let (_, r0nb, _, noble_nb, _, _, _) = pair_params(st, ea, enb);
+                if noble_nb { return false; }
+                let dx = st.atoms[nb*ATOM_STRIDE  ] - st.atoms[a*ATOM_STRIDE  ];
+                let dy = st.atoms[nb*ATOM_STRIDE+1] - st.atoms[a*ATOM_STRIDE+1];
+                let dz = st.atoms[nb*ATOM_STRIDE+2] - st.atoms[a*ATOM_STRIDE+2];
+                let (dx,dy,dz) = mic(dx,dy,dz,st.width_pm,st.height_pm,st.depth_pm);
+                let r = (dx*dx+dy*dy+dz*dz).sqrt().max(1.0);
+                bond_order_sigma(r, r0nb) > BO_ON
             });
             if !a_is_free { continue; }
-            for b in 0..st.n_bonds {
-                if st.bonds[b*BOND_STRIDE+6] < 0.5 || st.bonds[b*BOND_STRIDE+5] < 0.5 { continue; }
-                let bi = st.bonds[b*BOND_STRIDE  ] as usize;
-                let bj = st.bonds[b*BOND_STRIDE+1] as usize;
-                if bi == a || bj == a { continue; }
-                for &(bb, bc) in &[(bi, bj), (bj, bi)] {
+            // Find bonded pairs (bb-bc) via BO threshold
+            for &(pi, pj) in &pair_list {
+                for &(bb, bc) in &[(pi,pj),(pj,pi)] {
+                    if bb == a || bc == a { continue; }
                     let eb = st.el_idx[bb];
-                    let (ks0_b, ks_ang_b, cos_ts_b) = sato(eb);
+                    let (_, r0bb, _, _, _, _, _) = pair_params(st, eb, st.el_idx[bc]);
+                    let dxbb = st.atoms[bc*ATOM_STRIDE  ] - st.atoms[bb*ATOM_STRIDE  ];
+                    let dybb = st.atoms[bc*ATOM_STRIDE+1] - st.atoms[bb*ATOM_STRIDE+1];
+                    let dzbb = st.atoms[bc*ATOM_STRIDE+2] - st.atoms[bb*ATOM_STRIDE+2];
+                    let (dxbb,dybb,dzbb) = mic(dxbb,dybb,dzbb,st.width_pm,st.height_pm,st.depth_pm);
+                    let rbb = (dxbb*dxbb+dybb*dybb+dzbb*dzbb).sqrt().max(1.0);
+                    if bond_order_sigma(rbb, r0bb) <= BO_ON { continue; }
+                    let (ks0_b, ks_ang_b, cos_ts_b) = sato(st.el_idx[bb]);
                     if ks0_b == 0.0 { continue; }
+                    let eb = st.el_idx[bb];
                     let (de_ab, r0_ab, al_ab, noble_ab, _, _, _) = pair_params(st, ea, eb);
+                    if noble_ab { continue; }
                     if noble_ab { continue; }
                     let dxab_raw = st.atoms[bb*ATOM_STRIDE  ] - st.atoms[a*ATOM_STRIDE  ];
                     let dyab_raw = st.atoms[bb*ATOM_STRIDE+1] - st.atoms[a*ATOM_STRIDE+1];

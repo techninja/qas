@@ -1,7 +1,7 @@
 // QAS physics — BAOAB integrator, boundary conditions, frame driver.
 use super::types::*;
 use super::forces::{accumulate_forces, cell_pair_list};
-use super::bonds::schmitt_sync;
+use super::bonds::compute_bond_list;
 
 pub fn baoab_substeps(st: &mut State) {
     let slots = st.slots.clone();
@@ -183,7 +183,7 @@ pub fn step_frame_inner(st: &mut State) -> u32 {
     baoab_substeps(st);
     apply_boundary(st);
     apply_plasma_break(st);
-    schmitt_sync(st);
+    compute_bond_list(st);
     decrement_cooldowns(st);
     update_positions_cache(st);
     st.frame_count += 1;

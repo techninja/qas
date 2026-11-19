@@ -17,8 +17,8 @@ pub const K_COUL:       f64 = 138_935.458;
 pub const C_LIGHT:      f64 = 299.792;
 pub const F_MAX:        f64 = 150.0;
 pub const ABO:          f64 = 3.5;
-pub const BO_ON:        f64 = 0.15;
-pub const BO_OFF:       f64 = 0.005;
+pub const BO_ON:        f64 = 0.15;  // physics bond threshold: exclusion, LEPS free-atom check
+// BO_OFF removed — no Schmitt trigger. Bond list is computed from BO > BO_REPORT each frame.
 
 pub const MAX_ATOMS:    usize = 512;
 pub const MAX_BONDS:    usize = 1024;
