@@ -100,6 +100,18 @@ src/
 ├── router/
 │   └── index.js            # app-router → sandbox-view
 └── index.html              # Shell: importmap, Tailwind CDN, full QAS markup
+wasm-kernel/src/
+├── lib.rs              # Wasm API — thin wasm_bindgen wrappers
+├── layout.rs           # Seed-deterministic scene packing from SMILES recipes
+├── scenes.rs           # All 11 scene definitions — SMILES + ratios, no xyz
+├── pair_table.inc      # Generated Morse/BO pair parameters (16×16×7)
+├── physics/
+│   ├── types.rs        # State, constants, xorshift RNG, bond_order_*
+│   ├── forces.rs       # Morse, LJ, Coulomb, overcoordination, angle forces
+│   ├── integrator.rs   # BAOAB Langevin, thermostat, PBC
+│   └── bonds.rs        # Bond list, inject_energy, spark
+└── bin/
+    └── qas_sim.rs      # CLI harness — single run, sweeps, --bath override
 ```
 
 ---
@@ -120,10 +132,14 @@ src/
 | Molecule selection | ✅ | Tap=cluster, double-tap=atom, convex hull outline |
 | Throw on release | ✅ | Pointer velocity impulse, mass-weighted |
 | Element picker | ✅ | Periodic table overlay with search, 16 elements |
+| Wasm physics kernel | ✅ | Rust/Wasm, CLI + browser identical physics |
+| Rust scene catalog | ✅ | All 11 scenes as SMILES recipes in scenes.rs, no xyz |
+| Seed-deterministic layout | ✅ | grid_fill + pack_fill, same output CLI and browser |
+| Validation suite | ✅ | 11/11 passing, `npm run validate` |
 | Scripted reactions | ⚠️ | Cutscenes, not emergent — Step 8 |
 | Emergent bonding | ⚠️ | Distance threshold — EHT energy surface in Step 5 |
 | 3D coordinates | ❌ | Step 9 |
-| Rust/Wasm kernel | ❌ | Step 6 |
+| Rust/Wasm kernel | ✅ | Done |
 | WebGPU renderer | ❌ | Step 7 |
 
 ---

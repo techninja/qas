@@ -9,14 +9,12 @@ import { ELEMENTS } from '#data/elements.js';
 import { getAtomBonds } from '#sim/atomManager.js';
 import { checkAndRunActivatedReactions } from '#sim/reactionRules.js';
 import { solveEHT } from '#sim/ehtSolver.js';
-import { stepPhysicsWasm, wasmReady, wasmSpark } from '#sim/wasmBridge.js';
+import { stepPhysicsWasm, wasmReady, wasmSpark, wasmInjectEnergy } from '#sim/wasmBridge.js';
 
 /** @param {number} width @param {number} height */
 export function stepPhysics(width, height) {
   if (SimState.paused) return;
 
-  // Ramp bathTemp toward targetBathTemp — prevents thermal shock.
-  SimState.bathTemp += (SimState.targetBathTemp - SimState.bathTemp) * 0.05;
   const tempRatio = SimState.bathTemp / 298;
 
   // Phase animation + ionisation — always runs (rendering only, no physics)
@@ -43,16 +41,25 @@ export function stepPhysics(width, height) {
 
   if (!wasmReady()) return;
 
-  // Pending ignition — fire spark at the configured frame after scene load
+  // Pending ignition — fires at the prescribed frame after scene load (Trigger mode)
   if (SimState.pendingIgnition) {
     const ig = SimState.pendingIgnition;
     ig._frame = (ig._frame ?? 0) + 1;
+    // Log SimState bath/gamma every frame until ignition so we can catch any overwrite
+    if (ig._frame <= (ig.frame ?? 10) + 1) {
+      console.log(`[ignition-watch] _frame=${ig._frame} SimState.bathTemp=${SimState.bathTemp} SimState.gamma=${SimState.gamma?.toFixed(4)}`);
+    }
     if (ig._frame >= (ig.frame ?? 10)) {
+      console.log('[ignition] firing at _frame', ig._frame, '| type:', ig.type, '| mode:', ig.mode, '| el_a:', ig.el_a, '| el_b:', ig.el_b, '| energy_kj:', ig.energy_kj);
       if (ig.type === 'spark') {
-        const canvas = document.getElementById('simCanvas');
-        const cx = (canvas?.width  ?? 720) * 0.5 / (SimState.pxPerPm || 0.56);
-        const cy = (canvas?.height ?? 460) * 0.5 / (SimState.pxPerPm || 0.56);
-        wasmSpark(cx, cy);
+        if (ig.mode === 'photon' || ig.mode === 'collision') {
+          wasmInjectEnergy(ig.mode, ig.el_a ?? null, ig.el_b ?? null, ig.energy_kj ?? 0);
+        } else {
+          const canvas = document.getElementById('simCanvas');
+          const cx = (canvas?.width  ?? 720) * 0.5 / (SimState.pxPerPm || 0.56);
+          const cy = (canvas?.height ?? 460) * 0.5 / (SimState.pxPerPm || 0.56);
+          wasmSpark(cx, cy);
+        }
       }
       SimState.pendingIgnition = null;
     }

@@ -28,6 +28,7 @@ watch('src', { recursive: true }, () => {
 });
 
 app.use(express.static('src'));
+app.use('/scenes', express.static('scenes'));
 
 // Inject server-side env flags as a JS module so the browser can read them.
 // Set QAS_PHYSICS_DEBUG=1 in .env.local to auto-start bond capture from frame 0.

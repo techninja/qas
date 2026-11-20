@@ -6,3 +6,5 @@ data/db.json
 wasm-kernel/target/
 wasm-kernel/pkg/
 wasm-kernel/Cargo.lock
+# Generated scene geometry — never commit xyz output, only recipes in scenes.rs
+scenes/

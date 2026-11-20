@@ -28,8 +28,8 @@ export function addReactionLog(text, deltaH, tag = 'Reaction') {
   if (SimState.reactionLog.length > 30) SimState.reactionLog.pop();
 }
 
-/** @param {import('#sim/atomManager.js').Atom} atomA @param {import('#sim/atomManager.js').Atom} atomB @param {boolean} [silent] @returns {boolean} */
-export function createBond(atomA, atomB, silent = false) {
+/** @param {import('#sim/atomManager.js').Atom} atomA @param {import('#sim/atomManager.js').Atom} atomB @param {boolean} [silent] @param {boolean} [wasmDriven] @returns {boolean} */
+export function createBond(atomA, atomB, silent = false, wasmDriven = false) {
   if (atomA.id === atomB.id) return false;
   if (
     SimState.bonds.some(
@@ -39,8 +39,8 @@ export function createBond(atomA, atomB, silent = false) {
     return false;
   const params = getBondParams(atomA.symbol, atomB.symbol);
   const ionicPct = computePaulingIonicPercent(atomA.symbol, atomB.symbol);
-  const eqDist = params.r0; // pm — matches BAOAB unit system
-  if (ionicPct >= 60) {
+  const eqDist = params.r0;
+  if (!wasmDriven && ionicPct >= 60) {
     const elA = ELEMENTS[atomA.symbol],
       elB = ELEMENTS[atomB.symbol];
     if (elA.chi < elB.chi && atomA.charge === 0 && atomB.charge === 0) {
@@ -64,61 +64,30 @@ export function createBond(atomA, atomB, silent = false) {
     eqDist,
     ionicPct,
   });
-  // Bleed relative velocity on bond formation so atoms don't immediately bounce apart
-  const dvx = atomB.vx - atomA.vx,
-    dvy = atomB.vy - atomA.vy;
-  const bleed = 0.45;
-  atomA.vx += dvx * bleed * 0.5;
-  atomA.vy += dvy * bleed * 0.5;
-  atomB.vx -= dvx * bleed * 0.5;
-  atomB.vy -= dvy * bleed * 0.5;
-  SimState.waves.push({
-    x: (atomA.x + atomB.x) * 0.5,
-    y: (atomA.y + atomB.y) * 0.5,
-    r: 10,
-    maxR: 95,
-    alpha: 0.85,
-    color: '#22d3ee',
-  });
-  syncAngles();
-  if (!silent) {
-    playQuantumSound('bond', params.De);
-    addReactionLog(
-      `${atomA.symbol}+${atomB.symbol}→${atomA.symbol}–${atomB.symbol} (${ionicPct.toFixed(0)}% ionic)`,
-      -params.De,
-      ionicPct > 50 ? 'Ionic Snap' : 'Covalent Snap',
-    );
+  if (!wasmDriven) {
+    const dvx = atomB.vx - atomA.vx, dvy = atomB.vy - atomA.vy;
+    atomA.vx += dvx * 0.225; atomA.vy += dvy * 0.225;
+    atomB.vx -= dvx * 0.225; atomB.vy -= dvy * 0.225;
+    SimState.waves.push({ x: (atomA.x+atomB.x)*0.5, y: (atomA.y+atomB.y)*0.5, r:10, maxR:95, alpha:0.85, color:'#22d3ee' });
+    syncAngles();
+    if (!silent) {
+      playQuantumSound('bond', params.De);
+      addReactionLog(`${atomA.symbol}+${atomB.symbol}→${atomA.symbol}–${atomB.symbol} (${ionicPct.toFixed(0)}% ionic)`, -params.De, ionicPct > 50 ? 'Ionic Snap' : 'Covalent Snap');
+    }
   }
   return true;
 }
 
-/** @param {number} bondIndex @param {string} [reason] */
-export function breakBond(bondIndex, reason = 'Dissociation') {
+/** @param {number} bondIndex @param {string} [reason] @param {boolean} [wasmDriven] */
+export function breakBond(bondIndex, reason = 'Dissociation', wasmDriven = false) {
   const bond = SimState.bonds[bondIndex];
   if (!bond) return;
-  const atomA = getAtomById(bond.a),
-    atomB = getAtomById(bond.b);
+  const atomA = getAtomById(bond.a), atomB = getAtomById(bond.b);
   SimState.bonds.splice(bondIndex, 1);
-  if (atomA && atomB) {
-    // Cooldown: H gets short cooldown, heavier atoms scale with bond strength
-    const isH = atomA.symbol === 'H' || atomB.symbol === 'H';
-    const cd = isH ? 8 : Math.round(8 + Math.min(bond.De, 600) * 0.04);
-    atomA.cooldown = cd;
-    atomB.cooldown = cd;
-    SimState.waves.push({
-      x: (atomA.x + atomB.x) * 0.5,
-      y: (atomA.y + atomB.y) * 0.5,
-      r: 8,
-      maxR: 75,
-      alpha: 0.75,
-      color: '#fb7185',
-    });
+  if (!wasmDriven && atomA && atomB) {
+    SimState.waves.push({ x: (atomA.x+atomB.x)*0.5, y: (atomA.y+atomB.y)*0.5, r:8, maxR:75, alpha:0.75, color:'#fb7185' });
     syncAngles();
     playQuantumSound('break', bond.De);
-    addReactionLog(
-      `${atomA.symbol}–${atomB.symbol} dissociated (${reason})`,
-      +bond.De,
-      'Endothermic',
-    );
+    addReactionLog(`${atomA.symbol}–${atomB.symbol} dissociated (${reason})`, +bond.De, 'Endothermic');
   }
 }

@@ -4,7 +4,9 @@
  * The wasm_bindgen API is only compiled for wasm32 targets.
  */
 
-pub mod physics; // split into physics/mod.rs + submodules
+pub mod physics;
+pub mod scenes;
+pub mod layout;
 
 #[cfg(target_arch = "wasm32")]
 mod wasm_api {
@@ -19,6 +21,18 @@ mod wasm_api {
     #[wasm_bindgen]
     pub fn wasm_init() {
         STATE.with(|s| { *s.borrow_mut() = State::new(); });
+    }
+
+    /// Load a built-in scene by id. Returns true on success.
+    #[wasm_bindgen]
+    pub fn wasm_load_scene(id: &str) -> bool {
+        STATE.with(|s| crate::scenes::load_scene_by_id(&mut s.borrow_mut(), id))
+    }
+
+    /// Return scene metadata JSON string (bath_temp, gamma, domain, ignition, n_atoms).
+    #[wasm_bindgen]
+    pub fn wasm_get_scene_meta(id: &str) -> String {
+        crate::scenes::scene_meta_json(id)
     }
 
     #[wasm_bindgen]
@@ -280,5 +294,20 @@ mod wasm_api {
     #[wasm_bindgen]
     pub fn get_n_atoms() -> u32 {
         STATE.with(|s| s.borrow().n_atoms as u32)
+    }
+
+    /// Returns [mass, charge, el_idx] per active slot in slot order.
+    #[wasm_bindgen]
+    pub fn get_atom_props() -> Vec<f64> {
+        STATE.with(|s| {
+            let st = s.borrow();
+            let mut out = vec![0.0f64; st.n_atoms * 3];
+            for (si, &i) in st.slots.iter().enumerate() {
+                out[si*3  ] = st.atoms[i*ATOM_STRIDE+9];   // mass
+                out[si*3+1] = st.atoms[i*ATOM_STRIDE+10];  // charge
+                out[si*3+2] = st.el_idx[i] as f64;         // el_idx
+            }
+            out
+        })
     }
 }

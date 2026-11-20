@@ -77,6 +77,7 @@ export function classifyCluster(atoms) {
   if (n === 4 && h === 2 && o === 2) return MOLECULE_BY_KEY['H2O2'];
   if (n === 2 && h === 2) return MOLECULE_BY_KEY['H2'];
   if (n === 2 && o === 2) return MOLECULE_BY_KEY['O2'];
+  if (n === 3 && o === 3) return stub('O3','O₃','Ozone','https://en.wikipedia.org/wiki/Ozone','Triatomic oxygen; bent geometry, strong UV absorber.');
   if (n === 2 && f === 2) return MOLECULE_BY_KEY['F2'];
   if (n === 2 && cl === 2) return MOLECULE_BY_KEY['Cl2'];
 

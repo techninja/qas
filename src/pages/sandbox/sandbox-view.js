@@ -9,10 +9,11 @@ import { renderSimulation } from '#sim/renderer.js';
 import { renderQuarkInspector, renderMorseCurve } from '#sim/inspectors.js';
 import { loadPreset } from '#sim/presets.js';
 import { updateThermalBathUI } from '#sim/uiReadouts.js';
-import { renderMoleculeCatalog } from '#sim/ui.js';
+import { renderMoleculeCatalog, renderActiveMoleculesPanel } from '#sim/ui.js';
 import { bindEvents } from '#pages/sandbox/sandboxEvents.js';
 import { initWasm, wasmReady, rehydrateWasm } from '#sim/wasmBridge.js';
 import { initPhysicsDebug } from '#sim/physicsDebug.js';
+import { debugDumpBonds } from '#sim/wasmBridge.js';
 import { PHYSICS_DEBUG_AUTOSTART } from '/debug-config.js';
 
 console.log('[qas] sandbox-view.js module parsed');
@@ -41,6 +42,7 @@ function resizeCanvases() {
 
 let raf = null;
 let _firstTick = true;
+let _histogramTick = 0;
 const _badge = () => document.getElementById('speedBadge');
 function loop() {
   const c = document.getElementById('simCanvas');
@@ -60,6 +62,13 @@ function loop() {
     renderSimulation();
     renderQuarkInspector();
     renderMorseCurve();
+
+    // Update species histogram every 30 frames (~0.5s at 60fps) — smooth enough
+    // to track reactions without thrashing the DOM every frame.
+    if (++_histogramTick >= 30) {
+      _histogramTick = 0;
+      renderActiveMoleculesPanel();
+    }
 
     // Slow-motion badge — show when timeScale drops below 0.95
     const badge = _badge();
@@ -91,6 +100,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (SimState.atoms.length > 0) rehydrateWasm();
   });
   initPhysicsDebug(PHYSICS_DEBUG_AUTOSTART);
+  // Shift+B: dump current Wasm bond list
+  window.addEventListener('keydown', (e) => {
+    if (e.shiftKey && e.key === 'B') debugDumpBonds();
+  });
   console.log('[qas] boot: atoms:', SimState.atoms.length, '| bonds:', SimState.bonds.length);
   loop();
   window.addEventListener('resize', resizeCanvases);

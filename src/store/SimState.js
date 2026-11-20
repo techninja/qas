@@ -74,7 +74,8 @@ const SimState = {
   // Renderer uses these (not canvas size) to draw ghost atoms at wrap edges.
   domainW: 2000.0,
   domainH: 1200.0,
-  domainDepth: 600.0,  // z-domain depth — atoms wrap within [-300, 300]pm
+  domainDepth: 600.0,
+  domainPad: 75.0,
   // Isotropic confinement stiffness (kJ/mol/pm²). 0 = pure PBC.
   k_iso: 0.0,
   currentIgnition: null,  // ignition block from current experiment spec

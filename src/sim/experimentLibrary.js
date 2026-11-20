@@ -33,8 +33,10 @@ function tagCls(t) {
 }
 
 function ignitionBadge(spec) {
-  if (spec.ignition.type === 'spark')   return '<span class="text-[10px] mono px-1 py-0.5 rounded bg-yellow-500/15 text-yellow-300 border border-yellow-500/30">⚡ spark</span>';
-  if (spec.ignition.type === 'thermal') return `<span class="text-[10px] mono px-1 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-500/30">🌡 ${spec.ignition.temp_K}K</span>`;
+  // ignition type is stored in the scene JSON, not the catalog.
+  // Use tags as a proxy: 'spark' tag → spark badge.
+  if (spec.tags.includes('spark'))   return '<span class="text-[10px] mono px-1 py-0.5 rounded bg-yellow-500/15 text-yellow-300 border border-yellow-500/30">⚡ spark</span>';
+  if (spec.tags.includes('thermal')) return '<span class="text-[10px] mono px-1 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-500/30">🌡 thermal</span>';
   return '';
 }
 
@@ -74,6 +76,11 @@ function renderCards(q = '', activeTag = '') {
         bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-500/40">
       ⚗️ Stage
     </button>
+    ${e.trigger ? `<button data-lab-trigger="${e.id}"
+      class="lab-trigger-btn shrink-0 px-2.5 py-0.5 rounded text-xs font-semibold transition
+        bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-500/40">
+      ▶ Trigger
+    </button>` : ''}
   </div>
 </div>`;
     }).join('') || '<p class="text-xs text-slate-500 col-span-2 text-center py-3">No matches.</p>';
@@ -132,9 +139,11 @@ export function bindLabDrawer() {
   search?.addEventListener('input', refresh);
 
   drawer.addEventListener('click', (e) => {
-    const btn = e.target.closest('.lab-stage-btn');
-    if (!btn) return;
-    loadClassicExperiment(btn.dataset.labKey);
+    const stage   = e.target.closest('.lab-stage-btn');
+    const trigger = e.target.closest('.lab-trigger-btn');
+    if (!stage && !trigger) return;
+    const id = stage ? stage.dataset.labKey : trigger.dataset.labTrigger;
+    loadClassicExperiment(id, { autoTrigger: !!trigger });
     drawer.classList.add('hidden');
     toggle.textContent = '🧪 Lab ▾';
   });

@@ -12,50 +12,39 @@ import { updateInspectorUI, renderActiveMoleculesPanel, renderReactionLog } from
 import { updateThermalBathUI, updateMacroscopicReadouts } from '#sim/uiReadouts.js';
 import { initAudioIfNeeded } from '#utils/audioSynth.js';
 import { formatTempUnits, sliderToK, kToSlider } from '#utils/thermalDomain.js';
+import { wasmSetBath } from '#sim/wasmBridge.js';
 
 export function bindControlEvents() {
   document.getElementById('btnHeatShock').addEventListener('click', () => {
     SimState.targetBathTemp = Math.min(8000, SimState.targetBathTemp + 1400);
+    SimState.bathTemp = SimState.targetBathTemp;
     document.getElementById('sliderTemp').value = kToSlider(SimState.targetBathTemp);
     updateThermalBathUI();
-    SimState.atoms.forEach((a) => {
-      const s = 5.2 / Math.sqrt(Math.max(1, a.mass));
-      a.vx += (Math.random() - 0.5) * s * 2;
-      a.vy += (Math.random() - 0.5) * s * 2;
-    });
+    wasmSetBath(SimState.bathTemp, SimState.morseScale ?? 1.0);
     addReactionLog(`Thermal Shock: ${formatTempUnits(SimState.targetBathTemp)}`, +180, 'Thermal');
   });
   document.getElementById('btnCoolBath').addEventListener('click', () => {
     SimState.targetBathTemp = 298;
+    SimState.bathTemp = 298;
     document.getElementById('sliderTemp').value = kToSlider(298);
     updateThermalBathUI();
-    SimState.atoms.forEach((a) => {
-      a.vx *= 0.25;
-      a.vy *= 0.25;
-    });
+    wasmSetBath(298, SimState.morseScale ?? 1.0);
     addReactionLog('Bath reset to 298K.', -80, 'Cooling');
   });
   document.getElementById('sliderTemp').addEventListener('input', (e) => {
     SimState.targetBathTemp = sliderToK(parseInt(e.target.value, 10));
+    SimState.bathTemp = SimState.targetBathTemp;
     updateThermalBathUI();
+    wasmSetBath(SimState.bathTemp, SimState.morseScale ?? 1.0);
   });
   document.querySelectorAll('.temp-jump-btn').forEach((b) =>
     b.addEventListener('click', () => {
       const t = parseInt(b.dataset.tempJump, 10);
       SimState.targetBathTemp = t;
+      SimState.bathTemp = t;
       document.getElementById('sliderTemp').value = kToSlider(t);
       updateThermalBathUI();
-      if (t <= 5)
-        SimState.atoms.forEach((a) => {
-          a.vx *= 0.08;
-          a.vy *= 0.08;
-        });
-      else if (t >= 5000)
-        SimState.atoms.forEach((a) => {
-          const s = 6.5 / Math.sqrt(Math.max(1, a.mass));
-          a.vx += (Math.random() - 0.5) * s * 2;
-          a.vy += (Math.random() - 0.5) * s * 2;
-        });
+      wasmSetBath(t, SimState.morseScale ?? 1.0);
       addReactionLog(`Bath→${formatTempUnits(t)}`, 0, 'Phase');
     }),
   );

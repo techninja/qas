@@ -44,9 +44,7 @@
     "build:wasm": "node scripts/build-wasm.js",
     "sim:gen": "node scripts/gen_scene.js",
     "sim": "cargo run --manifest-path wasm-kernel/Cargo.toml --features cli --bin qas_sim --release --",
-    "sim:par": "cargo run --manifest-path wasm-kernel/Cargo.toml --features parallel --bin qas_sim --release --",
-    "release": "node scripts/release.js",
-    "validate": "node scripts/validate.js"
+    "release": "node scripts/release.js"
   },
   "dependencies": {
     "express": "^5.2.1",

@@ -24,7 +24,7 @@ import { updateInspectorUI } from '#sim/ui.js';
 import { openElementPicker, spawnAt } from '#sim/elementPicker.js';
 import { ELEMENTS } from '#data/elements.js';
 import { sx, sy, pxToPm } from '#utils/coords.js';
-import { wasmAddImpulse, wasmSpark, wasmInjectEnergy, wasmSetDrag } from '#sim/wasmBridge.js';
+import { wasmAddImpulse, wasmSpark, wasmInjectEnergy, wasmSetDrag, wasmSetBath, wasmSetGamma } from '#sim/wasmBridge.js';
 
 const DOUBLE_TAP_MS  = 300;
 const DRAG_THRESHOLD = 8;    // px before tap becomes aim
@@ -274,6 +274,7 @@ export function bindFieldEvents() {
       const v = Number(sliderMorse.value);
       SimState.morseScale = v * 0.0000178;
       labelMorse.textContent = `×${(v / 18).toFixed(2)}`;
+      wasmSetBath(SimState.bathTemp, SimState.morseScale);
     });
   }
 
@@ -287,11 +288,19 @@ export function bindFieldEvents() {
     const updateGamma = () => {
       const g = gammaFromSlider(Number(sliderGamma.value));
       SimState.gamma = g;
+      wasmSetGamma(g);
       const tau = 1 / g;
       labelGamma.textContent = `${g < 0.1 ? g.toFixed(3) : g.toFixed(2)} fs⁻¹ (τ=${tau < 10 ? tau.toFixed(1) : Math.round(tau)}fs)`;
     };
     sliderGamma.addEventListener('input', updateGamma);
-    updateGamma();
+    // Don't call updateGamma() here — scene load sets gamma via loadScene.
+    // Only sync the label display.
+    (() => {
+      const g = gammaFromSlider(Number(sliderGamma.value));
+      SimState.gamma = g;
+      const tau = 1 / g;
+      labelGamma.textContent = `${g < 0.1 ? g.toFixed(3) : g.toFixed(2)} fs⁻¹ (τ=${tau < 10 ? tau.toFixed(1) : Math.round(tau)}fs)`;
+    })();
   }
 
   // Sync slider position when preset changes gamma

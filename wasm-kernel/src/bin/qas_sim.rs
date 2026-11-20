@@ -22,6 +22,7 @@
  */
 
 use wasm_kernel::physics::*;
+use wasm_kernel::scenes::{load_scene_by_id, load_scene_def, find_scene, SCENES};
 use serde::Deserialize;
 use std::{env, fs, process};
 use rayon::prelude::*;
@@ -96,7 +97,7 @@ impl Default for IgnitionDef {
 }
 
 #[derive(Deserialize)]
-struct Scene {
+struct LegacyScene {
     bath_temp:   f64,
     morse_scale: f64,
     width_pm:    f64,
@@ -123,7 +124,7 @@ struct Scene {
     angles:      Vec<AngleDef>,
 }
 
-impl Scene {
+impl LegacyScene {
     /// Resolve ignition frame from either ignition.frame or legacy ignition_frame.
     fn spark_frame(&self) -> Option<u64> {
         self.ignition.frame.or(self.ignition_frame)
@@ -179,7 +180,7 @@ struct AngleDef {
 
 // ── Scene loader ──────────────────────────────────────────────────────────────
 
-fn load_scene(st: &mut State, scene: &Scene) {
+fn load_legacy_scene(st: &mut State, scene: &LegacyScene) {
     st.bath_temp   = scene.bath_temp;
     st.morse_scale = scene.morse_scale;
     st.width_pm    = scene.width_pm;
@@ -490,7 +491,7 @@ fn print_bond_summary(st: &State) {
     eprintln!("  bonds  {}", summary.join(" "));
 }
 // ── Spark × Gamma sweep ───────────────────────────────────────────────────────
-fn run_sweep_spark(scene: &Scene, n_frames: u64, sep: &str) {
+fn run_sweep_spark(scene: &LegacyScene, n_frames: u64, sep: &str) {
     println!("gamma{sep}tau_fs{sep}spark_f{sep}oh{sep}oo{sep}hh{sep}total{sep}verdict");
     let pairs: Vec<(f64, u64)> = GAMMA_VALUES.iter()
         .flat_map(|&g| SPARK_FRAMES.iter().map(move |&sf| (g, sf)))
@@ -506,11 +507,11 @@ fn run_sweep_spark(scene: &Scene, n_frames: u64, sep: &str) {
     }
 }
 
-fn sweep_spark_row(scene: &Scene, n_frames: u64, gamma: f64, spark_f: u64)
+fn sweep_spark_row(scene: &LegacyScene, n_frames: u64, gamma: f64, spark_f: u64)
     -> (f64, u64, usize, usize, usize, usize, String)
 {
     let mut st = State::new();
-    load_scene(&mut st, scene);
+    load_legacy_scene(&mut st, scene);
     set_gamma(&mut st, gamma);
     for _ in 0..spark_f { step_frame_inner(&mut st); }
     scene.fire_ignition(&mut st);
@@ -521,7 +522,7 @@ fn sweep_spark_row(scene: &Scene, n_frames: u64, gamma: f64, spark_f: u64)
 }
 
 // ── Morse × Spark sweep ───────────────────────────────────────────────────────
-fn run_sweep_morse(scene: &Scene, n_frames: u64, sep: &str) {
+fn run_sweep_morse(scene: &LegacyScene, n_frames: u64, sep: &str) {
     println!("morse{sep}spark_f{sep}oh{sep}oo{sep}hh{sep}total{sep}rxn");
     let pairs: Vec<(f64, u64)> = MORSE_VALUES.iter()
         .flat_map(|&m| SPARK_FRAMES.iter().map(move |&sf| (m, sf)))
@@ -537,11 +538,11 @@ fn run_sweep_morse(scene: &Scene, n_frames: u64, sep: &str) {
     }
 }
 
-fn sweep_morse_row(scene: &Scene, n_frames: u64, morse: f64, spark_f: u64)
+fn sweep_morse_row(scene: &LegacyScene, n_frames: u64, morse: f64, spark_f: u64)
     -> (f64, u64, usize, usize, usize, usize, String)
 {
     let mut st = State::new();
-    load_scene(&mut st, scene);
+    load_legacy_scene(&mut st, scene);
     st.morse_scale = morse;
     for _ in 0..spark_f { step_frame_inner(&mut st); }
     scene.fire_ignition(&mut st);
@@ -552,7 +553,7 @@ fn sweep_morse_row(scene: &Scene, n_frames: u64, morse: f64, spark_f: u64)
 }
 
 // ── Gamma sweep ───────────────────────────────────────────────────────────────
-fn run_sweep(scene: &Scene, n_frames: u64, sep: &str) {
+fn run_sweep(scene: &LegacyScene, n_frames: u64, sep: &str) {
     println!("gamma{sep}tau_fs{sep}first_spike{sep}spike_ke_ratio{sep}bonds_at_spike{sep}bonds_lost{sep}recovered{sep}final_bonds{sep}final_ke_ratio{sep}verdict");
     let mut rows: Vec<_> = GAMMA_VALUES.par_iter()
         .map(|&gamma| sweep_gamma_row(scene, n_frames, gamma))
@@ -571,11 +572,11 @@ fn run_sweep(scene: &Scene, n_frames: u64, sep: &str) {
     }
 }
 
-fn sweep_gamma_row(scene: &Scene, n_frames: u64, gamma: f64)
+fn sweep_gamma_row(scene: &LegacyScene, n_frames: u64, gamma: f64)
     -> (f64, f64, usize, usize, f64, SpikeDetector)
 {
     let mut st = State::new();
-    load_scene(&mut st, scene);
+    load_legacy_scene(&mut st, scene);
     set_gamma(&mut st, gamma);
     let ke_target     = R_GAS * st.bath_temp * st.n_atoms as f64;
     let initial_bonds = count_bonds(&st);
@@ -592,7 +593,7 @@ fn sweep_gamma_row(scene: &Scene, n_frames: u64, gamma: f64)
 }
 
 // ── Photon energy × Spark sweep ────────────────────────────────────────────────────
-fn run_sweep_photon(scene: &Scene, n_frames: u64, sep: &str) {
+fn run_sweep_photon(scene: &LegacyScene, n_frames: u64, sep: &str) {
     println!("energy_kj{sep}spark_f{sep}oh{sep}oo{sep}hh{sep}total{sep}rxn");
     let pairs: Vec<(f64, u64)> = PHOTON_ENERGY_VALUES.iter()
         .flat_map(|&e| SPARK_FRAMES.iter().map(move |&sf| (e, sf)))
@@ -608,11 +609,11 @@ fn run_sweep_photon(scene: &Scene, n_frames: u64, sep: &str) {
     }
 }
 
-fn sweep_photon_row(scene: &Scene, n_frames: u64, energy_kj: f64, spark_f: u64)
+fn sweep_photon_row(scene: &LegacyScene, n_frames: u64, energy_kj: f64, spark_f: u64)
     -> (f64, u64, usize, usize, usize, usize, String)
 {
     let mut st = State::new();
-    load_scene(&mut st, scene);
+    load_legacy_scene(&mut st, scene);
     // Override ignition energy, keep mode/el_a/el_b from scene
     for _ in 0..spark_f { step_frame_inner(&mut st); }
     let mode_str = scene.ignition.mode.as_deref().unwrap_or("discharge");
@@ -632,11 +633,12 @@ fn sweep_photon_row(scene: &Scene, n_frames: u64, energy_kj: f64, spark_f: u64)
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 3 {
-        eprintln!("Usage: qas_sim <scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo]");
+        eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo]");
+        eprintln!("Built-in scenes: {}", SCENES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "));
         process::exit(1);
     }
 
-    let scene_path = &args[1];
+    let scene_arg = &args[1];
     let n_frames: u64 = args[2].parse().unwrap_or_else(|_| {
         eprintln!("frames must be a positive integer"); process::exit(1);
     });
@@ -651,34 +653,70 @@ fn main() {
     let do_reaction  = args.iter().any(|a| a == "--reaction");
     let do_bonds     = args.iter().any(|a| a == "--bonds");
     let sep          = if csv { "," } else { "\t" };
+    // --bath <K>: override bath_temp after scene load
+    let bath_override: Option<f64> = args.windows(2)
+        .find(|w| w[0] == "--bath")
+        .and_then(|w| w[1].parse().ok());
 
-    let json = fs::read_to_string(scene_path).unwrap_or_else(|e| {
-        eprintln!("Cannot read {scene_path}: {e}"); process::exit(1);
-    });
-    let scene: Scene = serde_json::from_str(&json).unwrap_or_else(|e| {
-        eprintln!("JSON parse error: {e}"); process::exit(1);
-    });
+    // Accept either a built-in scene id or a legacy JSON file path
+    let mut st_main = State::new();
+    let scene_for_sweeps: Option<LegacyScene>;
 
-    if sweep_morse {
-        run_sweep_morse(&scene, n_frames, sep);
-    } else if sweep_spark {
-        run_sweep_spark(&scene, n_frames, sep);
-    } else if sweep_photon {
-        run_sweep_photon(&scene, n_frames, sep);
-    } else if sweep {
-        run_sweep(&scene, n_frames, sep);
+    if find_scene(scene_arg).is_some() {
+        load_scene_by_id(&mut st_main, scene_arg);
+        scene_for_sweeps = None;
     } else {
-        let mut st = State::new();
-        load_scene(&mut st, &scene);
-        if do_spark {
-            let spark_f = scene.spark_frame().unwrap_or(10);
-            for _ in 0..spark_f { step_frame_inner(&mut st); }
-            scene.fire_ignition(&mut st);
-            eprintln!("[ignition] fired at frame {spark_f} mode={}",
-                scene.ignition.mode.as_deref().unwrap_or("discharge"));
-        }
-        run_single(&mut st, n_frames, sep, dump_atoms, dump_bo);
-        if do_reaction { print_reaction_summary(&st); }
-        if do_bonds    { print_bond_summary(&st); }
+        let json = fs::read_to_string(scene_arg).unwrap_or_else(|e| {
+            eprintln!("Cannot read {scene_arg}: {e}"); process::exit(1);
+        });
+        let scene: LegacyScene = serde_json::from_str(&json).unwrap_or_else(|e| {
+            eprintln!("JSON parse error: {e}"); process::exit(1);
+        });
+        load_legacy_scene(&mut st_main, &scene);
+        scene_for_sweeps = Some(scene);
     }
+
+    if let Some(t) = bath_override {
+        let g = st_main.gamma;
+        st_main.bath_temp = t;
+        set_gamma(&mut st_main, g);
+        for &i in &st_main.slots.clone() { st_main.atoms[i*ATOM_STRIDE+13] = t; }
+    }
+    if sweep_morse || sweep_spark || sweep_photon || sweep {
+        let scene = scene_for_sweeps.unwrap_or_else(|| {
+            eprintln!("Sweeps require a JSON scene file, not a built-in id"); process::exit(1);
+        });
+        if sweep_morse       { run_sweep_morse(&scene, n_frames, sep); }
+        else if sweep_spark  { run_sweep_spark(&scene, n_frames, sep); }
+        else if sweep_photon { run_sweep_photon(&scene, n_frames, sep); }
+        else                 { run_sweep(&scene, n_frames, sep); }
+        return;
+    }
+
+    if do_spark {
+        let (spark_f, mode, el_a, el_b, energy_kj) = if let Some(ref sc) = scene_for_sweeps {
+            let sf = sc.spark_frame().unwrap_or(10);
+            let mode_str = sc.ignition.mode.as_deref().unwrap_or("discharge");
+            let mode: u8 = match mode_str { "photon"=>0, "collision"=>2, _=>1 };
+            const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
+            let ea = sc.ignition.el_a.as_deref().and_then(|s| EL_SYMS.iter().position(|&e| e==s)).unwrap_or(255);
+            let eb = sc.ignition.el_b.as_deref().and_then(|s| EL_SYMS.iter().position(|&e| e==s)).unwrap_or(255);
+            (sf, mode, ea, eb, sc.ignition.energy_kj.unwrap_or(0.0))
+        } else {
+            let def = find_scene(scene_arg).unwrap();
+            match &def.ignition {
+                wasm_kernel::scenes::Ignition::Spark{frame,mode,el_a,el_b,energy_kj} => {
+                    let m = match mode { wasm_kernel::scenes::InjMode::Photon=>0, wasm_kernel::scenes::InjMode::Collision=>2, _=>1 };
+                    (*frame, m, *el_a, *el_b, *energy_kj)
+                }
+                _ => (10, 1, 255, 255, 0.0),
+            }
+        };
+        for _ in 0..spark_f { step_frame_inner(&mut st_main); }
+        inject_energy(&mut st_main, mode, el_a, el_b, energy_kj);
+        eprintln!("[ignition] fired at frame {spark_f}");
+    }
+    run_single(&mut st_main, n_frames, sep, dump_atoms, dump_bo);
+    if do_reaction { print_reaction_summary(&st_main); }
+    if do_bonds    { print_bond_summary(&st_main); }
 }
