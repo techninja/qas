@@ -10,6 +10,8 @@ jobs:
   spec:
     name: Full Spec Compliance
     runs-on: ubuntu-latest
+    # Rust property tests alone take ~5 min; each check stage has a 20 min cap.
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@v6
@@ -19,16 +21,35 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Cache Rust toolchain and build
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.rustup
+            wasm-kernel/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.toml', 'wasm-kernel/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      # npm ci runs before the bootstrap: the bootstrap installs Playwright
+      # Chromium through node_modules/.bin/playwright, which npm ci provides.
       - run: npm ci
 
-      - name: Install Playwright Chromium
-        run: npx playwright install chromium --with-deps
+      - name: Toolchain bootstrap
+        run: sh scripts/bootstrap.sh --ci # --ci adds --with-deps for Chromium
 
-      - name: Spec compliance
-        run: node scripts/spec.js all
+      - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
-      - name: Node tests
-        run: node --test tests/*.test.js src/utils/*.test.js src/store/*.test.js
+      - name: Check (all stages, including the sweep smoke stage)
+        run: npm run check
 
-      - name: Browser tests
-        run: npx web-test-runner --config .configs/web-test-runner.config.js
+      - name: Upload check report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: check-report
+          path: .check/
+          if-no-files-found: warn
