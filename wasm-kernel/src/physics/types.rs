@@ -1,9 +1,19 @@
 // QAS physics — constants, data structures, and pure math helpers.
+use super::config::{KernelConfig, DEFAULT_CONFIG};
+use super::scratch::Scratch;
 
 pub const ATOM_STRIDE:  usize = 14;
 pub const BOND_STRIDE:  usize = 7;
 pub const PAIR_STRIDE:  usize = 7;
-pub const EL_STRIDE:    usize = 6;
+/// Element-table row: lj_eps, lj_sig, reaxV, reaxKover, reaxCsat, maxBonds,
+/// uffX1 (pm), uffD1 (kJ/mol) (G1, Req 20.1).
+pub const EL_STRIDE:    usize = 8;
+/// Row length of element tables written before G1 (no UFF columns).
+pub const EL_STRIDE_LEGACY: usize = 6;
+/// Column of `uffX1` (pm) in an element-table row.
+pub const EL_UFF_X1:    usize = 6;
+/// Column of `uffD1` (kJ/mol) in an element-table row.
+pub const EL_UFF_D1:    usize = 7;
 pub const REAX_STRIDE:  usize = 3;
 pub const ANGLE_STRIDE: usize = 8;
 pub const EVENT_STRIDE: usize = 3;
@@ -24,11 +34,32 @@ pub const MAX_ATOMS:    usize = 512;
 pub const MAX_BONDS:    usize = 1024;
 pub const MAX_ANGLES:   usize = 2048;
 pub const MAX_EVENTS:   usize = 256;
+/// Transition_Pair buffer capacity (pairs) and stride: [i, j, bo] as f64.
+pub const MAX_TRANSITIONS:   usize = 512;
+pub const TRANSITION_STRIDE: usize = 3;
+/// u64 words per row of an atom-pair bitset.
+pub const PAIR_WORDS:   usize = MAX_ATOMS / 64;
 pub const N_ELEMENTS:   usize = 16;
+
+// ── Observables (`st.obs`, Req 11) ────────────────────────────────────────────
+/// `st.obs` = [frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow].
+pub const OBS_LEN:      usize = 9;
+pub const OBS_FRAME:    usize = 0;
+pub const OBS_T:        usize = 1;
+pub const OBS_P:        usize = 2;
+pub const OBS_KE:       usize = 3;
+pub const OBS_PE:       usize = 4;
+pub const OBS_ETOT:     usize = 5;
+pub const OBS_NTRANS:   usize = 6;
+pub const OBS_NBONDS:   usize = 7;
+pub const OBS_OVERFLOW: usize = 8;
 pub const MORSE_SEED_STRIDE: usize = 5; // i, j, de, r0, alpha
 
 // ── Cell list ─────────────────────────────────────────────────────────────────
 pub const R_CUT: f64 = 800.0; // pm — global pair cutoff
+/// Cells preallocated in `CellList::head` (e.g. 16×16×16 cells of R_CUT).
+/// Larger domains grow `head` once, on their first rebuild.
+pub const CELL_HEAD_CAP: usize = 4096;
 
 pub struct CellList {
     pub nx: usize, pub ny: usize, pub nz: usize,
@@ -42,7 +73,7 @@ impl CellList {
     pub fn new() -> Self {
         CellList {
             nx: 1, ny: 1, nz: 1,
-            head: vec![-1i32; 64],
+            head: vec![-1i32; CELL_HEAD_CAP],
             next: vec![-1i32; MAX_ATOMS],
             cell_of: vec![-1i32; MAX_ATOMS],
             seen: vec![0u64; MAX_ATOMS * (MAX_ATOMS / 64)],
@@ -89,6 +120,9 @@ pub struct State {
     pub n_angles:     usize,
     pub angles_dirty: bool,
     pub pair_table:   Vec<f64>,
+    /// The loaded pair table before `cfg.pair_overrides` (written by
+    /// `load_pair_table`; `set_config` restores overridden cells from it).
+    pub pair_base:    Vec<f64>,
     pub el_table:     Vec<f64>,
     pub el_idx:       Vec<usize>,
     pub cooldowns:    Vec<u32>,
@@ -110,13 +144,43 @@ pub struct State {
     pub events:       Vec<i32>,
     pub n_events:     usize,
     pub positions:    Vec<f64>,
+    /// Bond_Reporter reported flags, upper triangle: bit (a, b) with a < b at
+    /// `a*PAIR_WORDS + b/64`. Owned by `physics::report`; force code never reads it.
+    pub reported:     Vec<u64>,
+    /// Scratch bitset for the next reported set (swapped with `reported`).
+    pub report_next:  Vec<u64>,
+    /// Transition_Pairs of the last frame: [i, j, bo] × n_transitions.
+    pub transitions:  Vec<f64>,
+    pub n_transitions: usize,
     pub spark_cooldown:   u32,
+    /// Id of the built-in scene last loaded (None for legacy/JS-built states).
+    pub scene_id:         Option<&'static str>,
     pub spark_ke_thresh:  f64,
     pub cell_list:    CellList,
     /// Per-atom-pair Morse override: [i, j, de, r0, alpha] × n_morse_seed.
     /// Written at scene load; never cleared by compute_bond_list.
     pub morse_seed:   Vec<f64>,
     pub n_morse_seed: usize,
+    /// Active KernelConfig_Preset. Kept across scene loads.
+    pub cfg:          &'static KernelConfig,
+    /// Preallocated per-frame work buffers (Req 17.3).
+    pub scratch:      Scratch,
+    /// Observables of the last frame, layout `OBS_*` (Req 11.1).
+    pub obs:          [f64; OBS_LEN],
+    /// Entries dropped at `MAX_EVENTS`, `MAX_TRANSITIONS`, or `MAX_PAIRS`
+    /// capacity since the State was created (scene load resets it).
+    pub overflow:     u64,
+    /// Virial Σ r_ij·f_ij (kJ/mol) of the last `accumulate_forces` call.
+    pub virial:       f64,
+    /// Potential energy (kJ/mol) of the last `accumulate_forces` call made
+    /// with `pe_on` set (the last substep of a frame).
+    pub pe:           f64,
+    /// When set, `accumulate_forces` also sums the potential energy.
+    pub pe_on:        bool,
+    /// Plane_Alignment enabled (Req 15). Starts as `cfg.align`, is reset by
+    /// `set_config`, and is toggled by `wasm_set_align` / `--align`. Kept
+    /// across scene loads like `cfg`.
+    pub align:        bool,
 }
 
 impl State {
@@ -133,6 +197,7 @@ impl State {
             n_angles:   0,
             angles_dirty: false,
             pair_table: vec![0.0; N_ELEMENTS * N_ELEMENTS * PAIR_STRIDE],
+            pair_base:  vec![0.0; N_ELEMENTS * N_ELEMENTS * PAIR_STRIDE],
             el_table:   vec![0.0; N_ELEMENTS * EL_STRIDE],
             el_idx:     vec![0usize; MAX_ATOMS],
             cooldowns:  vec![0u32; MAX_ATOMS],
@@ -147,20 +212,74 @@ impl State {
             bath_temp:  298.0,
             morse_scale: 1.0,
             gamma:      0.30,
-            c1:         (-0.30_f64 * DT).exp(),
-            c2:         { let c1 = (-0.30_f64 * DT).exp(); (1.0 - c1*c1).sqrt() },
+            c1:         libm::exp(-0.30_f64 * DT),
+            c2:         { let c1 = libm::exp(-0.30_f64 * DT); (1.0 - c1*c1).sqrt() },
             frame_count: 0,
             events:     vec![0i32; MAX_EVENTS * EVENT_STRIDE],
             n_events:   0,
             positions:  vec![0.0; MAX_ATOMS * 3],
+            reported:   vec![0u64; MAX_ATOMS * PAIR_WORDS],
+            report_next: vec![0u64; MAX_ATOMS * PAIR_WORDS],
+            transitions: vec![0.0; MAX_TRANSITIONS * TRANSITION_STRIDE],
+            n_transitions: 0,
             spark_cooldown: 0,
+            scene_id: None,
             spark_ke_thresh: 0.0,
             cell_list:  CellList::new(),
             morse_seed:   vec![0.0; MAX_BONDS * MORSE_SEED_STRIDE],
             n_morse_seed: 0,
+            cfg:          DEFAULT_CONFIG,
+            scratch:      Scratch::new(),
+            obs:          [0.0; OBS_LEN],
+            overflow:     0,
+            virial:       0.0,
+            pe:           0.0,
+            pe_on:        false,
+            align:        DEFAULT_CONFIG.align,
         }
     }
 
+    /// Select a KernelConfig_Preset by name. Unknown names leave the active
+    /// config unchanged and return a message listing the valid names.
+    pub fn set_config(&mut self, name: &str) -> Result<(), String> {
+        let cfg = super::config::find_config(name)
+            .ok_or_else(|| super::config::unknown_config_msg(name))?;
+        for o in self.cfg.pair_overrides {
+            if let Some(k) = super::config::override_index(o) { self.pair_table[k] = self.pair_base[k]; }
+        }
+        self.cfg = cfg;
+        self.align = cfg.align;
+        self.apply_pair_overrides();
+        Ok(())
+    }
+    /// Load a pair table (`PAIR_STRIDE` values per pair) and apply the active
+    /// preset's `pair_overrides` over it.
+    pub fn load_pair_table(&mut self, src: &[f64]) {
+        let len = src.len().min(self.pair_table.len());
+        self.pair_base[..len].copy_from_slice(&src[..len]);
+        self.pair_table[..len].copy_from_slice(&src[..len]);
+        self.apply_pair_overrides();
+    }
+    fn apply_pair_overrides(&mut self) {
+        for o in self.cfg.pair_overrides {
+            if let Some(k) = super::config::override_index(o) { self.pair_table[k] = o.value; }
+        }
+    }
+    /// Morse parameters of a seeded bond under the active preset. A value
+    /// equal to the loaded table's (or 1.8× its De, the double-bond seed)
+    /// follows a `pair_overrides` entry; any other value is the scene's own
+    /// and is kept. Identity when the preset has no overrides.
+    pub fn effective_bond(&self, ei: usize, ej: usize, de: f64, r0: f64, alpha: f64) -> (f64, f64, f64) {
+        if self.cfg.pair_overrides.is_empty() { return (de, r0, alpha); }
+        let (a, b) = if ei <= ej { (ei, ej) } else { (ej, ei) };
+        let k = (a * N_ELEMENTS + b) * PAIR_STRIDE;
+        let (base, eff) = (&self.pair_base[k..k + 3], &self.pair_table[k..k + 3]);
+        let same = |x: f64, y: f64| (x - y).abs() <= 1e-9 * y.abs().max(1.0);
+        let de = if same(de, base[0]) { eff[0] } else if same(de, 1.8 * base[0]) { 1.8 * eff[0] } else { de };
+        let r0 = if same(r0, base[1]) { eff[1] } else { r0 };
+        let alpha = if same(alpha, base[2]) { eff[2] } else { alpha };
+        (de, r0, alpha)
+    }
     pub fn rebuild_slots(&mut self) {
         self.slots.clear();
         for i in 0..MAX_ATOMS {
@@ -170,7 +289,7 @@ impl State {
     }
 
     pub fn push_event(&mut self, si: usize, sj: usize, kind: i32) {
-        if self.n_events >= MAX_EVENTS { return; }
+        if self.n_events >= MAX_EVENTS { self.overflow += 1; return; }
         let b = self.n_events * EVENT_STRIDE;
         self.events[b]     = si as i32;
         self.events[b + 1] = sj as i32;
@@ -190,7 +309,7 @@ pub fn xorshift64(s: &mut u64) -> u64 {
 pub fn normal(rng: &mut u64) -> f64 {
     let u1 = ((xorshift64(rng) >> 11) as f64 * (1.0 / (1u64 << 53) as f64)).max(1e-300);
     let u2 =  (xorshift64(rng) >> 11) as f64 * (1.0 / (1u64 << 53) as f64);
-    (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+    libm::sqrt(-2.0 * libm::log(u1)) * libm::cos(2.0 * std::f64::consts::PI * u2)
 }
 
 #[inline]
@@ -199,15 +318,15 @@ pub fn bond_order_sigma(r: f64, r0: f64) -> f64 {
     let cutoff = 2.4 * r0;
     if r >= cutoff { return 0.0; }
     let s = (r - r0) / r0;
-    (-ABO * s * s).exp()
+    libm::exp(-ABO * s * s)
 }
 
 /// π component: ReaxFF BO_pi = exp(p_bo3 * (r/r_pi)^p_bo4). r_pi=0 → no π.
 #[inline]
 pub fn bond_order_pi(r: f64, r_pi: f64, p_bo3: f64, p_bo4: f64) -> f64 {
     if r_pi < 1.0 { return 0.0; }
-    let x = (r / r_pi).powf(p_bo4);
-    (p_bo3 * x).exp()
+    let x = libm::pow(r / r_pi, p_bo4);
+    libm::exp(p_bo3 * x)
 }
 
 #[inline]
@@ -216,6 +335,7 @@ pub fn bond_order_total(r: f64, r0: f64, r_pi: f64, p_bo3: f64, p_bo4: f64) -> f
 }
 
 /// Returns (de, r0, alpha, noble, r_pi, p_bo3, p_bo4)
+#[inline]
 pub fn pair_params(st: &State, ei: usize, ej: usize) -> (f64, f64, f64, bool, f64, f64, f64) {
     let (a, b) = if ei <= ej { (ei, ej) } else { (ej, ei) };
     let base  = (a * N_ELEMENTS + b) * PAIR_STRIDE;

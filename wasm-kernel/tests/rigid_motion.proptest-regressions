@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 40d4e38d544a9f54a8856d6fee804286a3bf423ea645642beb1fc56c250673ad # shrinks to scene = "methane_burn", seed = 572, pick = 8, n = 12, q = [0.0, 0.0, 0.0, 0.37510233352427574], t = [0.0, 0.0, 0.0]
+cc 833010db5957c2b92164963187748bcd80958c229ed07b2a618d7c16d2ad00bd # shrinks to scene = "peroxide_decomp", seed = 867, frac = [-0.34884783167190464, 0.0, 0.0]
+cc 211c44860b6474ba9887c4ea3affe556680577b27d6750c837051b04442ba95c # shrinks to scene = "peroxide_decomp", seed = 526, pick = 164, n = 11, q = [0.0, 0.0, 0.0, 0.6437546701706118], t = [0.0, 0.0, 2583.271068755287]

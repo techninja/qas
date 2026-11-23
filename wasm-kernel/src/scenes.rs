@@ -15,6 +15,21 @@ pub enum Ignition {
     Spark { frame: u64, mode: InjMode, el_a: usize, el_b: usize, energy_kj: f64 },
 }
 
+impl SceneDef {
+    /// Ignition as `(frame, mode, el_a, el_b, energy_kj)` for `inject_energy`
+    /// (mode 0 photon, 1 discharge, 2 collision). Scenes without a spark
+    /// default to frame 10, discharge, any element: the CLI `--spark` default.
+    pub fn ignition_spec(&self) -> (u64, u8, usize, usize, f64) {
+        match &self.ignition {
+            Ignition::Spark { frame, mode, el_a, el_b, energy_kj } => {
+                let m = match mode { InjMode::Photon => 0, InjMode::Collision => 2, _ => 1 };
+                (*frame, m, *el_a, *el_b, *energy_kj)
+            }
+            _ => (10, 1, 255, 255, 0.0),
+        }
+    }
+}
+
 pub enum InjMode { Photon, Discharge, Collision }
 
 pub enum Geometry {
@@ -36,6 +51,23 @@ pub enum Geometry {
         spacing_pm:  f64,
         seed:        u64,
     },
+    /// `Fill` layout, then `extra_n` molecules of `extra` placed by
+    /// `grid_fill_free` in the cells farthest from the filled atoms. The
+    /// filled part is identical to a `Fill` scene with the same arguments.
+    FillPlusFree {
+        components:  &'static [Component],
+        min_sep_pm:  f64,
+        seed:        u64,
+        extra:       &'static [Species],
+        extra_n:     usize,
+        spacing_pm:  f64,
+    },
+    /// Body-centred cubic lattice: 2·cells³ molecules, species by ratio.
+    Bcc {
+        species:     &'static [Species],
+        cells:       usize,
+        seed:        u64,
+    },
 }
 
 pub struct SceneDef {
@@ -52,26 +84,45 @@ pub struct SceneDef {
     pub geometry:    Geometry,
 }
 
-// ── Element table (16 elements × 6 floats: lj_eps, lj_sig, reaxV, reaxKover, reaxCsat, maxBonds)
-pub const EL_TABLE: [f64; 96] = [
-    0.3,1.2e2,1.0,506.8,0.0634,1.0,   // H
-    0.36,1.7e2,4.0,332.9,0.345,4.0,   // C
-    0.5,1.55e2,3.0,418.4,0.2441,3.0,  // N
-    0.65,1.52e2,2.0,485.7,0.278,2.0,  // O
-    0.55,1.47e2,1.0,520.0,0.0833,1.0, // F
-    0.5,2.27e2,1.0,140.0,0.3333,1.0,  // Na
-    0.6,1.73e2,2.0,188.3,0.25,2.0,    // Mg
-    0.8,1.8e2,3.0,439.3,0.2222,5.0,   // P
-    0.9,1.8e2,2.0,469.2,0.0992,6.0,   // S
-    1.06,1.75e2,1.0,380.0,0.1176,1.0, // Cl
-    1.0,1.88e2,0.0,836.8,0.05,0.0,    // Ar
-    0.55,2.75e2,1.0,125.5,0.3333,1.0, // K
-    0.6,2.31e2,2.0,175.7,0.2857,2.0,  // Ca
-    1.2,1.94e2,3.0,272.0,0.25,6.0,    // Fe
-    1.3,1.85e2,1.0,380.0,0.1176,1.0,  // Br
-    1.5,1.98e2,1.0,350.0,0.125,1.0,   // I
+// ── Element table (16 elements × 8 floats: lj_eps, lj_sig, reaxV, reaxKover, reaxCsat, maxBonds,
+//    uffX1 (pm), uffD1 (kJ/mol)). The UFF columns are x_i (Å ×100) and D_i (kcal/mol ×4.184) from
+//    Rappé et al., JACS 114, 10024 (1992), Table 1, and equal `uffX1`/`uffD1` in src/data/elements.js.
+pub const EL_TABLE: [f64; 128] = [
+    0.3,1.2e2,1.0,506.8,0.0634,1.0,288.6,0.1841, // H
+    0.36,1.7e2,4.0,332.9,0.345,4.0,385.1,0.4393, // C
+    0.5,1.55e2,3.0,418.4,0.2441,3.0,366.0,0.2887, // N
+    0.65,1.52e2,2.0,485.7,0.278,2.0,350.0,0.251, // O
+    0.55,1.47e2,1.0,520.0,0.0833,1.0,336.4,0.2092, // F
+    0.5,2.27e2,1.0,140.0,0.3333,1.0,298.3,0.1255, // Na
+    0.6,1.73e2,2.0,188.3,0.25,2.0,302.1,0.4644, // Mg
+    0.8,1.8e2,3.0,439.3,0.2222,5.0,414.7,1.2761, // P
+    0.9,1.8e2,2.0,469.2,0.0992,6.0,403.5,1.1464, // S
+    1.06,1.75e2,1.0,380.0,0.1176,1.0,394.7,0.9498, // Cl
+    1.0,1.88e2,0.0,836.8,0.05,0.0,386.8,0.774, // Ar
+    0.55,2.75e2,1.0,125.5,0.3333,1.0,381.2,0.1464, // K
+    0.6,2.31e2,2.0,175.7,0.2857,2.0,339.9,0.9958, // Ca
+    1.2,1.94e2,3.0,272.0,0.25,6.0,291.2,0.0544, // Fe
+    1.3,1.85e2,1.0,380.0,0.1176,1.0,418.9,1.0502, // Br
+    1.5,1.98e2,1.0,350.0,0.125,1.0,450.0,1.4184, // I
 ];
 
+/// Copy an element table into `dst` (stride `EL_STRIDE`). A table with the
+/// pre-G1 stride of 6 (`N_ELEMENTS·6` values: legacy JSON scenes and fixtures)
+/// is widened row by row, with the UFF columns taken from `EL_TABLE`; any
+/// other length is copied as-is, truncated to `dst`.
+pub fn copy_el_table(dst: &mut [f64], src: &[f64]) {
+    if src.len() == N_ELEMENTS * EL_STRIDE_LEGACY {
+        for e in 0..N_ELEMENTS.min(dst.len() / EL_STRIDE) {
+            let (d, s) = (e * EL_STRIDE, e * EL_STRIDE_LEGACY);
+            dst[d..d + EL_STRIDE_LEGACY].copy_from_slice(&src[s..s + EL_STRIDE_LEGACY]);
+            dst[d + EL_STRIDE_LEGACY..d + EL_STRIDE]
+                .copy_from_slice(&EL_TABLE[d + EL_STRIDE_LEGACY..d + EL_STRIDE]);
+        }
+        return;
+    }
+    let n = src.len().min(dst.len());
+    dst[..n].copy_from_slice(&src[..n]);
+}
 // ── Pair table (16×16×7: De, r0, alpha, noble, r_pi, p_bo3, p_bo4)
 // Generated from BOND_TABLE + PI_PARAMS in gen_scene.js — identical values.
 pub const PAIR_TABLE: [f64; 1792] = include!("pair_table.inc");
@@ -205,6 +256,24 @@ static METHANE_BURN_SPECIES: &[Species] = &[
     Species{smiles:"O=O",ratio:2,charges:&[],bond_de:&[498.0]},
 ];
 
+static ARGON_SPECIES: &[Species] = &[
+    Species{smiles:"[Ar]",ratio:1,charges:&[],bond_de:&[]},
+];
+
+static ARGON_CLUSTER_COMPONENTS: &[Component] = &[
+    Component{smiles:"[Ar]",count:64,charges:&[],bond_de:&[]},
+];
+
+// 128 H₂O as a 4×4×4 BCC lattice; nearest-neighbour O–O ≈ 339 pm.
+static WATER_LIQUID_SPECIES: &[Species] = &[
+    Species{smiles:"[H]O[H]",ratio:1,charges:&[0.33,-0.66,0.33],bond_de:&[459.0,459.0]},
+];
+
+// 64 H₂ + 32 O₂ for knallgas_3d (192 atoms).
+static KNALLGAS_3D_COMPONENTS: &[Component] = &[
+    Component{smiles:"O=O",count:32,charges:&[],bond_de:&[498.0]},
+    Component{smiles:"[H][H]",count:64,charges:&[],bond_de:&[432.0]},
+];
 // ── Catalog ───────────────────────────────────────────────────────────────────
 
 pub static SCENES: &[SceneDef] = &[
@@ -252,6 +321,32 @@ pub static SCENES: &[SceneDef] = &[
         width_pm:2000.0,height_pm:1200.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,
         ignition:Ignition::Thermal{temp_k:450.0},
         geometry:Geometry::Fill{components:PEROXIDE_COMPONENTS,min_sep_pm:150.0,seed:6}},
+    // water_cluster layout (same box, components, seed) plus 8 Ar (T6 gate).
+    SceneDef{id:"argon_water",bath_temp:298.0,gamma:0.30,morse_scale:1.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,
+        ignition:Ignition::None,
+        geometry:Geometry::FillPlusFree{components:WATER_CLUSTER_COMPONENTS,min_sep_pm:200.0,seed:4,
+            extra:ARGON_SPECIES,extra_n:8,spacing_pm:400.0}},
+    // 64 Ar in a 3200 pm cube (4 cells/axis, a multiple of R_CUT): ≈ 512 Å³
+    // per atom, a dilute gas at 298 K (T14 runs it at 77 K).
+    SceneDef{id:"argon_cluster",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
+        width_pm:3200.0,height_pm:3200.0,depth_pm:3200.0,pad_pm:150.0,k_iso:0.0,
+        ignition:Ignition::None,
+        geometry:Geometry::Fill{components:ARGON_CLUSTER_COMPONENTS,min_sep_pm:300.0,seed:7}},
+    // 128 H₂O in a 1564 pm periodic cube (≈ 1 g/cm³), 2 cells/axis.
+    SceneDef{id:"water_liquid",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
+        width_pm:1564.0,height_pm:1564.0,depth_pm:1564.0,pad_pm:0.0,k_iso:0.0,
+        ignition:Ignition::None,
+        geometry:Geometry::Bcc{species:WATER_LIQUID_SPECIES,cells:4,seed:8}},
+    // 64 H₂ + 32 O₂ in a 2400 pm periodic cube (3 cells/axis, a multiple of
+    // 800 pm, avoids G18). Same number density as knallgas (13.9 atoms/nm³):
+    // a real stoichiometric gas at 298 K (≈ 0.025 molecules/nm³) is far too
+    // sparse to react in feasible frames. γ = 0.02 fs⁻¹ to a 298 K bath
+    // removes the heat of reaction (24.2 findings); same photon O–O spark.
+    SceneDef{id:"knallgas_3d",bath_temp:298.0,gamma:0.02,morse_scale:1.0,
+        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,
+        ignition:Ignition::Spark{frame:10,mode:InjMode::Photon,el_a:3,el_b:3,energy_kj:600.0},
+        geometry:Geometry::Fill{components:KNALLGAS_3D_COMPONENTS,min_sep_pm:200.0,seed:24}},
 ];
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -262,20 +357,44 @@ pub fn find_scene(id: &str) -> Option<&'static SceneDef> {
 
 /// Load a scene by id into State. Returns false if id unknown.
 pub fn load_scene_by_id(st: &mut State, id: &str) -> bool {
+    load_scene_by_id_seeded(st, id, None)
+}
+
+/// Load a scene by id, overriding the layout seed when `seed` is `Some`.
+/// Returns false if id unknown.
+pub fn load_scene_by_id_seeded(st: &mut State, id: &str, seed: Option<u64>) -> bool {
     let def = match find_scene(id) { Some(d) => d, None => return false };
-    load_scene_def(st, def);
+    load_scene_def_seeded(st, def, seed);
     true
 }
 
+/// The catalog layout seed of a scene; `None` for explicit geometry.
+pub fn layout_seed(def: &SceneDef) -> Option<u64> {
+    match &def.geometry {
+        Geometry::Explicit{..} => None,
+        Geometry::Fill{seed,..} | Geometry::Grid{seed,..}
+        | Geometry::FillPlusFree{seed,..} | Geometry::Bcc{seed,..} => Some(*seed),
+    }
+}
+
 pub fn load_scene_def(st: &mut State, def: &SceneDef) {
-    // Reset
+    load_scene_def_seeded(st, def, None)
+}
+
+/// Load a scene definition. `seed` overrides the catalog layout seed of
+/// `Fill` and `Grid` geometry; explicit geometry has no seed and ignores it.
+pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Option<u64>) {
+    // Reset, keeping the active KernelConfig_Preset
+    let (cfg, align) = (st.cfg, st.align);
     *st = State::new();
+    st.cfg = cfg;
+    st.align = align;
+    st.scene_id = Some(def.id);
 
     // Tables
     let el_len = EL_TABLE.len().min(st.el_table.len());
     st.el_table[..el_len].copy_from_slice(&EL_TABLE[..el_len]);
-    let pt_len = PAIR_TABLE.len().min(st.pair_table.len());
-    st.pair_table[..pt_len].copy_from_slice(&PAIR_TABLE[..pt_len]);
+    st.load_pair_table(&PAIR_TABLE);
 
     // Domain + physics
     st.width_pm   = def.width_pm;
@@ -295,7 +414,7 @@ pub fn load_scene_def(st: &mut State, def: &SceneDef) {
             packed = crate::layout::pack_fill(
                 components,
                 def.width_pm, def.height_pm, def.depth_pm,
-                def.pad_pm, *min_sep_pm, *seed,
+                def.pad_pm, *min_sep_pm, seed_override.unwrap_or(*seed),
             );
             (&packed.atoms, &packed.bonds, &packed.angles)
         }
@@ -303,7 +422,32 @@ pub fn load_scene_def(st: &mut State, def: &SceneDef) {
             packed = crate::layout::grid_fill(
                 species, *n_total, *spacing_pm,
                 def.width_pm, def.height_pm, def.depth_pm,
-                def.pad_pm, *seed,
+                def.pad_pm, seed_override.unwrap_or(*seed),
+            );
+            (&packed.atoms, &packed.bonds, &packed.angles)
+        }
+        Geometry::FillPlusFree{components,min_sep_pm,seed,extra,extra_n,spacing_pm} => {
+            let s = seed_override.unwrap_or(*seed);
+            let mut p = crate::layout::pack_fill(
+                components,
+                def.width_pm, def.height_pm, def.depth_pm,
+                def.pad_pm, *min_sep_pm, s,
+            );
+            // Distinct stream for the additions; xorshift needs a non-zero state.
+            let extra_seed = (s ^ 0x9e37_79b9_7f4a_7c15).max(1);
+            crate::layout::grid_fill_free(
+                &mut p, extra, *extra_n, *spacing_pm,
+                def.width_pm, def.height_pm, def.depth_pm,
+                def.pad_pm, extra_seed,
+            );
+            packed = p;
+            (&packed.atoms, &packed.bonds, &packed.angles)
+        }
+        Geometry::Bcc{species,cells,seed} => {
+            packed = crate::layout::bcc_fill(
+                species, *cells,
+                def.width_pm, def.height_pm, def.depth_pm,
+                def.pad_pm, seed_override.unwrap_or(*seed),
             );
             (&packed.atoms, &packed.bonds, &packed.angles)
         }
@@ -333,17 +477,11 @@ pub fn load_scene_def(st: &mut State, def: &SceneDef) {
 
     // Bonds
     for bd in bonds {
-        let b = (0..MAX_BONDS).find(|&k| k >= st.n_bonds || st.bonds[k*BOND_STRIDE+6] < 0.5).unwrap_or(0);
-        st.bonds[b*BOND_STRIDE  ] = bd.i as f64;
-        st.bonds[b*BOND_STRIDE+1] = bd.j as f64;
-        st.bonds[b*BOND_STRIDE+2] = bd.de;
-        st.bonds[b*BOND_STRIDE+3] = bd.r0;
-        st.bonds[b*BOND_STRIDE+4] = bd.alpha;
-        st.bonds[b*BOND_STRIDE+5] = 1.0;
-        st.bonds[b*BOND_STRIDE+6] = 1.0;
-        if b >= st.n_bonds { st.n_bonds = b + 1; }
-        // Morse override if params differ from pair_table
         let ei = st.el_idx[bd.i]; let ej = st.el_idx[bd.j];
+        let (de, r0, alpha) = st.effective_bond(ei, ej, bd.de, bd.r0, bd.alpha);
+        let bd = &B { i: bd.i, j: bd.j, de, r0, alpha };
+        report::seed_bond(st, bd.i, bd.j, bd.de, bd.r0, bd.alpha);
+        // Morse override if params differ from pair_table
         let (de_pt, r0_pt, al_pt, _, _, _, _) = pair_params(st, ei, ej);
         if (bd.de - de_pt).abs() > 0.5 || (bd.r0 - r0_pt).abs() > 0.5 || (bd.alpha - al_pt).abs() > 0.001 {
             let k = st.n_morse_seed;
@@ -390,7 +528,24 @@ fn n_atoms_hint(def: &SceneDef) -> usize {
                 crate::layout::parse_smiles(s.smiles).atoms.len() * count
             }).sum()
         }
+        Geometry::FillPlusFree{components,extra,extra_n,..} => {
+            let base: usize = components.iter()
+                .map(|c| crate::layout::parse_smiles(c.smiles).atoms.len() * c.count)
+                .sum();
+            base + ratio_atoms(extra, *extra_n)
+        }
+        Geometry::Bcc{species,cells,..} => ratio_atoms(species, 2 * cells * cells * cells),
     }
+}
+
+/// Atoms in `n` molecules drawn from `species` by ratio (exact when every
+/// species has the same size, otherwise an estimate).
+fn ratio_atoms(species: &[Species], n: usize) -> usize {
+    let ratio_sum: usize = species.iter().map(|s| s.ratio.max(1)).sum();
+    if ratio_sum == 0 { return 0; }
+    species.iter().map(|s| {
+        crate::layout::parse_smiles(s.smiles).atoms.len() * n * s.ratio.max(1) / ratio_sum
+    }).sum()
 }
 
 /// Return scene metadata as a JSON string for JS to read back.

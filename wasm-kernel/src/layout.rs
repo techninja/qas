@@ -2,15 +2,18 @@
 // No stored xyz. Same code path for CLI and browser.
 
 use crate::scenes::{A, B, Ang, PAIR_TABLE, EL_TABLE};
+// libm on both targets so native and wasm32 layouts are bit-identical (Req 8.3).
+use libm::{cos, sin, sqrt};
 
 // ── Element symbol → index ────────────────────────────────────────────────────
-const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
+pub const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
 
 fn el_idx(sym: &str) -> usize {
     EL_SYMS.iter().position(|&s| s == sym).unwrap_or(0)
 }
 
-fn el_mass(idx: usize) -> f64 {
+/// Atomic mass (u) of element index `idx` (`EL_SYMS` order); 1.0 if unknown.
+pub fn el_mass(idx: usize) -> f64 {
     const MASSES: &[f64] = &[1.008,12.011,14.007,15.999,18.998,22.990,24.305,
                               30.974,32.06,35.45,39.948,39.098,40.078,55.845,79.904,126.904];
     MASSES.get(idx).copied().unwrap_or(1.0)
@@ -82,16 +85,16 @@ fn uff_angle(center_el: usize) -> f64 {
 
 fn perp(ux: f64, uy: f64, uz: f64) -> (f64, f64, f64) {
     if ux.abs() < 0.9 {
-        let l = (uz*uz + uy*uy).sqrt().max(1e-10);
+        let l = sqrt(uz*uz + uy*uy).max(1e-10);
         (0.0, uz/l, -uy/l)
     } else {
-        let l = (uz*uz + ux*ux).sqrt().max(1e-10);
+        let l = sqrt(uz*uz + ux*ux).max(1e-10);
         (-uz/l, 0.0, ux/l)
     }
 }
 
 fn rodrigues(vx: f64, vy: f64, vz: f64, ax: f64, ay: f64, az: f64, angle: f64) -> (f64, f64, f64) {
-    let c = angle.cos(); let s = angle.sin();
+    let c = cos(angle); let s = sin(angle);
     let dot = vx*ax + vy*ay + vz*az;
     let rx = vx*c + (ay*vz - az*vy)*s + ax*dot*(1.0-c);
     let ry = vy*c + (az*vx - ax*vz)*s + ay*dot*(1.0-c);
@@ -132,21 +135,21 @@ pub fn layout_molecule(mol: &Molecule) -> Vec<[f64; 3]> {
             let dir = if placed_nb.is_empty() {
                 if k == 0 { [1.0, 0.0, 0.0] } else {
                     let phi = k as f64 * 2.0 * std::f64::consts::PI / n_unplaced as f64;
-                    [theta.cos(), theta.sin() * phi.cos(), theta.sin() * phi.sin()]
+                    [cos(theta), sin(theta) * cos(phi), sin(theta) * sin(phi)]
                 }
             } else {
                 let pn = placed_nb[0];
                 let dx = pos[cur][0]-pos[pn][0];
                 let dy = pos[cur][1]-pos[pn][1];
                 let dz = pos[cur][2]-pos[pn][2];
-                let len = (dx*dx+dy*dy+dz*dz).sqrt().max(1e-10);
+                let len = sqrt(dx*dx+dy*dy+dz*dz).max(1e-10);
                 let (ux, uy, uz) = (dx/len, dy/len, dz/len);
                 let (px, py, pz) = perp(ux, uy, uz);
                 let bend = std::f64::consts::PI - theta;
                 let (nx, ny, nz) = rodrigues(ux, uy, uz, px, py, pz, bend);
                 let phi = k as f64 * 2.0 * std::f64::consts::PI / n_unplaced as f64;
                 let (fx, fy, fz) = rodrigues(nx, ny, nz, ux, uy, uz, phi);
-                let fl = (fx*fx+fy*fy+fz*fz).sqrt().max(1e-10);
+                let fl = sqrt(fx*fx+fy*fy+fz*fz).max(1e-10);
                 [fx/fl, fy/fl, fz/fl]
             };
             pos[*nb][0] = pos[cur][0] + dir[0] * r;
@@ -175,8 +178,8 @@ fn rand_rotation(rng: &mut u64) -> [f64; 9] {
     let u1 = rand_f64(rng);
     let u2 = rand_f64(rng) * 2.0 * std::f64::consts::PI;
     let u3 = rand_f64(rng) * 2.0 * std::f64::consts::PI;
-    let s1 = (1.0 - u1).sqrt(); let s2 = u1.sqrt();
-    let (qx, qy, qz, qw) = (s1*u2.sin(), s1*u2.cos(), s2*u3.sin(), s2*u3.cos());
+    let s1 = sqrt(1.0 - u1); let s2 = sqrt(u1);
+    let (qx, qy, qz, qw) = (s1*sin(u2), s1*cos(u2), s2*sin(u3), s2*cos(u3));
     [
         1.0-2.0*(qy*qy+qz*qz), 2.0*(qx*qy-qz*qw),     2.0*(qx*qz+qy*qw),
         2.0*(qx*qy+qz*qw),     1.0-2.0*(qx*qx+qz*qz), 2.0*(qy*qz-qx*qw),
@@ -208,7 +211,7 @@ impl MolTemplate {
         let cy = local_pos.iter().map(|p| p[1]).sum::<f64>() / n;
         let cz = local_pos.iter().map(|p| p[2]).sum::<f64>() / n;
         let mol_r = local_pos.iter()
-            .map(|p| ((p[0]-cx).powi(2)+(p[1]-cy).powi(2)+(p[2]-cz).powi(2)).sqrt())
+            .map(|p| { let (dx, dy, dz) = (p[0]-cx, p[1]-cy, p[2]-cz); sqrt(dx*dx+dy*dy+dz*dz) })
             .fold(0.0f64, f64::max);
         MolTemplate { mol, local_pos, cx, cy, cz, mol_r }
     }
@@ -251,9 +254,9 @@ fn place_molecule(
             .collect();
         if nb.len() < 2 { continue; }
         let theta0 = uff_angle(t.mol.atoms[c]);
-        let cos0 = theta0.cos();
+        let cos0 = cos(theta0);
         let sin2 = 1.0 - cos0*cos0;
-        let kt = EL_TABLE[t.mol.atoms[c]*6 + 3] * 0.5;
+        let kt = EL_TABLE[t.mol.atoms[c]*crate::physics::EL_STRIDE + 3] * 0.5;
         for pi in 0..nb.len() {
             for pj in (pi+1)..nb.len() {
                 angles.push(Ang {
@@ -329,7 +332,7 @@ pub fn pack_fill(
                     let tz = zlo + rand_f64(&mut rng) * (zhi - zlo);
                     let ok = atoms.iter().all(|a| {
                         let dx = a.x-tx; let dy = a.y-ty; let dz = a.z-tz;
-                        (dx*dx+dy*dy+dz*dz).sqrt() > min_sep_pm + t.mol_r
+                        sqrt(dx*dx+dy*dy+dz*dz) > min_sep_pm + t.mol_r
                     });
                     if ok { break 'place (tx, ty, tz); }
                 }
@@ -409,7 +412,8 @@ pub fn grid_fill(
         let mut block: Vec<usize> = cycle[..block_end - block_start].to_vec();
         // Fisher-Yates within block
         for i in (1..block.len()).rev() {
-            let j = (xorshift(&mut cell_rng) as usize) % (i + 1);
+            // Reduce in u64: `as usize` first would truncate on wasm32.
+            let j = (xorshift(&mut cell_rng) % (i as u64 + 1)) as usize;
             block.swap(i, j);
         }
         assignment.extend_from_slice(&block);
@@ -445,4 +449,130 @@ pub fn grid_fill(
     }
 
     PackedScene { atoms, bonds, angles }
+}
+
+// ── Shared helpers for the appended layouts ──────────────────────────────────
+
+/// Minimum-image distance in the periodic box (z centred on 0).
+fn mic_dist(ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, w: f64, h: f64, d: f64) -> f64 {
+    let wrap = |v: f64, l: f64| if l > 0.0 { v - l * libm::round(v / l) } else { v };
+    let (dx, dy, dz) = (wrap(bx - ax, w), wrap(by - ay, h), wrap(bz - az, d));
+    sqrt(dx*dx + dy*dy + dz*dz)
+}
+
+/// Species index per molecule: ratio cycles tiled to `n`, then a seeded
+/// Fisher-Yates shuffle of the whole list.
+fn ratio_assignment(species: &[Species], n: usize, rng: &mut u64) -> Vec<usize> {
+    let cycle: Vec<usize> = species.iter().enumerate()
+        .flat_map(|(si, sp)| std::iter::repeat(si).take(sp.ratio.max(1)))
+        .collect();
+    let mut out: Vec<usize> = (0..n).map(|k| cycle[k % cycle.len()]).collect();
+    for i in (1..out.len()).rev() {
+        let j = (xorshift(rng) % (i as u64 + 1)) as usize;
+        out.swap(i, j);
+    }
+    out
+}
+
+// ── grid_fill_free — add molecules in the free cells of an existing layout ───
+//
+// Cells are laid out as in grid_fill (cell size ≥ spacing_pm). Each of the
+// `n` molecules goes to the cell whose centre is farthest (minimum image)
+// from every atom already placed, including earlier additions, then gets a
+// ±5% jitter and a random rotation. Existing atoms are not moved, so the
+// base layout stays identical to the scene it extends.
+
+pub fn grid_fill_free(
+    scene: &mut PackedScene,
+    species: &[Species],
+    n: usize,
+    spacing_pm: f64,
+    width: f64, height: f64, depth: f64,
+    pad: f64,
+    seed: u64,
+) {
+    let mut rng = seed;
+    if species.is_empty() || n == 0 { return; }
+    let templates: Vec<MolTemplate> = species.iter().map(|s| MolTemplate::new(s.smiles)).collect();
+    let uw = (width  - 2.0*pad).max(1.0);
+    let uh = (height - 2.0*pad).max(1.0);
+    let ud = (depth  - 2.0*pad).max(1.0);
+    let nx = ((uw / spacing_pm).ceil() as usize).max(1);
+    let ny = ((uh / spacing_pm).ceil() as usize).max(1);
+    let nz = ((ud / spacing_pm).ceil() as usize).max(1);
+    let (sx, sy, sz) = (uw / nx as f64, uh / ny as f64, ud / nz as f64);
+    let centers: Vec<[f64;3]> = (0..nx*ny*nz).map(|idx| {
+        let (ix, iy, iz) = (idx % nx, (idx / nx) % ny, idx / (nx * ny));
+        [pad + (ix as f64 + 0.5) * sx, pad + (iy as f64 + 0.5) * sy, -(ud * 0.5) + (iz as f64 + 0.5) * sz]
+    }).collect();
+    let mut used = vec![false; centers.len()];
+    let assignment = ratio_assignment(species, n, &mut rng);
+    let jitter = sx.min(sy).min(sz) * 0.05;
+
+    for &si in assignment.iter().take(n.min(centers.len())) {
+        // Farthest free cell; ties keep the lowest cell index.
+        let mut best: Option<(usize, f64)> = None;
+        for (k, c) in centers.iter().enumerate() {
+            if used[k] { continue; }
+            let dmin = scene.atoms.iter()
+                .map(|a| mic_dist(c[0], c[1], c[2], a.x, a.y, a.z, width, height, depth))
+                .fold(f64::INFINITY, f64::min);
+            if best.map_or(true, |(_, b)| dmin > b) { best = Some((k, dmin)); }
+        }
+        let Some((k, _)) = best else { break };
+        used[k] = true;
+        let c = centers[k];
+        let tx = c[0] + (rand_f64(&mut rng) * 2.0 - 1.0) * jitter;
+        let ty = c[1] + (rand_f64(&mut rng) * 2.0 - 1.0) * jitter;
+        let tz = c[2] + (rand_f64(&mut rng) * 2.0 - 1.0) * jitter;
+        let rot = rand_rotation(&mut rng);
+        let sp = &species[si];
+        place_molecule(&templates[si], sp.charges, sp.bond_de, tx, ty, tz, &rot,
+                       &mut scene.atoms, &mut scene.bonds, &mut scene.angles);
+    }
+}
+
+// ── bcc_fill — body-centred cubic lattice of molecules ───────────────────────
+//
+// `cells` unit cells per axis, two sites per cell (corner and body centre,
+// offset by a quarter cell so both sublattices sit inside the box), so
+// 2·cells³ molecules. Unit cell = usable box length / cells per axis. Each
+// molecule gets a ±5% jitter and a random rotation.
+
+pub fn bcc_fill(
+    species: &[Species],
+    cells: usize,
+    width: f64, height: f64, depth: f64,
+    pad: f64,
+    seed: u64,
+) -> PackedScene {
+    let mut rng = seed;
+    let mut scene = PackedScene { atoms: Vec::new(), bonds: Vec::new(), angles: Vec::new() };
+    if species.is_empty() || cells == 0 { return scene; }
+    let templates: Vec<MolTemplate> = species.iter().map(|s| MolTemplate::new(s.smiles)).collect();
+    let uw = (width  - 2.0*pad).max(1.0);
+    let uh = (height - 2.0*pad).max(1.0);
+    let ud = (depth  - 2.0*pad).max(1.0);
+    let (ax, ay, az) = (uw / cells as f64, uh / cells as f64, ud / cells as f64);
+    let n = 2 * cells * cells * cells;
+    let assignment = ratio_assignment(species, n, &mut rng);
+    let jitter = ax.min(ay).min(az) * 0.05;
+
+    let mut m = 0;
+    for iz in 0..cells { for iy in 0..cells { for ix in 0..cells { for b in 0..2 {
+        let off = 0.25 + 0.5 * b as f64;
+        let cx = pad + (ix as f64 + off) * ax;
+        let cy = pad + (iy as f64 + off) * ay;
+        let cz = -(ud * 0.5) + (iz as f64 + off) * az;
+        let tx = cx + (rand_f64(&mut rng) * 2.0 - 1.0) * jitter;
+        let ty = cy + (rand_f64(&mut rng) * 2.0 - 1.0) * jitter;
+        let tz = cz + (rand_f64(&mut rng) * 2.0 - 1.0) * jitter;
+        let rot = rand_rotation(&mut rng);
+        let si = assignment[m];
+        let sp = &species[si];
+        place_molecule(&templates[si], sp.charges, sp.bond_de, tx, ty, tz, &rot,
+                       &mut scene.atoms, &mut scene.bonds, &mut scene.angles);
+        m += 1;
+    }}}}
+    scene
 }

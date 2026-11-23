@@ -1,0 +1,10 @@
+[ignition] fired at frame 10
+
+── Summary ──────────────────────────────────────────
+  gamma        = 0.050 fs⁻¹  (τ = 20.0 fs)
+  verdict      = STABLE
+  spikes       = none
+  final bonds  = 20 / 24
+  final KE     = 1.85×
+  bond types   = OH:1 OO:8 HH:0
+  reaction     = INCOMPLETE

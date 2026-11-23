@@ -1,11 +1,11 @@
 // QAS physics — BAOAB integrator, boundary conditions, frame driver.
 use super::types::*;
+use super::config::Backstop;
 use super::forces::{accumulate_forces, cell_pair_list};
-use super::bonds::compute_bond_list;
+use super::report::{self, compute_bond_list};
 
 pub fn baoab_substeps(st: &mut State) {
-    let slots = st.slots.clone();
-    for &i in &slots {
+    for &i in &st.slots {
         st.atoms[i*ATOM_STRIDE+6] = 0.0;
         st.atoms[i*ATOM_STRIDE+7] = 0.0;
         st.atoms[i*ATOM_STRIDE+8] = 0.0;
@@ -14,7 +14,7 @@ pub fn baoab_substeps(st: &mut State) {
 
     for sub in 0..N_SUB {
         // B: half velocity kick
-        for &i in &slots {
+        for &i in &st.slots {
             if Some(i) == st.drag_slot { continue; }
             let m = st.atoms[i*ATOM_STRIDE+9].max(1.0);
             let hdt = 0.5 * DT / m;
@@ -32,14 +32,14 @@ pub fn baoab_substeps(st: &mut State) {
             }
         }
         // A: half position drift
-        for &i in &slots {
+        for &i in &st.slots {
             if Some(i) == st.drag_slot { continue; }
             st.atoms[i*ATOM_STRIDE  ] += 0.5 * DT * st.atoms[i*ATOM_STRIDE+3];
             st.atoms[i*ATOM_STRIDE+1] += 0.5 * DT * st.atoms[i*ATOM_STRIDE+4];
             st.atoms[i*ATOM_STRIDE+2] += 0.5 * DT * st.atoms[i*ATOM_STRIDE+5];
         }
         // O: Ornstein-Uhlenbeck
-        for (si, &i) in slots.iter().enumerate() {
+        for (si, &i) in st.slots.iter().enumerate() {
             if Some(i) == st.drag_slot { continue; }
             let m     = st.atoms[i*ATOM_STRIDE+9].max(1.0);
             let t_eff = st.atoms[i*ATOM_STRIDE+13].max(0.0);
@@ -58,20 +58,23 @@ pub fn baoab_substeps(st: &mut State) {
             st.atoms[i*ATOM_STRIDE+5] = st.c1*st.atoms[i*ATOM_STRIDE+5] + st.c2*sv*normal(&mut rng);
         }
         // A: second half drift
-        for &i in &slots {
+        for &i in &st.slots {
             if Some(i) == st.drag_slot { continue; }
             st.atoms[i*ATOM_STRIDE  ] += 0.5 * DT * st.atoms[i*ATOM_STRIDE+3];
             st.atoms[i*ATOM_STRIDE+1] += 0.5 * DT * st.atoms[i*ATOM_STRIDE+4];
             st.atoms[i*ATOM_STRIDE+2] += 0.5 * DT * st.atoms[i*ATOM_STRIDE+5];
         }
         // B: recompute forces + second half kick
-        for &i in &slots {
+        for &i in &st.slots {
             st.atoms[i*ATOM_STRIDE+6] = 0.0;
             st.atoms[i*ATOM_STRIDE+7] = 0.0;
             st.atoms[i*ATOM_STRIDE+8] = 0.0;
         }
+        // PE only on the last substep (positions at the end of the frame).
+        st.pe_on = sub == N_SUB - 1;
         accumulate_forces(st);
-        for &i in &slots {
+        st.pe_on = false;
+        for &i in &st.slots {
             if Some(i) == st.drag_slot { continue; }
             let m = st.atoms[i*ATOM_STRIDE+9].max(1.0);
             let hdt = 0.5 * DT / m;
@@ -82,9 +85,20 @@ pub fn baoab_substeps(st: &mut State) {
     }
 }
 
+/// Hard-core overlap distance (G8, Req 10.7, 20.5). `R0Half` uses `0.5·r0_ij`
+/// when the pair has a pair-table entry (`r0 > 0`); pairs without one, and
+/// the `SigmaFrac0325` rule, use `0.325·(σ_i + σ_j)`.
+#[inline]
+pub fn backstop_r_min(rule: Backstop, sig_i: f64, sig_j: f64, r0: f64) -> f64 {
+    match rule {
+        Backstop::R0Half if r0 > 0.0 => 0.5 * r0,
+        _ => (sig_i + sig_j) * 0.325,
+    }
+}
+
 pub fn apply_boundary(st: &mut State) {
     let (w, h) = (st.width_pm, st.height_pm);
-    for &i in &st.slots.clone() {
+    for &i in &st.slots {
         let b = i * ATOM_STRIDE;
         st.atoms[b  ] = st.atoms[b  ].rem_euclid(w);
         st.atoms[b+1] = st.atoms[b+1].rem_euclid(h);
@@ -94,15 +108,26 @@ pub fn apply_boundary(st: &mut State) {
         }
     }
     // Hard-core overlap resolution
-    let pair_list = cell_pair_list(st);
-    for &(i, j) in &pair_list {
-        let bonded = (0..st.n_bonds).any(|b| {
-            st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 && {
-                let bi = st.bonds[b*BOND_STRIDE  ] as usize;
-                let bj = st.bonds[b*BOND_STRIDE+1] as usize;
-                (bi==i && bj==j) || (bi==j && bj==i)
+    cell_pair_list(st);
+    let pair_list = std::mem::take(&mut st.scratch.pair_list);
+    // Bitset of bond entries with flags [6] > 0.5 and [5] > 0.5, both
+    // orientations: the same predicate as scanning the bond list per pair.
+    // The bond list does not change inside this loop.
+    let mut bond_bits = std::mem::take(&mut st.scratch.bond_bits);
+    bond_bits.fill(0);
+    for b in 0..st.n_bonds {
+        if st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 {
+            let bi = st.bonds[b*BOND_STRIDE  ] as usize;
+            let bj = st.bonds[b*BOND_STRIDE+1] as usize;
+            if bi < MAX_ATOMS && bj < MAX_ATOMS {
+                bond_bits[bi*PAIR_WORDS + bj/64] |= 1u64 << (bj & 63);
+                bond_bits[bj*PAIR_WORDS + bi/64] |= 1u64 << (bi & 63);
             }
-        });
+        }
+    }
+    for &(i, j) in &pair_list {
+        let (i, j) = (i as usize, j as usize);
+        let bonded = bond_bits[i*PAIR_WORDS + j/64] & (1u64 << (j & 63)) != 0;
         if bonded { continue; }
         let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
         let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
@@ -111,7 +136,11 @@ pub fn apply_boundary(st: &mut State) {
         let r2 = dx*dx + dy*dy + dz*dz;
         let sig_i = st.atoms[i*ATOM_STRIDE+12];
         let sig_j = st.atoms[j*ATOM_STRIDE+12];
-        let r_min = (sig_i + sig_j) * 0.325;
+        let r0 = match st.cfg.backstop {
+            Backstop::SigmaFrac0325 => 0.0,
+            Backstop::R0Half => pair_params(st, st.el_idx[i], st.el_idx[j]).1,
+        };
+        let r_min = backstop_r_min(st.cfg.backstop, sig_i, sig_j, r0);
         if r2 < r_min * r_min && r2 > 0.01 {
             let r = r2.sqrt();
             let nx = dx/r; let ny = dy/r; let nz = dz/r;
@@ -131,6 +160,8 @@ pub fn apply_boundary(st: &mut State) {
             }
         }
     }
+    st.scratch.pair_list = pair_list;
+    st.scratch.bond_bits = bond_bits;
 }
 
 pub fn apply_plasma_break(st: &mut State) {
@@ -139,23 +170,28 @@ pub fn apply_plasma_break(st: &mut State) {
     rng ^= rng >> 30; rng = rng.wrapping_mul(0xbf58476d1ce4e5b9);
     rng ^= rng >> 27; rng = rng.wrapping_mul(0x94d049bb133111eb);
     rng ^= rng >> 31;
+    // Snapshot the reported pairs first: the RNG draws once per live bond entry.
+    let mut live = std::mem::take(&mut st.scratch.live_pairs);
+    live.clear();
     for b in 0..st.n_bonds {
-        if st.bonds[b*BOND_STRIDE+6] < 0.5 { continue; }
+        if st.bonds[b*BOND_STRIDE+6] >= 0.5 {
+            live.push((st.bonds[b*BOND_STRIDE] as u16, st.bonds[b*BOND_STRIDE+1] as u16));
+        }
+    }
+    for &(i, j) in &live {
+        let (i, j) = (i as usize, j as usize);
         xorshift64(&mut rng);
         let r = (rng >> 11) as f64 * (1.0 / (1u64 << 53) as f64);
         if r < 0.35 {
-            let i = st.bonds[b*BOND_STRIDE  ] as usize;
-            let j = st.bonds[b*BOND_STRIDE+1] as usize;
-            st.bonds[b*BOND_STRIDE+5] = 0.0;
-            st.bonds[b*BOND_STRIDE+6] = 0.0;
             st.cooldowns[i] = 8;
             st.cooldowns[j] = 8;
-            st.push_event(i, j, -1);
+            // BROKEN only if the pair is still reported (Req 9.7).
+            report::force_break(st, i, j);
             st.angles_dirty = true;
         }
     }
+    st.scratch.live_pairs = live;
 }
-
 pub fn decrement_cooldowns(st: &mut State) {
     for &i in &st.slots { if st.cooldowns[i] > 0 { st.cooldowns[i] -= 1; } }
     if st.spark_cooldown > 0 {
@@ -181,12 +217,14 @@ pub fn step_frame_inner(st: &mut State) -> u32 {
     let (w, h, d) = (st.width_pm, st.height_pm, st.depth_pm);
     st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d);
     baoab_substeps(st);
+    if st.align { super::align::apply_alignment(st); }
     apply_boundary(st);
     apply_plasma_break(st);
     compute_bond_list(st);
     decrement_cooldowns(st);
-    update_positions_cache(st);
     st.frame_count += 1;
+    super::observables::update_obs(st);
+    update_positions_cache(st);
     st.n_events as u32
 }
 
@@ -198,4 +236,19 @@ pub fn total_ke(st: &State) -> f64 {
         let vz = st.atoms[i*ATOM_STRIDE+5];
         0.5 * m * (vx*vx + vy*vy + vz*vz)
     }).sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backstop_rule_selects_r_min() {
+        // SigmaFrac0325 ignores r0 and keeps the exact legacy expression.
+        assert_eq!(backstop_r_min(Backstop::SigmaFrac0325, 100.0, 200.0, 74.0), (100.0 + 200.0) * 0.325);
+        // R0Half with a pair-table entry.
+        assert_eq!(backstop_r_min(Backstop::R0Half, 100.0, 200.0, 74.0), 37.0);
+        // R0Half without a pair-table entry falls back to the sigma rule.
+        assert_eq!(backstop_r_min(Backstop::R0Half, 100.0, 200.0, 0.0), (100.0 + 200.0) * 0.325);
+    }
 }

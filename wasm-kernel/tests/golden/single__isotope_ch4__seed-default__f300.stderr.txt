@@ -1,0 +1,10 @@
+
+── Summary ──────────────────────────────────────────
+  gamma        = 0.050 fs⁻¹  (τ = 20.0 fs)
+  verdict      = SPIKE_MINOR
+  first spike  = frame 26 (ke_ratio=35.3×, bonds=4)
+  recovered    = true
+  final bonds  = 3 / 4
+  final KE     = 2.94×
+  bond types   = OH:0 OO:0 HH:0
+  reaction     = INCOMPLETE

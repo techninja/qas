@@ -1,0 +1,271 @@
+//! Printing for `qas_sim` single runs, plus the `--dump-init` and
+//! `--list-scenes` JSON outputs. Legacy_Sweeps print their own rows.
+
+use super::{bond_counts_by_type, SpikeDetector};
+use serde_json::{json, Value};
+use std::io::{self, Write};
+use wasm_kernel::physics::*;
+use wasm_kernel::scenes::SCENES;
+
+pub const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
+
+pub fn print_usage() {
+    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align]");
+    eprintln!("Built-in scenes: {}", SCENES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "));
+}
+
+// ── --list-scenes ─────────────────────────────────────────────────────────────
+
+/// Scene_Catalog ids as a JSON array, in catalog order.
+pub fn list_scenes_json() -> String {
+    let ids: Vec<&str> = SCENES.iter().map(|s| s.id).collect();
+    serde_json::to_string(&ids).expect("string list serializes")
+}
+
+// ── --dump-init ───────────────────────────────────────────────────────────────
+
+/// Frame-0 state of active slots as JSON. Floats use serde_json's shortest
+/// round-trip formatting, so parsing the output gives back the exact f64 bits.
+pub fn dump_init_value(st: &State, scene: &str, seed: Option<u64>) -> Value {
+    let slots: Vec<usize> = st.slots.clone();
+    let positions: Vec<[f64; 3]> = slots.iter().map(|&i| {
+        let b = i * ATOM_STRIDE;
+        [st.atoms[b], st.atoms[b+1], st.atoms[b+2]]
+    }).collect();
+    let velocities: Vec<[f64; 3]> = slots.iter().map(|&i| {
+        let b = i * ATOM_STRIDE;
+        [st.atoms[b+3], st.atoms[b+4], st.atoms[b+5]]
+    }).collect();
+    let elements: Vec<usize> = slots.iter().map(|&i| st.el_idx[i]).collect();
+    json!({
+        "scene": scene,
+        "seed": seed,
+        "n_atoms": slots.len(),
+        "slots": slots,
+        "positions": positions,
+        "velocities": velocities,
+        "elements": elements,
+    })
+}
+
+pub fn dump_init_json(st: &State, scene: &str, seed: Option<u64>) -> String {
+    dump_init_value(st, scene, seed).to_string()
+}
+
+// ── Single-run frame output ───────────────────────────────────────────────────
+
+pub fn print_frame_header(w: &mut dyn Write, sep: &str, obs: bool) -> io::Result<()> {
+    write!(w, "frame{sep}ke_kj{sep}ke_target{sep}ke_ratio{sep}bonds{sep}z_mean_pm{sep}z_max_pm{sep}spike{sep}events{sep}bond_log")?;
+    if obs { write!(w, "{sep}T_K{sep}P_bar{sep}ke_kj{sep}pe_kj{sep}etot_kj{sep}n_trans")?; }
+    writeln!(w)
+}
+/// `--obs` columns appended to a frame row: T_K, P_bar (`NaN` without a
+/// periodic depth), ke_kj, pe_kj, etot_kj, n_trans, read from `st.obs`.
+pub fn obs_cols(sep: &str, st: &State) -> String {
+    let o = &st.obs;
+    format!("{sep}{:.2}{sep}{:.3}{sep}{:.3}{sep}{:.3}{sep}{:.3}{sep}{}",
+            o[OBS_T], o[OBS_P], o[OBS_KE], o[OBS_PE], o[OBS_ETOT], o[OBS_NTRANS] as u64)
+}
+
+/// This frame's Bond_Reporter events as `(i, j, formed)`, in emission order.
+/// The `events` column, `--events` lines, and Matrix_Row `formed`/`broken`
+/// counts all read this one source.
+pub fn frame_events(st: &State) -> impl Iterator<Item = (usize, usize, bool)> + '_ {
+    (0..st.n_events).map(move |e| {
+        let b = e * EVENT_STRIDE;
+        (st.events[b] as usize, st.events[b+1] as usize, st.events[b+2] == 1)
+    })
+}
+fn kind_name(formed: bool) -> &'static str { if formed { "FORMED" } else { "BROKEN" } }
+/// `FORMED(i,j);BROKEN(i,j)` for this frame's bond events, or `-`.
+pub fn event_log(st: &State) -> String {
+    let mut ev_log = String::new();
+    for (si, sj, formed) in frame_events(st) {
+        if !ev_log.is_empty() { ev_log.push(';'); }
+        ev_log.push_str(&format!("{}({si},{sj})", kind_name(formed)));
+    }
+    if ev_log.is_empty() { ev_log.push('-'); }
+    ev_log
+}
+/// `--events`: `EV\tframe\ti\tj\tFORMED|BROKEN` per bond event (stderr).
+pub fn print_events(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    for (i, j, formed) in frame_events(st) {
+        writeln!(w, "EV\t{}\t{}\t{}\t{}", st.frame_count, i, j, kind_name(formed))?;
+    }
+    Ok(())
+}
+/// `--trans`: `TR\tframe\ti\tj\tbo` per Transition_Pair (stderr, Req 9.5).
+pub fn print_transitions(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    for t in 0..st.n_transitions {
+        let b = t * TRANSITION_STRIDE;
+        writeln!(w, "TR\t{}\t{}\t{}\t{:.4}", st.frame_count,
+                 st.transitions[b] as usize, st.transitions[b+1] as usize, st.transitions[b+2])?;
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn print_frame_row(w: &mut dyn Write, sep: &str, frame: u64, ke: f64, ke_target: f64, ratio: f64,
+                       bonds: usize, z: f64, z_max: f64, spike: bool, n_ev: impl std::fmt::Display,
+                       ev_log: &str, extra: &str) -> io::Result<()> {
+    writeln!(w, "{}{sep}{:.3}{sep}{:.3}{sep}{:.3}{sep}{}{sep}{:.1}{sep}{:.1}{sep}{}{sep}{}{sep}{}{}",
+        frame, ke, ke_target, ratio, bonds, z, z_max,
+        if spike { "SPIKE" } else { "-" }, n_ev, ev_log, extra)
+}
+
+/// `--atoms`: position + velocity + cooldown for every active atom (stderr).
+pub fn print_atoms(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    for &i in &st.slots {
+        let sym = EL_SYMS.get(st.el_idx[i]).unwrap_or(&"?");
+        let bonded = (0..st.n_bonds).any(|b| {
+            st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 &&
+            (st.bonds[b*BOND_STRIDE] as usize == i || st.bonds[b*BOND_STRIDE+1] as usize == i)
+        });
+        writeln!(w, "A\t{}\t{}\t{}\t{:.1}\t{:.1}\t{:.1}\t{:.3}\t{:.3}\t{}\t{}",
+            st.frame_count, i, sym,
+            st.atoms[i*ATOM_STRIDE], st.atoms[i*ATOM_STRIDE+1], st.atoms[i*ATOM_STRIDE+2],
+            st.atoms[i*ATOM_STRIDE+3], st.atoms[i*ATOM_STRIDE+4],
+            st.cooldowns[i], bonded as u8)?;
+    }
+    Ok(())
+}
+
+/// `--bo`: bond order for all non-noble pairs with BO ≥ 0.01 (stderr).
+pub fn print_bo(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    let slots = st.slots.clone();
+    let n = slots.len();
+    for si in 0..n {
+        for sj in (si+1)..n {
+            let i = slots[si]; let j = slots[sj];
+            let ei = st.el_idx[i]; let ej = st.el_idx[j];
+            let (_, r0, _, noble, r_pi, p_bo3, p_bo4) = pair_params(st, ei, ej);
+            if noble { continue; }
+            let dx = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
+            let dy = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
+            let dz = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
+            let r  = (dx*dx+dy*dy+dz*dz).sqrt();
+            let bo = bond_order_total(r, r0, r_pi, p_bo3, p_bo4);
+            if bo < 0.01 { continue; }
+            let sym_i = EL_SYMS.get(ei).unwrap_or(&"?");
+            let sym_j = EL_SYMS.get(ej).unwrap_or(&"?");
+            let latched = (0..st.n_bonds).any(|b| {
+                st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 && {
+                    let bi = st.bonds[b*BOND_STRIDE  ] as usize;
+                    let bj = st.bonds[b*BOND_STRIDE+1] as usize;
+                    (bi==i && bj==j) || (bi==j && bj==i)
+                }
+            });
+            writeln!(w, "BO\t{}\t{}{}-{}{}\t{:.1}\t{:.4}\t{}/{}\t{}",
+                st.frame_count,
+                sym_i, i, sym_j, j,
+                r, bo,
+                st.cooldowns[i], st.cooldowns[j],
+                latched as u8)?;
+        }
+    }
+    Ok(())
+}
+
+/// End-of-run summary block (stderr).
+pub fn print_summary(w: &mut dyn Write, st: &State, detector: &SpikeDetector, initial_bonds: usize,
+                     final_bonds: usize, final_ke_ratio: f64) -> io::Result<()> {
+    writeln!(w, "\n── Summary ──────────────────────────────────────────")?;
+    writeln!(w, "  gamma        = {:.3} fs⁻¹  (τ = {:.1} fs)", st.gamma, 1.0/st.gamma)?;
+    writeln!(w, "  verdict      = {}", detector.verdict(final_bonds, final_ke_ratio))?;
+    match detector.spike_frame {
+        None => writeln!(w, "  spikes       = none")?,
+        Some(f) => {
+            writeln!(w, "  first spike  = frame {} (ke_ratio={:.1}×, bonds={})",
+                f, detector.spike_ke_ratio, detector.spike_bonds)?;
+            writeln!(w, "  recovered    = {}", detector.recovered())?;
+        }
+    }
+    writeln!(w, "  final bonds  = {} / {}", final_bonds, initial_bonds)?;
+    writeln!(w, "  final KE     = {:.2}×", final_ke_ratio)
+}
+
+/// `--reaction`: knallgas bond-type counts and verdict (stderr).
+pub fn print_reaction_summary(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    let (oh, oo, hh) = bond_counts_by_type(st);
+    writeln!(w, "  bond types   = OH:{} OO:{} HH:{}", oh, oo, hh)?;
+    // Knallgas target: 4×H₂ + 2×O₂ → 4×H₂O = 8 O-H bonds, 0 O-O, 0 H-H
+    let complete = oh == 8 && oo == 0 && hh == 0;
+    let partial  = oh >= 4 && oo == 0;
+    writeln!(w, "  reaction     = {}",
+        if complete { "COMPLETE (4×H₂O)" }
+        else if partial { "PARTIAL" }
+        else { "INCOMPLETE" }
+    )
+}
+
+/// `--molecules`: `  molecules  H2O:4 O2:1` (stderr). Formulas and counts are
+/// `molecules::formulas` on the final state, the same map as Matrix_Row
+/// `products`, in that map's (formula) order; `-` when there are no atoms.
+pub fn molecules_line(st: &State) -> String {
+    let m = super::molecules::formulas(st);
+    let parts: Vec<String> = m.iter().map(|(f, n)| format!("{f}:{n}")).collect();
+    format!("  molecules  {}", if parts.is_empty() { "-".to_string() } else { parts.join(" ") })
+}
+pub fn print_molecules(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    writeln!(w, "{}", molecules_line(st))
+}
+
+/// `--bonds`: all latched bonds by sorted symbol pair (stderr).
+pub fn print_bond_summary(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for b in 0..st.n_bonds {
+        if st.bonds[b*BOND_STRIDE+6] < 0.5 || st.bonds[b*BOND_STRIDE+5] < 0.5 { continue; }
+        let ei = st.el_idx[st.bonds[b*BOND_STRIDE  ] as usize];
+        let ej = st.el_idx[st.bonds[b*BOND_STRIDE+1] as usize];
+        let sa = EL_SYMS.get(ei).unwrap_or(&"?");
+        let sb = EL_SYMS.get(ej).unwrap_or(&"?");
+        let key = if sa <= sb { format!("{}{}", sa, sb) } else { format!("{}{}", sb, sa) };
+        *counts.entry(key).or_insert(0) += 1;
+    }
+    let summary: Vec<String> = counts.iter().map(|(k,v)| format!("{}:{}", k, v)).collect();
+    writeln!(w, "  bonds  {}", summary.join(" "))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wasm_kernel::scenes::{find_scene, layout_seed, load_scene_by_id_seeded};
+
+    fn dump(id: &str, seed: Option<u64>) -> Value {
+        let mut st = State::new();
+        assert!(load_scene_by_id_seeded(&mut st, id, seed));
+        let eff = seed.or_else(|| layout_seed(find_scene(id).unwrap()));
+        serde_json::from_str(&dump_init_json(&st, id, eff)).unwrap()
+    }
+
+    #[test]
+    fn list_scenes_matches_catalog() {
+        let v: Vec<String> = serde_json::from_str(&list_scenes_json()).unwrap();
+        assert_eq!(v, SCENES.iter().map(|s| s.id.to_string()).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn dump_init_round_trips_exact_bits() {
+        let mut st = State::new();
+        load_scene_by_id_seeded(&mut st, "knallgas", None);
+        let v = dump("knallgas", None);
+        assert_eq!(v["seed"], 11);
+        let pos = v["positions"].as_array().unwrap();
+        assert_eq!(pos.len(), st.slots.len());
+        for (k, &i) in st.slots.iter().enumerate() {
+            for d in 0..3 {
+                let got = pos[k][d].as_f64().unwrap();
+                assert_eq!(got.to_bits(), st.atoms[i*ATOM_STRIDE+d].to_bits());
+            }
+            assert_eq!(v["elements"][k].as_u64().unwrap() as usize, st.el_idx[i]);
+        }
+    }
+
+    #[test]
+    fn seed_override_changes_grid_layout_only() {
+        assert_eq!(dump("knallgas", None)["positions"], dump("knallgas", Some(11))["positions"]);
+        assert_ne!(dump("knallgas", None)["positions"], dump("knallgas", Some(12))["positions"]);
+        // Explicit geometry ignores the seed.
+        assert_eq!(dump("hf_water", None)["positions"], dump("hf_water", Some(99))["positions"]);
+    }
+}

@@ -18,9 +18,53 @@ mod wasm_api {
         static STATE: RefCell<State> = RefCell::new(State::new());
     }
 
+    /// Reset the simulation state. The active KernelConfig_Preset is kept.
     #[wasm_bindgen]
     pub fn wasm_init() {
-        STATE.with(|s| { *s.borrow_mut() = State::new(); });
+        STATE.with(|s| {
+            let mut st = s.borrow_mut();
+            let (cfg, align) = (st.cfg, st.align);
+            *st = State::new();
+            st.cfg = cfg;
+            st.align = align;
+        });
+    }
+    /// Enable or disable Plane_Alignment (Req 15.5). Kept across scene loads
+    /// and `wasm_init`; `wasm_set_config` resets it to the preset's value.
+    #[wasm_bindgen]
+    pub fn wasm_set_align(on: bool) {
+        STATE.with(|s| s.borrow_mut().align = on);
+    }
+    /// Whether Plane_Alignment is enabled.
+    #[wasm_bindgen]
+    pub fn wasm_get_align() -> bool {
+        STATE.with(|s| s.borrow().align)
+    }
+
+    /// Select a KernelConfig_Preset by name (e.g. `baseline`, `legacy-40a8639`).
+    /// Throws an error listing the valid names when `name` is unknown; the
+    /// active config is then unchanged.
+    #[wasm_bindgen]
+    pub fn wasm_set_config(name: &str) -> Result<(), JsValue> {
+        STATE.with(|s| s.borrow_mut().set_config(name)).map_err(|m| JsValue::from_str(&m))
+    }
+
+    /// Name of the active KernelConfig_Preset.
+    #[wasm_bindgen]
+    pub fn wasm_get_config() -> String {
+        STATE.with(|s| s.borrow().cfg.name.to_string())
+    }
+    /// Names of every KernelConfig_Preset in `PRESETS` order, as a JSON array
+    /// of strings (`PRESETS[0]` is the default). Feeds the UI preset selector.
+    #[wasm_bindgen]
+    pub fn wasm_list_configs() -> String {
+        let names: Vec<String> = PRESETS.iter().map(|c| format!("\"{}\"", c.name)).collect();
+        format!("[{}]", names.join(","))
+    }
+    /// Bond_Reporter thresholds of the active preset as `[report_off, report_on]`.
+    #[wasm_bindgen]
+    pub fn wasm_get_report_thresholds() -> Vec<f64> {
+        STATE.with(|s| { let c = s.borrow().cfg; vec![c.report_off, c.report_on] })
     }
 
     /// Load a built-in scene by id. Returns true on success.
@@ -36,11 +80,14 @@ mod wasm_api {
     }
 
     #[wasm_bindgen]
+    /// Set the element table: `EL_STRIDE` (8) values per element in
+    /// `EL_TABLE` order: lj_eps, lj_sig, reaxV, reaxKover, reaxCsat, maxBonds,
+    /// uffX1 (pm), uffD1 (kJ/mol). A pre-G1 stride-6 table is widened with the
+    /// built-in UFF columns.
     pub fn wasm_set_element_table(data: &[f64]) {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
-            let len = data.len().min(st.el_table.len());
-            st.el_table[..len].copy_from_slice(&data[..len]);
+            crate::scenes::copy_el_table(&mut st.el_table, data);
         });
     }
 
@@ -48,8 +95,7 @@ mod wasm_api {
     pub fn wasm_set_pair_table(data: &[f64]) {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
-            let len = data.len().min(st.pair_table.len());
-            st.pair_table[..len].copy_from_slice(&data[..len]);
+            st.load_pair_table(data);
         });
     }
 
@@ -101,14 +147,7 @@ mod wasm_api {
             let mut st = s.borrow_mut();
             if slot >= MAX_ATOMS { return; }
             st.active[slot] = false;
-            for b in 0..st.n_bonds {
-                let i = st.bonds[b*BOND_STRIDE  ] as usize;
-                let j = st.bonds[b*BOND_STRIDE+1] as usize;
-                if i == slot || j == slot {
-                    st.bonds[b*BOND_STRIDE+5] = 0.0;
-                    st.bonds[b*BOND_STRIDE+6] = 0.0;
-                }
-            }
+            report::forget_atom(&mut st, slot);
             st.rebuild_slots();
             st.angles_dirty = true;
         });
@@ -152,6 +191,16 @@ mod wasm_api {
             st.width_pm = width_pm; st.height_pm = height_pm;
             st.pad_pm = pad_pm;     st.depth_pm = depth_pm;
         });
+    }
+
+    /// Rescale the periodic domain and every atom position by (sx, sy, sz)
+    /// (Req 14.3). Fractional coordinates are kept; velocities are not
+    /// scaled. Factors are relative to the current box. Returns false and
+    /// leaves the state unchanged when a factor is non-finite or ≤ 0, or the
+    /// new box would exceed the preallocated cell-list capacity.
+    #[wasm_bindgen]
+    pub fn wasm_set_volume_scale(sx: f64, sy: f64, sz: f64) -> bool {
+        STATE.with(|s| set_volume_scale(&mut s.borrow_mut(), sx, sy, sz).is_ok())
     }
 
     #[wasm_bindgen]
@@ -200,6 +249,19 @@ mod wasm_api {
         STATE.with(|s| inject_energy(&mut s.borrow_mut(), mode, el_a, el_b, energy_kj));
     }
 
+    /// Fire the loaded built-in scene's own ignition (the same `inject_energy`
+    /// call and arguments as the CLI `--spark`/`--spark-at`). Returns false
+    /// when the state was not loaded by `wasm_load_scene`.
+    #[wasm_bindgen]
+    pub fn wasm_fire_ignition() -> bool {
+        STATE.with(|s| {
+            let mut st = s.borrow_mut();
+            let def = match st.scene_id.and_then(crate::scenes::find_scene) { Some(d) => d, None => return false };
+            let (_, mode, a, b, e) = def.ignition_spec();
+            inject_energy(&mut st, mode, a, b, e);
+            true
+        })
+    }
     #[wasm_bindgen]
     pub fn step_frame() -> u32 {
         STATE.with(|s| step_frame_inner(&mut s.borrow_mut()))
@@ -221,6 +283,25 @@ mod wasm_api {
         })
     }
 
+    /// Pointer to the Transition_Pair buffer `[i, j, bo]` (f64, stride 3) in
+    /// wasm memory. Read `transitions_len()` pairs after each `step_frame`.
+    /// The pointer changes after `wasm_init` / scene load (new State).
+    #[wasm_bindgen]
+    pub fn transitions_ptr() -> *const f64 {
+        STATE.with(|s| s.borrow().transitions.as_ptr())
+    }
+    /// Pointer to the Observables `[f64; OBS_LEN]` in wasm memory:
+    /// `[frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow]`
+    /// (energies in kJ/mol, P NaN when depth is 0). Updated by `step_frame`.
+    #[wasm_bindgen]
+    pub fn obs_ptr() -> *const f64 {
+        STATE.with(|s| s.borrow().obs.as_ptr())
+    }
+    /// Number of Transition_Pairs (not f64s) written by the last frame.
+    #[wasm_bindgen]
+    pub fn transitions_len() -> u32 {
+        STATE.with(|s| s.borrow().n_transitions as u32)
+    }
     #[wasm_bindgen]
     pub fn get_atom_kinematics() -> Vec<f64> {
         STATE.with(|s| {
@@ -262,19 +343,10 @@ mod wasm_api {
     pub fn wasm_seed_bond(slot_i: usize, slot_j: usize, de: f64, r0: f64, alpha: f64) {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
-            let b = (0..MAX_BONDS).find(|&k| {
-                k >= st.n_bonds || st.bonds[k*BOND_STRIDE+6] < 0.5
-            }).unwrap_or(0);
-            st.bonds[b*BOND_STRIDE  ] = slot_i as f64;
-            st.bonds[b*BOND_STRIDE+1] = slot_j as f64;
-            st.bonds[b*BOND_STRIDE+2] = de;
-            st.bonds[b*BOND_STRIDE+3] = r0;
-            st.bonds[b*BOND_STRIDE+4] = alpha;
-            st.bonds[b*BOND_STRIDE+5] = 1.0;
-            st.bonds[b*BOND_STRIDE+6] = 1.0;
-            if b >= st.n_bonds { st.n_bonds = b + 1; }
-            // Write Morse override if params differ from pair_table defaults
             let ei = st.el_idx[slot_i]; let ej = st.el_idx[slot_j];
+            let (de, r0, alpha) = st.effective_bond(ei, ej, de, r0, alpha);
+            report::seed_bond(&mut st, slot_i, slot_j, de, r0, alpha);
+            // Write Morse override if params differ from pair_table defaults
             let (de_pt, r0_pt, al_pt, _, _, _, _) = pair_params(&st, ei, ej);
             if (de - de_pt).abs() > 0.5 || (r0 - r0_pt).abs() > 0.5 || (alpha - al_pt).abs() > 0.001 {
                 let k = st.n_morse_seed;

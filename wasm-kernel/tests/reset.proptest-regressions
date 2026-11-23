@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 6cd62535731ad4dbd1ac2c2b241db32a67cf8f22b7f4522e24bec8dc17d94830 # shrinks to id = "water_sphere", frames = 0, controls = [(0, Spark(0.0, 0.0))], after = 1

@@ -1,0 +1,46 @@
+{
+  "name": "water-fix-2",
+  "blocks": [
+    {
+      "id": "t24",
+      "axes": {
+        "scene": ["knallgas"],
+        "preset": ["water-fix", "water-fix-2", "water-fix-2-t3"],
+        "spark": [10],
+        "seed": ["+0..+5"],
+        "frames": [3010]
+      }
+    },
+    {
+      "id": "t24-3d",
+      "axes": {
+        "scene": ["knallgas_3d"],
+        "preset": ["water-fix", "water-fix-2", "water-fix-2-t3"],
+        "spark": [10],
+        "seed": ["+0..+1"],
+        "frames": [3010]
+      }
+    },
+    {
+      "id": "robust",
+      "axes": {
+        "scene": ["knallgas"],
+        "preset": ["water-fix", "water-fix-2", "water-fix-2-t3"],
+        "spark": [10],
+        "seed": ["+6..+11"],
+        "frames": [3010]
+      }
+    },
+    {
+      "id": "hot",
+      "axes": {
+        "scene": ["knallgas"],
+        "preset": ["water-fix-2"],
+        "bath": [1000],
+        "spark": [10],
+        "seed": ["+0..+5"],
+        "frames": [3010]
+      }
+    }
+  ]
+}

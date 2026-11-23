@@ -18,8 +18,11 @@ parallel = ["cli"]
 [dependencies]
 wasm-bindgen = "0.2"
 serde     = { version = "1", features = ["derive"], optional = true }
-serde_json = { version = "1", optional = true }
+serde_json = { version = "1", optional = true, features = ["float_roundtrip"] }
 rayon     = { version = "1", optional = true }
+libm      = "0.2"
+[dev-dependencies]
+proptest  = "1"
 
 [profile.release]
 opt-level = 3
