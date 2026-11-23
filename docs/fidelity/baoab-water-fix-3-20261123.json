@@ -1,0 +1,238 @@
+{
+  "item": "baoab",
+  "canonicalItem": "baoab",
+  "baseline": "baseline",
+  "candidate": "water-fix-3",
+  "generated": "2026-11-23T04:41:33.017Z",
+  "referenceVersion": "realism.v1",
+  "referenceIds": [
+    "water.self_diffusion",
+    "mb.speed_distribution"
+  ],
+  "unmeasured": [],
+  "metrics": [
+    {
+      "id": "water.self_diffusion",
+      "ref": "water.self_diffusion",
+      "refValue": 2.299e-9,
+      "unit": "m^2/s",
+      "uncertainty": 2e-11,
+      "note": "",
+      "baseValue": 1.785049757917691e-9,
+      "candValue": 1.7623973836675374e-9,
+      "base": 0.22355382430722445,
+      "cand": 0.23340696665178887,
+      "missing": []
+    },
+    {
+      "id": "mb.ks.H",
+      "ref": "mb.speed_distribution",
+      "refValue": 0,
+      "unit": "KS D",
+      "uncertainty": 0,
+      "note": "in-plane speed of H vs Rayleigh (MB marginal) at 298 K",
+      "baseValue": 0.015625,
+      "candValue": 0.015438988095238096,
+      "base": 0.015625,
+      "cand": 0.015438988095238096,
+      "missing": []
+    },
+    {
+      "id": "mb.ks.O",
+      "ref": "mb.speed_distribution",
+      "refValue": 0,
+      "unit": "KS D",
+      "uncertainty": 0,
+      "note": "in-plane speed of O vs Rayleigh (MB marginal) at 298 K",
+      "baseValue": 0.015997023809523808,
+      "candValue": 0.011904761904761904,
+      "base": 0.015997023809523808,
+      "cand": 0.011904761904761904,
+      "missing": []
+    },
+    {
+      "id": "baoab.t.H",
+      "ref": null,
+      "refValue": 298,
+      "unit": "K",
+      "uncertainty": 0,
+      "note": "mean kinetic temperature of H vs bath",
+      "baseValue": 295.4786975949599,
+      "candValue": 292.82845766093214,
+      "base": 0.00846074632563793,
+      "cand": 0.017354168923046493,
+      "missing": []
+    },
+    {
+      "id": "baoab.t.O",
+      "ref": null,
+      "refValue": 298,
+      "unit": "K",
+      "uncertainty": 0,
+      "note": "mean kinetic temperature of O vs bath",
+      "baseValue": 301.81735831260806,
+      "candValue": 301.11506642048835,
+      "base": 0.012809927223516995,
+      "cand": 0.010453243021772977,
+      "missing": []
+    },
+    {
+      "id": "t15.drift",
+      "ref": null,
+      "refValue": 0,
+      "unit": "relative",
+      "uncertainty": 0,
+      "note": "T15 max |E(t) − E(0)| / |E(0)|, γ = 0 (exact: 0)",
+      "baseValue": 0.008386057355277244,
+      "candValue": 0.000015436856834927987,
+      "base": 0.008386057355277244,
+      "cand": 0.000015436856834927987,
+      "missing": []
+    }
+  ],
+  "score": {
+    "base": 0.04747209650353007,
+    "cand": 0.048095594242240546
+  },
+  "realismGain": false,
+  "baselineTests": {
+    "base": "10/11",
+    "cand": "11/11",
+    "required": [],
+    "failing": [],
+    "unapproved": [],
+    "missing": [],
+    "knownFailures": [],
+    "approvedUpdates": [],
+    "results": {
+      "base": {
+        "T1": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.67 break=false",
+          "expected": "bonds=30 ke<2 break=false"
+        },
+        "T2": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.41",
+          "expected": "bonds>=25 ke<4"
+        },
+        "T3": {
+          "pass": false,
+          "metric": "D_e=78.71kJ/mol r_e=96.0pm pe_well=459.00kJ/mol",
+          "expected": "D_e 461.74–512.44 kJ/mol (bond.H-O.D 487.09 D_e_mean), r_e 90.94–100.62 pm (h2o.r_oh 95.78 r_e)"
+        },
+        "T4": {
+          "pass": true,
+          "metric": "bonds=12 break=false",
+          "expected": "bonds=12 break=false"
+        },
+        "T5": {
+          "pass": true,
+          "metric": "oh=4 oo=1 hh=0",
+          "expected": "oh>=4 oo<=2"
+        },
+        "T7": {
+          "pass": true,
+          "metric": "mean=106.0° σ=22.8°",
+          "expected": "100–109° σ<25°"
+        },
+        "T8": {
+          "pass": true,
+          "metric": "H=0.89× O=1.10×",
+          "expected": "0.7–1.5× each"
+        },
+        "T9": {
+          "pass": true,
+          "metric": "HF=2 FF=0",
+          "expected": "HF>=2 FF<=2"
+        },
+        "T10": {
+          "pass": true,
+          "metric": "mean=108.6° σ=17.6°",
+          "expected": "105–114° σ<25°"
+        },
+        "T11": {
+          "pass": true,
+          "metric": "OO=6 HO=12",
+          "expected": "OO=6 HO>=9 at 220K"
+        },
+        "T6": {
+          "pass": true,
+          "metric": "ar_bonds=0",
+          "expected": "ar_bonds=== 0"
+        }
+      },
+      "cand": {
+        "T1": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.72 break=false",
+          "expected": "bonds=30 ke<2 break=false"
+        },
+        "T2": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.27",
+          "expected": "bonds>=25 ke<4"
+        },
+        "T3": {
+          "pass": true,
+          "metric": "D_e=486.73kJ/mol r_e=96.0pm pe_well=487.09kJ/mol",
+          "expected": "D_e 461.74–512.44 kJ/mol (bond.H-O.D 487.09 D_e_mean), r_e 90.94–100.62 pm (h2o.r_oh 95.78 r_e)"
+        },
+        "T4": {
+          "pass": true,
+          "metric": "bonds=12 break=false",
+          "expected": "bonds=12 break=false"
+        },
+        "T5": {
+          "pass": true,
+          "metric": "oh=13 oo=1 hh=2",
+          "expected": "oh>=4 oo<=2"
+        },
+        "T7": {
+          "pass": true,
+          "metric": "mean=101.1° σ=21.2°",
+          "expected": "100–109° σ<25°"
+        },
+        "T8": {
+          "pass": true,
+          "metric": "H=1.26× O=0.97×",
+          "expected": "0.7–1.5× each"
+        },
+        "T9": {
+          "pass": true,
+          "metric": "HF=2 FF=1",
+          "expected": "HF>=2 FF<=2"
+        },
+        "T10": {
+          "pass": true,
+          "metric": "mean=109.2° σ=6.9°",
+          "expected": "105–114° σ<25°"
+        },
+        "T11": {
+          "pass": true,
+          "metric": "OO=6 HO=12",
+          "expected": "OO=6 HO>=9 at 220K"
+        },
+        "T6": {
+          "pass": true,
+          "metric": "ar_bonds=0",
+          "expected": "ar_bonds=== 0"
+        }
+      }
+    }
+  },
+  "failingDetails": [],
+  "verdict": "keep-baseline",
+  "sweep": {
+    "cells": 28,
+    "jsonlPath": ".check/sweeps/fidelity-baoab-20261123T044133Z.jsonl",
+    "matrixPath": ".check/sweeps/fidelity-baoab-20261123T044133Z.matrix.json"
+  },
+  "method": [
+    "water: water_liquid bath 298 K, frames 300 and 900; O–H, H–O–H, g_OO pooled over both finals; D from MSD(O) between the finals over 600 frames (1.5 fs each).",
+    "BAOAB: water_liquid 400 frames with --atoms, frames ≥ 200 every 10th; in-plane speeds vs Rayleigh (MB marginal) by two-sample KS D, per-element T vs bath.",
+    "T15 drift: water_cluster 1000 frames, γ = 0, etot_drift_max against 0.",
+    "Error = |sim − ref|/|ref| (absolute when ref = 0); a metric that cannot be measured counts as 100%.",
+    "Realism_Gain: score(cand) < score(base) and no metric error grows by more than 0.05. Accept: gain and every Baseline_Test (and required test) passes, counting approved Threshold_Updates."
+  ]
+}

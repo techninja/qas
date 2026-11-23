@@ -17,7 +17,7 @@
 import { execSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readdirSync, existsSync } from 'node:fs';
+import { findTests } from './lib/findTests.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -38,8 +38,13 @@ const SUITES = {
    */
   node: () => {
     const files = findTests(ROOT).filter((f) => !f.startsWith(resolve(ROOT, 'src/components')));
-    if (!files.length) { console.log('\n── node: no *.test.js files found\n'); return; }
-    console.log(`\n── node (${files.length} file${files.length > 1 ? 's' : ''}) ──────────────────────────────────────────\n`);
+    if (!files.length) {
+      console.log('\n── node: no *.test.js files found\n');
+      return;
+    }
+    console.log(
+      `\n── node (${files.length} file${files.length > 1 ? 's' : ''}) ──────────────────────────────────────────\n`,
+    );
     execSync(`node --test ${files.join(' ')}`, { cwd: ROOT, stdio: 'inherit' });
   },
 
@@ -48,9 +53,17 @@ const SUITES = {
    */
   browser: () => {
     const files = findTests(resolve(ROOT, 'src/components'));
-    if (!files.length) { console.log('\n── browser: no component test files found\n'); return; }
-    console.log(`\n── browser (${files.length} file${files.length > 1 ? 's' : ''}) ────────────────────────────────────────\n`);
-    execSync('npx web-test-runner --config .configs/web-test-runner.config.js', { cwd: ROOT, stdio: 'inherit' });
+    if (!files.length) {
+      console.log('\n── browser: no component test files found\n');
+      return;
+    }
+    console.log(
+      `\n── browser (${files.length} file${files.length > 1 ? 's' : ''}) ────────────────────────────────────────\n`,
+    );
+    execSync('npx web-test-runner --config .configs/web-test-runner.config.js', {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
   },
 };
 
@@ -79,18 +92,3 @@ for (const name of requested) {
 }
 
 if (failed) process.exit(1);
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-/** Recursively find *.test.js files, skipping node_modules and vendor. */
-function findTests(dir) {
-  const results = [];
-  if (!existsSync(dir)) return results;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'vendor') continue;
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) results.push(...findTests(full));
-    else if (entry.name.endsWith('.test.js')) results.push(full);
-  }
-  return results;
-}
