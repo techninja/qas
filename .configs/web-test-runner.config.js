@@ -12,6 +12,9 @@ const aliases = {
   '#organisms/': '/src/components/organisms/',
   '#templates/': '/src/components/templates/',
   '#pages/': '/src/pages/',
+  '#sim/': '/src/sim/',
+  '#data/': '/src/data/',
+  '#wasm-kernel': '/src/vendor/wasm-kernel/wasm_kernel.js',
 };
 
 /** Resolve #prefix/ imports for @web/test-runner. */

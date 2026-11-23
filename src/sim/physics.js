@@ -1,6 +1,9 @@
 /**
- * Physics step — Wasm owns integration, forces, boundary, bond sync.
- * JS handles: phase animation, ionisation state, EHT, reaction watcher.
+ * Per-animation-frame page update. The Sim_Worker steps the kernel on its
+ * own loop; this module only mirrors the newest snapshot (wasmBridge.js),
+ * runs the render-only phase/ionisation animation, the reaction watcher on
+ * new snapshots, and dispatches the EHT solve to its own worker on a
+ * throttle. Nothing here can slow the sim.
  * @module sim/physics
  */
 
@@ -8,16 +11,54 @@ import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { getAtomBonds } from '#sim/atomManager.js';
 import { checkAndRunActivatedReactions } from '#sim/reactionRules.js';
-import { solveEHT } from '#sim/ehtSolver.js';
-import { stepPhysicsWasm, wasmReady, wasmSpark, wasmInjectEnergy } from '#sim/wasmBridge.js';
+import { ehtClusters, transitionEdges } from '#sim/ehtSolver.js';
+import { stepPhysicsWasm, wasmReady, wasmTransitionFrame, wasmSlotToId } from '#sim/wasmBridge.js';
 
-/** @param {number} width @param {number} height */
-export function stepPhysics(width, height) {
-  if (SimState.paused) return;
+/** Minimum time between EHT solves (ms). */
+const EHT_EVERY_MS = 150;
+/** @type {Worker | null} */
+let _eht = null;
+let _ehtBusy = false;
+let _ehtLast = 0;
+let _ehtId = 0;
 
+function ehtWorker() {
+  if (_eht || typeof Worker === 'undefined') return _eht;
+  _eht = new Worker(new URL('./ehtWorker.js', import.meta.url), { type: 'module' });
+  _eht.addEventListener('message', (e) => {
+    _ehtBusy = false;
+    const r = e.data;
+    if (r.error || r.id !== _ehtId) return;
+    SimState.atomDensity = r.density;
+    SimState.orbitalCoeffs = r.coeffs;
+    SimState.bondOrders = new Map(r.bondOrders);
+    SimState.ehtAtomIds = r.atomIds;
+  });
+  _eht.addEventListener('error', () => (_ehtBusy = false));
+  return _eht;
+}
+
+/** Send the largest bonded cluster (≤ 8 non-noble atoms) to the EHT worker. */
+function dispatchEht(now) {
+  if (_ehtBusy || now - _ehtLast < EHT_EVERY_MS) return;
+  const w = ehtWorker();
+  if (!w) return;
+  const trans = transitionEdges(wasmTransitionFrame(), wasmSlotToId);
+  const largest = ehtClusters(SimState.bonds, trans)[0];
+  if (!largest) return;
+  const atoms = SimState.atoms
+    .filter((a) => largest.has(a.id) && ELEMENTS[a.symbol].maxBonds > 0)
+    .slice(0, 8)
+    .map(({ id, symbol, x, y, z }) => ({ id, symbol, x, y, z }));
+  if (atoms.length < 2) return;
+  _ehtBusy = true;
+  _ehtLast = now;
+  w.postMessage({ id: ++_ehtId, atoms });
+}
+
+/** Render-only phase animation and ionisation display state. */
+function animate() {
   const tempRatio = SimState.bathTemp / 298;
-
-  // Phase animation + ionisation — always runs (rendering only, no physics)
   for (const atom of SimState.atoms) {
     atom.phase +=
       (SimState.bathTemp <= 5 ? 0.015 : 0.04 + Math.min(0.28, tempRatio * 0.03)) +
@@ -38,75 +79,21 @@ export function stepPhysics(width, height) {
       }
     }
   }
+}
 
-  if (!wasmReady()) return;
-
-  // Pending ignition — fires at the prescribed frame after scene load (Trigger mode)
-  if (SimState.pendingIgnition) {
-    const ig = SimState.pendingIgnition;
-    ig._frame = (ig._frame ?? 0) + 1;
-    // Log SimState bath/gamma every frame until ignition so we can catch any overwrite
-    if (ig._frame <= (ig.frame ?? 10) + 1) {
-      console.log(`[ignition-watch] _frame=${ig._frame} SimState.bathTemp=${SimState.bathTemp} SimState.gamma=${SimState.gamma?.toFixed(4)}`);
-    }
-    if (ig._frame >= (ig.frame ?? 10)) {
-      console.log('[ignition] firing at _frame', ig._frame, '| type:', ig.type, '| mode:', ig.mode, '| el_a:', ig.el_a, '| el_b:', ig.el_b, '| energy_kj:', ig.energy_kj);
-      if (ig.type === 'spark') {
-        if (ig.mode === 'photon' || ig.mode === 'collision') {
-          wasmInjectEnergy(ig.mode, ig.el_a ?? null, ig.el_b ?? null, ig.energy_kj ?? 0);
-        } else {
-          const canvas = document.getElementById('simCanvas');
-          const cx = (canvas?.width  ?? 720) * 0.5 / (SimState.pxPerPm || 0.56);
-          const cy = (canvas?.height ?? 460) * 0.5 / (SimState.pxPerPm || 0.56);
-          wasmSpark(cx, cy);
-        }
-      }
-      SimState.pendingIgnition = null;
-    }
-  }
-
-  // Slow-motion scheduler: measure step_frame() wall time, EMA-smooth,
-  // drop timeScale so physics runs at budget/actual of real speed.
-  const _BUDGET_MS = 12.0;
-  const t0 = performance.now();
-  stepPhysicsWasm();
-  const dt = performance.now() - t0;
-  SimState.stepMs = SimState.stepMs * 0.9 + dt * 0.1;
-  SimState.timeScale = Math.min(1.0, _BUDGET_MS / Math.max(SimState.stepMs, 0.1));
-
-  if (!SimState.experimentCompleted) checkAndRunActivatedReactions();
-
-  // EHT solver — every 5 steps, largest bonded cluster, skip noble gases
-  SimState.ehtStep = (SimState.ehtStep + 1) % 5;
-  if (SimState.ehtStep === 0 && SimState.bonds.length > 0) {
-    const visited  = new Set();
-    const clusters = [];
-    for (const bond of SimState.bonds) {
-      if (visited.has(bond.a) && visited.has(bond.b)) continue;
-      const cluster = new Set([bond.a]);
-      const queue   = [bond.a];
-      while (queue.length) {
-        const id = queue.shift();
-        for (const bd of SimState.bonds) {
-          const other = bd.a === id ? bd.b : bd.b === id ? bd.a : null;
-          if (other !== null && !cluster.has(other)) { cluster.add(other); queue.push(other); }
-        }
-      }
-      cluster.forEach((id) => visited.add(id));
-      clusters.push(cluster);
-    }
-    const largest = clusters.sort((a, b) => b.size - a.size)[0];
-    if (largest) {
-      const clusterAtoms = SimState.atoms
-        .filter((a) => largest.has(a.id) && ELEMENTS[a.symbol].maxBonds > 0)
-        .slice(0, 8);
-      if (clusterAtoms.length >= 2) {
-        const result = solveEHT(clusterAtoms);
-        SimState.atomDensity    = result.density;
-        SimState.orbitalCoeffs  = result.coeffs;
-        SimState.bondOrders     = result.bondOrders;
-        SimState.ehtAtomIds     = result.atomIds;
-      }
-    }
-  }
+/**
+ * Called once per animation frame. Signature kept for callers; width and
+ * height are unused.
+ * @param {number} [_width] @param {number} [_height]
+ * @returns {boolean} true when a new snapshot was mirrored
+ */
+export function stepPhysics(_width, _height) {
+  if (!wasmReady()) return false;
+  const fresh = stepPhysicsWasm();
+  if (!SimState.paused) animate();
+  // Polls the newest snapshot even when none arrived this frame (sim paused).
+  checkAndRunActivatedReactions(fresh);
+  if (!fresh) return false;
+  dispatchEht(typeof performance !== 'undefined' ? performance.now() : Date.now());
+  return true;
 }

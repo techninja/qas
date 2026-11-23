@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,6 +7,8 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>html,body{background:#060913;color:#e2e8f0;margin:0}</style>
     <script src="/vendor/tailwind/tailwind.js"></script>
+    <link rel="stylesheet" href="/styles/tokens.css" />
+    <link rel="stylesheet" href="/styles/components.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -82,6 +84,7 @@
               <button id="btnSparkIgnition" type="button" class="px-2.5 py-1 rounded text-xs font-semibold bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-400/50 transition">✨ Spark (Eₐ)</button>
               <button id="btnHeatShock" type="button" class="px-2.5 py-1 rounded text-xs font-medium bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition">⚡ Thermal Pulse</button>
               <button id="btnCoolBath" type="button" class="px-2.5 py-1 rounded text-xs font-medium bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 transition">❄️ Cool Bath</button>
+              <button id="btnResetScene" type="button" title="Reload the scene with its catalog seed" class="px-2 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">↺ Reset</button>
               <button id="btnClearField" type="button" class="px-2 py-1 rounded text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-400 border border-slate-800 transition">Clear</button>
             </div>
           </div>
@@ -182,6 +185,8 @@
             </div>
             <a id="thermalDomainWiki" href="https://en.wikipedia.org/wiki/State_of_matter" target="_blank" rel="noopener noreferrer" class="text-[11px] mono text-cyan-400 hover:text-cyan-300 underline whitespace-nowrap">Phase Wiki ↗</a>
           </div>
+          <!-- Kernel controls + observables: mounted by sandbox-view.js -->
+          <div id="physicsPanel" class="bg-slate-900/90 border border-slate-800/90 rounded-lg px-2.5 py-2 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-slate-300"></div>
         </div>
       </section>
       <!-- Right: Inspector -->

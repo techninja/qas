@@ -1,0 +1,53 @@
+/**
+ * Sim_Worker snapshot layout: header offsets, record strides, lengths
+ * (split from simProtocol.js). Relative imports only (worker scope).
+ * @module sim/simProtocolLayout
+ */
+
+/** Header field offsets (float64 index). */
+export const H = Object.freeze({
+  EPOCH: 0,
+  FRAME: 1,
+  N_ATOMS: 2,
+  N_BONDS: 3,
+  N_TRANS: 4,
+  BOX_W: 5,
+  BOX_H: 6,
+  BOX_D: 7,
+  STEPS_PER_SEC: 8,
+  FORMED: 9,
+  BROKEN: 10,
+  PAUSED: 11,
+  REPORT_OFF: 12,
+  REPORT_ON: 13,
+  N_EVENTS: 14,
+  SEQ: 15,
+  SPEED: 16,
+  ALIGN: 17,
+  CMD_SEQ: 18,
+  PAD: 19,
+});
+export const HEADER_LEN = 24;
+export const OBS_LEN = 9;
+/** Per-atom record: id, el_idx, mass, charge, x, y, z, vx, vy, vz. */
+export const ATOM_STRIDE = 10;
+/** Reported bond: id_a, id_b, De, r0, alpha. */
+export const BOND_STRIDE = 5;
+/** Transition_Pair: id_a, id_b, BO. */
+export const TRANS_STRIDE = 3;
+/** Bond event: id_a, id_b, kind (+1 formed, −1 broken). */
+export const EVENT_STRIDE = 3;
+/** Events kept per snapshot; older ones in the interval are dropped (counters stay exact). */
+export const MAX_EVENTS = 256;
+
+/**
+ * Float64 length of a snapshot with these counts.
+ * @param {number} nAtoms @param {number} nBonds @param {number} nTrans @param {number} nEvents
+ */
+export const snapshotLen = (nAtoms, nBonds, nTrans, nEvents) =>
+  HEADER_LEN +
+  OBS_LEN +
+  nAtoms * ATOM_STRIDE +
+  nBonds * BOND_STRIDE +
+  nTrans * TRANS_STRIDE +
+  nEvents * EVENT_STRIDE;

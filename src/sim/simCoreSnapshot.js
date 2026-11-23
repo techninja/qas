@@ -1,0 +1,101 @@
+/**
+ * Sim_Worker core: snapshot builder (split from simCore.js).
+ * Relative imports only (worker scope has no import map).
+ * @module sim/simCoreSnapshot
+ */
+import {
+  H,
+  HEADER_LEN,
+  OBS_LEN,
+  ATOM_STRIDE,
+  BOND_STRIDE,
+  TRANS_STRIDE,
+  EVENT_STRIDE,
+  snapshotLen,
+} from './simProtocol.js';
+import { WB } from './simCoreReads.js';
+
+const MAX_TRANSITIONS = 512;
+
+/** Kernel reads for a snapshot. */
+function gather(wasm, memory) {
+  const kin = wasm.get_atom_kinematics();
+  const props = wasm.get_atom_props();
+  const slots = wasm.get_active_slots();
+  const bonds = wasm.get_bonds();
+  const nTrans = Math.min(wasm.transitions_len(), MAX_TRANSITIONS);
+  const buf = memory().buffer;
+  const trans = nTrans
+    ? new Float64Array(buf, wasm.transitions_ptr(), nTrans * 3).slice()
+    : new Float64Array(0);
+  const obs = new Float64Array(buf, wasm.obs_ptr(), OBS_LEN).slice();
+  return { kin, props, slots, bonds, trans, nTrans, obs };
+}
+
+/** Write the snapshot header. */
+function fillHeader(f, st, n, nb, nTrans, ne, off, on) {
+  f[H.EPOCH] = st.epoch;
+  f[H.FRAME] = st.frame;
+  f[H.N_ATOMS] = n;
+  f[H.N_BONDS] = nb;
+  f[H.N_TRANS] = nTrans;
+  f[H.BOX_W] = st.box[0];
+  f[H.BOX_H] = st.box[1];
+  f[H.BOX_D] = st.box[2];
+  f[H.STEPS_PER_SEC] = st.stepsPerSec;
+  f[H.FORMED] = st.formed;
+  f[H.BROKEN] = st.broken;
+  f[H.PAUSED] = st.paused ? 1 : 0;
+  f[H.REPORT_OFF] = off;
+  f[H.REPORT_ON] = on;
+  f[H.N_EVENTS] = ne;
+  f[H.SPEED] = Number.isFinite(st.speed) ? st.speed : -1;
+  f[H.ALIGN] = st.align ? 1 : 0;
+  f[H.CMD_SEQ] = st.cmdSeq;
+}
+
+/**
+ * Build the next snapshot: returns its length and a fill function that
+ * writes it into a Float64Array of at least that length. Bond events since
+ * the previous snapshot are handed over and cleared.
+ * @param {any} c  Core context.
+ */
+export function snapshot(c) {
+  const { wasm, st, slotToId } = c;
+  const g = gather(wasm, c.memory);
+  const n = g.slots.length;
+  const nb = g.bonds.length / WB;
+  const ne = c.events.length / EVENT_STRIDE;
+  const ev = c.events;
+  c.events = [];
+  const [off, on] = wasm.wasm_get_report_thresholds?.() ?? [0.25, 0.55];
+  const len = snapshotLen(n, nb, g.nTrans, ne);
+  /** @param {Float64Array} f */
+  const fill = (f) => {
+    fillHeader(f, st, n, nb, g.nTrans, ne, off, on);
+    let o = HEADER_LEN;
+    f.set(g.obs, o);
+    o += OBS_LEN;
+    for (let si = 0; si < n; si++, o += ATOM_STRIDE) {
+      f[o] = slotToId.get(g.slots[si]) ?? -1;
+      f[o + 1] = g.props[si * 3 + 2];
+      f[o + 2] = g.props[si * 3];
+      f[o + 3] = g.props[si * 3 + 1];
+      for (let d = 0; d < 6; d++) f[o + 4 + d] = g.kin[si * 6 + d];
+    }
+    for (let b = 0; b < nb; b++, o += BOND_STRIDE) {
+      f[o] = slotToId.get(g.bonds[b * WB]) ?? -1;
+      f[o + 1] = slotToId.get(g.bonds[b * WB + 1]) ?? -1;
+      f[o + 2] = g.bonds[b * WB + 2];
+      f[o + 3] = g.bonds[b * WB + 3];
+      f[o + 4] = g.bonds[b * WB + 4];
+    }
+    for (let t = 0; t < g.nTrans; t++, o += TRANS_STRIDE) {
+      f[o] = slotToId.get(g.trans[t * 3]) ?? -1;
+      f[o + 1] = slotToId.get(g.trans[t * 3 + 1]) ?? -1;
+      f[o + 2] = g.trans[t * 3 + 2];
+    }
+    for (let k = 0; k < ev.length; k++) f[o + k] = ev[k];
+  };
+  return { len, fill };
+}

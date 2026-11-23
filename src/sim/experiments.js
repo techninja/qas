@@ -6,31 +6,34 @@
  * and is the single source of truth for both the CLI test suite and the browser.
  * The catalog provides display metadata only; all physics live in the JSON.
  *
+ * SimState / viewport sync after a load is in `experimentSync.js`.
  * @module sim/experiments
  */
 
 import SimState from '#store/SimState.js';
 import { resetField } from '#sim/presets.js';
-import { updateThermalBathUI } from '#sim/uiReadouts.js';
 import { updateExperimentHud } from '#sim/experimentHud.js';
-import { kToSlider } from '#utils/thermalDomain.js';
+import { syncSceneState, highlightExperiment } from '#sim/experimentSync.js';
 import { wasmLoadScene, wasmReady } from '#sim/wasmBridge.js';
 import { EXPERIMENT_CATALOG, getExperiment } from '#data/experimentCatalog.js';
-
-const EL_SYMBOLS = ['H','C','N','O','F','Na','Mg','P','S','Cl','Ar','K','Ca','Fe','Br','I'];
 
 export { updateExperimentHud } from '#sim/experimentHud.js';
 
 // Re-export catalog metadata for HUD
 export const CLASSIC_EXPERIMENTS = Object.fromEntries(
-  EXPERIMENT_CATALOG.map((e) => [e.id, {
-    title:    e.name,
-    prompt:   e.desc,
-    doneText: e.expected_products?.length
-      ? `${e.equation} (ΔH=${e.dH} kJ/mol)`
-      : e.desc,
-  }])
+  EXPERIMENT_CATALOG.map((e) => [
+    e.id,
+    {
+      title: e.name,
+      prompt: e.desc,
+      doneText: e.expected_products?.length ? `${e.equation} (ΔH=${e.dH} kJ/mol)` : e.desc,
+    },
+  ]),
 );
+
+/** Scene_Catalog id and options of the last successful load, or null. */
+let _lastLoad = null;
+let _loadToken = 0;
 
 /**
  * Load an experiment by id. Calls wasm_load_scene (Rust catalog owns all geometry).
@@ -39,71 +42,71 @@ export const CLASSIC_EXPERIMENTS = Object.fromEntries(
  */
 export async function loadClassicExperiment(id, { autoTrigger = false } = {}) {
   const meta = getExperiment(id);
-  if (!meta) { console.warn('[experiments] unknown id:', id); return; }
+  if (!meta) {
+    console.warn('[experiments] unknown id:', id);
+    return;
+  }
 
   resetField();
 
-  SimState.activeExperiment     = id;
-  SimState.experimentCompleted  = false;
+  SimState.activeExperiment = id;
+  SimState.experimentCompleted = false;
 
-  if (!wasmReady()) { console.warn('[experiments] Wasm not ready'); return; }
-
-  const scene = wasmLoadScene(id);
-  if (!scene) { console.warn('[experiments] wasmLoadScene failed for', id); return; }
-
-  SimState.activeExperimentSpec = scene;
-
-  // Sync physics scalars from scene meta
-  SimState.bathTemp       = scene.bath_temp;
-  SimState.targetBathTemp = scene.bath_temp;
-  SimState.gamma          = scene.gamma;
-  SimState.morseScale     = scene.morse_scale;
-  SimState.domainW        = scene.width_pm;
-  SimState.domainH        = scene.height_pm;
-  SimState.domainDepth    = scene.depth_pm;
-  SimState.domainPad      = scene.pad_pm;
-  SimState.k_iso          = scene.k_iso;
-  SimState.currentIgnition = scene.ignition ?? null;
-
-  // Fit canvas viewport to scene domain
-  const canvas = document.getElementById('simCanvas');
-  if (canvas) {
-    SimState.pxPerPm = Math.min(
-      canvas.width  / scene.width_pm,
-      canvas.height / scene.height_pm,
-    ) * 0.92;
+  if (!wasmReady()) {
+    console.warn('[experiments] Wasm not ready');
+    return;
   }
 
-  const sl = document.getElementById('sliderTemp');
-  if (sl) sl.value = kToSlider(scene.bath_temp);
-  updateThermalBathUI();
-
-  // Thermal ignition: ramp bath immediately
-  if (scene.ignition?.type === 'thermal' && scene.ignition.temp_k > 0) {
-    SimState.targetBathTemp = scene.ignition.temp_k;
-    if (sl) sl.value = kToSlider(scene.ignition.temp_k);
-    updateThermalBathUI();
+  // Rapid re-loads (Reset clicks) can overlap; only the newest one commits.
+  const token = ++_loadToken;
+  // autoTrigger arms the scene's spark in the worker at its catalog frame,
+  // so it fires at the same frame boundary as `qas_sim --spark-at`.
+  const scene = await wasmLoadScene(id, { autoSpark: autoTrigger });
+  if (token !== _loadToken) return;
+  if (!scene) {
+    console.warn('[experiments] wasmLoadScene failed for', id);
+    return;
   }
 
-  // autoTrigger: arm pendingIgnition so physics.js fires it at the prescribed frame
-  const ig = scene.ignition;
-  SimState.pendingIgnition = (autoTrigger && ig?.type === 'spark')
-    ? { type: 'spark', frame: ig.frame, mode: ig.mode, el_a: EL_SYMBOLS[ig.el_a], el_b: EL_SYMBOLS[ig.el_b], energy_kj: ig.energy_kj, _frame: 0 }
-    : null;
+  // Scene meta from Wasm carries physics only; the catalog supplies
+  // expected_products, equation, dH and tags for the watcher and HUD.
+  SimState.activeExperimentSpec = {
+    ...meta,
+    ...scene,
+    expected_products: scene.expected_products ?? meta.expected_products ?? [],
+  };
 
-  // Highlight active experiment buttons
-  document.querySelectorAll('.exp-btn,.lab-stage-btn').forEach((b) => {
-    const active = b.dataset.exp === id || b.dataset.labKey === id;
-    if (active) {
-      b.className = b.className
-        .replace(/bg-\S+/, 'bg-amber-500/25')
-        .replace(/text-\S+/, 'text-amber-200')
-        .replace(/border-\S+/, 'border-amber-400/60');
-    }
-  });
+  syncSceneState(scene, autoTrigger);
+  highlightExperiment(id);
 
   updateExperimentHud(false);
+  _lastLoad = { id, autoTrigger };
+  // Lets legacy sliders (γ) re-sync from SimState after any scene load.
+  document.dispatchEvent(new CustomEvent('preset-loaded'));
+}
+
+/** Scene_Catalog id of the loaded scene, or null when nothing is loaded. */
+export const loadedSceneId = () => _lastLoad?.id ?? null;
+
+/**
+ * Reset the loaded experiment (Req 14.9): run the same load path again, so
+ * the kernel reloads the scene with `wasm_load_scene(id)` and its catalog
+ * seed, and the JS mirror, element table, domain, SimState scalars and HUD
+ * verdict are re-synced. A scene loaded as a plain preset (no HUD) stays one.
+ * @returns {boolean} false when no scene is loaded
+ */
+export function resetExperiment() {
+  if (!_lastLoad) return false;
+  const staged = SimState.activeExperiment !== null;
+  loadClassicExperiment(_lastLoad.id, { autoTrigger: _lastLoad.autoTrigger });
+  if (!staged) {
+    SimState.activeExperiment = null;
+    document.getElementById('expGuideHud')?.classList.add('hidden');
+  }
+  return true;
 }
 
 /** Back-compat alias */
-export function loadPresetById(id) { loadClassicExperiment(id); }
+export function loadPresetById(id) {
+  loadClassicExperiment(id);
+}

@@ -9,6 +9,8 @@ import { createAtom } from '#sim/atomManager.js';
 import { createBond, addReactionLog } from '#sim/bondManager.js';
 import { updateInspectorUI, renderActiveMoleculesPanel } from '#sim/ui.js';
 import { updateMacroscopicReadouts } from '#sim/uiReadouts.js';
+import { clearField } from '#sim/presets.js';
+import { updateExperimentHud } from '#sim/experimentHud.js';
 
 function spawnCatalogMolecule(key) {
   const spec = MOLECULE_BY_KEY[key];
@@ -83,12 +85,12 @@ export function bindSpawnEvents() {
     updateMacroscopicReadouts();
   });
   document.getElementById('btnClearField').addEventListener('click', () => {
-    SimState.atoms = [];
-    SimState.bonds = [];
-    SimState.waves = [];
-    SimState.selectedAtomId = null;
+    // Through the Sim_Worker: clearing SimState alone is undone by the next snapshot.
+    clearField();
+    updateExperimentHud(false);
     updateMacroscopicReadouts();
-    renderActiveMoleculesPanel();
+    updateInspectorUI();
+    renderActiveMoleculesPanel([]);
   });
   document.getElementById('moleculeCatalogList').addEventListener('click', (e) => {
     const b = e.target.closest('.spawn-mol-btn');

@@ -70,10 +70,41 @@ export function get_positions() {
 }
 
 /**
+ * Pointer to the Observables `[f64; OBS_LEN]` in wasm memory:
+ * `[frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow]`
+ * (energies in kJ/mol, P NaN when depth is 0). Updated by `step_frame`.
+ * @returns {number}
+ */
+export function obs_ptr() {
+    const ret = wasm.obs_ptr();
+    return ret >>> 0;
+}
+
+/**
  * @returns {number}
  */
 export function step_frame() {
     const ret = wasm.step_frame();
+    return ret >>> 0;
+}
+
+/**
+ * Number of Transition_Pairs (not f64s) written by the last frame.
+ * @returns {number}
+ */
+export function transitions_len() {
+    const ret = wasm.transitions_len();
+    return ret >>> 0;
+}
+
+/**
+ * Pointer to the Transition_Pair buffer `[i, j, bo]` (f64, stride 3) in
+ * wasm memory. Read `transitions_len()` pairs after each `step_frame`.
+ * The pointer changes after `wasm_init` / scene load (new State).
+ * @returns {number}
+ */
+export function transitions_ptr() {
+    const ret = wasm.transitions_ptr();
     return ret >>> 0;
 }
 
@@ -106,6 +137,54 @@ export function wasm_add_impulse(slot, dvx, dvy) {
 }
 
 /**
+ * Fire the loaded built-in scene's own ignition (the same `inject_energy`
+ * call and arguments as the CLI `--spark`/`--spark-at`). Returns false
+ * when the state was not loaded by `wasm_load_scene`.
+ * @returns {boolean}
+ */
+export function wasm_fire_ignition() {
+    const ret = wasm.wasm_fire_ignition();
+    return ret !== 0;
+}
+
+/**
+ * Whether Plane_Alignment is enabled.
+ * @returns {boolean}
+ */
+export function wasm_get_align() {
+    const ret = wasm.wasm_get_align();
+    return ret !== 0;
+}
+
+/**
+ * Name of the active KernelConfig_Preset.
+ * @returns {string}
+ */
+export function wasm_get_config() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.wasm_get_config();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
+ * Bond_Reporter thresholds of the active preset as `[report_off, report_on]`.
+ * @returns {Float64Array}
+ */
+export function wasm_get_report_thresholds() {
+    const ret = wasm.wasm_get_report_thresholds();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
  * Return scene metadata JSON string (bath_temp, gamma, domain, ignition, n_atoms).
  * @param {string} id
  * @returns {string}
@@ -125,6 +204,9 @@ export function wasm_get_scene_meta(id) {
     }
 }
 
+/**
+ * Reset the simulation state. The active KernelConfig_Preset is kept.
+ */
 export function wasm_init() {
     wasm.wasm_init();
 }
@@ -140,6 +222,24 @@ export function wasm_init() {
  */
 export function wasm_inject_energy(mode, el_a, el_b, energy_kj) {
     wasm.wasm_inject_energy(mode, el_a, el_b, energy_kj);
+}
+
+/**
+ * Names of every KernelConfig_Preset in `PRESETS` order, as a JSON array
+ * of strings (`PRESETS[0]` is the default). Feeds the UI preset selector.
+ * @returns {string}
+ */
+export function wasm_list_configs() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.wasm_list_configs();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
 }
 
 /**
@@ -170,6 +270,15 @@ export function wasm_remove_atom(slot) {
  */
 export function wasm_seed_bond(slot_i, slot_j, de, r0, alpha) {
     wasm.wasm_seed_bond(slot_i, slot_j, de, r0, alpha);
+}
+
+/**
+ * Enable or disable Plane_Alignment (Req 15.5). Kept across scene loads
+ * and `wasm_init`; `wasm_set_config` resets it to the preset's value.
+ * @param {boolean} on
+ */
+export function wasm_set_align(on) {
+    wasm.wasm_set_align(on);
 }
 
 /**
@@ -208,6 +317,21 @@ export function wasm_set_charge(slot, charge) {
 }
 
 /**
+ * Select a KernelConfig_Preset by name (e.g. `baseline`, `legacy-40a8639`).
+ * Throws an error listing the valid names when `name` is unknown; the
+ * active config is then unchanged.
+ * @param {string} name
+ */
+export function wasm_set_config(name) {
+    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.wasm_set_config(ptr0, len0);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
  * @param {number} drag_slot
  * @param {number} x
  * @param {number} y
@@ -217,6 +341,10 @@ export function wasm_set_drag(drag_slot, x, y) {
 }
 
 /**
+ * Set the element table: `EL_STRIDE` (8) values per element in
+ * `EL_TABLE` order: lj_eps, lj_sig, reaxV, reaxKover, reaxCsat, maxBonds,
+ * uffX1 (pm), uffD1 (kJ/mol). A pre-G1 stride-6 table is widened with the
+ * built-in UFF columns.
  * @param {Float64Array | number[]} data
  */
 export function wasm_set_element_table(data) {
@@ -250,6 +378,22 @@ export function wasm_set_pair_table(data) {
 }
 
 /**
+ * Rescale the periodic domain and every atom position by (sx, sy, sz)
+ * (Req 14.3). Fractional coordinates are kept; velocities are not
+ * scaled. Factors are relative to the current box. Returns false and
+ * leaves the state unchanged when a factor is non-finite or ≤ 0, or the
+ * new box would exceed the preallocated cell-list capacity.
+ * @param {number} sx
+ * @param {number} sy
+ * @param {number} sz
+ * @returns {boolean}
+ */
+export function wasm_set_volume_scale(sx, sy, sz) {
+    const ret = wasm.wasm_set_volume_scale(sx, sy, sz);
+    return ret !== 0;
+}
+
+/**
  * Spark ignition — stretches all bonds past Morse inflection, kicks free atoms.
  * cx_pm/cy_pm: canvas center in pm (free atoms kicked toward this point).
  * @param {number} cx_pm
@@ -261,6 +405,11 @@ export function wasm_spark(cx_pm, cy_pm) {
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
+        __wbindgen_generic_0000000000000001: function(arg0, arg1) {
+            // Cast intrinsic for `Ref(String) -> Externref`.
+            const ret = getStringFromWasm0(arg0, arg1);
+            return ret;
+        },
         __wbindgen_init_externref_table: function() {
             const table = wasm.__wbindgen_externrefs;
             table.set(0, undefined);
@@ -370,6 +519,12 @@ function passStringToWasm0(arg, malloc, realloc) {
 
     WASM_VECTOR_LEN = offset;
     return ptr;
+}
+
+function takeFromExternrefTable0(idx) {
+    const value = wasm.__wbindgen_externrefs.get(idx);
+    wasm.__externref_table_dealloc(idx);
+    return value;
 }
 
 let cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true });

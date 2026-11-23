@@ -8,7 +8,7 @@ import { ELEMENTS } from '#data/elements.js';
 import { getBondParams, computePaulingIonicPercent } from '#data/bondHelpers.js';
 import { getAtomById } from '#sim/atomManager.js';
 import { playQuantumSound } from '#utils/audioSynth.js';
-import { syncAngles, wasmSetDrag } from '#sim/wasmBridge.js';
+import { syncAngles } from '#sim/wasmBridge.js';
 
 export { detectMolecules } from '#sim/moleculeDetector.js';
 
@@ -65,14 +65,28 @@ export function createBond(atomA, atomB, silent = false, wasmDriven = false) {
     ionicPct,
   });
   if (!wasmDriven) {
-    const dvx = atomB.vx - atomA.vx, dvy = atomB.vy - atomA.vy;
-    atomA.vx += dvx * 0.225; atomA.vy += dvy * 0.225;
-    atomB.vx -= dvx * 0.225; atomB.vy -= dvy * 0.225;
-    SimState.waves.push({ x: (atomA.x+atomB.x)*0.5, y: (atomA.y+atomB.y)*0.5, r:10, maxR:95, alpha:0.85, color:'#22d3ee' });
+    const dvx = atomB.vx - atomA.vx,
+      dvy = atomB.vy - atomA.vy;
+    atomA.vx += dvx * 0.225;
+    atomA.vy += dvy * 0.225;
+    atomB.vx -= dvx * 0.225;
+    atomB.vy -= dvy * 0.225;
+    SimState.waves.push({
+      x: (atomA.x + atomB.x) * 0.5,
+      y: (atomA.y + atomB.y) * 0.5,
+      r: 10,
+      maxR: 95,
+      alpha: 0.85,
+      color: '#22d3ee',
+    });
     syncAngles();
     if (!silent) {
       playQuantumSound('bond', params.De);
-      addReactionLog(`${atomA.symbol}+${atomB.symbol}→${atomA.symbol}–${atomB.symbol} (${ionicPct.toFixed(0)}% ionic)`, -params.De, ionicPct > 50 ? 'Ionic Snap' : 'Covalent Snap');
+      addReactionLog(
+        `${atomA.symbol}+${atomB.symbol}→${atomA.symbol}–${atomB.symbol} (${ionicPct.toFixed(0)}% ionic)`,
+        -params.De,
+        ionicPct > 50 ? 'Ionic Snap' : 'Covalent Snap',
+      );
     }
   }
   return true;
@@ -82,12 +96,24 @@ export function createBond(atomA, atomB, silent = false, wasmDriven = false) {
 export function breakBond(bondIndex, reason = 'Dissociation', wasmDriven = false) {
   const bond = SimState.bonds[bondIndex];
   if (!bond) return;
-  const atomA = getAtomById(bond.a), atomB = getAtomById(bond.b);
+  const atomA = getAtomById(bond.a),
+    atomB = getAtomById(bond.b);
   SimState.bonds.splice(bondIndex, 1);
   if (!wasmDriven && atomA && atomB) {
-    SimState.waves.push({ x: (atomA.x+atomB.x)*0.5, y: (atomA.y+atomB.y)*0.5, r:8, maxR:75, alpha:0.75, color:'#fb7185' });
+    SimState.waves.push({
+      x: (atomA.x + atomB.x) * 0.5,
+      y: (atomA.y + atomB.y) * 0.5,
+      r: 8,
+      maxR: 75,
+      alpha: 0.75,
+      color: '#fb7185',
+    });
     syncAngles();
     playQuantumSound('break', bond.De);
-    addReactionLog(`${atomA.symbol}–${atomB.symbol} dissociated (${reason})`, +bond.De, 'Endothermic');
+    addReactionLog(
+      `${atomA.symbol}–${atomB.symbol} dissociated (${reason})`,
+      +bond.De,
+      'Endothermic',
+    );
   }
 }

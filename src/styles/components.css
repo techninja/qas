@@ -7,3 +7,9 @@
 @import '../components/atoms/app-badge/app-badge.css';
 @import '../components/atoms/app-icon/app-icon.css';
 @import '../components/atoms/theme-toggle/theme-toggle.css';
+
+/* Molecules */
+@import '../components/molecules/physics-controls/physics-controls.css';
+@import '../components/molecules/thermo-readout/thermo-readout.css';
+@import '../components/molecules/sim-hud/sim-hud.css';
+@import '../components/molecules/thermo-plot/thermo-plot.css';

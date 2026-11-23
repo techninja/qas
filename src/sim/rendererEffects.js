@@ -15,7 +15,8 @@ export function drawPhaseEffects(ctx, sxd, syd) {
     ctx.save();
     for (const atom of SimState.atoms) {
       const r = ELEMENTS[atom.symbol].covRadius * 2.15;
-      const ax = sxd(atom.x), ay = syd(atom.y);
+      const ax = sxd(atom.x),
+        ay = syd(atom.y);
       const g = ctx.createRadialGradient(ax, ay, 4, ax, ay, r);
       g.addColorStop(0, 'rgba(99,102,241,0.22)');
       g.addColorStop(0.6, 'rgba(34,211,238,0.10)');
@@ -34,11 +35,17 @@ export function drawPhaseEffects(ctx, sxd, syd) {
       const a = SimState.atoms[i],
         b = SimState.atoms[(i + 1) % SimState.atoms.length];
       if (a.symbol === 'Ar' || b.symbol === 'Ar') continue;
-      const ax = sxd(a.x), ay = syd(a.y), bx = sxd(b.x), by = syd(b.y);
+      const ax = sxd(a.x),
+        ay = syd(a.y),
+        bx = sxd(b.x),
+        by = syd(b.y);
       if (Math.hypot(bx - ax, by - ay) < 190 && Math.random() < 0.35) {
         ctx.beginPath();
         ctx.moveTo(ax, ay);
-        ctx.lineTo((ax+bx)*0.5 + (Math.random()-0.5)*18, (ay+by)*0.5 + (Math.random()-0.5)*18);
+        ctx.lineTo(
+          (ax + bx) * 0.5 + (Math.random() - 0.5) * 18,
+          (ay + by) * 0.5 + (Math.random() - 0.5) * 18,
+        );
         ctx.lineTo(bx, by);
         ctx.stroke();
       }

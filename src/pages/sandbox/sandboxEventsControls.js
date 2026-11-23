@@ -12,7 +12,7 @@ import { updateInspectorUI, renderActiveMoleculesPanel, renderReactionLog } from
 import { updateThermalBathUI, updateMacroscopicReadouts } from '#sim/uiReadouts.js';
 import { initAudioIfNeeded } from '#utils/audioSynth.js';
 import { formatTempUnits, sliderToK, kToSlider } from '#utils/thermalDomain.js';
-import { wasmSetBath } from '#sim/wasmBridge.js';
+import { wasmSetBath, wasmSetPaused } from '#sim/wasmBridge.js';
 
 export function bindControlEvents() {
   document.getElementById('btnHeatShock').addEventListener('click', () => {
@@ -61,7 +61,7 @@ export function bindControlEvents() {
     SimState.showMolLabels = e.target.checked;
   });
   document.getElementById('btnPauseSim').addEventListener('click', (e) => {
-    SimState.paused = !SimState.paused;
+    wasmSetPaused(!SimState.paused);
     e.currentTarget.textContent = SimState.paused ? '▶ Resume' : '⏸ Pause';
   });
   document

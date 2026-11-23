@@ -26,6 +26,8 @@
  * @property {any[]} detectedClusters
  * @property {string|null} activeExperiment
  * @property {boolean} experimentCompleted
+ * @property {'NONE'|'PARTIAL'|'COMPLETE'} experimentHighestVerdict
+ * @property {import('#sim/hudVerdict.js').ProductRow[]} experimentProducts
  * @property {number} lastDeltaH
  * @property {boolean} audioEnabled
  * @property {AudioContext|null} audioCtx
@@ -62,13 +64,15 @@ const SimState = {
   activeExperiment: null,
   activeExperimentSpec: null,
   experimentCompleted: false,
-  pendingIgnition: null,  // { type:'spark'|'thermal', frame? } — consumed by physics.js
+  experimentHighestVerdict: 'NONE', // running max for the Experiment_HUD (Req 13.4)
+  experimentProducts: [], // ProductRow[] from sim/hudVerdict.js evaluateProducts
+  pendingIgnition: null, // { type:'spark'|'thermal', frame? } — consumed by physics.js
   lastDeltaH: 0,
   audioEnabled: false,
   audioCtx: null,
   reactionLog: [],
   morseScale: 1.0,
-  gamma: 0.05,        // Langevin friction fs⁻¹ — 0.05 single molecule, 0.30 dense cluster
+  gamma: 0.05, // Langevin friction fs⁻¹ — 0.05 single molecule, 0.30 dense cluster
   pxPerPm: 0.56,
   // PBC domain size in pm — kept in sync with Wasm state by wasmBridge.
   // Renderer uses these (not canvas size) to draw ghost atoms at wrap edges.
@@ -78,7 +82,7 @@ const SimState = {
   domainPad: 75.0,
   // Isotropic confinement stiffness (kJ/mol/pm²). 0 = pure PBC.
   k_iso: 0.0,
-  currentIgnition: null,  // ignition block from current experiment spec
+  currentIgnition: null, // ignition block from current experiment spec
   atomDensity: null,
   bondOrders: new Map(),
   orbitalCoeffs: null,

@@ -6,7 +6,24 @@ import { ELEMENTS, BOND_TABLE } from '../src/data/elements.js';
 import { getExperiment } from '../src/data/experimentCatalog.js';
 import { writeFileSync, mkdirSync } from 'fs';
 
-const EL_ORDER = ['H','C','N','O','F','Na','Mg','P','S','Cl','Ar','K','Ca','Fe','Br','I'];
+const EL_ORDER = [
+  'H',
+  'C',
+  'N',
+  'O',
+  'F',
+  'Na',
+  'Mg',
+  'P',
+  'S',
+  'Cl',
+  'Ar',
+  'K',
+  'Ca',
+  'Fe',
+  'Br',
+  'I',
+];
 const N = EL_ORDER.length;
 
 const el_table = [];
@@ -19,35 +36,40 @@ const pair_table = new Array(N * N * 4).fill(0);
 for (let a = 0; a < N; a++) {
   for (let b = 0; b < N; b++) {
     const base = (a * N + b) * 4;
-    const symA = EL_ORDER[a], symB = EL_ORDER[b];
+    const symA = EL_ORDER[a],
+      symB = EL_ORDER[b];
     const key = [symA, symB].sort().join('-');
     const bp = BOND_TABLE[key] ?? { De: 310, r0: 135, alpha: 1.8 };
-    const noble = (symA === 'Ar' || symB === 'Ar');
-    pair_table[base  ] = bp.De;
-    pair_table[base+1] = bp.r0;
-    pair_table[base+2] = bp.alpha;
-    pair_table[base+3] = noble ? 1 : 0;
+    const noble = symA === 'Ar' || symB === 'Ar';
+    pair_table[base] = bp.De;
+    pair_table[base + 1] = bp.r0;
+    pair_table[base + 2] = bp.alpha;
+    pair_table[base + 3] = noble ? 1 : 0;
   }
 }
 
 const R_GAS = 0.0083144626;
 
 function mbVel(mass, T) {
-  const u = Math.random() || 1e-10, v = Math.random();
+  const u = Math.random() || 1e-10,
+    v = Math.random();
   const n = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
-  return n * Math.sqrt(R_GAS * T / mass);
+  return n * Math.sqrt((R_GAS * T) / mass);
 }
 
 const spec = getExperiment('water_sphere');
 const HO = BOND_TABLE['H-O'];
-const theta0 = 104.51 * Math.PI / 180;
-const cos0 = Math.cos(theta0), sin2 = Math.sin(theta0) ** 2;
+const theta0 = (104.51 * Math.PI) / 180;
+const cos0 = Math.cos(theta0),
+  sin2 = Math.sin(theta0) ** 2;
 const ktheta = 386.0;
 
 // Convert catalog atoms (pm relative to domain center) to absolute pm
 // Domain center = (width_pm/2, height_pm/2)
-const W = spec.domain.width_pm, H = spec.domain.height_pm;
-const cx = W * 0.5, cy = H * 0.5;
+const W = spec.domain.width_pm,
+  H = spec.domain.height_pm;
+const cx = W * 0.5,
+  cy = H * 0.5;
 
 const atoms = spec.atoms.map((a) => {
   const elIdx = EL_ORDER.indexOf(a.sym);
@@ -55,17 +77,26 @@ const atoms = spec.atoms.map((a) => {
   const mass = a.mass ?? el.defaultMass;
   const T = spec.physics.bath_temp;
   return {
-    x: cx + a.x, y: cy + a.y, z: a.z ?? 0,
-    vx: mbVel(mass, T), vy: mbVel(mass, T), vz: mbVel(mass, T),
-    mass, charge: a.charge ?? 0,
-    el_idx: elIdx, symbol: a.sym,
+    x: cx + a.x,
+    y: cy + a.y,
+    z: a.z ?? 0,
+    vx: mbVel(mass, T),
+    vy: mbVel(mass, T),
+    vz: mbVel(mass, T),
+    mass,
+    charge: a.charge ?? 0,
+    el_idx: elIdx,
+    symbol: a.sym,
   };
 });
 
 // bonds from catalog: { i, j } — use H-O params
 const bonds = spec.bonds.map((b) => ({
-  i: b.i, j: b.j,
-  de: HO.De, r0: HO.r0, alpha: HO.alpha,
+  i: b.i,
+  j: b.j,
+  de: HO.De,
+  r0: HO.r0,
+  alpha: HO.alpha,
 }));
 
 // angles: every O is center of two H bonds — derive from bond topology
@@ -105,6 +136,10 @@ const scene = {
 
 mkdirSync('scenes', { recursive: true });
 writeFileSync('scenes/water_sphere.json', JSON.stringify(scene, null, 2));
-console.log(`Written scenes/water_sphere.json — ${atoms.length} atoms, ${bonds.length} bonds, ${angles.length} angles`);
-console.log(`bath_temp=${scene.bath_temp}K  gamma=${scene.gamma}  trap k_xy=${scene.trap.k_xy} k_z=${scene.trap.k_z}`);
+console.log(
+  `Written scenes/water_sphere.json — ${atoms.length} atoms, ${bonds.length} bonds, ${angles.length} angles`,
+);
+console.log(
+  `bath_temp=${scene.bath_temp}K  gamma=${scene.gamma}  trap k_xy=${scene.trap.k_xy} k_z=${scene.trap.k_z}`,
+);
 console.log(`domain: ${W}×${H}×${scene.depth_pm}pm`);

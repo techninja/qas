@@ -34,17 +34,18 @@ export function detectMolecules() {
       const dh = SimState.domainH || 1200;
       // MIC-aware centroid: accumulate displacements from first atom
       const ref = comp[0];
-      let sumX = 0, maxY = -Infinity;
+      let sumX = 0,
+        maxY = -Infinity;
       comp.forEach((a) => {
         const dx = a.x - ref.x;
         const dy = a.y - ref.y;
         const mx = dx - dw * Math.round(dx / dw);
         const my = dy - dh * Math.round(dy / dh);
         sumX += mx;
-        const wy = ((ref.y + my) % dh + dh) % dh;
+        const wy = (((ref.y + my) % dh) + dh) % dh;
         if (wy > maxY) maxY = wy;
       });
-      const cx = ((ref.x + sumX / comp.length) % dw + dw) % dw;
+      const cx = (((ref.x + sumX / comp.length) % dw) + dw) % dw;
       clusters.push({
         atoms: comp,
         atomIds: comp.map((a) => a.id),

@@ -1,5 +1,6 @@
 /**
- * Sandbox page bootstrap — canvas resize, RAF loop.
+ * Sandbox page bootstrap — canvas resize, render loop (rAF). The sim runs in
+ * the Sim_Worker on its own loop; this page only renders snapshots.
  * @module pages/sandbox/sandbox-view
  */
 
@@ -11,12 +12,41 @@ import { loadPreset } from '#sim/presets.js';
 import { updateThermalBathUI } from '#sim/uiReadouts.js';
 import { renderMoleculeCatalog, renderActiveMoleculesPanel } from '#sim/ui.js';
 import { bindEvents } from '#pages/sandbox/sandboxEvents.js';
-import { initWasm, wasmReady, rehydrateWasm } from '#sim/wasmBridge.js';
+import { initWasm, rehydrateWasm, noteRenderFrame } from '#sim/wasmBridge.js';
 import { initPhysicsDebug } from '#sim/physicsDebug.js';
 import { debugDumpBonds } from '#sim/wasmBridge.js';
 import { PHYSICS_DEBUG_AUTOSTART } from '/debug-config.js';
+import { resetExperiment, loadedSceneId } from '#sim/experiments.js';
+import '#molecules/physics-controls/index.js';
+import '#molecules/thermo-readout/index.js';
+import '#molecules/thermo-plot/index.js';
+import '#molecules/sim-hud/index.js';
 
 console.log('[qas] sandbox-view.js module parsed');
+
+/**
+ * Mount the kernel controls, Observables readout and T/E_tot plot into
+ * #physicsPanel (Req 14.1–14.7). Each element reads the Wasm bridge itself.
+ */
+function mountPhysicsPanel() {
+  const panel = document.getElementById('physicsPanel');
+  if (!panel || panel.childElementCount) return;
+  const left = document.createElement('div');
+  left.className = 'flex flex-col gap-2';
+  left.append(document.createElement('thermo-readout'), document.createElement('physics-controls'));
+  const plot = document.createElement('thermo-plot');
+  plot.title = 'Temperature (red, left axis) and total energy (blue, right axis)';
+  panel.append(left, plot);
+  const cont = document.getElementById('canvasContainer');
+  if (cont && !cont.querySelector('sim-hud')) cont.append(document.createElement('sim-hud'));
+}
+
+/** Reset reloads the scene by Scene_Catalog id with its catalog seed (Req 14.9). */
+function bindReset() {
+  document.getElementById('btnResetScene')?.addEventListener('click', () => {
+    if (!resetExperiment()) console.warn('[qas] reset: no catalog scene loaded');
+  });
+}
 
 function resizeCanvases() {
   const cont = document.getElementById('canvasContainer'),
@@ -40,7 +70,6 @@ function resizeCanvases() {
   }
 }
 
-let raf = null;
 let _firstTick = true;
 let _histogramTick = 0;
 const _badge = () => document.getElementById('speedBadge');
@@ -58,8 +87,11 @@ function loop() {
       );
       _firstTick = false;
     }
+    // Mirror the newest Sim_Worker snapshot, then draw it. Neither call
+    // steps the sim; a slow frame here only skips snapshots.
     stepPhysics(c.width, c.height);
     renderSimulation();
+    noteRenderFrame();
     renderQuarkInspector();
     renderMorseCurve();
 
@@ -82,7 +114,7 @@ function loop() {
       }
     }
   }
-  raf = requestAnimationFrame(loop);
+  requestAnimationFrame(loop);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -91,6 +123,8 @@ document.addEventListener('DOMContentLoaded', () => {
   renderMoleculeCatalog();
   updateThermalBathUI();
   bindEvents();
+  bindReset();
+  mountPhysicsPanel();
   loadPreset('hf_water');
   initWasm(() => {
     console.info('[qas] Wasm ready —', SimState.atoms.length, 'atoms pending rehydrate');
@@ -98,6 +132,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // registered — rehydrate now. If loadPreset hasn't resolved yet, it will
     // call rehydrateWasm() itself at the end of loadClassicExperiment.
     if (SimState.atoms.length > 0) rehydrateWasm();
+    // The boot preset bails out while Wasm is loading; load it now so the
+    // field starts with a catalog scene that Reset can return to.
+    else if (!loadedSceneId()) loadPreset('hf_water');
   });
   initPhysicsDebug(PHYSICS_DEBUG_AUTOSTART);
   // Shift+B: dump current Wasm bond list

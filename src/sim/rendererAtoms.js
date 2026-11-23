@@ -31,9 +31,16 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0) {
   // EHT density scale: look up this atom in the current solver output
   const ehtIdx = SimState.ehtAtomIds.indexOf(atom.id);
   const ehtDensity = ehtIdx >= 0 && SimState.atomDensity ? SimState.atomDensity[ehtIdx] : null;
-  const densityScale = ehtDensity != null ? Math.max(0.8, Math.min(1.6, ehtDensity / 2.0)) : 1.0;
+  const densityScale =
+    ehtDensity !== null && ehtDensity !== undefined
+      ? Math.max(0.8, Math.min(1.6, ehtDensity / 2.0))
+      : 1.0;
 
-  const cr = el.covRadius * (1.28 + Math.max(-0.35, (atom.electrons - el.Z) * 0.22)) * densityScale * depthScale;
+  const cr =
+    el.covRadius *
+    (1.28 + Math.max(-0.35, (atom.electrons - el.Z) * 0.22)) *
+    densityScale *
+    depthScale;
 
   ctx.globalAlpha = depthAlpha;
 

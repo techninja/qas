@@ -27,6 +27,17 @@ watch('src', { recursive: true }, () => {
   for (const res of reloadClients) res.write('event: reload\ndata: {}\n\n');
 });
 
+// Cross-origin isolation, so the Sim_Worker can publish snapshots through a
+// SharedArrayBuffer (task 24.7). Google Fonts (the only cross-origin assets)
+// send `Cross-Origin-Resource-Policy: cross-origin`, so `require-corp` keeps
+// them loading; without isolation the worker falls back to postMessage.
+app.use((_req, res, next) => {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  next();
+});
+
 app.use(express.static('src'));
 app.use('/scenes', express.static('scenes'));
 
