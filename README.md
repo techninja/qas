@@ -62,6 +62,165 @@ npm run spec      # Interactive spec compliance checker
 
 ---
 
+## Toolchain, Checks & Sweeps
+
+### Toolchain
+
+```bash
+sh scripts/bootstrap.sh          # install every Required_Tool (add --ci for Playwright --with-deps)
+npm run toolchain:doctor         # read-only: report each tool, its version, and its install command
+npm run toolchain:install        # same installer as bootstrap.sh, without the Node check
+```
+
+`bootstrap.sh` needs Node.js ≥ 24 and exits 2 with an install hint if it is
+missing or older. It then installs rustup, the pinned Rust toolchain, the wasm
+target, `wasm-pack`, and Playwright Chromium. Doctor and bootstrap exit
+1 when any tool is still missing.
+
+Two Rust notes:
+
+- rustup installs into `~/.cargo/bin`. Bootstrap and doctor print the line to
+  add to your shell profile: `export PATH="$HOME/.cargo/bin:$PATH"`.
+- `wasm-kernel/rust-toolchain.toml` pins the toolchain and there is no default
+  toolchain, so run `cargo` commands from inside `wasm-kernel/`. rustup reads
+  the file from the working directory, not from `--manifest-path`.
+
+```bash
+cd wasm-kernel
+cargo build --release --features cli --bin qas_sim
+./target/release/qas_sim knallgas 300 --spark     # one run
+```
+
+### Check_Command
+
+```bash
+npm run check                      # every stage
+npm run check -- doctor node       # named stages plus the stages they depend on
+npm run check -- --quick           # validate stage runs Gate_Tests only
+npm run check -- --timeout 600     # per-stage timeout in seconds (default 1200)
+```
+
+Stages, in order: `doctor`, `wasm`, `cli`, `rust-test`, `spec`, `node`,
+`browser`, `sweep` (Matrix_Sweep smoke run), `validate`. If `doctor` fails,
+every other stage is skipped. The command exits non-zero when any stage fails
+or is skipped.
+
+Outputs (all under the gitignored `.check/`):
+
+| File | Contents |
+|---|---|
+| `.check/report.json` | Check_Report: per-stage status, duration, and output |
+| `.check/validate.json` | Validation_Suite results from the `validate` stage |
+| `.check/history.json` | Target_Test results appended per run (promotion candidates) |
+
+### Fidelity reports
+
+```bash
+npm run fidelity -- --item <item> --baseline baseline --candidate <preset>
+# e.g. npm run fidelity -- --item bond_table --candidate bt-cl-na
+```
+
+Runs the baseline and candidate presets over the item's Realism_Metrics and
+Baseline_Tests, then writes `docs/fidelity/<item>-<yyyymmdd>.md` plus a `.json`
+sidecar. `--baseline` defaults to `baseline`.
+
+Presets (from `wasm-kernel/src/physics/config.rs`): `baseline`,
+`legacy-40a8639`, `report-055-025`, `lj-smooth`, `overcoord-inner`,
+`backstop-r0half`, `conservative-bo`, `noble-wall`, `uff-geometric`, and the
+bond-table candidates `bt-h-h`, `bt-o-p`, `bt-o-s`, `bt-f-f`, `bt-cl-na`,
+`bt-cl-k`, `bt-cl-mg`, `bt-cl-ca`, `bt-br-br`, `bt-i-i`.
+
+### Matrix sweeps
+
+`npm run sweep` builds `qas_sim` once, runs one Matrix_Sweep over the cartesian
+product of the given axes, and writes the rows to `.check/sweeps/`:
+
+```bash
+npm run sweep -- --matrix preset=baseline,conservative-bo,noble-wall \
+  --matrix seed=+0..+5 --matrix bath=77,298,1000 \
+  --matrix scene=knallgas --matrix frames=300
+```
+
+```
+matrix cells=54 cap=512 blocks=1 threads=12
+sweep: 54 cells, 54 rows, exit 0
+  csv   .check/sweeps/matrix-20261122T181948Z.csv
+  jsonl .check/sweeps/matrix-20261122T181948Z.jsonl
+```
+
+One `--matrix` also accepts several `axis=values` tokens:
+`--matrix scene=knallgas seed=+0,+1 frames=50`.
+
+Axes (an axis left out uses the scene's or preset's default):
+
+| Axis | Values |
+|---|---|
+| `scene` | Scene_Catalog id (`knallgas`, `h2_f2`, `methane_burn`, ...) |
+| `preset` | preset name (default `baseline`) |
+| `seed` | integer, `+k` offset from the catalog seed, `a..b`, `+a..+b` |
+| `bath` | K, ≥ 0 |
+| `gamma` | fs⁻¹, ≥ 0 |
+| `morse` | Morse scale, > 0 |
+| `spark` | ignition frame, `a..b`, or `off` |
+| `photon` | kJ/mol, > 0 |
+| `frames` | integer ≥ 1, or `a..b` |
+
+Values are comma-separated; `a..b` ranges are inclusive integer ranges.
+
+Sweep options:
+
+| Option | Effect |
+|---|---|
+| `--name <n>` | output name prefix (default: matrix file stem, else `matrix`) |
+| `--matrix-file <f>` | read a Matrix_Spec JSON file instead of `--matrix` |
+| `--max-cells <n>` | cell cap (default 512); a larger matrix exits 1 and names the count to pass |
+| `--dry-run` | print each cell (block, index, coordinates, resolved values) and run nothing |
+| `--threads <n>` | worker threads (default: all cores) |
+| `--no-timing` | leave `frame_ms_*` empty so reruns compare byte-for-byte |
+| `--detail output,atoms,bond_list` | add per-cell detail to the JSONL rows (JSONL only) |
+
+Output paths are `.check/sweeps/<name>-<YYYYMMDDTHHMMSSZ>.csv` and `.jsonl`,
+one row per cell. The CSV has the Cell_Coordinates (`i_block`, `i_scene`, ...),
+the resolved axis values, and the metrics (`ke_ratio_*`, `t_*`, `etot_*`,
+`state_hash`, `status`, and `bonds.*`/`formed.*`/`broken.*` counts). Sweeps run
+from a spec object by other scripts (for example `npm run fidelity`) also write
+the spec next to the rows as `<name>-<timestamp>.matrix.json`.
+
+Matrix file format: a `name` and a list of `blocks`. Each block has an `id`,
+an `axes` object mapping axis names to value arrays (numbers or strings such as
+`"+0..+1"` or `"off"`), and optional `output` (qas_sim output flags such as
+`events`, `bonds`, `molecules`), `detail`, and `obs_window: [from, to]`. The
+cells of all blocks run in one sweep.
+
+```json
+{
+  "name": "demo",
+  "blocks": [
+    { "id": "spark",
+      "axes": { "scene": ["knallgas"], "seed": ["+0..+1"], "spark": ["off", 50], "frames": [200] },
+      "output": ["events"], "detail": ["output"] },
+    { "id": "cold",
+      "axes": { "scene": ["knallgas"], "preset": ["baseline", "noble-wall"], "bath": [77], "frames": [100] } }
+  ]
+}
+```
+
+```bash
+npm run sweep -- --matrix-file demo.json --dry-run   # 6 cells listed, nothing run
+npm run sweep -- --matrix-file demo.json             # .check/sweeps/demo-<timestamp>.{csv,jsonl}
+```
+
+The Legacy_Sweeps flags still work unchanged. They take a JSON scene file and
+print a TSV table to stdout:
+
+```bash
+cd wasm-kernel
+./target/release/qas_sim tests/fixtures/legacy_water.json 200 --sweep
+./target/release/qas_sim tests/fixtures/legacy_knallgas.json 200 --sweep-spark   # also --sweep-morse, --sweep-photon
+```
+
+---
+
 ## Architecture
 
 Zero-build ES modules served directly by Express. No bundler.

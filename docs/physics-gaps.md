@@ -24,28 +24,52 @@ stability, knallgas O-H approach geometry, and all inter-molecular distances.
 Update `wasmBridge.js` to send `uffX1`/`uffD1`. Update `forces.rs` to use geometric
 mixing: `sig_ij = sqrt(sig_i * sig_j)`, `eps_ij = sqrt(eps_i * eps_j)`.
 
+**Status: OPEN, verdict keep-baseline (task 19).** Preset `uff-geometric`
+(UFF set + geometric mixing + `backstop-r0half`) scored 0.8634 vs 0.2299 for
+`baseline` (no Realism_Gain) and fails T1, T3, T4, T5, T10. Report:
+[fidelity/uff-geometric-20261122.md](fidelity/uff-geometric-20261122.md).
+Likely interaction with G15: the larger UFF sigma moves the LJ core outward,
+and with the LJ sign inverted that core attracts, which fits the longer O-H
+(125 pm), the collapsed O-O RDF peak (122 pm) and the early T3/T4 breaks.
+Re-run this candidate after G15 is fixed. Still NOT a priority until then.
+
 ---
 
-### G2. Schmitt trigger thresholds wrong vs doc spec
+### G2. Bond_Reporter thresholds
 
-**Doc spec:** latch ON at `BO > 0.55`, latch OFF at `BO < 0.25`, transition zone 0.15–0.55
-**Implemented:** `BO_ON = 0.15`, `BO_OFF = 0.005`
+**Status: CLOSED (tasks 10.1, 10.5).** The Bond_Reporter in
+`physics/report.rs` replaced the Schmitt trigger and its KE gate. It reports
+a pair once `BO > report_on` and keeps it until `BO < report_off`; unreported
+pairs with `report_off ≤ BO ≤ report_on` are Transition_Pairs (rendered by
+G9, clustered by G10). `baseline` uses 0.55/0.25 per spec since task 10.5
+(same T1–T11 metrics as 0.40/0.10); `legacy-40a8639` keeps 0.40/0.10.
+Open coupling: the reported bond list still feeds `apply_boundary` and
+`apply_plasma_break`, so thresholds change some spark trajectories (G19).
 
-The ON threshold of 0.15 is far too low — bonds latch at r ≈ 1.9×r₀ (O-H: 182pm),
-well before the Morse well minimum. This causes premature bond formation and the
-O-O re-bonding seen in T5/T9. The OFF threshold of 0.005 means bonds persist until
-r ≈ 2.35×r₀ — nearly at the cutoff, causing ghost bonds.
-
-**Impact:** Spurious bond formation (F-F re-bonding in T9, O-O in T5), ghost bonds
-persisting too long after dissociation, incorrect reaction kinetics.
-
-**Fix:** `BO_ON = 0.55`, `BO_OFF = 0.25` per spec. The KE gate in `schmitt_sync`
-(`rel_ke <= de * 0.15`) compensates for the lower threshold currently — with the
-correct threshold the KE gate may need retuning.
+**Doc spec:** report ON at `BO > 0.55`, OFF at `BO < 0.25`.
+**Before:** a Schmitt trigger with `BO_ON = 0.15`, `BO_OFF = 0.005` and a KE
+gate (`rel_ke <= de * 0.15`). Bonds latched at r ≈ 1.9×r₀ (O-H: 182 pm) and
+persisted to r ≈ 2.35×r₀, which gave premature bonds and ghost bonds.
 
 ---
 
 ### G3. Morse force split not implemented — Pauli repulsion always active
+
+**Status: CLOSED (task 13.10).** `pair::morse_split` returns the Pauli and
+BO-weighted covalent terms; their sum equals the combined Morse force by
+algebra (Req 10.2), so `baseline` and `legacy-40a8639` are unchanged. The
+noble-gas Pauli wall ships as preset `noble-wall` (D3a). Tests:
+`pair.rs::morse_split_sums_to_combined`, `tests/pair_morse_split.rs`.
+**D3a `noble-wall`: keep-baseline (task 19).** Realism_Gain (score 0.5176 →
+0.5127) but required T14 fails (nn 470.52 → 470.79 pm, Ar cluster no longer
+contracts). Default keeps zero Morse for noble-gas pairs; preset stays
+selectable. Report: [fidelity/noble-wall-20261122.md](fidelity/noble-wall-20261122.md).
+**D3 `conservative-bo`: keep-baseline (task 19).** Adds the missing
+`dBO_σ/dr` Morse term. Realism_Gain (T15 drift 8.39e-3 → 1.79e-4) but fails T3
+(`first_break=none`; no threshold update can fix a missing onset) and T9
+(`HF=0 FF=4`; suggested Threshold_Update not approved). `baseline` keeps the
+Current_Pair_Force; preset stays selectable. Report:
+[fidelity/conservative-bo-20261122.md](fidelity/conservative-bo-20261122.md).
 
 **Doc spec:** Morse force split into Pauli repulsion (always) + covalent attraction
 (scaled by BO_ij). Noble gases get repulsion but no attraction.
@@ -59,6 +83,7 @@ form — the covalent attraction is not properly weighted by BO_ij for partially
 formed bonds. This affects the transition state geometry in LEPS reactions.
 
 **Fix:** Implement split Morse per spec:
+
 ```rust
 let f_pauli    =  2.0 * al_pm * de * eu * eu;          // always repulsive
 let f_covalent = -2.0 * al_pm * de * bo * eu;          // BO-weighted attraction
@@ -68,6 +93,12 @@ let f_morse    = (f_pauli + f_covalent).clamp(-F_MAX, F_MAX);
 ---
 
 ### G4. LJ `lj_w` cutoff at `BO_ON` instead of smooth BO weighting
+
+**Status: CLOSED (task 13.10).** Folded into `baseline` (`lj_smooth: true`):
+the fold Matrix_Sweep (`node scripts/validate/fold.js --presets
+lj-smooth,overcoord-inner,backstop-r0half`) gave `lj-smooth` the same T1–T11
+results as `baseline` (T5 is the accepted known failure, oh=3 oo=3 hh=0).
+`legacy-40a8639` keeps the step weight. Test: `tests/pair_lj.rs`.
 
 **Doc spec:** `F_LJ = (1 - BO_ij) × F_LJ_UFF(r)` — smooth transition
 **Implemented:** `lj_w = if excluded || bo >= BO_ON { 0.0 } else { 1.0 - bo }`
@@ -100,6 +131,14 @@ until G1–G4 are fixed (those may resolve T5 without needing π BO).
 
 ### G6. 3D projection: z-trap removed but no replacement
 
+**Status: CLOSED (task 15).** Plane_Alignment in `physics/align.rs` applies
+the PCA plane torque below, scaled by η = 1 − 2λ_min/(λ₁ + λ₂), to bonded
+clusters of 3+ atoms. Toggle in the sandbox `physics-controls` molecule
+(`setAlign`, `src/sim/wasmBridgeControls.js`) and CLI `--align`; off by
+default. Tests: `tests/align_geometry.rs` (bond lengths/angles change
+< 1e-6), `tests/align_normal.rs`, `tests/align_tetra.rs` (CH₄ torque < 1% of
+H₂O).
+
 **Doc spec:** PCA plane torque — keeps molecules face-on to camera without
 constraining 3D geometry. Per-atom z-restraint with critical damping.
 **Implemented:** z-trap removed (correct), `k_iso` added (isotropic confinement).
@@ -118,6 +157,10 @@ purely a rendering aid — zero effect on bond lengths or angles.
 
 ### G7. Overcoordination: Padé approximant vs LAMMPS bond-weighted sum
 
+**Status: OPEN.** Preset `overcoord-inner` exists (task 13.3) but was not
+folded into `baseline` (task 13.10): T9 regresses (HF=1 < 2) and T5 gets worse
+(oh=0 oo=5 vs oh=3 oo=3).
+
 **Doc spec:** Padé `k_over × Δ² / (1 + c_sat × Δ)` — documented as intentional
 simplification of LAMMPS `sum_ovun1` formulation.
 **Implemented:** Padé — matches spec.
@@ -128,6 +171,7 @@ restoring force when atoms are compressed inside r₀ — the penalty fires but 
 push atoms apart.
 
 **Fix:** Compute `dbo_dr` for all r:
+
 ```rust
 let s = (r - r0) / r0;
 let dbo_dr = -2.0 * ABO * s / r0 * bo;  // correct for all r (negative for r<r0)
@@ -136,6 +180,9 @@ let dbo_dr = -2.0 * ABO * s / r0 * bo;  // correct for all r (negative for r<r0)
 ---
 
 ### G8. Hard-core backstop threshold too tight
+
+**Status: OPEN.** Preset `backstop-r0half` exists (task 13.5) but was not
+folded into `baseline` (task 13.10): T10 regresses (CH₄ angle σ=26.6° ≥ 25°).
 
 **Doc spec:** `r_min = 0.65 × ½(σ_i + σ_j)` — fires well inside LJ minimum
 **Implemented:** `r_min = (sig_i + sig_j) × 0.325` — same formula, correct.
@@ -153,13 +200,16 @@ inside the Morse inner wall for all bonded pairs.
 
 ## MEDIUM — Spec features not yet implemented
 
-### G9. Schmitt trigger transition zone not rendered
+### G9. Transition zone not rendered
 
-**Doc spec:** `0.15 < BO < 0.55` → dashed nascent/breaking bond, opacity from BO
-**Implemented:** Bonds are either solid (latched) or invisible. No dashed transition.
+**Status: CLOSED (task 21.11).** `src/sim/rendererTransition.js`
+(`transitionOpacity`, `drawTransitions`, called from `renderer.js`) draws
+each Transition_Pair from the kernel as a dashed line with opacity
+(BO − OFF)/(ON − OFF), clamped to [0, 1]. Test:
+`src/sim/rendererTransition.test.js`.
 
-**Fix:** In `renderer.js`, for pairs with `0.25 < BO < 0.55` (after fixing G2),
-draw dashed line with `opacity = (BO - 0.25) / 0.30`.
+**Doc spec:** transition-zone BO → dashed nascent/breaking bond, opacity from BO
+**Before:** Bonds were either solid (latched) or invisible. No dashed transition.
 
 ---
 
@@ -167,14 +217,22 @@ draw dashed line with `opacity = (BO - 0.25) / 0.30`.
 
 **Doc spec:** During bond exchange (BO in transition zone), include both molecules
 in the same EHT cluster so they share a Hamiltonian.
-**Implemented:** EHT only runs on latched bond clusters.
+**Before:** EHT only ran on latched bond clusters.
 
-**Fix:** In `ehtSolver.js`, extend cluster BFS to include atoms with nascent bonds
-(BO > 0.15 but not yet latched).
+**Status: CLOSED (task 21.13).** `ehtClusters(reported, transitions)` in
+`src/sim/ehtSolver.js` builds clusters from reported bonds plus
+Transition_Pair edges (`transitionEdges`), and `physics.js` passes the
+kernel's transition frame. Tests: `src/sim/ehtSolver.clusters.test.js`,
+`src/sim/ehtLowdin.test.js`.
 
 ---
 
 ### G11. Coulomb: 1-2 exclusion uses O(N²) bond scan per pair
+
+**Status: CLOSED (task 13.10).** The Coulomb block in `forces.rs` already uses
+the O(1) `excl_test` bitset lookup; there is no bond scan. Covered by
+`tests/coulomb_exclusion.rs` (Req 10.9). Exclusion over-spread is tracked
+separately as G17.
 
 **Implemented:** For each pair (i,j), scans all bonds to check if they're 1-2
 bonded. This is O(N_bonds) per pair = O(N² × N_bonds) total.
@@ -186,6 +244,10 @@ Coulomb too. The bitset check is O(1).
 ## LOW — Documentation gaps / minor issues
 
 ### G12. `BO_OFF = 0.005` prevents thermal dissociation (T3 onset too low)
+
+**Status: superseded by G2.** `BO_OFF` is gone; `baseline` reports with
+OFF = 0.25, and T3 still gives `first_break=1500K` under `baseline`. The
+original note below predates the Bond_Reporter.
 
 The very low OFF threshold means bonds persist until r ≈ 2.35×r₀. At 1500K,
 thermal fluctuations stretch O-H to ~1.8×r₀ (BO≈0.05) — bond stays latched.
@@ -210,18 +272,60 @@ Consistent but worth documenting.
 
 ---
 
-## Summary — Priority Fix Order
+## Kernel defects found during tasks 10–11
 
-| # | Gap | Impact | Effort | Blocks |
-|---|---|---|---|---|
-| G1 | LJ mixing: wrong sigma/epsilon values | High | Medium | T6, T9, all vdW |
-| G2 | Schmitt thresholds: 0.15/0.005 vs 0.55/0.25 | High | Low | T5, T9 |
-| G3 | Morse split not implemented | Medium | Low | LEPS accuracy |
-| G4 | LJ hard cutoff at BO_ON | Medium | Low | Bond formation |
-| G7 | dbo_dr zero for r≤r₀ | Medium | Low | Overcoord penalty |
-| G8 | Backstop threshold breaks after G1 fix | High | Low | Must fix with G1 |
-| G5 | σ-only BO (no π) | High | High | Knallgas COMPLETE |
-| G6 | No PCA torque (3D projection) | Medium | Medium | UX |
-| G11 | Coulomb O(N³) exclusion scan | Low | Low | Performance |
-| G9 | Nascent bond rendering | Low | Low | Visual |
-| G10 | EHT transition zone | Low | Medium | Visual |
+Details and fix notes are in `UPGRADE_TODO.md` (G15–G20). None is fixed yet;
+fixes that change forces must ship as presets (`legacy-40a8639` stays frozen).
+
+### G15. LJ force sign inverted
+
+`f_lj` in `forces.rs` is −dE/dr but is added to `f_pair` with a sign that makes
+the LJ repulsive core attract non-excluded pairs. Kept for golden parity.
+
+---
+
+### G16. Coulomb force/energy form differs from doc
+
+The kernel force is K·qi·qj/((r²+400)·r), falling off as 1/r³ (energy
+~K·q·q/(2r²)). `physics-engine.md` documents F = −K·q·q/(r²+400).
+
+---
+
+### G17. Exclusion bitset over-spreads beyond 1-2/1-3
+
+Pass 2 of the bitset build reads the bitset while writing it, so exclusion
+spreads by atom order (hf_water seed 1: H–H across two H-bonded waters). The
+bitset uses BO_σ > 0.15, not the reported bond list (design Property 17).
+See ignored test `tests/coulomb_exclusion.rs::strict_1_2_and_1_3_exclusion`.
+
+---
+
+### G18. Cell-list pair loss at ≥ 4 cells/axis
+
+R_CUT-wide cells with a narrower last cell plus a ±1 neighbour search miss
+pairs across the periodic edge (cells n−2 and 0) when the box is not a
+multiple of 800 pm. No catalog scene is affected today; volume rescale could be.
+
+---
+
+### G19. Reported bonds feed the dynamics (Req 9.6)
+
+`apply_boundary` (backstop skip for reported bonds) and `apply_plasma_break`
+(one RNG draw per reported bond) read the reported bond list, so reporter
+thresholds change spark trajectories. See G2.
+
+---
+
+### G20. Spec wording: ideal-gas pressure DOF
+
+Design Property 22 says P = N·R·T/V, but with 3N−3 DOF temperature the
+consistent form is (N−1)·R·T/V.
+
+---
+
+## Continued: T24 water formation
+
+The T24 sections moved to separate files for the docs length rule (content unchanged):
+
+- [physics-gaps-t24.md](physics-gaps-t24.md): Water does not form (T24, task 24); T24 diagnosis (task 24.2): G22–G32; Summary — Priority Fix Order; T24 fix presets (task 24.4)
+- [physics-gaps-t24-fixes.md](physics-gaps-t24-fixes.md): T24 second fix round (task 24.5); Fold of `water-fix-3` into `baseline` (task 24.8)

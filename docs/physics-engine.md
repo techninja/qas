@@ -16,6 +16,7 @@ All physics operates in **(pm, fs, u, kJ/mol)**. The conversion identity is exac
 ```
 
 Consequences:
+
 - Force (kJ/mol/pm) / mass (u) = acceleration (pm/fs²) — no conversion factor
 - `R = 0.0083144626 kJ/(mol·K)`
 - At 298 K: `v_rms(¹H) = √(RT/m) = √(2.479/1.008) = 1.568 pm/fs`
@@ -34,6 +35,7 @@ m·dv = F·dt − γm·v·dt + √(2γmRT)·dW
 ```
 
 **BAOAB operator splitting** per substep `Δt`:
+
 1. **B** — half velocity kick: `v += ½Δt · F/m`
 2. **A** — half position drift: `x += ½Δt · v`
 3. **O** — exact Ornstein-Uhlenbeck: `v = c₁·v + c₂·√(RT/m)·ξ`  where `c₁ = exp(-γΔt)`, `c₂ = √(1-c₁²)`, `ξ ~ N(0,1)`
@@ -41,6 +43,7 @@ m·dv = F·dt − γm·v·dt + √(2γmRT)·dW
 5. **B** — recompute forces, second half kick: `v += ½Δt · F/m`
 
 **Parameters:**
+
 - `Δt = 0.25 fs`, `N_sub = 6–8` substeps/frame → 1.5–2.0 fs physical time/frame
 - Stability limit: `ω_max · Δt < 2`. Stiffest mode is O-H stretch at `ω ≈ 0.69 rad/fs` → `ω·Δt = 0.17 ✓`
 - Inner wall clamp: cap Morse exponent at `u = min(1.15, α(r₀-r))` → guarantees `ω_inst·Δt ≤ 0.62` unconditionally
@@ -197,10 +200,12 @@ The Padé form avoids the LAMMPS denominator singularity (`Δ + V + 1e-8 → 0`)
 | I | 1.0 | 350.0 | 0.1250 |
 
 **What overcoordination handles alone** (no LEPS needed):
+
 - H₂O₂ → H₂O + O₂ (homolytic O-O cleavage, two-body Morse dissociation)
 - HCl + NaOH → NaCl + H₂O (barrierless ionic proton transfer, Ea ≈ 0)
 
 **What requires 3D-LEPS** (concerted bond exchange):
+
 - Na + H₂O → NaOH + H₂ (overcoordination pushes Na off instead of ejecting H)
 - 2H₂ + O₂ → 2H₂O (closed-shell, needs saddle point Ea ≈ 70 kJ/mol initiation)
 - CH₄ + 2O₂ → CO₂ + 2H₂O (same — chain propagation Ea ≈ 12 kJ/mol)
@@ -317,8 +322,8 @@ kθ = β · (Z*_A · Z*_C / r_AC⁵) · [3·r_BA·r_BC·sin²θ₀ - r_AC²·cos
 | K | K_ | 195.3 | 180.00 | 381.2 | 0.1464 | 1.165 |
 | Ca | Ca6+2 | 176.1 | 90.00 | 339.9 | 0.9958 | 2.141 |
 | Fe (sp³) | Fe3+2 | 127.0 | 109.47 | 291.2 | 0.0544 | 2.430 |
-| Br | — | 114.0 | 180.00 | 370.0 | 1.0000 | 2.685 |
-| I | — | 133.0 | 180.00 | 415.0 | 1.2000 | 2.792 |
+| Br | Br | 114.0 | 180.00 | 418.9 | 1.0502 | 2.685 |
+| I | I_ | 133.0 | 180.00 | 450.0 | 1.4184 | 2.792 |
 
 **Important:** `uffR1` and `covRadius` are separate fields. `uffR1` is used only
 in the `kθ` formula. `covRadius` stays for rendering hit-boxes and bond-line offsets.
@@ -371,6 +376,7 @@ With `K_Z = 2.0`, `G_Z = 2.83`: period = 4.4 fs, fully damped in ~9 fs.
 **2. Principal-plane alignment torque** (keeps H₂O face-on):
 
 For triatomics (H₂O, O₃, CO₂):
+
 ```
 w = (r₁ - r₀) × (r₂ - r₀)
 n = sign(w_z) · w / (|w| + ε)      ← unit normal to molecular plane
@@ -400,6 +406,7 @@ u = r / R_max ∈ [0, 1]
 ```
 
 Key features:
+
 - Inner core peak at `u=0`: `ρ = 0.271`
 - Radial node at `u_node = 0.1414` (where `ρ = 0`)
 - Outer valence maximum at `u_peak = 0.360`: `ρ = 1.000`
