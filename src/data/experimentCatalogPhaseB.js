@@ -1,0 +1,95 @@
+/**
+ * Experiment catalog entries of the realism-expansion Phase B scenes
+ * (display metadata only). Phase B tasks append their scene entries here;
+ * P2 requires an entry for every Scene_Catalog id.
+ * @module data/experimentCatalogPhaseB
+ */
+export const PHASE_B_EXPERIMENTS = [
+  {
+    id: 'mol_h2o',
+    name: 'Isolated H₂O (dipole)',
+    icon: '💧',
+    equation: 'H₂O(g), μ ≈ 1.85 D',
+    dH: '0',
+    tags: ['polar', 'dipole', 'molecule'],
+    desc: 'One water molecule in a 4000 pm periodic cube. Relax it at 0 K (qas_sim --relax) and compare its dipole moment with the gas-phase value (T42).',
+  },
+  {
+    id: 'mol_hf',
+    name: 'Isolated HF (dipole)',
+    icon: '🧲',
+    equation: 'HF(g), μ ≈ 1.82 D',
+    dH: '0',
+    tags: ['polar', 'dipole', 'molecule'],
+    desc: 'One hydrogen fluoride molecule in a 4000 pm periodic cube, for the T42 dipole comparison after a 0 K relaxation.',
+  },
+  {
+    id: 'mol_hcl',
+    name: 'Isolated HCl (dipole)',
+    icon: '🧲',
+    equation: 'HCl(g), μ ≈ 1.08 D',
+    dH: '0',
+    tags: ['polar', 'dipole', 'molecule'],
+    desc: 'One hydrogen chloride molecule in a 4000 pm periodic cube, for the T42 dipole comparison after a 0 K relaxation.',
+  },
+  {
+    id: 'mol_nh3',
+    name: 'Isolated NH₃ (dipole)',
+    icon: '🧲',
+    equation: 'NH₃(g), μ ≈ 1.47 D',
+    dH: '0',
+    tags: ['polar', 'dipole', 'molecule'],
+    desc: 'One ammonia molecule in a 4000 pm periodic cube, for the T42 dipole comparison after a 0 K relaxation.',
+  },
+  {
+    id: 'mol_nacl',
+    name: 'Gas-phase NaCl ion pair (dipole)',
+    icon: '🧂',
+    equation: 'NaCl(g), μ ≈ 9.0 D',
+    dH: '0',
+    tags: ['ionic', 'dipole', 'molecule'],
+    desc: 'One Na⁺Cl⁻ pair in a 4000 pm periodic cube, for the T42 dipole comparison after a 0 K relaxation.',
+  },
+  {
+    id: 'water_dimer',
+    name: 'Water Dimer (H-bond)',
+    icon: '💧',
+    equation: '2 H₂O → (H₂O)₂, Dₑ ≈ 20.9 kJ/mol',
+    dH: '−21',
+    tags: ['polar', 'h-bond', 'molecule'],
+    desc: 'Two water molecules in a 4000 pm periodic cube, started as the linear hydrogen-bonded dimer. Relax at 0 K for the binding energy and O···O distance (T44).',
+  },
+  {
+    id: 'nacl_crystal',
+    name: 'Rock-Salt Crystal (NaCl)',
+    icon: '🧂',
+    equation: 'NaCl(s) → Na⁺(g) + Cl⁻(g), U ≈ 785 kJ/mol',
+    dH: '+785',
+    tags: ['ionic', 'crystal', 'ewald', '3d'],
+    desc: '4×4×4 rock-salt cells (256 Na⁺ + 256 Cl⁻) filling a 2256 pm periodic cube at the measured lattice constant 564.02 pm. Run under an Ewald preset; T43 relaxes it at 0 K over box scales and compares the lattice energy and lattice constant with the Born–Haber and X-ray values.',
+  },
+  {
+    id: 'oil_water',
+    name: 'Oil and Water (CH₄ + H₂O)',
+    icon: '🫧',
+    equation: 'CH₄ + H₂O mixture → separated phases',
+    dH: '0',
+    tags: ['polar', 'non-polar', 'mixing', '3d'],
+    desc: '32 methane and 112 water molecules randomly mixed in a 1750 pm periodic cube at 298 K. Like dissolves like: the non-polar methane should gather away from the hydrogen-bonded water, so the share of like neighbours rises (T46, gain ≥ 0.10 over 30 ps).',
+    expected_products: [
+      { formula: 'CH4', min_count: 32, verdict: 'COMPLETE' },
+      { formula: 'H2O', min_count: 112, verdict: 'COMPLETE' },
+    ],
+  },
+  {
+    id: 'nh3_hcl',
+    name: 'Ammonia + Hydrogen Chloride',
+    icon: '🌫️',
+    equation: 'NH₃ + HCl → NH₄⁺Cl⁻',
+    dH: '−176',
+    tags: ['acid-base', 'proton-transfer', 'ionic', 'gas', '3d'],
+    desc: '32 NH₃ and 32 HCl gas molecules in a 2400 pm periodic cube at 298 K. An isolated NH₃·HCl pair stays hydrogen-bonded; the proton moves to N only in aggregates, so T47 counts NH₄⁺Cl⁻ contact ion pairs and reports the cluster sizes (pass at ≥ 50 % of the limiting reagent).',
+    trigger: true,
+    expected_products: [{ formula: 'H4N', min_count: 16, verdict: 'COMPLETE' }],
+  },
+];

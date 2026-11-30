@@ -13,7 +13,7 @@ import { Worker } from 'node:worker_threads';
 import * as kernel from '../vendor/wasm-kernel/wasm_kernel.js';
 import { createSimCore } from './simCore.js';
 import { createSimClient, workerPort } from './simClient.js';
-import { decodeSnapshot } from './simProtocol.js';
+import { decodeSnapshot, ATOM_STRIDE } from './simProtocol.js';
 
 const WASM = fileURLToPath(new URL('../vendor/wasm-kernel/wasm_kernel_bg.wasm', import.meta.url));
 const WORKER = fileURLToPath(new URL('./simWorker.js', import.meta.url));
@@ -65,7 +65,7 @@ test('commands use atom ids; the core maps them to kernel slots', () => {
   core.submit({ type: 'loadScene', id: 'knallgas', idBase: 500 }, (r) => assert.equal(r.ok, true));
   const snap = decodeSnapshot(fill(core));
   const ids = [];
-  for (let k = 0; k < snap.nAtoms; k++) ids.push(snap.atoms[k * 10]);
+  for (let k = 0; k < snap.nAtoms; k++) ids.push(snap.atoms[k * ATOM_STRIDE]);
   assert.equal(ids[0], 500);
   assert.equal(ids.at(-1), 500 + snap.nAtoms - 1);
   let slot;

@@ -215,6 +215,10 @@
             </div>
             <div class="text-right mono text-xs"><div class="text-slate-400">Inertia Mass</div><div id="inspMassVal" class="text-sm font-semibold text-emerald-400">19.0 u</div></div>
           </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2" title="Charge_Model partial charge of the selected atom (scene charge under presets without a Charge_Model)"><div class="text-[10px] text-slate-400">Partial charge</div><div id="inspPartialQ" class="mono font-semibold text-cyan-300">—</div></div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2" title="Integer Formal_Charge; 'pending' after an atom edit until the next Charge_Model solve"><div class="text-[10px] text-slate-400">Formal charge</div><div id="inspFormalQ" class="mono font-semibold text-slate-200">—</div></div>
+          </div>
           <div class="bg-slate-900/80 border border-cyan-500/30 rounded-xl p-3 flex flex-col gap-1.5">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
@@ -225,6 +229,10 @@
               <a id="inspMolWiki" href="#" target="_blank" rel="noopener noreferrer" class="text-[11px] mono text-cyan-400 hover:text-cyan-300 underline whitespace-nowrap">Wikipedia ↗</a>
             </div>
             <p id="inspMolDesc" class="text-[11px] text-slate-300 leading-snug"></p>
+            <div class="flex items-center gap-4 text-[11px] mono text-slate-400" title="Net charge and dipole moment of the selected molecule (reported-bond component), from the latest snapshot">
+              <span>net q <strong id="inspMolCharge" class="text-slate-200">—</strong></span>
+              <span>|μ| <strong id="inspMolDipole" class="text-emerald-300">—</strong></span>
+            </div>
           </div>
           <div class="bg-slate-900/60 border border-slate-800/90 rounded-xl p-3 flex flex-col gap-2.5">
             <div class="flex items-center justify-between">

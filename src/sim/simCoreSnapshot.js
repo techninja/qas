@@ -21,6 +21,7 @@ const MAX_TRANSITIONS = 512;
 function gather(wasm, memory) {
   const kin = wasm.get_atom_kinematics();
   const props = wasm.get_atom_props();
+  const formal = wasm.get_atom_formal?.() ?? null;
   const slots = wasm.get_active_slots();
   const bonds = wasm.get_bonds();
   const nTrans = Math.min(wasm.transitions_len(), MAX_TRANSITIONS);
@@ -29,7 +30,7 @@ function gather(wasm, memory) {
     ? new Float64Array(buf, wasm.transitions_ptr(), nTrans * 3).slice()
     : new Float64Array(0);
   const obs = new Float64Array(buf, wasm.obs_ptr(), OBS_LEN).slice();
-  return { kin, props, slots, bonds, trans, nTrans, obs };
+  return { kin, props, formal, slots, bonds, trans, nTrans, obs };
 }
 
 /** Write the snapshot header. */
@@ -82,6 +83,7 @@ export function snapshot(c) {
       f[o + 2] = g.props[si * 3];
       f[o + 3] = g.props[si * 3 + 1];
       for (let d = 0; d < 6; d++) f[o + 4 + d] = g.kin[si * 6 + d];
+      f[o + 10] = g.formal ? g.formal[si] : NaN;
     }
     for (let b = 0; b < nb; b++, o += BOND_STRIDE) {
       f[o] = slotToId.get(g.bonds[b * WB]) ?? -1;

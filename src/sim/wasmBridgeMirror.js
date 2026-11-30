@@ -6,7 +6,13 @@
 
 import SimState from '#store/SimState.js';
 import { physicsDebugFrame, logBondEvent } from '#sim/physicsDebug.js';
-import { ATOM_STRIDE, BOND_STRIDE, TRANS_STRIDE, EVENT_STRIDE } from '#sim/simProtocol.js';
+import {
+  ATOM_STRIDE,
+  ATOM_F,
+  BOND_STRIDE,
+  TRANS_STRIDE,
+  EVENT_STRIDE,
+} from '#sim/simProtocol.js';
 import { OBS_LEN, MAX_TRANSITIONS } from '#sim/wasmBridgeViews.js';
 import { bridge, syncPaused } from '#sim/wasmBridgeState.js';
 import { newAtom, bondFor } from '#sim/wasmBridgeEntities.js';
@@ -30,6 +36,9 @@ function mirrorAtoms(snap, byId) {
     atom.vx = A[o + 7];
     atom.vy = A[o + 8];
     atom.vz = A[o + 9];
+    // Charge_Model partial charge and Formal_Charge for the Inspector (Req 9.3, 9.7).
+    atom.qPartial = A[o + ATOM_F.Q];
+    atom.formal = A[o + ATOM_F.FORMAL];
     atom._seen = snap.seq;
     atoms.push(atom);
   }

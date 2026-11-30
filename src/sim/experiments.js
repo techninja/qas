@@ -39,8 +39,10 @@ let _loadToken = 0;
  * Load an experiment by id. Calls wasm_load_scene (Rust catalog owns all geometry).
  * Reads back scene meta for SimState sync and viewport fitting.
  * @param {string} id
+ * @param {{ autoTrigger?: boolean, seed?: number }} [opts]  `autoTrigger` arms
+ *   the scene's ignition; `seed` replaces the catalog layout seed.
  */
-export async function loadClassicExperiment(id, { autoTrigger = false } = {}) {
+export async function loadClassicExperiment(id, { autoTrigger = false, seed } = {}) {
   const meta = getExperiment(id);
   if (!meta) {
     console.warn('[experiments] unknown id:', id);
@@ -61,7 +63,7 @@ export async function loadClassicExperiment(id, { autoTrigger = false } = {}) {
   const token = ++_loadToken;
   // autoTrigger arms the scene's spark in the worker at its catalog frame,
   // so it fires at the same frame boundary as `qas_sim --spark-at`.
-  const scene = await wasmLoadScene(id, { autoSpark: autoTrigger });
+  const scene = await wasmLoadScene(id, { autoSpark: autoTrigger, seed });
   if (token !== _loadToken) return;
   if (!scene) {
     console.warn('[experiments] wasmLoadScene failed for', id);
@@ -80,7 +82,7 @@ export async function loadClassicExperiment(id, { autoTrigger = false } = {}) {
   highlightExperiment(id);
 
   updateExperimentHud(false);
-  _lastLoad = { id, autoTrigger };
+  _lastLoad = { id, autoTrigger, seed };
   // Lets legacy sliders (γ) re-sync from SimState after any scene load.
   document.dispatchEvent(new CustomEvent('preset-loaded'));
 }
@@ -98,7 +100,7 @@ export const loadedSceneId = () => _lastLoad?.id ?? null;
 export function resetExperiment() {
   if (!_lastLoad) return false;
   const staged = SimState.activeExperiment !== null;
-  loadClassicExperiment(_lastLoad.id, { autoTrigger: _lastLoad.autoTrigger });
+  loadClassicExperiment(_lastLoad.id, { autoTrigger: _lastLoad.autoTrigger, seed: _lastLoad.seed });
   if (!staged) {
     SimState.activeExperiment = null;
     document.getElementById('expGuideHud')?.classList.add('hidden');

@@ -6,6 +6,8 @@
  */
 
 const ANGLE_STRIDE = 8;
+/** Ignition types fired by `wasm_fire_ignition` at a catalog frame. */
+const TIMED_IGNITIONS = new Set(['spark', 'photolysis', 'thermal_pulse']);
 
 /** Drop typed arrays from logged commands (element tables, angle buffers). */
 export function stripLarge(cmd) {
@@ -37,7 +39,13 @@ function loadScene(c, cmd) {
   c.clearScene();
   c.log.push({ frame: 0, cmd: stripLarge(cmd) });
   if (cmd.config) applyConfig(c, cmd.config);
-  if (!wasm.wasm_load_scene(cmd.id)) return { ok: false, meta: null };
+  // `seed` (a non-negative safe integer) replaces the catalog layout seed,
+  // like `qas_sim --seed`; without it the catalog seed is used.
+  const seeded = Number.isSafeInteger(cmd.seed) && cmd.seed >= 0;
+  const ok = seeded
+    ? wasm.wasm_load_scene_seeded(cmd.id, BigInt(cmd.seed))
+    : wasm.wasm_load_scene(cmd.id);
+  if (!ok) return { ok: false, meta: null };
   if (cmd.elementTable) wasm.wasm_set_element_table(cmd.elementTable);
   const meta = JSON.parse(wasm.wasm_get_scene_meta(cmd.id));
   st.box = [meta.width_pm, meta.height_pm, meta.depth_pm];
@@ -47,9 +55,10 @@ function loadScene(c, cmd) {
     c.slotToId.set(slots[si], base + si);
     c.idToSlot.set(base + si, slots[si]);
   }
-  // `autoSpark` arms the scene's own spark ignition at its catalog frame.
+  // `autoSpark` arms the scene's own frame-timed ignition (spark,
+  // photolysis, thermal_pulse) at its catalog frame.
   const ig = meta.ignition;
-  const auto = cmd.autoSpark && ig?.type === 'spark' ? (ig.frame ?? 10) : -1;
+  const auto = cmd.autoSpark && TIMED_IGNITIONS.has(ig?.type) ? (ig.frame ?? 10) : -1;
   st.sparkAt = Number.isInteger(cmd.sparkAt) ? cmd.sparkAt : auto;
   st.align = Boolean(wasm.wasm_get_align());
   return { ok: true, meta, nAtoms: slots.length };

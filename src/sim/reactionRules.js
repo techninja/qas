@@ -18,11 +18,25 @@ import { playQuantumSound } from '#utils/audioSynth.js';
 const SOUNDS = {
   knallgas: 565,
   knallgas_3d: 565,
+  knallgas_3d_ign: 565,
   methane_burn: 600,
+  methane_burn_3d: 600,
   neutralization: 459,
+  neutralization_3d: 459,
   sodium_water: 520,
   peroxide_decomp: 495,
+  peroxide_hot_3d: 495,
   h2_f2: 543,
+  h2_cl2: 554,
+  nacl_dissolve_3d: 412,
+  caf2_precipitate: 527,
+  caf2_control: 412,
+  ozone: 494,
+  ammonia_gas: 391,
+  n2_h2: 941,
+  argon_liquid: 371,
+  argon_phase: 371,
+  water_vapor: 459,
 };
 
 // Poll every new snapshot until the first verdict, then at most every

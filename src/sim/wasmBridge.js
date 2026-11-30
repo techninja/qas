@@ -88,9 +88,10 @@ export async function initWasm(onReady) {
 /**
  * Load a built-in scene by id in the worker and mirror its first snapshot.
  * @param {string} id  Scene id (e.g. 'knallgas')
- * @param {{ sparkAt?: number, autoSpark?: boolean }} [opts]  Arm the scene's
+ * @param {{ sparkAt?: number, autoSpark?: boolean, seed?: number }} [opts]  Arm the scene's
  *   ignition to fire after `sparkAt` frames, or at the catalog frame with
- *   `autoSpark` (applied in the worker, like `qas_sim --spark-at`).
+ *   `autoSpark` (applied in the worker, like `qas_sim --spark-at`); `seed`
+ *   replaces the catalog layout seed (`qas_sim --seed`).
  * @returns {Promise<object|null>}  Scene meta or null
  */
 export async function wasmLoadScene(id, opts = {}) {
@@ -107,6 +108,7 @@ export async function wasmLoadScene(id, opts = {}) {
     elementTable: buildElementTable(),
     sparkAt: opts.sparkAt,
     autoSpark: Boolean(opts.autoSpark),
+    seed: opts.seed,
   });
   if (!r?.ok) {
     console.warn('[wasmBridge] unknown scene id:', id);

@@ -29,8 +29,15 @@ export const H = Object.freeze({
 });
 export const HEADER_LEN = 24;
 export const OBS_LEN = 9;
-/** Per-atom record: id, el_idx, mass, charge, x, y, z, vx, vy, vz. */
-export const ATOM_STRIDE = 10;
+/**
+ * Per-atom record: id, el_idx, mass, charge, x, y, z, vx, vy, vz, formal.
+ * `charge` is `atoms[b+10]` (the Charge_Model partial charge, or the fixed
+ * scene charge under other presets), `formal` the Formal_Charge
+ * (`get_atom_formal`, NaN until recomputed after an atom edit).
+ */
+export const ATOM_STRIDE = 11;
+/** Field offsets inside an atom record. */
+export const ATOM_F = Object.freeze({ ID: 0, EL: 1, MASS: 2, Q: 3, X: 4, VX: 7, FORMAL: 10 });
 /** Reported bond: id_a, id_b, De, r0, alpha. */
 export const BOND_STRIDE = 5;
 /** Transition_Pair: id_a, id_b, BO. */

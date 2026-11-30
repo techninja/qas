@@ -7,7 +7,7 @@
 import SimState from '#store/SimState.js';
 import { stepPhysics } from '#sim/physics.js';
 import { renderSimulation } from '#sim/renderer.js';
-import { renderQuarkInspector, renderMorseCurve } from '#sim/inspectors.js';
+import { renderInspectors } from '#sim/inspectorMolecule.js';
 import { loadPreset } from '#sim/presets.js';
 import { updateThermalBathUI } from '#sim/uiReadouts.js';
 import { renderMoleculeCatalog, renderActiveMoleculesPanel } from '#sim/ui.js';
@@ -92,8 +92,7 @@ function loop() {
     stepPhysics(c.width, c.height);
     renderSimulation();
     noteRenderFrame();
-    renderQuarkInspector();
-    renderMorseCurve();
+    renderInspectors();
 
     // Update species histogram every 30 frames (~0.5s at 60fps) — smooth enough
     // to track reactions without thrashing the DOM every frame.

@@ -9,6 +9,8 @@
  */
 
 import { EARLY_EXPERIMENTS } from './experimentCatalogScenes.js';
+import { PHASE_A_EXPERIMENTS } from './experimentCatalogPhaseA.js';
+import { PHASE_B_EXPERIMENTS } from './experimentCatalogPhaseB.js';
 
 export const EXPERIMENT_CATALOG = [
   ...EARLY_EXPERIMENTS,
@@ -125,6 +127,8 @@ export const EXPERIMENT_CATALOG = [
       { formula: 'H2O', min_count: 32, verdict: 'COMPLETE' },
     ],
   },
+  ...PHASE_A_EXPERIMENTS,
+  ...PHASE_B_EXPERIMENTS,
 ];
 
 /** Look up display metadata by id. */
