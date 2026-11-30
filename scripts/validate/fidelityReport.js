@@ -2,6 +2,7 @@
  * Markdown rendering of a Fidelity_Report sidecar (Req 19.3, 19.7, 20.4).
  * @module scripts/validate/fidelityReport
  */
+import { benchSection } from './fidelityBench.js';
 /** Short number. @param {unknown} v */
 const f = (v) =>
   typeof v !== 'number' || !Number.isFinite(v)
@@ -14,13 +15,49 @@ const pct = (/** @type {number | null} */ e) =>
 const res = (/** @type {any} */ r) =>
   r ? `${r.pass ? 'PASS' : 'FAIL'} ${r.metric ?? ''}`.trim().replace(/\|/g, '/') : '—';
 
+/** Words of a metrics object or string. @param {unknown} m */
+const words = (m) =>
+  (m && typeof m === 'object'
+    ? Object.entries(m)
+        .map(([k, v]) => `${k}=${typeof v === 'number' ? f(v) : v}`)
+        .join(' ')
+    : String(m ?? '')
+  ).replace(/\|/g, '/');
+/** `--phase` sections: budgets, timings, phase Target_Tests, Seed_Sweep. @param {any} s */
+function phaseSection(s) {
+  const p = s.phase,
+    [b, c] = [s.baseline, s.candidate];
+  const L = ['', `## Phase ${p.phase}`, ''];
+  L.push(...(p.blockers.length ? p.blockers.map((x) => `- ${x}`) : ['- No budget exceeded.']));
+  if (p.missingModules.length)
+    L.push(`- Phase registry files not present yet: ${p.missingModules.join(', ')}`);
+  L.push('', `### Timings (single-process \`--bench\`, ${c})`, '', '| Test | Status | Measured | Budget |', '|---|---|---|---|');
+  for (const t of p.timings)
+    L.push(
+      `| ${t.id} | ${t.status === 'measured' ? (t.pass ? 'PASS' : t.budget.approved ? 'EXCEEDED (approved)' : 'EXCEEDED') : t.status} | ${words(t.metrics ?? t.detail ?? '')} | ${t.expected ?? '—'} |`,
+    );
+  if (p.chargeModelBench) L.push(...benchSection(p.chargeModelBench));
+  L.push('', '### Target_Tests', '');
+  if (!p.targets.length) L.push(`No Target_Tests registered for phase ${p.phase}.`);
+  else {
+    L.push(`| Test | ${b} | ${c} |`, '|---|---|---|');
+    const r = (/** @type {any} */ x) => `${x.pass ? 'PASS' : 'FAIL'} ${words(x.metrics ?? x.detail)}`.trim();
+    for (const t of p.targets)
+      L.push(`| ${t.id}${t.secondary ? ' (secondary)' : ''} | ${r(t.results[b])} | ${r(t.results[c])} |`);
+  }
+  L.push('', '### Seed_Sweep (grid_fill scenes, seeds +0..+5)', '', `| Test | ${b} | ${c} |`, '|---|---|---|');
+  const seeds = (/** @type {any[]} */ rs) => (rs ?? []).map((x) => `${x.seed}${x.pass ? '✓' : '✗'}`).join(' ') || '—';
+  for (const id of Object.keys(p.seedSweep[c] ?? {}))
+    L.push(`| ${id} | ${seeds(p.seedSweep[b]?.[id])} | ${seeds(p.seedSweep[c][id])} |`);
+  return L;
+}
 /** @param {any} s - Sidecar object written by `fidelity.js`. @returns {string} */
 export function renderMarkdown(s) {
   const L = [];
   L.push(
     `# Fidelity_Report: ${s.item} (${s.canonicalItem})`,
     '',
-    `Generated ${s.generated} by \`npm run fidelity -- --item ${s.item} --baseline ${s.baseline} --candidate ${s.candidate}\`.`,
+    `Generated ${s.generated} by \`npm run fidelity -- --item ${s.item} --baseline ${s.baseline} --candidate ${s.candidate}${s.phase ? ` --phase ${s.phase.phase}` : ''}\`.`,
     '',
     `- Baseline_Variant: \`${s.baseline}\``,
     `- Candidate_Variant: \`${s.candidate}\``,
@@ -87,6 +124,7 @@ export function renderMarkdown(s) {
         );
     }
   }
+  if (s.phase) L.push(...phaseSection(s));
   L.push('', '## Method', '', ...s.method.map((x) => `- ${x}`), '');
   return L.join('\n');
 }

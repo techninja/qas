@@ -23,11 +23,26 @@ export { kolmogorovQ, ksTwoSample } from './metricsKs.js';
 /** Largest allowed growth of one Realism_Metric error under Realism_Gain (5 percentage points). */
 export const MAX_ERROR_GROWTH = 0.05;
 /** Tests a candidate preset must pass in addition to every Baseline_Test (Req 10.10, 10.11). */
-export const REQUIRED_TESTS = Object.freeze({ 'noble-wall': Object.freeze(['T6', 'T14']) });
+export const REQUIRED_TESTS = Object.freeze({
+  'noble-wall': Object.freeze(['T6', 'T14']),
+});
 
 /** Realism_Metric error |sim − ref| / |ref|; the absolute error |sim| when ref = 0 (e.g. an exact zero target). */
 export function relError(/** @type {number} */ sim, /** @type {number} */ ref) {
   return ref === 0 ? Math.abs(sim) : Math.abs(sim - ref) / Math.abs(ref);
+}
+/** Rate_Tolerance factor: a rate passes within a factor of 3 of the reference (design Test-band rules). */
+export const RATE_TOLERANCE_FACTOR = 3;
+/**
+ * Rate_Tolerance: |log₁₀(sim/ref)| ≤ log₁₀ 3 (with `GAIN_EPS` slack, so exactly
+ * 3× passes). False when either value is not a positive finite number (a zero
+ * simulated rate is no agreement).
+ * @param {number} sim @param {number} ref
+ */
+export function withinRateTolerance(sim, ref) {
+  const ok = (/** @type {number} */ x) => typeof x === 'number' && Number.isFinite(x) && x > 0;
+  if (!ok(sim) || !ok(ref)) return false;
+  return Math.abs(Math.log10(sim / ref)) <= Math.log10(RATE_TOLERANCE_FACTOR) + GAIN_EPS;
 }
 /** Values of `e` in a fixed order (array order, or sorted keys). @param {Errors} e */
 const values = (e) =>
@@ -104,4 +119,25 @@ export function fidelityVerdict({ base, cand, tests, candidate, required, approv
     unapproved,
     missing,
   };
+}
+/**
+ * Block average of a time series (pressure from Observables `P_bar`, design
+ * Component 6): `nBlocks` (default 10) equal blocks of ⌊n/nBlocks⌋ samples;
+ * the leading n mod nBlocks samples (the equilibration end) are dropped.
+ * `se` = sd(block means) / √nBlocks. Null mean/se with fewer samples than blocks.
+ * @param {number[]} xs @param {number} [nBlocks]
+ * @returns {{ mean: number | null, se: number | null, blocks: number[], used: number }}
+ */
+export function blockAverage(xs, nBlocks = 10) {
+  const len = Math.floor(xs.length / nBlocks);
+  if (len < 1 || nBlocks < 2) return { mean: null, se: null, blocks: [], used: 0 };
+  const start = xs.length - len * nBlocks;
+  const blocks = Array.from({ length: nBlocks }, (_, b) => {
+    let s = 0;
+    for (let k = start + b * len; k < start + (b + 1) * len; k++) s += xs[k];
+    return s / len;
+  });
+  const mean = blocks.reduce((s, x) => s + x, 0) / nBlocks;
+  const sd = Math.sqrt(blocks.reduce((s, x) => s + (x - mean) ** 2, 0) / (nBlocks - 1));
+  return { mean, se: sd / Math.sqrt(nBlocks), blocks, used: len * nBlocks };
 }

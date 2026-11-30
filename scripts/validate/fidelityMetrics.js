@@ -19,6 +19,7 @@ import {
 } from './metrics.js';
 import { BLOCKS, BOXES, ITEM_METRICS, VEL, finals, meanOf, ok } from './fidelityScenes.js';
 import { argonPmf, elementTemp, speedKs } from './fidelityMeasures.js';
+import { VAL_METRICS } from './fidelityVal.js';
 export {
   R_KJ,
   BOXES,
@@ -138,6 +139,7 @@ export const METRICS = {
       return r && r.etot_drift_max !== null ? Number(r.etot_drift_max) : null;
     },
   },
+  ...VAL_METRICS,
 };
 /** Reference ids the item's metrics need (Req 19.3: a missing one stops the report). @param {string} item */
 export const requiredRefs = (item) => [

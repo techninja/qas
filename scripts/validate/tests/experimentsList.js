@@ -88,7 +88,11 @@ export const EXPERIMENTS = [
     axes: { scene: 'neutralization', frames: 1500 },
     check(row) {
       const h2o = n(row.products, 'H2O');
-      return { pass: h2o >= 1, metrics: { h2o }, expected: { h2o: '>= 1' } };
+      const r = { pass: h2o >= 1, metrics: { h2o }, expected: { h2o: '>= 1' } };
+      if (h2o >= 1) return r;
+      // Req 14.4: no H₂O formed → report the final H3O, HO, H2O counts.
+      const counts = ['H3O', 'HO', 'H2O'].map((k) => `${k}:${n(row.products, k)}`).join(' ');
+      return { ...r, detail: `no H2O formed; final products ${counts}` };
     },
   },
   {

@@ -11,6 +11,7 @@
 /** @typedef {import('./registry.js').Options} Options */
 /** @typedef {import('./registry.js').MatrixRunner} MatrixRunner */
 
+import { checkpointLines, checkpoints } from './registryPhase.js';
 export const DEFAULT_CONFIG = 'baseline';
 
 /** 1 iff any Gate_Test failed (Req 7.4, 7.5). @param {Pick<Result, 'kind' | 'pass'>[]} results */
@@ -31,16 +32,19 @@ const tally = (results, kind) => {
 export function buildJson(results, { config = null, promotionCandidates = [] } = {}) {
   return {
     config: config ?? DEFAULT_CONFIG,
-    results: results.map(({ id, kind, pass, metrics, expected, detail }) => ({
+    results: results.map(({ id, kind, pass, metrics, expected, detail, phase, secondary }) => ({
       id,
       kind,
       pass,
       metrics,
       expected,
       detail,
+      ...(phase !== undefined ? { phase } : {}),
+      ...(secondary !== undefined ? { secondary } : {}),
     })),
     gates: tally(results, 'gate'),
     targets: tally(results, 'target'),
+    checkpoints: checkpoints(results),
     promotionCandidates: [...promotionCandidates],
   };
 }
@@ -70,7 +74,7 @@ export function formatTable(results, promotionCandidates = []) {
   for (const r of results) {
     lines.push(
       pad(r.id, 8) +
-        pad(r.kind, 8) +
+        pad(r.secondary ? `${r.kind}*` : r.kind, 8) +
         pad(r.pass ? '✓' : '✗', 6) +
         pad(fmt(r.metrics), 40) +
         fmt(r.expected),
@@ -83,6 +87,9 @@ export function formatTable(results, promotionCandidates = []) {
     rule,
     `gates ${g.passed}/${g.passed + g.failed} passed, targets ${t.passed}/${t.passed + t.failed} passed`,
   );
+  if (results.some((r) => r.secondary))
+    lines.push('* secondary target: reported at its checkpoint, not a blocker');
+  lines.push(...checkpointLines(results));
   if (promotionCandidates.length)
     lines.push(`promotion candidates: ${promotionCandidates.join(', ')}`);
   lines.push('');

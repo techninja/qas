@@ -5,6 +5,7 @@
  */
 import { runMatrix as defaultRunMatrix } from '../sweep/run.js';
 import { block, buildSpec, cellCount, rowsOfTest } from './matrixTests.js';
+import { phaseFields } from './registryPhase.js';
 
 /** @typedef {import('./registry.js').TestDef} TestDef */
 /** @typedef {import('./registry.js').RunContext} RunContext */
@@ -104,9 +105,8 @@ export async function runTests(allTests, ctx, { runMatrix = defaultRunMatrix } =
       return {
         id: t.id,
         kind: t.kind,
-        run: () => {
-          throw new Error(msg);
-        },
+        ...phaseFields(t),
+        run: () => Promise.reject(new Error(msg)),
       };
     }
   });
@@ -115,6 +115,7 @@ export async function runTests(allTests, ctx, { runMatrix = defaultRunMatrix } =
   /** @param {TestDef} t @returns {Promise<Result>} */
   const runOne = async (t) => {
     const { id, kind } = t;
+    const ph = phaseFields(t);
     try {
       const run = t.matrix
         ? matrixRun(t, /** @type {Promise<any>} */ (sweep))
@@ -128,10 +129,11 @@ export async function runTests(allTests, ctx, { runMatrix = defaultRunMatrix } =
         metrics,
         expected: asObject(r.expected),
         detail: String(r.detail ?? ''),
+        ...ph,
       };
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
-      return { id, kind, pass: false, metrics: {}, expected: {}, detail };
+      return { id, kind, pass: false, metrics: {}, expected: {}, detail, ...ph };
     }
   };
   // `exclusive` run tests (timing-sensitive, e.g. T22 `--bench`) run one at a

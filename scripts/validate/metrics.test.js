@@ -119,3 +119,14 @@ test('correction candidate when error exceeds uncertainty plus 5%', () => {
   assert.equal(M.isCorrectionCandidate(106, 100, 2), false);
   assert.equal(M.isCorrectionCandidate(108, 100, 2), true);
 });
+test('withinRateTolerance: |log10(sim/ref)| <= log10 3 (Req 7, design Test-band rules)', () => {
+  assert.equal(M.withinRateTolerance(1.5e-18, 1.5e-18), true);
+  assert.equal(M.withinRateTolerance(3 * 2.58e-12, 2.58e-12), true);
+  assert.equal(M.withinRateTolerance(2.58e-12 / 3, 2.58e-12), true);
+  assert.equal(M.withinRateTolerance(3.01 * 2.58e-12, 2.58e-12), false);
+  assert.equal(M.withinRateTolerance(2.58e-12 / 3.01, 2.58e-12), false);
+  for (const bad of [0, -1, NaN, Infinity]) {
+    assert.equal(M.withinRateTolerance(bad, 1), false, `sim ${bad}`);
+    assert.equal(M.withinRateTolerance(1, bad), false, `ref ${bad}`);
+  }
+});

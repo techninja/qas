@@ -67,10 +67,14 @@ export async function runP3(run = defaultRun, load = loadWasm) {
 /**
  * Frames P4 steps per scene. `water_liquid` and `knallgas_3d` are slow
  * (~105 and ~35 ms/frame on the CLI), so they run fewer; `knallgas_3d`
- * still passes its frame-10 spark.
+ * still passes its frame-10 spark (`knallgas_3d_ign` its frame-10 photolysis,
+ * `methane_burn_3d` the start of its frame-10 ThermalPulse). `nacl_crystal`
+ * (512 ions, all within reach of the pair list) runs 20.
  */
 export const P4_FRAMES = 300;
-const P4_SLOW = { water_liquid: 5, knallgas_3d: 50 };
+export const P4_SLOW = { water_liquid: 5, knallgas_3d: 50, knallgas_3d_ign: 50, methane_burn_3d: 50, nacl_crystal: 20 };
+/** Ignition types fired at their frame (CLI `--spark-at`, `wasm_fire_ignition`). */
+export const P4_FIRED = ['spark', 'photolysis', 'thermal_pulse'];
 /** P4 body. @param {typeof defaultRun} run @param {() => Promise<any>} load */
 export async function runP4(run = defaultRun, load = loadWasm) {
   const expected = 'state hash equal for every scene';
@@ -82,7 +86,7 @@ export async function runP4(run = defaultRun, load = loadWasm) {
     for (const id of ids) {
       const frames = P4_SLOW[id] ?? P4_FRAMES;
       const ign = JSON.parse(w.wasm_get_scene_meta(id)).ignition;
-      const sparkAt = ign?.type === 'spark' ? ign.frame : null;
+      const sparkAt = P4_FIRED.includes(ign?.type) && ign.frame >= 0 ? ign.frame : null;
       const args = [id, String(frames), '--state-hash', '--no-timing'];
       if (sparkAt !== null) args.push('--spark-at', String(sparkAt));
       const { stderr } = await run(args);

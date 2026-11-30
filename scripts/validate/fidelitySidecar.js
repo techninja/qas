@@ -14,6 +14,8 @@ const METHOD_BLOCKS = {
   vel: `BAOAB: ${VEL.scene} ${VEL.frames} frames with --atoms, frames ≥ ${VEL.from} every ${VEL.every}th; in-plane speeds vs Rayleigh (MB marginal) by two-sample KS D, per-element T vs bath.`,
   table:
     "BOND_TABLE pair metrics: r0, De, and ω = α·√(2De/μ) (IUPAC atomic weights) of each pair whose entry differs between the variants, from `BOND_TABLE` with the preset's `pair_overrides` (config.rs) applied; no simulation. Only like-kind reference entries (r_e, D_e, ω_e) count.",
+  path: 'Path_Profile barriers: `qas_sim --path-profile <reaction> --config <preset>` per variant (oh_h2, h_h2, o_h2), `barrier_nr_kj` when printed else `barrier_kj`, against the REF1 `rxn.<reaction>.barrier` entries; no Matrix_Sweep.',
+  so: 'Spin–orbit Path_Profiles: `qas_sim --path-profile <reaction> --config <preset>` per variant (oh_h2, cl_h2, o_h2); `so.<r>.barrier`/`.reaction` are the full `barrier_kj`/`reaction_kj` (spin–orbit term included under a preset with it) against the REF2 `rxn.<r>.barrier_so`/`reaction_energy_so` entries (T66); `so.<r>.barrier_nr` is `barrier_nr_kj` (else `barrier_kj`) against the REF1 `rxn.<r>.barrier` (T27/T29); no Matrix_Sweep.',
   drift: `T15 drift: ${DRIFT.scene} ${DRIFT.frames} frames, γ = 0, etot_drift_max against 0.`,
 };
 const METHOD = [
@@ -70,7 +72,7 @@ export function buildSidecar(r, b) {
     method: [
       ...new Set([
         ...ITEM_METRICS[canonical].map((id) => METRICS[id].block),
-        ...(extra.length ? ['table'] : []),
+        ...(extra.length ? [canonical === 'leps' ? 'path' : canonical === 'so' ? 'so' : 'table'] : []),
       ]),
     ]
       .map((k) => METHOD_BLOCKS[k])

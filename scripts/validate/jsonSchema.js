@@ -16,7 +16,8 @@ const deref = (root, ref) =>
 /**
  * Validate `value` against `schema`. Supports $ref (local), type, enum,
  * required, properties, additionalProperties, items, minItems, uniqueItems,
- * minimum, minLength, pattern and anyOf.
+ * minimum, exclusiveMinimum, minLength, pattern, anyOf and allOf (an allOf
+ * member that is an anyOf reports its `description` on failure).
  * @param {unknown} value
  * @param {Record<string, any>} schema
  * @param {Record<string, any>} [root]
@@ -33,6 +34,12 @@ export function validateSchema(value, schema, root = schema, at = '$') {
     errs.push(`${at}: ${JSON.stringify(value)} not in enum`);
   if (typeof value === 'number' && schema.minimum !== undefined && value < schema.minimum)
     errs.push(`${at}: below ${schema.minimum}`);
+  if (
+    typeof value === 'number' &&
+    schema.exclusiveMinimum !== undefined &&
+    value <= schema.exclusiveMinimum
+  )
+    errs.push(`${at}: not above ${schema.exclusiveMinimum}`);
   if (typeof value === 'string') {
     if (schema.minLength !== undefined && value.length < schema.minLength)
       errs.push(`${at}: shorter than ${schema.minLength}`);
@@ -58,6 +65,10 @@ export function validateSchema(value, schema, root = schema, at = '$') {
         errs.push(...validateSchema(v, schema.additionalProperties, root, `${at}.${k}`));
     }
   }
+  for (const s of schema.allOf ?? [])
+    if (s.anyOf && !s.anyOf.some((b) => validateSchema(value, b, root, at).length === 0))
+      errs.push(`${at}: ${s.description ?? 'matches no anyOf branch'}`);
+    else if (!s.anyOf) errs.push(...validateSchema(value, s, root, at));
   if (schema.anyOf && !schema.anyOf.some((s) => validateSchema(value, s, root, at).length === 0))
     errs.push(`${at}: matches no anyOf branch`);
   return errs;

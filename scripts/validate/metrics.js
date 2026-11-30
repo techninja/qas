@@ -1,8 +1,9 @@
 /**
  * Pure Realism_Metric functions over Matrix_Row detail items (design §9,
- * Req 19–21). Geometry, RDF, and diffusion live here; statistics, scoring,
- * the accept/keep rule, and the `BOND_TABLE` audit formulas live in
- * `metricsStats.js` and are re-exported, so callers import one module.
+ * Req 19–21). Geometry lives here. The RDF (`metricsRdf.js`), diffusion
+ * (`metricsDiffusion.js`), and statistics, scoring, the accept/keep rule, and
+ * the `BOND_TABLE` audit formulas (`metricsStats.js`) are re-exported, so
+ * callers import one module.
  *
  * Atoms are `{ i, el, x, y, z }` in pm, wrapped into the periodic box; `box`
  * is `[W, H, D]` in pm (a 0 or missing length means "not periodic").
@@ -102,49 +103,5 @@ export function bondAngles(atoms, bonds, centerEl, endEl, box = null) {
   return out;
 }
 
-/**
- * Radial distribution function g_AB(r) with the minimum image, averaged over
- * one frame (`Atom[]`) or several (`Atom[][]`). Bin k covers [k·dr, (k+1)·dr);
- * g = count / (N_A · ρ_B · shell volume · frames), ρ_B = (N_B − [A = B]) / V.
- * `rMax` defaults to half the shortest box length (the minimum-image limit).
- * @param {Atom[] | Atom[][]} frames @param {string} elA @param {string} elB
- * @param {[number, number, number]} box @param {{ dr?: number, rMax?: number }} [opt]
- * @returns {{ r: number[], g: number[] }} bin centres (pm) and g(r)
- */
-export function rdf(frames, elA, elB, box, { dr = 5, rMax = Math.min(...box) / 2 } = {}) {
-  const fs = /** @type {Atom[][]} */ (Array.isArray(frames[0]) ? frames : [frames]);
-  const nBins = Math.floor(rMax / dr),
-    counts = new Array(nBins).fill(0);
-  const vol = box[0] * box[1] * box[2];
-  let norm = 0;
-  for (const atoms of fs) {
-    const as = atoms.filter((a) => a.el === elA),
-      bs = atoms.filter((b) => b.el === elB);
-    norm += as.length * ((bs.length - (elA === elB ? 1 : 0)) / vol);
-    for (const a of as)
-      for (const b of bs) {
-        if (a === b) continue;
-        const k = Math.floor(micDist(a, b, box) / dr);
-        if (k < nBins) counts[k]++;
-      }
-  }
-  const r = counts.map((_, k) => (k + 0.5) * dr);
-  const g = counts.map((c, k) =>
-    norm > 0 ? c / (norm * ((4 * Math.PI) / 3) * (((k + 1) * dr) ** 3 - (k * dr) ** 3)) : 0,
-  );
-  return { r, g };
-}
-/**
- * First-peak position: bin centre of the highest g in the first contiguous run
- * of bins with g > `level` (default 1, the ideal-gas value), first bin on ties.
- * Later shells can be taller (a simple cubic lattice's √2·a shell is), so the
- * global maximum is not used. Null if g never exceeds `level`.
- */
-export function rdfFirstPeak(/** @type {{ r: number[], g: number[] }} */ { r, g }, level = 1) {
-  let k = g.findIndex((v) => v > level);
-  if (k < 0) return null;
-  let best = k;
-  for (; k < g.length && g[k] > level; k++) if (g[k] > g[best]) best = k;
-  return r[best];
-}
+export { rdf, rdfFirstPeak } from './metricsRdf.js';
 export { unwrap, msd, diffusionFromMsd, diffusionInitFinal } from './metricsDiffusion.js';

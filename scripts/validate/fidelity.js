@@ -18,6 +18,11 @@
  *    from `fidelityTests.js`.
  * 4. Write `docs/fidelity/<item>-<yyyymmdd>.md` and the `.json` sidecar.
  *
+ * With `--phase P` (`fidelityPhase.js`) the same Matrix_Sweep also carries
+ * phase P's Target_Test blocks and a `grid_fill` Seed_Sweep; T22, T25, T48,
+ * T53 then run as single-process `--bench` runs, and an exceeded budget
+ * without an approved Threshold_Update turns an accept into keep-baseline.
+ *
  * The verdict is not applied to `config.rs` (task 19.2). Argument parsing,
  * the Matrix_Spec and metric measurement are in `fidelityPlan.js`, the
  * sidecar document in `fidelitySidecar.js`.
@@ -34,6 +39,9 @@ import { loadReference } from './reference.js';
 import { fidelityVerdict } from './metrics.js';
 import { testRecords } from './fidelityTests.js';
 import { evaluatedPairs, tableMetrics } from './fidelityTable.js';
+import { lepsMetrics } from './fidelityLeps.js';
+import { soMetrics } from './fidelitySo.js';
+import { hbMetrics } from './fidelityHb.js';
 import {
   fidelitySpec,
   measure,
@@ -44,6 +52,7 @@ import {
   ymd,
 } from './fidelityPlan.js';
 import { buildSidecar } from './fidelitySidecar.js';
+import { evaluatePhase, loadPhaseTests, phaseBlocks } from './fidelityPhase.js';
 export {
   requiredTests,
   ymd,
@@ -62,7 +71,10 @@ export const OUT_DIR = join(ROOT, 'docs', 'fidelity');
  * Generate one report.
  * @param {string[]} argv
  * @param {{ runMatrix?: typeof defaultRunMatrix, run?: typeof defaultRun, write?: (path: string, text: string) => Promise<void> | void,
- *   now?: () => Date, loadReference?: () => any, readUpgradeTodo?: () => string, outDir?: string, log?: (s: string) => void }} [deps]
+ *   now?: () => Date, loadReference?: () => any, readUpgradeTodo?: () => string, outDir?: string, log?: (s: string) => void,
+ *   registry?: any, phaseImporter?: (f: string) => Promise<unknown> }} [deps]
+ *   `registry` replaces the process-wide test registry for `--phase`; when it
+ *   is given and `phaseImporter` is not, no phase files are imported.
  */
 export async function main(argv, deps = {}) {
   const {
@@ -82,11 +94,31 @@ export async function main(argv, deps = {}) {
   const md = (deps.readUpgradeTodo ?? readUpgradeTodo)();
   const presets = [args.baseline, args.candidate],
     required = requiredTests(canonical, args.candidate);
-  const extra = canonical === 'bond_table' ? tableMetrics(presets, doc) : [];
+  const extra =
+    canonical === 'bond_table'
+      ? tableMetrics(presets, doc)
+      : canonical === 'leps'
+        ? await lepsMetrics(presets, run)
+        : canonical === 'so'
+          ? await soMetrics(presets, run)
+          : canonical === 'hb'
+            ? await hbMetrics(presets, run)
+            : [];
   for (const d of extra)
     if (!entries.some((e) => e.id === d.ref))
       throw new Error(`missing reference entry ${d.ref} for item ${canonical}`);
-  const { spec, gates } = fidelitySpec(canonical, presets, required);
+  const phaseDeps = deps.registry
+    ? { registry: deps.registry, importer: deps.phaseImporter ?? (async () => {}) }
+    : deps.phaseImporter
+      ? { importer: deps.phaseImporter }
+      : {};
+  const loaded = args.phase ? await loadPhaseTests(args.phase, phaseDeps) : null;
+  const { spec, gates } = fidelitySpec(
+    canonical,
+    presets,
+    required,
+    loaded ? phaseBlocks(loaded.tests, presets) : [],
+  );
   const date = now();
   const sweep = await runMatrix(spec, {
     name: spec.name,
@@ -117,25 +149,39 @@ export async function main(argv, deps = {}) {
   const [rb, rc] = presets.map((p) => results[p]);
   const ids = Object.keys(rc);
   const { tests, details, approvedUpdates } = testRecords(rb, rc, { doc, md, ids });
-  const v = fidelityVerdict({
+  let v = fidelityVerdict({
     base: metrics.map((m) => m.base),
     cand: metrics.map((m) => m.cand),
     tests,
     required,
     approvedUpdates,
   });
-  const pairs = evaluatedPairs(extra);
+  const phase = loaded
+    ? await evaluatePhase({
+        phase: args.phase,
+        ...loaded,
+        presets,
+        rows: sweep.rows,
+        md,
+        registry: phaseDeps.registry,
+        variant,
+      })
+    : null;
+  if (phase?.blockers.length) v = { ...v, verdict: 'keep-baseline' };
+  const pairs = canonical === 'bond_table' ? evaluatedPairs(extra) : [];
   const suffix = args.tag ? `-${args.tag}` : pairs.length ? `-${args.candidate}` : '';
   const base = join(outDir, `${args.item}${suffix}-${ymd(date)}`);
   const sidecar = buildSidecar(
     { args, canonical, date, doc, entries, metrics, extra, pairs, v },
     { tests, details, approvedUpdates, required, rb, rc, ids, sweep },
   );
+  if (phase) sidecar.phase = phase;
   await write(`${base}.json`, `${JSON.stringify(sidecar, null, 2)}\n`);
   await write(`${base}.md`, renderMarkdown(sidecar));
   log(
     `${v.verdict}: Realism_Gain=${v.realismGain} score ${v.score.base.toFixed(4)} → ${v.score.cand.toFixed(4)}; failing ${v.failing.join(',') || 'none'}`,
   );
+  for (const line of phase?.blockers ?? []) log(line);
   log(`wrote ${relative(ROOT, base)}.md and .json (rows: ${sidecar.sweep.jsonlPath})`);
   return sidecar;
 }

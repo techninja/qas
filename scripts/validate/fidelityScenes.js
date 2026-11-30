@@ -34,6 +34,7 @@
 import { block } from './matrixTests.js';
 import { stats } from './metrics.js';
 import { T15_FRAMES } from './tests/thermo.js';
+import { VAL_BLOCKS } from './fidelityVal.js';
 /** @typedef {Record<string, any>} Row */
 export const R_KJ = 0.0083144626;
 /** Periodic boxes [W, H, D] in pm (`wasm-kernel/src/scenes.rs`). */
@@ -94,6 +95,7 @@ export const BLOCKS = {
       frames: DRIFT.frames,
       gamma: DRIFT.gamma,
     }),
+  ...VAL_BLOCKS,
 };
 /** Ok rows of block `id`, sorted by frames. @param {Row[]} rows @param {string} id */
 export const ok = (rows, id) =>
@@ -119,4 +121,25 @@ export const ITEM_METRICS = Object.freeze({
   baoab: ['water.self_diffusion', 'mb.ks.H', 'mb.ks.O', 'baoab.t.H', 'baoab.t.O', 't15.drift'],
   bond_table: ['h2o.r_oh'],
   ionic_pct: ['h2o.theta_hoh', 'water.rdf_oo_peak', 'water.self_diffusion'],
+  // Path_Profile barriers only (`fidelityLeps.js`, added as extra metrics).
+  leps: [],
+  // Path_Profile barriers and reaction energies (`fidelitySo.js`, extra metrics).
+  so: [],
+  // Phase B fold item (task 5.27): the G1 nonbonded set plus the T15 drift,
+  // for the force-defect, Electrostatics_Solver and Charge_Model presets.
+  polarity: [
+    'h2o.r_oh',
+    'h2o.theta_hoh',
+    'water.rdf_oo_peak',
+    'water.self_diffusion',
+    'ar2.r_e',
+    'ar2.well_depth',
+    't15.drift',
+  ],
+  // B-HB fold item (task 5.31): the liquid-water metrics and the T15 drift;
+  // the relaxed water-dimer D_e and R_OO are extra metrics (`fidelityHb.js`).
+  hb: ['h2o.r_oh', 'h2o.theta_hoh', 'water.rdf_oo_peak', 'water.self_diffusion', 't15.drift'],
+  // B-VAL fold item (task 5.32): O₃, NH₃ and N₂ geometry of the T34-T36
+  // scenes (`fidelityVal.js`); the Phase A Target_Tests come with `--phase A`.
+  val: ['o3.r_oo', 'o3.theta_ooo', 'nh3.r_nh', 'nh3.theta_hnh', 'n2.r_nn'],
 });

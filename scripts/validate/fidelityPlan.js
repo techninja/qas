@@ -13,7 +13,9 @@ import { relError, REQUIRED_TESTS } from './metrics.js';
 import { ITEM_METRICS, METRICS, metricBlocks, requiredRefs } from './fidelityMetrics.js';
 
 const USAGE =
-  'usage: npm run fidelity -- --item <key> --baseline <cfg> --candidate <cfg> [--tag <name>]';
+  'usage: npm run fidelity -- --item <key> --baseline <cfg> --candidate <cfg> [--tag <name>] [--phase A|B|C|D]';
+/** Phases of `--phase` (Req 2.2). */
+export const PHASES = Object.freeze(['A', 'B', 'C', 'D']);
 /** Tests the candidate must pass besides the Baseline_Tests. @param {string} item @param {string} candidate */
 export const requiredTests = (item, candidate) => [
   ...(REQUIRED_TESTS[candidate] ?? (item === 'd3a' ? REQUIRED_TESTS['noble-wall'] : [])),
@@ -35,6 +37,13 @@ export function parseArgs(argv) {
     tag: get('--tag'),
   };
   if (!a.item || !a.candidate) throw new Error(USAGE);
+  // `--phase P`: phase P's Target_Tests, a grid_fill Seed_Sweep, and the
+  // T22/T25/T48/T53 timings (`fidelityPhase.js`). Absent → no `phase` key.
+  if (argv.includes('--phase')) {
+    const p = String(get('--phase') ?? '').toUpperCase();
+    if (!PHASES.includes(p)) throw new Error(`--phase must be one of ${PHASES.join(', ')}\n${USAGE}`);
+    return { ...a, phase: p };
+  }
   if (a.baseline === a.candidate)
     throw new Error(`--baseline and --candidate must differ (both ${a.baseline})`);
   return a;
@@ -54,12 +63,15 @@ export function referencesFor(doc, item) {
       throw new Error(`missing reference entry ${id} for item ${canonical}`);
   return { canonical, entries };
 }
-/** The single Matrix_Spec of one report. */
-export function fidelitySpec(canonical, presets, required) {
+/**
+ * The single Matrix_Spec of one report; `extra` are wire-ready blocks
+ * (the `--phase` Target_Test and Seed_Sweep blocks, `fidelityPhase.phaseBlocks`).
+ */
+export function fidelitySpec(canonical, presets, required, extra = []) {
   const metrics = buildSpec([{ id: 'M', matrix: metricBlocks(canonical, presets) }]).blocks;
   const gates = EXPERIMENTS.filter((e) => e.kind === 'gate' || required.includes(e.id));
   const tests = foldSpec(CASES, presets, SPARK_FRAMES, gates).blocks;
-  return { spec: { name: `fidelity-${canonical}`, blocks: [...metrics, ...tests] }, gates };
+  return { spec: { name: `fidelity-${canonical}`, blocks: [...metrics, ...tests, ...extra] }, gates };
 }
 /** Rows of variant `k` (0 baseline, 1 candidate) by the preset coordinate. */
 export const variant = (rows, k, name) =>

@@ -17,6 +17,8 @@
  * `optIn: true` tests (the seed sweep) are not part of a default run: they are
  * selected when named, or when `--seeds` is given. `--seeds` with no named
  * ids selects only the opt-in tests.
+ * `phase` ('A'..'D' or a list) and `secondary: true` (target only) feed the
+ * checkpoint summary (`registryPhase.js`); a secondary test is never a blocker.
  *
  * Everything here is pure or injectable: `createRegistry`, `parseArgs`,
  * `selectTests`, `runTests`, `exitCode`, `buildJson`, and `main(argv, deps)`.
@@ -29,6 +31,8 @@ import { dirname, resolve } from 'node:path';
 import { normaliseBlocks, runTests } from './registryRun.js';
 import { parseArgs, selectTests } from './registryArgs.js';
 import { buildJson, exitCode, formatTable } from './registryReport.js';
+import { checkPhaseFields } from './registryPhase.js';
+export { PHASE_LETTERS, checkpoints } from './registryPhase.js';
 export { resolveMatrix, runTests } from './registryRun.js';
 export { parseSeeds, parseArgs, selectTests } from './registryArgs.js';
 export { DEFAULT_CONFIG, exitCode, buildJson, formatTable } from './registryReport.js';
@@ -41,17 +45,19 @@ export { DEFAULT_CONFIG, exitCode, buildJson, formatTable } from './registryRepo
 /** @typedef {{ id: string, kind: Kind, run?: (ctx: RunContext) => Promise<RunResult> | RunResult,
  *              matrix?: MatrixBlock[] | ((ctx: RunContext) => MatrixBlock[]),
  *              check?: (rows: Record<string, any>[], ctx: RunContext) => Promise<RunResult> | RunResult,
- *              name?: string, exclusive?: boolean, optIn?: boolean }} TestDef */
+ *              name?: string, exclusive?: boolean, optIn?: boolean,
+ *              phase?: Phase | Phase[], secondary?: boolean }} TestDef */
+/** @typedef {'A' | 'B' | 'C' | 'D'} Phase */
 /** @typedef {(spec: object, opts: { name: string, maxCells: number }) =>
  *              Promise<{ code: number, rows: Record<string, any>[], stderr?: string }>} MatrixRunner */
 /** @typedef {{ id: string, kind: Kind, pass: boolean, metrics: Record<string, unknown>,
- *              expected: Record<string, unknown>, detail: string }} Result */
+ *              expected: Record<string, unknown>, detail: string,
+ *              phase?: Phase | Phase[], secondary?: boolean }} Result */
 /** @typedef {{ raw: string, relative: boolean, values: number[] }} Seeds */
 /** @typedef {{ ids: string[], json: boolean, jsonOut: string | null, gatesOnly: boolean,
  *              config: string | null, seeds: Seeds | null, errors: string[] }} Options */
 
 export const KINDS = Object.freeze(/** @type {Kind[]} */ (['gate', 'target']));
-
 /** New empty registry. */
 export function createRegistry() {
   /** @type {Map<string, TestDef>} */
@@ -64,6 +70,7 @@ export function createRegistry() {
       if (tests.has(id)) throw new Error(`duplicate test id ${id}`);
       if (!KINDS.includes(kind))
         throw new Error(`test ${id}: kind must be one of ${KINDS.join(', ')}`);
+      checkPhaseFields(def);
       if (matrix === undefined) {
         if (typeof run !== 'function') throw new Error(`test ${id}: run must be a function`);
         tests.set(id, Object.freeze({ ...def }));

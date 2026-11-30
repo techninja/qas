@@ -8,8 +8,13 @@ import { SPARK_D, n } from './experimentsHelpers.js';
 
 /** @typedef {Record<string, any>} Row */
 /** @typedef {{ pass: boolean, metrics: Record<string, unknown>, expected: Record<string, unknown>, detail?: string }} Result */
-/** Scenes of T24: the 24-atom `knallgas` and the 192-atom `knallgas_3d` (task 24.3). */
-export const T24_SCENES = ['knallgas', 'knallgas_3d'];
+/**
+ * Scenes of T24: the 24-atom `knallgas` and `knallgas_3d_ign`, the photolysis
+ * variant of the 192-atom `knallgas_3d` (realism-expansion task 3.4). The
+ * `knallgas_3d` row was dropped by the T24 `definition` Threshold_Update
+ * approved 2026-11-24 (`UPGRADE_TODO.md`); the scene stays in the catalog.
+ */
+export const T24_SCENES = ['knallgas', 'knallgas_3d_ign'];
 /** Seed offsets of T24, as listed values (the registry counts listed values). */
 export const T24_SEEDS = ['+0', '+1', '+2', '+3', '+4', '+5'];
 /** Pass fraction k of the stoichiometric H2O maximum. */

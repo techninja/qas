@@ -156,11 +156,11 @@ const t24Row = (/** @type {Record<string, any>} */ r) => ({
   atoms: { init: knallInit, final: knallInit },
   ...r,
 });
-test('T24: one block over knallgas and knallgas_3d, seeds +0..+5 listed, spark at D with 3000 + D frames', () => {
+test('T24: one block over knallgas and knallgas_3d_ign, seeds +0..+5 listed, spark at D with 3000 + D frames', () => {
   assert.equal(T24.kind, 'target');
   assert.equal(T24.expected_products, 'H2O');
   assert.deepEqual(T24.matrix[0].axes, {
-    scene: ['knallgas', 'knallgas_3d'],
+    scene: ['knallgas', 'knallgas_3d_ign'],
     frames: [3000 + SPARK_D],
     spark: [SPARK_D],
     seed: ['+0', '+1', '+2', '+3', '+4', '+5'],

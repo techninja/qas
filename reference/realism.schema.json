@@ -2,60 +2,147 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/techninja/qas/reference/realism.schema.json",
   "title": "QAS Reference_Dataset",
-  "description": "Versioned reference values with cited sources and uncertainties (Requirement 19.1). Validated by scripts/validate/reference.js, which implements the keyword subset used here.",
+  "description": "Versioned reference values with cited sources and uncertainties (Requirement 19.1, 7.1, 7.2). Validated by scripts/validate/reference.js, which implements the keyword subset used here.",
   "type": "object",
-  "required": ["version", "title", "items", "entries"],
+  "required": [
+    "version",
+    "title",
+    "items",
+    "entries"
+  ],
   "additionalProperties": false,
   "properties": {
-    "$schema": { "type": "string" },
-    "version": { "type": "integer", "minimum": 1 },
-    "title": { "type": "string", "minLength": 1 },
-    "conventions": { "type": "object" },
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "conventions": {
+      "type": "object"
+    },
     "items": {
       "description": "Protected_Item vocabulary for `affects`. Keys are canonical ids; aliases are accepted by fidelity.js --item.",
       "type": "object",
-      "additionalProperties": { "$ref": "#/$defs/item" }
+      "additionalProperties": {
+        "$ref": "#/$defs/item"
+      }
     },
-    "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/entry" } }
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    }
   },
   "$defs": {
     "item": {
       "type": "object",
-      "required": ["description", "aliases"],
+      "required": [
+        "description",
+        "aliases"
+      ],
       "additionalProperties": false,
       "properties": {
-        "description": { "type": "string", "minLength": 1 },
-        "aliases": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
       }
     },
     "source": {
       "type": "object",
-      "required": ["citation"],
+      "required": [
+        "citation"
+      ],
       "additionalProperties": false,
       "properties": {
-        "citation": { "type": "string", "minLength": 3 },
-        "url": { "type": "string", "pattern": "^https?://" },
-        "doi": { "type": "string", "pattern": "^10\\.[0-9]{4,9}/\\S+$" }
+        "citation": {
+          "type": "string",
+          "minLength": 3
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://"
+        },
+        "doi": {
+          "type": "string",
+          "pattern": "^10\\.[0-9]{4,9}/\\S+$"
+        }
       },
-      "anyOf": [{ "required": ["url"] }, { "required": ["doi"] }]
+      "anyOf": [
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "doi"
+          ]
+        }
+      ]
     },
     "conversion": {
       "type": "object",
-      "required": ["from_kind", "from_value", "from_unit", "formula"],
+      "required": [
+        "from_kind",
+        "from_value",
+        "from_unit",
+        "formula"
+      ],
       "additionalProperties": false,
       "properties": {
-        "from_kind": { "type": "string", "minLength": 1 },
-        "from_value": { "type": "number" },
-        "from_unit": { "type": "string", "minLength": 1 },
-        "formula": { "type": "string", "minLength": 1 }
+        "from_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from_value": {
+          "type": "number"
+        },
+        "from_unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "formula": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "entry": {
       "type": "object",
-      "required": ["id", "quantity", "species", "basis", "value", "unit", "uncertainty", "kind", "source", "affects"],
+      "required": [
+        "id",
+        "quantity",
+        "species",
+        "basis",
+        "unit",
+        "uncertainty",
+        "kind",
+        "source",
+        "affects"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$" },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+$"
+        },
         "quantity": {
           "enum": [
             "bond_length",
@@ -66,23 +153,127 @@
             "self_diffusion",
             "dimer_distance",
             "dimer_well_depth",
-            "speed_distribution"
+            "speed_distribution",
+            "barrier_height",
+            "reaction_energy",
+            "activation_energy",
+            "rate_constant",
+            "rate_ratio",
+            "half_life",
+            "dipole_moment",
+            "hydration_number",
+            "coordination_distance",
+            "density",
+            "pressure",
+            "lattice_energy",
+            "lattice_constant",
+            "ionization_energy",
+            "electron_affinity",
+            "isotope_ratio",
+            "equilibrium_constant",
+            "binding_energy",
+            "crossing_radius",
+            "heat_capacity",
+            "vapor_pressure",
+            "reaction_enthalpy",
+            "band_position",
+            "thermal_conductivity",
+            "stopping_power",
+            "capture_cross_section",
+            "radiolysis_yield",
+            "spin_orbit_stabilization",
+            "hbond_count",
+            "rdf_peak_position",
+            "rdf_peak_height",
+            "coordination_number",
+            "electronegativity",
+            "chemical_hardness",
+            "bond_hardness",
+            "bond_electronegativity_correction",
+            "covalent_radius",
+            "partial_charge",
+            "charge_model_parameter",
+            "vdw_radius",
+            "unit_conversion"
           ]
         },
-        "species": { "type": "string", "minLength": 1 },
-        "pair": { "type": "string", "pattern": "^[A-Z][a-z]?-[A-Z][a-z]?(-[a-z]+)?$" },
-        "basis": { "enum": ["diatomic", "polyatomic", "liquid", "dimer", "analytic"] },
-        "representative": { "type": "boolean" },
-        "value": { "type": ["number", "null"] },
-        "formula": { "type": "string", "minLength": 1 },
-        "unit": { "enum": ["pm", "deg", "kJ/mol", "cm^-1", "m^2/s", "s/m"] },
-        "uncertainty": { "type": "number", "minimum": 0 },
+        "species": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pair": {
+          "type": "string",
+          "pattern": "^[A-Z][a-z]?-[A-Z][a-z]?(-[a-z]+)?$"
+        },
+        "basis": {
+          "enum": [
+            "diatomic",
+            "polyatomic",
+            "liquid",
+            "dimer",
+            "analytic",
+            "reaction",
+            "crystal",
+            "ion_solution",
+            "gas",
+            "nuclide"
+          ]
+        },
+        "representative": {
+          "type": "boolean"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "arrhenius": {
+          "$ref": "#/$defs/arrhenius"
+        },
+        "formula": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit": {
+          "enum": [
+            "pm",
+            "deg",
+            "kJ/mol",
+            "cm^-1",
+            "m^2/s",
+            "s/m",
+            "D",
+            "cm^3/(molecule s)",
+            "s",
+            "s^-1",
+            "kg/m^3",
+            "bar",
+            "eV",
+            "J/(mol K)",
+            "W/(m K)",
+            "MeV cm^2/g",
+            "barn",
+            "1/(100 eV)",
+            "1",
+            "V",
+            "V/e",
+            "e",
+            "a.u.",
+            "Å"
+          ]
+        },
+        "uncertainty": {
+          "type": "number",
+          "minimum": 0
+        },
         "kind": {
           "enum": [
             "r_e",
             "r_0",
             "r_g",
             "theta_e",
+            "theta_0",
             "D_e",
             "D_0",
             "D_e_mean",
@@ -92,19 +283,193 @@
             "nu_fund",
             "g_max",
             "D_self",
-            "exact"
+            "exact",
+            "V_classical",
+            "dH_0",
+            "E_a",
+            "k_T",
+            "k_ratio",
+            "t_half",
+            "mu_e",
+            "mu_0",
+            "n_hyd",
+            "rho",
+            "P_sat",
+            "U_lattice",
+            "a_0",
+            "IE",
+            "EA",
+            "ratio",
+            "K_eq",
+            "R_c",
+            "G_value",
+            "V_classical_SO",
+            "eps_SO",
+            "n_HB",
+            "g_height",
+            "n_coord",
+            "theory_k_T",
+            "chi_SQE",
+            "eta_SQE",
+            "kappa_SQE",
+            "dchi_SQE",
+            "r_cov",
+            "q_partial",
+            "p_EEQBC",
+            "chi_Pauling",
+            "R_vdw_pair",
+            "codata"
           ]
         },
-        "conversion": { "$ref": "#/$defs/conversion" },
-        "derivation": { "type": "string", "minLength": 1 },
-        "conditions": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": { "T_K": { "type": "number", "minimum": 0 } }
+        "conversion": {
+          "$ref": "#/$defs/conversion"
         },
-        "source": { "$ref": "#/$defs/source" },
-        "note": { "type": "string", "minLength": 1 },
-        "affects": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+        "derived": {
+          "description": "True when value or uncertainty is computed from other data; then `derivation` is required.",
+          "type": "boolean"
+        },
+        "derivation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conditions": {
+          "$ref": "#/$defs/conditions"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "affects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "allOf": [
+        {
+          "description": "A single value or an Arrhenius form.",
+          "anyOf": [
+            {
+              "required": [
+                "value"
+              ]
+            },
+            {
+              "required": [
+                "arrhenius"
+              ]
+            }
+          ]
+        },
+        {
+          "description": "Derived entries state their derivation.",
+          "anyOf": [
+            {
+              "properties": {
+                "derived": {
+                  "enum": [
+                    false
+                  ]
+                }
+              }
+            },
+            {
+              "required": [
+                "derivation"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "arrhenius": {
+      "description": "Modified Arrhenius form k(T) = A·(T/T_ref_K)^n·exp(−Ea_over_R_K/T), valid on [T_min, T_max] K; T_ref_K defaults to 298 (NIST Chemical Kinetics Database convention). A is in the entry unit.",
+      "type": "object",
+      "required": [
+        "A",
+        "n",
+        "Ea_over_R_K",
+        "T_min",
+        "T_max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "A": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "n": {
+          "type": "number"
+        },
+        "Ea_over_R_K": {
+          "type": "number"
+        },
+        "T_min": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "T_max": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "T_ref_K": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "conditions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "T_K": {
+          "type": "number",
+          "minimum": 0
+        },
+        "P_bar": {
+          "type": "number",
+          "minimum": 0
+        },
+        "phase": {
+          "enum": [
+            "gas",
+            "liquid",
+            "solid",
+            "solution",
+            "crystal",
+            "supercritical"
+          ]
+        },
+        "isotopes": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spin_orbit": {
+          "type": "boolean"
+        },
+        "hbond_criterion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hbond_counting": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "surface": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     }
   }
