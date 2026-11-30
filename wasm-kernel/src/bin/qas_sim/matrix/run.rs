@@ -14,7 +14,6 @@ use rayon::prelude::*;
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use wasm_kernel::physics::find_config;
 
 /// Cell_Cap without `--max-cells` (Req 22.10).
 pub const DEFAULT_CAP: u64 = 512;
@@ -49,7 +48,7 @@ pub fn spec_from_args(a: &Args) -> Result<MatrixSpec, String> {
 pub fn cell_params(spec: &MatrixSpec, cell: &Cell, no_timing: bool) -> Result<single::RunParams, String> {
     let block = &spec.blocks[cell.block];
     let has = |a: Axis| block.get(a).is_some();
-    let preset = find_config(&cell.preset).ok_or_else(|| format!("unknown preset '{}'", cell.preset))?;
+    let preset = crate::args::resolve_config(&cell.preset).ok_or_else(|| format!("unknown preset '{}'", cell.preset))?;
     let on = |n: &str| cell.output.iter().any(|o| o == n);
     Ok(single::RunParams {
         scene: cell.scene.clone(),

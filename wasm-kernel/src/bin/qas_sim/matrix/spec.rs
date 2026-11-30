@@ -560,7 +560,7 @@ fn validate_block(b: &MatrixBlock, cat: &Catalog) -> Result<(), SpecError> {
                 if cat.scene(id).is_none() { return Err(err(Axis::Scene, format!("unknown scene '{id}'"))); }
             },
             AxisValues::Preset(p) => for name in p {
-                if !cat.presets.contains(name) { return Err(err(Axis::Preset, format!("unknown preset '{name}'"))); }
+                if !cat.presets.contains(name) && crate::args::split_diag_preset(name).is_none() { return Err(err(Axis::Preset, format!("unknown preset '{name}'"))); }
             },
             AxisValues::Seed(s) => for sv in s {
                 if let SeedVal::Offset(k) = sv { check_offset(b, cat, *k).map_err(|r| err(Axis::Seed, r))?; }

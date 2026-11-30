@@ -38,7 +38,7 @@ export { parseSeeds, parseArgs, selectTests } from './registryArgs.js';
 export { DEFAULT_CONFIG, exitCode, buildJson, formatTable } from './registryReport.js';
 
 /** @typedef {'gate' | 'target'} Kind */
-/** @typedef {{ config: string | null, seeds: Seeds | null }} RunContext */
+/** @typedef {{ config: string | null, seeds: Seeds | null, proposed?: boolean }} RunContext */
 /** @typedef {{ pass: boolean, metrics?: Record<string, unknown>,
  *              expected?: Record<string, unknown>, detail?: string }} RunResult */
 /** @typedef {import('./matrixTests.js').MatrixBlock} MatrixBlock */
@@ -55,7 +55,7 @@ export { DEFAULT_CONFIG, exitCode, buildJson, formatTable } from './registryRepo
  *              phase?: Phase | Phase[], secondary?: boolean }} Result */
 /** @typedef {{ raw: string, relative: boolean, values: number[] }} Seeds */
 /** @typedef {{ ids: string[], json: boolean, jsonOut: string | null, gatesOnly: boolean,
- *              config: string | null, seeds: Seeds | null, errors: string[] }} Options */
+ *              config: string | null, seeds: Seeds | null, proposed?: boolean, errors: string[] }} Options */
 
 export const KINDS = Object.freeze(/** @type {Kind[]} */ (['gate', 'target']));
 /** New empty registry. */
@@ -125,7 +125,7 @@ export async function main(argv, deps = {}) {
   await deps.setup?.(opts);
   const results = await runTests(
     tests,
-    { config: opts.config, seeds: opts.seeds },
+    { config: opts.config, seeds: opts.seeds, proposed: opts.proposed === true },
     { runMatrix: deps.runMatrix },
   );
   const candidates = (await deps.promotionCandidates?.(results)) ?? [];

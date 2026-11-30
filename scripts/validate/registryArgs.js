@@ -49,6 +49,7 @@ export function parseArgs(argv) {
     gatesOnly: false,
     config: null,
     seeds: null,
+    proposed: false,
     errors: [],
   };
   for (let i = 0; i < argv.length; i++) {
@@ -68,6 +69,9 @@ export function parseArgs(argv) {
     };
     if (flag === '--json' && eq < 0) o.json = true;
     else if (flag === '--gates-only' && eq < 0) o.gatesOnly = true;
+    // Measurement only (task 5.40): apply the proposed `definition` rows of
+    // "Proposed Threshold Updates" as if approved. A default run never does.
+    else if (flag === '--proposed' && eq < 0) o.proposed = true;
     else if (flag === '--json-out' || flag === '--config' || flag === '--seeds') {
       const v = value();
       if (!v) o.errors.push(`${flag} needs a value`);

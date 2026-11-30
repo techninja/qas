@@ -129,7 +129,7 @@ impl Args {
 
     /// The selected KernelConfig_Preset (`baseline` when `--config` is absent).
     pub fn kernel_config(&self) -> &'static KernelConfig {
-        let base = self.config.as_deref().and_then(find_config).unwrap_or(DEFAULT_CONFIG);
+        let base = self.config.as_deref().and_then(resolve_config).unwrap_or(DEFAULT_CONFIG);
         let base = match self.leps_cons.as_deref().and_then(leps_cons_table) {
             Some(t) => {
                 let name: &'static str = Box::leak(format!("{}+leps-cons={}", base.name, self.leps_cons.as_deref().unwrap_or("")).into_boxed_str());
@@ -196,6 +196,32 @@ impl Args {
          (self.state_hash, "state_hash"), (self.obs, "obs")]
             .into_iter().filter(|(on, _)| *on).map(|(_, n)| n.to_string()).collect()
     }
+}
+
+/// Split a diagnostic preset name `<preset>+leps-block=<mode>` (task 5.40)
+/// into the registered preset and the `--leps-block` mode. Pure; `None` for
+/// any other name.
+pub fn split_diag_preset(name: &str) -> Option<(&'static KernelConfig, LepsBlock)> {
+    let (base, mode) = name.split_once("+leps-block=")?;
+    Some((find_config(base)?, leps_block_mode(mode)?))
+}
+
+/// True when `name` is a registered preset or a diagnostic
+/// `<preset>+leps-block=<mode>` name.
+pub fn is_config_name(name: &str) -> bool {
+    find_config(name).is_some() || split_diag_preset(name).is_some()
+}
+
+/// The KernelConfig of a registered preset name, or of a diagnostic
+/// `<preset>+leps-block=<mode>` name (the same config `--config <preset>
+/// --leps-block <mode>` builds). Lets the Validation_Suite run every test,
+/// Matrix_Sweep cells included, under the task 5.35 `--leps-block`
+/// diagnostics (task 5.40). Diagnostics only: no new KernelConfig_Preset.
+pub fn resolve_config(name: &str) -> Option<&'static KernelConfig> {
+    if let Some(c) = find_config(name) { return Some(c); }
+    let (base, m) = split_diag_preset(name)?;
+    let name: &'static str = Box::leak(name.to_string().into_boxed_str());
+    Some(Box::leak(Box::new(KernelConfig { name, leps_block: m, ..*base })))
 }
 
 /// `--leps-block` mode names (task 5.35 diagnosis of the old 3D-LEPS block).
@@ -339,7 +365,7 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             "--config" => {
                 let v = it.next().ok_or_else(|| ArgError::Msg(format!(
                     "--config requires a value; valid configs: {}", config_names())))?;
-                if find_config(v).is_none() { return Err(ArgError::Msg(unknown_config_msg(v))); }
+                if !is_config_name(v) { return Err(ArgError::Msg(unknown_config_msg(v))); }
                 a.config = Some(v.to_string());
             }
             t if t.starts_with("--") => {}
