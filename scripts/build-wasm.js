@@ -12,23 +12,25 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ROOT, childEnv, resolveBin } from './toolchain/probe.js';
+import { ROOT, childEnv } from './toolchain/probe.js';
+import { missingBins, missingMessage, resolveWasmToolchain } from './toolchain/wasmTools.js';
 
 const kernelDir = resolve(ROOT, 'wasm-kernel');
 const outDir = resolve(ROOT, 'src/vendor/wasm-kernel');
 
-const env = childEnv();
-const wasmPack = resolveBin('wasm-pack', env);
-if (!wasmPack) {
-  console.error('wasm-pack: not found on PATH or in the cargo bin dir (npm run toolchain:install)');
+const tools = resolveWasmToolchain(process.env);
+if (missingBins(tools).length) {
+  console.error(missingMessage(tools));
   process.exit(1);
 }
+const wasmPack = /** @type {string} */ (tools.wasmPack);
 
 console.log('🦀 Building wasm-kernel...');
 const r = spawnSync(wasmPack, ['build', '--target', 'web', '--out-dir', 'pkg', '--release'], {
   cwd: kernelDir,
-  env,
+  env: childEnv(process.env),
   stdio: 'inherit',
+  shell: false,
 });
 if (r.error || r.status !== 0) {
   console.error(

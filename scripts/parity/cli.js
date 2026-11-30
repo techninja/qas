@@ -12,13 +12,8 @@ export const cliStateHash = (bin, scene, f, sparkAt) =>
     .output.join('')
     .match(/HASH\t(\w+)/)[1];
 
-/** Formula → count from `qas_sim --molecules` after `n` frames. */
-export function cliMolecules(bin, scene, n, sparkAt) {
-  const out = spawnSync(
-    bin,
-    [scene, String(n), '--spark-at', String(sparkAt), '--molecules', '--no-timing'],
-    { encoding: 'utf8' },
-  ).output.join('');
+/** Formula → count from the `molecules` line of a `qas_sim --molecules` run. */
+const parseMolecules = (out) => {
   const line = out.match(/^\s*molecules\s+(.*)$/m)?.[1] ?? '';
   return Object.fromEntries(
     line
@@ -30,4 +25,23 @@ export function cliMolecules(bin, scene, n, sparkAt) {
         return [t.slice(0, i), Number(t.slice(i + 1))];
       }),
   );
+};
+/** Formula → count from `qas_sim --molecules` after `n` frames. */
+export const cliMolecules = (bin, scene, n, sparkAt) =>
+  parseMolecules(
+    spawnSync(bin, [scene, String(n), '--spark-at', String(sparkAt), '--molecules', '--no-timing'], {
+      encoding: 'utf8',
+    }).output.join(''),
+  );
+/**
+ * One CLI row: final state hash and Product_Counts of `scene` after `n`
+ * frames, the ignition at `sparkAt` (null: none), under `config` (null: default).
+ * @returns {{ hash: string|null, products: Record<string, number> }}
+ */
+export function cliRow(bin, scene, n, sparkAt, config = null) {
+  const args = [scene, String(n), '--state-hash', '--molecules', '--no-timing'];
+  if (sparkAt !== null) args.push('--spark-at', String(sparkAt));
+  if (config) args.push('--config', config);
+  const out = spawnSync(bin, args, { encoding: 'utf8' }).output.join('');
+  return { hash: out.match(/HASH\t(\w+)/)?.[1] ?? null, products: parseMolecules(out) };
 }

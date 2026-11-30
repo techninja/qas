@@ -126,7 +126,9 @@ function main() {
   }
 
   mkdirSync(GOLDEN_DIR, { recursive: true });
-  for (const f of readdirSync(GOLDEN_DIR)) rmSync(join(GOLDEN_DIR, f));
+  // Files only: subdirectories (e.g. `start/`, the start-of-feature manifest) are kept.
+  for (const f of readdirSync(GOLDEN_DIR, { withFileTypes: true }))
+    if (f.isFile()) rmSync(join(GOLDEN_DIR, f.name));
   let bytes = 0;
   for (const [name, content] of outputs) {
     writeFileSync(join(GOLDEN_DIR, name), content);

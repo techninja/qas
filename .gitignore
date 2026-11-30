@@ -4,6 +4,7 @@ src/icons.json
 data/db.json
 .env.local
 wasm-kernel/target/
+wasm-kernel/target-*/
 wasm-kernel/pkg/
 # Check_Command output (report, history, sweeps)
 .check/

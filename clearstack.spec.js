@@ -26,7 +26,7 @@ export default [
     watchExts: ['.rs', '.toml'],
     watchPaths: ['wasm-kernel'],
     run: (opts) =>
-      runExtCmd('Rust/Wasm kernel build', 'node scripts/build-wasm.js', {
+      runExtCmd('Rust/Wasm kernel build', `"${process.execPath}" scripts/build-wasm.js`, {
         ...opts,
         cwd: root,
         ignorePaths: ['wasm-kernel/pkg', 'wasm-kernel/target'],
