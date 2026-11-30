@@ -10,10 +10,12 @@
 //!     partners of k that are already excluded (in pair-list order) and exclude
 //!     every two of them from each other.
 //!
-//! The 1-3 pass is the kernel's rule as written. It reads marks set earlier
-//! in the same pass, so exclusion can spread past 1-3 (see the ignored test
-//! `strict_1_2_and_1_3_exclusion`). Changing that rule changes the golden
-//! output of the water scenes, so this test pins the current rule.
+//! The 1-3 pass is the legacy rule as written (`baseline-pre-b`, the
+//! `baseline` before the task 5.27 fold). It reads marks set earlier in the
+//! same pass, so exclusion can spread past 1-3 (G17). Changing that rule
+//! changes the golden output of the water scenes, so this test pins it on
+//! `baseline-pre-b`; `strict_1_2_and_1_3_exclusion` checks the strict rule of
+//! the `g17-excl` preset, which `baseline` uses since the fold.
 //!
 //! Three checks per configuration:
 //!   1. the bitset and the reference agree on every charged pair in the pair list;
@@ -34,11 +36,16 @@ use wasm_kernel::physics::{
 use wasm_kernel::scenes::load_scene_by_id_seeded;
 
 const SCENES: &[&str] = &["nacl_water", "hf_water", "neutralization", "sodium_water", "water_cluster"];
+/// Preset with the legacy 1-3 rule pinned here (the pre-5.27 `baseline`).
+const LEGACY_RULE_PRESET: &str = "baseline-pre-b";
 
 /// Load `scene` with `seed`, jitter every coordinate by ±`amp` pm, and
 /// rebuild the cell list.
 fn load(scene: &str, seed: u64, jseed: u64, amp: f64) -> State {
     let mut st = State::new();
+    // The legacy rule and the softened Coulomb live in `baseline-pre-b` since
+    // the task 5.27 fold (`baseline` = `coul-dsf`: strict exclusion + DSF).
+    st.set_config(LEGACY_RULE_PRESET).unwrap();
     assert!(load_scene_by_id_seeded(&mut st, scene, Some(seed)), "scene {scene}");
     let mut rng = jseed | 1;
     for &i in &st.slots.clone() {
@@ -48,7 +55,7 @@ fn load(scene: &str, seed: u64, jseed: u64, amp: f64) -> State {
         }
     }
     let (w, h, d) = (st.width_pm, st.height_pm, st.depth_pm);
-    st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d);
+    st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d, st.cfg.cells_uniform);
     st
 }
 
@@ -193,19 +200,23 @@ fn exclusion_removes_some_charged_pairs() {
     assert!(n > 0, "no charged pair was excluded");
 }
 
-/// Known gap: the kernel's 1-3 pass reuses marks from earlier slots, so in
-/// hf_water (seed 1) the H atoms of one water are excluded from the H atoms
-/// of the hydrogen-bonded neighbour (O–O at 210 pm has BO_σ = 0.151 > BO_ON).
-/// Those are 1-4 / 1-5 pairs. Fixing it changes the golden output.
+/// G17 (Req 23.3, 23.4): under `g17-excl` the exclusion bitset is exactly the
+/// 1-2 ∪ 1-3 set of the BO_σ > BO_ON graph. Under `baseline` the 1-3 pass
+/// reuses marks from earlier slots, so in hf_water (seed 1) the H atoms of one
+/// water are excluded from the H atoms of the hydrogen-bonded neighbour (O–O
+/// at 210 pm has BO_σ = 0.151 > BO_ON): 1-4 / 1-5 pairs.
 #[test]
-#[ignore = "documents the 1-3 pass over-exclusion; fixing it changes golden output"]
 fn strict_1_2_and_1_3_exclusion() {
-    let mut st = load("hf_water", 1, 7, 0.0);
-    kernel_forces(&mut st);
-    let strict = strict_exclusion(&st);
-    for &(i, j) in &st.scratch.pair_list {
-        let (i, j) = (i as usize, j as usize);
-        assert_eq!(bit(&st.scratch.excl, i, j), strict.contains(&key(i, j)), "pair ({i}, {j})");
+    // `baseline` has the strict rule since the task 5.27 fold of `coul-dsf`.
+    for preset in ["g17-excl", "baseline"] {
+        let mut st = load("hf_water", 1, 7, 0.0);
+        st.set_config(preset).unwrap();
+        kernel_forces(&mut st);
+        let strict = strict_exclusion(&st);
+        for &(i, j) in &st.scratch.pair_list {
+            let (i, j) = (i as usize, j as usize);
+            assert_eq!(bit(&st.scratch.excl, i, j), strict.contains(&key(i, j)), "{preset} pair ({i}, {j})");
+        }
     }
 }
 

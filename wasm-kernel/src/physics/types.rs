@@ -42,8 +42,9 @@ pub const PAIR_WORDS:   usize = MAX_ATOMS / 64;
 pub const N_ELEMENTS:   usize = 16;
 
 // ── Observables (`st.obs`, Req 11) ────────────────────────────────────────────
-/// `st.obs` = [frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow].
-pub const OBS_LEN:      usize = 9;
+/// `st.obs` = [frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow,
+/// qeq_fail, frag_changes]. The browser views read the first 9 entries.
+pub const OBS_LEN:      usize = 11;
 pub const OBS_FRAME:    usize = 0;
 pub const OBS_T:        usize = 1;
 pub const OBS_P:        usize = 2;
@@ -53,6 +54,10 @@ pub const OBS_ETOT:     usize = 5;
 pub const OBS_NTRANS:   usize = 6;
 pub const OBS_NBONDS:   usize = 7;
 pub const OBS_OVERFLOW: usize = 8;
+/// Charge_Model solves of the frame that missed the tolerance (Req 21.7).
+pub const OBS_QEQ_FAIL: usize = 9;
+/// Charge_Fragment membership changes of the frame (design D10).
+pub const OBS_FRAG_CHANGES: usize = 10;
 pub const MORSE_SEED_STRIDE: usize = 5; // i, j, de, r0, alpha
 
 // ── Cell list ─────────────────────────────────────────────────────────────────
@@ -80,21 +85,42 @@ impl CellList {
         }
     }
 
-    pub fn rebuild_from(&mut self, atoms: &[f64], slots: &[usize], w: f64, h: f64, depth_pm: f64) {
+    /// Bin every atom in `slots` into cells over the periodic box (w, h,
+    /// depth_pm; depth 0 = 2-D, one z cell). Each axis of extent
+    /// e = max(L, R_CUT) is cut into:
+    /// - legacy (`uniform` false): n = ceil(e/R_CUT) cells of width R_CUT,
+    ///   the last one e − (n−1)·R_CUT wide (G18: pairs across the periodic
+    ///   seam next to a narrow last cell can be missed when n ≥ 4);
+    /// - `uniform` (`cells_uniform`, `g18-cells`, Req 23.5):
+    ///   n = max(1, floor(e/R_CUT)) cells of width e/n ≥ R_CUT, index
+    ///   floor(x/(e/n)) clamped to n − 1.
+    /// When e is a multiple of R_CUT both give the same n, width R_CUT
+    /// exactly, and the same cell for every atom. The uniform n never exceeds
+    /// the legacy n, so it needs no more `head` cells than the legacy layout.
+    pub fn rebuild_from(&mut self, atoms: &[f64], slots: &[usize], w: f64, h: f64, depth_pm: f64,
+                        uniform: bool) {
         let ew = w.max(R_CUT);
         let eh = h.max(R_CUT);
         let d  = if depth_pm > 0.0 { depth_pm.max(R_CUT) } else { R_CUT };
-        self.nx = (ew / R_CUT).ceil() as usize;
-        self.ny = (eh / R_CUT).ceil() as usize;
-        self.nz = (d  / R_CUT).ceil() as usize;
+        let (cw, ch, cd);
+        if uniform {
+            (self.nx, cw) = uniform_axis(ew);
+            (self.ny, ch) = uniform_axis(eh);
+            (self.nz, cd) = uniform_axis(d);
+        } else {
+            self.nx = (ew / R_CUT).ceil() as usize;
+            self.ny = (eh / R_CUT).ceil() as usize;
+            self.nz = (d  / R_CUT).ceil() as usize;
+            (cw, ch, cd) = (R_CUT, R_CUT, R_CUT);
+        }
         let ncells = self.nx * self.ny * self.nz;
         if self.head.len() < ncells { self.head.resize(ncells, -1); }
         for c in &mut self.head[..ncells] { *c = -1; }
         for &i in slots {
-            let cx = ((atoms[i*ATOM_STRIDE  ].rem_euclid(ew)) / R_CUT) as usize;
-            let cy = ((atoms[i*ATOM_STRIDE+1].rem_euclid(eh)) / R_CUT) as usize;
+            let cx = ((atoms[i*ATOM_STRIDE  ].rem_euclid(ew)) / cw) as usize;
+            let cy = ((atoms[i*ATOM_STRIDE+1].rem_euclid(eh)) / ch) as usize;
             let cz = if depth_pm > 0.0 {
-                (((atoms[i*ATOM_STRIDE+2] + d*0.5).rem_euclid(d)) / R_CUT) as usize
+                (((atoms[i*ATOM_STRIDE+2] + d*0.5).rem_euclid(d)) / cd) as usize
             } else { 0 };
             let cx = cx.min(self.nx - 1);
             let cy = cy.min(self.ny - 1);
@@ -106,7 +132,15 @@ impl CellList {
         }
     }
 }
-
+/// Uniform cells of one periodic axis of extent `e` ≥ R_CUT (`g18-cells`):
+/// (n, e/n) with n = max(1, floor(e/R_CUT)) and e/n ≥ R_CUT. The check after
+/// the floor drops one cell when e/R_CUT rounded up to an integer just above
+/// the true quotient.
+pub fn uniform_axis(e: f64) -> (usize, f64) {
+    let mut n = ((e / R_CUT).floor() as usize).max(1);
+    if n > 1 && e / (n as f64) < R_CUT { n -= 1; }
+    (n, e / n as f64)
+}
 // ── State ─────────────────────────────────────────────────────────────────────
 pub struct State {
     pub atoms:        Vec<f64>,
@@ -181,6 +215,26 @@ pub struct State {
     /// `set_config`, and is toggled by `wasm_set_align` / `--align`. Kept
     /// across scene loads like `cfg`.
     pub align:        bool,
+    /// Scene seed of the Random_Streams (`physics::rng`): the `--seed`
+    /// override, else the catalog layout seed, else 0. Set at scene load.
+    pub rng_seed:     u64,
+    /// `Ignition::ThermalPulse`: frame at which the bath returns to
+    /// `pulse_restore_temp` (`u64::MAX` when no pulse is active). Applied at
+    /// the start of `step_frame_inner`, so the worker and the CLI agree.
+    pub pulse_end:    u64,
+    /// Bath temperature in effect when the active pulse started.
+    pub pulse_restore_temp: f64,
+    /// Formal_Charge per slot (design D9), set at scene load by
+    /// `qeq::assign_formal`. Read only by the Charge_Model.
+    pub formal:       Vec<i8>,
+    /// Set by atom edits (`wasm_add_atom`, `wasm_remove_atom`,
+    /// `wasm_set_charge`); the next Charge_Model solve recomputes `formal`.
+    pub formal_dirty: bool,
+    /// Set by `baoab_substeps` when the next `accumulate_forces` call starts
+    /// with a Charge_Model solve (`qeq::due`); cleared by that call.
+    pub qeq_due:      bool,
+    /// Charge_Model solver statistics and this frame's Observables counts.
+    pub qeq:          super::qeq::QeqStats,
 }
 
 impl State {
@@ -236,6 +290,13 @@ impl State {
             pe:           0.0,
             pe_on:        false,
             align:        DEFAULT_CONFIG.align,
+            rng_seed:     0,
+            pulse_end:    u64::MAX,
+            pulse_restore_temp: 0.0,
+            formal:     vec![0i8; MAX_ATOMS],
+            formal_dirty: false,
+            qeq_due:    false,
+            qeq:        super::qeq::QeqStats::default(),
         }
     }
 
@@ -244,13 +305,31 @@ impl State {
     pub fn set_config(&mut self, name: &str) -> Result<(), String> {
         let cfg = super::config::find_config(name)
             .ok_or_else(|| super::config::unknown_config_msg(name))?;
+        if cfg.elec.is_long() && self.n_atoms > super::elec::DSF_LONG_MAX_ATOMS {
+            return Err(format!("config '{name}' needs at most {} atoms; the scene has {}",
+                               super::elec::DSF_LONG_MAX_ATOMS, self.n_atoms));
+        }
+        if self.n_atoms > 0 {
+            super::elec_ewald::check_box(&cfg.elec, self.width_pm, self.height_pm, self.depth_pm)
+                .map_err(|m| format!("config '{name}': {m}"))?;
+        }
         for o in self.cfg.pair_overrides {
             if let Some(k) = super::config::override_index(o) { self.pair_table[k] = self.pair_base[k]; }
+        }
+        if self.cfg.spin_orbit != super::config::SpinOrbit::None {
+            // Undo the `so-quench` D_e rebase (every D_e cell it may touch).
+            for k in (0..N_ELEMENTS * N_ELEMENTS).map(|p| p * PAIR_STRIDE) { self.pair_table[k] = self.pair_base[k]; }
         }
         self.cfg = cfg;
         self.align = cfg.align;
         self.apply_pair_overrides();
         Ok(())
+    }
+    /// Scene-load check of the active Electrostatics_Solver against the box
+    /// (`elec_ewald::check_box`): Err names the box and the `kmax` an Ewald
+    /// preset would need. Ok for every other method.
+    pub fn elec_box_check(&self) -> Result<(), String> {
+        super::elec_ewald::check_box(&self.cfg.elec, self.width_pm, self.height_pm, self.depth_pm)
     }
     /// Load a pair table (`PAIR_STRIDE` values per pair) and apply the active
     /// preset's `pair_overrides` over it.
@@ -264,13 +343,24 @@ impl State {
         for o in self.cfg.pair_overrides {
             if let Some(k) = super::config::override_index(o) { self.pair_table[k] = o.value; }
         }
+        if self.cfg.spin_orbit != super::config::SpinOrbit::None {
+            // `so-quench` well-depth rebase (Req 39.7): D_e += ε_A + ε_B − ε_AB
+            // on every bonding (non-noble, D_e > 0) pair, over the overrides.
+            for a in 0..N_ELEMENTS {
+                for b in a..N_ELEMENTS {
+                    let k = (a * N_ELEMENTS + b) * PAIR_STRIDE;
+                    if self.pair_table[k + 3] > 0.5 || self.pair_table[k] <= 0.0 { continue; }
+                    self.pair_table[k] += super::spin_orbit::rebase_de(a, b);
+                }
+            }
+        }
     }
     /// Morse parameters of a seeded bond under the active preset. A value
     /// equal to the loaded table's (or 1.8× its De, the double-bond seed)
     /// follows a `pair_overrides` entry; any other value is the scene's own
     /// and is kept. Identity when the preset has no overrides.
     pub fn effective_bond(&self, ei: usize, ej: usize, de: f64, r0: f64, alpha: f64) -> (f64, f64, f64) {
-        if self.cfg.pair_overrides.is_empty() { return (de, r0, alpha); }
+        if self.cfg.pair_overrides.is_empty() && self.cfg.spin_orbit == super::config::SpinOrbit::None { return (de, r0, alpha); }
         let (a, b) = if ei <= ej { (ei, ej) } else { (ej, ei) };
         let k = (a * N_ELEMENTS + b) * PAIR_STRIDE;
         let (base, eff) = (&self.pair_base[k..k + 3], &self.pair_table[k..k + 3]);
@@ -371,4 +461,73 @@ pub fn morse_override(st: &State, i: usize, j: usize) -> Option<(f64, f64, f64)>
         }
     }
     None
+}
+#[cfg(test)]
+mod cell_list_tests {
+    use super::*;
+    /// Deterministic positions in [−L, 2L) per axis, plus every cell edge
+    /// k·R_CUT (and its neighbours one ulp either side) on each axis.
+    fn positions(w: f64, h: f64, d: f64, n: usize) -> Vec<f64> {
+        let mut atoms = vec![0.0; MAX_ATOMS * ATOM_STRIDE];
+        let mut s = 0x9E37_79B9_7F4A_7C15u64;
+        let mut u = || { s ^= s << 13; s ^= s >> 7; s ^= s << 17; (s >> 11) as f64 / (1u64 << 53) as f64 };
+        let dz = if d > 0.0 { d } else { R_CUT };
+        for i in 0..n {
+            let b = i * ATOM_STRIDE;
+            atoms[b  ] = (3.0 * u() - 1.0) * w;
+            atoms[b+1] = (3.0 * u() - 1.0) * h;
+            atoms[b+2] = (3.0 * u() - 1.0) * dz - dz * 0.5;
+        }
+        let mut i = n;
+        let mut k = 0.0;
+        while k <= w.max(h).max(dz) && i + 3 <= MAX_ATOMS {
+            for (o, x) in [k.next_down(), k, k.next_up()].into_iter().enumerate() {
+                let b = (i + o) * ATOM_STRIDE;
+                atoms[b] = x; atoms[b+1] = x; atoms[b+2] = x - dz * 0.5;
+            }
+            i += 3;
+            k += R_CUT;
+        }
+        atoms
+    }
+    /// G18 (Req 23.5): in boxes whose sides are multiples of 800 pm,
+    /// `cells_uniform` gives the same cell counts, the same cell for every
+    /// atom, and the same head/next chains as the legacy layout.
+    #[test]
+    fn uniform_cells_match_legacy_on_800_multiples() {
+        let sides = [800.0, 1600.0, 2400.0, 3200.0, 4000.0, 6400.0, 12000.0];
+        let slots: Vec<usize> = (0..MAX_ATOMS).collect();
+        for &w in &sides { for &h in &sides { for &d in [0.0, 800.0, 2400.0, 4800.0].iter() {
+            let atoms = positions(w, h, d, MAX_ATOMS / 2);
+            let mut a = CellList::new();
+            let mut b = CellList::new();
+            a.rebuild_from(&atoms, &slots, w, h, d, false);
+            b.rebuild_from(&atoms, &slots, w, h, d, true);
+            assert_eq!((a.nx, a.ny, a.nz), (b.nx, b.ny, b.nz), "box {w}×{h}×{d}");
+            assert_eq!(a.cell_of, b.cell_of, "box {w}×{h}×{d}");
+            assert_eq!(a.next, b.next, "box {w}×{h}×{d}");
+            assert_eq!(a.head, b.head, "box {w}×{h}×{d}");
+        }}}
+    }
+    /// Non-multiples: n = floor(L/R_CUT) cells, each ≥ R_CUT wide, never more
+    /// cells than the legacy ceil layout; a box below R_CUT has one cell.
+    #[test]
+    fn uniform_axis_widths() {
+        assert_eq!(uniform_axis(800.0), (1, 800.0));
+        assert_eq!(uniform_axis(3000.0), (3, 1000.0));
+        assert_eq!(uniform_axis(4100.0), (5, 820.0));
+        assert_eq!(uniform_axis(6400.0), (8, 800.0));
+        assert_eq!(uniform_axis(R_CUT * 4.0 - 1e-9).0, 3);
+        for k in 0..2000 {
+            let e = R_CUT + k as f64 * 7.3;
+            let (n, cw) = uniform_axis(e);
+            assert!(cw >= R_CUT && n <= (e / R_CUT).ceil() as usize, "e {e}: n {n} cw {cw}");
+            assert!(n == 1 || e / ((n + 1) as f64) < R_CUT, "e {e}: n {n} not maximal");
+        }
+        let atoms = positions(500.0, 500.0, 300.0, 64);
+        let slots: Vec<usize> = (0..64).collect();
+        let mut c = CellList::new();
+        c.rebuild_from(&atoms, &slots, 500.0, 500.0, 300.0, true);
+        assert_eq!((c.nx, c.ny, c.nz), (1, 1, 1));
+    }
 }

@@ -134,7 +134,7 @@ fn transition_buffer_caps_at_max() {
     }}}
     st.rebuild_slots();
     let (w, h, dp) = (st.width_pm, st.height_pm, st.depth_pm);
-    st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, dp);
+    st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, dp, st.cfg.cells_uniform);
     compute_bond_list(&mut st);
     assert_eq!(st.n_bonds, 0);
     assert_eq!(expected(&st).len(), 768);

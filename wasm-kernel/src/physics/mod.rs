@@ -6,6 +6,9 @@ pub mod types;
 pub mod pair;
 pub mod forces;
 pub mod manybody;
+pub mod angles;
+pub mod leps;
+pub mod leps_cons;
 pub mod integrator;
 pub mod bonds;
 pub mod report;
@@ -13,10 +16,24 @@ pub mod scratch;
 pub mod observables;
 pub mod align;
 pub mod volume;
+pub mod rng;
+pub mod ignition;
+pub mod so_eps;
+pub mod spin_orbit;
+pub mod elec;
+pub mod elec_ewald;
+pub mod qeq;
+pub mod sqe;
+pub mod eeqbc;
+pub mod phase;
+pub use ignition::{inject_photolysis, start_thermal_pulse, set_bath_temp, set_bath,
+                   apply_ignition_schedule};
 pub use volume::{set_volume_scale, VolumeScaleError};
 pub use scratch::{Scratch, MAX_PAIRS};
 
-pub use config::{KernelConfig, NbSet, Backstop, PRESETS, DEFAULT_CONFIG, find_config,
+pub use elec::Elec;
+pub use qeq::ChargeModel;
+pub use config::{KernelConfig, NbSet, Backstop, SpinOrbit, LepsBlock, PRESETS, DEFAULT_CONFIG, find_config,
                  config_names, unknown_config_msg};
 pub use types::*;
 pub use forces::{accumulate_forces, cell_pair_list};

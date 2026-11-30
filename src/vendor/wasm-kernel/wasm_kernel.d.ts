@@ -3,6 +3,14 @@
 
 export function get_active_slots(): Uint32Array;
 
+/**
+ * Formal_Charge (design D9) per active slot in slot order, as f64.
+ * Every value is NaN while `formal_dirty` is set: an atom edit since
+ * the last `qeq::assign_formal`, recomputed at the next Charge_Model
+ * solve. Read-only; feeds the snapshot and the Inspector (Req 9.3).
+ */
+export function get_atom_formal(): Float64Array;
+
 export function get_atom_kinematics(): Float64Array;
 
 /**
@@ -20,7 +28,8 @@ export function get_positions(): Float64Array;
 
 /**
  * Pointer to the Observables `[f64; OBS_LEN]` in wasm memory:
- * `[frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow]`
+ * `[frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow, qeq_fail,
+ * frag_changes]` (the browser views read the first 9)
  * (energies in kJ/mol, P NaN when depth is 0). Updated by `step_frame`.
  */
 export function obs_ptr(): number;
@@ -47,8 +56,9 @@ export function wasm_add_atom(x: number, y: number, z: number, vx: number, vy: n
 export function wasm_add_impulse(slot: number, dvx: number, dvy: number): void;
 
 /**
- * Fire the loaded built-in scene's own ignition (the same `inject_energy`
- * call and arguments as the CLI `--spark`/`--spark-at`). Returns false
+ * Fire the loaded built-in scene's own ignition through
+ * `SceneDef::fire_ignition`, the same call as the CLI `--spark`/
+ * `--spark-at` (Spark, Photolysis, or ThermalPulse). Returns false
  * when the state was not loaded by `wasm_load_scene`.
  */
 export function wasm_fire_ignition(): boolean;
@@ -92,9 +102,18 @@ export function wasm_inject_energy(mode: number, el_a: number, el_b: number, ene
 export function wasm_list_configs(): string;
 
 /**
- * Load a built-in scene by id. Returns true on success.
+ * Load a built-in scene by id. Returns true on success; false for an
+ * unknown id or when the active preset rejects the box (an Ewald box
+ * that needs more than the preset's kmax), which leaves the state empty.
  */
 export function wasm_load_scene(id: string): boolean;
+
+/**
+ * Load a built-in scene by id with the layout seed `seed` instead of
+ * the catalog seed (the CLI `--seed`). Returns true on success (see
+ * `wasm_load_scene`).
+ */
+export function wasm_load_scene_seeded(id: string, seed: bigint): boolean;
 
 export function wasm_remove_atom(slot: number): void;
 
@@ -160,6 +179,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly get_active_slots: () => [number, number];
+    readonly get_atom_formal: () => [number, number];
     readonly get_atom_kinematics: () => [number, number];
     readonly get_atom_props: () => [number, number];
     readonly get_bond_events: () => [number, number];
@@ -181,6 +201,7 @@ export interface InitOutput {
     readonly wasm_inject_energy: (a: number, b: number, c: number, d: number) => void;
     readonly wasm_list_configs: () => [number, number];
     readonly wasm_load_scene: (a: number, b: number) => number;
+    readonly wasm_load_scene_seeded: (a: number, b: number, c: bigint) => number;
     readonly wasm_remove_atom: (a: number) => void;
     readonly wasm_seed_bond: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasm_set_align: (a: number) => void;

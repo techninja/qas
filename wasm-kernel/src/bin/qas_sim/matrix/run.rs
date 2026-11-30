@@ -6,7 +6,7 @@
 //! Each cell builds its own `State` through `single::run_single_state`, so a
 //! row depends only on its `Cell`, never on the thread or the other cells.
 
-use super::row::{self, AtomsDetail, Captured, Row, Status};
+use super::row::{self, AtomsDetail, Captured, Row, Status, Traj};
 use super::spec::{self, Axis, Catalog, Cell, MatrixSpec, CLI_BLOCK_ID};
 use crate::args::Args;
 use crate::{molecules, single};
@@ -62,6 +62,7 @@ pub fn cell_params(spec: &MatrixSpec, cell: &Cell, no_timing: bool) -> Result<si
         spark: cell.spark,
         legacy_spark: false,
         photon: cell.photon,
+        commands: Vec::new(),
         frames: cell.frames,
         output: single::OutputFlags {
             csv: on("csv"), atoms: on("atoms"), bo: on("bo"), reaction: on("reaction"),
@@ -92,6 +93,8 @@ pub fn run_cell(spec: &MatrixSpec, cell: &Cell, no_timing: bool) -> Row {
         if forced_error(cell.cell) { return Err(format!("forced error (QAS_FORCE_CELL_ERROR={})", cell.cell)); }
         let p = cell_params(spec, cell, no_timing)?;
         let mut probe = single::CellProbe::default();
+        let stride = spec::traj_stride(&cell.detail);
+        probe.traj_stride = stride.unwrap_or(0);
         let st = single::run_single_state(&p, &mut out, &mut err, &mut probe, &mut |st| {
             if want("atoms") { init = Some(molecules::atom_list(st)); }
         })?;
@@ -101,6 +104,10 @@ pub fn run_cell(spec: &MatrixSpec, cell: &Cell, no_timing: bool) -> Row {
                                                 final_: molecules::atom_list(&st) });
         }
         if want("bond_list") { r.detail.bond_list = Some(molecules::bond_list(&st)); }
+        if want("molecules") { r.detail.molecules = Some(molecules::dipoles(&st)); }
+        if let Some(stride) = stride {
+            r.detail.traj = Some(Traj { stride, frames: std::mem::take(&mut probe.traj) });
+        }
         Ok::<Row, String>(r)
     }));
     let mut r = match result {
@@ -269,6 +276,34 @@ mod tests {
         assert!(!parsed.is_empty());
         assert_eq!(parsed, r.products);
     }
+    #[test]
+    fn traj_detail_is_strided_and_leaves_the_run_unchanged() {
+        let (spec, cells) = spec_of(&["--matrix", "scene=knallgas", "frames=12", "spark=4",
+                                      "--detail", "output,atoms,traj:5"]);
+        let r = run_cell(&spec, &cells[0], true);
+        let (plain_spec, plain) = spec_of(&["--matrix", "scene=knallgas", "frames=12", "spark=4",
+                                            "--detail", "output,atoms"]);
+        let p = run_cell(&plain_spec, &plain[0], true);
+        assert_eq!((r.state_hash, &r.detail.output, &r.detail.atoms), (p.state_hash, &p.detail.output, &p.detail.atoms));
+        assert!(p.detail.traj.is_none());
+        let t = r.detail.traj.as_ref().unwrap();
+        assert_eq!(t.stride, 5);
+        assert_eq!(t.frames.iter().map(|f| f.frame).collect::<Vec<_>>(), [0, 5, 10]);
+        let atoms = r.detail.atoms.as_ref().unwrap();
+        let n = atoms.init.len();
+        for f in &t.frames {
+            assert_eq!((f.i.len(), f.el.len(), f.pos.len(), f.vel.len(), f.q.len()), (n, n, 3 * n, 3 * n, n));
+            assert!(f.comp.is_none());
+        }
+        let f0 = &t.frames[0];
+        for (k, a) in atoms.init.iter().enumerate() {
+            assert_eq!((f0.i[k], f0.el[k].as_str(), f0.pos[3*k], f0.pos[3*k+1], f0.pos[3*k+2]),
+                       (a.i, a.el.as_str(), a.x, a.y, a.z));
+        }
+        assert_ne!(t.frames[1].pos, f0.pos);
+        assert_eq!(Row::from_jsonl(&row::row_to_jsonl(&r)).unwrap(), r);
+    }
+
     #[test]
     fn failing_cell_gives_error_row() {
         let (spec, cells) = spec_of(&["--matrix", "scene=knallgas", "frames=3", "--detail", "output"]);

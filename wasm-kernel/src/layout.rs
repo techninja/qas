@@ -20,8 +20,8 @@ pub fn el_mass(idx: usize) -> f64 {
 }
 
 // ── Minimal SMILES parser ─────────────────────────────────────────────────────
-// Supports: atoms (16 elements), [X]/[2H] brackets, =double bond,
-// branches (...), . separator. No rings.
+// Supports: atoms (16 elements), [X]/[2H] brackets, =double bond, #triple
+// bond (task 5.32, G43), branches (...), . separator. No rings.
 
 pub struct Molecule {
     pub atoms: Vec<usize>,
@@ -41,6 +41,7 @@ pub fn parse_smiles(smiles: &str) -> Molecule {
         match chars[i] {
             '.' => { prev = None; next_order = 1; i += 1; }
             '=' => { next_order = 2; i += 1; }
+            '#' => { next_order = 3; i += 1; }
             '(' => { stack.push(prev); i += 1; }
             ')' => { if let Some(p) = stack.pop() { prev = p; } next_order = 1; i += 1; }
             '[' => {
@@ -74,6 +75,20 @@ pub fn parse_smiles(smiles: &str) -> Molecule {
 fn pair_r0(ei: usize, ej: usize) -> f64 {
     let (a, b) = if ei <= ej { (ei, ej) } else { (ej, ei) };
     PAIR_TABLE[(a * 16 + b) * 7 + 1]
+}
+
+/// Triple-bond Morse rows (De kJ/mol, r0 pm, α 1/Å) by element pair for a
+/// SMILES `#` bond (G43): N≡N is `config::NN_TRIPLE` (N₂ D_e, r_e, ω_e).
+/// Pairs without a row seed a `#` bond with the table row.
+fn triple_row(ei: usize, ej: usize) -> Option<(f64, f64, f64)> {
+    let t = crate::physics::config::NN_TRIPLE;
+    match (ei.min(ej), ei.max(ej)) { (2, 2) => Some((t.0, t.1, t.2)), _ => None }
+}
+
+/// Seeded bond length of an element pair at SMILES bond order `order`: the
+/// triple row's r0 for a `#` bond with a row, else the pair-table r0.
+fn bond_r0(ei: usize, ej: usize, order: u8) -> f64 {
+    match (order, triple_row(ei, ej)) { (3, Some(t)) => t.1, _ => pair_r0(ei, ej) }
 }
 
 fn uff_angle(center_el: usize) -> f64 {
@@ -113,8 +128,8 @@ pub fn layout_molecule(mol: &Molecule) -> Vec<[f64; 3]> {
     placed[0] = true;
 
     let mut adj: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
-    for &(i, j, _) in &mol.bonds {
-        let r = pair_r0(mol.atoms[i], mol.atoms[j]);
+    for &(i, j, order) in &mol.bonds {
+        let r = bond_r0(mol.atoms[i], mol.atoms[j], order);
         adj[i].push((j, r));
         adj[j].push((i, r));
     }
@@ -240,9 +255,11 @@ fn place_molecule(
     for (bi, &(i, j, order)) in t.mol.bonds.iter().enumerate() {
         let ei = t.mol.atoms[i]; let ej = t.mol.atoms[j];
         let base = (ei.min(ej) * 16 + ei.max(ej)) * 7;
-        let r0    = PAIR_TABLE[base + 1];
-        let alpha = PAIR_TABLE[base + 2];
+        let tri = if order == 3 { triple_row(ei, ej) } else { None };
+        let r0    = tri.map_or(PAIR_TABLE[base + 1], |t| t.1);
+        let alpha = tri.map_or(PAIR_TABLE[base + 2], |t| t.2);
         let de = if let Some(&d) = bond_de.get(bi) { d }
+                 else if let Some(t) = tri { t.0 }
                  else if order == 2 { PAIR_TABLE[base] * 1.8 }
                  else { PAIR_TABLE[base] };
         bonds.push(B { i: base_slot+i, j: base_slot+j, de, r0, alpha });
@@ -575,4 +592,262 @@ pub fn bcc_fill(
         m += 1;
     }}}}
     scene
+}
+
+// ── slab_fill — rock-salt ion sheet plus solvent packed around it ────────────
+//
+// Sheet: `nx`×`ny` single-atom ions on a square grid of nearest-neighbour
+// spacing `spacing_pm` in the plane z = 0, centred in x and y, ions
+// alternating `ions[(ix + iy) % 2]` (the rock-salt (100) plane). The sheet
+// does not depend on the seed.
+//
+// Solvent: `n_solvent` molecules drawn from `solvent` by ratio
+// (`ratio_assignment`), each placed by random sequential addition: up to
+// `SLAB_TRIES` candidate centres in the usable box with a random rotation; a
+// candidate is accepted when every one of its atoms is at least
+// `ion_sep_pm` (minimum image) from every sheet ion and at least
+// `min_sep_pm` from every solvent atom placed before it. If no candidate
+// passes, the candidate with the largest worst-case margin is used. Runs at
+// scene load only.
+
+const SLAB_TRIES: usize = 4000;
+
+/// Positions of template `t` centred at (tx, ty, tz) after `rot`, into `out`.
+fn mol_positions(t: &MolTemplate, tx: f64, ty: f64, tz: f64, rot: &[f64;9], out: &mut Vec<[f64;3]>) {
+    out.clear();
+    for p in &t.local_pos {
+        let rp = rotate([p[0]-t.cx, p[1]-t.cy, p[2]-t.cz], rot);
+        out.push([tx+rp[0], ty+rp[1], tz+rp[2]]);
+    }
+}
+
+pub fn slab_fill(
+    ions: &[Species],
+    nx: usize, ny: usize, spacing_pm: f64,
+    solvent: &[Species], n_solvent: usize,
+    min_sep_pm: f64, ion_sep_pm: f64,
+    width: f64, height: f64, depth: f64,
+    pad: f64,
+    seed: u64,
+) -> PackedScene {
+    let mut rng = seed;
+    let mut scene = PackedScene { atoms: Vec::new(), bonds: Vec::new(), angles: Vec::new() };
+    const IDENTITY: [f64;9] = [1.0,0.0,0.0, 0.0,1.0,0.0, 0.0,0.0,1.0];
+
+    if !ions.is_empty() {
+        let ion_t: Vec<MolTemplate> = ions.iter().map(|s| MolTemplate::new(s.smiles)).collect();
+        let x0 = width  * 0.5 - (nx.saturating_sub(1)) as f64 * spacing_pm * 0.5;
+        let y0 = height * 0.5 - (ny.saturating_sub(1)) as f64 * spacing_pm * 0.5;
+        for iy in 0..ny { for ix in 0..nx {
+            let si = (ix + iy) % ions.len().min(2);
+            place_molecule(&ion_t[si], ions[si].charges, ions[si].bond_de,
+                           x0 + ix as f64 * spacing_pm, y0 + iy as f64 * spacing_pm, 0.0, &IDENTITY,
+                           &mut scene.atoms, &mut scene.bonds, &mut scene.angles);
+        }}
+    }
+    let n_ions = scene.atoms.len();
+    if solvent.is_empty() || n_solvent == 0 { return scene; }
+
+    let templates: Vec<MolTemplate> = solvent.iter().map(|s| MolTemplate::new(s.smiles)).collect();
+    let assignment = ratio_assignment(solvent, n_solvent, &mut rng);
+    let (xlo, xhi) = (pad, width - pad);
+    let (ylo, yhi) = (pad, height - pad);
+    let (zlo, zhi) = (-(depth * 0.5 - pad), depth * 0.5 - pad);
+    let mut cand: Vec<[f64;3]> = Vec::new();
+
+    for &si in &assignment {
+        let t = &templates[si];
+        let mut best: Option<(f64, f64, f64, f64, [f64;9])> = None;
+        for _ in 0..SLAB_TRIES {
+            let tx = xlo + rand_f64(&mut rng) * (xhi - xlo);
+            let ty = ylo + rand_f64(&mut rng) * (yhi - ylo);
+            let tz = zlo + rand_f64(&mut rng) * (zhi - zlo);
+            let rot = rand_rotation(&mut rng);
+            mol_positions(t, tx, ty, tz, &rot, &mut cand);
+            // Worst margin: min over atom pairs of distance − required separation.
+            let mut margin = f64::INFINITY;
+            for (k, a) in scene.atoms.iter().enumerate() {
+                let need = if k < n_ions { ion_sep_pm } else { min_sep_pm };
+                for p in &cand {
+                    let m = mic_dist(p[0], p[1], p[2], a.x, a.y, a.z, width, height, depth) - need;
+                    if m < margin { margin = m; }
+                }
+            }
+            if best.map_or(true, |b| margin > b.3) { best = Some((tx, ty, tz, margin, rot)); }
+            if margin >= 0.0 { break; }
+        }
+        let (tx, ty, tz, _, rot) = best.expect("SLAB_TRIES > 0");
+        let sp = &solvent[si];
+        place_molecule(t, sp.charges, sp.bond_de, tx, ty, tz, &rot,
+                       &mut scene.atoms, &mut scene.bonds, &mut scene.angles);
+    }
+    scene
+}
+
+// ── rock_salt_fill — perfect rock-salt crystal filling the box ───────────────
+//
+// `cells`³ conventional cubic cells (8 ions each) of single-atom `ions`
+// filling the box exactly, so the lattice constant per axis is the box edge
+// over `cells` and the crystal is periodic across the box faces. Ion sites
+// are (i + ½)·a/2 on each axis (i = 0..2·cells; z measured from −depth/2,
+// as `bcc_fill`), species `ions[(ix + iy + iz) % 2]`, slot order z, y, x
+// (x fastest). No seed, no jitter, no bonds.
+pub fn rock_salt_fill(
+    ions: &[Species],
+    cells: usize,
+    width: f64, height: f64, depth: f64,
+) -> PackedScene {
+    let mut scene = PackedScene { atoms: Vec::new(), bonds: Vec::new(), angles: Vec::new() };
+    if ions.is_empty() || cells == 0 { return scene; }
+    const IDENTITY: [f64;9] = [1.0,0.0,0.0, 0.0,1.0,0.0, 0.0,0.0,1.0];
+    let ion_t: Vec<MolTemplate> = ions.iter().map(|s| MolTemplate::new(s.smiles)).collect();
+    let n = 2 * cells;
+    let (hx, hy, hz) = (width / n as f64, height / n as f64, depth / n as f64);
+    for iz in 0..n { for iy in 0..n { for ix in 0..n {
+        let si = (ix + iy + iz) % ions.len().min(2);
+        place_molecule(&ion_t[si], ions[si].charges, ions[si].bond_de,
+                       (ix as f64 + 0.5) * hx, (iy as f64 + 0.5) * hy, -(depth * 0.5) + (iz as f64 + 0.5) * hz,
+                       &IDENTITY, &mut scene.atoms, &mut scene.bonds, &mut scene.angles);
+    }}}
+    scene
+}
+
+#[cfg(test)]
+mod rock_salt_tests {
+    use super::*;
+    static IONS: &[Species] = &[
+        Species{smiles:"[Na]",ratio:1,charges:&[1.0],bond_de:&[]},
+        Species{smiles:"[Cl]",ratio:1,charges:&[-1.0],bond_de:&[]},
+    ];
+
+    #[test]
+    fn four_cells_give_512_alternating_ions_at_half_the_lattice_constant() {
+        let l = 4.0 * 564.02;
+        let s = rock_salt_fill(IONS, 4, l, l, l);
+        assert_eq!(s.atoms.len(), 512);
+        assert!(s.bonds.is_empty() && s.angles.is_empty());
+        assert_eq!(s.atoms.iter().filter(|a| a.el == 5 && a.charge == 1.0).count(), 256);
+        assert_eq!(s.atoms.iter().filter(|a| a.el == 9 && a.charge == -1.0).count(), 256);
+        // Every ion has 6 counter-ion neighbours at a/2 and 12 like ions at a/√2 (minimum image).
+        for a in &s.atoms {
+            let d: Vec<(f64, bool)> = s.atoms.iter().filter(|b| !std::ptr::eq(*b, a))
+                .map(|b| (mic_dist(a.x, a.y, a.z, b.x, b.y, b.z, l, l, l), b.el == a.el)).collect();
+            let near = d.iter().filter(|x| (x.0 - 282.01).abs() < 1e-6).collect::<Vec<_>>();
+            assert_eq!(near.len(), 6);
+            assert!(near.iter().all(|x| !x.1));
+            assert_eq!(d.iter().filter(|x| (x.0 - 282.01 * 2f64.sqrt()).abs() < 1e-6 && x.1).count(), 12);
+            assert!(d.iter().all(|x| x.0 > 282.0));
+        }
+    }
+}
+
+#[cfg(test)]
+mod slab_tests {
+    use super::*;
+    static IONS: &[Species] = &[
+        Species{smiles:"[Na]",ratio:1,charges:&[1.0],bond_de:&[]},
+        Species{smiles:"[Cl]",ratio:1,charges:&[-1.0],bond_de:&[]},
+    ];
+    static WATER: &[Species] = &[
+        Species{smiles:"[H]O[H]",ratio:1,charges:&[0.33,-0.66,0.33],bond_de:&[459.0,459.0]},
+    ];
+
+    #[test]
+    fn sheet_is_rock_salt_and_water_has_no_overlaps() {
+        let (l, sep, isep) = (1600.0, 190.0, 240.0);
+        let s = slab_fill(IONS, 4, 4, 282.0, WATER, 120, sep, isep, l, l, l, 0.0, 31);
+        assert_eq!(s.atoms.len(), 16 + 360);
+        assert_eq!(s.bonds.len(), 240);
+        assert_eq!(s.angles.len(), 120);
+        // Checkerboard: 8 Na (+1) and 8 Cl (−1) in z = 0; every in-sheet nearest neighbour is the other ion at 282 pm.
+        let ions = &s.atoms[..16];
+        assert_eq!(ions.iter().filter(|a| a.el == 5 && a.charge == 1.0).count(), 8);
+        assert_eq!(ions.iter().filter(|a| a.el == 9 && a.charge == -1.0).count(), 8);
+        for a in ions {
+            assert_eq!(a.z, 0.0);
+            let nn = ions.iter().filter(|b| {
+                let d = sqrt((a.x-b.x).powi(2) + (a.y-b.y).powi(2));
+                (d - 282.0).abs() < 1e-9
+            });
+            assert!(nn.clone().count() >= 2);
+            assert!(nn.into_iter().all(|b| b.el != a.el));
+        }
+        // No solvent atom closer than the separations (all accepted, no fallback).
+        for (k, a) in s.atoms.iter().enumerate().skip(16) {
+            let mol = (k - 16) / 3;
+            for (j, b) in s.atoms.iter().enumerate() {
+                if j == k || (j >= 16 && (j - 16) / 3 == mol) { continue; }
+                let need = if j < 16 { isep } else if j < k { sep } else { continue };
+                let d = mic_dist(a.x, a.y, a.z, b.x, b.y, b.z, l, l, l);
+                assert!(d >= need - 1e-9, "atom {k} vs {j}: {d} < {need}");
+            }
+        }
+        // Same seed, same layout; another seed moves the water but not the sheet.
+        let s2 = slab_fill(IONS, 4, 4, 282.0, WATER, 120, sep, isep, l, l, l, 0.0, 31);
+        assert!(s.atoms.iter().zip(&s2.atoms).all(|(a, b)| a.x == b.x && a.y == b.y && a.z == b.z));
+        let s3 = slab_fill(IONS, 4, 4, 282.0, WATER, 120, sep, isep, l, l, l, 0.0, 32);
+        assert!(s.atoms[..16].iter().zip(&s3.atoms[..16]).all(|(a, b)| a.x == b.x && a.y == b.y));
+        assert!(s.atoms[16..].iter().zip(&s3.atoms[16..]).any(|(a, b)| a.x != b.x));
+    }
+    #[test]
+    fn empty_sheet_disperses_ions_without_overlaps() {
+        // The caf2_precipitate layout: no sheet, 120 H₂O + 8 Ca²⁺ + 16 F⁻ by ratio 15:1:2.
+        static MIX: &[Species] = &[
+            Species{smiles:"[H]O[H]",ratio:15,charges:&[0.33,-0.66,0.33],bond_de:&[459.0,459.0]},
+            Species{smiles:"[Ca]",ratio:1,charges:&[2.0],bond_de:&[]},
+            Species{smiles:"[F]",ratio:2,charges:&[-1.0],bond_de:&[]},
+        ];
+        let (l, sep) = (1564.0, 190.0);
+        let s = slab_fill(&[], 0, 0, 0.0, MIX, 144, sep, sep, l, l, l, 0.0, 32);
+        assert_eq!(s.atoms.len(), 384);
+        assert_eq!(s.atoms.iter().filter(|a| a.el == 12 && a.charge == 2.0).count(), 8);
+        assert_eq!(s.atoms.iter().filter(|a| a.el == 4 && a.charge == -1.0).count(), 16);
+        assert_eq!(s.bonds.len(), 240);
+        let q: f64 = s.atoms.iter().map(|a| a.charge).sum();
+        assert!(q.abs() < 1e-9, "net charge {q}");
+        // Molecule of each atom: bonded atoms share one; every other pair is ≥ sep apart.
+        let mut mol: Vec<usize> = (0..s.atoms.len()).collect();
+        for b in &s.bonds { let m = mol[b.i].min(mol[b.j]); mol[b.i] = m; mol[b.j] = m; }
+        for b in &s.bonds { let m = mol[b.i].min(mol[b.j]); mol[b.i] = m; mol[b.j] = m; }
+        for (k, a) in s.atoms.iter().enumerate() {
+            for (j, b) in s.atoms.iter().enumerate().skip(k + 1) {
+                if mol[k] == mol[j] { continue; }
+                let d = mic_dist(a.x, a.y, a.z, b.x, b.y, b.z, l, l, l);
+                assert!(d >= sep - 1e-9, "atom {k} vs {j}: {d} < {sep}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod triple_bond_tests {
+    use super::*;
+    const IDENTITY: [f64; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+    #[test]
+    fn hash_is_a_triple_bond_and_seeds_the_nn_triple_row() {
+        let m = parse_smiles("N#N");
+        assert_eq!(m.atoms, [2, 2]);
+        assert_eq!(m.bonds, [(0, 1, 3)]);
+        // Order resets after the bonded atom; `=` and single bonds are unchanged.
+        assert_eq!(parse_smiles("C#CC").bonds, [(0, 1, 3), (1, 2, 1)]);
+        assert_eq!(parse_smiles("O=O").bonds, [(0, 1, 2)]);
+        assert_eq!(parse_smiles("NN").bonds, [(0, 1, 1)]);
+        let t = crate::physics::config::NN_TRIPLE;
+        let tmpl = MolTemplate::new("N#N");
+        let d = &tmpl.local_pos;
+        let r = sqrt((d[1][0]-d[0][0]).powi(2) + (d[1][1]-d[0][1]).powi(2) + (d[1][2]-d[0][2]).powi(2));
+        assert!((r - t.1).abs() < 1e-9, "N≡N laid out at {r}");
+        let (mut atoms, mut bonds, mut angles) = (Vec::new(), Vec::new(), Vec::new());
+        place_molecule(&tmpl, &[], &[], 0.0, 0.0, 0.0, &IDENTITY, &mut atoms, &mut bonds, &mut angles);
+        assert_eq!((bonds[0].de, bonds[0].r0, bonds[0].alpha), (t.0, t.1, t.2));
+        // A `bond_de` entry still replaces De only; no row (C#C) keeps the table row.
+        let (mut a2, mut b2, mut g2) = (Vec::new(), Vec::new(), Vec::new());
+        place_molecule(&tmpl, &[], &[941.2], 0.0, 0.0, 0.0, &IDENTITY, &mut a2, &mut b2, &mut g2);
+        assert_eq!((b2[0].de, b2[0].r0), (941.2, t.1));
+        let cc = MolTemplate::new("C#C");
+        let (mut a3, mut b3, mut g3) = (Vec::new(), Vec::new(), Vec::new());
+        place_molecule(&cc, &[], &[], 0.0, 0.0, 0.0, &IDENTITY, &mut a3, &mut b3, &mut g3);
+        let base = (16 + 1) * 7;
+        assert_eq!((b3[0].de, b3[0].r0, b3[0].alpha), (PAIR_TABLE[base], PAIR_TABLE[base + 1], PAIR_TABLE[base + 2]));
+    }
 }

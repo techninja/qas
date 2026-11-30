@@ -5,7 +5,7 @@
 //! mutable state, so a Matrix_Cell can call it on any Rayon thread with
 //! `Vec<u8>` sinks and get the same bytes as the command line (Req 22.16).
 
-use super::{load_legacy_scene, output, LegacyScene, SpikeDetector};
+use super::{commands, load_legacy_scene, molecules, output, LegacyScene, SpikeDetector};
 use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::time::Instant;
@@ -58,6 +58,9 @@ pub struct RunParams {
     /// Ignition uses photolysis (mode 0) with this energy per target pair.
     /// Only takes effect when an ignition fires.
     pub photon: Option<f64>,
+    /// `--commands`: timestamped user commands, sorted by frame; each
+    /// applies after `frame` frames, before a `spark` at the same frame.
+    pub commands: Vec<commands::Timed>,
     pub frames: u64,
     pub output: OutputFlags,
 }
@@ -75,6 +78,7 @@ impl RunParams {
             spark:  a.spark_at,
             legacy_spark: a.spark && a.spark_at.is_none(),
             photon: a.photon,
+            commands: Vec::new(),
             frames: a.frames.unwrap_or(0),
             output: OutputFlags {
                 csv: a.csv, atoms: a.atoms, bo: a.bo, reaction: a.reaction, bonds: a.bonds, molecules: a.molecules,
@@ -106,6 +110,14 @@ pub struct CellProbe {
     pub etot0:    Option<f64>,
     /// `st.obs` overflow counter after the last frame.
     pub overflow: u64,
+    /// Input: capture `traj` every this many printed frames (0 = off).
+    pub traj_stride: u64,
+    /// `detail: traj` frames: frame 0, then every `traj_stride` printed
+    /// frames. Collected here in the CLI, outside the kernel step.
+    pub traj: Vec<super::matrix::row::TrajFrame>,
+    /// Charge_Model the scene ran under a Charge_Model preset (`sqe::model_used`:
+    /// "qeq", "sqe", "qeq-fallback"); None without one.
+    pub charge_model_used: Option<String>,
 }
 
 impl CellProbe {
@@ -117,7 +129,7 @@ impl CellProbe {
             formed: &self.formed, broken: &self.broken,
             spark_fired: self.spark_fired, state_hash: self.state_hash,
             t_k: &self.t_k, p_bar: &self.p_bar, etot: &self.etot, etot0: self.etot0,
-            overflow: self.overflow,
+            overflow: self.overflow, charge_model_used: self.charge_model_used.as_deref(),
         }
     }
 }
@@ -148,6 +160,20 @@ impl LoadedScene {
             LoadedScene::Builtin(def) => def.ignition_spec(),
         }
     }
+    /// Fire the ignition now. Built-in scenes go through
+    /// `SceneDef::fire_ignition` (the `wasm_fire_ignition` path, so Photolysis
+    /// and ThermalPulse fire as in the browser); legacy scenes call
+    /// `inject_energy` with `ignition()` and the `--photon` override.
+    pub fn fire(&self, st: &mut State, photon: Option<f64>) {
+        match self {
+            LoadedScene::Builtin(def) => def.fire_ignition(st, photon),
+            LoadedScene::Legacy(_) => {
+                let (_, mut mode, a, b, mut e) = self.ignition();
+                if let Some(p) = photon { mode = 0; e = p; }
+                inject_energy(st, mode, a, b, e);
+            }
+        }
+    }
 }
 
 /// Fresh `State` for `p`: scene, preset, seed, then the bath, γ, and Morse
@@ -167,6 +193,9 @@ pub fn build_state(p: &RunParams) -> Result<(State, LoadedScene), String> {
         load_legacy_scene(&mut st, &sc);
         LoadedScene::Legacy(sc)
     };
+    // Design error table: an Ewald box that needs more than the preset's
+    // kmax is a scene load error; no run starts.
+    st.elec_box_check().map_err(|e| format!("scene '{}' with config '{}': {e}", p.scene, st.cfg.name))?;
     if let Some(t) = p.bath {
         let g = st.gamma;
         st.bath_temp = t;
@@ -214,12 +243,25 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
                         -> Result<State, String> {
     let (mut st, scene) = build_state(p)?;
     on_init(&st);
-    let (default_frame, mut mode, el_a, el_b, mut energy_kj) = scene.ignition();
-    if let Some(e) = p.photon { mode = 0; energy_kj = e; }
+    if st.cfg.charge_model != ChargeModel::None {
+        probe.charge_model_used = Some(sqe::model_used(&st).to_string());
+    }
+    // `sqe-*` run header (design Component 9): the model used and, for a
+    // scene outside HSTF, the missing elements and load-time edge pairs.
+    if matches!(st.cfg.charge_model, ChargeModel::Sqe { .. }) {
+        writeln!(err, "[charge_model] preset={} model={} {}", st.cfg.name, sqe::model_used(&st), sqe::fallback_detail(&st))
+            .map_err(io_err)?;
+    }
+    // `eeqbc-*` run header: the scene's capacitance cutoff and elements.
+    if matches!(st.cfg.charge_model, ChargeModel::Eeqbc { .. }) {
+        writeln!(err, "[charge_model] preset={} model={} {}", st.cfg.name, sqe::model_used(&st), eeqbc::run_detail(&st))
+            .map_err(io_err)?;
+    }
+    let default_frame = scene.ignition().0;
 
     if p.legacy_spark && p.spark.is_none() {
         for _ in 0..default_frame { step_frame_inner(&mut st); }
-        inject_energy(&mut st, mode, el_a, el_b, energy_kj);
+        scene.fire(&mut st, p.photon);
         probe.spark_fired = true;
         writeln!(err, "[ignition] fired at frame {default_frame}").map_err(io_err)?;
     }
@@ -233,10 +275,16 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
     // Frame-0 Observables; recomputing forces here does not change later frames.
     refresh_obs(&mut st);
     probe.etot0 = Some(st.obs[OBS_ETOT]);
+    if probe.traj_stride > 0 { probe.traj.push(molecules::traj_frame(&st, 0)); }
 
+    let mut next_cmd = 0;
     for k in 0..p.frames {
+        while let Some(c) = p.commands.get(next_cmd).filter(|c| c.frame <= k) {
+            commands::apply(&mut st, &scene, &c.cmd);
+            next_cmd += 1;
+        }
         if p.spark == Some(k) {
-            inject_energy(&mut st, mode, el_a, el_b, energy_kj);
+            scene.fire(&mut st, p.photon);
             probe.spark_fired = true;
             writeln!(err, "[ignition] fired at frame {k}").map_err(io_err)?;
         }
@@ -255,6 +303,9 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
         probe.t_k.push(st.obs[OBS_T]);
         probe.p_bar.push(st.obs[OBS_P]);
         probe.etot.push(st.obs[OBS_ETOT]);
+        if probe.traj_stride > 0 && (k + 1) % probe.traj_stride == 0 {
+            probe.traj.push(molecules::traj_frame(&st, k + 1));
+        }
         // Same reporter events as the `events` column and `--events` lines.
         for (i, j, formed) in output::frame_events(&st) {
             let key = pair_key(st.el_idx[i], st.el_idx[j]);
@@ -280,6 +331,20 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
     if p.output.bonds    { output::print_bond_summary(err, &st).map_err(io_err)?; }
     if p.output.molecules { output::print_molecules(err, &st).map_err(io_err)?; }
 
+    if matches!(st.cfg.charge_model, ChargeModel::Sqe { .. }) {
+        let q = st.qeq;
+        writeln!(err, "[charge_model] solves={} fails={} iters_mean={:.2} iters_max={} edges_last={} uncovered_edges={}",
+                 q.solves, q.fails, q.iters_total as f64 / q.solves.max(1) as f64, q.iters_max, q.edges_last,
+                 q.uncovered_edges).map_err(io_err)?;
+    }
+    if matches!(st.cfg.charge_model, ChargeModel::Eeqbc { .. }) {
+        let q = st.qeq;
+        let qmax = st.slots.iter().map(|&i| st.atoms[i * ATOM_STRIDE + 10].abs()).fold(0.0f64, f64::max);
+        writeln!(err, "[charge_model] solves={} fails={} iters_mean={:.2} iters_max={} adj_solves={} adj_fails={} \
+                       adj_iters_mean={:.2} adj_iters_max={} max_abs_q_final={:.4}",
+                 q.solves, q.fails, q.iters_total as f64 / q.solves.max(1) as f64, q.iters_max, q.adj_solves, q.adj_fails,
+                 q.adj_iters_total as f64 / q.adj_solves.max(1) as f64, q.adj_iters_max, qmax).map_err(io_err)?;
+    }
     probe.state_hash = state_hash(&st);
     probe.overflow = st.overflow;
     if st.overflow > 0 {
@@ -305,6 +370,53 @@ mod tests {
         let (mut o, mut e, mut probe) = (Vec::new(), Vec::new(), CellProbe::default());
         run_single(p, &mut o, &mut e, &mut probe).unwrap();
         (String::from_utf8(o).unwrap(), String::from_utf8(e).unwrap(), probe)
+    }
+
+    /// Task 5.31 (G39, G27): `hb-intermol` damps intermolecular H···O out of
+    /// the overcoordination sum, which G27's linear onset uses to stop H₃O.
+    /// On the T24 `knallgas` runs (spark at frame 10, catalog seed +0..+11),
+    /// the H₃O + H₃O₂ count summed over the snapshots of the T24 window end
+    /// (frames 2510..=3010, every 50) is within one persistent molecule of
+    /// `baseline-pre-hb` (the `baseline` before the 5.31 fold) and below a
+    /// third of `diag-g36-no-oclin` (no G27 term, the sink G27 closed).
+    /// Recorded: 29 / 34 / 152.
+    #[test]
+    fn hb_intermol_does_not_bring_back_the_knallgas_h3o_sink() {
+        let def = wasm_kernel::scenes::SCENES.iter().find(|d| d.id == "knallgas").unwrap();
+        let s0 = wasm_kernel::scenes::layout_seed(def).unwrap_or(0);
+        // (H₃O + H₃O₂ over the snapshots, H₂O at frame 3010) of one run.
+        let sink = |cfg: &str, k: u64| -> (u32, u32) {
+            let seed = s0.wrapping_add(k).to_string();
+            let argv = ["knallgas", "2510", "--spark-at", "10", "--seed", &seed, "--config", cfg];
+            let mut p = RunParams::from_args(&super::super::args::parse(&argv).unwrap());
+            p.output.no_timing = true;
+            let (mut o, mut e, mut probe) = (Vec::new(), Vec::new(), CellProbe::default());
+            let mut st = run_single_state(&p, &mut o, &mut e, &mut probe, &mut |_| {}).unwrap();
+            let count = |st: &State| {
+                let f = molecules::formulas(st);
+                ["H3O", "H3O2"].iter().map(|k| f.get(*k).copied().unwrap_or(0)).sum::<u32>()
+            };
+            let mut n = count(&st);
+            for _ in 0..10 {
+                for _ in 0..50 { step_frame_inner(&mut st); }
+                n += count(&st);
+            }
+            (n, molecules::formulas(&st).get("H2O").copied().unwrap_or(0))
+        };
+        let mut tot = [0u32; 3];
+        for k in 0..12 {
+            let r = ["baseline-pre-hb", "hb-intermol", "diag-g36-no-oclin"].map(|c| sink(c, k));
+            eprintln!("knallgas seed +{k}: H3O+H3O2 snapshots pre-hb {} hb-intermol {} no-oclin {}; \
+                       H2O {} / {} / {}", r[0].0, r[1].0, r[2].0, r[0].1, r[1].1, r[2].1);
+            for c in 0..3 { tot[c] += r[c].0; }
+        }
+        eprintln!("totals: pre-hb {} hb-intermol {} no-oclin {}", tot[0], tot[1], tot[2]);
+        // One H₃O that lives through the window counts 11, and which seeds
+        // grow one is chaotic, so the margin is one such molecule; the sink
+        // itself (no G27 term) is several times larger.
+        assert!(tot[1] <= tot[0] + 11, "H3O sink under hb-intermol: {} vs baseline-pre-hb {}", tot[1], tot[0]);
+        assert!(3 * tot[1] < tot[2], "hb-intermol {} near the no-oclin sink {}", tot[1], tot[2]);
+        assert!(tot[2] > tot[0] + 11, "reference: no-oclin {} should show the sink (baseline-pre-hb {})", tot[2], tot[0]);
     }
 
     #[test]

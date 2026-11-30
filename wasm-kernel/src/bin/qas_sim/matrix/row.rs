@@ -23,6 +23,12 @@
 //! (each the sorted union of keys over all rows written), then `products`
 //! as `F:n;F:n` sorted by formula. `detail` is JSONL-only.
 //!
+//! ## `traj` detail
+//! `"traj":{"stride":N,"frames":[{"frame":k,"i":[..],"el":[..],"pos":[x0,y0,z0,..],
+//! "vel":[..],"q":[..],"comp":null}]}`: frame 0, then every N printed frames;
+//! atoms in slot order. `comp` is `null` or `{"z","n","ne","formal"}` lists
+//! (filled in Phase C). Non-finite floats are written as `null` and read as NaN.
+//!
 //! ## JSONL
 //! One object per line, keys in the order of the design's Matrix_Row example,
 //! absent values as `null`, then the requested `detail` items.
@@ -62,6 +68,11 @@ pub struct AtomRec { pub i: usize, pub el: String, pub x: f64, pub y: f64, pub z
 #[derive(Clone, Debug, PartialEq)]
 pub struct BondRec { pub i: usize, pub j: usize, pub pair: String }
 
+/// One molecule of `detail: molecules` (Req 24.1): Hill formula, slots
+/// (ascending), net charge (e) and |μ| (D) of the final state.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MolRec { pub formula: String, pub atoms: Vec<usize>, pub q: f64, pub dipole_d: f64 }
+
 /// Captured standard output and standard error of a cell.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Captured { pub stdout: String, pub stderr: String }
@@ -70,12 +81,40 @@ pub struct Captured { pub stdout: String, pub stderr: String }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AtomsDetail { pub init: Vec<AtomRec>, pub final_: Vec<AtomRec> }
 
+/// Per-atom composition of a `traj` frame (design D11), in slot order. The
+/// kernel has no composition buffers yet, so frames carry `None` until
+/// Phase C fills them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TrajComp { pub z: Vec<u8>, pub n: Vec<i16>, pub ne: Vec<u8>, pub formal: Vec<i8> }
+
+/// One frame of `detail: traj:<stride>`: active atoms in slot order.
+/// `pos` and `vel` are flat `[x0, y0, z0, x1, …]` (pm, pm/fs); `q` is the
+/// per-atom partial charge (e).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TrajFrame {
+    /// Printed-frame index: 0 is the state before the first step.
+    pub frame: u64,
+    pub i: Vec<usize>,
+    pub el: Vec<String>,
+    pub pos: Vec<f64>,
+    pub vel: Vec<f64>,
+    pub q: Vec<f64>,
+    pub comp: Option<TrajComp>,
+}
+
+/// `detail: traj:<stride>`: frame 0, then every `stride` printed frames.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Traj { pub stride: u64, pub frames: Vec<TrajFrame> }
+
 /// Detail items requested by the block (Req 22.18). `None` = not requested.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Detail {
     pub output: Option<Captured>,
     pub atoms: Option<AtomsDetail>,
     pub bond_list: Option<Vec<BondRec>>,
+    pub traj: Option<Traj>,
+    /// `detail: molecules`: per-molecule net charge and `dipole_D`.
+    pub molecules: Option<Vec<MolRec>>,
 }
 
 /// One Matrix_Row (Req 22.17).
@@ -115,6 +154,10 @@ pub struct Row {
     pub spark_fired: bool,
     pub state_hash: Option<u64>,
     pub overflow: u64,
+    /// Charge_Model the scene ran (`sqe::model_used`), only under a
+    /// Charge_Model preset. JSONL only (`charge_model_used`), omitted when
+    /// None; not a CSV column.
+    pub charge_model_used: Option<String>,
     pub status: Status,
     pub error: Option<String>,
     pub detail: Detail,
@@ -136,6 +179,8 @@ pub struct ProbeView<'a> {
     /// E_tot at frame 0; `None` falls back to the first printed frame.
     pub etot0: Option<f64>,
     pub overflow: u64,
+    /// `sqe::model_used` of a Charge_Model run; None without one.
+    pub charge_model_used: Option<&'a str>,
 }
 /// `v[start..end]` clamped to `v`; all of `v` without a window.
 fn window(v: &[f64], w: Option<(u64, u64)>) -> &[f64] {
@@ -182,7 +227,7 @@ impl Row {
             etot0_kj: None, etot_final_kj: None, etot_drift_max: None,
             bonds: Counts::new(), formed: Counts::new(), broken: Counts::new(), products: Counts::new(),
             frame_ms_mean: None, frame_ms_p95: None, spark_fired: false, state_hash: None,
-            overflow: 0, status: Status::Ok, error: None, detail: Detail::default(),
+            overflow: 0, charge_model_used: None, status: Status::Ok, error: None, detail: Detail::default(),
         }
     }
 
@@ -209,6 +254,7 @@ impl Row {
         r.etot_final_kj = p.etot.last().copied().and_then(finite);
         r.etot_drift_max = drift_max(e0, p.etot);
         r.overflow = p.overflow;
+        r.charge_model_used = p.charge_model_used.map(str::to_string);
         r
     }
 
@@ -431,6 +477,7 @@ impl Row {
             spark_fired: parse_num("spark_fired", get("spark_fired")?)?,
             state_hash: parse_hash(get("state_hash")?)?,
             overflow: parse_num("overflow", get("overflow")?)?,
+            charge_model_used: None,
             status: Status::parse(status).ok_or_else(|| format!("status: '{status}'"))?,
             error: (!error.is_empty()).then(|| error.to_string()),
             detail: Detail::default(),
@@ -476,6 +523,9 @@ pub fn row_to_jsonl(r: &Row) -> String {
         r.overflow, js(r.status.as_str()),
         r.error.as_deref().filter(|e| !e.is_empty()).map(js).unwrap_or_else(|| "null".into()),
     );
+    if let Some(m) = &r.charge_model_used {
+        s.push_str(&format!(",\"charge_model_used\":{}", js(m)));
+    }
     if let Some(o) = &r.detail.output {
         s.push_str(&format!(",\"output\":{{\"stdout\":{},\"stderr\":{}}}", js(&o.stdout), js(&o.stderr)));
     }
@@ -487,8 +537,32 @@ pub fn row_to_jsonl(r: &Row) -> String {
             .map(|b| format!("{{\"i\":{},\"j\":{},\"pair\":{}}}", b.i, b.j, js(&b.pair))).collect();
         s.push_str(&format!(",\"bond_list\":[{}]", items.join(",")));
     }
+    if let Some(t) = &r.detail.traj {
+        let frames: Vec<String> = t.frames.iter().map(jtraj_frame).collect();
+        s.push_str(&format!(",\"traj\":{{\"stride\":{},\"frames\":[{}]}}", t.stride, frames.join(",")));
+    }
+    if let Some(m) = &r.detail.molecules {
+        let items: Vec<String> = m.iter().map(|m| format!("{{\"formula\":{},\"atoms\":{},\"q\":{},\"dipole_D\":{}}}",
+            js(&m.formula), jlist(&m.atoms, |x| x.to_string()), jf(m.q), jf(m.dipole_d))).collect();
+        s.push_str(&format!(",\"molecules\":[{}]", items.join(",")));
+    }
     s.push('}');
     s
+}
+
+fn jlist<T>(v: &[T], f: impl Fn(&T) -> String) -> String {
+    format!("[{}]", v.iter().map(f).collect::<Vec<_>>().join(","))
+}
+fn jtraj_frame(f: &TrajFrame) -> String {
+    let comp = match &f.comp {
+        None => "null".to_string(),
+        Some(c) => format!("{{\"z\":{},\"n\":{},\"ne\":{},\"formal\":{}}}",
+            jlist(&c.z, |x| x.to_string()), jlist(&c.n, |x| x.to_string()),
+            jlist(&c.ne, |x| x.to_string()), jlist(&c.formal, |x| x.to_string())),
+    };
+    format!("{{\"frame\":{},\"i\":{},\"el\":{},\"pos\":{},\"vel\":{},\"q\":{},\"comp\":{}}}",
+        f.frame, jlist(&f.i, |x| x.to_string()), jlist(&f.el, |e| js(e)),
+        jlist(&f.pos, |x| jf(*x)), jlist(&f.vel, |x| jf(*x)), jlist(&f.q, |x| jf(*x)), comp)
 }
 
 fn field<'a>(o: &'a serde_json::Map<String, Value>, k: &str) -> Result<&'a Value, String> {
@@ -516,6 +590,41 @@ fn parse_atoms(v: &Value, k: &str) -> Result<Vec<AtomRec>, String> {
             x: jnum(field(o, "x")?, "x")?, y: jnum(field(o, "y")?, "y")?, z: jnum(field(o, "z")?, "z")?,
         })
     }).collect()
+}
+fn jarr<'a>(v: &'a Value, k: &str) -> Result<&'a Vec<Value>, String> {
+    v.as_array().ok_or_else(|| format!("{k}: not an array"))
+}
+/// Float list; `null` (a non-finite value on write) reads as NaN.
+fn jfloats(v: &Value, k: &str) -> Result<Vec<f64>, String> {
+    jarr(v, k)?.iter().map(|x| if x.is_null() { Ok(f64::NAN) } else { jnum(x, k) }).collect()
+}
+fn jints<T: TryFrom<i64>>(v: &Value, k: &str) -> Result<Vec<T>, String> {
+    jarr(v, k)?.iter().map(|x| {
+        let n = x.as_i64().ok_or_else(|| format!("{k}: not an integer"))?;
+        T::try_from(n).map_err(|_| format!("{k}: {n} out of range"))
+    }).collect()
+}
+fn parse_traj(v: &Value) -> Result<Traj, String> {
+    let o = v.as_object().ok_or("traj: not an object")?;
+    let frames = jarr(field(o, "frames")?, "traj.frames")?.iter().map(|f| {
+        let fo = f.as_object().ok_or("traj.frames: item not an object")?;
+        let comp = field(fo, "comp")?;
+        let comp = if comp.is_null() { None } else {
+            let co = comp.as_object().ok_or("comp: not an object")?;
+            Some(TrajComp {
+                z: jints(field(co, "z")?, "comp.z")?, n: jints(field(co, "n")?, "comp.n")?,
+                ne: jints(field(co, "ne")?, "comp.ne")?, formal: jints(field(co, "formal")?, "comp.formal")?,
+            })
+        };
+        Ok(TrajFrame {
+            frame: ju(field(fo, "frame")?, "frame")?,
+            i: jarr(field(fo, "i")?, "i")?.iter().map(|x| ju(x, "i").map(|n| n as usize)).collect::<Result<_, _>>()?,
+            el: jarr(field(fo, "el")?, "el")?.iter().map(|x| jstr(x, "el")).collect::<Result<_, _>>()?,
+            pos: jfloats(field(fo, "pos")?, "pos")?, vel: jfloats(field(fo, "vel")?, "vel")?,
+            q: jfloats(field(fo, "q")?, "q")?, comp,
+        })
+    }).collect::<Result<_, String>>()?;
+    Ok(Traj { stride: ju(field(o, "stride")?, "traj.stride")?, frames })
 }
 
 impl Row {
@@ -553,6 +662,22 @@ impl Row {
                 })
             }).collect::<Result<_, String>>()?);
         }
+        if let Some(t) = o.get("traj") { detail.traj = Some(parse_traj(t)?); }
+        if let Some(m) = o.get("molecules") {
+            detail.molecules = Some(jarr(m, "molecules")?.iter().map(|x| {
+                let mo = x.as_object().ok_or("molecules: item not an object")?;
+                let num = |k: &str| -> Result<f64, String> {
+                    let v = field(mo, k)?;
+                    if v.is_null() { Ok(f64::NAN) } else { jnum(v, k) }
+                };
+                Ok(MolRec {
+                    formula: jstr(field(mo, "formula")?, "formula")?,
+                    atoms: jarr(field(mo, "atoms")?, "atoms")?.iter().map(|a| ju(a, "atoms").map(|n| n as usize))
+                        .collect::<Result<_, _>>()?,
+                    q: num("q")?, dipole_d: num("dipole_D")?,
+                })
+            }).collect::<Result<_, String>>()?);
+        }
         Ok(Row {
             block: jstr(g("block")?, "block")?,
             cell: ju(g("cell")?, "cell")? as usize,
@@ -575,6 +700,10 @@ impl Row {
                 parse_hash(&jstr(v, k)?)?.ok_or_else(|| format!("{k}: empty"))
             })?,
             overflow: ju(g("overflow")?, "overflow")?,
+            charge_model_used: match o.get("charge_model_used") {
+                Some(v) => Some(jstr(v, "charge_model_used")?),
+                None => None,
+            },
             status: Status::parse(&status).ok_or_else(|| format!("status: '{status}'"))?,
             error: jopt(g("error")?, "error", jstr)?,
             detail,
@@ -604,7 +733,7 @@ mod tests {
         let ms = [2.0, 1.0, 4.0, 3.0];
         let p = ProbeView { ke_ratio: &ke, frame_ms: &ms, formed: &formed, broken: &broken,
                             spark_fired: true, state_hash: 0x9f1c_0a2b_44e8_d613,
-                            t_k: &[], p_bar: &[], etot: &[], etot0: None, overflow: 0 };
+                            t_k: &[], p_bar: &[], etot: &[], etot0: None, overflow: 0, charge_model_used: None };
         let bonds: Counts = [("H-H".to_string(), 4), ("O-O".to_string(), 2)].into();
         let products: Counts = [("H2".to_string(), 4), ("O2".to_string(), 2)].into();
         Row::from_probe(&cell(), &p, bonds, products)
@@ -624,7 +753,7 @@ mod tests {
         let (t, pb, e) = ([100.0, 200.0, 300.0, 400.0], [1.0, f64::NAN, 3.0, 5.0], [-10.0, -10.5, -9.0]);
         let p = ProbeView { ke_ratio: &[], frame_ms: &[], formed: &r.formed, broken: &r.broken,
                             spark_fired: false, state_hash: 0, t_k: &t, p_bar: &pb, etot: &e,
-                            etot0: Some(-10.0), overflow: 2 };
+                            etot0: Some(-10.0), overflow: 2, charge_model_used: None };
         let o = Row::from_probe(&c, &p, Counts::new(), Counts::new());
         assert_eq!((o.t_final_k, o.t_mean_k), (Some(400.0), Some(250.0)));
         assert_eq!(o.p_mean_bar, None, "NaN pressure in the window is absent");
@@ -669,6 +798,14 @@ mod tests {
                 final_: vec![],
             }),
             bond_list: Some(vec![BondRec { i: 0, j: 1, pair: "H-H".into() }]),
+            traj: Some(Traj { stride: 5, frames: vec![
+                TrajFrame { frame: 0, i: vec![0, 3], el: vec!["H".into(), "O".into()],
+                            pos: vec![1.5, -2.0, 0.0, 3.0, 4.0, 5.0], vel: vec![0.1; 6], q: vec![0.41, -0.82],
+                            comp: None },
+                TrajFrame { frame: 5, i: vec![], el: vec![], pos: vec![], vel: vec![], q: vec![],
+                            comp: Some(TrajComp { z: vec![8], n: vec![-1], ne: vec![9], formal: vec![-1] }) },
+            ] }),
+            molecules: Some(vec![MolRec { formula: "H2O".into(), atoms: vec![0, 1, 2], q: 0.0, dipole_d: 1.8473 }]),
         };
         let line = row_to_jsonl(&r);
         assert!(!line.contains('\n'));

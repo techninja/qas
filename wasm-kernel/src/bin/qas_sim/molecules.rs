@@ -8,7 +8,7 @@
 //! then the other symbols alphabetically, with a count suffix above 1.
 #![allow(dead_code)]
 
-use crate::matrix::row::{AtomRec, BondRec, Counts};
+use crate::matrix::row::{AtomRec, BondRec, Counts, MolRec, TrajFrame};
 use crate::output::EL_SYMS;
 use crate::single::pair_key;
 use std::collections::BTreeMap;
@@ -80,6 +80,83 @@ pub fn atom_list(st: &State) -> Vec<AtomRec> {
     }).collect()
 }
 
+/// One `detail: traj` frame: positions, velocities, and the current per-atom
+/// charge (`atoms[i·ATOM_STRIDE + 10]`) of the active slots in slot order.
+/// Composition stays `None` until the kernel has composition buffers.
+pub fn traj_frame(st: &State, frame: u64) -> TrajFrame {
+    let n = st.slots.len();
+    let mut f = TrajFrame { frame, i: Vec::with_capacity(n), el: Vec::with_capacity(n),
+        pos: Vec::with_capacity(3 * n), vel: Vec::with_capacity(3 * n), q: Vec::with_capacity(n), comp: None };
+    for &i in &st.slots {
+        let a = &st.atoms[i*ATOM_STRIDE..(i+1)*ATOM_STRIDE];
+        f.i.push(i);
+        f.el.push(sym(st.el_idx[i]).to_string());
+        f.pos.extend_from_slice(&a[0..3]);
+        f.vel.extend_from_slice(&a[3..6]);
+        f.q.push(a[10]);
+    }
+    f
+}
+
+/// e·pm per debye: 1 D = 10⁻²¹/c C·m = 3.33564·10⁻³⁰ C·m over
+/// 1.602176634·10⁻¹⁹ C · 10⁻¹² m (the constant of `metricsDipole.js`).
+pub const E_PM_PER_DEBYE: f64 = 20.819434;
+
+/// Per-molecule net charge and Dipole_Moment (Req 24.1) of the final state.
+///
+/// Molecules are the connected components of the reported-bond graph (as
+/// `formulas`), in order of their lowest slot. Each molecule is unwrapped
+/// along its bonds by minimum-image steps from that lowest slot, then
+/// μ = Σ qᵢ (rᵢ − r̄) with r̄ the geometric centre of the unwrapped molecule
+/// (origin-independent for a neutral molecule and box-independent for an
+/// ion, as `metricsDipole.js`), q = `atoms[i·ATOM_STRIDE + 10]` (e), and
+/// `dipole_d` = |μ| / `E_PM_PER_DEBYE`. Reporting only: allocates.
+pub fn dipoles(st: &State) -> Vec<MolRec> {
+    let mut slots = st.slots.clone();
+    slots.sort_unstable();
+    let pos: BTreeMap<usize, usize> = slots.iter().enumerate().map(|(k, &a)| (a, k)).collect();
+    let mut adj = vec![Vec::new(); slots.len()];
+    for (i, j) in reported_bonds(st) {
+        if let (Some(&a), Some(&b)) = (pos.get(&i), pos.get(&j)) { adj[a].push(b); adj[b].push(a); }
+    }
+    let p = |i: usize| [st.atoms[i*ATOM_STRIDE], st.atoms[i*ATOM_STRIDE+1], st.atoms[i*ATOM_STRIDE+2]];
+    let mut seen = vec![false; slots.len()];
+    let mut out = Vec::new();
+    for start in 0..slots.len() {
+        if seen[start] { continue; }
+        seen[start] = true;
+        let mut un: Vec<(usize, [f64; 3])> = vec![(slots[start], p(slots[start]))];
+        let mut queue = std::collections::VecDeque::from([(start, 0usize)]);
+        while let Some((k, uk)) = queue.pop_front() {
+            for &n in &adj[k] {
+                if seen[n] { continue; }
+                seen[n] = true;
+                let (a, b) = (p(slots[k]), p(slots[n]));
+                let (dx, dy, dz) = mic(b[0] - a[0], b[1] - a[1], b[2] - a[2], st.width_pm, st.height_pm, st.depth_pm);
+                let base = un[uk].1;
+                un.push((slots[n], [base[0] + dx, base[1] + dy, base[2] + dz]));
+                queue.push_back((n, un.len() - 1));
+            }
+        }
+        let inv = 1.0 / un.len() as f64;
+        let mut c = [0.0; 3];
+        for (_, r) in &un { for d in 0..3 { c[d] += r[d] * inv; } }
+        let (mut mu, mut q) = ([0.0f64; 3], 0.0f64);
+        let mut counts: BTreeMap<&str, u32> = BTreeMap::new();
+        for &(i, r) in &un {
+            let qi = st.atoms[i*ATOM_STRIDE+10];
+            q += qi;
+            for d in 0..3 { mu[d] += qi * (r[d] - c[d]); }
+            *counts.entry(sym(st.el_idx[i])).or_insert(0) += 1;
+        }
+        let mut atoms: Vec<usize> = un.iter().map(|&(i, _)| i).collect();
+        atoms.sort_unstable();
+        let norm = (mu[0] * mu[0] + mu[1] * mu[1] + mu[2] * mu[2]).sqrt();
+        out.push(MolRec { formula: hill_formula(&counts), atoms, q, dipole_d: norm / E_PM_PER_DEBYE });
+    }
+    out
+}
+
 /// Reported bonds with their pair type (`detail: bond_list`).
 pub fn bond_list(st: &State) -> Vec<BondRec> {
     reported_bonds(st).into_iter()
@@ -112,6 +189,26 @@ mod tests {
         let want: Counts = [("H2O", 1), ("H2", 1), ("Ar", 1), ("H", 1)]
             .iter().map(|&(k, v)| (k.to_string(), v)).collect();
         assert_eq!(m, want);
+    }
+
+    #[test]
+    fn dipole_of_loaded_water_matches_point_charges_and_survives_wrapping() {
+        let mut st = State::new();
+        assert!(load_scene_by_id_seeded(&mut st, "mol_h2o", None));
+        // q_H = 0.33 e at 96 pm, θ = 104.5°: |μ| = 2·0.33·96·cos 52.25° e·pm.
+        let want = 2.0 * 0.33 * 96.0 * 52.25f64.to_radians().cos() / E_PM_PER_DEBYE;
+        let m = dipoles(&st);
+        assert_eq!(m.len(), 1);
+        assert_eq!((m[0].formula.as_str(), m[0].atoms.clone()), ("H2O", vec![0, 1, 2]));
+        assert!((m[0].dipole_d - want).abs() < 1e-5 && m[0].q.abs() < 1e-12, "{m:?} vs {want}");
+        // Shift by 1990 pm in x and wrap: O at 3990, one H wraps to ≈ 66 pm.
+        // The molecule now straddles the boundary; |μ| is unchanged.
+        for &i in &st.slots.clone() {
+            st.atoms[i * ATOM_STRIDE] = (st.atoms[i * ATOM_STRIDE] + 1990.0).rem_euclid(st.width_pm);
+        }
+        assert!(st.atoms[ATOM_STRIDE] < 100.0);
+        let w = dipoles(&st);
+        assert!((w[0].dipole_d - m[0].dipole_d).abs() < 1e-9, "{w:?} vs {m:?}");
     }
 
     #[test]

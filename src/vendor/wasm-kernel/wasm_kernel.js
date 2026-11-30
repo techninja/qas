@@ -11,6 +11,20 @@ export function get_active_slots() {
 }
 
 /**
+ * Formal_Charge (design D9) per active slot in slot order, as f64.
+ * Every value is NaN while `formal_dirty` is set: an atom edit since
+ * the last `qeq::assign_formal`, recomputed at the next Charge_Model
+ * solve. Read-only; feeds the snapshot and the Inspector (Req 9.3).
+ * @returns {Float64Array}
+ */
+export function get_atom_formal() {
+    const ret = wasm.get_atom_formal();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
  * @returns {Float64Array}
  */
 export function get_atom_kinematics() {
@@ -71,7 +85,8 @@ export function get_positions() {
 
 /**
  * Pointer to the Observables `[f64; OBS_LEN]` in wasm memory:
- * `[frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow]`
+ * `[frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow, qeq_fail,
+ * frag_changes]` (the browser views read the first 9)
  * (energies in kJ/mol, P NaN when depth is 0). Updated by `step_frame`.
  * @returns {number}
  */
@@ -137,8 +152,9 @@ export function wasm_add_impulse(slot, dvx, dvy) {
 }
 
 /**
- * Fire the loaded built-in scene's own ignition (the same `inject_energy`
- * call and arguments as the CLI `--spark`/`--spark-at`). Returns false
+ * Fire the loaded built-in scene's own ignition through
+ * `SceneDef::fire_ignition`, the same call as the CLI `--spark`/
+ * `--spark-at` (Spark, Photolysis, or ThermalPulse). Returns false
  * when the state was not loaded by `wasm_load_scene`.
  * @returns {boolean}
  */
@@ -243,7 +259,9 @@ export function wasm_list_configs() {
 }
 
 /**
- * Load a built-in scene by id. Returns true on success.
+ * Load a built-in scene by id. Returns true on success; false for an
+ * unknown id or when the active preset rejects the box (an Ewald box
+ * that needs more than the preset's kmax), which leaves the state empty.
  * @param {string} id
  * @returns {boolean}
  */
@@ -251,6 +269,22 @@ export function wasm_load_scene(id) {
     const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.wasm_load_scene(ptr0, len0);
+    return ret !== 0;
+}
+
+/**
+ * Load a built-in scene by id with the layout seed `seed` instead of
+ * the catalog seed (the CLI `--seed`). Returns true on success (see
+ * `wasm_load_scene`).
+ * @param {string} id
+ * @param {bigint} seed
+ * @returns {boolean}
+ */
+export function wasm_load_scene_seeded(id, seed) {
+    const val2 = BigInt.asIntN(64, seed);
+    const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.wasm_load_scene_seeded(ptr0, len0, val2);
     return ret !== 0;
 }
 

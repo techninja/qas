@@ -13,9 +13,14 @@
 //!   force of ≈ 350, i.e. relative ≈ 3e-7. The Morse and BO_σ terms give
 //!   < 1e-7 kJ/mol/pm absolute (De ≤ ~600, α ≈ 0.02/pm, 1/r0 ≈ 0.01/pm).
 //! * Roundoff is ≈ ε·|E|/h ≈ 2.2e-16 · 5e3 / 1e-3 ≈ 1e-9 kJ/mol/pm.
-//! The check is |F − FD| ≤ 1e-4·|F| + 1e-6 kJ/mol/pm. 1e-4 relative is the
-//! design's tolerance; the 1e-6 absolute floor covers F ≈ 0 (near r0 and the
-//! Morse/LJ balance points) and is still ~1000× above the error budget.
+//! The check is |F − FD| ≤ 1e-4·(|F_morse| + |F_lj| + |F_coul|) + 1e-6
+//! kJ/mol/pm for the summed force (1e-4·|F| + 1e-6 for Morse alone). 1e-4
+//! relative is the design's tolerance, taken against the term magnitudes
+//! because each term's FD error scales with that term: where Morse, LJ, and
+//! Coulomb cancel (saved case N–Na, r = 1.313 pm: net F ≈ 0.045, Coulomb FD
+//! error 1.7e-5) a bound on |F| alone fails on a correct gradient. The 1e-6
+//! absolute floor covers F ≈ 0 (near r0 and the Morse/LJ balance points) and
+//! is still ~1000× above the error budget.
 //!
 //! The FD stencil must not straddle a kink. Kinks inside (0, 2.4·r0) are the
 //! Morse clamp r_c = r0 + MORSE_U_MIN/α, r0 itself (BO_σ is C¹ but not C²
@@ -82,10 +87,18 @@ fn v_morse(p: &Pair, r: f64) -> f64 {
     morse_energy(r, p.de, p.r0, p.al_pm, bond_order_sigma(r, p.r0))
 }
 
-fn force(p: &Pair, qa: f64, qb: f64, r: f64) -> f64 {
+/// The force terms (Morse, LJ, Coulomb) at r; their sum is the pair force.
+fn force_terms(p: &Pair, qa: f64, qb: f64, r: f64) -> [f64; 3] {
     let (sig, eps) = lj(p);
-    morse_force_conservative(r, p.de, p.r0, p.al_pm) + lj_force(r, sig, eps) + coulomb_force(r * r, qa, qb)
+    [morse_force_conservative(r, p.de, p.r0, p.al_pm), lj_force(r, sig, eps), coulomb_force(r * r, qa, qb)]
 }
+/// FD tolerance for a sum of terms: REL times the summed term magnitudes, plus
+/// ABS. Scaling by Σ|Fᵢ| (not |ΣFᵢ|) keeps the check valid where the terms
+/// cancel: each term's FD error is relative to its own size, so a net force
+/// far below the terms (e.g. N–Na at r ≈ 1.3 pm, net 0.045 against a Coulomb
+/// FD error of 1.7e-5) must not shrink the bound. A term with a wrong
+/// gradient still fails unless its error is below 1e-4 of the term sizes.
+fn tol(terms: &[f64; 3]) -> f64 { REL * terms.iter().map(|x| x.abs()).sum::<f64>() + ABS }
 
 fn energy(p: &Pair, qa: f64, qb: f64, r: f64) -> f64 {
     let (sig, eps) = lj(p);
@@ -97,9 +110,9 @@ fn near_kink(p: &Pair, r: f64) -> bool {
     [r_clamp(p), p.r0, LJ_INNER_FRAC * sig, LJ_CUT_FRAC * sig].iter().any(|k| (r - k).abs() < MARGIN)
 }
 
-fn force_taper(p: &Pair, qa: f64, qb: f64, r: f64) -> f64 {
+fn force_terms_taper(p: &Pair, qa: f64, qb: f64, r: f64) -> [f64; 3] {
     let (sig, eps) = lj(p);
-    morse_force_taper(r, p.de, p.r0, p.al_pm, TS, TE) + lj_force(r, sig, eps) + coulomb_force(r * r, qa, qb)
+    [morse_force_taper(r, p.de, p.r0, p.al_pm, TS, TE), lj_force(r, sig, eps), coulomb_force(r * r, qa, qb)]
 }
 fn energy_taper(p: &Pair, qa: f64, qb: f64, r: f64) -> f64 {
     let (sig, eps) = lj(p);
@@ -117,9 +130,10 @@ proptest! {
     ) {
         let r = 1.0 + t * (3.0 * p.r0 - 1.0);
         prop_assume!(!near_kink(&p, r));
-        let f = force_taper(&p, qa, qb, r);
+        let terms = force_terms_taper(&p, qa, qb, r);
+        let f: f64 = terms.iter().sum();
         let fd = -(energy_taper(&p, qa, qb, r + H) - energy_taper(&p, qa, qb, r - H)) / (2.0 * H);
-        prop_assert!((f - fd).abs() <= REL * f.abs() + ABS,
+        prop_assert!((f - fd).abs() <= tol(&terms),
             "pair {:?} q=({qa},{qb}) r={r}: F={f} FD={fd} diff={}", p, (f - fd).abs());
         let fm = morse_force_taper(r, p.de, p.r0, p.al_pm, TS, TE);
         let e = |x: f64| morse_energy_taper(x, p.de, p.r0, p.al_pm, TS, TE);
@@ -137,9 +151,10 @@ proptest! {
     ) {
         let r = 1.0 + t * (2.4 * p.r0 - MARGIN - 1.0);
         prop_assume!(!near_kink(&p, r));
-        let f = force(&p, qa, qb, r);
+        let terms = force_terms(&p, qa, qb, r);
+        let f: f64 = terms.iter().sum();
         let fd = -(energy(&p, qa, qb, r + H) - energy(&p, qa, qb, r - H)) / (2.0 * H);
-        prop_assert!((f - fd).abs() <= REL * f.abs() + ABS,
+        prop_assert!((f - fd).abs() <= tol(&terms),
             "pair {:?} q=({qa},{qb}) r={r}: F={f} FD={fd} diff={}", p, (f - fd).abs());
     }
 

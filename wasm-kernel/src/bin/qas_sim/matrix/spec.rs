@@ -18,7 +18,24 @@ pub const MAX_RANGE_LEN: u64 = 100_000;
 /// Preset used when a block has no `preset` axis (Req 22.5).
 pub const DEFAULT_PRESET: &str = "baseline";
 /// Valid `detail` items (Req 22.18).
-pub const DETAIL_ITEMS: &[&str] = &["output", "atoms", "bond_list"];
+pub const DETAIL_ITEMS: &[&str] = &["output", "atoms", "bond_list", "molecules"];
+/// Prefix of the parameterized `traj:<stride>` detail item (stride ≥ 1).
+pub const TRAJ_PREFIX: &str = "traj:";
+
+/// Stride of a `traj:<stride>` item: `Some(Ok(n))` for n ≥ 1, `Some(Err(_))`
+/// for a malformed or zero stride, `None` when `d` is not a `traj` item.
+pub fn parse_traj_item(d: &str) -> Option<Result<u64, String>> {
+    let s = d.strip_prefix(TRAJ_PREFIX).or_else(|| (d == "traj").then_some(""))?;
+    Some(match s.parse::<u64>() {
+        Ok(n) if n >= 1 => Ok(n),
+        _ => Err(format!("traj stride '{s}' is not an integer >= 1")),
+    })
+}
+
+/// The stride of the first valid `traj:<stride>` item in `detail`.
+pub fn traj_stride(detail: &[String]) -> Option<u64> {
+    detail.iter().find_map(|d| parse_traj_item(d).and_then(Result::ok))
+}
 /// Block id of the block built from `--matrix` options.
 pub const CLI_BLOCK_ID: &str = "cli";
 
@@ -562,10 +579,18 @@ fn validate_block(b: &MatrixBlock, cat: &Catalog) -> Result<(), SpecError> {
                 "omit photon or remove off from spark".into()));
         }
     }
+    let valid_detail = || format!("{}, {TRAJ_PREFIX}<stride>", DETAIL_ITEMS.join(", "));
+    let mut n_traj = 0;
     for d in &b.detail {
-        if !DETAIL_ITEMS.contains(&d.as_str()) {
-            return Err(SpecError::field("detail", format!("unknown detail item '{d}'"), DETAIL_ITEMS.join(", ")));
+        match parse_traj_item(d) {
+            Some(Ok(_)) => n_traj += 1,
+            Some(Err(m)) => return Err(SpecError::field("detail", m, "traj:<stride> with stride >= 1")),
+            None if DETAIL_ITEMS.contains(&d.as_str()) => {}
+            None => return Err(SpecError::field("detail", format!("unknown detail item '{d}'"), valid_detail())),
         }
+    }
+    if n_traj > 1 {
+        return Err(SpecError::field("detail", "more than one traj item", "one traj:<stride>"));
     }
     if let Some((a, z)) = b.obs_window {
         if a >= z { return Err(SpecError::field("obs_window", format!("[{a}, {z}] is empty"), "[start, end] with start < end")); }

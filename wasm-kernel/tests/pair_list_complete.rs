@@ -27,7 +27,7 @@ fn state_with(w: f64, h: f64, d: f64, pos: &[(f64, f64, f64)]) -> State {
 
 fn rebuild(st: &mut State) {
     let (w, h, d) = (st.width_pm, st.height_pm, st.depth_pm);
-    st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d);
+    st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d, st.cfg.cells_uniform);
 }
 
 proptest! {

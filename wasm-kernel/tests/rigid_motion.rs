@@ -1,4 +1,6 @@
 //! Property 13: Potential energy is invariant under rigid motion (Req 5.6).
+//! Also realism-expansion Property 18: Potential energy is invariant under
+//! rigid periodic motion (Req 23.8).
 //!
 //! For any configuration of 2–40 atoms placed far from periodic images, and
 //! any rotation and translation, the total potential energy is unchanged
@@ -19,9 +21,18 @@
 //! PE is read from `st.obs[OBS_PE]` after `refresh_obs`, which rebuilds the
 //! cell list inside `accumulate_forces` before the force pass.
 //!
+//! Both properties run under the `g17-excl` preset, which closes G37
+//! (realism-expansion task 5.9, `tests/g37_exclusion_order.rs`), and under
+//! `baseline`, which has the same strict exclusion since the task 5.27 fold:
+//! under `baseline-pre-b` the 1-3 exclusion cap depends on pair-list order,
+//! so a rigid motion changes the excluded set and the Coulomb and LJ energies.
+//! Layout seeds are drawn from 1..1000 because seed 0 hits G48 (the xorshift
+//! state stays 0 and every atom lands at r = 0); widen to 0..1000 once G48
+//! is fixed.
+//!
 //! Run: `cargo test --release --features cli --test rigid_motion`
 use proptest::prelude::*;
-use wasm_kernel::physics::{mic, refresh_obs, State, ATOM_STRIDE, MAX_ATOMS, OBS_PE, R_CUT};
+use wasm_kernel::physics::{find_config, mic, refresh_obs, State, ATOM_STRIDE, MAX_ATOMS, OBS_PE, R_CUT};
 use wasm_kernel::scenes::load_scene_by_id_seeded;
 
 const SCENES: &[&str] = &[
@@ -29,10 +40,24 @@ const SCENES: &[&str] = &[
     "knallgas", "methane_burn", "neutralization", "sodium_water", "peroxide_decomp",
 ];
 const REL_TOL: f64 = 1e-9;
+/// The preset that closes G37 (1-3 exclusion built from 1-2 bits, no cap).
+const G37_PRESET: &str = "g17-excl";
+/// Presets with the strict exclusion: `g17-excl`, and `baseline` since the
+/// task 5.27 fold of `coul-dsf` (strict exclusion + DSF).
+const G37_CLOSED: [&str; 2] = [G37_PRESET, "baseline"];
 
 fn load(scene: &str, seed: u64) -> State {
+    load_cfg(scene, seed, "baseline")
+}
+
+/// Load `scene` under preset `cfg`. The preset is set both before and after
+/// the load, as `g37_exclusion_order.rs` does, so the scene loader cannot
+/// leave a different config in place.
+fn load_cfg(scene: &str, seed: u64, cfg: &str) -> State {
     let mut st = State::new();
+    st.cfg = find_config(cfg).unwrap_or_else(|| panic!("preset {cfg}"));
     assert!(load_scene_by_id_seeded(&mut st, scene, Some(seed)), "scene {scene}");
+    st.cfg = find_config(cfg).unwrap();
     st.k_iso = 0.0;
     st
 }
@@ -141,20 +166,22 @@ fn water_cluster_pe_invariant_under_quarter_turn() {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 64, .. ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 100, .. ProptestConfig::default() })]
 
-    /// **Validates: Requirements 5.6**
+    // Feature: realism-expansion, Property 18: Potential energy is invariant under rigid periodic motion
+    // Feature: physics-platform-buildout, Property 13: Potential energy is invariant under rigid motion
+    /// **Validates: Requirements 5.6** (physics-platform-buildout), **Requirements 23.8** (realism-expansion)
     #[test]
-    #[ignore = "known failure G37: PE not invariant under periodic translation/rotation on peroxide_decomp (seed 526); see docs/physics-gaps.md"]
     fn pe_invariant_under_rotation_and_translation(
         scene in prop::sample::select(SCENES),
-        seed in 0u64..1000,
+        seed in 1u64..1000, // not 0: G48
         pick in 0usize..MAX_ATOMS,
         n in 2usize..=40,
         q in quat(),
         t in prop::array::uniform3(-5000.0f64..5000.0),
+        preset in prop::sample::select(G37_CLOSED.to_vec()),
     ) {
-        let mut st = load(scene, seed);
+        let mut st = load_cfg(scene, seed, preset);
         isolate_cluster(&mut st, pick, n);
         let e0 = pe(&mut st);
         prop_assert!(e0.is_finite());
@@ -163,15 +190,17 @@ proptest! {
         prop_assert!(close(e0, e1), "{} n={} seed={}: PE {} -> {} (diff {:e})", scene, st.n_atoms, seed, e0, e1, e1 - e0);
     }
 
-    /// **Validates: Requirements 5.6**
+    // Feature: realism-expansion, Property 18: Potential energy is invariant under rigid periodic motion
+    // Feature: physics-platform-buildout, Property 13: Potential energy is invariant under rigid motion
+    /// **Validates: Requirements 5.6** (physics-platform-buildout), **Requirements 23.8** (realism-expansion)
     #[test]
-    #[ignore = "known failure G37: PE not invariant under periodic translation/rotation on peroxide_decomp (seed 526); see docs/physics-gaps.md"]
     fn pe_invariant_under_periodic_translation(
         scene in prop::sample::select(SCENES),
-        seed in 0u64..1000,
+        seed in 1u64..1000, // not 0: G48
         frac in prop::array::uniform3(-2.0f64..2.0),
+        preset in prop::sample::select(G37_CLOSED.to_vec()),
     ) {
-        let mut st = load(scene, seed);
+        let mut st = load_cfg(scene, seed, preset);
         let e0 = pe(&mut st);
         prop_assert!(e0.is_finite());
         let t = [frac[0] * st.width_pm, frac[1] * st.height_pm, frac[2] * st.depth_pm.max(R_CUT)];

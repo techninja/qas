@@ -41,7 +41,8 @@ pub fn parse_pair(v: &str) -> Result<(usize, usize), String> {
     Ok((element(a.trim())?, element(b.trim())?))
 }
 
-fn new_state(cfg: &'static KernelConfig) -> State {
+/// Empty 4000 pm box under `cfg`: tables loaded, no thermostat (also used by `path.rs`).
+pub fn new_state(cfg: &'static KernelConfig) -> State {
     let mut st = State::new();
     st.cfg = cfg;
     st.align = cfg.align;
@@ -53,7 +54,8 @@ fn new_state(cfg: &'static KernelConfig) -> State {
     st
 }
 
-fn add_atom(st: &mut State, el: usize, x: f64) -> usize {
+/// Add one atom of element `el` at (x, 2000, 0) with zero velocity; returns its slot.
+pub fn add_atom(st: &mut State, el: usize, x: f64) -> usize {
     let slot = (0..MAX_ATOMS).find(|&k| !st.active[k]).expect("free slot");
     let b = slot * ATOM_STRIDE;
     let eb = el * EL_STRIDE;

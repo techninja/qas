@@ -146,9 +146,9 @@ fn invalid_specs_name_the_axis_and_valid_values() {
 
 #[test]
 fn detail_items_appear_only_when_requested() {
-    let keys = ["output", "atoms", "bond_list"];
+    let keys = ["output", "atoms", "bond_list", "traj"];
     for (detail, want) in [(None, vec![]), (Some("atoms"), vec!["atoms"]),
-                           (Some("output,atoms,bond_list"), keys.to_vec())] {
+                           (Some("output,atoms,bond_list,traj:2"), keys.to_vec())] {
         let dir = temp_dir("detail");
         let prefix = dir.join("m");
         let mut args = with(&["--no-timing", "--matrix-out", prefix.to_str().unwrap()]);
@@ -167,6 +167,8 @@ fn detail_items_appear_only_when_requested() {
             let r = Row::from_jsonl(line.lines().next().unwrap()).unwrap();
             assert_eq!(r.detail.output.unwrap().stdout.lines().count(), 4); // header + 3 frames
             assert!(r.detail.bond_list.is_some() && r.detail.atoms.is_some());
+            let t = r.detail.traj.unwrap();
+            assert_eq!((t.stride, t.frames.iter().map(|f| f.frame).collect::<Vec<_>>()), (2, vec![0, 2]));
         }
         // The CSV never carries detail items.
         let csv = std::fs::read_to_string(prefix.with_extension("csv")).unwrap();

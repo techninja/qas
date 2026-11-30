@@ -10,6 +10,8 @@ pub fn baoab_substeps(st: &mut State) {
         st.atoms[i*ATOM_STRIDE+7] = 0.0;
         st.atoms[i*ATOM_STRIDE+8] = 0.0;
     }
+    // Charge_Model solve before force call c (0 here, sub + 1 below), `qeq::due`.
+    st.qeq_due = super::qeq::due(&st.cfg.charge_model, 0);
     accumulate_forces(st);
 
     for sub in 0..N_SUB {
@@ -72,6 +74,7 @@ pub fn baoab_substeps(st: &mut State) {
         }
         // PE only on the last substep (positions at the end of the frame).
         st.pe_on = sub == N_SUB - 1;
+        st.qeq_due = super::qeq::due(&st.cfg.charge_model, sub + 1);
         accumulate_forces(st);
         st.pe_on = false;
         for &i in &st.slots {
@@ -113,15 +116,21 @@ pub fn apply_boundary(st: &mut State) {
     // Bitset of bond entries with flags [6] > 0.5 and [5] > 0.5, both
     // orientations: the same predicate as scanning the bond list per pair.
     // The bond list does not change inside this loop.
-    let mut bond_bits = std::mem::take(&mut st.scratch.bond_bits);
-    bond_bits.fill(0);
-    for b in 0..st.n_bonds {
-        if st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 {
-            let bi = st.bonds[b*BOND_STRIDE  ] as usize;
-            let bj = st.bonds[b*BOND_STRIDE+1] as usize;
-            if bi < MAX_ATOMS && bj < MAX_ATOMS {
-                bond_bits[bi*PAIR_WORDS + bj/64] |= 1u64 << (bj & 63);
-                bond_bits[bj*PAIR_WORDS + bi/64] |= 1u64 << (bi & 63);
+    // Under `bo_dynamics` (G19) the skip set is the non-noble BO_σ > BO_ON
+    // pairs of the last `accumulate_forces` call (`scratch.excl12`), which
+    // does not depend on the Bond_Reporter.
+    let bo_dyn = st.cfg.bo_dynamics;
+    let mut bond_bits = std::mem::take(if bo_dyn { &mut st.scratch.excl12 } else { &mut st.scratch.bond_bits });
+    if !bo_dyn {
+        bond_bits.fill(0);
+        for b in 0..st.n_bonds {
+            if st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 {
+                let bi = st.bonds[b*BOND_STRIDE  ] as usize;
+                let bj = st.bonds[b*BOND_STRIDE+1] as usize;
+                if bi < MAX_ATOMS && bj < MAX_ATOMS {
+                    bond_bits[bi*PAIR_WORDS + bj/64] |= 1u64 << (bj & 63);
+                    bond_bits[bj*PAIR_WORDS + bi/64] |= 1u64 << (bi & 63);
+                }
             }
         }
     }
@@ -161,7 +170,7 @@ pub fn apply_boundary(st: &mut State) {
         }
     }
     st.scratch.pair_list = pair_list;
-    st.scratch.bond_bits = bond_bits;
+    if bo_dyn { st.scratch.excl12 = bond_bits; } else { st.scratch.bond_bits = bond_bits; }
 }
 
 pub fn apply_plasma_break(st: &mut State) {
@@ -170,6 +179,7 @@ pub fn apply_plasma_break(st: &mut State) {
     rng ^= rng >> 30; rng = rng.wrapping_mul(0xbf58476d1ce4e5b9);
     rng ^= rng >> 27; rng = rng.wrapping_mul(0x94d049bb133111eb);
     rng ^= rng >> 31;
+    if st.cfg.bo_dynamics { plasma_break_bo(st, rng); return; }
     // Snapshot the reported pairs first: the RNG draws once per live bond entry.
     let mut live = std::mem::take(&mut st.scratch.live_pairs);
     live.clear();
@@ -191,6 +201,38 @@ pub fn apply_plasma_break(st: &mut State) {
         }
     }
     st.scratch.live_pairs = live;
+}
+
+/// `apply_plasma_break` under `bo_dynamics` (G19, Req 23.6): one draw per
+/// non-noble pair with BO_σ > BO_ON (`scratch.excl12` from the last
+/// `accumulate_forces` call), in (i, j) order with i < j. The cooldowns and
+/// `angles_dirty` follow the draw; BROKEN is still emitted only for a
+/// reported pair (Req 9.7), and `force_break` does not touch `excl12`.
+fn plasma_break_bo(st: &mut State, mut rng: u64) {
+    let bits = std::mem::take(&mut st.scratch.excl12);
+    for i in 0..MAX_ATOMS {
+        let row = &bits[i * PAIR_WORDS..(i + 1) * PAIR_WORDS];
+        for w in i / 64..PAIR_WORDS {
+            let mut word = row[w];
+            if w == i / 64 {
+                let b = i & 63;
+                word &= if b == 63 { 0 } else { u64::MAX << (b + 1) };
+            }
+            while word != 0 {
+                let j = w * 64 + word.trailing_zeros() as usize;
+                word &= word - 1;
+                xorshift64(&mut rng);
+                let r = (rng >> 11) as f64 * (1.0 / (1u64 << 53) as f64);
+                if r < 0.35 {
+                    st.cooldowns[i] = 8;
+                    st.cooldowns[j] = 8;
+                    report::force_break(st, i, j);
+                    st.angles_dirty = true;
+                }
+            }
+        }
+    }
+    st.scratch.excl12 = bits;
 }
 pub fn decrement_cooldowns(st: &mut State) {
     for &i in &st.slots { if st.cooldowns[i] > 0 { st.cooldowns[i] -= 1; } }
@@ -214,8 +256,12 @@ pub fn update_positions_cache(st: &mut State) {
 pub fn step_frame_inner(st: &mut State) -> u32 {
     if st.n_atoms == 0 { return 0; }
     st.n_events = 0;
+    st.qeq.fail_frame = 0;
+    st.qeq.frag_changes_frame = 0;
+    // Ignition schedule: end of an active ThermalPulse (bath switch).
+    super::ignition::apply_ignition_schedule(st);
     let (w, h, d) = (st.width_pm, st.height_pm, st.depth_pm);
-    st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d);
+    st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d, st.cfg.cells_uniform);
     baoab_substeps(st);
     if st.align { super::align::apply_alignment(st); }
     apply_boundary(st);

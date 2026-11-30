@@ -62,7 +62,7 @@ fn net_force_squeezed(
         st.atoms[b * ATOM_STRIDE] += r;
     }
     let (w, h, d) = (st.width_pm, st.height_pm, st.depth_pm);
-    st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d);
+    st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d, st.cfg.cells_uniform);
     compute_bond_list(&mut st);
     for &i in &st.slots.clone() { for k in 6..9 { st.atoms[i * ATOM_STRIDE + k] = 0.0; } }
     accumulate_forces(&mut st);
@@ -126,6 +126,17 @@ fn t24_fix_presets_have_zero_net_force() {
                 let (n, sum, abs, _) = net_force_squeezed(scene, 1, usize::MAX, jseed, amp, squeeze, cfg);
                 check(n, sum, abs).unwrap_or_else(|e| panic!("{cfg} {scene} jseed={jseed}: {e}"));
             }
+        }
+    }
+}
+/// `so-quench` (task 3.18): the spin–orbit force is a sum of pair forces
+/// along the bonds, so the net force stays zero.
+#[test]
+fn so_quench_has_zero_net_force() {
+    for &scene in SCENES {
+        for (jseed, amp, squeeze) in [(7u64, 10.0, None), (2, 30.0, None), (3, 5.0, Some(10.0))] {
+            let (n, sum, abs, _) = net_force_squeezed(scene, 1, usize::MAX, jseed, amp, squeeze, "so-quench");
+            check(n, sum, abs).unwrap_or_else(|e| panic!("so-quench {scene} jseed={jseed}: {e}"));
         }
     }
 }

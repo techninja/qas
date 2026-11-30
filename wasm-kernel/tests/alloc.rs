@@ -157,3 +157,369 @@ fn t24_fix_presets_step_without_allocating() {
         }
     }
 }
+/// `so-quench` (task 3.18, Req 39): the spin–orbit term uses only the
+/// preallocated `scratch.so_*` buffers (every scene, `knallgas_3d_ign` included).
+#[test]
+fn so_quench_steps_without_allocating() {
+    assert!(SCENES.iter().any(|d| d.id == "knallgas_3d_ign"));
+    for def in SCENES.iter() {
+        let mut st = Box::new(State::new());
+        st.set_config("so-quench").unwrap();
+        load_scene_def_seeded(&mut st, def, None);
+        for _ in 0..5 { step_frame_inner(&mut st); }
+        let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+        spark(&mut st, cx, cy);
+        assert_no_allocs(&format!("{} (so-quench)", def.id), &mut st);
+    }
+}
+/// `leps-smooth` (task 5.30, G38): the smooth-exclusion switches and
+/// neighbour lists live in the preallocated `scratch.ls`
+/// (`leps::LepsScratch`, sized `MAX_PAIRS`) and the LEPS triple pass uses
+/// stack arrays, so every scene steps without allocating, with a spark
+/// (bonds cross BO_ON) and with the plasma path on.
+#[test]
+fn leps_smooth_steps_without_allocating() {
+    for def in SCENES.iter() {
+        let mut st = Box::new(State::new());
+        st.set_config("leps-smooth").unwrap();
+        load_scene_def_seeded(&mut st, def, None);
+        for _ in 0..5 { step_frame_inner(&mut st); }
+        let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+        spark(&mut st, cx, cy);
+        assert_no_allocs(&format!("{} (leps-smooth)", def.id), &mut st);
+        st.bath_temp = 6000.0;
+        assert_no_allocs(&format!("{} plasma (leps-smooth)", def.id), &mut st);
+    }
+}
+/// `hb-intermol`, `hb-intermol-lj` (task 5.31, G39): the BO_Graph fragment
+/// labels live in the preallocated `scratch.hb_frag` (union-find over the
+/// pair list in place), so every scene steps without allocating, with a
+/// spark (fragments merge and split) and with the plasma path on.
+#[test]
+fn hb_intermol_presets_step_without_allocating() {
+    // `hb-scoped` (task 5.37) only changes a skip test in the same loop.
+    for name in ["hb-intermol", "hb-intermol-lj", "hb-scoped"] {
+        for def in SCENES.iter() {
+            let mut st = Box::new(State::new());
+            st.set_config(name).unwrap();
+            load_scene_def_seeded(&mut st, def, None);
+            for _ in 0..5 { step_frame_inner(&mut st); }
+            let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+            spark(&mut st, cx, cy);
+            assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
+            st.bath_temp = 6000.0;
+            assert_no_allocs(&format!("{} plasma ({name})", def.id), &mut st);
+        }
+    }
+}
+/// `leps-cons` (task 5.35, G38): the conservative entrance channel uses only
+/// stack arrays and the CSR adjacency already built (`leps_cons::cons`), and
+/// the diagnostic split of the old block (`LepsBlock::Diag`, here all parts
+/// on) reads the pass-1 buffers, so every scene steps without allocating,
+/// with a spark and with the plasma path on.
+#[test]
+fn leps_cons_steps_without_allocating() {
+    let cons = wasm_kernel::physics::find_config("leps-cons").unwrap();
+    let split: &'static wasm_kernel::physics::KernelConfig = Box::leak(Box::new(wasm_kernel::physics::KernelConfig {
+        leps_block: wasm_kernel::physics::LepsBlock::Diag { grad: true, nc_ab: true, nc_bc: true },
+        ..*wasm_kernel::physics::find_config("baseline").unwrap() }));
+    for cfg in [cons, split] {
+        for def in SCENES.iter() {
+            let mut st = Box::new(State::new());
+            st.cfg = cfg;
+            load_scene_def_seeded(&mut st, def, None);
+            st.cfg = cfg;
+            for _ in 0..5 { step_frame_inner(&mut st); }
+            let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+            spark(&mut st, cx, cy);
+            let tag = if std::ptr::eq(cfg, cons) { "leps-cons" } else { "leps-block all" };
+            assert_no_allocs(&format!("{} ({tag})", def.id), &mut st);
+            st.bath_temp = 6000.0;
+            assert_no_allocs(&format!("{} plasma ({tag})", def.id), &mut st);
+        }
+    }
+}
+/// `g15-lj` (task 5.1, Req 23.1): the LJ sign fix is a branch on existing
+/// values, so every scene still steps without allocating.
+#[test]
+fn g15_lj_steps_without_allocating() {
+    for def in SCENES.iter() {
+        let mut st = Box::new(State::new());
+        st.set_config("g15-lj").unwrap();
+        load_scene_def_seeded(&mut st, def, None);
+        for _ in 0..5 { step_frame_inner(&mut st); }
+        let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+        spark(&mut st, cx, cy);
+        assert_no_allocs(&format!("{} (g15-lj)", def.id), &mut st);
+    }
+}
+/// `g17-excl` (task 5.3, Req 23.3): `excl12` is preallocated in `Scratch` and
+/// the uncapped 1-3 pass iterates the CSR adjacency in place, so every scene
+/// still steps without allocating.
+#[test]
+fn g17_excl_steps_without_allocating() {
+    for def in SCENES.iter() {
+        let mut st = Box::new(State::new());
+        st.set_config("g17-excl").unwrap();
+        load_scene_def_seeded(&mut st, def, None);
+        for _ in 0..5 { step_frame_inner(&mut st); }
+        let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+        spark(&mut st, cx, cy);
+        assert_no_allocs(&format!("{} (g17-excl)", def.id), &mut st);
+    }
+}
+/// `g18-cells` (task 5.5, Req 23.5): uniform cells never outnumber the
+/// legacy R_CUT cells, so `CellList::head` (sized at `State::new`) does not
+/// grow, and every scene still steps without allocating.
+#[test]
+fn g18_cells_steps_without_allocating() {
+    for def in SCENES.iter() {
+        let mut st = Box::new(State::new());
+        st.set_config("g18-cells").unwrap();
+        load_scene_def_seeded(&mut st, def, None);
+        for _ in 0..5 { step_frame_inner(&mut st); }
+        let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+        spark(&mut st, cx, cy);
+        assert_no_allocs(&format!("{} (g18-cells)", def.id), &mut st);
+        // A box that is not a multiple of 800 pm (non-integer cells/axis).
+        if wasm_kernel::physics::set_volume_scale(&mut st, 1.07, 1.07, 1.07).is_ok() {
+            step_frame_inner(&mut st);
+            assert_no_allocs(&format!("{} ×1.07 (g18-cells)", def.id), &mut st);
+        }
+    }
+}
+/// `g19-bo-dyn` (task 5.7, Req 23.6): the backstop and plasma break read the
+/// preallocated `scratch.excl12` bitset in place, so every scene still steps
+/// without allocating, with a spark and with the plasma path on.
+#[test]
+fn g19_bo_dyn_steps_without_allocating() {
+    for def in SCENES.iter() {
+        let mut st = Box::new(State::new());
+        st.set_config("g19-bo-dyn").unwrap();
+        load_scene_def_seeded(&mut st, def, None);
+        for _ in 0..5 { step_frame_inner(&mut st); }
+        let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+        spark(&mut st, cx, cy);
+        assert_no_allocs(&format!("{} (g19-bo-dyn)", def.id), &mut st);
+        st.bath_temp = 6000.0;
+        assert_no_allocs(&format!("{} plasma (g19-bo-dyn)", def.id), &mut st);
+    }
+}
+/// `coul-dsf` and `dsf-long` (task 5.11, Req 22.1): the DSF kernel constants
+/// are evaluated on the stack, the pair-list path reuses the pair geometry and
+/// the `dsf-long` all-pairs loop walks `slots` in place, so every scene still
+/// steps without allocating. `dsf-long` is selected before the scene load (an
+/// empty state), so scenes above 128 atoms exercise the pair-list fallback.
+#[test]
+fn coul_dsf_presets_step_without_allocating() {
+    for name in ["coul-dsf", "dsf-long"] {
+        for def in SCENES.iter() {
+            let mut st = Box::new(State::new());
+            st.set_config(name).unwrap();
+            load_scene_def_seeded(&mut st, def, None);
+            for _ in 0..5 { step_frame_inner(&mut st); }
+            let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+            spark(&mut st, cx, cy);
+            assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
+        }
+    }
+}
+/// `coul-ewald` (task 5.12, Req 22.1): the e^{ik·r} tables, structure-factor
+/// partials and reciprocal forces live in the preallocated
+/// `scratch.ewald` (`elec_ewald::EwaldScratch`), so every scene that passes
+/// the scene-load kmax check steps without allocating. Only `water_vapor`
+/// (12000 pm box) is rejected at load.
+#[test]
+fn coul_ewald_steps_without_allocating() {
+    use wasm_kernel::scenes::load_scene_checked;
+    for def in SCENES.iter() {
+        let mut st = Box::new(State::new());
+        st.set_config("coul-ewald").unwrap();
+        if load_scene_checked(&mut st, def.id, None).is_err() {
+            assert_eq!(def.id, "water_vapor");
+            continue;
+        }
+        for _ in 0..5 { step_frame_inner(&mut st); }
+        let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+        spark(&mut st, cx, cy);
+        assert_no_allocs(&format!("{} (coul-ewald)", def.id), &mut st);
+    }
+}
+/// `Photolysis` and `ThermalPulse` (task 1.19): firing and the pulse window,
+/// including the bath switch back, do not allocate.
+#[test]
+fn photolysis_and_thermal_pulse_without_allocating() {
+    use wasm_kernel::physics::{inject_photolysis, start_thermal_pulse};
+    let mut st = loaded("knallgas_3d");
+    for _ in 0..5 { step_frame_inner(&mut st); }
+    let n = count_allocs(|| {
+        std::hint::black_box(inject_photolysis(&mut st, 3, 3, 8, 600.0));
+        start_thermal_pulse(&mut st, 1500.0, 10);
+        for _ in 0..20 { step_frame_inner(&mut st); }
+    });
+    assert_eq!(n, 0, "photolysis/thermal pulse: {n} allocations");
+    assert_eq!(st.bath_temp, 298.0, "pulse ended");
+}
+
+/// `qeq-dsf`, `qeq-ewald`, `qeq-dsf-sub1` (task 5.16, Req 21): the kernel
+/// cache, CG vectors and fragment buffers live in the preallocated
+/// `scratch.qeq` (`qeq::QeqScratch`), and the Ewald k-space potential reuses
+/// `scratch.ewald`, so every scene that passes the scene-load check steps
+/// without allocating, with a spark (fragment changes). Only `water_vapor`
+/// is rejected at load, and only under `qeq-ewald`.
+#[test]
+fn qeq_presets_step_without_allocating() {
+    use wasm_kernel::scenes::load_scene_checked;
+    for name in ["qeq-dsf", "qeq-ewald", "qeq-dsf-sub1"] {
+        for def in SCENES.iter() {
+            let mut st = Box::new(State::new());
+            st.set_config(name).unwrap();
+            if load_scene_checked(&mut st, def.id, None).is_err() {
+                assert_eq!((name, def.id), ("qeq-ewald", "water_vapor"));
+                continue;
+            }
+            for _ in 0..5 { step_frame_inner(&mut st); }
+            let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+            spark(&mut st, cx, cy);
+            assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
+            assert!(st.qeq.solves > 0, "{} ({name}): no Charge_Model solve", def.id);
+        }
+    }
+}
+
+/// `sqe-dsf`, `sqe-ewald`, `sqe-dsf-sub1` (task 5.33.1, Req 21, 6.1): the
+/// edge buffers, split charges and CG vectors live in the preallocated
+/// `scratch.sqe` (`sqe::SqeScratch`, sized `MAX_PAIRS`), the atomic
+/// expansion reuses `scratch.qeq`, and the Ewald k-space potential reuses
+/// `scratch.ewald`, so every scene steps without allocating, with a spark
+/// (bonds break and form). Scenes outside HSTF run the reference QEq
+/// fallback under the same presets. Only `water_vapor` is rejected at load,
+/// and only under `sqe-ewald`.
+#[test]
+fn sqe_presets_step_without_allocating() {
+    use wasm_kernel::scenes::load_scene_checked;
+    for name in ["sqe-dsf", "sqe-ewald", "sqe-dsf-sub1"] {
+        for def in SCENES.iter() {
+            let mut st = Box::new(State::new());
+            st.set_config(name).unwrap();
+            if load_scene_checked(&mut st, def.id, None).is_err() {
+                assert_eq!((name, def.id), ("sqe-ewald", "water_vapor"));
+                continue;
+            }
+            for _ in 0..5 { step_frame_inner(&mut st); }
+            let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+            spark(&mut st, cx, cy);
+            assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
+            assert!(st.qeq.solves > 0, "{} ({name}): no Charge_Model solve", def.id);
+        }
+    }
+}
+
+/// `eeqbc-dsf`, `eeqbc-ewald` (task 5.34.1, Req 21, 6.1): the per-pair
+/// capacitance, CN and kernel buffers and the per-slot model vectors live in
+/// the preallocated `scratch.eeqbc` (`eeqbc::EeqbcScratch`, sized
+/// `MAX_PAIRS`), the charge and adjoint CG reuse `scratch.qeq`, and the Ewald
+/// k-space potential of the adjoint right-hand side reuses `scratch.ewald`,
+/// so every scene steps without allocating, with a spark (bonds break and
+/// form). Only `water_vapor` is rejected at load, and only under
+/// `eeqbc-ewald`.
+#[test]
+fn eeqbc_presets_step_without_allocating() {
+    use wasm_kernel::scenes::load_scene_checked;
+    for name in ["eeqbc-dsf", "eeqbc-ewald"] {
+        for def in SCENES.iter() {
+            let mut st = Box::new(State::new());
+            st.set_config(name).unwrap();
+            if load_scene_checked(&mut st, def.id, None).is_err() {
+                assert_eq!((name, def.id), ("eeqbc-ewald", "water_vapor"));
+                continue;
+            }
+            for _ in 0..5 { step_frame_inner(&mut st); }
+            let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+            spark(&mut st, cx, cy);
+            assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
+            assert!(st.qeq.solves > 0 && st.qeq.adj_solves > 0, "{} ({name}): no Charge_Model solve", def.id);
+        }
+    }
+}
+
+/// Phase B molecule scenes (task 5.22): `mol_h2o`, `mol_hf`, `mol_hcl`,
+/// `mol_nh3`, `mol_nacl`, `water_dimer` are catalog scenes, so every loop
+/// above covers them; this test names them so a renamed or dropped scene
+/// fails here, and steps each under the fixed charges and the Charge_Model
+/// presets (SQE, its QEq fallback for HF, HCl and NaCl, and EEQBC).
+#[test]
+fn phase_b_molecule_scenes_step_without_allocating() {
+    use wasm_kernel::scenes::load_scene_checked;
+    for id in ["mol_h2o", "mol_hf", "mol_hcl", "mol_nh3", "mol_nacl", "water_dimer"] {
+        for name in ["baseline", "sqe-dsf", "sqe-ewald", "eeqbc-dsf", "eeqbc-ewald"] {
+            let mut st = Box::new(State::new());
+            st.set_config(name).unwrap();
+            load_scene_checked(&mut st, id, None).unwrap_or_else(|e| panic!("{id} ({name}): {e}"));
+            for _ in 0..5 { step_frame_inner(&mut st); }
+            assert_no_allocs(&format!("{id} ({name})"), &mut st);
+        }
+    }
+}
+
+// --- Task 5.21 (Req 6.1, 6.2): dedicated electrostatics allocation tests ---
+
+/// Load `id` under `cfg` through the checked loader, warm up 5 frames, then
+/// assert 50 frames make zero allocations.
+fn assert_preset_scene_no_allocs(cfg: &str, id: &str) -> Box<State> {
+    use wasm_kernel::scenes::load_scene_checked;
+    let mut st = Box::new(State::new());
+    st.set_config(cfg).unwrap();
+    load_scene_checked(&mut st, id, None).unwrap_or_else(|e| panic!("{id} ({cfg}): {e}"));
+    assert!(st.n_atoms > 0, "{id} ({cfg}) loaded no atoms");
+    for _ in 0..5 { step_frame_inner(&mut st); }
+    assert_no_allocs(&format!("{id} ({cfg})"), &mut st);
+    st
+}
+
+/// `sqe-dsf` on `water_liquid` (task 5.21): SQE split-charge solve on the
+/// liquid every frame, zero allocations over 50 frames.
+#[test]
+fn sqe_dsf_water_liquid_steps_without_allocating() {
+    let st = assert_preset_scene_no_allocs("sqe-dsf", "water_liquid");
+    assert!(st.qeq.solves > 0, "water_liquid (sqe-dsf): no Charge_Model solve");
+}
+
+/// `coul-ewald` on `nacl_crystal` (task 5.21): 512 ions (MAX_ATOMS) whose
+/// Na–Cl contacts overflow MAX_BONDS in the Bond_Reporter; the Ewald sums
+/// and the capped bond report still make zero allocations over 50 frames.
+#[test]
+fn coul_ewald_nacl_crystal_steps_without_allocating() {
+    let st = assert_preset_scene_no_allocs("coul-ewald", "nacl_crystal");
+    assert_eq!(st.n_atoms, 512);
+}
+
+/// The Charge_Model Ewald presets on `nacl_crystal` (task 5.21): SQE runs
+/// its QEq fallback (no Na row) and EEQBC its charge plus adjoint solve.
+#[test]
+fn charge_model_ewald_nacl_crystal_steps_without_allocating() {
+    let st = assert_preset_scene_no_allocs("sqe-ewald", "nacl_crystal");
+    assert!(st.qeq.solves > 0, "nacl_crystal (sqe-ewald): no Charge_Model solve");
+    let st = assert_preset_scene_no_allocs("eeqbc-ewald", "nacl_crystal");
+    assert!(st.qeq.solves > 0 && st.qeq.adj_solves > 0, "nacl_crystal (eeqbc-ewald): no Charge_Model solve");
+}
+/// `val-pi` (task 5.32): the generated angle terms live in the preallocated
+/// `scratch.gen_angles` (capacity `angles::MAX_GEN_ANGLES`, overflow counted),
+/// the seeded-centre flags in `scratch.ang_seeded`, the O σ sums in
+/// `scratch.o_bsum`, and the N–N blend uses a stack array, so every scene
+/// steps without allocating, with a spark (fragments form and break, so the
+/// generated list changes) and with the plasma path on.
+#[test]
+fn val_pi_steps_without_allocating() {
+    for def in SCENES.iter() {
+        let mut st = Box::new(State::new());
+        st.set_config("val-pi").unwrap();
+        load_scene_def_seeded(&mut st, def, None);
+        for _ in 0..5 { step_frame_inner(&mut st); }
+        let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+        spark(&mut st, cx, cy);
+        assert_no_allocs(&format!("{} (val-pi)", def.id), &mut st);
+        st.bath_temp = 6000.0;
+        assert_no_allocs(&format!("{} plasma (val-pi)", def.id), &mut st);
+    }
+}

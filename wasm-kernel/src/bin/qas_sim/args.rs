@@ -3,7 +3,7 @@
 //! Positionals: `<scene-id|scene.json> <frames>`. Flags may appear anywhere.
 //! Unknown `--` flags are ignored, as before the split.
 
-use wasm_kernel::physics::{config_names, find_config, unknown_config_msg, KernelConfig, DEFAULT_CONFIG};
+use wasm_kernel::physics::{config_names, find_config, unknown_config_msg, KernelConfig, LepsBlock, SpinOrbit, DEFAULT_CONFIG};
 
 /// Parsed command line.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -30,12 +30,16 @@ pub struct Args {
     pub obs:          bool,
     /// `--bath <K>`: override bath_temp after scene load (ignored if unparsable).
     pub bath:         Option<f64>,
+    /// `--commands <file>`: JSON list of timestamped user commands (`commands.rs`).
+    pub commands:     Option<String>,
     /// `--seed <u64>`: override the scene layout seed.
     pub seed:         Option<u64>,
     /// `--dump-init`: print the frame-0 state as JSON and exit.
     pub dump_init:    bool,
     /// `--list-scenes`: print the Scene_Catalog ids as JSON and exit.
     pub list_scenes:  bool,
+    /// `--list-configs`: print the KernelConfig_Preset names as JSON.
+    pub list_configs: bool,
     /// `--config <name>`: KernelConfig_Preset name, validated against `PRESETS`.
     pub config:       Option<String>,
     /// `--align`: enable Plane_Alignment (off by default, Req 15.6).
@@ -53,7 +57,8 @@ pub struct Args {
     pub state_hash:   bool,
     /// `--no-timing`: record no wall-clock frame times.
     pub no_timing:    bool,
-    /// `--bench`: print only `bench mean_ms=… p95_ms=…` to stdout.
+    /// `--bench`: print only `bench mean_ms=… p95_ms=…` and the
+    /// `bench_phases …` line (`bench.rs`) to stdout.
     pub bench:        bool,
     /// `--matrix <axis>=<values> [<axis>=<values> ...]`, repeatable.
     pub matrix:       Vec<String>,
@@ -72,6 +77,41 @@ pub struct Args {
     /// `--pair-profile A,B`: print the two-atom pair energy curve of the
     /// active `--config` and exit (no scene or frames needed).
     pub pair_profile: Option<String>,
+    /// `--path-profile <reaction>`: print the reaction-path energy profile of
+    /// the active `--config` and exit (no scene or frames needed).
+    pub path_profile: Option<String>,
+    /// `--sato-o k0,kang,cos`: diagnostics only. With `--path-profile`,
+    /// replaces `KernelConfig.sato_o` of the active `--config` (Sato sweeps,
+    /// task 3.3). Other modes ignore it.
+    pub sato_o:       Option<(f64, f64, f64)>,
+    /// `--so-quench-bo q`: diagnostics only. With `--path-profile` and a
+    /// preset with the spin–orbit term, replaces its Quench_Bond_Order
+    /// (task 3.18 sweep). Other modes and presets ignore it.
+    pub so_quench_bo: Option<f64>,
+    /// `--leps-scale λ`: diagnostics only. With `--path-profile` and a
+    /// `leps-smooth` preset, replaces its LEPS scale `KernelConfig.leps_smooth`
+    /// (task 5.30 sweep). Other modes and presets ignore it.
+    pub leps_scale:   Option<f64>,
+    /// `--leps-block <mode>`: diagnostics only (task 5.35). Replaces the old
+    /// 3D-LEPS block of the active `--config` by a `LepsBlock::Diag` split
+    /// (`off`, `grad`, `nc`, `nc-ab`, `nc-bc`, `all`) in every mode.
+    pub leps_block:   Option<String>,
+    /// `--leps-cons A-B-C=K,...`: diagnostics only (task 5.35 sweep). Replaces
+    /// the old 3D-LEPS block of the active `--config` by the `leps-cons` term
+    /// with this K table (kJ/mol, element symbols) in every mode.
+    pub leps_cons:    Option<String>,
+    /// `--relax`: FIRE-relax the scene at 0 K under the active `--config`,
+    /// print the geometry, charges, dipoles, and E_tot (`relax.rs`) and exit
+    /// (no frames needed).
+    pub relax:        bool,
+    /// `--box-scale <s>`: with `--relax`, multiply the box and every atom
+    /// coordinate by s (> 0) after scene load (`set_volume_scale(s, s, s)`),
+    /// so a box-scale scan gives E(V) at fixed fractional coordinates
+    /// (T43 lattice constant). Other modes ignore it.
+    pub box_scale:    Option<f64>,
+    /// `--relax-steps <n>`: with `--relax`, the FIRE step cap (default
+    /// `relax::MAX_STEPS`). Other modes ignore it.
+    pub relax_steps:  Option<usize>,
 }
 
 /// Why parsing stopped.
@@ -89,7 +129,49 @@ impl Args {
 
     /// The selected KernelConfig_Preset (`baseline` when `--config` is absent).
     pub fn kernel_config(&self) -> &'static KernelConfig {
-        self.config.as_deref().and_then(find_config).unwrap_or(DEFAULT_CONFIG)
+        let base = self.config.as_deref().and_then(find_config).unwrap_or(DEFAULT_CONFIG);
+        let base = match self.leps_cons.as_deref().and_then(leps_cons_table) {
+            Some(t) => {
+                let name: &'static str = Box::leak(format!("{}+leps-cons={}", base.name, self.leps_cons.as_deref().unwrap_or("")).into_boxed_str());
+                let table: &'static [(usize, usize, usize, f64)] = Box::leak(t.into_boxed_slice());
+                return Box::leak(Box::new(KernelConfig { name, leps_block: LepsBlock::Cons { table }, ..*base }));
+            }
+            None => base,
+        };
+        match self.leps_block.as_deref().and_then(leps_block_mode) {
+            Some(m) => {
+                let name: &'static str = Box::leak(format!("{}+leps-block={}", base.name, self.leps_block.as_deref().unwrap_or("")).into_boxed_str());
+                Box::leak(Box::new(KernelConfig { name, leps_block: m, ..*base }))
+            }
+            None => base,
+        }
+    }
+
+    /// The config for `--path-profile`: `kernel_config()` with `--sato-o`
+    /// applied, named `<preset>+sato-o=<k0>,<kang>,<cos>` when given.
+    pub fn path_config(&self) -> &'static KernelConfig {
+        let base = self.kernel_config();
+        let base = match self.sato_o {
+            None => base,
+            Some(s) => {
+                let name: &'static str = Box::leak(format!("{}+sato-o={},{},{}", base.name, s.0, s.1, s.2).into_boxed_str());
+                Box::leak(Box::new(KernelConfig { name, sato_o: s, ..*base }))
+            }
+        };
+        let base = match (self.so_quench_bo, base.spin_orbit) {
+            (Some(q), SpinOrbit::Quench { plateau_bo, .. }) => {
+                let name: &'static str = Box::leak(format!("{}+so-quench-bo={q}", base.name).into_boxed_str());
+                Box::leak(Box::new(KernelConfig { name, spin_orbit: SpinOrbit::Quench { plateau_bo, quench_bo: q }, ..*base }))
+            }
+            _ => base,
+        };
+        match self.leps_scale {
+            Some(l) if base.leps_smooth > 0.0 => {
+                let name: &'static str = Box::leak(format!("{}+leps-scale={l}", base.name).into_boxed_str());
+                Box::leak(Box::new(KernelConfig { name, leps_smooth: l, ..*base }))
+            }
+            _ => base,
+        }
     }
 
     /// True when any Legacy_Sweep flag is set.
@@ -114,6 +196,32 @@ impl Args {
          (self.state_hash, "state_hash"), (self.obs, "obs")]
             .into_iter().filter(|(on, _)| *on).map(|(_, n)| n.to_string()).collect()
     }
+}
+
+/// `--leps-block` mode names (task 5.35 diagnosis of the old 3D-LEPS block).
+pub fn leps_block_mode(v: &str) -> Option<LepsBlock> {
+    let d = |grad, nc_ab, nc_bc| Some(LepsBlock::Diag { grad, nc_ab, nc_bc });
+    match v {
+        "off"   => d(false, false, false),
+        "grad"  => d(true, false, false),
+        "nc"    => d(false, true, true),
+        "nc-ab" => d(false, true, false),
+        "nc-bc" => d(false, false, true),
+        "all"   => d(true, true, true),
+        _ => None,
+    }
+}
+
+/// `--leps-cons` table: `A-B-C=K` entries (element symbols, K in kJ/mol).
+pub fn leps_cons_table(v: &str) -> Option<Vec<(usize, usize, usize, f64)>> {
+    let el = |s: &str| wasm_kernel::layout::EL_SYMS.iter().position(|&e| e == s);
+    v.split(',').map(|item| {
+        let (tri, k) = item.split_once('=')?;
+        let k: f64 = k.trim().parse().ok().filter(|k: &f64| k.is_finite())?;
+        let e: Vec<_> = tri.trim().split('-').map(el).collect::<Option<_>>()?;
+        if e.len() != 3 { return None; }
+        Some((e[0], e[1], e[2], k))
+    }).collect()
 }
 
 fn value_of<'a>(it: &mut impl Iterator<Item = &'a str>, flag: &str) -> Result<&'a str, ArgError> {
@@ -163,10 +271,12 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             "--align"        => a.align = true,
             "--dump-init"    => a.dump_init = true,
             "--list-scenes"  => a.list_scenes = true,
+            "--list-configs" => a.list_configs = true,
             "--state-hash"   => a.state_hash = true,
             "--no-timing"    => a.no_timing = true,
             "--bench"        => a.bench = true,
             "--dry-run"      => a.dry_run = true,
+            "--relax"        => a.relax = true,
             "--matrix" => {
                 a.matrix.push(value_of(&mut it, "--matrix")?.to_string());
                 // Further `axis=values` tokens belong to the same option.
@@ -178,11 +288,13 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             "--matrix-out"  => a.matrix_out = Some(value_of(&mut it, "--matrix-out")?.to_string()),
             "--max-cells"   => a.max_cells = Some(int_flag(&mut it, "--max-cells", 1u64)?),
             "--threads"     => a.threads = Some(int_flag(&mut it, "--threads", 1usize)?),
+            "--relax-steps" => a.relax_steps = Some(int_flag(&mut it, "--relax-steps", 1usize)?),
             "--detail" => a.detail.extend(value_of(&mut it, "--detail")?.split(',')
                 .map(|d| d.trim().to_string()).filter(|d| !d.is_empty())),
             "--gamma"  => a.gamma  = Some(float_flag(&mut it, "--gamma", "a finite number >= 0", |x| x >= 0.0)?),
             "--morse"  => a.morse  = Some(float_flag(&mut it, "--morse", "a finite number > 0", |x| x > 0.0)?),
             "--photon" => a.photon = Some(float_flag(&mut it, "--photon", "a finite number > 0", |x| x > 0.0)?),
+            "--box-scale" => a.box_scale = Some(float_flag(&mut it, "--box-scale", "a finite number > 0", |x| x > 0.0)?),
             "--spark-at" => {
                 let v = it.next().ok_or_else(|| ArgError::Msg("--spark-at requires a value".into()))?;
                 a.spark_at = Some(v.parse().map_err(|_| {
@@ -197,7 +309,33 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
                     ArgError::Msg(format!("--seed must be an unsigned 64-bit integer, got '{v}'"))
                 })?);
             }
+            "--commands" => a.commands = Some(value_of(&mut it, "--commands")?.to_string()),
             "--pair-profile" => a.pair_profile = Some(value_of(&mut it, "--pair-profile")?.to_string()),
+            "--path-profile" => a.path_profile = Some(value_of(&mut it, "--path-profile")?.to_string()),
+            "--sato-o" => {
+                let v = value_of(&mut it, "--sato-o")?;
+                let xs: Vec<f64> = v.split(',').filter_map(|x| x.trim().parse().ok()).filter(|x: &f64| x.is_finite()).collect();
+                if xs.len() != 3 || v.split(',').count() != 3 {
+                    return Err(ArgError::Msg(format!("--sato-o must be three finite numbers k0,kang,cos, got '{v}'")));
+                }
+                a.sato_o = Some((xs[0], xs[1], xs[2]));
+            }
+            "--leps-cons" => {
+                let v = value_of(&mut it, "--leps-cons")?;
+                if leps_cons_table(v).is_none() {
+                    return Err(ArgError::Msg(format!("--leps-cons must be A-B-C=K,... with element symbols and finite K, got '{v}'")));
+                }
+                a.leps_cons = Some(v.to_string());
+            }
+            "--leps-block" => {
+                let v = value_of(&mut it, "--leps-block")?;
+                if leps_block_mode(v).is_none() {
+                    return Err(ArgError::Msg(format!("--leps-block must be off, grad, nc, nc-ab, nc-bc or all, got '{v}'")));
+                }
+                a.leps_block = Some(v.to_string());
+            }
+            "--leps-scale" => a.leps_scale = Some(float_flag(&mut it, "--leps-scale", "a finite number > 0", |x| x > 0.0)?),
+            "--so-quench-bo" => a.so_quench_bo = Some(float_flag(&mut it, "--so-quench-bo", "a finite number > 0", |x| x > 0.0)?),
             "--config" => {
                 let v = it.next().ok_or_else(|| ArgError::Msg(format!(
                     "--config requires a value; valid configs: {}", config_names())))?;
@@ -208,7 +346,7 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             t => positionals.push(t),
         }
     }
-    if a.list_scenes || a.pair_profile.is_some() { return Ok(a); }
+    if a.list_scenes || a.list_configs || a.pair_profile.is_some() || a.path_profile.is_some() { return Ok(a); }
     if a.is_matrix() {
         if !positionals.is_empty() {
             return Err(ArgError::Msg(format!(
@@ -225,7 +363,7 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
                 ArgError::Msg("frames must be a positive integer".into())
             })?);
         }
-        None if a.dump_init => {}
+        None if a.dump_init || a.relax => {}
         None => return Err(ArgError::Usage),
     }
     Ok(a)
@@ -272,9 +410,57 @@ mod tests {
     #[test]
     fn list_scenes_and_dump_init_need_fewer_positionals() {
         assert!(parse(&["--list-scenes"]).unwrap().list_scenes);
+        assert!(parse(&["--list-configs"]).unwrap().list_configs);
         let p = parse(&["--pair-profile", "H,O", "--config", "legacy-40a8639"]).unwrap();
         assert_eq!((p.pair_profile.as_deref(), p.config.as_deref()), (Some("H,O"), Some("legacy-40a8639")));
         assert!(matches!(parse(&["--pair-profile"]), Err(ArgError::Msg(_))));
+        let q = parse(&["--path-profile", "oh_h2", "--config", "baseline"]).unwrap();
+        assert_eq!((q.path_profile.as_deref(), q.config.as_deref()), (Some("oh_h2"), Some("baseline")));
+        assert!(matches!(parse(&["--path-profile"]), Err(ArgError::Msg(_))));
+        assert!(std::ptr::eq(q.path_config(), q.kernel_config()));
+        let s = parse(&["--path-profile", "oh_h2", "--sato-o", "0.3,0.5,-0.1"]).unwrap();
+        assert_eq!(s.sato_o, Some((0.3, 0.5, -0.1)));
+        let c = s.path_config();
+        assert_eq!((c.name, c.sato_o), ("baseline+sato-o=0.3,0.5,-0.1", (0.3, 0.5, -0.1)));
+        assert_eq!(KernelConfig { name: "baseline", sato_o: DEFAULT_CONFIG.sato_o, ..*c }, *DEFAULT_CONFIG);
+        for bad in ["0.3,0.5", "0.3,x,1", "1,2,3,4", "nan,0,0"] {
+            assert!(matches!(parse(&["--path-profile", "oh_h2", "--sato-o", bad]), Err(ArgError::Msg(_))), "{bad}");
+        }
+        // `--leps-scale` replaces λ of a `leps-smooth` preset only.
+        let l = parse(&["--path-profile", "h_h2", "--config", "leps-smooth", "--leps-scale", "0.1"]).unwrap();
+        let c = l.path_config();
+        assert_eq!((c.name, c.leps_smooth), ("leps-smooth+leps-scale=0.1", 0.1));
+        assert!(std::ptr::eq(parse(&["--path-profile", "h_h2", "--leps-scale", "0.1"]).unwrap().path_config(), DEFAULT_CONFIG));
+        assert!(matches!(parse(&["--path-profile", "h_h2", "--leps-scale", "0"]), Err(ArgError::Msg(_))));
+        // `--leps-block` / `--leps-cons` (task 5.35) replace the old LEPS
+        // block of the active preset in every mode.
+        let b = parse(&["knallgas", "10", "--leps-block", "nc-bc"]).unwrap();
+        let c = b.kernel_config();
+        assert_eq!((c.name, c.leps_block), ("baseline+leps-block=nc-bc", LepsBlock::Diag { grad: false, nc_ab: false, nc_bc: true }));
+        assert_eq!(KernelConfig { name: "baseline", leps_block: LepsBlock::Legacy, ..*c }, *DEFAULT_CONFIG);
+        assert!(matches!(parse(&["knallgas", "10", "--leps-block", "half"]), Err(ArgError::Msg(_))));
+        let t = parse(&["--path-profile", "cl_h2", "--leps-cons", "Cl-H-H=-110,H-Cl-Cl=-100"]).unwrap();
+        assert_eq!(t.path_config().leps_block, LepsBlock::Cons { table: &[(9, 0, 0, -110.0), (0, 9, 9, -100.0)] });
+        for bad in ["Cl-H=-1", "Xx-H-H=1", "H-H-H=nan", "H-H-H"] {
+            assert!(matches!(parse(&["--path-profile", "cl_h2", "--leps-cons", bad]), Err(ArgError::Msg(_))), "{bad}");
+        }
+        // `--so-quench-bo` replaces q of a spin–orbit preset only.
+        let q = parse(&["--path-profile", "cl_h2", "--config", "so-quench", "--so-quench-bo", "0.3"]).unwrap();
+        let c = q.path_config();
+        assert_eq!((c.name, c.spin_orbit), ("so-quench+so-quench-bo=0.3", SpinOrbit::Quench { plateau_bo: 0.10, quench_bo: 0.3 }));
+        let b = parse(&["--path-profile", "cl_h2", "--so-quench-bo", "0.3"]).unwrap();
+        assert!(std::ptr::eq(b.path_config(), DEFAULT_CONFIG));
+        assert!(matches!(parse(&["--path-profile", "cl_h2", "--so-quench-bo", "-1"]), Err(ArgError::Msg(_))));
+        let r = parse(&["mol_h2o", "--relax", "--config", "sqe-dsf"]).unwrap();
+        assert!(r.relax && r.frames.is_none() && r.scene.as_deref() == Some("mol_h2o"));
+        assert_eq!(parse(&["--relax"]), Err(ArgError::Usage));
+        assert_eq!(r.box_scale, None);
+        assert_eq!(parse(&["nacl_crystal", "--relax", "--box-scale", "0.98"]).unwrap().box_scale, Some(0.98));
+        for bad in ["0", "-1", "nan", "x"] {
+            assert!(matches!(parse(&["nacl_crystal", "--relax", "--box-scale", bad]), Err(ArgError::Msg(_))), "{bad}");
+        }
+        assert_eq!((r.relax_steps, parse(&["nacl_crystal", "--relax", "--relax-steps", "2000"]).unwrap().relax_steps), (None, Some(2000)));
+        assert!(matches!(parse(&["nacl_crystal", "--relax", "--relax-steps", "0"]), Err(ArgError::Msg(_))));
         let a = parse(&["knallgas", "--dump-init", "--seed", "7"]).unwrap();
         assert!(a.dump_init);
         assert_eq!(a.frames, None);

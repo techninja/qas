@@ -7,7 +7,7 @@
 //! `row_to_csv` against its header and parsing `row_to_jsonl` give back the
 //! same row after normalizing the documented lossy cases:
 //! non-finite optional float → `None`, `error: Some("")` → `None`, and (CSV
-//! only) `detail` is dropped. JSONL keeps the detail items.
+//! only) `detail` is dropped. JSONL keeps the detail items, `traj` included.
 //!
 //! Run: `cargo test --release --features cli --test matrix_row`
 #![cfg(feature = "cli")]
@@ -58,8 +58,30 @@ fn detail() -> impl Strategy<Value = Detail> {
             (any::<usize>(), any::<usize>(), text()).prop_map(|(i, j, pair)| BondRec { i, j, pair }),
             0..3,
         )),
+        prop::option::of(traj()),
+        prop::option::of(prop::collection::vec(
+            (text(), prop::collection::vec(any::<usize>(), 0..4), finite(), finite())
+                .prop_map(|(formula, atoms, q, dipole_d)| MolRec { formula, atoms, q, dipole_d }),
+            0..3,
+        )),
     )
-        .prop_map(|(output, atoms, bond_list)| Detail { output, atoms, bond_list })
+        .prop_map(|(output, atoms, bond_list, traj, molecules)| Detail { output, atoms, bond_list, traj, molecules })
+}
+/// `traj` frames with `n` atoms each: per-atom lists of matching lengths and
+/// an optional composition block.
+fn traj() -> impl Strategy<Value = Traj> {
+    let comp = |n: usize| prop::option::of((
+        prop::collection::vec(any::<u8>(), n), prop::collection::vec(any::<i16>(), n),
+        prop::collection::vec(any::<u8>(), n), prop::collection::vec(any::<i8>(), n),
+    ).prop_map(|(z, n, ne, formal)| TrajComp { z, n, ne, formal }));
+    let frame = move |n: usize| (
+        any::<u64>(), prop::collection::vec(any::<usize>(), n), prop::collection::vec(text(), n),
+        prop::collection::vec(finite(), 3 * n), prop::collection::vec(finite(), 3 * n),
+        prop::collection::vec(finite(), n), comp(n),
+    ).prop_map(|(frame, i, el, pos, vel, q, comp)| TrajFrame { frame, i, el, pos, vel, q, comp });
+    (1u64..=u64::MAX, 0usize..3).prop_flat_map(move |(stride, n)| {
+        prop::collection::vec(frame(n), 0..3).prop_map(move |frames| Traj { stride, frames })
+    })
 }
 
 fn row() -> impl Strategy<Value = Row> {
@@ -85,7 +107,7 @@ fn row() -> impl Strategy<Value = Row> {
             p_mean_bar: m[4], etot0_kj: m[5], etot_final_kj: m[6], etot_drift_max: m[7],
             bonds, formed, broken, products,
             frame_ms_mean: m[8], frame_ms_p95: m[9],
-            spark_fired, state_hash, overflow,
+            spark_fired, state_hash, overflow, charge_model_used: None,
             status: if is_err { Status::Error } else { Status::Ok },
             error, detail,
         },
@@ -151,7 +173,7 @@ fn base() -> Row {
         etot0_kj: None, etot_final_kj: None, etot_drift_max: None,
         bonds: Counts::new(), formed: Counts::new(), broken: Counts::new(), products: Counts::new(),
         frame_ms_mean: None, frame_ms_p95: None, spark_fired: false, state_hash: None,
-        overflow: 0, status: Status::Ok, error: None, detail: Detail::default(),
+        overflow: 0, charge_model_used: None, status: Status::Ok, error: None, detail: Detail::default(),
     }
 }
 
@@ -206,9 +228,16 @@ fn jsonl_keeps_detail_items() {
         output: Some(Captured { stdout: "a,\"b\"\n".into(), stderr: String::new() }),
         atoms: Some(AtomsDetail { init: vec![AtomRec { i: 0, el: "H".into(), x: 0.5, y: -1.0, z: 2.0 }], final_: vec![] }),
         bond_list: Some(vec![]),
+        traj: Some(Traj { stride: 10, frames: vec![TrajFrame {
+            frame: 0, i: vec![2], el: vec!["O".into()], pos: vec![1.0, 2.0, 3.0],
+            vel: vec![-0.5, 0.0, 0.25], q: vec![-0.82], comp: None,
+        }] }),
+        molecules: None,
     };
     let line = row_to_jsonl(&r);
     assert!(line.contains(",\"output\":{") && line.contains(",\"atoms\":{") && line.contains(",\"bond_list\":[]"));
+    assert!(line.ends_with(",\"traj\":{\"stride\":10,\"frames\":[{\"frame\":0,\"i\":[2],\"el\":[\"O\"],\
+        \"pos\":[1.0,2.0,3.0],\"vel\":[-0.5,0.0,0.25],\"q\":[-0.82],\"comp\":null}]}}"), "{line}");
     assert_eq!(Row::from_jsonl(&line).unwrap(), r);
     assert!(!row_to_jsonl(&base()).contains("\"output\""));
 }

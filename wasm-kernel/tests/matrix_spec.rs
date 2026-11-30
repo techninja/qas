@@ -90,8 +90,13 @@ fn valid_block(id: String) -> impl Strategy<Value = MatrixBlock> {
             vals.prop_shuffle()
         })
         .prop_flat_map(move |axes| {
-            let detail = prop::sample::subsequence(DETAIL_ITEMS.to_vec(), 0..=DETAIL_ITEMS.len())
-                .prop_map(|d| d.into_iter().map(str::to_string).collect::<Vec<_>>());
+            let detail = (prop::sample::subsequence(DETAIL_ITEMS.to_vec(), 0..=DETAIL_ITEMS.len()),
+                          prop::option::of(1u64..=u64::MAX))
+                .prop_map(|(d, traj)| {
+                    let mut d: Vec<String> = d.into_iter().map(str::to_string).collect();
+                    if let Some(n) = traj { d.push(format!("{TRAJ_PREFIX}{n}")); }
+                    d
+                });
             let output = prop::collection::vec("[a-z_]{1,8}", 0..3);
             let window = prop::option::of((0u64..10_000, 1u64..10_000).prop_map(|(a, n)| (a, a + n)));
             let id = id.clone();
@@ -387,4 +392,27 @@ fn kernel_catalog_validates_real_scene_and_preset() {
     let e = validate(&MatrixSpec::from_args("m", &["scene=nope", "frames=1"]).unwrap(), &c).unwrap_err();
     assert_eq!(e.axis.as_deref(), Some("scene"));
     assert!(e.to_string().contains("knallgas"), "valid scene ids listed: {e}");
+}
+#[test]
+fn traj_detail_item_parses_and_validates() {
+    assert_eq!(parse_traj_item("traj:1"), Some(Ok(1)));
+    assert_eq!(parse_traj_item("traj:250"), Some(Ok(250)));
+    assert_eq!(parse_traj_item("atoms"), None);
+    for bad in ["traj", "traj:", "traj:0", "traj:-1", "traj:x", "traj:1.5"] {
+        assert!(matches!(parse_traj_item(bad), Some(Err(_))), "{bad}");
+    }
+    let d = |items: &[&str]| items.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert_eq!(traj_stride(&d(&["output", "traj:7"])), Some(7));
+    assert_eq!(traj_stride(&d(&["output"])), None);
+    let block = |detail: &str| format!(
+        r#"{{"blocks":[{{"id":"w","axes":{{"scene":["knallgas"],"frames":[20]}},"detail":{detail}}}]}}"#);
+    let ok = MatrixSpec::from_json(&block(r#"["atoms","traj:5"]"#)).unwrap();
+    validate(&ok, &cat()).unwrap();
+    assert_eq!(MatrixSpec::from_json(&ok.to_json()).unwrap(), ok);
+    for bad in [r#"["traj:0"]"#, r#"["traj"]"#, r#"["traj:2","traj:3"]"#, r#"["trajectory"]"#] {
+        let e = validate(&MatrixSpec::from_json(&block(bad)).unwrap(), &cat()).unwrap_err();
+        assert_eq!((e.field.as_deref(), e.block.as_deref()), (Some("detail"), Some("w")), "{bad}: {e}");
+    }
+    let e = validate(&MatrixSpec::from_json(&block(r#"["nope"]"#)).unwrap(), &cat()).unwrap_err();
+    assert!(e.to_string().contains("traj:<stride>"), "{e}");
 }

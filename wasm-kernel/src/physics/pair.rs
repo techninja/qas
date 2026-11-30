@@ -323,6 +323,24 @@ pub fn overcoord_linear_de(d: f64, k: f64, dl: f64) -> f64 {
     k * d * (d + 2.0 * dl) / (q * q)
 }
 
+/// G39 `hb-intermol` (task 5.31): the share g(B) = w(x)·B of an intermolecular
+/// H···O σ bond order B that enters the overcoordination sum, and dg/dB.
+/// x = (B − `lo`)/(BO_ON − `lo`) clamped to [0, 1] and w the C² smootherstep
+/// 10x³ − 15x⁴ + 6x⁵, so g = 0 for B ≤ `lo` and g = B with g′ = 1 at
+/// B = BO_ON, where the pair becomes a BO_Graph edge and is counted in full.
+/// Requires 0 ≤ `lo` < BO_ON.
+#[inline]
+pub fn hb_damp(b: f64, lo: f64) -> (f64, f64) {
+    let span = super::types::BO_ON - lo;
+    let x = (b - lo) / span;
+    if x <= 0.0 { return (0.0, 0.0); }
+    if x >= 1.0 { return (b, 1.0); }
+    let x2 = x * x;
+    let w = x2 * x * (10.0 - 15.0 * x + 6.0 * x2);
+    let dw = 30.0 * x2 * (1.0 - x) * (1.0 - x) / span;
+    (w * b, w + b * dw)
+}
+
 /// Softened Coulomb force K·q_i·q_j / ((r² + a)·r) = −dE/dr, r = √r².
 /// Positive (repulsive) for like charges.
 #[inline]
@@ -643,6 +661,29 @@ mod tests {
         }
         // ≈ k·Δ for Δ ≫ δ: within δ·k of the line.
         assert!((overcoord_linear_energy(1.0, k, D) - k).abs() < D * k);
+    }
+
+    #[test]
+    fn hb_damp_is_c1_zero_below_lo_and_full_at_bo_on() {
+        use super::super::types::BO_ON;
+        for &lo in &[0.0, 0.05, 0.10] {
+            assert_eq!(hb_damp(lo, lo), (0.0, 0.0));
+            assert_eq!(hb_damp(0.5 * lo, lo), (0.0, 0.0));
+            assert_eq!(hb_damp(BO_ON, lo), (BO_ON, 1.0));
+            assert_eq!(hb_damp(0.4, lo), (0.4, 1.0));
+            let mut prev = 0.0;
+            for k in 1..100 {
+                let b = lo + (BO_ON - lo) * k as f64 / 100.0;
+                let (g, dg) = hb_damp(b, lo);
+                assert!(g >= prev && g <= b, "lo={lo} b={b}");
+                prev = g;
+                let h = 1e-7;
+                let fd = (hb_damp(b + h, lo).0 - hb_damp(b - h, lo).0) / (2.0 * h);
+                assert!(close(dg, fd, 1e-5), "lo={lo} b={b}: {dg} vs {fd}");
+            }
+            // dg/dB → 1 at BO_ON from below (C¹ join with g = B).
+            assert!((hb_damp(BO_ON - 1e-6, lo).1 - 1.0).abs() < 1e-3);
+        }
     }
 
     #[test]

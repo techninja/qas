@@ -182,7 +182,7 @@ proptest! {
         let mut reference = scene(id, seed, frames)?;
         prop_assert_eq!(set_volume_scale(&mut reference, sx, sy, sz), Ok(()));
         prop_assert!(bits(&reference.atoms) == bits(&st.atoms), "reference diverged before stepping");
-        reference.cell_list.rebuild_from(&reference.atoms, &reference.slots, w, h, d);
+        reference.cell_list.rebuild_from(&reference.atoms, &reference.slots, w, h, d, reference.cfg.cells_uniform);
         step_frame_inner(&mut st);
         step_frame_inner(&mut reference);
         prop_assert!(bits(&st.atoms) == bits(&reference.atoms), "frame after rescale used a stale cell list");

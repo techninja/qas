@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const get_active_slots: () => [number, number];
+export const get_atom_formal: () => [number, number];
 export const get_atom_kinematics: () => [number, number];
 export const get_atom_props: () => [number, number];
 export const get_bond_events: () => [number, number];
@@ -23,6 +24,7 @@ export const wasm_init: () => void;
 export const wasm_inject_energy: (a: number, b: number, c: number, d: number) => void;
 export const wasm_list_configs: () => [number, number];
 export const wasm_load_scene: (a: number, b: number) => number;
+export const wasm_load_scene_seeded: (a: number, b: number, c: bigint) => number;
 export const wasm_remove_atom: (a: number) => void;
 export const wasm_seed_bond: (a: number, b: number, c: number, d: number, e: number) => void;
 export const wasm_set_align: (a: number) => void;

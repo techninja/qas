@@ -10,7 +10,9 @@
  *   cargo run --features cli --bin qas_sim -- scenes/water_cluster.json 600 --sweep
  *
  *   cargo run --features cli --bin qas_sim -- knallgas 300 --spark-at 10 --photon 400 --morse 1.5 --state-hash
+ *   cargo run --features cli --bin qas_sim -- knallgas 300 --seed 7 --commands cmds.json --state-hash
  *   cargo run --features cli --bin qas_sim -- --matrix scene=knallgas seed=+0..+5 frames=40 --matrix-out /tmp/m
+ *   cargo run --features cli --bin qas_sim -- mol_h2o --relax --config sqe-dsf
  *
  * The single run lives in `qas_sim/single.rs` (`run_single`).
  * All sweeps run in parallel via Rayon (always enabled for cli builds).
@@ -31,9 +33,12 @@
 #[path = "qas_sim/output.rs"] mod output;
 #[path = "qas_sim/matrix/mod.rs"] mod matrix;
 #[path = "qas_sim/single.rs"] mod single;
+#[path = "qas_sim/commands.rs"] mod commands;
 #[path = "qas_sim/molecules.rs"] mod molecules;
 #[path = "qas_sim/bench.rs"] mod bench;
 #[path = "qas_sim/profile.rs"] mod profile;
+#[path = "qas_sim/path.rs"] mod path;
+#[path = "qas_sim/relax.rs"] mod relax;
 
 use wasm_kernel::physics::*;
 use wasm_kernel::scenes::{layout_seed, find_scene};
@@ -515,6 +520,10 @@ fn main() {
         println!("{}", output::list_scenes_json());
         return;
     }
+    if args.list_configs {
+        println!("{}", output::list_configs_json());
+        return;
+    }
 
     if let Some(pair) = &args.pair_profile {
         let (a, b) = profile::parse_pair(pair).unwrap_or_else(|e| { eprintln!("{e}"); process::exit(1); });
@@ -524,11 +533,26 @@ fn main() {
         return;
     }
 
+    if let Some(id) = &args.path_profile {
+        let mut out = BufWriter::new(io::stdout().lock());
+        if let Err(e) = path::run(args.path_config(), id, &mut out) { eprintln!("{e}"); process::exit(1); }
+        let _ = out.flush();
+        return;
+    }
     if args.is_matrix() {
         process::exit(matrix::run::main(&args));
     }
+    if args.relax {
+        let mut out = BufWriter::new(io::stdout().lock());
+        if let Err(e) = relax::run(&single::RunParams::from_args(&args), relax::Opts::from_args(&args), &mut out) { eprintln!("{e}"); process::exit(1); }
+        let _ = out.flush();
+        return;
+    }
 
-    let params = single::RunParams::from_args(&args);
+    let mut params = single::RunParams::from_args(&args);
+    if let Some(path) = &args.commands {
+        params.commands = commands::load(path).unwrap_or_else(|e| { eprintln!("{e}"); process::exit(1); });
+    }
     let n_frames = params.frames;
     let sep      = args.sep();
     let cfg      = params.preset;

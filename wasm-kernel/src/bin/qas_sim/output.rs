@@ -1,5 +1,5 @@
 //! Printing for `qas_sim` single runs, plus the `--dump-init` and
-//! `--list-scenes` JSON outputs. Legacy_Sweeps print their own rows.
+//! `--list-scenes` / `--list-configs` JSON outputs. Legacy_Sweeps print their own rows.
 
 use super::{bond_counts_by_type, SpikeDetector};
 use serde_json::{json, Value};
@@ -20,6 +20,12 @@ pub fn print_usage() {
 pub fn list_scenes_json() -> String {
     let ids: Vec<&str> = SCENES.iter().map(|s| s.id).collect();
     serde_json::to_string(&ids).expect("string list serializes")
+}
+
+/// KernelConfig_Preset names as a JSON array, in `PRESETS` order.
+pub fn list_configs_json() -> String {
+    let names: Vec<&str> = wasm_kernel::physics::config::PRESETS.iter().map(|c| c.name).collect();
+    serde_json::to_string(&names).expect("string list serializes")
 }
 
 // ── --dump-init ───────────────────────────────────────────────────────────────
@@ -206,8 +212,20 @@ pub fn molecules_line(st: &State) -> String {
     let parts: Vec<String> = m.iter().map(|(f, n)| format!("{f}:{n}")).collect();
     format!("  molecules  {}", if parts.is_empty() { "-".to_string() } else { parts.join(" ") })
 }
+/// `--molecules`: the formula line, then one line per molecule (Req 24.1)
+/// `  dipole  <formula> atoms=<i,j,..> q=<net e> dipole_D=<|μ| D>` from
+/// `molecules::dipoles` (the Matrix_Row `molecules` detail values).
 pub fn print_molecules(w: &mut dyn Write, st: &State) -> io::Result<()> {
-    writeln!(w, "{}", molecules_line(st))
+    writeln!(w, "{}", molecules_line(st))?;
+    for m in super::molecules::dipoles(st) {
+        writeln!(w, "{}", dipole_line(&m))?;
+    }
+    Ok(())
+}
+/// One `  dipole  ...` line of `--molecules`.
+pub fn dipole_line(m: &super::matrix::row::MolRec) -> String {
+    let atoms: Vec<String> = m.atoms.iter().map(|i| i.to_string()).collect();
+    format!("  dipole  {} atoms={} q={:.6} dipole_D={:.6}", m.formula, atoms.join(","), m.q, m.dipole_d)
 }
 
 /// `--bonds`: all latched bonds by sorted symbol pair (stderr).
@@ -242,6 +260,12 @@ mod tests {
     fn list_scenes_matches_catalog() {
         let v: Vec<String> = serde_json::from_str(&list_scenes_json()).unwrap();
         assert_eq!(v, SCENES.iter().map(|s| s.id.to_string()).collect::<Vec<_>>());
+    }
+    #[test]
+    fn list_configs_matches_presets() {
+        let v: Vec<String> = serde_json::from_str(&list_configs_json()).unwrap();
+        let want: Vec<String> = wasm_kernel::physics::config::PRESETS.iter().map(|c| c.name.to_string()).collect();
+        assert_eq!(v, want);
     }
 
     #[test]

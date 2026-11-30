@@ -41,21 +41,26 @@ fn inject_photon(st: &mut State, el_a: usize, el_b: usize, energy_kj: f64) {
             let (dx, dy, dz) = mic(dx_raw, dy_raw, dz_raw, st.width_pm, st.height_pm, st.depth_pm);
             let r = (dx*dx+dy*dy+dz*dz).sqrt().max(1.0);
             if bond_order_total(r, r0, r_pi, p_bo3, p_bo4) < st.cfg.report_off { continue; }
-            let nx = dx/r; let ny = dy/r; let nz = dz/r;
-            let mi = st.atoms[i*ATOM_STRIDE+9].max(1.0);
-            let mj = st.atoms[j*ATOM_STRIDE+9].max(1.0);
-            let mu = mi * mj / (mi + mj);
-            let v_rel = (2.0 * energy_kj / mu).sqrt();
-            let vi = v_rel * mj / (mi + mj);
-            let vj = v_rel * mi / (mi + mj);
-            st.atoms[i*ATOM_STRIDE+3] -= nx * vi;
-            st.atoms[i*ATOM_STRIDE+4] -= ny * vi;
-            st.atoms[i*ATOM_STRIDE+5] -= nz * vi;
-            st.atoms[j*ATOM_STRIDE+3] += nx * vj;
-            st.atoms[j*ATOM_STRIDE+4] += ny * vj;
-            st.atoms[j*ATOM_STRIDE+5] += nz * vj;
+            kick_pair(st, i, j, dx/r, dy/r, dz/r, energy_kj);
         }
     }
+}
+/// The photon kick: give the pair (i, j) relative kinetic energy `energy_kj`
+/// along the unit vector (nx, ny, nz) from i to j, momentum conserved.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn kick_pair(st: &mut State, i: usize, j: usize, nx: f64, ny: f64, nz: f64, energy_kj: f64) {
+    let mi = st.atoms[i*ATOM_STRIDE+9].max(1.0);
+    let mj = st.atoms[j*ATOM_STRIDE+9].max(1.0);
+    let mu = mi * mj / (mi + mj);
+    let v_rel = (2.0 * energy_kj / mu).sqrt();
+    let vi = v_rel * mj / (mi + mj);
+    let vj = v_rel * mi / (mi + mj);
+    st.atoms[i*ATOM_STRIDE+3] -= nx * vi;
+    st.atoms[i*ATOM_STRIDE+4] -= ny * vi;
+    st.atoms[i*ATOM_STRIDE+5] -= nz * vi;
+    st.atoms[j*ATOM_STRIDE+3] += nx * vj;
+    st.atoms[j*ATOM_STRIDE+4] += ny * vj;
+    st.atoms[j*ATOM_STRIDE+5] += nz * vj;
 }
 
 /// Collision: add random velocity kick to all atoms, total KE ≈ energy_kj.

@@ -47,7 +47,7 @@ fn forces_after_reporter(
         jitter(&mut st, &base, amp, &mut rng);
         // As in `step_frame_inner`: the reporter's pair list reads the cell list.
         let (w, h, d) = (st.width_pm, st.height_pm, st.depth_pm);
-        st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d);
+        st.cell_list.rebuild_from(&st.atoms, &st.slots, w, h, d, st.cfg.cells_uniform);
         compute_bond_list(&mut st);
     }
     for &i in &st.slots.clone() {

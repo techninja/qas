@@ -67,10 +67,20 @@ mod wasm_api {
         STATE.with(|s| { let c = s.borrow().cfg; vec![c.report_off, c.report_on] })
     }
 
-    /// Load a built-in scene by id. Returns true on success.
+    /// Load a built-in scene by id. Returns true on success; false for an
+    /// unknown id or when the active preset rejects the box (an Ewald box
+    /// that needs more than the preset's kmax), which leaves the state empty.
     #[wasm_bindgen]
     pub fn wasm_load_scene(id: &str) -> bool {
-        STATE.with(|s| crate::scenes::load_scene_by_id(&mut s.borrow_mut(), id))
+        STATE.with(|s| crate::scenes::load_scene_checked(&mut s.borrow_mut(), id, None)).is_ok()
+    }
+
+    /// Load a built-in scene by id with the layout seed `seed` instead of
+    /// the catalog seed (the CLI `--seed`). Returns true on success (see
+    /// `wasm_load_scene`).
+    #[wasm_bindgen]
+    pub fn wasm_load_scene_seeded(id: &str, seed: u64) -> bool {
+        STATE.with(|s| crate::scenes::load_scene_checked(&mut s.borrow_mut(), id, Some(seed))).is_ok()
     }
 
     /// Return scene metadata JSON string (bath_temp, gamma, domain, ignition, n_atoms).
@@ -137,6 +147,7 @@ mod wasm_api {
             st.active[slot] = true;
             st.cooldowns[slot] = 0;
             st.rebuild_slots();
+            st.formal_dirty = true;
             slot
         })
     }
@@ -149,6 +160,7 @@ mod wasm_api {
             st.active[slot] = false;
             report::forget_atom(&mut st, slot);
             st.rebuild_slots();
+            st.formal_dirty = true;
             st.angles_dirty = true;
         });
     }
@@ -159,6 +171,7 @@ mod wasm_api {
             let mut st = s.borrow_mut();
             if slot < MAX_ATOMS && st.active[slot] {
                 st.atoms[slot*ATOM_STRIDE+10] = charge;
+                st.formal_dirty = true;
             }
         });
     }
@@ -205,16 +218,8 @@ mod wasm_api {
 
     #[wasm_bindgen]
     pub fn wasm_set_bath(bath_temp: f64, morse_scale: f64) {
-        STATE.with(|s| {
-            let mut st = s.borrow_mut();
-            st.bath_temp = bath_temp;
-            st.morse_scale = morse_scale;
-            for &i in &st.slots.clone() {
-                if Some(i) != st.drag_slot {
-                    st.atoms[i*ATOM_STRIDE+13] = bath_temp;
-                }
-            }
-        });
+        // Shared with the CLI `--commands` bath event (`set_bath`).
+        STATE.with(|s| set_bath(&mut s.borrow_mut(), bath_temp, morse_scale));
     }
 
     #[wasm_bindgen]
@@ -249,16 +254,16 @@ mod wasm_api {
         STATE.with(|s| inject_energy(&mut s.borrow_mut(), mode, el_a, el_b, energy_kj));
     }
 
-    /// Fire the loaded built-in scene's own ignition (the same `inject_energy`
-    /// call and arguments as the CLI `--spark`/`--spark-at`). Returns false
+    /// Fire the loaded built-in scene's own ignition through
+    /// `SceneDef::fire_ignition`, the same call as the CLI `--spark`/
+    /// `--spark-at` (Spark, Photolysis, or ThermalPulse). Returns false
     /// when the state was not loaded by `wasm_load_scene`.
     #[wasm_bindgen]
     pub fn wasm_fire_ignition() -> bool {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
             let def = match st.scene_id.and_then(crate::scenes::find_scene) { Some(d) => d, None => return false };
-            let (_, mode, a, b, e) = def.ignition_spec();
-            inject_energy(&mut st, mode, a, b, e);
+            def.fire_ignition(&mut st, None);
             true
         })
     }
@@ -291,7 +296,8 @@ mod wasm_api {
         STATE.with(|s| s.borrow().transitions.as_ptr())
     }
     /// Pointer to the Observables `[f64; OBS_LEN]` in wasm memory:
-    /// `[frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow]`
+    /// `[frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow, qeq_fail,
+    /// frag_changes]` (the browser views read the first 9)
     /// (energies in kJ/mol, P NaN when depth is 0). Updated by `step_frame`.
     #[wasm_bindgen]
     pub fn obs_ptr() -> *const f64 {
@@ -380,6 +386,19 @@ mod wasm_api {
                 out[si*3+2] = st.el_idx[i] as f64;         // el_idx
             }
             out
+        })
+    }
+
+    /// Formal_Charge (design D9) per active slot in slot order, as f64.
+    /// Every value is NaN while `formal_dirty` is set: an atom edit since
+    /// the last `qeq::assign_formal`, recomputed at the next Charge_Model
+    /// solve. Read-only; feeds the snapshot and the Inspector (Req 9.3).
+    #[wasm_bindgen]
+    pub fn get_atom_formal() -> Vec<f64> {
+        STATE.with(|s| {
+            let st = s.borrow();
+            let dirty = st.formal_dirty;
+            st.slots.iter().map(|&i| if dirty { f64::NAN } else { st.formal[i] as f64 }).collect()
         })
     }
 }
