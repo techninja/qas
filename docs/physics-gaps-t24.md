@@ -207,7 +207,7 @@ the blocker: O with two H has ΣBO_σ = 2 = valence, Δ = 0, no penalty.
 **Proposed fix (24.4):** evaluate `overcoord-inner` combined with
 `conservative-bo` + `morse-taper`. **Priority: P2.**
 
-### G28. Angle terms exist only for seeded molecules — CONFIRMED as fact, RULED OUT as a blocker
+### G28. Angle terms exist only for seeded molecules — CONFIRMED as fact, RULED OUT as a blocker — CLOSED (task 5.32: `gen_angles`, folded into `baseline`)
 
 The UFF angle loop in `forces.rs` iterates `st.angles`, which only the scene
 loaders write (`scenes.rs` geometry, legacy JSON `angles`, `wasm_set_angles`);
@@ -312,13 +312,13 @@ combination needs its own preset name; the T3/T9 regressions of
 | G11 | Coulomb O(N³) exclusion scan — **closed** | Low | Low | Performance |
 | G9 | Nascent bond rendering — **closed** | Low | Low | Visual |
 | G10 | EHT transition zone — **closed** | Low | Medium | Visual |
-| G15 | LJ sign inverted (core attracts) | High | Low | vdW, golden parity |
-| G16 | Coulomb 1/r³ form vs doc | Medium | Low | Ionic scenes |
-| G17 | Exclusion bitset over-spread | Medium | Low | H-bond networks |
-| G18 | Cell-list edge pair loss (≥ 4 cells) | Medium | Low | Volume rescale |
-| G19 | Reported bonds feed dynamics | Medium | Medium | Req 9.6 |
+| G15 | LJ sign inverted (core attracts) — preset only (`g15-lj`; not folded, T5 regresses; task 5.27) | High | Low | vdW, golden parity; T37, T38 (Ar pairs collapse to 120–220 pm, bath runs away) |
+| G16 | Coulomb 1/r³ form vs doc — **closed (in baseline)**: `coul-dsf` folded (task 5.27), DSF form documented (task 5.28) | Medium | Low | Ionic scenes; T30–T32 with G46 |
+| G17 | Exclusion bitset over-spread — **closed (in baseline)**: strict exclusion folded with `coul-dsf` (task 5.27) | Medium | Low | H-bond networks |
+| G18 | Cell-list edge pair loss (≥ 4 cells) — preset only (`g18-cells`; not folded, no gain and T5 regresses; task 5.27) | Medium | Low | Volume rescale |
+| G19 | Reported bonds feed dynamics — preset only (`g19-bo-dyn`; not folded, no gain; task 5.27) | Medium | Medium | Req 9.6 |
 | G20 | Property 22 ideal-gas DOF wording | Low | Low | Spec only |
-| G21 | Knallgas produces no H₂O — **closed for `knallgas`** (24.8: 5,5,4,6,5,5); `knallgas_3d` 13–17 of 32, open | High | — | T24 |
+| G21 | Knallgas produces no H₂O — **closed for `knallgas`** (24.8: 5,5,4,6,5,5); `knallgas_3d` 13–17 of 32, open; `knallgas_3d_ign` 28–33 of 32 (2/6 seeds, task 3.4) | High | — | T24 |
 | G22 | Fixed-BO Morse force not conservative: H–H well +24.5, O–H −79 kJ/mol — **closed** (24.8 fold) | Critical | Low (preset `conservative-bo` exists) | T24, T15 |
 | G23 | Pauli tail barrier (H–H +19 kJ/mol) and BO-cutoff energy step — **closed** (24.8 fold) | High | Medium (`morse-taper`) | T24 (H + H) |
 | G24 | γ ≥ 0.05 quenches the spark, γ 0.3 overdamps diffusion — **partial** (scene setting) | Medium | Low | T24, 24.3 |
@@ -333,8 +333,18 @@ combination needs its own preset name; the T3/T9 regressions of
 | G33 | T3 needs an artifact once the O–H well is realistic — **closed** (2026-11-23: T3 is the O–H energy gate, onset is Target T26) | — | — | — |
 | G35 | `baseline` O–H force well 78.7 kJ/mol (PE says 459); H–O De 459 is D₀,mean not D_e,mean (487.09) — **closed** (24.8: `baseline` D_e 486.73, T3 ✓) | High | Low (H–O De override preset) / Medium (baseline force consistency) | 24.8 fold |
 | G34 | T7 measures one molecule across the z period (22–32° outlier) — **confirmed**, test unchanged | Medium | Low (needs re-baselined threshold) | T7 margin |
-| G36 | Folded `baseline` shifts the liquid-water g_OO first peak 272.5 → 317.5 pm (ref 280; `g1` report) — **open** | Medium | Medium | `water.rdf_oo_peak` |
-| G37 | PE not invariant under rigid periodic translation (ΔPE −0.1525 kJ/mol) / rotation (−0.0415) on `peroxide_decomp` seed 526, every preset — **open**; `rigid_motion` property tests `#[ignore]`d | Medium | Medium | Req 5.6 (Property 5.6 tests) |
+| G36 | Folded `baseline` shifts the liquid-water g_OO first peak 272.5 → 317.5 pm (ref 280; `g1` report) — **open**, diagnosed in task 3.15: `overcoord_linear` (physics-gaps.md) | Medium | Medium | `water.rdf_oo_peak`, T39 |
+| G37 | PE not invariant under rigid periodic translation (ΔPE −0.1525 kJ/mol) / rotation (−0.0415) on `peroxide_decomp` seed 526 — **diagnosed** (task 5.9): 1-3 exclusion cap in pair-list order (G17), Coulomb + LJ only; invariant under `g17-excl`; `rigid_motion` tests re-enabled under `g17-excl` (task 5.10, seeds 1..1000 until G48) | Medium | Low (`g17-excl`) | Req 5.6, 23.8 (Property 18) |
+| G38 | Path_Profile barriers on PE steps at BO_ON; LEPS free-atom gate off at every transition state — **open** (tasks 1.17, 3.3, 3.5, 3.22) | High | Medium (smooth free-valence LEPS weight) | T27, T29 barriers, T66, G44 |
+| G39 | Intermolecular H···O contacts feed the overcoordination sum; H-bonded dimer has no well — **open** (task 3.15) | High | Medium (fragment-gated Δ or H-bond term, Phase B) | T39, T41 |
+| G40 | `water_liquid` pressure ≈ 7000–7800 bar at 997 kg/m³ (missing cohesion) — **open** (tasks 3.15, 3.16) | Medium | High (depends on G15, G16, G39) | T39 density, NPT scenes |
+| G41 | O₂ and N₂ aggregate into O₄–O₁₆ / N₄–N₆ (σ-only valence count) — **open** for O₂ (N₂ fixed by task 5.32 `val-pi`, folded) | High | Medium (`valence_pi` on today's `baseline`) | T28, T34, T36 margin, `knallgas_3d_ign` |
+| G42 | O₃ forms as a 60° ring at 153–155 pm, never bent — **open** (task 5.32: generated angles open some O₃, r_OO still ≈ 150 pm) | Medium | Medium (with G41, G28) | T34 geometry |
+| G43 | No N≡N: `parse_smiles` has no `#`, N–N row is the 163 kJ/mol single bond — **closed** (task 5.32: `#`, N–N single/triple blend) | Medium | Medium | T36 (seeded workaround), nitrogen chemistry |
+| G44 | H₂O₂ chain stops at OH: OH + H₂O₂ and HO₂ + OH too slow — **open** (task 3.11) | Medium | Medium (Path_Profiles, then G38) | T33 O₂ ≥ 1 |
+| G45 | H–N–H θ₀ is the 109.5° default (ref 106.67°) — **closed** (task 5.32: per-element θ₀, N 106.7°) | Low | Low | T35 margin |
+| G46 | Ions bond through neutral covalent Morse rows (OH⁻ + OH⁻ → H₂O₂, Na–Cl clusters, Ca–F 128–155 pm) — **open** (tasks 3.8–3.10) | High | High (Phase B Electrostatics_Solver + Charge_Model, ionic rows) | T18, T30, T31, T32 |
+| G47 | CH₄ does not ignite at 1500–3000 K — **open**, not diagnosed (task 3.6) | Medium | Unknown | T28 |
 
 ## T24 fix presets (task 24.4)
 

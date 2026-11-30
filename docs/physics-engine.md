@@ -155,13 +155,42 @@ outside the Morse inner wall (`r_wall ≈ r₀ - 1.15/α ≈ 0.5 × r₀ ≈ 0.3
 
 ---
 
-### Screened Coulomb
+### Electrostatics
+
+Full reference (solvers, parameters, Charge_Models, cost, references):
+[physics-electrostatics.md](physics-electrostatics.md).
+
+`baseline` (since realism-expansion task 5.27, which folded `coul-dsf` and
+closed G16) uses the damped shifted force (Fennell & Gezelter 2006) on the
+scene's fixed partial charges, on the 800 pm pair list:
 
 ```
-F_coul = -K · q_i · q_j / (r² + 400)     K = 138935.458 kJ·pm/(mol·e²)
+E_ij = K · q_i · q_j · v(r)                   K = 138935.458 kJ·pm/(mol·e²)
+
+v(r) = erfc(αr)/r − erfc(αR_c)/R_c
+       + (erfc(αR_c)/R_c² + 2α/√π · exp(−α²R_c²)/R_c) · (r − R_c)     r < R_c
+v(r) = 0                                                               r ≥ R_c
+
+α = 0.0025 pm⁻¹,  R_c = 800 pm
 ```
 
-The `+400` softening prevents singularity at r→0.
+Energy and force go to zero at R_c. BO_Graph 1-2 pairs (BO_σ > BO_ON) and
+1-3 pairs get no Coulomb term, by the strict exclusion pass (G17 fix, which
+also closes G37).
+
+Other presets: `coul-ewald` (Ewald reference, α = 0.0043 pm⁻¹, ≤ 32 k
+vectors per axis); the Charge_Model presets `sqe-dsf` (split-charge
+equilibration, the accepted Charge_Model, not folded), `polar-1` (`sqe-dsf`
+with α = 0.0005 pm⁻¹), `eeqbc-*` and the plain-QEq reference `qeq-*`, which
+compute the charges each frame and add a Gaussian shielding to v(r). The
+trial preset `leps-smooth` (task 5.30, keep-baseline) replaces the binary
+exclusion with a smooth weight across BO_ON
+([physics-leps-smooth.md](physics-leps-smooth.md)).
+
+`baseline-pre-b` and `legacy-40a8639` keep the old softened term
+F = K·q_i·q_j / ((r² + 400)·r), E = K·q_i·q_j/800 · ln((r² + 400)/r²),
+which falls off as 1/r³ (G16). An earlier version of this section gave it as
+F = −K·q_i·q_j/(r² + 400), which never matched the code.
 
 ---
 
@@ -177,6 +206,27 @@ dV/dΔ_i = k_over_i · Δ_i · (2 + c_sat_i·Δ_i) / (1 + c_sat_i·Δ_i)²
 ```
 
 The Padé form avoids the LAMMPS denominator singularity (`Δ + V + 1e-8 → 0`) that causes `10⁶ kJ/mol/Å` force spikes.
+
+`baseline` uses the G27 linear-onset form k·Δ²/(Δ + δ) (`overcoord_linear`)
+on the tapered σ bond order. Since realism-expansion task 5.31 (`hb-intermol`
+folded, G39) an H–O pair whose atoms sit in different BO_Graph fragments
+(both with a 1-2 bond of their own) adds g(B) = w(x)·B to `BO_i` instead of
+B: x = (B + 0.05)/(BO_ON + 0.05), w = 10x³ − 15x⁴ + 6x⁵ (C², `pair::hb_damp`),
+so a hydrogen bond (B ≈ 0.03–0.07) no longer pays the overcoordination
+penalty of the saturated donor H and acceptor O, and the pair counts in full
+once it is a BO_Graph edge (B = BO_ON). `baseline-pre-hb` keeps the undamped
+sum.
+
+Since task 5.32 (`val-pi` folded, G41) `BO_i` also counts the π bond order
+BO_π of each pair, with dBO_π/dr in the force. For an O–O pair the π part is
+weighted by the O–O blend's double-bond fraction F = f_i·f_j (the free
+valences of the `oo-blend` term), with the ∂F/∂r_ik cross terms in the force,
+so H₂O₂, HO₂ and the O₃ single bonds (F = 0) carry no π valence and a bare
+O₂ (F = 1) has BO_i ≈ 1.6. The same fold adds the N–N single/triple blend
+(N≡N D_e 955.33 kJ/mol at 109.768 pm for an N₂ whose atoms have no other
+bond), angle terms for BO_Graph fragments formed during a run, and the UFF
+N_3 θ₀ 106.7° ([physics-val-pi.md](physics-val-pi.md)). `baseline-pre-val`
+keeps the pre-fold terms.
 
 **Element parameters** (from LAMMPS `ffield.reax` + UFF for noble gases):
 
@@ -259,6 +309,19 @@ Subtract the two-body Morse of the existing bond to get the pure 3-body perturba
 
 ---
 
+## Spin–Orbit Stabilization (preset `so-quench`)
+
+The kernel surface is non-relativistic (HTBH38/08 REF1). Preset `so-quench`
+adds E_SO = −Σ ε·S for open-shell atoms (Cl, O, F, S, C, Br, I) and OH, with
+S a C² switch of the centre's added bond order (p = 0.10, q = 0.25), and
+rebases each pair D_e by Δ = ε_A + ε_B − ε_AB so diatomic well depths stay
+unchanged. Full barriers compare with REF2 (T66); T27/T29 read `barrier_nr_kj`
+against REF1. ε values and sources, the switching function and q sweep, the
+rebase, the H₂O residual, the REF1/REF2 convention, and the fold decision:
+[physics-spin-orbit.md](physics-spin-orbit.md).
+
+---
+
 ## VSEPR Angle Forces — UFF Cosine Potential
 
 Replaces the current harmonic `½kθ(θ-θ₀)²` which has a `1/sinθ` singularity at 180°
@@ -271,6 +334,15 @@ V_angle = BO_BA · BO_BC · [kθ / (2·sin²θ₀)] · (cos θ - cos θ₀)²
 
 For linear θ₀ = 180°: V_linear = BO_BA · BO_BC · kθ · (1 + cos θ)
 ```
+
+Seeded terms come from the scene layout. Since task 5.32 `baseline` also
+builds terms every force call for the C, N and O centres of the BO_Graph
+(BO_σ > BO_ON) that no seeded term covers, so fragments formed during a run
+(O₃, formed H₂O, NH₃) are bent too: θ₀ blends from the sp³ value (O 104.5°,
+N 106.7°, C 109.5°) to the UFF sp² value (O_2 120°, N_2 111.2°, C_2 120°) with
+the centre's π bond order, and kθ fades in from 0 at BO_ON. Seeded N terms at
+the generic 109.5° use N 106.7° (UFF N_3). Details:
+[physics-val-pi.md](physics-val-pi.md).
 
 **Forces** (zero trig calls, zero sinθ division):
 

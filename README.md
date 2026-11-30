@@ -246,7 +246,8 @@ src/
 │   ├── rendererEffects.js  # Phase effects, wavefronts
 │   ├── rendererOverlay.js  # Molecule selection convex hull outline
 │   ├── elementPicker.js    # Periodic table overlay with search
-│   ├── inspectors.js       # Quark QCD + Morse curve canvas renderers
+│   ├── inspectorAtom.js    # Quark QCD canvas, atom partial + formal charge
+│   ├── inspectorMolecule.js # Morse curve canvas, molecule net charge + |μ|
 │   └── ui.js               # DOM sync — inspector, log, molecule panels
 ├── utils/
 │   ├── matrixMath.js       # Jacobi diagonalization + Löwdin S^{-1/2}

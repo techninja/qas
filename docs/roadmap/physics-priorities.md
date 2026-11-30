@@ -65,16 +65,20 @@ could trigger it. Fix: equal-width cells `w / floor(w / R_CUT)`.
 
 ### G37 — PE not invariant under rigid periodic translation / rotation
 
-**Current:** on `peroxide_decomp` (seed 526, n = 11) PE changes by
-−0.1525 kJ/mol under a whole-box translation and −0.0415 kJ/mol under a
-rotation, under every preset including `baseline-pre-wf3`. Suspected cell-list
-seam or image term (possibly G18). Details: `docs/physics-gaps.md` G37.
+**Current:** on `peroxide_decomp` (seed 526) PE changes by −0.1525 kJ/mol
+under a periodic translation and −0.0415 kJ/mol under a cluster rotation
+under `baseline`. **Diagnosed (task 5.9):** the G17 1-3 exclusion pass keeps
+the first 8 excluded neighbours in pair-list order after a read-while-write
+cascade, so the excluded set follows cell traversal; only Coulomb and LJ
+change. Invariant under `g17-excl`; no `g37-*` preset. Details:
+`docs/physics-gaps-t24-fixes.md` G37.
 
 **Known-failing (user decision, task 24.10):** `tests/rigid_motion.rs::
 pe_invariant_under_periodic_translation` and
 `pe_invariant_under_rotation_and_translation` carry
-`#[ignore = "known failure G37: ..."]`. **Remove both ignores when G37 is
-fixed.** `water_cluster_pe_invariant_under_quarter_turn` still runs.
+`#[ignore = "known failure G37: ..."]`. **Task 5.10 removes both ignores and
+runs them under `g17-excl`** (seed 0 is a separate layout defect, G48).
+`water_cluster_pe_invariant_under_quarter_turn` still runs.
 
 ### Kernel performance (task 24.6, bit-identical)
 

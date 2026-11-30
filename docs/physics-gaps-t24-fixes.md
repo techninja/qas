@@ -354,6 +354,10 @@ G22, G23, G26, G27, G35.
 
 ### G36. Folded `baseline` moves the liquid-water g_OO first peak out — OPEN
 
+**Diagnosed (task 3.15):** the term is `overcoord_linear` (G27); see
+"G36 diagnosis" in [physics-gaps.md](physics-gaps.md), sweep
+`.check/sweeps/diag-g36-20261124T033000Z.jsonl`, follow-ups G39 and G40.
+
 [g1 report](fidelity/g1-water-fix-3-20261123.md) (`water_liquid`, 298 K,
 frames 300 and 900): the O–O first peak is at 317.5 pm under `water-fix-3`
 against 272.5 pm under `baseline-pre-wf3` (reference 280 ± 2 pm; error 2.7 →
@@ -367,33 +371,67 @@ BO²-weighted Pauli term instead of the full-strength one, so hydrogen-bond
 distances change. Next step: an O···O pair profile in `water_liquid` per
 preset and the H···O contact distance distribution.
 
-### G37. PE not invariant under rigid periodic translation / rotation — OPEN
+### G37. PE not invariant under rigid periodic translation / rotation — CLOSED (task 5.27): fixed in `baseline`
+
+**Closed by the task 5.27 fold.** No `g37-*` preset was needed: the cause is
+G17, and `excl_strict` is part of `coul-dsf`, which was folded into
+`baseline` (docs/fidelity/polarity-coul-dsf-20261127.md). `baseline` is
+therefore invariant under rigid periodic motion like `g17-excl`;
+`baseline-pre-b` and older presets keep the order-dependent exclusion.
+
+Earlier status: DIAGNOSED (task 5.9), fixed under `g17-excl`; tests re-enabled (task 5.10).
 
 Found by the `wasm-kernel/tests/rigid_motion.rs` property tests in the task
-24.10 checkpoint. On `peroxide_decomp` (seed 526, n = 11 active atoms) the
-potential energy changes when the whole system moves rigidly:
+24.10 checkpoint. On `peroxide_decomp` seed 526 (24 atoms, box
+2000 × 1200 × 600 pm) the potential energy changes when the system moves
+rigidly (`.check/t2410-check.out`):
 
-- translation by a whole box length (`pe_invariant_under_periodic_translation`):
-  ΔPE = −0.1525 kJ/mol;
-- rotation plus translation of an isolated cluster
+- periodic translation by 0.872 box heights
+  (`pe_invariant_under_periodic_translation`): ΔPE = −0.1525 kJ/mol;
+- rotation plus translation of an isolated 11-atom cluster (pick 164)
   (`pe_invariant_under_rotation_and_translation`): ΔPE = −0.0415 kJ/mol.
 
-Both exceed the 1e-9 relative tolerance. The failure reproduces under every
-preset, including `baseline-pre-wf3`, so it predates the `water-fix-3` fold
-(24.8) and is not caused by it. `water_cluster_pe_invariant_under_quarter_turn`
-passes.
+Both exceed the 1e-9 relative tolerance, under every preset tried before
+Phase B (`baseline`, `baseline-pre-wf3`, `legacy-40a8639`, …).
 
-**Suspected cause (not yet checked):** a cell-list seam or a periodic-image
-term: a pair counted, dropped, or imaged differently depending on where the
-atoms sit relative to the cell grid or box edge. Possibly related to G18
-(cell-list pair loss with a narrower last cell).
+**Cause (task 5.9, design D16 confirmed): the 1-3 exclusion pass, G17.** The
+box has 3 × 2 × 1 cells, so the cell list visits every pair and the pair set
+is the same before and after the motion; only its order changes. Per-term PE
+(charges or LJ ε zeroed in turn; Morse/BO, overcoordination, LEPS, angles and
+the many-body terms together as "rest"):
 
-**Fix plan:** compute PE per energy term (Morse/BO, Pauli, LJ, Coulomb,
-angle, overcoordination) before and after the motion to find which term
-changes, then the pair(s) responsible. Any fix must keep `legacy-40a8639` and
-the golden fixtures bitwise identical (ship as a preset or fold under the
-usual rule).
+| motion (`baseline`) | ΔPE total | Coulomb | LJ | rest |
+|---|---|---|---|---|
+| periodic translation | −0.15245 | −0.07171 | −0.08074 | 0 |
+| cluster rotation | −0.04148 | −0.15637 | +0.11488 | 6.5e-12 |
 
-**Status:** both property tests carry
-`#[ignore = "known failure G37: ..."]`; remove the ignore when G37 is fixed
-(tracked in `UPGRADE_TODO.md`).
+Mechanism. Under `baseline` the 1-3 pass (`forces.rs`, pass 2) reads the
+exclusion bitset it is writing, so 1-3 bits set for earlier atoms count as
+1-2 neighbours of later ones, and exclusion cascades through intermolecular
+contacts with BO_σ > BO_ON. On this scene some atoms end with 11 excluded
+neighbours. The pass then keeps only the first 8 excluded neighbours of each
+atom in pair-list order, and pair-list order follows cell traversal, which
+changes when atoms cross cell boundaries. The excluded set therefore depends
+on the position of the system in the box. In the translation case ten
+intermolecular pairs between the H₂O₂ molecules {0–3}, {8–11} and {20–23}
+become excluded (O1–H8, O1–O9, O2–H8, O2–O9, H3–H8, H3–O9, H8–H20, H8–O21,
+O9–H20, O9–O21); their Coulomb and LJ terms drop out of the sum.
+
+Under `g17-excl` (`excl_strict`: 1-3 bits from the 1-2 bits only, no cap)
+the excluded set is a function of the bond graph alone. Both recorded cases
+are then invariant (ΔPE −4.5e-12 and +5.6e-12 kJ/mol, relative ≤ 1.4e-15),
+and the two properties pass with 512 cases each. A sweep of the 11
+`rigid_motion` scenes × seeds 0–999 × 4 translations fails 11/44000 cases
+under `baseline` (peroxide_decomp seeds 470 and 526, plus seed 0) and only
+the seed-0 cases under `g17-excl`; seed 0 is a separate layout defect (G48).
+No `g37-*` preset is needed.
+
+Evidence: `wasm-kernel/tests/g37_exclusion_order.rs` (per-term check of the
+recorded inputs under `baseline`, invariance under `g17-excl`).
+
+**Status:** the cause is fixed by preset `g17-excl` (not folded into
+`baseline`). Task 5.10 removed `#[ignore]` from both `rigid_motion.rs`
+periodic-invariance tests; they now run under `g17-excl` (100 cases each,
+tagged as realism-expansion Property 18, Req 23.8) and pass in
+`cargo test --release --features cli`. Layout seeds are drawn from 1..1000
+until G48 is fixed.
