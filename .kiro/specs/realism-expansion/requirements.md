@@ -273,7 +273,7 @@ Out of scope: the larger UI rework (live canvas, Gaussian-splat renderer, floati
 4. IF the T24 window or ignition definition changes, THEN THE QAS repository SHALL record the change as a Threshold_Update and the Validation_Suite SHALL apply the old definition until the Threshold_Update is approved.
 5. THE `knallgas` scene, its `grid_fill` seed 11, and its T4, T5, and T24 results SHALL stay unchanged unless a KernelConfig_Preset is folded under the Fold_Rule.
 
-Note (maintainer decision 2026-11-30, conservative entrance channel, G38): the T5 and T24 run conditions and pass criteria named here (window, bath temperature, ignition, product threshold) may change through approved `definition` Threshold_Updates (Req 2.5, 12.4), proposed by task 5.40. Until such an update is approved, the Validation_Suite applies the current definition.
+Note (maintainer decision 2026-11-30, conservative entrance channel, G38): the T5 and T24 run conditions and pass criteria named here (window, bath temperature, ignition, product threshold) may change through approved `definition` Threshold_Updates (Req 2.5, 12.4), proposed by task 5.40. Until such an update is approved, the Validation_Suite applies the current definition. The task 5.40 updates were approved on 2026-11-30 (`UPGRADE_TODO.md` "Approved Threshold Updates"): T5 and T24 count H₂O molecules summed over seeds +0..+5. There is no per-seed floor: a maintainer addition of one on 2026-11-30 was withdrawn the same day, because it fails a correct kernel about 57 % of the time; more statistical margin comes from a larger span (more seeds or a longer window).
 
 ### Requirement 13: Combustion Experiments (Phase A)
 

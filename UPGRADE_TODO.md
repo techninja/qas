@@ -12,6 +12,40 @@ in order of impact, with a CLI validation suite that runs on every kernel change
 
 ---
 
+## Parked: realism-expansion physics (2026-11-30)
+> **Parked 2026-11-30 (maintainer decision): physics frozen at the current BASELINE; work moves to the UI spec; resume from 5.41.**
+
+Where we stopped (spec: `.kiro/specs/realism-expansion/tasks.md`; no checkbox
+or task ID changed):
+- **Done:** Phases A and B up to task 5.40 (reaction tests redefined, five
+  `definition` rows approved 2026-11-30 and read by `parseApprovals`: T5
+  `40000`, T9 `6000`, T24 `40000`, T29 `20000`, T21 `0`). The per-seed
+  floor that was added with them was withdrawn the same day (see the
+  maintainer decision block under the Phase B checkpoint).
+- **Open gaps** (`docs/physics-gaps.md`): **G49** (H₂ + X₂ react without
+  radicals at 1500 K, so the T24 `knallgas_3d_ign` and T29 no-ignition blocks
+  fail under every preset; task 5.42), **G50** (`leps-cons` has bound X–H–H
+  complexes after the F + H₂ and Cl + H₂ barriers; task 5.41) and **G38**
+  (Path_Profile barriers sit on PE steps; the conservative entrance channel
+  is not folded; task 5.36).
+- **Not started:** tasks 5.41, 5.42, 5.36, checkpoint 6, Phase C (dynamic
+  composition and decay, 7–8), Phase D (quantum effects, 9–10) and the extras
+  (11–12). Resume from 5.41.
+- **Deferrals** (approved, each stays a reported Target_Test): Phase A,
+  2026-11-24: T24 `knallgas_3d_ign` and `knallgas_3d`, T27, T28, T30–T34,
+  T37–T39, T41, T66, T12, T18. Phase B, 2026-11-29: T42, T43, T45, T46, T47,
+  T67, plus the T44 R_OO row. Tables under "Phase A checkpoint" and "Phase B
+  checkpoint" below.
+- **Confidence.** High: CLI/browser parity, the regression guards (Golden_Test,
+  Properties 1–3, Gate_Tests 15/15) and electrostatics. Medium: water and
+  molecule shapes. Low: reactions (the baseline keeps the non-conservative
+  3D-LEPS block, G38), ionic solids (T43), proton transfer (T47), charge
+  coverage (T42), and Phases C and D, which are unbuilt.
+- **UI presets:** the preset selector labels every preset except `baseline`
+  as experimental or diagnostic, from the name map in
+  `src/sim/presetCategories.js` (no kernel change).
+
+---
 ## Architecture Principles (non-negotiable)
 
 **Physics sovereignty:** Wasm owns all forces, integration, bond events, and
@@ -230,13 +264,58 @@ Follow-up: scale the relative tolerance by |F_morse| + |F_lj| + |F_coul|,
 or use a smaller h near r < 5 pm.
 
 ### Proposed Threshold Updates (pending maintainer approval, not approved)
-| Test | Kind | Old | Proposed | Reference_Dataset entry | Proposed by | Approver |
-|---|---|---|---|---|---|---|
+No rows are pending. The five rows proposed by realism-expansion task 5.40
+(maintainer decision 2026-11-30: go conservative, G38) for T5, T9, T24,
+T29 and T21 were approved by the project maintainer (user) on 2026-11-30
+and moved unchanged to "Approved Threshold Updates" below (see "Maintainer
+decision 2026-11-30: task 5.40 definitions approved" under the Phase B
+checkpoint; two per-seed floor rows added with them were withdrawn). Derivations, sources and the full measurements are in
+[docs/test-redefinition.md](docs/test-redefinition.md). The code reads the
+first number of each row's New cell (the window in frames, `0` for T21)
+with `parseApprovals` and applies a definition only while its row exists
+(`scripts/validate/tests/reactionYield.js` `useProposed`);
+`node scripts/validate.js <ids> --config <preset> --proposed` still applies
+the same definitions for measurement. Cost per Validation_Suite run, from
+the proposals (idle 12-core host, `/usr/bin/time -p`; one cell: `knallgas`
+40000 frames ≈ 11 CPU-s, `knallgas_3d_ign` 40000 frames ≈ 200, `h2_cl2`
+20000 frames ≈ 90, `h2_f2` 6000 frames 0.8; `.check/t540/cost-cells.out`):
 
-None pending. Realism-expansion task 5.40 (maintainer decision 2026-11-30,
-see the Phase B checkpoint section) will add the redefined reaction-test
-`definition` rows (T5, T9, T24, T29 and the other tests it finds) here for
-approval.
+- T5 + T9 together: 1.4 → 9.8 s wall, +54 CPU-s (T9 ≈ 5 CPU-s of it); `--gates-only` 196.8 → 193.8 s wall (no change, P3/P4 dominate), +52 CPU-s.
+- T24 + T29 together: 83 → 363 s wall, +2276 CPU-s (T24's 12 `knallgas_3d_ign` cells are most of it; T29's 6 more cells +540 CPU-s); full validate ≈ +290 s of about 75 min (≤ 6.4 %).
+- T21 removal: −6 CPU-s.
+
+No scene, preset or kernel code changes, so T22/T25 and the start-hash
+manifest are unaffected.
+
+Measured with `--proposed` on seeds +0..+5 (`.check/t540/prop-t5t9-*.out`,
+`prop-t24t29-*.out`, `table.out`; Σ over the six seeds, floor F, mechanism
+expectation λ; "ctl" = no-ignition block, reactant-intact seeds):
+
+| Test | F (λ) | `baseline` | `leps-cons` | `baseline-pre-b` | `baseline+leps-block=off` | Discriminates |
+|---|---|---|---|---|---|---|
+| T5 | 5 (12.1) | ✓ H₂O 38 | ✓ 20 | ✓ 36 | ✓ 13 | yes: no-ignition 0/0/2 H₂O fails; O₂ to O₄–O₁₄ clusters fails |
+| T9 | 8 (16.0) | ✓ HF 39 | ✗ 3 (H₂F, G50) | ✓ 34 | ✗ 0 | yes: no-ignition 0 HF fails; H₂F complexes fail |
+| T24 `knallgas` | 5 (12.1) | ✓ 38, ctl 4/6 reported | ✓ 20, ctl 1/6 | ✓ 36, ctl 3/6 | ✓ 13, ctl 4/6 | yes, as T5 |
+| T24 `knallgas_3d_ign` | 10 (19.2) | ✗ 331, ctl 0/6 (51 H₂O on +3) | ✗ 70, ctl 0/6 | ✗ 310, ctl 0/6 | ✗ 58, ctl 0/6 | yes: the gating ctl fails the old block's thermal H₂O; it also fails G49 everywhere |
+| T29 | 155 (185.9) | ✗ 290, ctl 0/6 (290 HCl without photolysis) | ✗ 82 (G50), ctl 0/6 | ✗ 272, ctl 0/6 | ✗ 46 | yes: no-ignition HCl ≥ F under `baseline`/`baseline-pre-b` is caught by the ctl |
+
+So T5 passes under all three presets, T9 under `baseline` and
+`baseline-pre-b`, and T24 (`knallgas_3d_ign` ctl) and T29 under none:
+every preset reacts H₂ + O₂ and H₂ + Cl₂ at 1500 K without radicals
+(G49), and `leps-cons` holds F and Cl on H₂ in a post-barrier well (G50,
+F–H–H 15.9 and Cl–H–H 45.6 kJ/mol below HX + H). Both are kernel faults,
+recorded in `docs/physics-gaps.md`.
+
+Tests that lean on the old block (full surveys under `baseline`,
+`leps-cons`, `baseline+leps-block=off`, `.check/t540/survey3-*.json`,
+`survey-baseline_leps-block_off.json`): T5, T9, T24, T29, T21 (above);
+T19 (Na–O bonds 2 → 1 → 0, passes under `leps-cons`, no change); T17 and
+T27 change but pass under `leps-cons`, no change. **T32: no change
+proposed.** Its `baseline` passes on 4 of 6 seeds come from the old block
+acting on F⁻/Cl⁻ next to a water H–O, a non-reactive system
+(`leps-cons` 0/6, block off 2/6); the solubility contrast it measures
+(Req 15.4) does not depend on reaction kinetics, and its failures are the
+ion model (G46). T12 and T33 are unchanged by the block (confirmed).
 
 The T44 R_OO `definition` update proposed by realism-expansion
 task 5.31 was approved by the project maintainer (user) on 2026-11-29 at
@@ -371,8 +450,11 @@ Not a deferral: **T24 `knallgas`** must pass on every seed before Phase C
 4), and the grid_fill Seed_Sweep T5 is 5/6 (seed +2 `oh=8 oo=3`). It passed
 on every seed when spec 1 closed (checkpoint 24.10). Task 5.36 restores it.
 Since the maintainer decision of 2026-11-30 (below), the requirement applies
-to the redefined T24 `knallgas` and T5 of task 5.40 once approved, under the
-folded conservative `baseline` of task 5.36.
+to the redefined T24 `knallgas` and T5 of task 5.40, under the folded
+conservative `baseline` of task 5.36. Both were approved on 2026-11-30
+as Σ H₂O ≥ 5 over seeds +0..+5 (a per-seed floor was added and withdrawn on
+2026-11-30; see "Maintainer decision 2026-11-30: task 5.40 definitions
+approved" below); task 5.36 now runs after tasks 5.41 and 5.42.
 Task 5.35 re-check: `baseline` unchanged (`.check/t535/v-baseline.out`:
 5, 5, 1, 4, 5, 4; T5 5/6); under `leps-cons` H₂O 0, 1, 0, 0, 0, 1 and T5
 0/6 (`oh` 2, 2, 0, 0, 0, 2), so `leps-cons` is not a base for 5.36: the
@@ -443,6 +525,93 @@ Tasks added or changed in `.kiro/specs/realism-expansion/tasks.md`:
 - **Checkpoint 6** now needs the 5.40 approvals and the 5.36 outcome, with
   the redefined T24 `knallgas` and T5 passing on every seed.
 
+**Maintainer decision 2026-11-30: task 5.40 definitions approved, per-seed
+floor, tasks 5.41 and 5.42.** Decision by the project maintainer (user) on
+2026-11-30 (approver: maintainer).
+- **Approved:** all five task 5.40 rows, T5 `40000`, T9 `6000`, T24
+  `40000`, T29 `20000` and T21 `0`, including counting products summed
+  over seeds +0..+5. They moved unchanged from "Proposed Threshold Updates"
+  to "Approved Threshold Updates", so the default Validation_Suite now
+  applies them (`reactionYield.js` `useProposed`, `experiments.js`
+  `activeExperiments`). Basis, from the proposals
+  ([test-redefinition.md](docs/test-redefinition.md)): the old windows are
+  too short and cold for barrier-limited chemistry on a conservative
+  surface; each new definition is a photolysis experiment in a heated gas
+  with sourced rate constants and absorption bands, passes a kernel that
+  matches the mechanism with a 1 % false-fail rate, and fails the
+  no-reaction and wrong-product controls (and, where the old block reacts
+  without ignition, the gating no-ignition block); the added cost is
+  ≤ 6.4 % of the full run, and T22/T25 are untouched.
+- **Reversed: per-seed floor (2026-11-30, maintainer).** The maintainer
+  first added a floor of at least 1 H₂O on every seed +0..+5 for T5 and
+  T24 `knallgas` (two `definition` rows, `Old` `0`, `New` `1`) and then
+  withdrew it the same day, and both rows are removed from "Approved
+  Threshold Updates". Reason: under the task 5.40 Poisson model (λ = 12.1
+  over six seeds, 2.0 per seed, P(0 H₂O on a seed) = 0.13) a kernel whose
+  kinetics match the sourced mechanism gives 0 H₂O on at least one of six
+  seeds with probability 0.57, so a per-seed floor fails a correct kernel
+  about 57 % of the time, against 0.7 % for the sum alone. Experiments do
+  not fail on randomness or scale. If a test needs more statistical margin,
+  it uses a larger span (more seeds or a longer window), backed by the
+  physics. Nothing implemented the floor, so no code changes with the
+  reversal.
+- **Status under `baseline` with the rows approved** (task 5.40
+  measurements, no new run): T5 ✓ (H₂O 38 ≥ 5) and T9 ✓ (HF 39 ≥ 8), the
+  gates; T24 ✗ (`knallgas` ✓ 38, `knallgas_3d_ign` gating no-ignition
+  block 0/6, G49); T29 ✗ (HCl 290 ≥ 155, no-ignition block 0/6, G49; T29
+  passed the old definition); T21 leaves the Validation_Suite and the seed
+  sweep, and SEEDS keeps T4 and T17 (T5 and T9 run seeds +0..+5
+  themselves). Under `leps-cons`, T9 ✗ (HF 3 < 8) and T29 ✗ (HCl 82 < 155)
+  because of G50.
+- **Check after the move (2026-11-30):** `parseApprovals` reads the five
+  new rows as T5 `definition` 3000 → 40000, T9 500 → 6000, T24 3000 →
+  40000, T29 20000 → 20000 and T21 3000 → 0, all with approver "project maintainer (user), 2026-11-30";
+  `definitionApproved` is true for each window and T21 drops out of
+  `activeExperiments`. `node scripts/validate.js --gates-only` (no
+  `--proposed`) applies the new T5 and T9 and passes 15/15 under
+  `baseline`: T5 H₂O 6,8,6,6,6,6 (38 ≥ 5), T9 HF 7,6,6,6,6,8 (39 ≥ 8); 198.4 s wall, 246.7 CPU-s.
+- **Unit tests that assumed no approval rows.** With the rows in this
+  file, 14 of the 271 `scripts/validate` node tests fail (all 271 passed
+  before the move, 2026-11-30): `fidelity.test.js` (4: the stubbed fold
+  runs now meet the multi-run T5/T9 cases), `tests/baseline.test.js` (1:
+  T5 bond-type check), `tests/experiments.test.js` (3: T21 in the
+  registry and the Matrix_Spec), `tests/reactionProposed.test.js` (2:
+  "the repo has no approval rows yet", T21 in `EXPERIMENTS`) and
+  `tests/realism.seeds.test.js` (4: seed blocks T5, T9, T21). Task 5.41
+  updates them first (test code only).
+- **New tasks** in `.kiro/specs/realism-expansion/tasks.md`, after 5.40 and
+  before 5.36 in file order:
+  - **5.41** (G50): remove the post-barrier wells of `leps-cons`. Reason:
+    under `leps-cons` the F–H–H and Cl–H–H surfaces have wells 15.9 and
+    45.6 kJ/mol below HX + H after the barrier (`baseline` and
+    `baseline-pre-b` ≤ 0.8), and F and Cl stay on H₂ as H₂F / H₂Cl / HCl₂
+    (`.check/t540/wells.out`, `docs/physics-gaps.md` G50), so the approved
+    T9 and T29 fail. Fix as a new conservative preset (e.g. `leps-cons2`,
+    force = −∇E, no PE step) that keeps the `leps-cons` barriers within
+    their current error (oh_h2 20.45, h_h2 39.96, cl_h2 32.95, h_cl2 7.09,
+    f_h2 5.91, h_f2 9.49 kJ/mol) and leaves no point of the exit channels
+    more than 1 kJ/mol below the products; fold decision with
+    `npm run fidelity -- --item leps --phase A` under the approved
+    definitions.
+  - **5.42** (G49): diagnose and fix the reactions without ignition at
+    1500 K. Reason: with no ignition every preset converts H₂ + O₂ to
+    H₂O₂/H₂O and H₂ + Cl₂ to HCl, where real gas makes ≤ 2·10⁻³
+    initiations over six seeds in that window (`docs/physics-gaps.md`
+    G49), so the gating no-ignition blocks of the approved T24
+    `knallgas_3d_ign` and T29 fail everywhere. Diagnose the initiation path
+    (which pair or triple forms the first radical, and its barrier against
+    the reference, e.g. H₂ + O₂ → HO₂ + H about 230 kJ/mol endothermic),
+    fix it as a preset, fold decision via fidelity.
+  - **5.36** (updated): runs after 5.41 and 5.42 and folds the best
+    conservative candidate, which may combine `leps-cons2` with the G49
+    fix. Acceptance under the approved definitions: T5 and T24 `knallgas`
+    pass, summed over the seeds; Gate_Tests 15/15,
+    including T9; no Phase B gain lost; barrier errors at or below the
+    `leps-cons` levels.
+  - **Checkpoint 6** (updated): needs the 5.41 and 5.42 outcomes, and
+    T5 / T24 `knallgas` passing under the approved definitions (summed over
+    the seeds, no per-seed floor).
+
 ### Charge_Model change: plain QEq → split-charge equilibration (SQE)
 
 Decision by the project maintainer (user) on 2026-11-24 (approver: maintainer).
@@ -512,7 +681,10 @@ Read by `scripts/validate/thresholds.js` (`parseApprovals`). A `definition`
 row changes how a test measures its metric (`thresholds.js` `DEFINITIONS`).
 Its `Old` number is the previous window in frames; its `New` number is the
 new window in frames, or for the T3 energy gate the margin added to the
-reference uncertainty (`metricsStats.js` `CANDIDATE_MARGIN`).
+reference uncertainty (`metricsStats.js` `CANDIDATE_MARGIN`). For the
+task 5.40 rows (approved 2026-11-30) `New` is the window in frames after
+the ignition (`scripts/validate/tests/reactionYield.js` `useProposed`),
+`0` for the T21 removal (`experiments.js` `T21_RETIRED`).
 
 | Test | Key | Old | New | Reference | Approved by |
 |---|---|---|---|---|---|
@@ -520,6 +692,11 @@ reference uncertainty (`metricsStats.js` `CANDIDATE_MARGIN`).
 | T3 | definition | `2000`-frame `water_cluster` runs at 500…3500 K; pass = first `H-O` BROKEN event at 1500–3500 K | `0.05` margin. T3 becomes "O–H bond energetics" (no simulation): `qas_sim --pair-profile H,O --config <preset>`; D_e = −min U_eff (U_eff = −∫F dr from 790 pm) must lie within `bond.H-O.D` uncertainty + 5 % (461.74–512.44 kJ/mol), r_e within `h2o.r_oh` uncertainty + 5 % (90.94–100.62 pm), the `isCorrectionCandidate` rule. The onset check moves to Target_Test T26 (does not gate). The `first_break_k` records are kept as frozen history | `bond.H-O.D` (487.09 ± 1 kJ/mol, kind `D_e_mean`: well depth incl. ZPE, mean of the two H₂O bonds; the pair well is a D_e, so like with like), `h2o.r_oh` (95.78 ± 0.05 pm, `r_e`) | project maintainer (user), 2026-11-23 |
 | T24 | definition | `3000` frames after the spark; scenes `knallgas`, `knallgas_3d`, `knallgas_3d_ign` (`knallgas_3d`: photon spark on every O₂, γ 0.02) | `3000` frames after the ignition; scenes `knallgas`, `knallgas_3d_ign` (Photolysis of 4 O₂ at 600 kJ/mol, γ 0.005); the `knallgas_3d` row is dropped from T24 and the scene stays in the catalog unchanged; need 32 H₂O on every seed unchanged | realism-expansion design D4, Req 12.1, 12.4; "knallgas_3d_ign ignition choice" sweep above (proposed by realism-expansion task 3.4) | project maintainer (user), 2026-11-24 |
 | T44 | definition | pass = D_e within the `water_dimer.D_e` band (20.88 ± 1.214 kJ/mol) and both relaxations (`water_dimer`, `mol_h2o`) converged; R_OO reported only ("reference pending") | `291.2` pm: pass also needs R_OO within the `water_dimer.R_OO` band, 291.2 ± 15.06 pm (entry uncertainty 0.5 pm + Reference_Tolerance 5 %); the D_e and convergence conditions are unchanged. Applied by realism-expansion task 5.39 | `water_dimer.R_OO` (Klopper, van Duijneveldt-van de Rijdt & van Duijneveldt, PCCP 2, 2227 (2000), R_e 291.2 ± 0.5 pm), added by task 5.31 (proposed by realism-expansion task 5.31) | project maintainer (user), 2026-11-29 |
+| T5 | definition | `3000` frames after the photon spark, `knallgas` seed 11 at 298 K: O–H bonds ≥ 4 and O–O bonds ≤ 2 (`--reaction`) | `40000` frames after the photon spark (frame 10, 600 kJ/mol ≈ 199 nm, all 4 O₂ photolysed) at a **1500 K** bath, seeds 11–16: Σ H₂O molecules ≥ 5 over the six seeds (multi-run Baseline_Test, `--molecules`); leaves the seed sweep | Derivation: H₂/O₂ radical mechanism (Baulch et al. 2005/1992 via FFCM-1, `rates/sourcedMechanisms.js`) in the scene volume at 1500 K over 60 ps: λ = 12.1 H₂O over six seeds (95 % 6–19), floor 5 at α = 1 % (proposed by realism-expansion task 5.40) | project maintainer (user), 2026-11-30 |
+| T9 | definition | `500` frames after the photon spark (frame 40, 250 kJ/mol ≈ 479 nm), `h2_f2` seed 11 at 298 K: H–F bonds ≥ 2 and F–F bonds ≤ 2 (`--bonds`) | `6000` frames after the photon spark at **420 kJ/mol** (≈ 285 nm, F₂ continuum; kicks every F₂), 298 K, γ 0.05, seeds 11–16: Σ HF molecules ≥ 8 over the six seeds; leaves the seed sweep | Derivation: F + H₂ (IUPAC 2007), H + F₂ (Cohen & Westberg 1983), F + F + M (Ultee 1977) from 8 F atoms at 298 K over 9 ps: λ = 16.0 (95 % 9–24), floor 8; F₂ band: Levelt et al., Chem. Phys. Lett. 210, 307 (1993) (proposed by realism-expansion task 5.40) | project maintainer (user), 2026-11-30 |
+| T24 | definition | `3000` frames after the ignition, `knallgas` and `knallgas_3d_ign` at 298 K: H₂O ≥ 50 % of min(H/2, O) on every seed | `40000` frames after the ignition at a **1500 K** bath, both scenes, seeds +0..+5: per scene Σ H₂O ≥ 5 (`knallgas`) and ≥ 10 (`knallgas_3d_ign`, Photolysis of 4 O₂); a no-ignition block per scene at 1500 K, gating for `knallgas_3d_ign` (every H₂ and O₂ kept on every seed: the old block forms 51 H₂O there without ignition), reported only for `knallgas` (its H₂O₂ is G49, the same with the block off); `knallgas.pass` is the "redefined T24 `knallgas`" of task 5.36 | Derivation: as T5; `knallgas_3d_ign` from 64 H₂ + 28 O₂ + 8 O: λ = 19.2 (95 % 11–28), floor 10. No-ignition: H₂ + O₂ → H + HO₂ ≤ 1.6·10⁻³ initiations over six seeds (ΔrH 230 kJ/mol, ATcT), so 0 reactant loss (proposed by realism-expansion task 5.40) | project maintainer (user), 2026-11-30 |
+| T29 | definition | `20000` frames in all, Photolysis of 8 Cl₂ at frame 10 (360 kJ/mol ≈ 332 nm), `h2_cl2` at 1500 K: HCl ≥ 32 on every seed; barriers reported | `20000` frames after the same Photolysis (20010 in all), seeds +0..+5: Σ HCl ≥ 155 over the six seeds (HCl per photolysed Cl₂ reported), and a gating no-ignition block that keeps every H₂ and Cl₂ on every seed (the old block forms 46–50 HCl per seed without photolysis); `cl_h2`/`h_cl2` barriers still reported, not gating | Derivation: Cl + H₂ (Kumaran, Lim & Michael 1994), H + Cl₂ and Cl + Cl + M (Baulch et al. 1981), H + HCl (Adusei & Fontijn 1994) from 16 Cl atoms at 1500 K over 30 ps: λ = 185.9 (95 % 160–213), floor 155. No-ignition: Cl₂ + M → 2 Cl + M 5.1·10⁻⁴ over six seeds (Baulch et al. 1981), so 0 reactant loss (proposed by realism-expansion task 5.40) | project maintainer (user), 2026-11-30 |
+| T21 | definition | `3000` frames after the photon spark, `knallgas` at 298 K: O–H bonds = 8 (also in the seed sweep) | `0`: T21 removed (Validation_Suite and seed sweep). Its full conversion has no affordable fair window: the H₂/O₂ mechanism gives 2.9 of 8 H₂O per seed after 120 ps at 1500 K (4.3 after 500 ps), and every preset levels off by 60 ps (`leps-cons` 20 → 22 H₂O over six seeds, `baseline` 38 → 38). The water yield is the proposed T5 | Derivation as T5 (`.check/t540/est3.mjs`, `p-k120.tsv`) (proposed by realism-expansion task 5.40) | project maintainer (user), 2026-11-30 |
 
 ---
 
