@@ -10,6 +10,7 @@ import { SimError } from '../harness.js';
 import {
   band,
   CASES,
+  casesFor,
   expectedBreaks,
   onsetTemp,
   parseProfile,
@@ -27,8 +28,10 @@ import {
 } from './baseline.js';
 import { DEFINITIONS, parseApprovals, readUpgradeTodo, THRESHOLDS } from '../thresholds.js';
 import { CANDIDATE_MARGIN } from '../metricsStats.js';
+import { APPROVED_540, NO_APPROVALS } from './approvalFixture.js';
 
-const by = Object.fromEntries(CASES.map((c) => [c.id, c]));
+// Old definitions (no approval rows); the approved T5/T9 are tested below.
+const by = Object.fromEntries(casesFor(NO_APPROVALS).map((c) => [c.id, c]));
 /** TSV with a header and one row per object. */
 const tsv = (/** @type {Record<string, unknown>[]} */ rows) =>
   [Object.keys(rows[0]).join('\t'), ...rows.map((r) => Object.values(r).join('\t'))].join('\n');
@@ -68,6 +71,16 @@ test('T1 check: 30 bonds, ke < 2, no break passes; a BROKEN event fails', () => 
   assert.equal(check('', '').metric, 'no output');
 });
 
+test('T5 and T9 take the multi-run yield definition once their rows are approved', () => {
+  const old = casesFor(NO_APPROVALS),
+    now = casesFor(APPROVED_540);
+  for (const id of ['T5', 'T9']) {
+    const o = old.find((c) => c.id === id),
+      n = now.find((c) => c.id === id);
+    assert.ok(!Array.isArray(o?.args[0]), `${id} old: one run`);
+    assert.ok(Array.isArray(n?.args[0]), `${id} approved: six seeded runs`);
+  }
+});
 test('T5 check reads the bond-type summary (oh>=4 oo<=2)', () => {
   assert.equal(by.T5.check('', 'bond types = OH:4 OO:2 HH:0').pass, true);
   const r = by.T5.check('', 'bond types = OH:3 OO:3 HH:0');

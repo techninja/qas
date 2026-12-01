@@ -32,6 +32,7 @@ import { T23_BATH_K, T23_FRAMES, T23_SCENE, checkT23 } from './realismT23.js';
 import { auditBondTable } from './realismAudit.js';
 import { auditResult, formatAudit } from './realismAuditFormat.js';
 import { seedBlocks } from './realismSeeds.js';
+import { readUpgradeTodo } from '../thresholdApprovals.js';
 import { checkSeeds } from './realismSeedCheck.js';
 export { T23_SCENE, T23_FRAMES, T23_BATH_K, WATER_CLUSTER_BOX, checkT23 } from './realismT23.js';
 export {
@@ -48,14 +49,19 @@ export {
   SPARK_FRAMES,
   SEED_BASELINES,
   SEED_EXPERIMENTS,
+  seedBaselines,
+  seedExperiments,
   seedTokens,
   seedBlocks,
 } from './realismSeeds.js';
 export { seedResults, checkSeeds } from './realismSeedCheck.js';
 /** @typedef {Record<string, any>} Row */
 // ── Registration ─────────────────────────────────────────────────────────────
-/** Register T23, BOND_AUDIT, and SEEDS. @param {{ test: Function }} [reg] */
-export function register(reg = defaultRegistry) {
+/**
+ * Register T23, BOND_AUDIT, and SEEDS. @param {{ test: Function }} [reg]
+ * @param {string} [md] `UPGRADE_TODO.md` text that selects the SEEDS definitions
+ */
+export function register(reg = defaultRegistry, md = readUpgradeTodo()) {
   reg.test({
     id: 'T23',
     name: 'water-geometry',
@@ -80,8 +86,8 @@ export function register(reg = defaultRegistry) {
     name: 'seed-sweep',
     kind: 'target',
     optIn: true,
-    matrix: seedBlocks,
-    check: checkSeeds,
+    matrix: (/** @type {any} */ ctx) => seedBlocks(ctx, md),
+    check: (/** @type {Row[]} */ rows, /** @type {any} */ ctx) => checkSeeds(rows, ctx, md),
   });
 }
 register();

@@ -8,10 +8,11 @@ import {
   checkSeeds,
   register,
   seedBlocks,
-  SEED_BASELINES,
-  SEED_EXPERIMENTS,
+  seedBaselines,
+  seedExperiments,
   WATER_CLUSTER_BOX,
 } from './realism.js';
+import { APPROVED_540, NO_APPROVALS } from './approvalFixture.js';
 const RAD = Math.PI / 180;
 /** Minimal Reference_Dataset with the T23 entries and the given bond entries. */
 function water(base, o, r, deg) {
@@ -47,16 +48,17 @@ const t23Row = (/** @type {{atoms: any[], bonds: any[]}[]} */ ws, extra = {}) =>
   bond_list: ws.flatMap((w) => w.bonds),
   ...extra,
 });
-test('seed blocks: one per test on knallgas/h2_f2/methane_burn, seeds +0..+5, output detail', () => {
+test('seed blocks: one per test on knallgas/h2_f2/methane_burn, seeds +0..+5, output detail (old definitions)', () => {
+  const md = NO_APPROVALS;
   assert.deepEqual(
-    SEED_BASELINES.map((c) => c.id),
+    seedBaselines(md).map((c) => c.id),
     ['T4', 'T5', 'T9'],
   );
   assert.deepEqual(
-    SEED_EXPERIMENTS.map((e) => e.id),
+    seedExperiments(md).map((e) => e.id),
     ['T17', 'T21'],
   );
-  const bs = Object.fromEntries(seedBlocks().map((b) => [b.id, b]));
+  const bs = Object.fromEntries(seedBlocks({}, md).map((b) => [b.id, b]));
   assert.deepEqual(Object.keys(bs), ['T4', 'T5', 'T9', 'T17', 'T21']);
   for (const b of Object.values(bs)) {
     assert.deepEqual(b.axes.seed, ['+0', '+1', '+2', '+3', '+4', '+5']);
@@ -73,8 +75,23 @@ test('seed blocks: one per test on knallgas/h2_f2/methane_burn, seeds +0..+5, ou
   assert.deepEqual(bs.T9.axes.spark, [40]);
   assert.deepEqual(bs.T9.axes.frames, [540]);
   assert.deepEqual(bs.T4.axes.frames, [30]);
-  assert.deepEqual(seedBlocks({ seeds: parseSeeds('+0..+2') })[0].axes.seed, ['+0', '+1', '+2']);
-  assert.deepEqual(seedBlocks({ seeds: parseSeeds('7,9') })[0].axes.seed, [7, 9]);
+  assert.deepEqual(seedBlocks({ seeds: parseSeeds('+0..+2') }, md)[0].axes.seed, ['+0', '+1', '+2']);
+  assert.deepEqual(seedBlocks({ seeds: parseSeeds('7,9') }, md)[0].axes.seed, [7, 9]);
+});
+test('seed blocks with the task 5.40 rows approved: T5, T9 and T21 leave the sweep', () => {
+  const md = APPROVED_540;
+  assert.deepEqual(
+    seedBaselines(md).map((c) => c.id),
+    ['T4'],
+  );
+  assert.deepEqual(
+    seedExperiments(md).map((e) => e.id),
+    ['T17'],
+  );
+  assert.deepEqual(
+    seedBlocks({}, md).map((b) => b.id),
+    ['T4', 'T17'],
+  );
 });
 /** Synthetic seed-sweep rows: T4 passes everywhere, T9 passes only at +0. */
 function seedRows(tokens) {
@@ -122,7 +139,7 @@ function seedRows(tokens) {
   return rows.reverse(); // order must not matter
 }
 test('checkSeeds: per-seed results per test and seed-dependent tests', () => {
-  const r = checkSeeds(seedRows([0, 1, 2]), { seeds: parseSeeds('+0..+2') });
+  const r = checkSeeds(seedRows([0, 1, 2]), { seeds: parseSeeds('+0..+2') }, NO_APPROVALS);
   assert.equal(r.metrics.T4, '+0✓ +1✓ +2✓');
   assert.equal(r.metrics.T9, '+0✓ +1✗ +2✗');
   assert.equal(r.pass, false);
@@ -132,13 +149,13 @@ test('checkSeeds: per-seed results per test and seed-dependent tests', () => {
 });
 test('checkSeeds: missing rows and error rows fail', () => {
   const rows = seedRows([0, 1, 2, 3, 4, 5]).filter((r) => !(r.block === 'T4' && r.coords[3] === 5));
-  const r = checkSeeds(rows);
+  const r = checkSeeds(rows, {}, NO_APPROVALS);
   assert.equal(r.pass, false);
   assert.match(r.detail, /missing rows: T4 \(5\/6 rows\)/);
   const err = seedRows([0]).map((x) =>
     x.block === 'T21' ? { ...x, status: 'error', error: 'boom' } : x,
   );
-  assert.equal(checkSeeds(err, { seeds: parseSeeds('+0') }).metrics.T21, '+0✗');
+  assert.equal(checkSeeds(err, { seeds: parseSeeds('+0') }, NO_APPROVALS).metrics.T21, '+0✗');
 });
 test('registry: SEEDS is opt-in; T23 and BOND_AUDIT run by default', () => {
   const reg = createRegistry();
@@ -151,7 +168,7 @@ test('registry: SEEDS is opt-in; T23 and BOND_AUDIT run by default', () => {
 });
 test('registry: SEEDS and T23 share one Matrix_Sweep with --seeds blocks and an exact cell count', async () => {
   const reg = createRegistry();
-  register(reg);
+  register(reg, NO_APPROVALS);
   const calls = [];
   const seeds = parseSeeds('+0..+1');
   const runMatrix = async (/** @type {any} */ spec, /** @type {any} */ opts) => {

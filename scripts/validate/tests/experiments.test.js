@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createRegistry } from '../registry.js';
 import { buildSpec } from '../matrixTests.js';
 import {
-  EXPERIMENTS,
+  activeExperiments,
   GATES,
   SPARK_D,
   bondsWith,
@@ -24,6 +24,9 @@ import {
   waterMax,
   waterNeed,
 } from './experiments.js';
+import { APPROVED_540, NO_APPROVALS } from './approvalFixture.js';
+// The old definitions (T21 in force); the approved state is tested separately.
+const EXPERIMENTS = activeExperiments(NO_APPROVALS);
 const by = Object.fromEntries(EXPERIMENTS.map((e) => [e.id, toTest(e)]));
 /** One-row input for `check`. */
 const rows = (/** @type {Record<string, any>} */ r) => [
@@ -41,7 +44,7 @@ const rows = (/** @type {Record<string, any>} */ r) => [
 const at = (i, el, x, y = 0, z = 0) => ({ i, el, x, y, z });
 test('registers T6 as a gate and T12–T14, T17–T21, T24 as targets, one block each', () => {
   const reg = createRegistry();
-  register(reg);
+  register(reg, NO_APPROVALS);
   assert.deepEqual(reg.ids(), [
     'T6',
     'T12',
@@ -56,12 +59,20 @@ test('registers T6 as a gate and T12–T14, T17–T21, T24 as targets, one block
   ]);
   for (const t of reg.list()) {
     assert.equal(t.kind, t.id === 'T6' ? 'gate' : 'target');
-    assert.equal(t.matrix.length, 1);
+    // T24's matrix depends on its task 5.40 approval row ('' = none).
+    const m = typeof t.matrix === 'function' ? t.matrix({}, '') : t.matrix;
+    assert.equal(m.length, 1);
   }
   assert.deepEqual(
     GATES.map((g) => g.id),
     ['T6'],
   );
+});
+test('with the T21 retirement row approved, T21 is not registered', () => {
+  const reg = createRegistry();
+  register(reg, APPROVED_540);
+  assert.ok(!reg.ids().includes('T21'));
+  assert.equal(reg.ids().length, 9);
 });
 test('all experiments fit in one Matrix_Spec; sparked scenes use spark-at D with N + D frames', () => {
   const spec = buildSpec(
@@ -159,14 +170,14 @@ const t24Row = (/** @type {Record<string, any>} */ r) => ({
 test('T24: one block over knallgas and knallgas_3d_ign, seeds +0..+5 listed, spark at D with 3000 + D frames', () => {
   assert.equal(T24.kind, 'target');
   assert.equal(T24.expected_products, 'H2O');
-  assert.deepEqual(T24.matrix[0].axes, {
+  assert.deepEqual(T24.matrix({}, '')[0].axes, {
     scene: ['knallgas', 'knallgas_3d_ign'],
     frames: [3000 + SPARK_D],
     spark: [SPARK_D],
     seed: ['+0', '+1', '+2', '+3', '+4', '+5'],
   });
-  assert.deepEqual(T24.matrix[0].detail, ['atoms']);
-  const spec = buildSpec([T24], { config: 'baseline' });
+  assert.deepEqual(T24.matrix({}, '')[0].detail, ['atoms']);
+  const spec = buildSpec([{ ...T24, matrix: T24.matrix({}, '') }], { config: 'baseline' });
   assert.deepEqual(spec.blocks[0].axes.preset, ['baseline']);
 });
 test('T24: stoichiometric maximum from composition; k = 50%', () => {
@@ -185,17 +196,17 @@ test('T24: passes only when every seed reaches the threshold', () => {
   const ok = T24_SEEDS.map((_, k) =>
     t24Row({ seed: 11 + k, products: { H2O: 4 + (k % 2), H2: 2, O2: 1 } }),
   );
-  const r = T24.check(ok);
+  const r = T24.check(ok, {}, '');
   assert.equal(r.pass, true, r.detail);
   assert.equal(r.metrics.h2o_min, 4);
   assert.equal(r.metrics.need, 'knallgas:4');
   const bad = [...ok.slice(0, 5), t24Row({ seed: 16, products: { H: 12, HO: 4, O: 2, O2: 1 } })];
-  const f = T24.check(bad);
+  const f = T24.check(bad, {}, '');
   assert.equal(f.pass, false);
   assert.match(f.metrics.h2o, /knallgas@seed=16:0$/);
   assert.match(f.detail, /knallgas@seed=16 \{H:12 HO:4 O:2 O2:1\}/);
   assert.match(f.detail, /H2O 0 < 4/);
-  const over = T24.check([t24Row({ seed: 11, overflow: 1, products: { H2O: 8 } })]);
+  const over = T24.check([t24Row({ seed: 11, overflow: 1, products: { H2O: 8 } })], {}, '');
   assert.equal(over.pass, false);
-  assert.equal(T24.check([]).pass, false);
+  assert.equal(T24.check([], {}, '').pass, false);
 });

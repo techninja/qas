@@ -34,7 +34,8 @@ import { pathToFileURL } from 'node:url';
 import { cellCount, rowsOfTest } from './matrixTests.js';
 import { checkRows, directResults } from './fold.js';
 import { run as defaultRun } from './harness.js';
-import { CASES } from './tests/baseline.js';
+import { casesFor } from './tests/baseline.js';
+import { activeExperiments } from './tests/experiments.js';
 import { loadReference } from './reference.js';
 import { fidelityVerdict } from './metrics.js';
 import { testRecords } from './fidelityTests.js';
@@ -92,6 +93,7 @@ export async function main(argv, deps = {}) {
   const doc = (deps.loadReference ?? loadReference)();
   const { canonical, entries } = referencesFor(doc, args.item);
   const md = (deps.readUpgradeTodo ?? readUpgradeTodo)();
+  const CASES = casesFor(md);
   const presets = [args.baseline, args.candidate],
     required = requiredTests(canonical, args.candidate);
   const extra =
@@ -118,6 +120,8 @@ export async function main(argv, deps = {}) {
     presets,
     required,
     loaded ? phaseBlocks(loaded.tests, presets) : [],
+    CASES,
+    activeExperiments(md),
   );
   const date = now();
   const sweep = await runMatrix(spec, {

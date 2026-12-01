@@ -22,6 +22,10 @@ import { join } from 'node:path';
 import { runMatrix } from '../sweep/run.js';
 import { loadReference } from './reference.js';
 import { main, parseArgs, referencesFor } from './fidelity.js';
+import { fidelitySpec } from './fidelityPlan.js';
+import { casesFor } from './tests/baseline.js';
+import { activeExperiments } from './tests/experiments.js';
+import { APPROVED_540, NO_APPROVALS } from './tests/approvalFixture.js';
 import { createRegistry } from './registry.js';
 import { block } from './matrixTests.js';
 import { budgetCheck, phaseBlockers } from './fidelityGate.js';
@@ -391,4 +395,11 @@ test('budget gating: an approval below the measured cost does not count; T22/T25
   ]);
   const loose = [{ test: 'T2', key: 'ke_ratio', value: 5, baseline40a8639: 4, direction: 'max' }];
   assert.match(phaseBlockers([], { get: () => ({ kind: 'target' }) }, '', loose)[0], /^threshold rule: T2\.ke_ratio: 5 is looser/);
+});
+test('the fold plan follows the approvals: T5 and T9 are multi-run blocks only once approved', () => {
+  const ids = (/** @type {string} */ md) =>
+    fidelitySpec('bond_table', [BASE, CAND], [], [], casesFor(md), activeExperiments(md)).spec.blocks.map(
+      (b) => b.id,
+    );
+  assert.notDeepEqual(ids(APPROVED_540), ids(NO_APPROVALS));
 });

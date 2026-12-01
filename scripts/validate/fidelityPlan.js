@@ -65,12 +65,13 @@ export function referencesFor(doc, item) {
 }
 /**
  * The single Matrix_Spec of one report; `extra` are wire-ready blocks
- * (the `--phase` Target_Test and Seed_Sweep blocks, `fidelityPhase.phaseBlocks`).
+ * (the `--phase` Target_Test and Seed_Sweep blocks, `fidelityPhase.phaseBlocks`);
+ * `cases` and `experiments` are the definitions in force for the approvals read.
  */
-export function fidelitySpec(canonical, presets, required, extra = []) {
+export function fidelitySpec(canonical, presets, required, extra = [], cases = CASES, experiments = EXPERIMENTS) {
   const metrics = buildSpec([{ id: 'M', matrix: metricBlocks(canonical, presets) }]).blocks;
-  const gates = EXPERIMENTS.filter((e) => e.kind === 'gate' || required.includes(e.id));
-  const tests = foldSpec(CASES, presets, SPARK_FRAMES, gates).blocks;
+  const gates = experiments.filter((e) => e.kind === 'gate' || required.includes(e.id));
+  const tests = foldSpec(cases, presets, SPARK_FRAMES, gates).blocks;
   return { spec: { name: `fidelity-${canonical}`, blocks: [...metrics, ...tests, ...extra] }, gates };
 }
 /** Rows of variant `k` (0 baseline, 1 candidate) by the preset coordinate. */

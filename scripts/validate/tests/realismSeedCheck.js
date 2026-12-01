@@ -2,7 +2,8 @@
  * Seed sweep results and the SEEDS check (split from realism.js).
  * @module scripts/validate/tests/realismSeedCheck
  */
-import { SEED_BASELINES, SEED_EXPERIMENTS, seedTokens } from './realismSeeds.js';
+import { seedBaselines, seedExperiments, seedTokens } from './realismSeeds.js';
+import { readUpgradeTodo } from '../thresholdApprovals.js';
 
 /** @typedef {Record<string, any>} Row */
 
@@ -22,7 +23,7 @@ const words = (o) =>
  * @param {(string | number)[]} tokens - Seed axis values, in axis order.
  * @returns {Record<string, { seed: string, absSeed: number | null, pass: boolean, metric: string }[]>}
  */
-export function seedResults(rows, tokens) {
+export function seedResults(rows, tokens, md = readUpgradeTodo()) {
   /** @type {Record<string, any[]>} */
   const out = {};
   const mine = (/** @type {string} */ id) =>
@@ -33,7 +34,7 @@ export function seedResults(rows, tokens) {
     pass: false,
     metric: m,
   });
-  for (const c of SEED_BASELINES) {
+  for (const c of seedBaselines(md)) {
     out[c.id] = mine(c.id).map((r) => {
       if (r.status !== 'ok' || !r.output) return fail(r, `error: ${r.error ?? 'no output'}`);
       const x = c.check(r.output.stdout, r.output.stderr);
@@ -45,7 +46,7 @@ export function seedResults(rows, tokens) {
       };
     });
   }
-  for (const e of SEED_EXPERIMENTS) {
+  for (const e of seedExperiments(md)) {
     out[e.id] = mine(e.id).map((r) => {
       if (r.status !== 'ok') return fail(r, `error: ${r.error ?? 'error'}`);
       if (Number(r.overflow) > 0) return fail(r, `buffer overflow (${r.overflow})`);
@@ -65,9 +66,9 @@ export function seedResults(rows, tokens) {
  * for every seed and no test's outcome depends on the seed.
  * @param {Row[]} rows @param {{ seeds?: import('../registry.js').Seeds | null }} [ctx]
  */
-export function checkSeeds(rows, ctx = {}) {
+export function checkSeeds(rows, ctx = {}, md = readUpgradeTodo()) {
   const tokens = seedTokens(ctx);
-  const res = seedResults(rows, tokens);
+  const res = seedResults(rows, tokens, md);
   /** @type {Record<string, string>} */
   const metrics = {};
   const dependent = [],
