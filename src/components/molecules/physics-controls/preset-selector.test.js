@@ -1,12 +1,14 @@
 /**
  * Browser integration test for the KernelConfig_Preset selector (Req 9.2):
  * with the real Sim_Worker, <physics-controls> offers every preset of
- * `wasm_list_configs`, in kernel order, including every preset added by
+ * `wasm_list_configs` (`baseline` first and unlabelled, the others grouped as
+ * experimental or diagnostic in kernel order), including every preset added by
  * realism-expansion. Loads the real kernel, so it lives in its own file
  * (like `lab-drawer.test.js`) and the component tests stay Wasm-free.
  */
 import { expect } from '@open-wc/testing';
 import { initWasm, wasmReady, wasmControls } from '#sim/wasmBridge.js';
+import { presetCategory } from '#sim/presetCategories.js';
 import './physics-controls.js';
 
 /** Phase B presets of realism-expansion that the selector must list. */
@@ -41,8 +43,26 @@ describe('preset selector', () => {
     const options = () => [...el.querySelectorAll('select[name="config"] option')];
     await until(() => options().length === kernelList.length);
     const names = options().map((o) => o.value);
-    expect(names).to.deep.equal(kernelList);
+    // Same presets as the kernel; `baseline` first, then the groups in kernel order.
+    expect([...names].sort()).to.deep.equal([...kernelList].sort());
+    expect(names[0]).to.equal('baseline');
     for (const n of NEW_PRESETS) expect(names, n).to.include(n);
     expect(el.querySelector('select[name="config"]').disabled).to.equal(false);
+  });
+  it('labels every preset but baseline as experimental or diagnostic', async () => {
+    const kernelList = wasmControls().listConfigs();
+    el = document.createElement('physics-controls');
+    document.body.appendChild(el);
+    const select = () => el.querySelector('select[name="config"]');
+    await until(() => select()?.querySelectorAll('option').length === kernelList.length);
+    const baseline = select().querySelector('option[value="baseline"]');
+    expect(baseline.parentElement, 'baseline stays unlabelled').to.equal(select());
+    const groups = [...select().querySelectorAll('optgroup')];
+    expect(groups.map((g) => g.label)).to.deep.equal(['Experimental', 'Diagnostic']);
+    for (const g of groups)
+      for (const o of g.querySelectorAll('option'))
+        expect(presetCategory(o.value), o.value).to.equal(g.label.toLowerCase());
+    expect(groups[1].querySelector('option[value="legacy-40a8639"]')).to.not.equal(null);
+    expect(groups[0].querySelector('option[value="leps-cons"]')).to.not.equal(null);
   });
 });

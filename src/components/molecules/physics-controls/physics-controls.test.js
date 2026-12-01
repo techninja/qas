@@ -143,7 +143,17 @@ describe('physics-controls', () => {
     await mount();
     const sel = el.querySelector('select[name="config"]');
     const names = [...sel.options].map((o) => o.value);
-    expect(names).to.deep.equal(['baseline', 'legacy-40a8639', 'water-fix']);
+    // Grouped: baseline unlabelled, then experimental, then diagnostic presets.
+    expect(names).to.deep.equal(['baseline', 'water-fix', 'legacy-40a8639']);
+    const groups = [...sel.querySelectorAll('optgroup')].map((g) => [
+      g.label,
+      [...g.querySelectorAll('option')].map((o) => o.value),
+    ]);
+    expect(groups).to.deep.equal([
+      ['Experimental', ['water-fix']],
+      ['Diagnostic', ['legacy-40a8639']],
+    ]);
+    expect(sel.querySelector('option[value="baseline"]').parentElement).to.equal(sel);
     expect(sel.value).to.equal('baseline');
     sel.value = 'legacy-40a8639';
     sel.dispatchEvent(new Event('change', { bubbles: true }));

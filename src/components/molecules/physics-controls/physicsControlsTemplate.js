@@ -18,7 +18,11 @@ import {
   onStep,
 } from './physicsControlsHandlers.js';
 
+import { groupPresets } from '#sim/presetCategories.js';
 /** @typedef {import('./physics-controls.js').PhysicsControlsHost} PhysicsControlsHost */
+/** One preset `<option>`. @param {string} n @param {string} config */
+const presetOption = (n, config) =>
+  html`<option value="${n}" selected="${n === config}">${n}</option>`;
 
 /** Preset, sim speed (with rates) and view rows. @param {PhysicsControlsHost} host */
 export function selectRows(host) {
@@ -29,7 +33,7 @@ export function selectRows(host) {
     <label class="pc-row">
       <span class="pc-label">Preset</span>
       <select name="config" disabled="${!ready || !configs.length}" onchange="${onConfig}">
-        ${configs.map((n) => html`<option value="${n}" selected="${n === config}">${n}</option>`)}
+        ${groupPresets(configs).map((g) => (g.label ? html`<optgroup label="${g.label}">${g.names.map((n) => presetOption(n, config))}</optgroup>` : g.names.map((n) => presetOption(n, config))))}
       </select>
     </label>
     <label class="pc-row">
