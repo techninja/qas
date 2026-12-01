@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import fc from 'fast-check';
-import { createRegistry, main } from './registry.js';
+import { createRegistry, main, parseArgs } from './registry.js';
 
 // ── Generators ────────────────────────────────────────────────────────────
 
@@ -171,6 +171,19 @@ test('--gates-only skips targets; unknown ids and bad options exit 1 on stderr',
   const bad = await runMain(['--nope'], reg);
   assert.equal(bad.code, 1);
   assert.match(bad.err.join('\n'), /unknown option --nope/);
+});
+
+test('--proposed (task 5.40, measurement only) reaches the run context; a default run never sets it', async () => {
+  /** @type {any[]} */
+  const seen = [];
+  const reg = createRegistry();
+  reg.test({ id: 'T0', kind: 'gate', run: (ctx) => (seen.push(ctx), { pass: true }) });
+  await runMain(['--json'], reg);
+  await runMain(['--json', '--proposed'], reg);
+  assert.deepEqual(seen.map((c) => c.proposed), [false, true]);
+  assert.equal(parseArgs(['--proposed']).proposed, true);
+  assert.equal(parseArgs([]).proposed, false);
+  assert.ok(parseArgs(['--proposed=1']).errors.length > 0);
 });
 
 test('promotionCandidates from deps appear in the JSON document', async () => {

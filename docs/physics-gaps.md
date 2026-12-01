@@ -731,3 +731,67 @@ Proposed fix: derive the layout state from the seed with a non-zero mix
 (e.g. SplitMix64), or reject seed 0 at load; either changes seed-0 layouts
 only (no start-hash manifest cell uses seed 0; catalog seeds are ≥ 1).
 Priority: Low.
+
+### G49. H₂ + X₂ react without radicals at 1500 K (four-centre H₂O₂ and 2 HCl) — OPEN
+Found by task 5.40 ([test-redefinition.md](test-redefinition.md)). With
+no ignition at a 1500 K bath, every preset turns reactant molecules into
+products that real gas forms only through atoms, so the gating
+no-ignition blocks of the proposed T24 (`knallgas_3d_ign`) and T29 fail
+everywhere; the reported `knallgas` block of T24 shows the same. Per seed +0..+5 (no
+spark, `bath=1500`):
+`knallgas` 60 ps: H₂O₂ 1–2 on 5/6 seeds under `leps-cons`, 2/6 under
+`baseline` and `baseline+leps-block=off`, HO₂/H₂O on 4/6 under
+`baseline-pre-b`; `knallgas_3d_ign` 60 ps: reactants lost on 6/6 seeds
+under every preset (H₂O₂ 1–8, HO₂, HO₄, O₄; H₂O 0–7, and 51 and 47 on
+single `baseline` and `baseline-pre-b` seeds);
+`h2_cl2` 30 ps: HCl in pairs with equal H₂ and Cl₂ loss, 2–18 under
+`leps-cons`, 2–8 under `baseline+leps-block=off`, 46–50 under `baseline`
+(the old block adds most of it). At a weak bath the same happens at
+298 K: `h2_f2` with γ 0.005 and no spark forms HF on 3–5 of 6 seeds under
+every preset in 18 ps, and the heat of reaction takes the scene to
+350–2500 K. Evidence: `.check/t540/p-k60.tsv`, `p-k3d.tsv`, `p-cl2.tsv`,
+`p-f2g0.tsv`. The real thermal channels are radical
+initiations far too slow for these windows: H₂ + O₂ → H + HO₂ needs
+ΔrH ≈ 230 kJ/mol (≤ 2·10⁻⁴ initiations over the six `knallgas` seeds and
+≤ 2·10⁻³ over six `knallgas_3d_ign` seeds, `.check/t540/thermal.out`),
+Cl₂ + M → 2 Cl + M has k = 3.85·10⁻¹¹ exp(−196 kJ/RT) cm³ s⁻¹ (Baulch et
+al. 1981; ≈ 5·10⁻⁴ over six `h2_cl2` seeds), and the molecular
+"bimolecular" H₂ + X₂ path is not the mechanism (Sullivan, J. Chem. Phys.
+46, 73 (1967), for H₂ + I₂). Cause not diagnosed: the kernel has no spin
+or orbital-symmetry term, so a concerted four-centre exchange (and O₂
+addition to H₂) is limited only by the bond-order surface; G41 (O₂ free
+valence) is a likely part for oxygen. Proposed next step: `h2_o2` and
+`h2_cl2` four-centre Path_Profiles (barrier of the concerted exchange, to
+compare with a sourced ab initio barrier), then a preset that raises it.
+Priority: High (it fails every proposed task 5.40 no-ignition check).
+
+### G50. `leps-cons` has bound X–H–H complexes after the F + H₂ and Cl + H₂ barriers — OPEN
+Found by task 5.40 ([test-redefinition.md](test-redefinition.md)). The
+collinear Path_Profiles under `leps-cons` drop after the barrier into a
+well below the HX + H products (`.check/t540/wells.mjs` → `wells.out`):
+
+| Profile | Preset | Barrier | Reaction | Well below HX + H | at r_XH, r_HH |
+|---|---|---|---|---|---|
+| f_h2 | `leps-cons` | 5.91 | −133.0 | **−15.9** kJ/mol | 97, 89 pm |
+| f_h2 | `baseline`, `baseline-pre-b` | 19.50 | −133.0 | −0.7 | 92, 154 pm |
+| cl_h2 | `leps-cons` | 32.95 | +4.0 | **−45.6** kJ/mol | 145, 87 pm |
+| cl_h2 | `baseline`, `baseline-pre-b` | 81.12 | +4.0 | −0.8 | 127, 155 pm |
+
+h_f2, h_cl2, oh_h2 and h_h2 have no well deeper than 0.2 kJ/mol under any
+of the three presets. The real F–H–H and Cl–H–H surfaces fall
+monotonically from the saddle to HX + H, with only van der Waals wells of
+about 1 kJ/mol. This looks like the "Eyring lake" of a LEPS surface whose
+Sato parameters are fitted to the barrier height alone, a basin next to
+the col. In the dynamics the complexes hold the atoms:
+`h2_f2` at 298 K after the 420 kJ/mol photon ends with H₂F on 6 of 6
+seeds (2–3 each; bonds F–H–H and H–F–H) and only 3 HF over six seeds
+against 34–39 under `baseline` and `baseline-pre-b` (`.check/t540/p-f2c.tsv`,
+`prop-t5t9-leps-cons.out`). `h2_cl2` at 1500 K forms H₂Cl and HCl₂, and
+photolysis adds about as much HCl as no photolysis (82 against 62 over six
+seeds), so the Cl chain does not run (`p-cl2.tsv`). Both proposed task
+5.40 definitions fail under `leps-cons` for this reason (T9 HF 3 < 8,
+T29 HCl 82 < 155). Proposed fix: fit the F–H–H and Cl–H–H Sato parameters
+(or the `--leps-cons` table) to the barrier and to the absence of a well
+along the exit channel, checked by the same profile scan, or add a
+reference exit-channel energy at the saddle-adjacent geometry. Priority:
+High (blocks the conservative fold, task 5.36, on T9 and T29).

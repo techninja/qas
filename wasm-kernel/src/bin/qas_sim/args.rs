@@ -202,7 +202,7 @@ impl Args {
 /// into the registered preset and the `--leps-block` mode. Pure; `None` for
 /// any other name.
 pub fn split_diag_preset(name: &str) -> Option<(&'static KernelConfig, LepsBlock)> {
-    let (base, mode) = name.split_once("+leps-block=")?;
+    let (base, mode) = crate::matrix::spec::split_diag_name(name)?;
     Some((find_config(base)?, leps_block_mode(mode)?))
 }
 
@@ -465,6 +465,12 @@ mod tests {
         assert_eq!((c.name, c.leps_block), ("baseline+leps-block=nc-bc", LepsBlock::Diag { grad: false, nc_ab: false, nc_bc: true }));
         assert_eq!(KernelConfig { name: "baseline", leps_block: LepsBlock::Legacy, ..*c }, *DEFAULT_CONFIG);
         assert!(matches!(parse(&["knallgas", "10", "--leps-block", "half"]), Err(ArgError::Msg(_))));
+        // Diagnostic preset names (`--config`, Matrix_Sweep preset axis).
+        for m in crate::matrix::spec::LEPS_BLOCK_MODES {
+            let n = format!("baseline+leps-block={m}");
+            assert_eq!(resolve_config(&n).map(|c| (c.name, c.leps_block)), Some((n.as_str(), leps_block_mode(m).unwrap())), "{m}");
+        }
+        assert!(is_config_name("leps-cons") && !is_config_name("nope+leps-block=off"));
         let t = parse(&["--path-profile", "cl_h2", "--leps-cons", "Cl-H-H=-110,H-Cl-Cl=-100"]).unwrap();
         assert_eq!(t.path_config().leps_block, LepsBlock::Cons { table: &[(9, 0, 0, -110.0), (0, 9, 9, -100.0)] });
         for bad in ["Cl-H=-1", "Xx-H-H=1", "H-H-H=nan", "H-H-H"] {

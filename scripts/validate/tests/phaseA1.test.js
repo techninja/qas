@@ -67,8 +67,8 @@ test('T28 passes only when every seed has CO2 >= 12 and H2O >= 24; CO and CH4 re
 });
 test('T29 passes only when every seed has HCl >= 32; chain length and barriers reported, not gating', async () => {
   const { checkT29, checkT29Products, T29 } = await import('./phaseA1.js');
-  assert.equal(T29.matrix[0].axes.scene[0], 'h2_cl2');
-  assert.equal(T29.matrix[0].axes.seed.length, 6);
+  assert.equal(T29.matrix({}, '')[0].axes.scene[0], 'h2_cl2');
+  assert.equal(T29.matrix({}, '')[0].axes.seed.length, 6);
   assert.equal(T29.expected_products, 'HCl');
   const row = (seed, products, extra = {}) => ({ block: 'run', seed, status: 'ok', overflow: 0, products, ...extra });
   const good = [row('29', { HCl: 40, H2: 6, Cl2: 9 }), row('30', { HCl: 32 })];
@@ -83,12 +83,12 @@ test('T29 passes only when every seed has HCl >= 32; chain length and barriers r
   assert.equal(checkT29Products([]).pass, false);
   // Out-of-band barriers (baseline 81.1 vs 32.89 ± 5.154) leave the product verdict.
   const seen = [];
-  const r = await checkT29(good, { config: 'baseline' }, fakeRun(profile(81.12), seen));
+  const r = await checkT29(good, { config: 'baseline' }, fakeRun(profile(81.12), seen), '');
   assert.equal(r.pass, true);
   assert.deepEqual(seen.map((a) => a[1]), ['cl_h2', 'h_cl2']);
   assert.equal(r.metrics.cl_h2_barrier_kj, 81.12);
   assert.equal(r.expected['rxn.cl_h2.barrier'], '32.89 ± 5.154 kJ/mol');
   assert.ok('rxn.h_cl2.activation_energy' in r.expected);
   assert.match(r.detail, /cl_h2 barrier_kj=81\.12 .* FAIL \(reported, not gating\)/);
-  assert.equal((await checkT29([row('31', { HCl: 31 })], {}, fakeRun(profile(33)))).pass, false);
+  assert.equal((await checkT29([row('31', { HCl: 31 })], {}, fakeRun(profile(33)), '')).pass, false);
 });

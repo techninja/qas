@@ -260,9 +260,28 @@ impl Catalog {
         self.scenes.iter().find(|s| s.id == id)
     }
 
+    /// True for a listed preset or a diagnostic `<preset>+leps-block=<mode>`
+    /// name whose preset is listed (task 5.40).
+    pub fn has_preset(&self, name: &str) -> bool {
+        let listed = |n: &str| self.presets.iter().any(|p| p == n);
+        listed(name) || split_diag_name(name).is_some_and(|(base, _)| listed(base))
+    }
+
     pub fn scene_ids(&self) -> String {
         self.scenes.iter().map(|s| s.id.as_str()).collect::<Vec<_>>().join(", ")
     }
+}
+
+/// `--leps-block` modes accepted in a diagnostic preset name (task 5.35);
+/// `args::leps_block_mode` maps each one to its `LepsBlock`.
+pub const LEPS_BLOCK_MODES: &[&str] = &["off", "grad", "nc", "nc-ab", "nc-bc", "all"];
+
+/// Split a diagnostic preset name `<preset>+leps-block=<mode>` into the
+/// preset name and a known mode. Pure; `None` for any other name. Kept here,
+/// not in `args.rs`, because the matrix test crates include this file alone.
+pub fn split_diag_name(name: &str) -> Option<(&str, &str)> {
+    let (base, mode) = name.split_once("+leps-block=")?;
+    LEPS_BLOCK_MODES.contains(&mode).then_some((base, mode))
 }
 
 // ── Blocks and spec ───────────────────────────────────────────────────────────
@@ -560,7 +579,7 @@ fn validate_block(b: &MatrixBlock, cat: &Catalog) -> Result<(), SpecError> {
                 if cat.scene(id).is_none() { return Err(err(Axis::Scene, format!("unknown scene '{id}'"))); }
             },
             AxisValues::Preset(p) => for name in p {
-                if !cat.presets.contains(name) && crate::args::split_diag_preset(name).is_none() { return Err(err(Axis::Preset, format!("unknown preset '{name}'"))); }
+                if !cat.has_preset(name) { return Err(err(Axis::Preset, format!("unknown preset '{name}'"))); }
             },
             AxisValues::Seed(s) => for sv in s {
                 if let SeedVal::Offset(k) = sv { check_offset(b, cat, *k).map_err(|r| err(Axis::Seed, r))?; }
@@ -796,5 +815,15 @@ mod tests {
         let c = Catalog::kernel();
         assert!(c.scene("knallgas").is_some());
         assert!(c.presets.iter().any(|p| p == DEFAULT_PRESET));
+    }
+
+    #[test]
+    fn diagnostic_preset_names_need_a_listed_preset_and_a_known_mode() {
+        assert_eq!(split_diag_name("baseline+leps-block=off"), Some(("baseline", "off")));
+        assert_eq!(split_diag_name("baseline+leps-block=half"), None);
+        assert_eq!(split_diag_name("baseline"), None);
+        let c = Catalog::kernel();
+        assert!(c.has_preset("baseline") && c.has_preset("leps-cons+leps-block=nc-bc"));
+        assert!(!c.has_preset("nope+leps-block=off") && !c.has_preset("baseline+leps-block="));
     }
 }

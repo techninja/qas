@@ -32,6 +32,8 @@ import { refEntry } from './baselineT3.js';
 import { withConfig } from './baseline.js';
 import { block } from '../matrixTests.js';
 import { SPARK_D, n } from './experimentsHelpers.js';
+import { T29_DEF } from './reactionDefs.js';
+import { checkYield, splitRows, useProposed, yieldBlocks } from './reactionYield.js';
 /** Phase of this file's tests (default for a def without `phase`). */
 export const PHASE = 'A';
 /** Reference entry of each Path_Profile barrier check. */
@@ -168,11 +170,14 @@ export function checkT29Products(rows) {
  * barriers under `ctx.config` are added to the metrics and detail with their
  * own in-band status.
  * @param {Record<string, any>[]} rows
- * @param {{ config?: string | null }} [ctx]
+ * @param {{ config?: string | null, proposed?: boolean }} [ctx]
  * @param {typeof defaultRun} [run]
+ * @param {string} [md] - Text of `UPGRADE_TODO.md` (default: the repo file).
  */
-export async function checkT29(rows, ctx = {}, run = defaultRun) {
-  const r = checkT29Products(rows);
+export async function checkT29(rows, ctx = {}, run = defaultRun, md = undefined) {
+  // The proposed task 5.40 definition (`reactionDefs.js` `T29_DEF`) once approved.
+  const { runs, ctls } = splitRows(rows);
+  const r = useProposed(T29_DEF, ctx, md) ? checkYield(T29_DEF, runs, ctls) : checkT29Products(rows);
   const barriers = [];
   for (const id of T29_BARRIERS) barriers.push(await runBarrierCheck(id, ctx, run));
   for (const b of barriers) {
@@ -182,13 +187,18 @@ export async function checkT29(rows, ctx = {}, run = defaultRun) {
   const notes = barriers.map((b) => `${b.detail} (reported, not gating)`);
   return { ...r, detail: [r.detail, ...notes].join('\n  ') };
 }
-/** T29 definition: one block over the six seeds of `h2_cl2`. */
+/** Matrix of the T29 definition in force today: one block over the six seeds of `h2_cl2`. */
+export const T29_MATRIX = Object.freeze([
+  block('run', { scene: 'h2_cl2', frames: T29_FRAMES, spark: SPARK_D, seed: T29_SEEDS }),
+]);
+/** T29 definition; the proposed one (`T29_DEF`) applies once approved or under `--proposed`. */
 export const T29 = {
   id: 'T29',
   kind: /** @type {const} */ ('target'),
   name: 'H₂ + Cl₂ photochemical chain (h2_cl2)',
   expected_products: 'HCl',
-  matrix: [block('run', { scene: 'h2_cl2', frames: T29_FRAMES, spark: SPARK_D, seed: T29_SEEDS })],
+  /** @param {{ proposed?: boolean }} [ctx] @param {string} [md] */
+  matrix: (ctx, md) => (useProposed(T29_DEF, ctx, md) ? yieldBlocks(T29_DEF) : T29_MATRIX),
   check: (/** @type {Record<string, any>[]} */ rows, /** @type {any} */ ctx) => checkT29(rows, ctx),
 };
 /** @type {readonly import('../registry.js').TestDef[]} */

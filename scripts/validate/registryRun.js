@@ -55,8 +55,10 @@ const asObject = (v) =>
  */
 async function runSweepOnce(tests, ctx, runMatrix) {
   const spec = buildSpec(/** @type {any} */ (tests), { config: ctx.config });
+  // The pid keeps concurrent runs (one per preset) off one matrix file.
+  const name = `${spec.name}-p${process.pid}`;
   try {
-    return await runMatrix(spec, { name: spec.name, maxCells: cellCount(spec.blocks) });
+    return await runMatrix(spec, { name, maxCells: cellCount(spec.blocks) });
   } catch (e) {
     return { failure: `Matrix_Sweep failed: ${e instanceof Error ? e.message : String(e)}` };
   }

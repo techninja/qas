@@ -16,6 +16,7 @@ const OUTPUT_FLAGS = new Set([
   'bo',
   'reaction',
   'bonds',
+  'molecules',
   'events',
   'trans',
   'obs',

@@ -5,6 +5,9 @@
  */
 import { block } from '../matrixTests.js';
 import { SPARK_D, n } from './experimentsHelpers.js';
+import { T24_DEFS } from './reactionDefs.js';
+import { useProposed } from './reactionYield.js';
+import { checkT24Proposed, t24ProposedMatrix } from './experimentsT24Proposed.js';
 
 /** @typedef {Record<string, any>} Row */
 /** @typedef {{ pass: boolean, metrics: Record<string, unknown>, expected: Record<string, unknown>, detail?: string }} Result */
@@ -50,26 +53,34 @@ export function composition(row) {
 export const waterMax = (comp) => Math.min(Math.floor(n(comp, 'H') / 2), n(comp, 'O'));
 /** Required H2O count: ⌈k · max⌉ (4 of 8 for `knallgas`). @param {number} max */
 export const waterNeed = (max) => Math.ceil(T24_FRACTION * max);
-/** T24 definition: one block over scenes × seeds; every row must pass. */
+/** Matrix of the T24 definition in force today: one block over scenes × seeds. */
+export const T24_MATRIX = Object.freeze([
+  block(
+    'run',
+    { scene: T24_SCENES, frames: T24_WINDOW[1] + SPARK_D, spark: SPARK_D, seed: T24_SEEDS },
+    { detail: ['atoms'] },
+  ),
+]);
+/**
+ * T24 definition: one block over scenes × seeds; every row must pass. The
+ * proposed task 5.40 definition (`experimentsT24Proposed.js`) replaces the
+ * matrix and the check once its `definition` row is approved, or under
+ * `--proposed`; `md` defaults to `UPGRADE_TODO.md`.
+ */
 export const T24 = {
   id: 'T24',
   name: 'water-formation',
   kind: /** @type {const} */ ('target'),
   expected_products: 'H2O',
-  matrix: [
-    block(
-      'run',
-      {
-        scene: T24_SCENES,
-        frames: T24_WINDOW[1] + SPARK_D,
-        spark: SPARK_D,
-        seed: T24_SEEDS,
-      },
-      { detail: ['atoms'] },
-    ),
-  ],
-  /** @param {Row[]} rows */
-  check(rows) {
+  /** @param {{ proposed?: boolean }} [ctx] @param {string} [md] */
+  matrix: (ctx, md) => (useProposed(T24_DEFS[0], ctx, md) ? t24ProposedMatrix() : T24_MATRIX),
+  /** @param {Row[]} rows @param {{ proposed?: boolean }} [ctx] @param {string} [md] */
+  check(rows, ctx, md) {
+    return useProposed(T24_DEFS[0], ctx, md) ? checkT24Proposed(rows) : checkT24Old(rows);
+  },
+};
+/** T24 check of the definition in force today. @param {Row[]} rows */
+function checkT24Old(rows) {
     const runs = rows.filter((r) => r.block === 'run');
     const expected = {
       h2o: `>= ${T24_FRACTION * 100}% of min(H/2, O) on every seed, at frame ${T24_WINDOW[1]} after the spark`,
@@ -113,5 +124,4 @@ export const T24 = {
         `products ${prod}`,
       ].join(' | '),
     };
-  },
-};
+}

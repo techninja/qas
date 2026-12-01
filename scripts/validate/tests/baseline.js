@@ -41,6 +41,7 @@ import {
 } from './baselineT26.js';
 import { CASES_T1_T5 } from './baselineCasesT1T5.js';
 import { CASES_T7_T11 } from './baselineCasesT7T11.js';
+import { activeCase } from './baselineProposed.js';
 export { refEntry, parseProfile, profileWell, band } from './baselineT3.js';
 export {
   T26_TEMPS,
@@ -66,8 +67,22 @@ export {
 const bound = (/** @type {BaselineCase[]} */ cs) =>
   cs.map((c) => Object.freeze({ ...c, check: c.check.bind(c) }));
 
-/** @type {readonly BaselineCase[]} */
-export const CASES = bound([...CASES_T1_T5, ...CASES_T7_T11]);
+/** The cases as defined before any task 5.40 `definition` update. */
+const OWN_CASES = bound([...CASES_T1_T5, ...CASES_T7_T11]);
+
+/**
+ * Cases in force: T5 and T9 take their proposed yield definition
+ * (`baselineProposed.js`) once its `definition` row is approved; the fold
+ * check, the Fidelity_Report and the seed sweep read this list.
+ * @type {readonly BaselineCase[]}
+ */
+export const CASES = Object.freeze(OWN_CASES.map((c) => Object.freeze(activeCase(c))));
+/**
+ * The cases in force for the given `UPGRADE_TODO.md` text (`''`: the old
+ * definitions of every test). @param {string} md
+ * @returns {readonly BaselineCase[]}
+ */
+export const casesFor = (md) => OWN_CASES.map((c) => Object.freeze(activeCase(c, {}, md)));
 
 /**
  * Target_Tests that reuse the Baseline_Test runner. T26 is the former T3
@@ -127,7 +142,9 @@ export async function runBaseline(c, ctx = {}, run = defaultRun) {
 
 /** Register every case as a Gate_Test and `TARGETS` as Target_Tests. @param {{ test: Function }} [reg] */
 export function register(reg = defaultRegistry) {
-  for (const c of CASES) reg.test({ ...c, kind: 'gate', run: (ctx) => runBaseline(c, ctx) });
+  // `--proposed` (measurement only) picks the proposed T5/T9 per run.
+  for (const [i, c] of CASES.entries())
+    reg.test({ ...c, kind: 'gate', run: (ctx) => runBaseline(ctx?.proposed ? activeCase(OWN_CASES[i], ctx) : c, ctx) });
   for (const c of TARGETS) reg.test({ ...c, kind: 'target', run: (ctx) => runBaseline(c, ctx) });
 }
 

@@ -13,12 +13,26 @@
  */
 import { registry as defaultRegistry } from '../registry.js';
 import { block } from '../matrixTests.js';
-import { EXPERIMENTS } from './experimentsList.js';
+import { readUpgradeTodo } from '../thresholdApprovals.js';
+import { EXPERIMENTS as ALL_EXPERIMENTS } from './experimentsList.js';
 import { oneRow } from './experimentsHelpers.js';
 import { T24 } from './experimentsT24.js';
+import { definitionApproved } from './reactionYield.js';
 export { micDist, meanNearest, meanPairDist } from '../metrics.js';
 export { SPARK_D, BOXES, bondsWith, maxHPerF } from './experimentsHelpers.js';
-export { EXPERIMENTS } from './experimentsList.js';
+
+/**
+ * New value of the proposed T21 `definition` row (task 5.40): `0` frames,
+ * T21 removed; the `knallgas` water yield is the proposed T5.
+ */
+export const T21_RETIRED = 0;
+/**
+ * Experiments in force: T21 drops out (from the suite and the seed sweep)
+ * once its retirement row is approved. @param {string} [md]
+ */
+export const activeExperiments = (md = readUpgradeTodo()) =>
+  definitionApproved(md, 'T21', T21_RETIRED) ? ALL_EXPERIMENTS.filter((e) => e.id !== 'T21') : ALL_EXPERIMENTS;
+export const EXPERIMENTS = activeExperiments();
 export {
   T24_SCENES,
   T24_SEEDS,
@@ -44,9 +58,12 @@ export const toTest = (e, extraAxes = {}) => ({
 });
 /** Gate_Tests of this module (T6), for the fold check. */
 export const GATES = EXPERIMENTS.filter((e) => e.kind === 'gate');
-/** Register every experiment and T24. @param {{ test: Function }} [reg] */
-export function register(reg = defaultRegistry) {
-  for (const e of EXPERIMENTS) reg.test(toTest(e));
+/**
+ * Register every experiment in force for `md` and T24.
+ * @param {{ test: Function }} [reg] @param {string} [md]
+ */
+export function register(reg = defaultRegistry, md = readUpgradeTodo()) {
+  for (const e of activeExperiments(md)) reg.test(toTest(e));
   reg.test(T24);
 }
 register();
