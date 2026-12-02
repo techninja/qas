@@ -18,7 +18,8 @@ mod wasm_api {
         static STATE: RefCell<State> = RefCell::new(State::new());
     }
 
-    /// Reset the simulation state. The active KernelConfig_Preset is kept.
+    /// Reset the simulation state, including every Trap and External_Work
+    /// (a fresh `State`). The active KernelConfig_Preset is kept.
     #[wasm_bindgen]
     pub fn wasm_init() {
         STATE.with(|s| {
@@ -159,6 +160,8 @@ mod wasm_api {
             if slot >= MAX_ATOMS { return; }
             st.active[slot] = false;
             report::forget_atom(&mut st, slot);
+            // A reused slot must not inherit the removed atom's Trap.
+            traps::forget_atom(&mut st, slot);
             st.rebuild_slots();
             st.formal_dirty = true;
             st.angles_dirty = true;
@@ -239,6 +242,62 @@ mod wasm_api {
         STATE.with(|s| add_impulse(&mut s.borrow_mut(), slot, dvx, dvy));
     }
 
+    /// Set or update single Trap `trap_id` (0..MAX_TRAPS) on atom `slot`
+    /// (canvas-first-ui Req 12.1): spring constant `k` (kJ/mol/pm²),
+    /// Force_Cap `cap` (kJ/mol/pm), target (tx, ty) in pm. A negative
+    /// `slot` clears the trap, like `wasm_clear_trap`. Returns true when the
+    /// trap was set; false after a clear, or when `traps::set_trap` rejects
+    /// the arguments (trap id out of range, inactive slot, non-finite or
+    /// negative k, cap, or target), which changes nothing. `wasm_init`,
+    /// scene load, and the worker `clear` (`wasm_init`) drop every trap.
+    ///
+    /// The trailing damping coefficient `c` (u/fs, ≥ 0) and target velocity
+    /// (`vtx`, `vty`) in pm/fs are optional (Req 12.7, 27.4): a JS call that
+    /// omits them (or passes `undefined`/`null`) gets 0, the undamped trap
+    /// exactly as before. A negative or non-finite damping value is rejected.
+    #[wasm_bindgen]
+    #[allow(clippy::too_many_arguments)]
+    pub fn wasm_set_trap(trap_id: u32, slot: i32, k: f64, cap: f64, tx: f64, ty: f64,
+                         c: Option<f64>, vtx: Option<f64>, vty: Option<f64>) -> bool {
+        STATE.with(|s| {
+            let mut st = s.borrow_mut();
+            if slot < 0 {
+                clear_trap(&mut st, trap_id as usize);
+                return false;
+            }
+            set_trap_damped(&mut st, trap_id as usize, slot as usize, k, cap, tx, ty, damping(c, vtx, vty))
+        })
+    }
+
+    /// The optional damping arguments of the trap exports, absent ones 0.
+    fn damping(c: Option<f64>, vtx: Option<f64>, vty: Option<f64>) -> Damping {
+        Damping { c: c.unwrap_or(0.0), vtx: vtx.unwrap_or(0.0), vty: vty.unwrap_or(0.0) }
+    }
+
+    /// Set or update group Trap `trap_id` on the atoms `member_slots` (a
+    /// whole molecule, from a JS `Uint32Array`): the capped spring acts on
+    /// their centre of mass and is shared in proportion to mass (Req 6.7,
+    /// 12.1). Out-of-range, inactive, and repeated slots are dropped and at
+    /// most `MAX_TRAP_MEMBERS` are kept. Returns true when the trap was set;
+    /// false, with nothing changed, when no member is left or
+    /// `traps::set_group_trap` rejects the arguments. The optional `c`,
+    /// `vtx`, `vty` damp the centre-of-mass velocity, as for `wasm_set_trap`.
+    #[wasm_bindgen]
+    #[allow(clippy::too_many_arguments)]
+    pub fn wasm_set_group_trap(trap_id: u32, member_slots: &[u32], k: f64, cap: f64,
+                               tx: f64, ty: f64, c: Option<f64>, vtx: Option<f64>,
+                               vty: Option<f64>) -> bool {
+        STATE.with(|s| set_group_trap_damped(&mut s.borrow_mut(), trap_id as usize, member_slots, k, cap,
+                                             tx, ty, damping(c, vtx, vty)))
+    }
+
+    /// Clear Trap `trap_id` (single or group). The atoms keep their position
+    /// and velocity. An out-of-range or inactive id does nothing.
+    #[wasm_bindgen]
+    pub fn wasm_clear_trap(trap_id: u32) {
+        STATE.with(|s| clear_trap(&mut s.borrow_mut(), trap_id as usize));
+    }
+
     /// Spark ignition — stretches all bonds past Morse inflection, kicks free atoms.
     /// cx_pm/cy_pm: canvas center in pm (free atoms kicked toward this point).
     #[wasm_bindgen]
@@ -297,7 +356,7 @@ mod wasm_api {
     }
     /// Pointer to the Observables `[f64; OBS_LEN]` in wasm memory:
     /// `[frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow, qeq_fail,
-    /// frag_changes]` (the browser views read the first 9)
+    /// frag_changes, ext_work]` (the browser snapshot carries all of them)
     /// (energies in kJ/mol, P NaN when depth is 0). Updated by `step_frame`.
     #[wasm_bindgen]
     pub fn obs_ptr() -> *const f64 {

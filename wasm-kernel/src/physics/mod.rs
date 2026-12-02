@@ -26,6 +26,9 @@ pub mod qeq;
 pub mod sqe;
 pub mod eeqbc;
 pub mod phase;
+pub mod traps;
+pub use traps::{set_trap, set_group_trap, set_trap_damped, set_group_trap_damped, clear_trap, apply_traps,
+                Damping};
 pub use ignition::{inject_photolysis, start_thermal_pulse, set_bath_temp, set_bath,
                    apply_ignition_schedule};
 pub use volume::{set_volume_scale, VolumeScaleError};

@@ -41,6 +41,7 @@ pub fn update_obs(st: &mut State) {
     st.obs[OBS_OVERFLOW] = st.overflow as f64;
     st.obs[OBS_QEQ_FAIL] = st.qeq.fail_frame as f64;
     st.obs[OBS_FRAG_CHANGES] = st.qeq.frag_changes_frame as f64;
+    st.obs[OBS_EXT_WORK] = st.ext_work;
 }
 
 /// Recompute the virial and PE at the current positions and refresh `st.obs`

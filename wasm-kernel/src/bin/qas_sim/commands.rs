@@ -10,6 +10,35 @@
 //!  {"atFrame": 50, "type": "spark"}]
 //! ```
 //!
+//! Trap and Impulse commands (canvas-first-ui Commands_File, Req 12.6)
+//! address atoms by **slot**, where the worker addresses them by atom id:
+//!
+//! ```json
+//! [{"atFrame": 12, "type": "trap", "trapId": 0, "slot": 3, "k": 0.5, "cap": 1.5, "tx": 1200, "ty": 800},
+//!  {"atFrame": 20, "type": "trap", "trapId": 1, "slots": [4, 5, 6], "k": 0.5, "cap": 1.5, "tx": 300, "ty": 900},
+//!  {"atFrame": 40, "type": "trap", "trapId": 0, "slot": -1},
+//!  {"atFrame": 50, "type": "impulse", "slot": 3, "dvx": 10, "dvy": 0},
+//!  {"atFrame": 60, "type": "impulse", "slots": [4, 5, 6], "dvx": 0, "dvy": -2}]
+//! ```
+//!
+//! - `trap` with `slot` ≥ 0 sets or updates single trap `trapId` (spring
+//!   constant `k` in kJ/mol/pm², Force_Cap `cap` in kJ/mol/pm, target
+//!   (`tx`, `ty`) in pm); with `slots` it sets a group trap on those atoms.
+//!   `trapId` is below `MAX_TRAPS`; `k` and `cap` are ≥ 0.
+//! - A set or update may add the optional damping coefficient `c` (u/fs,
+//!   ≥ 0) and target velocity (`vtx`, `vty`) in pm/fs (Req 12.7, the
+//!   Force_Hand); each absent one is 0, so an entry without them is the
+//!   undamped trap and an older Commands_File replays unchanged.
+//! - `trap` with `slot` < 0 clears trap `trapId` (`k`, `cap`, `tx`, `ty` are
+//!   then ignored and may be omitted), as `wasm_set_trap` does for slot < 0.
+//! - `impulse` adds the velocity impulse (`dvx`, `dvy`) in pm/fs to `slot`,
+//!   or to each of `slots` in list order (one worker `impulse` message per
+//!   atom, as the Slingshot sends them).
+//!
+//! A trap or impulse on an inactive or out-of-range slot is a no-op in the
+//! kernel, as in the worker. A missing, non-integer, or non-finite field is
+//! an error naming the entry.
+//!
 //! A command with `atFrame: f` is applied after `f` frames, before frame
 //! f+1 is stepped and before a `--spark-at f` ignition; commands of the same
 //! frame apply in file order. This is the order of `simCore.js` (due
@@ -32,6 +61,16 @@ pub enum Command {
     Config(&'static str),
     /// The Spark button: `wasm_fire_ignition` (the scene's own ignition).
     Spark,
+    /// `wasm_set_trap(trapId, slot, k, cap, tx, ty, c, vtx, vty)` with
+    /// slot ≥ 0: `set_trap_damped` (c, vtx, vty 0 when absent).
+    Trap { trap_id: usize, slot: usize, k: f64, cap: f64, tx: f64, ty: f64, c: f64, vtx: f64, vty: f64 },
+    /// `wasm_set_group_trap(trapId, slots, k, cap, tx, ty, c, vtx, vty)`:
+    /// `set_group_trap_damped`.
+    GroupTrap { trap_id: usize, slots: Vec<u32>, k: f64, cap: f64, tx: f64, ty: f64, c: f64, vtx: f64, vty: f64 },
+    /// `wasm_set_trap` with slot < 0: `clear_trap(trapId)`.
+    ClearTrap(usize),
+    /// `wasm_add_impulse(slot, dvx, dvy)`, Δv in pm/fs.
+    Impulse { slot: usize, dvx: f64, dvy: f64 },
 }
 
 /// A command and the frame it applies at.
@@ -41,11 +80,73 @@ pub struct Timed {
     pub cmd:   Command,
 }
 
+fn bad(i: usize, msg: &str) -> String { format!("--commands: entry {i}: {msg}") }
+
 fn num(v: &Value, key: &str, i: usize, ok: impl Fn(f64) -> bool) -> Result<f64, String> {
     match v.get(key).and_then(Value::as_f64) {
         Some(x) if x.is_finite() && ok(x) => Ok(x),
-        _ => Err(format!("--commands: entry {i}: '{key}' must be a valid number")),
+        _ => Err(bad(i, &format!("'{key}' must be a valid number"))),
     }
+}
+
+/// An unsigned slot index that fits the kernel's `u32` member slots.
+fn slot_u32(v: &Value) -> Option<u32> { v.as_u64().and_then(|s| u32::try_from(s).ok()) }
+
+/// `slots`: a non-empty array of unsigned slot indices.
+fn slot_list(e: &Value, i: usize) -> Result<Vec<u32>, String> {
+    e.get("slots").and_then(Value::as_array).filter(|a| !a.is_empty())
+        .and_then(|a| a.iter().map(slot_u32).collect::<Option<Vec<u32>>>())
+        .ok_or_else(|| bad(i, "'slots' must be a non-empty array of unsigned integers"))
+}
+
+/// `k`, `cap` (both ≥ 0), `tx`, `ty` of a trap.
+fn spring(e: &Value, i: usize) -> Result<(f64, f64, f64, f64), String> {
+    Ok((num(e, "k", i, |x| x >= 0.0)?, num(e, "cap", i, |x| x >= 0.0)?,
+        num(e, "tx", i, |_| true)?, num(e, "ty", i, |_| true)?))
+}
+
+/// The optional damping `c` (≥ 0), `vtx`, `vty` of a trap; each absent one is 0.
+fn damping(e: &Value, i: usize) -> Result<(f64, f64, f64), String> {
+    let opt = |key: &str, ok: fn(f64) -> bool| if e.get(key).is_some() { num(e, key, i, ok) } else { Ok(0.0) };
+    Ok((opt("c", |x| x >= 0.0)?, opt("vtx", |_| true)?, opt("vty", |_| true)?))
+}
+
+/// Exactly one of `slot` and `slots` is present.
+fn one_of_slot_slots(e: &Value, i: usize, what: &str) -> Result<bool, String> {
+    match (e.get("slot").is_some(), e.get("slots").is_some()) {
+        (true, false) => Ok(true),
+        (false, true) => Ok(false),
+        _ => Err(bad(i, &format!("{what} needs exactly one of 'slot' or 'slots'"))),
+    }
+}
+
+fn trap(e: &Value, i: usize) -> Result<Command, String> {
+    let trap_id = e.get("trapId").and_then(Value::as_u64).filter(|&t| t < MAX_TRAPS as u64)
+        .ok_or_else(|| bad(i, &format!("'trapId' must be an integer in 0..{MAX_TRAPS}")))? as usize;
+    if one_of_slot_slots(e, i, "trap")? {
+        let slot = e.get("slot").and_then(Value::as_i64)
+            .ok_or_else(|| bad(i, "'slot' must be an integer (< 0 clears the trap)"))?;
+        if slot < 0 { return Ok(Command::ClearTrap(trap_id)); }
+        let (k, cap, tx, ty) = spring(e, i)?;
+        let (c, vtx, vty) = damping(e, i)?;
+        Ok(Command::Trap { trap_id, slot: slot as usize, k, cap, tx, ty, c, vtx, vty })
+    } else {
+        let slots = slot_list(e, i)?;
+        let (k, cap, tx, ty) = spring(e, i)?;
+        let (c, vtx, vty) = damping(e, i)?;
+        Ok(Command::GroupTrap { trap_id, slots, k, cap, tx, ty, c, vtx, vty })
+    }
+}
+
+/// One `Impulse` per slot, in list order.
+fn impulses(e: &Value, i: usize) -> Result<Vec<Command>, String> {
+    let slots = if one_of_slot_slots(e, i, "impulse")? {
+        vec![e.get("slot").and_then(slot_u32).ok_or_else(|| bad(i, "'slot' must be an unsigned integer"))?]
+    } else {
+        slot_list(e, i)?
+    };
+    let (dvx, dvy) = (num(e, "dvx", i, |_| true)?, num(e, "dvy", i, |_| true)?);
+    Ok(slots.into_iter().map(|s| Command::Impulse { slot: s as usize, dvx, dvy }).collect())
 }
 
 /// Parse a command list, stable-sorted by frame (file order within a frame).
@@ -55,7 +156,7 @@ pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
     let mut out = Vec::with_capacity(list.len());
     for (i, e) in list.iter().enumerate() {
         let frame = e.get("atFrame").and_then(Value::as_u64)
-            .ok_or_else(|| format!("--commands: entry {i}: 'atFrame' must be an unsigned integer"))?;
+            .ok_or_else(|| bad(i, "'atFrame' must be an unsigned integer"))?;
         let cmd = match e.get("type").and_then(Value::as_str) {
             Some("bath") => Command::Bath {
                 t: num(e, "t", i, |x| x >= 0.0)?,
@@ -64,10 +165,15 @@ pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
             Some("gamma") => Command::Gamma(num(e, "g", i, |x| x >= 0.0)?),
             Some("config") => {
                 let n = e.get("name").and_then(Value::as_str).unwrap_or("");
-                Command::Config(find_config(n).ok_or_else(|| format!("--commands: entry {i}: {}", unknown_config_msg(n)))?.name)
+                Command::Config(find_config(n).ok_or_else(|| bad(i, &unknown_config_msg(n)))?.name)
             }
             Some("spark") => Command::Spark,
-            other => return Err(format!("--commands: entry {i}: unknown type {other:?} (bath, gamma, config, spark)")),
+            Some("trap") => trap(e, i)?,
+            Some("impulse") => {
+                out.extend(impulses(e, i)?.into_iter().map(|cmd| Timed { frame, cmd }));
+                continue;
+            }
+            other => return Err(bad(i, &format!("unknown type {other:?} (bath, gamma, config, spark, trap, impulse)"))),
         };
         out.push(Timed { frame, cmd });
     }
@@ -88,12 +194,25 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) {
         Command::Gamma(g) => set_gamma(st, *g),
         Command::Config(name) => { let _ = st.set_config(name); }
         Command::Spark => scene.fire(st, None),
+        // An inactive slot or an empty group leaves the trap row unchanged.
+        Command::Trap { trap_id, slot, k, cap, tx, ty, c, vtx, vty } => {
+            set_trap_damped(st, *trap_id, *slot, *k, *cap, *tx, *ty, Damping { c: *c, vtx: *vtx, vty: *vty });
+        }
+        Command::GroupTrap { trap_id, slots, k, cap, tx, ty, c, vtx, vty } => {
+            set_group_trap_damped(st, *trap_id, slots, *k, *cap, *tx, *ty, Damping { c: *c, vtx: *vtx, vty: *vty });
+        }
+        Command::ClearTrap(trap_id) => clear_trap(st, *trap_id),
+        Command::Impulse { slot, dvx, dvy } => add_impulse(st, *slot, *dvx, *dvy),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wasm_kernel::physics::traps::{TRAP_ACTIVE, TRAP_ARG0, TRAP_ARG1, TRAP_C, TRAP_KIND, TRAP_TX, TRAP_VTX, TRAP_VTY,
+                                      KIND_GROUP, KIND_SINGLE};
+    use wasm_kernel::scenes::{find_scene, load_scene_by_id_seeded};
+
     #[test]
     fn parses_worker_shapes_and_sorts_stably() {
         let c = parse(r#"[{"atFrame":5,"type":"spark"},{"atFrame":2,"type":"bath","t":500},
@@ -105,12 +224,172 @@ mod tests {
             Timed { frame: 5, cmd: Command::Spark },
         ]);
     }
+
     #[test]
-    fn rejects_bad_entries() {
-        for bad in [r#"{}"#, r#"[{"type":"spark"}]"#, r#"[{"atFrame":-1,"type":"spark"}]"#,
-                    r#"[{"atFrame":1,"type":"bath"}]"#, r#"[{"atFrame":1,"type":"gamma","g":-1}]"#,
-                    r#"[{"atFrame":1,"type":"config","name":"bogus"}]"#, r#"[{"atFrame":1,"type":"drag"}]"#] {
-            assert!(parse(bad).is_err(), "{bad}");
+    fn accepts_trap_and_impulse() {
+        let c = parse(r#"[
+            {"atFrame":40,"type":"trap","trapId":0,"slot":-1,"k":0,"cap":0,"tx":0,"ty":0},
+            {"atFrame":12,"type":"trap","trapId":0,"slot":3,"k":0.5,"cap":1.5,"tx":1200,"ty":800},
+            {"atFrame":12,"type":"trap","trapId":15,"slots":[4,5,6],"k":0.25,"cap":0.03,"tx":-10.5,"ty":900},
+            {"atFrame":50,"type":"impulse","slot":3,"dvx":10,"dvy":0},
+            {"atFrame":41,"type":"trap","trapId":15,"slot":-2},
+            {"atFrame":50,"type":"impulse","slots":[6,4],"dvx":-1.5,"dvy":2},
+            {"atFrame":40,"type":"trap","trapId":2,"slot":1,"k":0.16,"cap":30,"tx":5,"ty":6,"c":0.8,"vtx":-3.5,"vty":2},
+            {"atFrame":40,"type":"trap","trapId":3,"slots":[1,2],"k":0.16,"cap":30,"tx":5,"ty":6,"c":3.4}]"#).unwrap();
+        let undamped = |trap_id, slot, k, cap, tx, ty| Command::Trap { trap_id, slot, k, cap, tx, ty, c: 0.0, vtx: 0.0, vty: 0.0 };
+        assert_eq!(c, vec![
+            Timed { frame: 12, cmd: undamped(0, 3, 0.5, 1.5, 1200.0, 800.0) },
+            Timed { frame: 12, cmd: Command::GroupTrap { trap_id: 15, slots: vec![4, 5, 6], k: 0.25, cap: 0.03, tx: -10.5, ty: 900.0,
+                                                         c: 0.0, vtx: 0.0, vty: 0.0 } },
+            Timed { frame: 40, cmd: Command::ClearTrap(0) },
+            Timed { frame: 40, cmd: Command::Trap { trap_id: 2, slot: 1, k: 0.16, cap: 30.0, tx: 5.0, ty: 6.0, c: 0.8, vtx: -3.5, vty: 2.0 } },
+            Timed { frame: 40, cmd: Command::GroupTrap { trap_id: 3, slots: vec![1, 2], k: 0.16, cap: 30.0, tx: 5.0, ty: 6.0,
+                                                         c: 3.4, vtx: 0.0, vty: 0.0 } },
+            Timed { frame: 41, cmd: Command::ClearTrap(15) },
+            Timed { frame: 50, cmd: Command::Impulse { slot: 3, dvx: 10.0, dvy: 0.0 } },
+            Timed { frame: 50, cmd: Command::Impulse { slot: 6, dvx: -1.5, dvy: 2.0 } },
+            Timed { frame: 50, cmd: Command::Impulse { slot: 4, dvx: -1.5, dvy: 2.0 } },
+        ]);
+    }
+
+    #[test]
+    fn rejects_malformed_entries() {
+        let trap = r#""type":"trap","trapId":0,"k":0.5,"cap":1.5,"tx":0,"ty":0"#;
+        let imp = r#""type":"impulse","dvx":1,"dvy":0"#;
+        let cases = [
+            r#"{}"#.to_string(), r#"[{"type":"spark"}]"#.into(), r#"[{"atFrame":-1,"type":"spark"}]"#.into(),
+            r#"[{"atFrame":1,"type":"bath"}]"#.into(), r#"[{"atFrame":1,"type":"gamma","g":-1}]"#.into(),
+            r#"[{"atFrame":1,"type":"config","name":"bogus"}]"#.into(), r#"[{"atFrame":1,"type":"bogus"}]"#.into(),
+            // trap: id, slot/slots, spring fields
+            r#"[{"atFrame":1,"type":"trap","slot":0,"k":0.5,"cap":1.5,"tx":0,"ty":0}]"#.into(),
+            r#"[{"atFrame":1,"type":"trap","trapId":16,"slot":0,"k":0.5,"cap":1.5,"tx":0,"ty":0}]"#.into(),
+            r#"[{"atFrame":1,"type":"trap","trapId":-1,"slot":-1}]"#.into(),
+            r#"[{"atFrame":1,"type":"trap","trapId":0}]"#.into(),
+            format!(r#"[{{"atFrame":1,{trap}}}]"#),
+            format!(r#"[{{"atFrame":1,{trap},"slot":0,"slots":[1]}}]"#),
+            format!(r#"[{{"atFrame":1,{trap},"slot":1.5}}]"#),
+            format!(r#"[{{"atFrame":1,{trap},"slot":"3"}}]"#),
+            format!(r#"[{{"atFrame":1,{trap},"slots":[]}}]"#),
+            format!(r#"[{{"atFrame":1,{trap},"slots":[1,-2]}}]"#),
+            format!(r#"[{{"atFrame":1,{trap},"slots":[1,4294967296]}}]"#),
+            format!(r#"[{{"atFrame":1,{trap},"slots":3}}]"#),
+            r#"[{"atFrame":1,"type":"trap","trapId":0,"slot":0,"cap":1.5,"tx":0,"ty":0}]"#.into(),
+            r#"[{"atFrame":1,"type":"trap","trapId":0,"slot":0,"k":0.5,"cap":-1,"tx":0,"ty":0}]"#.into(),
+            r#"[{"atFrame":1,"type":"trap","trapId":0,"slot":0,"k":0.5,"cap":1.5,"tx":"x","ty":0}]"#.into(),
+            r#"[{"atFrame":1,"type":"trap","trapId":0,"slots":[1],"k":0.5,"cap":1.5,"tx":0}]"#.into(),
+            r#"[{"atFrame":1,"type":"trap","trapId":0,"slot":0,"k":0.5,"cap":1.5,"tx":1e999,"ty":0}]"#.into(),
+            // optional damping: c ≥ 0, every given value a finite number
+            format!(r#"[{{"atFrame":1,{trap},"slot":0,"c":-0.1}}]"#),
+            format!(r#"[{{"atFrame":1,{trap},"slots":[0],"c":"1"}}]"#),
+            format!(r#"[{{"atFrame":1,{trap},"slot":0,"c":1,"vtx":null}}]"#),
+            format!(r#"[{{"atFrame":1,{trap},"slot":0,"vty":1e999}}]"#),
+            // impulse: slot/slots, Δv
+            format!(r#"[{{"atFrame":1,{imp}}}]"#),
+            format!(r#"[{{"atFrame":1,{imp},"slot":-1}}]"#),
+            format!(r#"[{{"atFrame":1,{imp},"slot":0,"slots":[1]}}]"#),
+            format!(r#"[{{"atFrame":1,{imp},"slots":[0,"a"]}}]"#),
+            r#"[{"atFrame":1,"type":"impulse","slot":0,"dvx":1}]"#.into(),
+            r#"[{"atFrame":1,"type":"impulse","slots":[0],"dvx":null,"dvy":0}]"#.into(),
+        ];
+        for bad in &cases {
+            let e = parse(bad).expect_err(bad);
+            assert!(e.starts_with("--commands: "), "{bad}: {e}");
         }
+        // A valid entry after a bad one does not hide the bad one's index.
+        let e = parse(&format!(r#"[{{"atFrame":1,"type":"spark"}},{{"atFrame":1,{trap}}}]"#)).unwrap_err();
+        assert!(e.contains("entry 1"), "{e}");
+    }
+
+    /// Fresh knallgas and its scene, as `build_state` loads a built-in id.
+    fn knallgas() -> (State, LoadedScene) {
+        let mut st = State::new();
+        load_scene_by_id_seeded(&mut st, "knallgas", None);
+        (st, LoadedScene::Builtin(find_scene("knallgas").unwrap()))
+    }
+    fn bits(v: &[f64]) -> Vec<u64> { v.iter().map(|x| x.to_bits()).collect() }
+
+    #[test]
+    fn applies_trap_group_trap_clear_and_impulse() {
+        let (mut st, scene) = knallgas();
+        let (s0, group) = (st.slots[0], st.slots[1..4].iter().map(|&s| s as u32).collect::<Vec<_>>());
+        let row = |st: &State, t: usize, c: usize| st.traps[t * TRAP_STRIDE + c];
+
+        let single = |trap_id, slot| Command::Trap { trap_id, slot, k: 0.5, cap: 1.5, tx: 100.0, ty: 200.0,
+                                                     c: 0.0, vtx: 0.0, vty: 0.0 };
+        let grouped = |trap_id, slots| Command::GroupTrap { trap_id, slots, k: 0.5, cap: 1.5, tx: 0.0, ty: 0.0,
+                                                            c: 0.0, vtx: 0.0, vty: 0.0 };
+        apply(&mut st, &scene, &single(2, s0));
+        assert_eq!((st.n_traps, row(&st, 2, TRAP_ACTIVE), row(&st, 2, TRAP_KIND)), (3, 1.0, KIND_SINGLE));
+        assert_eq!((row(&st, 2, TRAP_ARG0), row(&st, 2, TRAP_TX), row(&st, 2, TRAP_C)), (s0 as f64, 100.0, 0.0));
+        apply(&mut st, &scene, &grouped(5, group.clone()));
+        assert_eq!((st.n_traps, row(&st, 5, TRAP_KIND), row(&st, 5, TRAP_ARG1)), (6, KIND_GROUP, 3.0));
+        let start = 5 * MAX_TRAP_MEMBERS;
+        assert_eq!(st.trap_members[start..start + 3], group[..]);
+        // The damping reaches the row; an update back to c = 0 drops it.
+        let damped = Command::Trap { trap_id: 2, slot: s0, k: 0.5, cap: 1.5, tx: 100.0, ty: 200.0, c: 0.8, vtx: 3.0, vty: -1.0 };
+        apply(&mut st, &scene, &damped);
+        assert_eq!((row(&st, 2, TRAP_C), row(&st, 2, TRAP_VTX), row(&st, 2, TRAP_VTY)), (0.8, 3.0, -1.0));
+        apply(&mut st, &scene, &single(2, s0));
+        assert_eq!((row(&st, 2, TRAP_C), row(&st, 2, TRAP_VTX), row(&st, 2, TRAP_VTY)), (0.0, 0.0, 0.0));
+
+        // An inactive slot changes nothing, as `set_trap` does for the worker.
+        let traps = bits(&st.traps);
+        let free = (0..MAX_ATOMS).find(|&s| !st.active[s]).unwrap();
+        apply(&mut st, &scene, &single(7, free));
+        apply(&mut st, &scene, &grouped(7, vec![free as u32]));
+        assert_eq!((bits(&st.traps), st.n_traps), (traps, 6));
+
+        // The traps act on the next frames and do External_Work.
+        for _ in 0..5 { step_frame_inner(&mut st); }
+        assert!(st.ext_work.is_finite() && st.ext_work != 0.0, "ext_work {}", st.ext_work);
+
+        apply(&mut st, &scene, &Command::ClearTrap(5));
+        assert_eq!((st.n_traps, row(&st, 5, TRAP_ACTIVE)), (3, 0.0));
+        apply(&mut st, &scene, &Command::ClearTrap(2));
+        assert_eq!(st.n_traps, 0);
+        assert!(st.traps.iter().all(|&x| x == 0.0));
+
+        let b = s0 * ATOM_STRIDE;
+        let (vx, vy, w) = (st.atoms[b + 3], st.atoms[b + 4], st.ext_work);
+        apply(&mut st, &scene, &Command::Impulse { slot: s0, dvx: 3.0, dvy: -2.0 });
+        assert_eq!((st.atoms[b + 3], st.atoms[b + 4]), (vx + 3.0, vy - 2.0));
+        assert!(st.ext_work != w);
+    }
+
+    #[test]
+    fn same_commands_replay_identically_and_differ_from_none() {
+        let cmds = parse(r#"[{"atFrame":2,"type":"trap","trapId":0,"slot":0,"k":0.5,"cap":1.5,"tx":500,"ty":500},
+                             {"atFrame":4,"type":"trap","trapId":1,"slots":[1,2,3],"k":0.5,"cap":1.5,"tx":1500,"ty":900},
+                             {"atFrame":6,"type":"impulse","slots":[4,5],"dvx":2,"dvy":-1},
+                             {"atFrame":8,"type":"trap","trapId":0,"slot":-1}]"#).unwrap();
+        let run = |cmds: &[Timed]| {
+            let (mut st, scene) = knallgas();
+            let mut next = 0;
+            for k in 0..12 {
+                while let Some(c) = cmds.get(next).filter(|c| c.frame <= k) {
+                    apply(&mut st, &scene, &c.cmd);
+                    next += 1;
+                }
+                step_frame_inner(&mut st);
+            }
+            (bits(&st.atoms), st.ext_work)
+        };
+        let (a, b, none) = (run(&cmds), run(&cmds), run(&[]));
+        assert_eq!(a.0, b.0);
+        assert_eq!(a.1.to_bits(), b.1.to_bits());
+        assert_ne!(a.0, none.0);
+        assert_eq!(none.1, 0.0);
+        // Explicit zero damping, or a target velocity with c = 0, replays the
+        // file without them bit for bit (Req 12.7); a damped trap differs.
+        let with = |extra: &str| parse(&format!(
+            r#"[{{"atFrame":2,"type":"trap","trapId":0,"slot":0,"k":0.5,"cap":1.5,"tx":500,"ty":500{extra}}},
+                {{"atFrame":4,"type":"trap","trapId":1,"slots":[1,2,3],"k":0.5,"cap":1.5,"tx":1500,"ty":900{extra}}},
+                {{"atFrame":6,"type":"impulse","slots":[4,5],"dvx":2,"dvy":-1}},
+                {{"atFrame":8,"type":"trap","trapId":0,"slot":-1}}]"#)).unwrap();
+        for zero in [r#","c":0,"vtx":0,"vty":0"#, r#","vtx":5,"vty":-7"#] {
+            let z = run(&with(zero));
+            assert_eq!((z.0, z.1.to_bits()), (a.0.clone(), a.1.to_bits()), "{zero}");
+        }
+        assert_ne!(run(&with(r#","c":0.8,"vtx":5"#)).0, a.0);
     }
 }

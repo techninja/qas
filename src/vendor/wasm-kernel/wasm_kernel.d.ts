@@ -29,7 +29,7 @@ export function get_positions(): Float64Array;
 /**
  * Pointer to the Observables `[f64; OBS_LEN]` in wasm memory:
  * `[frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow, qeq_fail,
- * frag_changes]` (the browser views read the first 9)
+ * frag_changes, ext_work]` (the browser snapshot carries all of them)
  * (energies in kJ/mol, P NaN when depth is 0). Updated by `step_frame`.
  */
 export function obs_ptr(): number;
@@ -54,6 +54,12 @@ export function wasm_add_atom(x: number, y: number, z: number, vx: number, vy: n
  * Add a velocity impulse to a single atom by slot (pm/fs).
  */
 export function wasm_add_impulse(slot: number, dvx: number, dvy: number): void;
+
+/**
+ * Clear Trap `trap_id` (single or group). The atoms keep their position
+ * and velocity. An out-of-range or inactive id does nothing.
+ */
+export function wasm_clear_trap(trap_id: number): void;
 
 /**
  * Fire the loaded built-in scene's own ignition through
@@ -84,7 +90,8 @@ export function wasm_get_report_thresholds(): Float64Array;
 export function wasm_get_scene_meta(id: string): string;
 
 /**
- * Reset the simulation state. The active KernelConfig_Preset is kept.
+ * Reset the simulation state, including every Trap and External_Work
+ * (a fresh `State`). The active KernelConfig_Preset is kept.
  */
 export function wasm_init(): void;
 
@@ -153,11 +160,40 @@ export function wasm_set_element_table(data: Float64Array | number[]): void;
 export function wasm_set_gamma(gamma: number): void;
 
 /**
+ * Set or update group Trap `trap_id` on the atoms `member_slots` (a
+ * whole molecule, from a JS `Uint32Array`): the capped spring acts on
+ * their centre of mass and is shared in proportion to mass (Req 6.7,
+ * 12.1). Out-of-range, inactive, and repeated slots are dropped and at
+ * most `MAX_TRAP_MEMBERS` are kept. Returns true when the trap was set;
+ * false, with nothing changed, when no member is left or
+ * `traps::set_group_trap` rejects the arguments. The optional `c`,
+ * `vtx`, `vty` damp the centre-of-mass velocity, as for `wasm_set_trap`.
+ */
+export function wasm_set_group_trap(trap_id: number, member_slots: Uint32Array | number[], k: number, cap: number, tx: number, ty: number, c?: number | null, vtx?: number | null, vty?: number | null): boolean;
+
+/**
  * Isotropic confinement stiffness (kJ/mol/pm²). 0 = pure PBC.
  */
 export function wasm_set_k_iso(k_iso: number): void;
 
 export function wasm_set_pair_table(data: Float64Array | number[]): void;
+
+/**
+ * Set or update single Trap `trap_id` (0..MAX_TRAPS) on atom `slot`
+ * (canvas-first-ui Req 12.1): spring constant `k` (kJ/mol/pm²),
+ * Force_Cap `cap` (kJ/mol/pm), target (tx, ty) in pm. A negative
+ * `slot` clears the trap, like `wasm_clear_trap`. Returns true when the
+ * trap was set; false after a clear, or when `traps::set_trap` rejects
+ * the arguments (trap id out of range, inactive slot, non-finite or
+ * negative k, cap, or target), which changes nothing. `wasm_init`,
+ * scene load, and the worker `clear` (`wasm_init`) drop every trap.
+ *
+ * The trailing damping coefficient `c` (u/fs, ≥ 0) and target velocity
+ * (`vtx`, `vty`) in pm/fs are optional (Req 12.7, 27.4): a JS call that
+ * omits them (or passes `undefined`/`null`) gets 0, the undamped trap
+ * exactly as before. A negative or non-finite damping value is rejected.
+ */
+export function wasm_set_trap(trap_id: number, slot: number, k: number, cap: number, tx: number, ty: number, c?: number | null, vtx?: number | null, vty?: number | null): boolean;
 
 /**
  * Rescale the periodic domain and every atom position by (sx, sy, sz)
@@ -192,6 +228,7 @@ export interface InitOutput {
     readonly transitions_ptr: () => number;
     readonly wasm_add_atom: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly wasm_add_impulse: (a: number, b: number, c: number) => void;
+    readonly wasm_clear_trap: (a: number) => void;
     readonly wasm_fire_ignition: () => number;
     readonly wasm_get_align: () => number;
     readonly wasm_get_config: () => [number, number];
@@ -213,8 +250,10 @@ export interface InitOutput {
     readonly wasm_set_drag: (a: number, b: number, c: number) => void;
     readonly wasm_set_element_table: (a: number, b: number) => void;
     readonly wasm_set_gamma: (a: number) => void;
+    readonly wasm_set_group_trap: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => number;
     readonly wasm_set_k_iso: (a: number) => void;
     readonly wasm_set_pair_table: (a: number, b: number) => void;
+    readonly wasm_set_trap: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => number;
     readonly wasm_set_volume_scale: (a: number, b: number, c: number) => number;
     readonly wasm_spark: (a: number, b: number) => void;
     readonly __wbindgen_externrefs: WebAssembly.Table;

@@ -523,3 +523,30 @@ fn val_pi_steps_without_allocating() {
         assert_no_allocs(&format!("{} plasma (val-pi)", def.id), &mut st);
     }
 }
+/// Traps (canvas-first-ui task 1.1): an active single trap and an active
+/// group trap use only the preallocated `traps`/`trap_members` rows, and
+/// updating their targets between frames (a drag) does not allocate either.
+#[test]
+fn traps_step_without_allocating() {
+    use wasm_kernel::physics::{set_group_trap, set_trap};
+    for def in SCENES.iter() {
+        let mut st = loaded(def.id);
+        let (w, h) = (st.width_pm, st.height_pm);
+        let single = st.slots[0];
+        let group: Vec<u32> = st.slots.iter().skip(1).take(8).map(|&s| s as u32).collect();
+        assert!(set_trap(&mut st, 0, single, 0.5, 1.5, 0.25 * w, 0.25 * h), "{}", def.id);
+        let has_group = !group.is_empty();
+        if has_group { assert!(set_group_trap(&mut st, 5, &group, 0.5, 1.5, 0.75 * w, 0.75 * h), "{}", def.id); }
+        for _ in 0..2 { step_frame_inner(&mut st); }
+        let n = count_allocs(|| {
+            for f in 0..FRAMES {
+                let d = f as f64 * 2.0;
+                set_trap(&mut st, 0, single, 0.5, 1.5, 0.25 * w + d, 0.25 * h);
+                if has_group { set_group_trap(&mut st, 5, &group, 0.5, 1.5, 0.75 * w - d, 0.75 * h); }
+                step_frame_inner(&mut st);
+            }
+        });
+        assert_eq!(n, 0, "{} (traps): {n} allocations in {FRAMES} frames (rerun with QAS_ALLOC_TRACE=1)", def.id);
+        assert!(st.ext_work.is_finite(), "{}: External_Work {}", def.id, st.ext_work);
+    }
+}

@@ -43,8 +43,10 @@ pub const N_ELEMENTS:   usize = 16;
 
 // ── Observables (`st.obs`, Req 11) ────────────────────────────────────────────
 /// `st.obs` = [frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow,
-/// qeq_fail, frag_changes]. The browser views read the first 9 entries.
-pub const OBS_LEN:      usize = 11;
+/// qeq_fail, frag_changes, ext_work]. The browser snapshot carries all of
+/// them (`OBS_LEN` in src/sim/simProtocolLayout.js must match). No state
+/// hash reads `st.obs`.
+pub const OBS_LEN:      usize = 12;
 pub const OBS_FRAME:    usize = 0;
 pub const OBS_T:        usize = 1;
 pub const OBS_P:        usize = 2;
@@ -58,7 +60,20 @@ pub const OBS_OVERFLOW: usize = 8;
 pub const OBS_QEQ_FAIL: usize = 9;
 /// Charge_Fragment membership changes of the frame (design D10).
 pub const OBS_FRAG_CHANGES: usize = 10;
+/// External_Work (kJ/mol) done by Traps and Impulses since the last scene
+/// load or clear (`st.ext_work`, canvas-first-ui Req 10.1).
+pub const OBS_EXT_WORK: usize = 11;
 pub const MORSE_SEED_STRIDE: usize = 5; // i, j, de, r0, alpha
+
+// ── Traps (`physics::traps`, canvas-first-ui Req 6, 12.1, 12.7) ───────────────
+/// Trap rows in `st.traps` (one per pointer; ≥ realistic multitouch).
+pub const MAX_TRAPS:        usize = 16;
+/// Member slots of one group trap (the largest molecule a group trap moves).
+pub const MAX_TRAP_MEMBERS: usize = 64;
+/// f64 per trap row: kind, k, cap, tx, ty, active, arg0, arg1, then the
+/// External_Work bookkeeping px, py, fx, fy, then the damping c, vtx, vty
+/// (canvas-first-ui task 19.17; columns `traps::TRAP_*`).
+pub const TRAP_STRIDE:      usize = 15;
 
 // ── Cell list ─────────────────────────────────────────────────────────────────
 pub const R_CUT: f64 = 800.0; // pm — global pair cutoff
@@ -235,6 +250,18 @@ pub struct State {
     pub qeq_due:      bool,
     /// Charge_Model solver statistics and this frame's Observables counts.
     pub qeq:          super::qeq::QeqStats,
+    /// Trap rows, `MAX_TRAPS × TRAP_STRIDE` (columns `traps::TRAP_*`);
+    /// an all-zero row is an inactive trap.
+    pub traps:        Vec<f64>,
+    /// Group-trap member slots, `MAX_TRAPS × MAX_TRAP_MEMBERS`: trap t owns
+    /// `[t·MAX_TRAP_MEMBERS, (t + 1)·MAX_TRAP_MEMBERS)`.
+    pub trap_members: Vec<u32>,
+    /// Highest active trap id + 1. 0 = no trap: `baoab_substeps` skips
+    /// `traps::apply_traps`, so the force accumulators are untouched.
+    pub n_traps:      usize,
+    /// External_Work (kJ/mol) done by Traps and Impulses since the last
+    /// scene load or clear (`OBS_EXT_WORK`). Never read by the dynamics.
+    pub ext_work:     f64,
 }
 
 impl State {
@@ -297,6 +324,10 @@ impl State {
             formal_dirty: false,
             qeq_due:    false,
             qeq:        super::qeq::QeqStats::default(),
+            traps:        vec![0.0; MAX_TRAPS * TRAP_STRIDE],
+            trap_members: vec![0u32; MAX_TRAPS * MAX_TRAP_MEMBERS],
+            n_traps:      0,
+            ext_work:     0.0,
         }
     }
 

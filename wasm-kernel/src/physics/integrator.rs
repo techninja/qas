@@ -12,6 +12,9 @@ pub fn baoab_substeps(st: &mut State) {
     }
     // Charge_Model solve before force call c (0 here, sub + 1 below), `qeq::due`.
     st.qeq_due = super::qeq::due(&st.cfg.charge_model, 0);
+    // Trap forces go in before each force call; skipped with no active trap,
+    // so the accumulators are untouched. Trapped atoms stay in B, A and O.
+    if st.n_traps > 0 { super::traps::apply_traps(st); }
     accumulate_forces(st);
 
     for sub in 0..N_SUB {
@@ -75,6 +78,7 @@ pub fn baoab_substeps(st: &mut State) {
         // PE only on the last substep (positions at the end of the frame).
         st.pe_on = sub == N_SUB - 1;
         st.qeq_due = super::qeq::due(&st.cfg.charge_model, sub + 1);
+        if st.n_traps > 0 { super::traps::apply_traps(st); }
         accumulate_forces(st);
         st.pe_on = false;
         for &i in &st.slots {

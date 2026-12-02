@@ -141,8 +141,16 @@ fn discharge_inner(st: &mut State, cx: f64, cy: f64) {
     }
 }
 
+/// Add a velocity impulse (dvx, dvy) in pm/fs to one atom. The kinetic
+/// energy change ½m(|v + Δv|² − |v|²) is added to External_Work
+/// (`st.ext_work`, canvas-first-ui Req 10.1); the velocity update itself is
+/// unchanged.
 pub fn add_impulse(st: &mut State, slot: usize, dvx: f64, dvy: f64) {
     if slot >= MAX_ATOMS || !st.active[slot] { return; }
+    let b = slot * ATOM_STRIDE;
+    let (vx, vy, m) = (st.atoms[b+3], st.atoms[b+4], st.atoms[b+9]);
+    let (nx, ny) = (vx + dvx, vy + dvy);
+    st.ext_work += 0.5 * m * ((nx*nx + ny*ny) - (vx*vx + vy*vy));
     st.atoms[slot*ATOM_STRIDE+3] += dvx;
     st.atoms[slot*ATOM_STRIDE+4] += dvy;
 }
