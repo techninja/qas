@@ -10,8 +10,11 @@
  *
  * User commands are the ones the page sends and `qas_sim --commands`
  * replays: bath (temperature and Morse scale), γ, preset change, and the
- * Spark button, each at frame `atFrame` < frames. Drag and impulse are not
- * generated (the CLI has no atom-id mapping for them).
+ * Spark button, each at frame `atFrame` < frames. Trap and Impulse Commands
+ * (canvas-first-ui Property 2, task 5.2) are mixed in from `trapArb.js`: the
+ * CLI gets them by kernel slot, the Sim_Worker by atom id. Per case the
+ * worker also replies `true` to every trap set and impulse and applies every
+ * command at its stamped frame. Drag is not generated.
  *
  * Frame counts by scene size keep the run near a minute: ≤ 64 atoms up to
  * 300 frames, ≤ 256 atoms up to 60, larger scenes (80–190 ms per frame in
@@ -21,12 +24,16 @@
  * Reproduce a failure: `QAS_P3_SEED=<seed> node --test scripts/parity/experiments.test.js`.
  */
 // Feature: realism-expansion, Property 3: CLI, Wasm_Build, and Sim_Worker give bitwise equal results
+// Feature: canvas-first-ui, Property 2: CLI, Wasm, and Worker agree under trap and impulse commands
+// **Validates: Requirements 12.5, 13.4, 13.5, 13.6**
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import fc from 'fast-check';
 import { BIN, runCase } from './caseLegs.js';
+import { expectsApplied } from './caseCommands.js';
+import { sceneAtoms, trapImpulseCommands } from './trapArb.js';
 import { loadWasm } from '../validate/tests/parityWasm.js';
 const TIMED = new Set(['spark', 'photolysis', 'thermal_pulse']);
 const w = existsSync(BIN) ? await loadWasm() : null;
@@ -60,27 +67,37 @@ function acceptedPresets(id, presets) {
   w.wasm_set_config(presets[0]);
   return ok;
 }
-/** Scene id → { n, ignition, presets } from the Wasm_Build scene meta and preset probe. */
+/**
+ * Scene id → { n, ignition, presets, slots, molecules, box } from the
+ * Wasm_Build scene meta, the preset probe, and the atoms at load.
+ */
 function sceneTable(presets) {
   const ids = JSON.parse(execFileSync(BIN, ['--list-scenes'], { encoding: 'utf8' }));
   return ids.map((id) => {
     const m = JSON.parse(w.wasm_get_scene_meta(id));
-    return { id, n: m.n_atoms, ignition: m.ignition ?? null, presets: acceptedPresets(id, presets) };
+    const ok = acceptedPresets(id, presets);
+    return { id, n: m.n_atoms, ignition: m.ignition ?? null, presets: ok, ...sceneAtoms(w, id) };
   });
 }
 const maxFrames = (n) => (n <= 64 ? 300 : n <= 256 ? 60 : 8);
 /** A user command at a frame in [0, frames). */
 const command = (frames, presets) =>
-  fc.oneof(
-    fc.record({
-      type: fc.constant('bath'),
-      t: fc.double({ min: 1, max: 3000, noNaN: true }),
-      morseScale: fc.double({ min: 0.25, max: 4, noNaN: true }),
-    }),
-    fc.record({ type: fc.constant('gamma'), g: fc.double({ min: 0, max: 0.6, noNaN: true }) }),
-    fc.record({ type: fc.constant('config'), name: fc.constantFrom(...presets) }),
-    fc.record({ type: fc.constant('spark') }),
-  ).chain((cmd) => fc.nat(frames - 1).map((atFrame) => ({ atFrame, ...cmd })));
+  fc
+    .oneof(
+      fc.record({
+        type: fc.constant('bath'),
+        t: fc.double({ min: 1, max: 3000, noNaN: true }),
+        morseScale: fc.double({ min: 0.25, max: 4, noNaN: true }),
+      }),
+      // γ uniform by value: fc.double over [0, 0.6] almost always draws ≈ 0.
+      fc.record({
+        type: fc.constant('gamma'),
+        g: fc.integer({ min: 0, max: 2 ** 32 - 1 }).map((i) => (0.6 * i) / (2 ** 32 - 1)),
+      }),
+      fc.record({ type: fc.constant('config'), name: fc.constantFrom(...presets) }),
+      fc.record({ type: fc.constant('spark') }),
+    )
+    .chain((cmd) => fc.nat(frames - 1).map((atFrame) => ({ atFrame, ...cmd })));
 function caseArb() {
   const scenes = sceneTable(JSON.parse(w.wasm_list_configs()));
   return fc
@@ -95,11 +112,24 @@ function caseArb() {
     )
     .chain(({ s, seed, preset, autoTrigger }) =>
       fc.integer({ min: 1, max: maxFrames(s.n) }).chain((frames) =>
-        fc.array(command(frames, s.presets), { maxLength: 4 }).map((commands) => {
-          const ig = s.ignition;
-          const sparkAt = autoTrigger && TIMED.has(ig?.type) ? (ig.frame ?? 10) : null;
-          return { scene: s.id, seed, preset, frames, autoTrigger, sparkAt, commands };
-        }),
+        fc
+          .tuple(
+            fc.array(command(frames, s.presets), { maxLength: 4 }),
+            trapImpulseCommands(s, frames),
+          )
+          .map(([user, kernel]) => {
+            const ig = s.ignition;
+            const sparkAt = autoTrigger && TIMED.has(ig?.type) ? (ig.frame ?? 10) : null;
+            return {
+              scene: s.id,
+              seed,
+              preset,
+              frames,
+              autoTrigger,
+              sparkAt,
+              commands: [...user, ...kernel],
+            };
+          }),
       ),
     );
 }
@@ -119,6 +149,11 @@ test(
         assert.equal(canon(worker.products), canon(cli.products), `Sim_Worker products: ${why}`);
         assert.equal(canon(worker.mirror), canon(worker.products), `SimState mirror: ${why}`);
         for (const r of worker.applied) if (r && typeof r === 'object') assert.ok(r.ok, why);
+        c.commands.forEach(
+          (m, i) =>
+            expectsApplied(m) && assert.equal(worker.applied[i], true, `reply ${i}: ${why}`),
+        );
+        assert.deepEqual(worker.late, [], `applied off its frame: ${why}`);
       }),
       { numRuns: 32, seed, endOnFailure: true },
     );

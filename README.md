@@ -219,6 +219,26 @@ cd wasm-kernel
 ./target/release/qas_sim tests/fixtures/legacy_knallgas.json 200 --sweep-spark   # also --sweep-morse, --sweep-photon
 ```
 
+### Performance budgets
+
+With the dev server running on port 6342 (the harness never starts or stops
+it), measure the canvas-first UI Performance_Budgets in headless Chromium:
+
+```bash
+node scripts/perf/simFps.js                     # all budgets, ~75 s
+node scripts/perf/simFps.js --trials=20 --seconds=10 --headed
+```
+
+It reports render fps for the ~200-atom (`knallgas_3d`, ≥ 60 fps) and
+~400-atom (`water_liquid`, ≥ 30 fps) reference scenes, Sim_Worker steps/s
+with and without a slowed renderer (`--slow-render=50` ms busy-wait per
+frame), and tap, drag and long-press latency. It prints the Reference_Device
+(machine, OS, CPU, GPU, browser, viewport) and a budget table, writes the JSON
+result to `.check/perf/simFps-<timestamp>.json` (or `--out=path`), and exits 1
+when a budget fails. The Reference_Device, scenes, and pass rules are defined
+in the canvas-first-ui design (`.kiro/specs/canvas-first-ui/design.md`,
+"Performance budgets").
+
 ---
 
 ## Architecture

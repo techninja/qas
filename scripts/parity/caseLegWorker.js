@@ -1,0 +1,74 @@
+/**
+ * The Sim_Worker leg of a parity case (split from caseLegs.js, which runs it
+ * in a child process with the module hooks and DOM stubs installed): the
+ * real browser modules (experiments.js → wasmBridge.js → simClient.js →
+ * simWorker.js in `worker_threads`), driven the way the Lab_Drawer and the
+ * controls drive them. Case commands go by atom id (`workerCommand`,
+ * caseCommands.js), timestamped at their frame. The browser modules load
+ * only when the leg runs, after the hooks are registered.
+ * @module scripts/parity/caseLegWorker
+ */
+import { workerCommand } from './caseCommands.js';
+
+const root = new URL('../../', import.meta.url);
+
+/** Child: the Sim_Worker path, driven the way the Lab_Drawer and controls drive it. */
+export async function workerLeg(c, log) {
+  const imp = (p) => import(new URL(p, root).href);
+  const { productsOf } = await imp('src/sim/productsOf.js');
+  const bridge = await imp('src/sim/wasmBridge.js');
+  const { loadClassicExperiment } = await imp('src/sim/experiments.js');
+  const { default: SimState } = await imp('src/store/SimState.js');
+  await bridge.initWasm();
+  const client = bridge.simClient();
+  if (c.preset) {
+    const r = await client.request('config', { name: c.preset });
+    if (!r?.ok) throw new Error(`config ${c.preset}: ${r?.error}`);
+  }
+  // Paused before the load, so every timestamped command is queued before its frame.
+  bridge.wasmSetPaused(true);
+  // wasmLoadScene reserves ids from SimState.nextId: the i-th slot at load is id idBase + i.
+  const idBase = SimState.nextId;
+  await loadClassicExperiment(c.scene, {
+    autoTrigger: c.autoTrigger,
+    ...(c.seed === null ? {} : { seed: c.seed }),
+  });
+  if (SimState.activeExperiment !== c.scene)
+    throw new Error(`loadClassicExperiment(${c.scene}) did not load`);
+  if (SimState.atoms.length && SimState.atoms[0].id !== idBase)
+    throw new Error(`id base ${SimState.atoms[0].id} ≠ ${idBase}`);
+  const ig = SimState.currentIgnition;
+  // The commands the page sends (wasmSetBath, wasmSetGamma, the preset selector,
+  // the Spark button, trap and impulse by atom id), timestamped at their frame.
+  const replies = c.commands.map((m) => {
+    const [type, args] = workerCommand(m, idBase);
+    if (type === 'spark')
+      Object.assign(args, {
+        cx: (SimState.domainW ?? 2000) * 0.5,
+        cy: (SimState.domainH ?? 1200) * 0.5,
+      });
+    return client.request(type, args, { atFrame: m.atFrame });
+  });
+  const hashP = client.request('hash', {}, { atFrame: c.frames });
+  client.send('pauseAt', { frame: c.frames });
+  client.setSpeed(Infinity);
+  bridge.wasmSetPaused(false);
+  const hash = await hashP;
+  const applied = await Promise.all(replies);
+  const products = await client.request('products');
+  // Commands the worker applied at a frame other than their stamp.
+  const late = (await client.request('eventLog')).filter(
+    (e) => Number.isInteger(e.cmd.atFrame) && e.frame !== e.cmd.atFrame,
+  );
+  // Mirror the final snapshot into SimState through the page path and count again.
+  await new Promise((r) => setTimeout(r, 50));
+  bridge.stepPhysicsWasm();
+  const sym = new Map(SimState.atoms.map((a) => [a.id, a.symbol]));
+  const mirror = productsOf(
+    SimState.atoms.map((a) => a.id),
+    (x) => sym.get(x),
+    SimState.bonds.map((b) => [b.a, b.b]),
+  );
+  client.terminate();
+  return { hash, products, mirror, applied, late, ignition: ig ?? null };
+}
