@@ -46,6 +46,14 @@ export function renderActiveMoleculesPanel(clustersIn) {
   const entries = Object.values(grouped).sort((a, b) => b.count - a.count);
   const total = entries.reduce((s, g) => s + g.count, 0);
   badge.textContent = `${clusters.length} clusters · ${entries.length} species`;
+  // Compact `bar` row of the species Floating_Panel: the three most common species.
+  const top = document.getElementById('activeMolTop');
+  if (top) {
+    top.textContent = entries
+      .slice(0, 3)
+      .map((g) => `${g.count}× ${g.info.formula}`)
+      .join(' · ');
+  }
 
   // Decay absent formulas toward 0, advance present ones
   for (const key of Object.keys(_pctEma)) {

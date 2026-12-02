@@ -13,7 +13,7 @@
 import SimState from '#store/SimState.js';
 import { resetField } from '#sim/presets.js';
 import { updateExperimentHud } from '#sim/experimentHud.js';
-import { syncSceneState, highlightExperiment } from '#sim/experimentSync.js';
+import { syncSceneState } from '#sim/experimentSync.js';
 import { wasmLoadScene, wasmReady } from '#sim/wasmBridge.js';
 import { EXPERIMENT_CATALOG, getExperiment } from '#data/experimentCatalog.js';
 
@@ -79,7 +79,6 @@ export async function loadClassicExperiment(id, { autoTrigger = false, seed } = 
   };
 
   syncSceneState(scene, autoTrigger);
-  highlightExperiment(id);
 
   updateExperimentHud(false);
   _lastLoad = { id, autoTrigger, seed };

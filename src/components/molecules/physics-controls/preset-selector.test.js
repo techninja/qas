@@ -4,7 +4,7 @@
  * `wasm_list_configs` (`baseline` first and unlabelled, the others grouped as
  * experimental or diagnostic in kernel order), including every preset added by
  * realism-expansion. Loads the real kernel, so it lives in its own file
- * (like `lab-drawer.test.js`) and the component tests stay Wasm-free.
+ * (like `lab-gallery-load.test.js`) and the component tests stay Wasm-free.
  */
 import { expect } from '@open-wc/testing';
 import { initWasm, wasmReady, wasmControls } from '#sim/wasmBridge.js';

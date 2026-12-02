@@ -5,7 +5,8 @@
  * slingshot aim and drag (`sandboxFieldAim.js`), sliders
  * (`sandboxFieldSliders.js`), cluster selection (`sandboxFieldCluster.js`)
  * and launch units (`sandboxFieldUnits.js`). This module binds them and the
- * spawn / spark buttons, and re-exports the helpers other modules import.
+ * spawn buttons, exports the spark handler the toolbar runs, and re-exports
+ * the helpers other modules import.
  * @module pages/sandbox/sandboxEventsField
  */
 
@@ -44,31 +45,33 @@ function bindSpawn() {
   document.getElementById('btnOpenPicker')?.addEventListener('click', openElementPicker);
 }
 
-/** Spark button: fire the scene ignition in the worker and draw a wavefront. */
-function bindSpark(sim) {
-  document.getElementById('btnSparkIgnition').addEventListener('click', () => {
-    const ign = SimState.currentIgnition;
-    // The worker fires the scene's own ignition at the next frame boundary,
-    // or a discharge spark at the box centre when no catalog scene is loaded.
-    wasmFireIgnition().then((kind) => {
-      if (kind === 'ignition') {
-        addReactionLog(
-          `Injected ${ign?.mode || 'discharge'} (${ign?.energy_kj ?? '?'} kJ/mol).`,
-          0,
-          'Activation',
-        );
-      } else if (kind === 'spark') {
-        addReactionLog('Injected Activation Spark (Eₐ).', 0, 'Activation');
-      }
-    });
-    SimState.waves.push({
-      x: sim.width * 0.5,
-      y: sim.height * 0.5,
-      r: 8,
-      maxR: 110,
-      alpha: 0.85,
-      color: '#f59e0b',
-    });
+/**
+ * Spark (the toolbar's spark action): fire the scene ignition in the worker
+ * and draw a wavefront at the canvas centre.
+ * @param {any} [sim] - The sim canvas.
+ */
+export function fireSpark(sim = document.getElementById('simCanvas')) {
+  const ign = SimState.currentIgnition;
+  // The worker fires the scene's own ignition at the next frame boundary,
+  // or a discharge spark at the box centre when no catalog scene is loaded.
+  wasmFireIgnition().then((kind) => {
+    if (kind === 'ignition') {
+      addReactionLog(
+        `Injected ${ign?.mode || 'discharge'} (${ign?.energy_kj ?? '?'} kJ/mol).`,
+        0,
+        'Activation',
+      );
+    } else if (kind === 'spark') {
+      addReactionLog('Injected Activation Spark (Eₐ).', 0, 'Activation');
+    }
+  });
+  SimState.waves.push({
+    x: (sim?.width ?? 720) * 0.5,
+    y: (sim?.height ?? 460) * 0.5,
+    r: 8,
+    maxR: 110,
+    alpha: 0.85,
+    color: '#f59e0b',
   });
 }
 
@@ -77,5 +80,4 @@ export function bindFieldEvents() {
   bindPointerEvents(sim);
   bindFieldSliders();
   bindSpawn();
-  bindSpark(sim);
 }

@@ -1,5 +1,6 @@
 /**
- * Sandbox control events — bath, inspector, tabs, log, audio.
+ * Sandbox control events — bath, inspector, log; the hot, cold,
+ * pause, and audio toolbar handlers.
  * @module pages/sandbox/sandboxEventsControls
  */
 
@@ -8,29 +9,47 @@ import { ELEMENTS } from '#data/elements.js';
 import { getAtomById } from '#sim/atomManager.js';
 import { addReactionLog } from '#sim/bondManager.js';
 import { triggerProtonTunneling } from '#sim/reactions.js';
-import { updateInspectorUI, renderActiveMoleculesPanel, renderReactionLog } from '#sim/ui.js';
+import { updateInspectorUI, renderReactionLog } from '#sim/ui.js';
 import { updateThermalBathUI, updateMacroscopicReadouts } from '#sim/uiReadouts.js';
 import { initAudioIfNeeded } from '#utils/audioSynth.js';
 import { formatTempUnits, sliderToK, kToSlider } from '#utils/thermalDomain.js';
 import { wasmSetBath, wasmSetPaused } from '#sim/wasmBridge.js';
 
+// Toolbar handlers (the former #legacyToolbar and header buttons), run by
+// the app-toolbar's `toolbar-action` events (sandboxEventsToolbar.js).
+
+/** Hot: raise the bath 1400 K, capped at 8000 K (was ⚡ Thermal Pulse). */
+export function heatShock() {
+  SimState.targetBathTemp = Math.min(8000, SimState.targetBathTemp + 1400);
+  SimState.bathTemp = SimState.targetBathTemp;
+  document.getElementById('sliderTemp').value = kToSlider(SimState.targetBathTemp);
+  updateThermalBathUI();
+  wasmSetBath(SimState.bathTemp, SimState.morseScale ?? 1.0);
+  addReactionLog(`Thermal Shock: ${formatTempUnits(SimState.targetBathTemp)}`, +180, 'Thermal');
+}
+
+/** Cold: return the bath to 298 K (was ❄️ Cool Bath). */
+export function coolBath() {
+  SimState.targetBathTemp = 298;
+  SimState.bathTemp = 298;
+  document.getElementById('sliderTemp').value = kToSlider(298);
+  updateThermalBathUI();
+  wasmSetBath(298, SimState.morseScale ?? 1.0);
+  addReactionLog('Bath reset to 298K.', -80, 'Cooling');
+}
+
+/** Pause or resume the Sim_Worker (the toolbar's pause button; the drawer's #btnPauseSim is gone). */
+export function togglePause() {
+  wasmSetPaused(!SimState.paused);
+}
+
+/** Audio on/off; off by default (Req 17.4); the first enable starts the audio context. */
+export function toggleAudio() {
+  SimState.audioEnabled = !SimState.audioEnabled;
+  if (SimState.audioEnabled) initAudioIfNeeded();
+}
+
 export function bindControlEvents() {
-  document.getElementById('btnHeatShock').addEventListener('click', () => {
-    SimState.targetBathTemp = Math.min(8000, SimState.targetBathTemp + 1400);
-    SimState.bathTemp = SimState.targetBathTemp;
-    document.getElementById('sliderTemp').value = kToSlider(SimState.targetBathTemp);
-    updateThermalBathUI();
-    wasmSetBath(SimState.bathTemp, SimState.morseScale ?? 1.0);
-    addReactionLog(`Thermal Shock: ${formatTempUnits(SimState.targetBathTemp)}`, +180, 'Thermal');
-  });
-  document.getElementById('btnCoolBath').addEventListener('click', () => {
-    SimState.targetBathTemp = 298;
-    SimState.bathTemp = 298;
-    document.getElementById('sliderTemp').value = kToSlider(298);
-    updateThermalBathUI();
-    wasmSetBath(298, SimState.morseScale ?? 1.0);
-    addReactionLog('Bath reset to 298K.', -80, 'Cooling');
-  });
   document.getElementById('sliderTemp').addEventListener('input', (e) => {
     SimState.targetBathTemp = sliderToK(parseInt(e.target.value, 10));
     SimState.bathTemp = SimState.targetBathTemp;
@@ -59,10 +78,6 @@ export function bindControlEvents() {
   });
   document.getElementById('chkMolLabels').addEventListener('change', (e) => {
     SimState.showMolLabels = e.target.checked;
-  });
-  document.getElementById('btnPauseSim').addEventListener('click', (e) => {
-    wasmSetPaused(!SimState.paused);
-    e.currentTarget.textContent = SimState.paused ? '▶ Resume' : '⏸ Pause';
   });
   document
     .getElementById('btnProtonTransfer')
@@ -99,30 +114,9 @@ export function bindControlEvents() {
     updateMacroscopicReadouts();
   });
 
-  document.querySelectorAll('.tab-btn').forEach((b) =>
-    b.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach((x) => {
-        x.className =
-          'tab-btn py-2.5 px-1.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200';
-      });
-      b.className =
-        'tab-btn py-2.5 px-1.5 border-b-2 border-cyan-400 text-cyan-300 bg-slate-900/60';
-      document.querySelectorAll('.tab-pane').forEach((p) => {
-        p.classList.toggle('hidden', p.id !== b.dataset.tab);
-      });
-      renderActiveMoleculesPanel();
-    }),
-  );
+  // The species list refreshes when its Floating_Panel opens (sandboxPanels.js).
   document.getElementById('btnClearLog').addEventListener('click', () => {
     SimState.reactionLog = [];
     renderReactionLog();
-  });
-  document.getElementById('btnAudioToggle').addEventListener('click', () => {
-    SimState.audioEnabled = !SimState.audioEnabled;
-    if (SimState.audioEnabled) initAudioIfNeeded();
-    document.getElementById('audioIcon').textContent = SimState.audioEnabled ? '🔊' : '🔇';
-    document.getElementById('audioLabel').textContent = SimState.audioEnabled
-      ? 'Audio On'
-      : 'Audio Off';
   });
 }

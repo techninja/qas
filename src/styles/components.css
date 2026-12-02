@@ -13,3 +13,15 @@
 @import '../components/molecules/thermo-readout/thermo-readout.css';
 @import '../components/molecules/sim-hud/sim-hud.css';
 @import '../components/molecules/thermo-plot/thermo-plot.css';
+@import '../components/molecules/floating-panel/floating-panel.css';
+@import '../components/molecules/floating-panel/floating-panel-states.css';
+@import '../components/molecules/energy-readout/energy-readout.css';
+
+/* Organisms */
+@import '../components/organisms/lab-gallery/lab-gallery.css';
+@import '../components/organisms/lab-gallery/lab-gallery-body.css';
+@import '../components/organisms/lab-gallery/lab-gallery-tags.css';
+@import '../components/organisms/lab-gallery/lab-gallery-cards.css';
+@import '../components/organisms/app-toolbar/app-toolbar.css';
+@import '../components/organisms/app-toolbar/app-toolbar-items.css';
+@import '../components/organisms/developer-drawer/developer-drawer.css';

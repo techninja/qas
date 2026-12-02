@@ -62,17 +62,3 @@ export function syncSceneState(scene, autoTrigger) {
         }
       : null;
 }
-
-/** Highlight the stage buttons of experiment `id`. @param {string} id */
-export function highlightExperiment(id) {
-  // Highlight active experiment buttons
-  document.querySelectorAll('.exp-btn,.lab-stage-btn').forEach((b) => {
-    const active = b.dataset.exp === id || b.dataset.labKey === id;
-    if (active) {
-      b.className = b.className
-        .replace(/bg-\S+/, 'bg-amber-500/25')
-        .replace(/text-\S+/, 'text-amber-200')
-        .replace(/border-\S+/, 'border-amber-400/60');
-    }
-  });
-}

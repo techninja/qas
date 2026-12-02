@@ -6,13 +6,18 @@
 import { bindFieldEvents } from '#pages/sandbox/sandboxEventsField.js';
 import { bindSpawnEvents } from '#pages/sandbox/sandboxEventsSpawn.js';
 import { bindControlEvents } from '#pages/sandbox/sandboxEventsControls.js';
-import { bindModalEvents } from '#pages/sandbox/sandboxEventsModal.js';
-import { bindLabDrawer } from '#sim/experimentLibrary.js';
+import { bindJsonEvents } from '#pages/sandbox/sandboxEventsJson.js';
+import { bindLabGallery } from '#sim/labGalleryBind.js';
+import { bindDrawer, bindPanels } from '#pages/sandbox/sandboxPanels.js';
+import { bindToolbar } from '#pages/sandbox/sandboxEventsToolbar.js';
 
 export function bindEvents() {
   bindFieldEvents();
   bindSpawnEvents();
   bindControlEvents();
-  bindModalEvents();
-  bindLabDrawer();
+  bindJsonEvents();
+  bindLabGallery();
+  bindPanels();
+  bindDrawer();
+  bindToolbar();
 }

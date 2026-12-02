@@ -1,5 +1,6 @@
 /**
- * Sandbox spawn events — atom/ion/molecule spawn buttons.
+ * Sandbox spawn events — atom/ion/molecule spawn buttons, and the clear
+ * handler the toolbar runs.
  * @module pages/sandbox/sandboxEventsSpawn
  */
 
@@ -38,6 +39,16 @@ function spawnCatalogMolecule(key) {
   addReactionLog(`Spawned ${spec.macroName} (${spec.formula}) from catalog.`, 0, 'Catalog');
   updateMacroscopicReadouts();
   updateInspectorUI();
+}
+
+/** Clear the field (the toolbar's clear action). */
+export function clearAll() {
+  // Through the Sim_Worker: clearing SimState alone is undone by the next snapshot.
+  clearField();
+  updateExperimentHud(false);
+  updateMacroscopicReadouts();
+  updateInspectorUI();
+  renderActiveMoleculesPanel([]);
 }
 
 export function bindSpawnEvents() {
@@ -83,14 +94,6 @@ export function bindSpawnEvents() {
     addReactionLog('Injected OH⁻: raises pH.', 0, 'Ion');
     updateInspectorUI();
     updateMacroscopicReadouts();
-  });
-  document.getElementById('btnClearField').addEventListener('click', () => {
-    // Through the Sim_Worker: clearing SimState alone is undone by the next snapshot.
-    clearField();
-    updateExperimentHud(false);
-    updateMacroscopicReadouts();
-    updateInspectorUI();
-    renderActiveMoleculesPanel([]);
   });
   document.getElementById('moleculeCatalogList').addEventListener('click', (e) => {
     const b = e.target.closest('.spawn-mol-btn');
