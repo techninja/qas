@@ -3,6 +3,81 @@
 This file lists third-party material copied or ported into this repository,
 with its licence.
 
+## Lucide (Icon_Set)
+
+`scripts/build-icons.js` copies SVG glyph markup from the **lucide-static**
+npm package (Lucide, <https://lucide.dev>,
+<https://github.com/lucide-icons/lucide>; version 1.72.0 at the time of
+writing) into `src/icons.json`, which the build generates on `npm install`
+and `app-icon` renders. Lucide is licensed under the ISC License, Copyright
+(c) 2026 Lucide Icons and Contributors. The glyphs Lucide lists as derived
+from Feather (of those used here: `arrow-right`, `check`, `chevron-down`,
+`chevron-right`, `circle`, `database`, `ellipsis` (Feather's
+`more-horizontal`), `lock`, `maximize`, `minimize`, `minimize-2`, `minus`,
+`monitor`, `move`, `plus`, `search`, `server`, `square`, `trash-2`, `type`,
+`x`, `zoom-in`, `zoom-out`) are also under the MIT License, Copyright (c)
+2013-present Cole Bemis. Both licence texts ship in
+`node_modules/lucide-static/LICENSE` and are reproduced below.
+
+### Composite icons
+
+`scripts/iconComposites.js` (canvas-first-ui task 19.18) composes the
+following icons from Lucide glyphs. Each glyph is scaled and translated
+inside one 24 × 24 viewBox, with its stroke width divided by the scale so
+it still draws 2-unit strokes. The custom strokes are drawn in Lucide's
+style (round caps and joins, no fill). The composites are derivative works
+of Lucide and are distributed under the same ISC licence.
+
+| Composite (`UI_ICONS` key) | Lucide glyphs | Custom strokes |
+| --- | --- | --- |
+| `optical-tweezer` (`tweezer`) | `circle` (the bead) | the two curves of the beam waist |
+| `afm-tip` (`afm`) | `circle` (the atom) | the holder, the cantilever and its tip |
+| `force-hand` (`hand`) | `hand`, `sparkle` | none |
+| `slingshot` (`slingshot`) | `circle` (the stone) | the fork, the handle and the band |
+| `atom-plus` (`spawn`) | `atom`, `plus` | none |
+
+```text
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
+
+```text
+The MIT License (MIT) (for the Lucide icons derived from Feather)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## multicharge and mctc-lib (EEQBC Charge_Model)
 
 `wasm-kernel/src/physics/eeqbc.rs` (realism-expansion task 5.34) ports the

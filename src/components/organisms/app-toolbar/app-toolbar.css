@@ -1,0 +1,124 @@
+/* app-toolbar — the movable, autohiding Toolbar (Req 2, 4, 16, 17) and its
+   Toolbar_Overflow popover (Req 29).
+   The host is display: contents so .tb is positioned against #toolbarMount.
+   Buttons, indicator, popover, icons, and the narrow-viewport row:
+   app-toolbar-items.css. */
+app-toolbar {
+  display: contents;
+
+  /* The max-width keeps 4 px from each mount edge: EDGE_PX in
+     appToolbarOverflow.js, which moves what does not fit into the overflow. */
+  & .tb {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    width: max-content;
+    max-width: calc(100% - 0.5rem);
+    box-sizing: border-box;
+    pointer-events: auto;
+    border: 1px solid rgb(51 65 85 / 80%);
+    border-radius: 0.75rem;
+    background: rgb(2 6 23 / 88%);
+    color: rgb(226 232 240);
+    box-shadow: 0 10px 25px rgb(0 0 0 / 35%);
+    backdrop-filter: blur(6px);
+    transition:
+      opacity 200ms ease,
+      transform 200ms ease,
+      border-color 150ms ease;
+  }
+
+  /* Docked: centred on the top edge (x < 0). */
+  & .tb[data-docked] {
+    translate: -50% 0;
+  }
+
+  /* Autohidden: faded out, still focusable so Tab reveals it (Req 2.3, 2.4). */
+  & .tb[data-hidden] {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+    pointer-events: none;
+  }
+
+  & .tb[data-dragging] {
+    border-color: rgb(34 211 238 / 60%);
+  }
+
+  /* One row, never wrapped: the overflow holds what does not fit (Req 29.3). */
+  & .tb-bar,
+  & .tb-tools {
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.125rem;
+  }
+
+  & .tb-bar {
+    padding: 0.125rem;
+  }
+
+  /* Each button's row slot; an overflowed button leaves it empty. */
+  & .tb-slot {
+    display: contents;
+  }
+
+  & .tb-pop {
+    padding: 0.25rem 0.5rem 0.5rem;
+    border-top: 1px solid rgb(30 41 59);
+  }
+
+  /* Toolbar_Overflow: a list of the overflowed buttons with their labels,
+     under the bar's right end, over the canvas (the bar keeps its height). */
+  & .tb-more {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 12rem;
+    max-width: min(20rem, calc(100vw - 1rem));
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 0.25rem;
+    box-sizing: border-box;
+    border: inherit;
+    border-radius: inherit;
+    background: rgb(2 6 23 / 96%);
+    box-shadow: inherit;
+  }
+
+  & .tb-more .tb-btn {
+    justify-content: flex-start;
+    gap: 0.625rem;
+    margin-left: 0;
+    padding: 0 0.75rem 0 0.625rem;
+  }
+
+  & .tb-text {
+    display: none;
+  }
+
+  & .tb-more .tb-text {
+    display: inline;
+    overflow: hidden;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & :is(.tb-pop, .tb-more)[hidden] {
+    display: none;
+  }
+}
+
+/* Reduced_Motion: appear and disappear without a transition (Req 2.5, 17.3). */
+@media (prefers-reduced-motion: reduce) {
+  app-toolbar .tb {
+    transition: none;
+  }
+
+  app-toolbar .tb[data-hidden] {
+    transform: none;
+  }
+}

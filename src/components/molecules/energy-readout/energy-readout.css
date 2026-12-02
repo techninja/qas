@@ -1,0 +1,39 @@
+/* energy-readout — Energy_Readout molecule (canvas-first-ui Req 10.2). */
+energy-readout {
+  display: block;
+  min-width: 0;
+
+  & .energy-readout {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    white-space: nowrap;
+  }
+
+  & .er-label {
+    color: rgb(148 163 184);
+    font-size: 11px;
+  }
+
+  & .er-value {
+    color: rgb(252 211 77);
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  & .unit {
+    color: rgb(148 163 184);
+    font-size: 10px;
+    font-weight: 500;
+  }
+
+  & .er-hint {
+    margin: 0.5rem 0 0;
+    color: rgb(148 163 184);
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: normal;
+  }
+}

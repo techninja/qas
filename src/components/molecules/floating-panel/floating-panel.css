@@ -1,0 +1,118 @@
+/* floating-panel — Floating_Panel molecule (Req 3, 17): the panel box, the
+   Panel_Header, and its buttons. The three Panel_States and the resize grip
+   are in floating-panel-states.css. The host is display: contents so the .fp
+   root is positioned against the mount layer (#panelLayer). Override the
+   width with --fp-width on the host. */
+floating-panel {
+  display: contents;
+
+  /* Hide_All_Toggle (Req 3.14): the author display rule would beat the UA [hidden] rule. */
+  &[hidden] {
+    display: none;
+  }
+
+  & .fp {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    width: min(var(--fp-width, 24rem), 100%);
+    max-width: 100%;
+    max-height: 100%;
+    box-sizing: border-box;
+    pointer-events: auto;
+    border: 1px solid rgb(51 65 85 / 80%);
+    border-radius: 0.75rem;
+    background: rgb(2 6 23 / 90%);
+    color: rgb(226 232 240);
+    box-shadow: 0 10px 25px rgb(0 0 0 / 35%);
+    backdrop-filter: blur(6px);
+    transition:
+      box-shadow 150ms ease,
+      border-color 150ms ease;
+  }
+
+  & .fp[data-dragging] {
+    border-color: rgb(34 211 238 / 60%);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 50%);
+  }
+
+  /* The Panel_Header drags (Req 3.5); in bar the whole panel is the header. */
+  & .fp-head,
+  & .fp[data-state='bar'] {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  & .fp[data-dragging] :is(.fp-head, .fp-body, .fp-handle),
+  & .fp[data-dragging][data-state='bar'] {
+    cursor: grabbing;
+  }
+
+  & .fp-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.125rem;
+  }
+
+  & .fp-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: rgb(148 163 184);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* 44 x 44 CSS px touch targets (Req 17.1). */
+  & .fp-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0.6rem;
+    background: transparent;
+    color: rgb(203 213 225);
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+
+    &:hover {
+      background: rgb(30 41 59 / 80%);
+      color: rgb(255 255 255);
+    }
+
+    &:focus-visible {
+      outline: 2px solid rgb(34 211 238);
+      outline-offset: -2px;
+    }
+
+    /* 20 px glyphs as in the toolbar (app-icon.css sizes in em; buttons do not inherit the font size). */
+    & app-icon .icon {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+  }
+
+  & .fp-handle {
+    cursor: grab;
+  }
+}
+
+/* Reduced_Motion: no transitions (Req 17.3). */
+@media (prefers-reduced-motion: reduce) {
+  floating-panel .fp,
+  floating-panel .fp-btn {
+    transition: none;
+  }
+}

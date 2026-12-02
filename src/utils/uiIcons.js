@@ -1,0 +1,136 @@
+/**
+ * Canonical Icon_Set for the canvas-first Sandbox_UI.
+ *
+ * Every glyph the toolbar, tools, panels, and Lab_Gallery render goes
+ * through `<app-icon name="…">`, and every such name is a key of
+ * `UI_ICONS`. Each value is the Lucide (lucide-static) glyph it is built
+ * from. `scripts/build-icons.js` merges this map into its `ICON_MAP`, so
+ * adding a glyph here and re-running the build (`npm run postinstall`, or
+ * `node scripts/build-icons.js`) puts it in `src/icons.json`
+ * (Requirement 16.2). `uiIcons.test.js` checks that every name resolves.
+ *
+ * Keys are role names (what the control means); values are Lucide names
+ * (what it looks like). One Lucide glyph may back more than one role.
+ * A value may instead name a composite icon from `scripts/iconComposites.js`
+ * (`COMPOSITE_ICONS`, task 19.18): a small SVG built from Lucide glyphs where
+ * no single glyph says what a Default_Tool does (Requirement 16.4).
+ *
+ * Gallery categories use `category-<slug>`, where the slug is the
+ * Experiment_Catalog `category` label lower-cased with every run of
+ * non-alphanumerics replaced by `-` (`Acids & bases` → `acids-bases`).
+ * `category-other` is the fallback for a label without its own glyph.
+ *
+ * @module utils/uiIcons
+ */
+
+export const UI_ICONS = Object.freeze({
+  // ── Default_Tools: pointer Tools ─────────────────────────────────────
+  /** Optical_Tweezer: a bead held in the waist of a focused laser beam (composite). */
+  tweezer: 'optical-tweezer',
+  /** AFM_Tip: a cantilever with a sharp tip over an atom (composite). */
+  afm: 'afm-tip',
+  /** Force_Hand: an open hand with a sparkle, an unphysical 1:1 mover (composite). */
+  hand: 'force-hand',
+  /** Slingshot: a fork with its band pulled back on a stone (composite). */
+  slingshot: 'slingshot',
+
+  // ── Default_Tools: controls ──────────────────────────────────────────
+  /** Lab_Gallery opener (was the 🧪 Lab button). */
+  lab: 'flask-conical',
+  /** Spawn control (element picker): an atom with a plus badge (composite). */
+  spawn: 'atom-plus',
+  /** Temperature control. */
+  temperature: 'thermometer',
+  /** Heat: thermal pulse / raise bath (was ⚡ Thermal Pulse, 🔥). */
+  hot: 'flame',
+  /** Cool: cool bath (was ❄️ Cool Bath). */
+  cold: 'snowflake',
+  /** Spark ignition (was ✨ Spark). */
+  spark: 'zap',
+  /** Reset the scene (was ↺ Reset). */
+  reset: 'rotate-ccw',
+  /** Clear the field. */
+  clear: 'trash-2',
+  /** Audio toggle, on (was 🔊). */
+  'audio-on': 'volume-2',
+  /** Audio toggle, off (was 🔇). */
+  'audio-off': 'volume-x',
+  /** Pause (was ⏸). */
+  pause: 'pause',
+  /** Play / resume (was ▶). */
+  play: 'play',
+  /** Single step. */
+  step: 'step-forward',
+
+  // ── Chrome: drawer, panels, toolbar ──────────────────────────────────
+  /** Developer_Drawer opener: the raw physics sliders live there. */
+  developer: 'sliders-horizontal',
+  /** Panel_State control: `bar` → `window`, open the panel downwards. */
+  'panel-open': 'chevron-down',
+  /** Panel_State control: `window` → `docked`, pin it to a side. */
+  'panel-dock': 'panel-right',
+  /** Panel_State control: `docked` → `bar`, shrink it to its header. */
+  'panel-minimize': 'minimize-2',
+  /** Hide_All_Toggle while the panels show. */
+  'panels-shown': 'eye',
+  /** Hide_All_Toggle while the panels are hidden. */
+  'panels-hidden': 'eye-off',
+  /** Inspector Floating_Panel (its move-handle glyph): look closely at the Selection. */
+  'panel-inspector': 'scan-search',
+  /** Species Floating_Panel: the molecules on stage. */
+  'panel-species': 'hexagon',
+  /** Reaction log Floating_Panel. */
+  'panel-reactions': 'scroll-text',
+  /** Energy_Readout Floating_Panel: a gauge of the energy you've added. */
+  'panel-energy': 'gauge',
+  /** Move a Toolbar or Floating_Panel. */
+  move: 'move',
+  /** Drag handle on a horizontal bar. */
+  handle: 'grip-horizontal',
+  /** Toolbar autohide on: the bar is unpinned and fades when idle. */
+  'autohide-on': 'pin-off',
+  /** Toolbar autohide off: the bar stays pinned. */
+  'autohide-off': 'pin',
+  /** Fullscreen_Toggle while not in fullscreen: enter it. */
+  'fullscreen-enter': 'maximize',
+  /** Fullscreen_Toggle while in fullscreen: leave it. */
+  'fullscreen-exit': 'minimize',
+  /** Toolbar_Overflow "more" button: the controls that do not fit the row. */
+  more: 'ellipsis',
+  /** Search field (Lab_Gallery). */
+  search: 'search',
+  /** Close an overlay or panel (was ✕). */
+  close: 'x',
+
+  // ── Camera and view (Phase 2) ────────────────────────────────────────
+  /** Focal_Slab depth control: stacked depth layers. */
+  'focal-depth': 'layers',
+  /** Zoom in. */
+  'zoom-in': 'zoom-in',
+  /** Zoom out. */
+  'zoom-out': 'zoom-out',
+
+  // ── Lab_Gallery categories ───────────────────────────────────────────
+  /** `Combustion`. */
+  'category-combustion': 'flame',
+  /** `Reactions`: reactants turn into products. */
+  'category-reactions': 'arrow-right-left',
+  /** `Acids & bases`. */
+  'category-acids-bases': 'test-tube',
+  /** `Dissolving`. */
+  'category-dissolving': 'droplets',
+  /** `Water`. */
+  'category-water': 'waves',
+  /** `Gases & phases`. */
+  'category-gases-phases': 'wind',
+  /** `Molecules`: a ring, as in a structural formula. */
+  'category-molecules': 'hexagon',
+  /** `Validation`: Target_Test controls and checks. */
+  'category-validation': 'clipboard-check',
+  /** `Gases`. */
+  'category-gases': 'wind',
+  /** `Reference`. */
+  'category-reference': 'book-open',
+  /** Any category without its own glyph. */
+  'category-other': 'flask-conical',
+});
