@@ -1,106 +1,129 @@
 /**
- * Slingshot aim and single-atom drag while the pointer moves, and the launch
- * impulse on release (split from sandboxEventsField.js).
+ * Slingshot aim and fire (canvas-first-ui Req 8.1–8.6, 8.10, 10.2, 11.2, 11.3).
  *
- * Energy model:
- *   A fixed aim circle of radius aimRadiusPx() is drawn around the cluster CoM.
- *   Dragging to the edge = SimState.launchMaxSpeedPmFs pm/fs launch speed.
- *   Log scale within that circle: v(frac) = exp(frac × ln(maxSpeed+1)) − 1 pm/fs.
- *   Displayed energy = ½mv² in eV for the actual cluster mass — so Ar shows
- *   40× more eV than H at the same drag distance (same speed, more mass).
- *   Slingshot convention: drag direction reversed for fire vector.
+ * API for the pointer router (`sandboxFieldPointer.js`), which enters aim on
+ * a long press, a drag under the Slingshot Tool, or a secondary-button drag:
+ *   aimBegin(target, screenPt)  aim mode on, sim paused (`sandboxFieldAimTime.js`)
+ *   aimUpdate(screenPt)         pull-back → fire direction, launch speed, Kick_Energy
+ *   aimRelease()                one `impulse` command, then the run state restored
+ *   aimCancel()                 run state restored, no impulse
+ *
+ * Pull-back fraction = pointer distance from the target's screen CoM over
+ * the aim circle radius, clamped to 1, counted once the pointer moved
+ * DRAG_THRESHOLD px from the aim start (a press released in place fires
+ * nothing). Launch speed = `launchSpeed(frac, SimState.launchMaxSpeedPmFs)`
+ * (the Speed_Cap), fired opposite to the pull (screen and sim axes agree).
+ * Every targeted atom gets the same Δv in one `impulse` command, so a
+ * molecule moves off with one velocity and no internal stress.
+ * SimState.aimState while aiming: `{ ids, comPx, curPx, startPx, armed,
+ * radiusPx, frac, speed (pm/fs), massU, kickKjMol, maxKjMol, refs }` (refs:
+ * `aimReferences` bonds and barriers), read by `rendererAim.js` and the
+ * Energy_Readout. The aim moves no atom: the only Command is the `impulse`
+ * on release (Req 6.8); the former position-pin drag (`wasm_set_drag`) is
+ * retired from the UI.
  * @module pages/sandbox/sandboxFieldAim
  */
 
 import SimState from '#store/SimState.js';
-import { wasmAddImpulse, wasmSetDrag, wasmSetSlowmo } from '#sim/wasmBridge.js';
-import { screenCoM, dragTarget } from '#sim/renderView.js';
+import { wasmAddImpulse } from '#sim/wasmBridge.js';
+import { screenCoM } from '#sim/renderPick.js';
+import { launchSpeed } from '#pages/sandbox/sandboxFieldUnits.js';
+import { pauseForAim, restoreAfterAim } from '#pages/sandbox/sandboxFieldAimTime.js';
+import { kickEnergyKjMol, aimReferences } from '#pages/sandbox/sandboxFieldAimEnergy.js';
+import { aimRadiusPx, impulseOf, targetIds } from '#pages/sandbox/sandboxFieldAimTarget.js';
 
-const DRAG_THRESHOLD = 8; // px before tap becomes aim
-const AIM_TIME_SCALE = 0.08; // sim speed while aiming
+export { MIN_FRAC, targetIds } from '#pages/sandbox/sandboxFieldAimTarget.js';
+
+/** px the pointer moves from the aim start before the pull-back counts. */
+export const DRAG_THRESHOLD = 8;
+
+/** Whether a Slingshot aim is on. */
+export const isAiming = () => Boolean(SimState.aimState);
 
 /**
- * Compute aim radius in px — fixed visual circle, always reachable from center.
- * Capped so it fits even on small canvases.
+ * Enter aim mode on `target` (atom id, Selection, or ids) and pause the sim
+ * (Req 8.1, 8.2); a repeat call re-targets and keeps the saved run state.
+ * @param {unknown} target @param {{x: number, y: number}} [screenPt]  aim start, canvas px (default: the CoM)
+ * @returns {boolean} false, with nothing changed, when the target has no atom
  */
-function aimRadiusPx() {
-  const canvas = document.getElementById('simCanvas');
-  if (!canvas) return 120;
-  return Math.min(140, Math.min(canvas.width, canvas.height) * 0.32);
-}
-
-/**
- * Pointer move at canvas point `p`: enter aim mode past the drag threshold
- * and update SimState.aimState, or drag a single atom through the kernel.
- * @param {{x: number, y: number}} p
- * @param {boolean} aiming  Whether aim mode is already on.
- * @returns {boolean} the new aiming flag
- */
-export function pointerMove(p, aiming) {
-  const ids =
-    SimState.selectedMoleculeIds.size > 1
-      ? SimState.selectedMoleculeIds
-      : new Set([SimState.selectedAtomId]);
-  // Screen-space center of mass (projected view of the last frame).
+export function aimBegin(target, screenPt) {
+  const ids = targetIds(target);
+  if (!ids.length) return false;
+  const atoms = SimState.atoms ?? [];
+  const byId = new Map(atoms.map((a) => [a.id, a]));
+  const massU = ids.reduce((m, id) => m + (byId.get(id)?.mass ?? 0), 0);
   const com = screenCoM(ids);
-  const rPx = aimRadiusPx();
-
-  // Drag vector from CoM (not from tapDownPos) — circle is always centered on atom
-  const dvx = p.x - com.x;
-  const dvy = p.y - com.y;
-  const lenFromCom = Math.hypot(dvx, dvy);
-
-  if (!aiming && lenFromCom > DRAG_THRESHOLD) {
-    aiming = true;
-    SimState.timeScale = AIM_TIME_SCALE;
-    wasmSetSlowmo(AIM_TIME_SCALE);
-  }
-
-  if (aiming) {
-    // Clamp drag to aim circle boundary so energy is bounded
-    const clampedLen = Math.min(lenFromCom, rPx);
-    const ux = lenFromCom > 0 ? dvx / lenFromCom : 1;
-    const uy = lenFromCom > 0 ? dvy / lenFromCom : 0;
-    SimState.aimState = {
-      ids,
-      comPx: com,
-      // curPx is the clamped drag point (for arrow tail display)
-      curPx: { x: com.x + ux * clampedLen, y: com.y + uy * clampedLen },
-      radiusPx: rPx,
-      frac: clampedLen / rPx,
-    };
-  } else if (SimState.selectedMoleculeIds.size <= 1) {
-    // Single atom direct drag — send the target to the kernel only. The
-    // kernel applies it as a force; positions come back through the mirror
-    // in stepPhysicsWasm, never from here (Req 14.8).
-    // Convert canvas px → domain pm (account for domain centering offset)
-    const atom = SimState.atoms.find((a) => a.id === SimState.selectedAtomId);
-    const target = atom && dragTarget(atom.id, p.x, p.y);
-    if (target) {
-      wasmSetDrag(atom.id, target[0], target[1]);
-      SimState.draggingAtomId = atom.id;
-    }
-  }
-  return aiming;
+  pauseForAim();
+  SimState.aimState = {
+    ids: new Set(ids),
+    comPx: com,
+    curPx: { ...com },
+    startPx: screenPt ? { x: screenPt.x, y: screenPt.y } : { ...com },
+    armed: false,
+    radiusPx: aimRadiusPx(),
+    frac: 0,
+    speed: 0,
+    massU,
+    kickKjMol: 0,
+    maxKjMol: kickEnergyKjMol(massU, launchSpeed(1, SimState.launchMaxSpeedPmFs)),
+    refs: aimReferences(ids, atoms, SimState.bonds ?? []),
+  };
+  return true;
 }
 
-/** Fire the aimed cluster: impulse opposite to the drag, log-scale speed. */
-export function fireAim() {
-  const { ids, comPx, curPx, frac } = SimState.aimState;
-  if (!(frac > 0.01)) return;
-  // Log-scale speed: 0→1 maps 0→launchMaxSpeedPmFs pm/fs
-  const maxV = SimState.launchMaxSpeedPmFs;
-  const speed = Math.exp(frac * Math.log(maxV + 1)) - 1; // pm/fs
+/**
+ * Map the pointer at `screenPt` (canvas px) to the pull-back, launch speed
+ * and Kick_Energy Σ½mᵢv² in kJ/mol (Req 8.3, 8.4). False when not aiming.
+ * @param {{x: number, y: number}} screenPt @returns {boolean}
+ */
+export function aimUpdate(screenPt) {
+  const aim = SimState.aimState;
+  if (!aim || !screenPt) return false;
+  const com = screenCoM(aim.ids);
+  const [dx, dy] = [screenPt.x - com.x, screenPt.y - com.y];
+  const len = Math.hypot(dx, dy);
+  const armed =
+    aim.armed ||
+    Math.hypot(screenPt.x - aim.startPx.x, screenPt.y - aim.startPx.y) > DRAG_THRESHOLD;
+  const pull = armed ? Math.min(len, aim.radiusPx) : 0;
+  const [ux, uy] = len > 0 ? [dx / len, dy / len] : [1, 0];
+  const frac = pull / aim.radiusPx;
+  const speed = launchSpeed(frac, SimState.launchMaxSpeedPmFs);
+  SimState.aimState = {
+    ...aim,
+    comPx: com,
+    curPx: { x: com.x + ux * pull, y: com.y + uy * pull },
+    armed,
+    frac,
+    speed,
+    kickKjMol: kickEnergyKjMol(aim.massU, speed),
+  };
+  return true;
+}
 
-  // Slingshot: fire direction is OPPOSITE to drag direction from CoM
-  const dvx = curPx.x - comPx.x;
-  const dvy = curPx.y - comPx.y;
-  const len = Math.hypot(dvx, dvy);
-  if (len > 0) {
-    const ux = -dvx / len;
-    const uy = -dvy / len;
-    for (const id of ids) {
-      wasmAddImpulse(id, ux * speed, uy * speed);
-    }
-  }
+/** Leave aim mode and restore the run state (also recovers a pause a lost aim left). */
+function endAim() {
+  SimState.aimState = null;
+  restoreAfterAim();
+}
+
+/**
+ * Fire (Req 8.5): one `impulse` command giving every targeted atom the same
+ * Δv, clamped to the Speed_Cap, sent while the sim is still paused, then the
+ * run state restored (Req 8.6, 8.10), so the kick applies at the first
+ * frame that runs after the aim.
+ * @returns {{ ids: number[], dvx: number, dvy: number } | null} the impulse sent, or null
+ */
+export function aimRelease() {
+  const kick = SimState.aimState ? impulseOf(SimState.aimState, SimState.launchMaxSpeedPmFs) : null;
+  if (kick) wasmAddImpulse(kick.ids.length === 1 ? kick.ids[0] : kick.ids, kick.dvx, kick.dvy);
+  endAim();
+  return kick;
+}
+
+/** Cancel the aim without firing and restore the run state (Req 8.6). @returns {boolean} whether an aim was on */
+export function aimCancel() {
+  const was = isAiming();
+  endAim();
+  return was;
 }

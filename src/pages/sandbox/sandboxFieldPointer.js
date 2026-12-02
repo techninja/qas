@@ -1,119 +1,128 @@
 /**
- * Canvas pointer events (split from sandboxEventsField.js).
- *
- * Interaction model:
- *   pointerdown  → select nearest atom/molecule (no movement yet)
- *   pointermove  → once past the drag threshold, enter AIM mode:
- *                  sim slows to the aim time scale, aim arrow drawn by renderer
- *   pointerup    → fire impulse; restore timeScale
+ * Sim-canvas pointer binding (canvas-first-ui tasks 8.6, 19.5): pointer and
+ * wheel events → the pointer router (`sandboxFieldRoute.js`), wired to the page:
+ * - picking: `pickAtom` (renderPick.js) over the last drawn 2D or 3D view;
+ * - Traps: one page Trap tool (`pointerTrapTool()`, trapTool.js), which is
+ *   also the active Tool; targets are the pointer in world pm through the
+ *   drawn view's transform (`sandboxFieldPointerGeom.js`, Camera zoom and
+ *   pan included), the transform `buildView` draws and picks with;
+ * - Camera: `sandboxFieldCamera.js` for empty space and the wheel;
+ * - Slingshot: the `aimBegin`/`aimUpdate`/`aimRelease`/`aimCancel` API of
+ *   `sandboxFieldAim.js` (one aim at a time, which the router guarantees);
+ * - Selection: SimState `selectedMoleculeIds`/`selectedAtomId`, with
+ *   `clusterIds` as the molecule lookup; a change refreshes the Inspector.
+ * Shift+click still spawns the armed element at the cursor. The position-pin
+ * drag (`wasm_set_drag`) is not used: atoms move only through Trap and
+ * Impulse Commands (Req 6.8).
+ * One input model (task 19.3, Req 6.9, 6.10): only Pointer Events, wheel,
+ * and `contextmenu` (suppressed, so a secondary-button drag aims, Req 8.8)
+ * are bound, `touch-action: none` is set on the canvas itself, and nothing
+ * reads `pointerType`, so a mouse, pen, or touch drag sends the same Commands.
+ * The Primary_Pointer is read once (`pointerProfile`, sandboxFieldTool.js,
+ * Req 28.7): it gives the Trap tool its Device_Default_Tool and the router
+ * its long-press rule.
  * @module pages/sandbox/sandboxFieldPointer
  */
-
 import SimState from '#store/SimState.js';
 import { updateInspectorUI } from '#sim/ui.js';
 import { spawnAt } from '#sim/elementPicker.js';
-import { wasmSetDrag, wasmSetSlowmo } from '#sim/wasmBridge.js';
-import { pickAtom } from '#sim/renderView.js';
+import { pickAtom } from '#sim/renderPick.js';
+import { createTrapTool } from '#sim/trapTool.js';
 import { clusterIds } from '#pages/sandbox/sandboxFieldCluster.js';
-import { pointerMove, fireAim } from '#pages/sandbox/sandboxFieldAim.js';
+import * as cam from '#pages/sandbox/sandboxFieldCamera.js';
+import { createPointerRouter } from '#pages/sandbox/sandboxFieldRoute.js';
+import { pageMatchMedia, pointerProfile } from '#pages/sandbox/sandboxFieldTool.js';
+import { aimBegin, aimCancel, aimRelease, aimUpdate } from '#pages/sandbox/sandboxFieldAim.js';
+import { canvasPoint, pickRadiusPx, pointerToWorld } from '#pages/sandbox/sandboxFieldPointerGeom.js';
 
-const DOUBLE_TAP_MS = 300;
+export {
+  PICK_RADIUS_PX,
+  canvasPoint,
+  pickRadiusPx,
+  pointerToWorld,
+} from '#pages/sandbox/sandboxFieldPointerGeom.js';
 
-/** Select the atom or molecule under `p` (double tap picks one atom of a molecule). */
-function selectAt(p) {
-  // Nearest drawn atom, through the renderer's projection (2D or 3D view).
-  const pick = pickAtom(p.x, p.y, 48);
-  if (!pick) {
-    SimState.selectedMoleculeIds.clear();
-    SimState.selectedAtomId = null;
-    SimState.aimState = null;
-    return;
-  }
+/** @type {ReturnType<typeof pointerProfile> | null} */
+let profile = null;
+/** The device's pointer profile, read once at boot (Req 28.7). */
+export const devicePointer = () => (profile ??= pointerProfile(pageMatchMedia()));
 
-  const now = Date.now();
-  const isDoubleTap =
-    pick.id === SimState.lastTapAtomId && now - SimState.lastTapTime < DOUBLE_TAP_MS;
-  SimState.lastTapAtomId = pick.id;
-  SimState.lastTapTime = now;
+/** @type {ReturnType<typeof createTrapTool> | null} */
+let trapTool = null;
+/** The page Trap tool (active Tool `ui.tool`, else the Device_Default_Tool; held Traps), for the toolbar too. */
+export const pointerTrapTool = () =>
+  (trapTool ??= createTrapTool({ fallback: devicePointer().tool }));
 
-  const ids = clusterIds(pick.id);
-  const isBonded = ids.size > 1;
+/** The Selection in SimState; setting it refreshes the Inspector. */
+const selection = {
+  get: () => ({ moleculeIds: SimState.selectedMoleculeIds, atomId: SimState.selectedAtomId }),
+  /** @param {import('#pages/sandbox/sandboxFieldSelect.js').Selection} sel */
+  set(sel) {
+    SimState.selectedMoleculeIds = sel.moleculeIds;
+    SimState.selectedAtomId = sel.atomId;
+    updateInspectorUI();
+  },
+};
 
-  if (isDoubleTap && isBonded) {
-    // Double-tap bonded → select individual atom within molecule
-    SimState.selectedMoleculeIds.clear();
-    SimState.selectedAtomId = pick.id;
-  } else if (isBonded) {
-    // Single tap bonded → select whole molecule
-    SimState.selectedMoleculeIds = ids;
-    SimState.selectedAtomId = pick.id;
-  } else {
-    SimState.selectedMoleculeIds.clear();
-    SimState.selectedAtomId = pick.id;
-  }
+/** The Slingshot for the router: the target ids and the aim start (canvas px). */
+const slingshot = {
+  begin: (_pid, ids, p) => void aimBegin(ids, p),
+  move: (_pid, p) => void aimUpdate(p),
+  release: () => void aimRelease(),
+  cancel: () => void aimCancel(),
+};
 
-  SimState.aimState = null;
-  SimState.draggingAtomId = null;
-  updateInspectorUI();
+/** Shift+click: spawn the armed element at canvas point `p`. @param {{ x: number, y: number }} p */
+function spawnArmed(p) {
+  const val = (/** @type {string} */ id) =>
+    /** @type {HTMLSelectElement | null} */ (document.getElementById(id))?.value;
+  const sym = val('spawnElementSelect');
+  if (sym) spawnAt(sym, p.x, p.y, parseInt(val('spawnChargeSelect') ?? '0', 10));
 }
 
-/** Drop aim/drag state and restore the sim speed. */
-function endGesture() {
-  if (SimState.timeScale !== 1.0) wasmSetSlowmo(1);
-  SimState.timeScale = 1.0;
-}
-
-/** Bind pointer down/move/up/cancel on the sim canvas. */
+/** Bind pointer down/move/up/cancel and wheel on the sim canvas. @param {HTMLCanvasElement} sim */
 export function bindPointerEvents(sim) {
-  function coords(e) {
-    const r = sim.getBoundingClientRect(),
-      cx = e.touches ? e.touches[0].clientX : e.clientX,
-      cy = e.touches ? e.touches[0].clientY : e.clientY;
-    return { x: cx - r.left, y: cy - r.top };
-  }
+  const router = createPointerRouter({
+    pick: (p) => pickAtom(p.x, p.y, pickRadiusPx()),
+    toWorld: (p, id) => pointerToWorld(sim, p, id),
+    traps: pointerTrapTool(),
+    camera: {
+      begin: cam.cameraBegin,
+      update: (id, p) => cam.cameraUpdate(id, p, sim),
+      end: cam.cameraEnd,
+    },
+    aim: slingshot,
+    selection,
+    moleculeOf: clusterIds,
+    longPressAim: devicePointer().longPressAim,
+  });
 
-  let tapDownPos = null;
-  let aiming = false;
-
+  // The browser must not take touch or pen drags for scrolling or zoom.
+  sim.style.touchAction = 'none';
   sim.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    sim.setPointerCapture(e.pointerId);
-    const p = coords(e);
-    tapDownPos = p;
-    aiming = false;
-
-    // Shift+click: spawn armed element at cursor
-    if (e.shiftKey) {
-      const sym = document.getElementById('spawnElementSelect')?.value;
-      const charge = parseInt(document.getElementById('spawnChargeSelect')?.value ?? '0', 10);
-      if (sym) spawnAt(sym, p.x, p.y, charge);
-      return;
-    }
-    selectAt(p);
+    const p = canvasPoint(sim, e);
+    if (e.shiftKey) return spawnArmed(p);
+    sim.setPointerCapture?.(e.pointerId);
+    router.down(e.pointerId, p, e.button);
   });
-
-  sim.addEventListener('pointermove', (e) => {
-    if (!tapDownPos || SimState.selectedAtomId === null) return;
-    aiming = pointerMove(coords(e), aiming);
-  });
-
+  // The secondary-button drag aims the Slingshot, so no context menu opens over the canvas.
+  sim.addEventListener('contextmenu', (e) => e.preventDefault());
+  sim.addEventListener('pointermove', (e) => router.move(e.pointerId, canvasPoint(sim, e)));
   sim.addEventListener('pointerup', (e) => {
-    sim.releasePointerCapture(e.pointerId);
-    endGesture();
-    if (aiming && SimState.aimState) fireAim();
-    aiming = false;
-    tapDownPos = null;
-    SimState.aimState = null;
-    SimState.draggingAtomId = null;
-    wasmSetDrag(-1, 0, 0);
+    router.up(e.pointerId);
+    if (sim.hasPointerCapture?.(e.pointerId)) sim.releasePointerCapture(e.pointerId);
   });
-
-  sim.addEventListener('pointercancel', () => {
-    endGesture();
-    SimState.aimState = null;
-    SimState.draggingAtomId = null;
-    wasmSetDrag(-1, 0, 0);
-    aiming = false;
-    tapDownPos = null;
-  });
+  // A lost capture without pointerup (e.g. the canvas detached) ends the gesture like a cancel.
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    sim.addEventListener(type, (e) => router.cancel(/** @type {PointerEvent} */ (e).pointerId));
+  }
+  sim.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      cam.cameraWheel(e, canvasPoint(sim, e), sim);
+    },
+    { passive: false },
+  );
 }

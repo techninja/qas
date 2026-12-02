@@ -11,13 +11,14 @@ import { LOD } from '#sim/renderView.js';
 import { drawPoint } from '#sim/rendererFrame.js';
 
 /**
- * Draw the view atoms back to front.
+ * Draw the view atoms back to front, sized by the zoom factor `g.k`.
  * @param {CanvasRenderingContext2D} ctx
- * @param {{ full: boolean, w: number, h: number, dw: number, dh: number,
+ * @param {{ full: boolean, w: number, h: number, dw: number, dh: number, k?: number,
  *           sxd: (pm: number) => number, syd: (pm: number) => number }} g
  */
 export function drawAtomPass(ctx, g) {
-  const { full, w, h, dw, dh, sxd, syd } = g;
+  const { full, w, h, dw, dh, sxd, syd, k = 1 } = g;
+  const margin = 60 * k;
   // Depth-sort atoms by z (descending = back to front, z>0 is toward viewer)
   const sortedAtoms = [...SimState.atoms].sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
 
@@ -31,9 +32,9 @@ export function drawAtomPass(ctx, g) {
         const gx = sxd(atom.x + tx * dw);
         const gy = syd(atom.y + ty * dh);
         // Skip if entirely off-screen
-        if (gx < -60 || gx > w + 60 || gy < -60 || gy > h + 60) continue;
+        if (gx < -margin || gx > w + margin || gy < -margin || gy > h + margin) continue;
         ctx.globalAlpha = 0.28;
-        drawAtom(ctx, atom, gx, gy, atom.z ?? 0);
+        drawAtom(ctx, atom, gx, gy, atom.z ?? 0, k);
         ctx.globalAlpha = 1.0;
       }
     }
@@ -41,7 +42,7 @@ export function drawAtomPass(ctx, g) {
 
   for (const atom of sortedAtoms) {
     if (atom._lod === LOD.FAR) drawPoint(ctx, atom, sxd(atom.x), syd(atom.y));
-    else drawAtom(ctx, atom, sxd(atom.x), syd(atom.y), atom.z ?? 0);
+    else drawAtom(ctx, atom, sxd(atom.x), syd(atom.y), atom.z ?? 0, k);
   }
 
   // Depth fog: faint dark disc over atoms well behind the viewing plane (z < -60pm)
@@ -50,7 +51,7 @@ export function drawAtomPass(ctx, g) {
     const z = atom.z ?? 0;
     if (z >= -60 || atom._lod === LOD.FAR) continue;
     const fogAlpha = Math.min(0.38, (-z - 60) * 0.0008);
-    const cr = (ELEMENTS[atom.symbol]?.covRadius ?? 40) * 0.56 * Math.max(0.45, 1 + z * 0.0028);
+    const cr = (ELEMENTS[atom.symbol]?.covRadius ?? 40) * 0.56 * Math.max(0.45, 1 + z * 0.0028) * k;
     ctx.globalAlpha = fogAlpha;
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();

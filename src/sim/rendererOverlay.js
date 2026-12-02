@@ -1,5 +1,6 @@
 /**
- * Selection overlay — smooth rounded convex-hull outline around selected molecule.
+ * Selection overlay — smooth rounded convex-hull outline around selected
+ * molecule. The atom marks and the frame's record are `rendererSelection.js`.
  * @module sim/rendererOverlay
  */
 
@@ -8,6 +9,12 @@ import { ELEMENTS } from '#data/elements.js';
 import { getAtomById } from '#sim/atomManager.js';
 
 const PAD = 10;
+
+/**
+ * Screen radius (px) of an atom's circle in the selection hull at atom size factor `k`.
+ * @param {string} symbol @param {number} [k]
+ */
+export const hullRadius = (symbol, k = 1) => ((ELEMENTS[symbol]?.covRadius ?? 40) * 0.38 + PAD) * k;
 
 function cross(O, A, B) {
   return (A.x - O.x) * (B.y - O.y) - (A.y - O.y) * (B.x - O.x);
@@ -76,13 +83,15 @@ function drawRoundedHull(ctx, circles) {
  * @param {(pm:number)=>number} syd
  * @param {number} dw domain width pm
  * @param {number} dh domain height pm
+ * @param {number} [k] atom size factor of the Camera zoom (renderer.js `atomScale`)
+ * @returns {{ id: number, x: number, y: number, r: number }[]} the hull's atom circles (px), [] when none
  */
-export function drawMoleculeSelection(ctx, sxd, syd, dw, dh) {
-  if (!SimState.selectedMoleculeIds.size) return;
+export function drawMoleculeSelection(ctx, sxd, syd, dw, dh, k = 1) {
+  if (!SimState.selectedMoleculeIds.size) return [];
   // Pick first selected atom as MIC reference
   const ids = [...SimState.selectedMoleculeIds];
   const refAtom = getAtomById(ids[0]);
-  if (!refAtom) return;
+  if (!refAtom) return [];
   const circles = [];
   for (const id of ids) {
     const a = getAtomById(id);
@@ -91,10 +100,9 @@ export function drawMoleculeSelection(ctx, sxd, syd, dw, dh) {
     const dy = a.y - refAtom.y;
     const mx = dx - dw * Math.round(dx / dw);
     const my = dy - dh * Math.round(dy / dh);
-    const r = (ELEMENTS[a.symbol]?.covRadius ?? 40) * 0.38 + PAD;
-    circles.push({ x: sxd(refAtom.x + mx), y: syd(refAtom.y + my), r });
+    circles.push({ id, x: sxd(refAtom.x + mx), y: syd(refAtom.y + my), r: hullRadius(a.symbol, k) });
   }
-  if (!circles.length) return;
+  if (!circles.length) return [];
   ctx.save();
   ctx.strokeStyle = 'rgba(56,189,248,0.75)';
   ctx.lineWidth = 1.5;
@@ -102,4 +110,5 @@ export function drawMoleculeSelection(ctx, sxd, syd, dw, dh) {
   drawRoundedHull(ctx, circles);
   ctx.setLineDash([]);
   ctx.restore();
+  return circles;
 }

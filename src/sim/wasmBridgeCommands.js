@@ -40,10 +40,9 @@ export function wasmRemoveAtom(atomId) {
   bridge.pendingAdd.delete(atomId);
 }
 
-/** Drag target in pm (Req 14.8: positions change only through `wasm_set_drag`). atomId < 0 clears. */
-export function wasmSetDrag(atomId, xPm, yPm) {
-  bridge.client?.send('drag', { id: atomId < 0 ? -1 : atomId, x: xPm ?? 0, y: yPm ?? 0 });
-}
+// The position-pin drag (a page `drag` command → `wasm_set_drag`) is retired
+// from the UI (canvas-first-ui Req 6.8): atoms move only through Trap and
+// Impulse Commands. The worker command and the kernel export stay for replay.
 
 /**
  * Velocity impulse (pm/fs) on an atom by id, or the same impulse on every

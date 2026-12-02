@@ -1,5 +1,6 @@
 /**
- * Per-atom Gaussian orbital splat and Monte Carlo |Ψ|² dot renderer.
+ * Per-atom Gaussian orbital splat and Monte Carlo |Ψ|² dot renderer. The
+ * selection rings are drawn over the atom pass by `rendererSelection.js`.
  * @module sim/rendererAtoms
  */
 
@@ -7,24 +8,29 @@ import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 
 /**
+ * Screen offset (px) of an atom's drawn centre at view depth `z` (pm): the
+ * small parallax shift `drawAtom` applies (z > 0 shifts toward the viewer).
+ * @param {number} z @returns {[number, number]}
+ */
+export const parallax = (z) => [z * 0.012, z * 0.008];
+
+/**
  * @param {CanvasRenderingContext2D} ctx
  * @param {import('#sim/atomManager.js').Atom} atom
  * @param {number} screenX
  * @param {number} screenY
  * @param {number} [z]
+ * @param {number} [k]  size factor of the Camera zoom (`atomScale`, renderer.js); 1 at zoom 1
  */
-export function drawAtom(ctx, atom, screenX, screenY, z = 0) {
+export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
   const el = ELEMENTS[atom.symbol];
-  const sel = atom.id === SimState.selectedAtomId;
 
   // 3D depth cues — z in pm, domain depth ~600pm so ±300pm is full range
   // Size: atoms closer to viewer (z>0) appear larger
   const depthScale = Math.max(0.45, Math.min(1.85, 1 + z * 0.0028));
   // Opacity: atoms behind the plane (z<0) fade; atoms in front stay vivid
   const depthAlpha = Math.max(0.35, Math.min(1.0, 1 + z * 0.0018));
-  // Perspective xy shift: small parallax offset (z>0 shifts slightly toward viewer center)
-  const parallaxX = z * 0.012;
-  const parallaxY = z * 0.008;
+  const [parallaxX, parallaxY] = parallax(z);
   const sx = screenX + parallaxX;
   const sy = screenY + parallaxY;
 
@@ -40,7 +46,8 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0) {
     el.covRadius *
     (1.28 + Math.max(-0.35, (atom.electrons - el.Z) * 0.22)) *
     densityScale *
-    depthScale;
+    depthScale *
+    k;
 
   ctx.globalAlpha = depthAlpha;
 
@@ -98,17 +105,7 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0) {
     ctx.globalAlpha = depthAlpha;
   }
 
-  if (sel && !SimState.selectedMoleculeIds.has(atom.id)) {
-    ctx.strokeStyle = '#22d3ee';
-    ctx.lineWidth = 1.8;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.arc(sx, sy, cr * 0.92, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
-  const coreR = Math.max(11, Math.min(20, 9 + Math.cbrt(atom.mass) * 2.6)) * depthScale;
+  const coreR = Math.max(11, Math.min(20, 9 + Math.cbrt(atom.mass) * 2.6)) * depthScale * k;
   ctx.fillStyle = '#0f172a';
   ctx.strokeStyle = el.color;
   ctx.lineWidth = 2.2;

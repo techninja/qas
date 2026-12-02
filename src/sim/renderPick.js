@@ -1,6 +1,10 @@
 /**
- * Picking, screen-space centre of mass and drag targets over the last built
- * view (split from renderView.js).
+ * Picking and the screen-space centre of mass over the last built view
+ * (split from renderView.js). Both read the view atoms' drawn screen points
+ * (`_sx`, `_sy`), which `buildView` computes through the shared Camera
+ * transform (`renderTransform.js`), so a pick hits the atom drawn under the
+ * pointer at any zoom and pan. The pointer → world mapping for trap targets
+ * uses the same view's transform (`view.xf`, `sandboxFieldPointer.js`).
  * @module sim/renderPick
  */
 
@@ -51,17 +55,4 @@ export function screenCoM(ids) {
     m += a.mass;
   }
   return m > 0 ? { x: wx / m, y: wy / m } : { x: 0, y: 0 };
-}
-
-/**
- * Drag target (pm, wrapped into the box) for a screen point, in the depth
- * plane of atom `id`.
- * @param {number} id @param {number} px @param {number} py
- * @returns {[number, number] | null}
- */
-export function dragTarget(id, px, py) {
-  const v = lastView();
-  const a = v?.byId.get(id);
-  if (!v) return null;
-  return v.unproject(px, py, a ? a._wz : v.focus[2]);
 }

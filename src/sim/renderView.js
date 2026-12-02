@@ -24,7 +24,7 @@ import { setLastView } from '#sim/renderPick.js';
 import { screenToWorld, viewTransform, worldToScreen } from '#sim/renderTransform.js';
 
 export { LOD };
-export { lastView, pickAtom, screenCoM, dragTarget } from '#sim/renderPick.js';
+export { lastView, pickAtom, screenCoM } from '#sim/renderPick.js';
 
 /** @returns {{ mode: 'ortho'|'persp', locality: number, zoom?: number, panX?: number, panY?: number }} */
 export function viewSettings() {

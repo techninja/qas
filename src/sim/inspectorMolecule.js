@@ -19,13 +19,18 @@ import {
   renderAtomCharges,
   renderQuarkInspector,
 } from '#sim/inspectorAtom.js';
+import { renderSelectionInspector } from '#sim/inspectorPanel.js';
 
 let _tick = 0;
-/** Per-frame Inspector refresh: both canvases every frame, charges at ~10 Hz. */
+/**
+ * Per-frame Inspector refresh: both canvases every frame; the Selection's
+ * molecule and atom (canvas-first-ui Req 5.4) and the charges at ~10 Hz.
+ */
 export function renderInspectors() {
   renderQuarkInspector();
   renderMorseCurve();
   if (_tick++ % 6 === 0) {
+    renderSelectionInspector();
     renderAtomCharges();
     renderMoleculeCharges();
   }

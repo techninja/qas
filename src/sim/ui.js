@@ -1,53 +1,25 @@
 /**
- * DOM UI — inspector panel, molecule panels, reaction log.
- * The active-molecules histogram is in `uiMoleculesPanel.js`.
+ * DOM UI — inspector refresh, molecule catalog, reaction log.
+ * The Inspector itself is `inspectorPanel.js`; the active-molecules
+ * histogram is in `uiMoleculesPanel.js`.
  * @module sim/ui
  */
 
 import SimState from '#store/SimState.js';
-import { ELEMENTS } from '#data/elements.js';
 import { MOLECULE_CATALOG } from '#data/moleculeCatalog.js';
-import { getAtomById } from '#sim/atomManager.js';
-import { detectMolecules } from '#sim/bondManager.js';
+import { renderSelectionInspector } from '#sim/inspectorPanel.js';
 import { updateMacroscopicReadouts } from '#sim/uiReadouts.js';
 import { renderActiveMoleculesPanel } from '#sim/uiMoleculesPanel.js';
 export { renderActiveMoleculesPanel };
 
+/**
+ * Refresh the Inspector from the Selection (canvas-first-ui Req 5.4), the
+ * species list, and the header readouts after a Selection or atom edit.
+ * Reads the Selection only; an empty Selection stays empty.
+ */
 export function updateInspectorUI() {
-  const atom = getAtomById(SimState.selectedAtomId) || SimState.atoms[0];
-  if (!atom) return;
-  SimState.selectedAtomId = atom.id;
-  const el = ELEMENTS[atom.symbol];
-  document.getElementById('inspMassSup').textContent = atom.mass;
-  document.getElementById('inspSymbol').textContent =
-    atom.symbol === 'H' && atom.mass === 2 ? 'D' : atom.symbol;
-  document.getElementById('inspName').textContent =
-    el.isotopeNames?.[atom.mass] || `${el.name}-${atom.mass}`;
-  document.getElementById('inspChargeBadge').textContent =
-    `q = ${atom.charge > 0 ? '+' : ''}${atom.charge}`;
-  document.getElementById('inspConfig').textContent =
-    `${el.config} · χ = ${el.chi > 0 ? el.chi.toFixed(2) : 'Inert'}`;
-  document.getElementById('inspMassVal').textContent = `${atom.mass.toFixed(1)} u`;
-  document.getElementById('inspNeutronCount').textContent = `${atom.neutrons} n⁰`;
-  document.getElementById('inspElectronCount').textContent = `${atom.electrons} e⁻`;
-  const stable =
-    el.isotopes.includes(atom.mass) && atom.mass !== 3 && atom.mass !== 14 && atom.mass !== 18;
-  const stabEl = document.getElementById('inspStability');
-  if (stabEl) {
-    stabEl.textContent = stable ? 'Stable Isotope' : 'Radioisotope / Unstable';
-    stabEl.className = stable
-      ? 'text-[10px] mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-      : 'text-[10px] mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30';
-  }
-  const clusters = detectMolecules(),
-    mine = clusters.find((c) => c.atomIds.includes(atom.id));
-  if (mine?.info) {
-    document.getElementById('inspMolName').textContent = mine.info.macroName;
-    document.getElementById('inspMolFormula').textContent = `(${mine.info.formula})`;
-    document.getElementById('inspMolDesc').textContent = mine.info.description;
-    document.getElementById('inspMolWiki').href = mine.info.wikiUrl;
-  }
-  renderActiveMoleculesPanel(clusters);
+  renderSelectionInspector(true);
+  renderActiveMoleculesPanel();
   updateMacroscopicReadouts();
 }
 
@@ -73,6 +45,8 @@ export function renderMoleculeCatalog() {
 }
 
 export function renderReactionLog() {
+  const latest = document.getElementById('reactionLogLatest');
+  if (latest) latest.textContent = SimState.reactionLog[0]?.text ?? 'No reactions yet';
   const list = document.getElementById('reactionLogList');
   if (!list) return;
   list.innerHTML = '';

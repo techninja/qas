@@ -1,23 +1,19 @@
 /**
  * Molecule name + smoothed temperature labels (split from renderer.js).
+ * The smoothing is the label model (`rendererLabelModel.js`), which advances
+ * once per new Snapshot frame, so a paused Snapshot draws the same labels on
+ * every render frame (canvas-first-ui Req 26.2).
  * @module sim/rendererLabels
  */
 
 import SimState from '#store/SimState.js';
 import { detectMolecules } from '#sim/moleculeDetector.js';
 import { LOD } from '#sim/renderView.js';
+import { bridge } from '#sim/wasmBridgeState.js';
+import { clusterLabel, evictLabels } from '#sim/rendererLabelModel.js';
 
-/** @type {Map<string, number>} EMA of kinetic temperature keyed on sorted atom ID string */
-const _tempEma = new Map();
-/** @type {Map<string, {cx:number, by:number}>} EMA of label position keyed on sorted atom ID string */
-const _posEma = new Map();
-
-/** Sorted atom-id key of a cluster. */
-const clusterKey = (cl) =>
-  cl.atoms
-    .map((a) => a.id)
-    .sort((a, b) => a - b)
-    .join(',');
+/** Key of the mirrored Snapshot's frame: the scene epoch and the frame number. */
+export const snapshotFrameKey = () => `${bridge.lastEpoch}:${SimState.simFrame ?? 0}`;
 
 /** Label text of a cluster. */
 function labelText(cl) {
@@ -26,19 +22,6 @@ function labelText(cl) {
       ? 'Argon (Still Refuses to Bond)'
       : 'Argon (Inert Monatomic)'
     : `${cl.info.macroName} (${cl.info.formula})`;
-}
-
-/** Smoothed kinetic temperature — EMA keyed on sorted atom IDs. */
-function smoothTemp(cl, clKey) {
-  // α=0.008 → τ≈125 frames (~2s at 60fps); seed from bathTemp so new clusters don't flash
-  const nAtoms = cl.atoms.length;
-  const ke2 = cl.atoms.reduce((s, a) => s + a.mass * (a.vx * a.vx + a.vy * a.vy), 0);
-  const nDof = Math.max(1, 2 * nAtoms - (nAtoms > 1 ? 3 : 0));
-  const tInst = ke2 / (nDof * 0.0083144626);
-  const prev = _tempEma.get(clKey) ?? SimState.bathTemp;
-  const tSmooth = prev + 0.008 * (tInst - prev);
-  _tempEma.set(clKey, tSmooth);
-  return tSmooth;
 }
 
 /** Draw the label pill and the temperature delta under it. */
@@ -74,6 +57,7 @@ function drawLabel(ctx, text, tSmooth, labelX, labelY) {
 /** Draw molecule labels for full-detail clusters, culling overlaps. */
 export function drawMoleculeLabels(ctx, h, sxd, syd) {
   const clusters = detectMolecules();
+  const frame = snapshotFrameKey();
   ctx.save();
   ctx.font = '600 10px "Inter",sans-serif';
   ctx.textAlign = 'center';
@@ -84,27 +68,16 @@ export function drawMoleculeLabels(ctx, h, sxd, syd) {
     // In dense scenes skip lone atoms — too much noise
     if (isDense && cl.atoms.length === 1) continue;
     const text = labelText(cl);
-    const clKey = clusterKey(cl);
-    const tSmooth = smoothTemp(cl, clKey);
-
-    // Smoothed label position — α=0.12 (~8 frame lag) damps bond-vibration jitter
-    const prevPos = _posEma.get(clKey) ?? { cx: cl.cx, by: cl.bottomY };
-    const sCx = prevPos.cx + 0.12 * (cl.cx - prevPos.cx);
-    const sBy = prevPos.by + 0.12 * (cl.bottomY - prevPos.by);
-    _posEma.set(clKey, { cx: sCx, by: sBy });
-    const labelX = sxd(sCx);
-    const labelY = Math.min(h - 28, syd(sBy) + 52);
+    // Smoothed temperature and position (the position average damps bond-vibration jitter).
+    const m = clusterLabel(cl, frame, SimState.bathTemp);
+    const labelX = sxd(m.cx);
+    const labelY = Math.min(h - 28, syd(m.by) + 52);
 
     // Cull if another label is within 75px
     if (drawnLabelPositions.some(([lx, ly]) => Math.hypot(labelX - lx, labelY - ly) < 75)) continue;
     drawnLabelPositions.push([labelX, labelY]);
-    drawLabel(ctx, text, tSmooth, labelX, labelY);
+    drawLabel(ctx, text, m.t, labelX, labelY);
   }
-  // Evict keys for clusters that no longer exist
-  if (_tempEma.size > 64) {
-    const live = new Set(clusters.map(clusterKey));
-    for (const k of _tempEma.keys()) if (!live.has(k)) _tempEma.delete(k);
-    for (const k of _posEma.keys()) if (!live.has(k)) _posEma.delete(k);
-  }
+  evictLabels(clusters);
   ctx.restore();
 }

@@ -1,0 +1,75 @@
+/**
+ * How a press resolves in the pointer router (`sandboxFieldRoute.js`, split
+ * from it): start a Trap (single, group, or a two-finger split, Req 6.1,
+ * 6.6, 6.7) or start the one Slingshot aim (Req 8.1, 8.7, 8.8).
+ * @module pages/sandbox/sandboxFieldRouteStart
+ */
+import * as G from '#pages/sandbox/sandboxFieldGesture.js';
+
+/** @typedef {import('#pages/sandbox/sandboxFieldGesture.js').Pt} Pt */
+/** @typedef {import('#pages/sandbox/sandboxFieldGesture.js').Gesture} Gesture */
+/** @typedef {import('#pages/sandbox/sandboxFieldSelect.js').Selection} Selection */
+/** @typedef {{ set(fn: () => void, ms: number): unknown, clear(h: unknown): void }} Timer */
+/**
+ * @typedef {object} RouterDeps
+ * @property {(p: Pt) => { id: number } | null | undefined} pick  atom under p, or none
+ * @property {(p: Pt, atomId: number) => { x: number, y: number }} toWorld  trap target, pm
+ * @property {ReturnType<import('#sim/trapTool.js').createTrapTool>} traps  also the active Tool
+ * @property {{ begin(id: unknown, p: Pt): void, update(id: unknown, p: Pt): unknown,
+ *   end(id: unknown): void }} camera
+ * @property {{ begin(id: unknown, ids: Set<number>, p: Pt): void, move(id: unknown, p: Pt): void,
+ *   release(id: unknown): void, cancel(id: unknown): void }} aim  the Slingshot
+ * @property {{ get(): Selection, set(sel: Selection): void }} selection
+ * @property {(id: number) => Iterable<number>} moleculeOf  e.g. `clusterIds`
+ * @property {Timer} [timer]
+ * @property {boolean} [longPressAim]  a long press under a grab Tool aims (a coarse
+ *   Primary_Pointer, read once at boot, Req 28.5); default false
+ */
+
+/**
+ * @param {RouterDeps} deps @param {Map<unknown, Gesture>} gestures @param {Timer} timer
+ */
+export function createStarters(deps, gestures, timer) {
+  const { toWorld, traps, aim, selection } = deps;
+
+  /** Stop `g`'s long-press timer. @param {Gesture} g */
+  function stopTimer(g) {
+    if (g.timer != null) timer.clear(g.timer);
+    g.timer = null;
+  }
+
+  /** The press of `pid` became a drag: grab. @param {unknown} pid @param {Gesture} g */
+  function startTrap(pid, g) {
+    stopTimer(g);
+    g.mode = 'trap';
+    g.at = toWorld(g.p, g.atomId);
+    const { group, partners } = G.trapPlan(gestures, pid, g.atomId, selection.get());
+    if (group) {
+      g.ids = new Set(group.moleculeIds);
+      traps.grabSelection(pid, group, g.at);
+    } else traps.grabAtom(pid, g.atomId, g.at);
+    for (const [q, o] of partners) {
+      o.ids = null;
+      traps.grabAtom(q, o.atomId, o.at);
+    }
+  }
+
+  /**
+   * Aim the Slingshot from `from` on the Selection holding the pressed atom,
+   * else on the atom; a drag start (`from` is the down point) also sends the
+   * pointer's current point, so the pull-back counts from the press.
+   * @param {unknown} pid @param {Gesture} g @param {Pt} from
+   * @returns {boolean} false, with nothing changed, while another pointer aims
+   */
+  function startAim(pid, g, from) {
+    if ([...gestures.values()].some((o) => o.mode === 'aim')) return false;
+    stopTimer(g);
+    g.mode = 'aim';
+    const sel = G.moleculeHolding(selection.get(), g.atomId);
+    aim.begin(pid, new Set(sel ? sel.moleculeIds : [g.atomId]), { ...from });
+    if (from !== g.p) aim.move(pid, { ...g.p });
+    return true;
+  }
+
+  return { startTrap, startAim, stopTimer };
+}
