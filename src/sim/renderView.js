@@ -4,24 +4,29 @@
  * (`renderCull.js`), and the inverse mapping used by picking and drag.
  *
  * `buildView()` returns view atoms whose x/y are "screen pm": the renderer's
- * original orthographic formula `x·ppm + offX` maps them to the projected
- * screen point, so the existing draw code (bonds, overlays, labels) works
- * unchanged in both projections. View atoms inherit every other field from
- * the SimState atom through the prototype chain.
+ * orthographic formula `x·scale + offX` maps them to the projected screen
+ * point, so the existing draw code (bonds, overlays, labels) works unchanged
+ * in both projections and under any Camera. View atoms inherit every other
+ * field from the SimState atom through the prototype chain.
+ *
+ * Projection, unprojection and the Camera (zoom, pan) are the shared
+ * transform of `renderTransform.js`, so drawing, picking (`renderPick.js`)
+ * and trap targets agree; `scale` = ppm·zoom is the drawn px per pm. At
+ * zoom 1 and pan 0 the view is bit-for-bit the pre-Camera one.
  *
  * SimState.view: { mode: 'ortho'|'persp', locality: number (fraction of the
- * box half-diagonal; ≥ 1 = whole box, no culling) }.
- * Picking and drag mapping over the last view are in `renderPick.js`.
+ * box half-diagonal; ≥ 1 = whole box, no culling), zoom?, panX?, panY? (pm) }.
  * @module sim/renderView
  */
 import SimState from '#store/SimState.js';
 import { cullAtoms, mic, LOD } from '#sim/renderCull.js';
 import { setLastView } from '#sim/renderPick.js';
+import { screenToWorld, viewTransform, worldToScreen } from '#sim/renderTransform.js';
 
 export { LOD };
 export { lastView, pickAtom, screenCoM, dragTarget } from '#sim/renderPick.js';
 
-/** @returns {{ mode: 'ortho'|'persp', locality: number }} */
+/** @returns {{ mode: 'ortho'|'persp', locality: number, zoom?: number, panX?: number, panY?: number }} */
 export function viewSettings() {
   if (!SimState.view) SimState.view = { mode: 'ortho', locality: 1 };
   return SimState.view;
@@ -38,33 +43,26 @@ export function buildView(canvas) {
     H = SimState.domainH || 1200,
     D = SimState.domainDepth || 0;
   const ppm = SimState.pxPerPm;
-  const offX = (cw - W * ppm) * 0.5,
-    offY = (ch - H * ppm) * 0.5;
   const halfDiag = 0.5 * Math.hypot(W, H, D);
   const local = vs.locality < 1;
   const sel = local ? SimState.atoms.find((a) => a.id === SimState.selectedAtomId) : null;
   const focus = sel ? [sel.x, sel.y, sel.z ?? 0] : [W / 2, H / 2, 0];
   const radius = local ? Math.max(50, vs.locality * halfDiag) : Infinity;
   const persp = vs.mode === 'persp';
-  const camDist = 1.6 * Math.max(W, H, D);
+  const xf = viewTransform(canvas, { ppm, box: [W, H, D], focus, persp }, vs);
+  /** Drawn px per pm at the focal plane. */
+  const scale = ppm * xf.zoom;
+  // The box-centred origin of the "screen pm" frame, moved by the pan.
+  const offX = (cw - (W + 2 * xf.panX) * scale) * 0.5,
+    offY = (ch - (H + 2 * xf.panY) * scale) * 0.5;
   const zCueScale = D > 600 ? 300 / (D / 2) : 1;
 
-  /** Perspective scale of a point at depth z (wrapped, pm). */
-  const scaleAt = (z) => (persp ? camDist / Math.max(0.15 * camDist, camDist - (z - focus[2])) : 1);
-  /** World (wrapped) → screen px. */
-  const project = (x, y, z) => {
-    const s = scaleAt(z);
-    return [cw / 2 + (x - focus[0]) * ppm * s, ch / 2 + (y - focus[1]) * ppm * s, s];
-  };
+  /** World (wrapped) → screen px and the perspective scale. */
+  const project = (x, y, z) => worldToScreen(xf, x, y, z);
   /** Screen px → world x, y at depth z, wrapped into the box. */
-  const unproject = (sx, sy, z = focus[2]) => {
-    const s = scaleAt(z);
-    const x = focus[0] + (sx - cw / 2) / (ppm * s);
-    const y = focus[1] + (sy - ch / 2) / (ppm * s);
-    return [((x % W) + W) % W, ((y % H) + H) % H];
-  };
+  const unproject = (sx, sy, z = focus[2]) => screenToWorld(xf, sx, sy, z);
   /** Screen px → "screen pm" (the renderer's ortho coordinates). */
-  const toPm = (sx, sy) => [(sx - offX) / ppm, (sy - offY) / ppm];
+  const toPm = (sx, sy) => [(sx - offX) / scale, (sy - offY) / scale];
 
   const atoms = SimState.atoms;
   const n = atoms.length;
@@ -79,7 +77,7 @@ export function buildView(canvas) {
   const viewAtoms = [];
   /** @type {Map<number, any>} */
   const byId = new Map();
-  const margin = 60;
+  const margin = 60 * Math.max(1, xf.zoom);
   for (let i = 0; i < n; i++) {
     if (cull.lod[i] === LOD.SKIP) continue;
     const wx = cull.wrapped[i * 3],
@@ -124,6 +122,9 @@ export function buildView(canvas) {
     radius,
     box: [W, H, D],
     ppm,
+    zoom: xf.zoom,
+    scale,
+    xf,
     offX,
     offY,
     atoms: viewAtoms,

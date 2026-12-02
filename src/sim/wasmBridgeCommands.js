@@ -45,10 +45,19 @@ export function wasmSetDrag(atomId, xPm, yPm) {
   bridge.client?.send('drag', { id: atomId < 0 ? -1 : atomId, x: xPm ?? 0, y: yPm ?? 0 });
 }
 
-/** Velocity impulse (pm/fs) on an atom by id. */
-export function wasmAddImpulse(atomId, dvx, dvy) {
-  bridge.client?.send('impulse', { id: atomId, dvx, dvy });
+/**
+ * Velocity impulse (pm/fs) on an atom by id, or the same impulse on every
+ * atom of `ids` (a molecule) in one `impulse` command, so the worker applies
+ * all of them at one frame boundary.
+ * @param {number | number[]} target  atom id, or atom ids
+ */
+export function wasmAddImpulse(target, dvx, dvy) {
+  const who = Array.isArray(target) ? { ids: target.slice() } : { id: target };
+  bridge.client?.send('impulse', { ...who, dvx, dvy });
 }
+
+/** Kernel Traps by atom id (`wasmBridgeTrap.js`, Req 12.3, 12.4). */
+export { MAX_TRAPS, wasmSetTrap, wasmClearTrap } from '#sim/wasmBridgeTrap.js';
 
 /** Bath temperature (K) and Morse scale. */
 export function wasmSetBath(bathTemp, morseScale) {

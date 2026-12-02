@@ -28,7 +28,13 @@ export const H = Object.freeze({
   PAD: 19,
 });
 export const HEADER_LEN = 24;
-export const OBS_LEN = 9;
+/**
+ * Observables index of External_Work (kJ/mol done by Traps and Impulses since
+ * the last scene load or clear), `OBS_EXT_WORK` in wasm-kernel/src/physics/types.rs.
+ */
+export const OBS_EXT_WORK = 11;
+/** Observables carried per snapshot: the kernel's whole `[f64; OBS_LEN]`, frame … ext_work. */
+export const OBS_LEN = OBS_EXT_WORK + 1;
 /**
  * Per-atom record: id, el_idx, mass, charge, x, y, z, vx, vy, vz, formal.
  * `charge` is `atoms[b+10]` (the Charge_Model partial charge, or the fixed

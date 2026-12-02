@@ -5,6 +5,9 @@
  * or the kernel pointer changes (`wasm_init` / scene load builds a new State).
  * @module sim/wasmBridgeViews
  */
+import { OBS_LEN, OBS_EXT_WORK } from '#sim/simProtocolLayout.js';
+
+export { OBS_LEN };
 
 /** Observables layout, matching `OBS_*` in wasm-kernel/src/physics/types.rs. */
 export const OBS = Object.freeze({
@@ -17,8 +20,11 @@ export const OBS = Object.freeze({
   NTRANS: 6,
   NBONDS: 7,
   OVERFLOW: 8,
+  QEQ_FAIL: 9,
+  FRAG_CHANGES: 10,
+  /** External_Work, kJ/mol (canvas-first-ui Req 10.1). */
+  EXT_WORK: OBS_EXT_WORK,
 });
-export const OBS_LEN = 9;
 /** Transition_Pair stride `[i, j, bo]` and capacity (`MAX_TRANSITIONS`). */
 export const TRANSITION_STRIDE = 3;
 export const MAX_TRANSITIONS = 512;

@@ -26,6 +26,18 @@ function fake() {
   return { mem, ex, views: createViews(() => mem, exports) };
 }
 
+test('OBS indices and OBS_LEN match the kernel Observables (types.rs)', () => {
+  const rs = readFileSync(
+    new URL('../../wasm-kernel/src/physics/types.rs', import.meta.url),
+    'utf8',
+  );
+  const num = (name) =>
+    Number(new RegExp(`pub const ${name}:\\s*usize\\s*=\\s*(\\d+);`).exec(rs)?.[1]);
+  assert.equal(OBS_LEN, num('OBS_LEN'));
+  for (const [key, idx] of Object.entries(OBS)) assert.equal(idx, num(`OBS_${key}`), key);
+  assert.equal(OBS.EXT_WORK, OBS_LEN - 1, 'External_Work is the last entry read');
+});
+
 test('same views returned while buffer and pointer are unchanged', () => {
   const { views } = fake();
   const o = views.obs();
@@ -93,6 +105,7 @@ test(
       assert.ok(o[OBS.FRAME] > prev, `frame increments (${o[OBS.FRAME]})`);
       prev = o[OBS.FRAME];
       assert.ok(o[OBS.T] > 0, `T > 0 (${o[OBS.T]})`);
+      assert.equal(o[OBS.EXT_WORK], 0, 'no External_Work without traps or impulses');
       const { view, count } = views.transitions();
       assert.equal(count, mod.transitions_len());
       assert.equal(count, o[OBS.NTRANS]);

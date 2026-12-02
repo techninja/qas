@@ -1,10 +1,60 @@
 /**
- * Sim_Worker core: interaction, thermostat, loop-control and read commands
- * (split from simCore.js). Each handler takes the core context `c` and the
- * command. Relative imports only (worker scope has no import map).
+ * Sim_Worker core: interaction (drag, trap, impulse), thermostat,
+ * loop-control and read commands (split from simCore.js). Each handler takes
+ * the core context `c` and the command. Commands address atoms by id and the
+ * handlers map ids → kernel slots; `trap` and `impulse` with `atFrame: f`
+ * are applied by `simCore.js` `applyDue` before frame f+1 is stepped, as the
+ * CLI `--commands` replay applies them. Relative imports only (worker scope
+ * has no import map).
  * @module sim/simCoreControlCmds
  */
 import { applyConfig } from './simCoreSceneCmds.js';
+
+/** Kernel `MAX_TRAPS` (`wasm-kernel/src/physics/types.rs`): trap ids are 0..15. */
+export const MAX_TRAPS = 16;
+
+/** Kernel slots of `ids` in list order; ids that map to no slot are dropped. */
+function slotsOf(c, ids) {
+  const out = [];
+  for (const id of ids) {
+    const s = c.slotOf(id);
+    if (s !== undefined) out.push(s);
+  }
+  return out;
+}
+
+/**
+ * Set, update or clear Trap `trapId` (canvas-first-ui Req 12.3, 12.5), as
+ * the CLI Commands_File `trap` does by slot. Single by `id` (`id < 0`
+ * clears); group by `ids` (a molecule), mapped to slots in list order.
+ * A removed atom (an id with no slot) clears the trap; a group drops its
+ * unmapped ids and clears when none is left. The target is `x`, `y` in pm
+ * (the Commands_File names `tx`, `ty` are accepted too). The optional
+ * damping `c` and target velocity `vx`, `vy` (Commands_File `vtx`, `vty`;
+ * Req 12.7, the Force_Hand) pass as 0 when absent, the undamped trap. A
+ * `trapId` outside 0..MAX_TRAPS-1, or an `ids` that is not a non-empty
+ * array, is ignored with no kernel call (the CLI rejects such an entry).
+ * Returns true when the kernel set the trap; false after a clear or when it
+ * rejected the values.
+ */
+function trap(c, cmd) {
+  const id = cmd.trapId;
+  if (!Number.isInteger(id) || id < 0 || id >= MAX_TRAPS) return false;
+  if (cmd.ids !== undefined && (!Array.isArray(cmd.ids) || cmd.ids.length === 0)) return false;
+  const [tx, ty] = [cmd.x ?? cmd.tx ?? 0, cmd.y ?? cmd.ty ?? 0];
+  const damp = [cmd.c ?? 0, cmd.vx ?? cmd.vtx ?? 0, cmd.vy ?? cmd.vty ?? 0];
+  const group = cmd.ids !== undefined;
+  const slots = group ? slotsOf(c, cmd.ids) : cmd.id < 0 ? [] : slotsOf(c, [cmd.id]);
+  if (slots.length === 0) {
+    c.wasm.wasm_clear_trap(id);
+    return false;
+  }
+  const { k, cap } = cmd;
+  const set = group
+    ? c.wasm.wasm_set_group_trap(id, Uint32Array.from(slots), k, cap, tx, ty, ...damp)
+    : c.wasm.wasm_set_trap(id, slots[0], k, cap, tx, ty, ...damp);
+  return Boolean(set);
+}
 
 function volume(c, cmd) {
   const { st } = c;
@@ -26,11 +76,15 @@ export const CONTROL_COMMANDS = {
     c.wasm.wasm_set_drag(slot, cmd.x ?? 0, cmd.y ?? 0);
     return slot >= 0;
   },
+  trap,
+  /**
+   * Velocity impulse (pm/fs) on atom `id`, or on each of `ids` in list
+   * order (the Commands_File `slots` form); ids with no slot are skipped.
+   */
   impulse(c, cmd) {
-    const slot = c.slotOf(cmd.id);
-    if (slot === undefined) return false;
-    c.wasm.wasm_add_impulse(slot, cmd.dvx, cmd.dvy);
-    return true;
+    const slots = slotsOf(c, Array.isArray(cmd.ids) ? cmd.ids : [cmd.id]);
+    for (const s of slots) c.wasm.wasm_add_impulse(s, cmd.dvx, cmd.dvy);
+    return slots.length > 0;
   },
   bath(c, cmd) {
     c.wasm.wasm_set_bath(cmd.t, cmd.morseScale ?? 1);

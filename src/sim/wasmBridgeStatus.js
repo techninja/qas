@@ -6,11 +6,17 @@
 
 import SimState from '#store/SimState.js';
 import { bridge } from '#sim/wasmBridgeState.js';
+import { OBS } from '#sim/wasmBridgeViews.js';
 
 /** The Sim_Worker client, or null before `initWasm`. */
 export const simClient = () => bridge.client;
-/** Cached Observables of the newest snapshot (Req 11.5), or null before the first one. */
+/**
+ * Cached Observables of the newest snapshot (Req 11.5), or null before the
+ * first one: length `OBS_LEN`, indexed by `OBS` (External_Work at `OBS.EXT_WORK`).
+ */
 export const wasmObs = () => (bridge.ready ? bridge.obs : null);
+/** External_Work (kJ/mol) of the newest snapshot (canvas-first-ui Req 10.2), or null before one. */
+export const wasmExtWork = () => wasmObs()?.[OBS.EXT_WORK] ?? null;
 /** Transition_Pair view (ids, not slots) and count of the newest snapshot (Req 9.5). */
 export const wasmTransitions = () =>
   bridge.ready ? { view: bridge.trans.view, count: bridge.trans.count } : null;

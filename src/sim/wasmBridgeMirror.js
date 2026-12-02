@@ -6,16 +6,11 @@
 
 import SimState from '#store/SimState.js';
 import { physicsDebugFrame, logBondEvent } from '#sim/physicsDebug.js';
-import {
-  ATOM_STRIDE,
-  ATOM_F,
-  BOND_STRIDE,
-  TRANS_STRIDE,
-  EVENT_STRIDE,
-} from '#sim/simProtocol.js';
+import { ATOM_STRIDE, ATOM_F, BOND_STRIDE, TRANS_STRIDE, EVENT_STRIDE } from '#sim/simProtocol.js';
 import { OBS_LEN, MAX_TRANSITIONS } from '#sim/wasmBridgeViews.js';
 import { bridge, syncPaused } from '#sim/wasmBridgeState.js';
 import { newAtom, bondFor } from '#sim/wasmBridgeEntities.js';
+import { notifySnapshot } from '#sim/snapshotTick.js';
 
 /** Mirror snapshot atoms into SimState.atoms, keeping page atoms the worker has not added yet. */
 function mirrorAtoms(snap, byId) {
@@ -102,7 +97,8 @@ function debugCapture(snap) {
 
 /**
  * Mirror the newest snapshot into SimState (atoms, bonds, domain, Observables,
- * Transition_Pairs). Called once per animation frame; it never steps the sim.
+ * Transition_Pairs), then run the snapshot tick (`snapshotTick.js`). Called
+ * once per animation frame; it never steps the sim.
  * @returns {boolean} true when a new snapshot was applied
  */
 export function stepPhysicsWasm() {
@@ -123,5 +119,6 @@ export function stepPhysicsWasm() {
   mirrorBonds(snap, byId);
   mirrorScalars(snap);
   debugCapture(snap);
+  notifySnapshot();
   return true;
 }

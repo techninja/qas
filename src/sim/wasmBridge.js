@@ -86,7 +86,8 @@ export async function initWasm(onReady) {
 // ─── Scene loader ──────────────────────────────────────────────────────────────
 
 /**
- * Load a built-in scene by id in the worker and mirror its first snapshot.
+ * Load a built-in scene by id in the worker, mirror its first snapshot, and
+ * empty the Selection.
  * @param {string} id  Scene id (e.g. 'knallgas')
  * @param {{ sparkAt?: number, autoSpark?: boolean, seed?: number }} [opts]  Arm the scene's
  *   ignition to fire after `sparkAt` frames, or at the catalog frame with
@@ -121,7 +122,9 @@ export async function wasmLoadScene(id, opts = {}) {
   );
   bridge.lastSeq = -1;
   stepPhysicsWasm();
-  const first = SimState.atoms.find((a) => a.symbol !== 'Ar');
-  if (first) SimState.selectedAtomId = first.id;
+  // A new scene starts with an empty Selection (canvas-first-ui task 19.11):
+  // a preselected atom made the first tap on it a no-op (Req 5.1, 5.2).
+  SimState.selectedAtomId = null;
+  SimState.selectedMoleculeIds = new Set();
   return meta;
 }

@@ -15,7 +15,7 @@ export function drawFrame(ctx, view) {
   if (view.local) {
     const [sx, sy] = view.project(...view.focus);
     ctx.beginPath();
-    ctx.arc(sx, sy, view.radius * view.ppm, 0, Math.PI * 2);
+    ctx.arc(sx, sy, view.radius * view.scale, 0, Math.PI * 2);
     ctx.stroke();
   } else {
     const [W, H, D] = view.box;
