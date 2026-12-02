@@ -1,13 +1,19 @@
 /**
  * Experiment catalog entries of the realism-expansion Phase A scenes
  * (display metadata only). Phase A tasks append their scene entries here;
- * P2 requires an entry for every Scene_Catalog id.
+ * P2 requires an entry for every Scene_Catalog id. Entries peroxide_hot_3d …
+ * water_vapor live in experimentCatalogPhaseA2.js (split for length) and
+ * are included at the end, so PHASE_A_EXPERIMENTS keeps its order.
  * @module data/experimentCatalogPhaseA
  */
+import { PHASE_A2_EXPERIMENTS } from './experimentCatalogPhaseA2.js';
+
 export const PHASE_A_EXPERIMENTS = [
   {
     id: 'knallgas_3d_ign',
     name: '2H₂ + O₂ → 2H₂O (photolysis)',
+    layman: 'Light sets off hydrogen and oxygen',
+    category: 'Combustion',
     icon: '🔥',
     equation: '64 H₂ + 32 O₂ → 64 H₂O',
     dH: '−484',
@@ -22,6 +28,8 @@ export const PHASE_A_EXPERIMENTS = [
   {
     id: 'methane_burn_3d',
     name: 'CH₄ + 2O₂ → CO₂ + 2H₂O (thermal pulse)',
+    layman: 'Trying to ignite natural gas with heat',
+    category: 'Combustion',
     icon: '💥',
     equation: '24 CH₄ + 48 O₂ → 24 CO₂ + 48 H₂O',
     dH: '−802',
@@ -37,6 +45,8 @@ export const PHASE_A_EXPERIMENTS = [
   {
     id: 'h2_cl2',
     name: 'H₂ + Cl₂ → 2HCl (photolysis)',
+    layman: 'Light sets off hydrogen and chlorine',
+    category: 'Combustion',
     icon: '☀️',
     equation: '32 H₂ + 32 Cl₂ → 64 HCl',
     dH: '−185',
@@ -51,6 +61,8 @@ export const PHASE_A_EXPERIMENTS = [
   {
     id: 'neutralization_3d',
     name: 'H₃O⁺ + OH⁻ → 2H₂O (solvated)',
+    layman: 'Acid meets base in water',
+    category: 'Acids & bases',
     icon: '🧪',
     equation: '4 H₃O⁺ + 4 OH⁻ → 8 H₂O',
     dH: '−56',
@@ -65,6 +77,8 @@ export const PHASE_A_EXPERIMENTS = [
   {
     id: 'nacl_dissolve_3d',
     name: 'NaCl(s) → Na⁺(aq) + Cl⁻(aq)',
+    layman: 'Table salt dissolving in water',
+    category: 'Dissolving',
     icon: '🧂',
     equation: 'Na₈Cl₈ sheet + 120 H₂O → Na⁺(aq) + Cl⁻(aq)',
     dH: '+4',
@@ -74,6 +88,8 @@ export const PHASE_A_EXPERIMENTS = [
   {
     id: 'caf2_precipitate',
     name: 'Ca²⁺(aq) + 2F⁻(aq) → CaF₂(s)',
+    layman: 'Calcium and fluoride clumping in water',
+    category: 'Dissolving',
     icon: '🪨',
     equation: '8 Ca²⁺ + 16 F⁻ (in 120 H₂O) → CaF₂ clusters',
     dH: '−12',
@@ -83,90 +99,13 @@ export const PHASE_A_EXPERIMENTS = [
   {
     id: 'caf2_control',
     name: 'Na⁺(aq) + Cl⁻(aq) (control)',
+    layman: 'Dissolved salt ions, for comparison',
+    category: 'Validation',
     icon: '💧',
     equation: '8 Na⁺ + 8 Cl⁻ (in 120 H₂O), no precipitate',
     dH: '0',
     tags: ['ionic', 'salt', 'control', 'liquid', '3d'],
     desc: 'Control for caf2_precipitate: 8 Na⁺ (+1) and 8 Cl⁻ (−1) dispersed at random in 120 H₂O, same box and temperature. NaCl is soluble, so few Na⁺ should keep a Cl⁻ in contact (Na–Cl within 350 pm).',
   },
-  {
-    id: 'peroxide_hot_3d',
-    name: 'H₂O₂ Decomposition (hot, 3D)',
-    icon: '🫧',
-    equation: '2H₂O₂ → 2H₂O + O₂↑',
-    dH: '−196',
-    tags: ['decomposition', 'oxygen', 'gas', 'kinetics', '3d'],
-    desc: '32 H₂O₂ in a 2400 pm periodic cube held at 2300K. The weak O–O bond breaks (H₂O₂ → 2 OH) and OH attacks the remaining H₂O₂, giving H₂O and finally O₂. The bath is hot enough that the measured k∞ predicts about ten breaks in the 9 ps window.',
-    trigger: true,
-    expected_products: [
-      { formula: 'H2O', min_count: 1, verdict: 'PARTIAL' },
-      { formula: 'O2', min_count: 1, verdict: 'COMPLETE' },
-    ],
-  },
-  {
-    id: 'ozone',
-    name: '3O₂ → 2O₃ (UV photolysis)',
-    icon: '🌤',
-    equation: '3O₂ + hν → 2O₃ (O₂ → 2O; O + O₂ + M → O₃)',
-    dH: '+285',
-    tags: ['photolysis', 'oxygen', 'gas', 'atmosphere', '3d'],
-    desc: '64 O₂ in a 2400 pm periodic cube at 298K. At frame 10 a Lyman-α UV photon (121.6 nm, 984 kJ/mol; O₂ dissociates below 242 nm) splits exactly 8 O₂; the O atoms add to O₂, with the bath (γ 0.05/fs) as third body, to form bent ozone (O–O 127.2 pm, O–O–O 116.8°).',
-    trigger: true,
-    expected_products: [
-      { formula: 'O3', min_count: 1, verdict: 'COMPLETE' },
-    ],
-  },
-  {
-    id: 'ammonia_gas',
-    name: 'NH₃ (ammonia gas)',
-    icon: '🧪',
-    equation: 'NH₃ (trigonal pyramid, no reaction)',
-    dH: '0',
-    tags: ['geometry', 'nitrogen', 'gas', '3d'],
-    desc: '32 NH₃ in a 2400 pm periodic cube at 298K. Each N holds three H in a trigonal pyramid (N–H 101.2 pm, H–N–H 106.7°); watch every molecule stay intact as it tumbles.',
-    expected_products: [{ formula: 'H3N', min_count: 32, verdict: 'COMPLETE' }],
-  },
-  {
-    id: 'n2_h2',
-    name: 'N₂ + 3H₂ (no catalyst)',
-    icon: '🏭',
-    equation: 'N₂ + 3H₂ ↛ 2NH₃ (298K, no catalyst)',
-    dH: '−92',
-    tags: ['nitrogen', 'hydrogen', 'gas', 'control', '3d'],
-    desc: '16 N₂ + 48 H₂ in a 2400 pm periodic cube at 298K. The N≡N triple bond (941 kJ/mol) is too strong to break at room temperature, so no NH₃ forms: the Haber–Bosch process needs an iron catalyst, 400–500 °C, and high pressure.',
-    expected_products: [
-      { formula: 'N2', min_count: 16, verdict: 'COMPLETE' },
-      { formula: 'H2', min_count: 48, verdict: 'COMPLETE' },
-    ],
-  },
-  {
-    id: 'argon_liquid',
-    name: 'Liquid Argon (256 Ar, 85K)',
-    icon: '💧',
-    equation: '256 Ar(l), ρ = 1.41 g/cm³',
-    dH: '0',
-    tags: ['noble', 'lj', 'liquid', 'reference', '3d'],
-    desc: '256 argon atoms at the 85K liquid density (0.02125 atoms/Å³, Yarnell 1973) in a 2292 pm periodic cube. Reference scene for the Ar–Ar g(r) peak (370.7 pm), pressure, and self-diffusion; argon never bonds.',
-    expected_products: [{ formula: 'Ar', min_count: 256, verdict: 'COMPLETE' }],
-  },
-  {
-    id: 'argon_phase',
-    name: 'Argon Gas ⇄ Condensate (256 Ar)',
-    icon: '🌫',
-    equation: 'Ar(g) ⇄ Arₙ (60K condensed, 150K vapour)',
-    dH: '0',
-    tags: ['noble', 'lj', 'cluster', 'phase', '3d'],
-    desc: '256 argon atoms as a gas (0.98 atoms/nm³) in a 6400 pm periodic cube at 60K. Below the 83.8K triple point van der Waals attraction should gather the atoms into clusters; raise the bath to 150K and they should stay a vapour.',
-    expected_products: [{ formula: 'Ar', min_count: 256, verdict: 'COMPLETE' }],
-  },
-  {
-    id: 'water_vapor',
-    name: 'Water Vapour (64 H₂O, 400K)',
-    icon: '♨️',
-    equation: '64 H₂O(g), ρ = 1.11 kg/m³',
-    dH: '0',
-    tags: ['water', 'h-bond', 'gas', 'phase', '3d'],
-    desc: '64 water molecules as a gas (1.11 kg/m³, 81 % of the saturated vapour density) in a 12000 pm periodic cube at 400K. Above the boiling point and below saturation, molecules should fly mostly alone, with only brief hydrogen-bonded dimers and almost no clusters of three or more.',
-    expected_products: [{ formula: 'H2O', min_count: 64, verdict: 'COMPLETE' }],
-  },
+  ...PHASE_A2_EXPERIMENTS,
 ];

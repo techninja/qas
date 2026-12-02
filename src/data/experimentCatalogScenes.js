@@ -8,6 +8,8 @@ export const EARLY_EXPERIMENTS = [
   {
     id: 'water_sphere',
     name: 'Water Droplet (H-bond sphere)',
+    layman: 'A tiny droplet of water',
+    category: 'Water',
     icon: '💧',
     equation: 'nH₂O → (H₂O)ₙ droplet',
     dH: '0',
@@ -17,6 +19,8 @@ export const EARLY_EXPERIMENTS = [
   {
     id: 'water_cluster',
     name: 'Water Cluster (15 H₂O)',
+    layman: 'A small cluster of water molecules',
+    category: 'Water',
     icon: '🫧',
     equation: '15 H₂O → polar network',
     dH: '0',
@@ -26,6 +30,8 @@ export const EARLY_EXPERIMENTS = [
   {
     id: 'hf_water',
     name: 'HF + Water Ionization',
+    layman: 'Hydrofluoric acid in water',
+    category: 'Acids & bases',
     icon: '💧',
     equation: 'HF + H₂O ⇌ H₃O⁺ + F⁻',
     dH: '−565',
@@ -35,6 +41,8 @@ export const EARLY_EXPERIMENTS = [
   {
     id: 'h2_f2',
     name: 'H₂ + F₂ Reaction',
+    layman: 'Hydrogen burns in fluorine gas',
+    category: 'Combustion',
     icon: '⚡',
     equation: 'H₂ + F₂ → 2HF',
     dH: '−543',
@@ -46,6 +54,8 @@ export const EARLY_EXPERIMENTS = [
   {
     id: 'nacl_water',
     name: 'NaCl Ionic + Water',
+    layman: 'One salt molecule meets water',
+    category: 'Dissolving',
     icon: '🧂',
     equation: 'Na⁺Cl⁻ + H₂O',
     dH: '−412',
@@ -55,6 +65,8 @@ export const EARLY_EXPERIMENTS = [
   {
     id: 'isotope_ch4',
     name: 'Isotope Inertia CH₂D₂',
+    layman: 'Heavy hydrogen vibrates slower',
+    category: 'Molecules',
     icon: '⚖️',
     equation: 'C + 2¹H + 2²D',
     dH: '−1644',

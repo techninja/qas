@@ -7,11 +7,18 @@
  * a non-empty list; an untriggered entry may omit it (nothing reacts, e.g.
  * `nacl_dissolve_3d`), and when present it is a list of
  * `{ formula, min_count, verdict }`. The description field is `desc`.
- * **Validates: Requirements 8.1, 8.5, 9.1**
+ * Every entry also carries the display-only Lab_Gallery fields: a `layman`
+ * title (≤ 40 characters) and a `category` from LAB_CATEGORIES (canvas-first-ui).
+ * **Validates: Requirements 8.1, 8.5, 9.1; canvas-first-ui 14.1, 14.2**
  */
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EXPERIMENT_CATALOG, getExperiment } from './experimentCatalog.js';
+import {
+  EXPERIMENT_CATALOG,
+  LAB_CATEGORIES,
+  VALIDATION_CATEGORY,
+  getExperiment,
+} from './experimentCatalog.js';
 import { PHASE_A_EXPERIMENTS } from './experimentCatalogPhaseA.js';
 import { PHASE_B_EXPERIMENTS } from './experimentCatalogPhaseB.js';
 import { buildCli, runSim } from '../../scripts/lib/cli.js';
@@ -48,9 +55,21 @@ export function entryProblems(e, scenes) {
         Number.isInteger(p?.min_count) &&
         p.min_count >= 1 &&
         VERDICTS.has(p?.verdict);
-      if (!ok) out.push(`${id}: expected_products[${i}] is not { formula, min_count ≥ 1, verdict }`);
+      if (!ok)
+        out.push(`${id}: expected_products[${i}] is not { formula, min_count ≥ 1, verdict }`);
     });
   }
+  return out;
+}
+/** Problems with one entry's Lab_Gallery fields, as `"<id>: <field> ..."` strings. */
+export function displayProblems(/** @type {any} */ e) {
+  const id = e?.id ?? '?';
+  const out = [];
+  if (!text(e?.layman)) out.push(`${id}: layman missing`);
+  else if (e.layman.length > 40) out.push(`${id}: layman longer than 40 characters`);
+  if (!LAB_CATEGORIES.includes(e?.category)) out.push(`${id}: category not in LAB_CATEGORIES`);
+  if (e?.tags?.includes('validation') && e.category !== VALIDATION_CATEGORY)
+    out.push(`${id}: validation tag outside ${VALIDATION_CATEGORY}`);
   return out;
 }
 /** @type {Set<string>} */
@@ -78,11 +97,16 @@ test('every Phase A entry is a complete Lab_Experiment under a scene id', (t) =>
   const problems = PHASE_A_EXPERIMENTS.flatMap((e) => entryProblems(e, sceneIds));
   assert.deepEqual(problems, []);
   const none = PHASE_A_EXPERIMENTS.filter((e) => !e.expected_products).map((e) => e.id);
-  t.diagnostic(`untriggered entries with no expected_products (allowed): ${none.join(', ') || '—'}`);
+  t.diagnostic(
+    `untriggered entries with no expected_products (allowed): ${none.join(', ') || '—'}`,
+  );
 });
 test('every Phase B entry is a complete Lab_Experiment under a scene id', () => {
   assert.ok(PHASE_B_EXPERIMENTS.length > 0);
-  assert.deepEqual(PHASE_B_EXPERIMENTS.flatMap((e) => entryProblems(e, sceneIds)), []);
+  assert.deepEqual(
+    PHASE_B_EXPERIMENTS.flatMap((e) => entryProblems(e, sceneIds)),
+    [],
+  );
 });
 test('every Phase A and B entry is in EXPERIMENT_CATALOG once', () => {
   for (const e of [...PHASE_A_EXPERIMENTS, ...PHASE_B_EXPERIMENTS]) {
@@ -90,11 +114,29 @@ test('every Phase A and B entry is in EXPERIMENT_CATALOG once', () => {
     assert.equal(EXPERIMENT_CATALOG.filter((x) => x.id === e.id).length, 1, e.id);
   }
 });
+test('every entry has a Layman_Title and a Lab_Gallery category', () => {
+  assert.ok(LAB_CATEGORIES.includes(VALIDATION_CATEGORY));
+  assert.deepEqual(EXPERIMENT_CATALOG.flatMap(displayProblems), []);
+});
+test('displayProblems reports missing, long, and unknown values', () => {
+  const good = { id: 's', layman: 'Salt in water', category: 'Dissolving', tags: ['salt'] };
+  assert.deepEqual(displayProblems(good), []);
+  assert.deepEqual(displayProblems({ ...good, layman: ' ', category: 'Fire' }), [
+    's: layman missing',
+    's: category not in LAB_CATEGORIES',
+  ]);
+  assert.deepEqual(displayProblems({ ...good, layman: 'x'.repeat(41), tags: ['validation'] }), [
+    's: layman longer than 40 characters',
+    `s: validation tag outside ${VALIDATION_CATEGORY}`,
+  ]);
+});
 test('entryProblems reports each missing field', () => {
   const scenes = new Set(['s']);
   const good = { id: 's', name: 'n', equation: 'e', desc: 'd', tags: ['t'] };
   assert.deepEqual(entryProblems(good, scenes), []);
-  assert.deepEqual(entryProblems({ ...good, id: 'x' }, scenes), ['x: id is not a Scene_Catalog scene']);
+  assert.deepEqual(entryProblems({ ...good, id: 'x' }, scenes), [
+    'x: id is not a Scene_Catalog scene',
+  ]);
   assert.deepEqual(entryProblems({ ...good, desc: '', tags: [] }, scenes), [
     's: desc missing',
     's: tags must be a non-empty list of strings',
@@ -102,7 +144,10 @@ test('entryProblems reports each missing field', () => {
   assert.deepEqual(entryProblems({ ...good, trigger: true }, scenes), [
     's: trigger: true needs expected_products',
   ]);
-  const bad = { ...good, expected_products: [{ formula: 'O3', min_count: 0, verdict: 'COMPLETE' }] };
+  const bad = {
+    ...good,
+    expected_products: [{ formula: 'O3', min_count: 0, verdict: 'COMPLETE' }],
+  };
   assert.deepEqual(entryProblems(bad, scenes), [
     's: expected_products[0] is not { formula, min_count ≥ 1, verdict }',
   ]);

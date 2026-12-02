@@ -8,6 +8,8 @@ export const PHASE_B_EXPERIMENTS = [
   {
     id: 'mol_h2o',
     name: 'Isolated H₂O (dipole)',
+    layman: 'One water molecule',
+    category: 'Validation',
     icon: '💧',
     equation: 'H₂O(g), μ ≈ 1.85 D',
     dH: '0',
@@ -17,6 +19,8 @@ export const PHASE_B_EXPERIMENTS = [
   {
     id: 'mol_hf',
     name: 'Isolated HF (dipole)',
+    layman: 'One hydrogen fluoride molecule',
+    category: 'Validation',
     icon: '🧲',
     equation: 'HF(g), μ ≈ 1.82 D',
     dH: '0',
@@ -26,6 +30,8 @@ export const PHASE_B_EXPERIMENTS = [
   {
     id: 'mol_hcl',
     name: 'Isolated HCl (dipole)',
+    layman: 'One hydrogen chloride molecule',
+    category: 'Validation',
     icon: '🧲',
     equation: 'HCl(g), μ ≈ 1.08 D',
     dH: '0',
@@ -35,6 +41,8 @@ export const PHASE_B_EXPERIMENTS = [
   {
     id: 'mol_nh3',
     name: 'Isolated NH₃ (dipole)',
+    layman: 'One ammonia molecule',
+    category: 'Validation',
     icon: '🧲',
     equation: 'NH₃(g), μ ≈ 1.47 D',
     dH: '0',
@@ -44,6 +52,8 @@ export const PHASE_B_EXPERIMENTS = [
   {
     id: 'mol_nacl',
     name: 'Gas-phase NaCl ion pair (dipole)',
+    layman: 'One sodium chloride ion pair',
+    category: 'Validation',
     icon: '🧂',
     equation: 'NaCl(g), μ ≈ 9.0 D',
     dH: '0',
@@ -53,6 +63,8 @@ export const PHASE_B_EXPERIMENTS = [
   {
     id: 'water_dimer',
     name: 'Water Dimer (H-bond)',
+    layman: 'Two water molecules sticking together',
+    category: 'Validation',
     icon: '💧',
     equation: '2 H₂O → (H₂O)₂, Dₑ ≈ 20.9 kJ/mol',
     dH: '−21',
@@ -62,6 +74,8 @@ export const PHASE_B_EXPERIMENTS = [
   {
     id: 'nacl_crystal',
     name: 'Rock-Salt Crystal (NaCl)',
+    layman: 'A table salt crystal',
+    category: 'Validation',
     icon: '🧂',
     equation: 'NaCl(s) → Na⁺(g) + Cl⁻(g), U ≈ 785 kJ/mol',
     dH: '+785',
@@ -71,6 +85,8 @@ export const PHASE_B_EXPERIMENTS = [
   {
     id: 'oil_water',
     name: 'Oil and Water (CH₄ + H₂O)',
+    layman: 'Oil and water, freshly mixed',
+    category: 'Dissolving',
     icon: '🫧',
     equation: 'CH₄ + H₂O mixture → separated phases',
     dH: '0',
@@ -84,6 +100,8 @@ export const PHASE_B_EXPERIMENTS = [
   {
     id: 'nh3_hcl',
     name: 'Ammonia + Hydrogen Chloride',
+    layman: 'Ammonia meets hydrochloric acid fumes',
+    category: 'Acids & bases',
     icon: '🌫️',
     equation: 'NH₃ + HCl → NH₄⁺Cl⁻',
     dH: '−176',
