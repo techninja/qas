@@ -1,0 +1,920 @@
+{
+  "pbtResults": {
+    "5.3 Parity property test: CLI, Wasm, and Worker final state hashes are equal under random trap+impulse command files": {
+      "status": "passed",
+      "lastRunTimestamp": 1796187561941
+    }
+  },
+  "executionHistory": {
+    "1.1 Add Trap state and the `traps.rs` module": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871153
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172882947
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796177899498
+      }
+    ],
+    "2.1 Add `wasm_set_trap`, `wasm_set_group_trap`, `wasm_clear_trap` exports in `lib.rs` (wasm32), resetting traps on `wasm_init`, scene load, and clear": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871342
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796177911978
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796179244064
+      }
+    ],
+    "2.2 Carry External_Work to the browser": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871388
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796179245264
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796180830984
+      }
+    ],
+    "3.1 Extend `wasm-kernel/src/bin/qas_sim/commands.rs` with `Trap` (single `slot` and group `slots`) and `Impulse` variants in the `Command` enum, `parse`, and `apply`": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871466
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796177912232
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796179244183
+      }
+    ],
+    "4.1 Add the `trap` handler to `src/sim/simCoreControlCmds.js` (single by `id`, group by `ids`, mapping ids → slots); confirm `impulse` and the frame-stamped `submit`/`applyDue` path carry both": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871668
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796179246217
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796180832366
+      }
+    ],
+    "4.2 Add `wasmSetTrap` (single and group) and `wasmClearTrap` to `src/sim/wasmBridgeCommands.js`; `wasmAddImpulse` already exists": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871748
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796179247164
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796180835239
+      }
+    ],
+    "5.2 Extend the `scripts/parity/` case generator to emit Trap and Impulse Commands (CLI by slot, worker by id) from one case": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871790
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796180849306
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796181975741
+      }
+    ],
+    "6. Checkpoint - Kernel input channels, parity, and replay": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871830
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796181976074
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796190034226
+      }
+    ],
+    "7.1 `src/utils/uiPersist.js`: namespaced local-storage get/set with a safe fallback on absent or corrupt storage": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871882
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796190034992
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796191525492
+      }
+    ],
+    "7.2 Extend `ICON_MAP` in `scripts/build-icons.js` with the Lucide glyphs the toolbar and tools need and regenerate `src/icons.json`": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871915
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796190036135
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796191525674
+      }
+    ],
+    "8.1 `src/pages/sandbox/sandboxFieldSelect.js`: pure `nextSelection(current, pick)` implementing the Selection model": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871944
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796190046693
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796191526370
+      }
+    ],
+    "8.3 `src/sim/trapTool.js`: Tool registry (Optical_Tweezer default, AFM_Tip) with Force_Caps; `grabAtom`, `grabMolecule` (group trap with the molecule's ids), `releaseTrap`, sending `trap` Commands": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172871972
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796192146894
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796193414319
+      }
+    ],
+    "8.4 Update `src/pages/sandbox/sandboxFieldUnits.js` with the Finger_Speed_Map and the Speed_Cap clamp": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872012
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796190047811
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796191527276
+      }
+    ],
+    "8.6 Rewrite `src/pages/sandbox/sandboxFieldPointer.js`: pick atom vs empty space on pointerdown; per-pointer trap map for multitouch; tap-select, drag-trap, long-press-slingshot routing": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872060
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796193427244
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796195269220
+      }
+    ],
+    "8.7 `src/pages/sandbox/sandboxFieldCamera.js`: empty-space pan and pinch-zoom writing view settings only (no Commands)": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872138
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796192147843
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796193413579
+      }
+    ],
+    "8.8 Update `src/pages/sandbox/sandboxFieldAim.js`: Slingshot sends `impulse`, shows Kick_Energy in kJ/mol, slows and restores the time scale": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872209
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796193427415
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796195269359
+      }
+    ],
+    "9.1 Rework `src/index.html`: canvas as the primary surface, remove the Antigravity Spec button, its modal, and the Gaussian Splat PoC badge; add mount containers for the toolbar, panels, and drawer": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872272
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796191537289
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796192139351
+      }
+    ],
+    "9.2 `app-toolbar` organism: movable, autohiding, reappearing bar rendering the Default_Tools and the active-tool indicator with Icon_Set icons; position and autohide persisted; Reduced_Motion disables the transition; 44 px targets, keyboard operable, accessible names": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872319
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796193428026
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796195269786
+      }
+    ],
+    "9.3 `floating-panel` molecule: three Panel_States with the pure `nextPanelState(s)` helper, drag, and persistence": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872358
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796192149421
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796193414867
+      }
+    ],
+    "9.5 Move the Inspector, reaction log, and species list into default-view Floating_Panels (molecule and atom shown together) and add the Energy_Readout panel reading External_Work from the Snapshot": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872405
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796193428984
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796195270823
+      }
+    ],
+    "9.6 `developer-drawer`: mount `physics-controls`, `thermo-plot`, the quark and Morse canvases, and the preset selector; move the `#physicsPanel` mount out of `sandbox-view.js`; default to collapsed": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872466
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796195279049
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796196339500
+      }
+    ],
+    "10.1 Add the display-only `layman` and `category` fields to the entries in `src/data/experimentCatalog*.js`": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872504
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796190048904
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796191528780
+      }
+    ],
+    "10.2 `src/sim/labGallery*.js` plus a component: a full-canvas, category-grouped card gallery (Layman_Title, formula, `app-icon`) with search and tag filters; selecting a card loads the scene by id; replace the dropdown Lab drawer opener": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872542
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796192150188
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796193413400
+      }
+    ],
+    "11.1 Update `src/pages/sandbox/sandbox-view.js` and `sandboxEvents*.js` to mount the toolbar, panels, drawer, and gallery, bind the new pointer and camera handlers, retire the UI's position-pin drag path, and feed the Energy_Readout from Snapshots": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872594
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796196347056
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796197707633
+      }
+    ],
+    "12.1 Extend `scripts/perf/simFps.js` to report render frames per second for the ~200- and ~400-atom reference scenes, the simulation isolation under a slowed renderer, and the interaction latency, each against its Performance_Budget, and record the Reference_Device": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872679
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796197719743
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796199004879
+      }
+    ],
+    "13. Checkpoint - Canvas-first shell, interaction, gallery, drawer, and budgets": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872719
+      },
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796199005097
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796230378527
+      }
+    ],
+    "14.1 Add `slabDepth` and `slabThickness` to `SimState.view`; in `renderView.js` add the in-slab test and the blur/dim factor by depth distance; gate `pickAtom` to in-slab atoms; keep the 2D orthographic mode as a thin slab": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872770
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231534946
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242602123
+      }
+    ],
+    "14.2 Extend `sandboxFieldCamera.js` with the focal-depth gesture (scroll, drag, pinch) moving the slab, zoom about the gesture focus, and the locality region": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872820
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231535037
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242602173
+      }
+    ],
+    "15.1 `src/sim/splat/`: feature-detect `navigator.gpu`; a WGSL instanced-Gaussian pipeline drawing illustrative valence densities from quantum numbers, partial-charge-driven size and colour, bonded-density blending, and the illustrative label; Canvas_Renderer fallback": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872896
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231535101
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242602248
+      }
+    ],
+    "15.2 Select the renderer in `sandbox-view.js` (Splat when WebGPU is present, Canvas otherwise), with a runtime fallback on context loss": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172872955
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231535159
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242602336
+      }
+    ],
+    "16. Checkpoint - 3D focal slab and orbital splats": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172873001
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231535237
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242602403
+      }
+    ],
+    "17.1 Extend `src/utils/audioSynth*.js`: a per-species voice with vibrational-frequency-to-audible-pitch mapping (heavier isotope lower), bond form and break notes (pitch by bond type, loudness by energy) from Snapshot bond events, collision clicks from Snapshot velocity changes, and a master mute and volume; off by default; reads Snapshots only": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172873049
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231535316
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242602456
+      }
+    ],
+    "17.2 Wire the toolbar Audio toggle to the Audio_Engine and keep the deferred-layers note in the design": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172873093
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231535406
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242602513
+      }
+    ],
+    "18. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796172873161
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231535493
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242602577
+      }
+    ],
+    "1. Kernel: Trap and Impulse input channels": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796177900503
+      }
+    ],
+    "3. Kernel: CLI Commands_File trap and impulse replay": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796179244294
+      }
+    ],
+    "2. Kernel: Wasm exports and snapshot plumbing": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796180831029
+      }
+    ],
+    "4. Command_Channel: trap handler and page bridge": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796180835687
+      }
+    ],
+    "5. Determinism, parity, and replay": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796181975782
+      }
+    ],
+    "7. Shared UI infrastructure": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796191525714
+      }
+    ],
+    "10. Lab_Gallery": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796193413474
+      }
+    ],
+    "8. Interaction logic: selection, tools, gestures": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796195269409
+      }
+    ],
+    "9. Canvas-first shell and chrome": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796196339543
+      }
+    ],
+    "11. Wire Phase 1 together": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796197707715
+      }
+    ],
+    "12. Performance harness and budgets": [
+      {
+        "executionId": "cad560d8-e228-414a-a6ea-ae0dc6b1d6d3",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796199004987
+      }
+    ],
+    "19.1 Panel state model rework": [
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231534132
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231545831
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796233491357
+      }
+    ],
+    "19.3 Diagnose and fix grab tools having little or no effect with a mouse on desktop": [
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231534289
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796233502375
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796235418840
+      }
+    ],
+    "19.5 Slingshot restore, desktop affordance, and aim pause": [
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231534358
+      }
+    ],
+    "19.7 Trap visualization": [
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231534402
+      }
+    ],
+    "19.9 Fullscreen toggle on the toolbar": [
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231534486
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242601505
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796252442329
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796253604058
+      }
+    ],
+    "19.11 Fix the selection regression": [
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231534651
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242601540
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796252442568
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796253605007
+      }
+    ],
+    "19.13 Paused display freeze": [
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231534714
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796233502670
+      },
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796235420541
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242601584
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242610869
+      }
+    ],
+    "19.15 Decompose every file over 150 lines after formatting": [
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231534760
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242601624
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796253611603
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796254352986
+      }
+    ],
+    "19.16 Commit and push Phase 1 and the follow-ups": [
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231534816
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242601692
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796254353209
+      }
+    ],
+    "20. Checkpoint - Phase 1 follow-ups": [
+      {
+        "executionId": "6f86adee-6125-4a53-8c10-5cb582cb0397",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796231534880
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242602073
+      }
+    ],
+    "19.5 Slingshot as a selectable tool and device-dependent default": [
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242601328
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242620960
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796244529431
+      }
+    ],
+    "19.7 Trap and aim visualization for every grab tool and the Slingshot": [
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242601428
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796250756466
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796252429342
+      }
+    ],
+    "19.17 Force_Hand: damped Trap kernel channel and the Force_Hand tool": [
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242601739
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796244530274
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796250748271
+      }
+    ],
+    "19.18 Composite tool icons": [
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242601888
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796250756984
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796252430228
+      }
+    ],
+    "19.19 Toolbar overflow so the bar never wraps at 768 px": [
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796242601957
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796250767075
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796252431149
+      }
+    ]
+  }
+}

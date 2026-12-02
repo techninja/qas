@@ -1,0 +1,497 @@
+# Requirements Document
+
+## Introduction
+
+This feature reworks the Quantum Atomic Sandbox front end from a developer-oriented, multi-panel page into a canvas-first interactive environment. The goal is a drop-in tablet experience where a person immediately taps and drags atoms and molecules, crashes them together, and gets an intuitive feel for how infinitely small particles move and interact to produce everyday macroscopic behaviour. The canvas renderer becomes the primary surface; controls become movable, expandable toolbars and panels over it; developer-only tools move into an advanced drawer.
+
+This is a UI and interaction spec. It does not change physics. The Physics_Kernel is parked at the current BASELINE (see `.kiro/specs/realism-expansion/`). The only kernel additions are two deterministic input channels — a Trap (external spring force) command and an Impulse command — that let the UI hand user interaction to the kernel as frame-stamped commands. With no such input, every trajectory, the Golden_Test output, and the start-of-feature state hashes stay byte-identical to the values at the start of this feature.
+
+The work is one spec in three phases, in this order, each ending with a checkpoint that stops for the maintainer:
+
+1. **Phase 1 — Canvas-first shell and interaction.** Remove the Antigravity Spec button and the Gaussian Splat PoC badge; make the canvas the primary surface; add a movable, autohiding top toolbar; three-state floating panels; the Selection model; the kernel-owned Trap (Optical_Tweezer default, AFM_Tip option) and Slingshot interaction with kilojoule-per-mole and "energy you put in" readouts; the new kernel Trap and Impulse commands with CLI replay and CLI/Wasm/Worker parity, Golden, and start-hash tests; the full-canvas Lab_Gallery; the Developer_Drawer; Lucide icon unification; accessibility; and measurable tablet-class performance budgets.
+2. **Phase 2 — 3D focal-plane renderer and orbital splats.** The Focal_Slab 3D view (sharp and interactive inside the slab, blurred and dimmed outside, moved by scroll, drag, or pinch) with the 2D orthographic view kept as a mode; the WebGPU Gaussian Splat_Renderer sampling illustrative valence-orbital densities, with a Canvas_Renderer fallback; locality and zoom controls that render only the region of interest.
+3. **Phase 3 — Audio.** The core Audio_Engine layer: a per-species algorithmic synth with vibrational-frequency-to-pitch mapping, bond form and break notes, and collision clicks, off by default.
+
+Conventions carried over from `.kiro/specs/realism-expansion/`, binding for every phase:
+
+- The Wasm_Build in the Sim_Worker is the single source of truth for simulation state. The Sandbox_UI reads Snapshots and sends Commands only; it calls no Physics_Kernel function on the main thread.
+- The Wasm_Build and the CLI_Harness are compiled from the same Physics_Kernel source and stay bitwise equal, and the Sim_Worker path stays equal to the CLI_Harness.
+- No physics change beyond the Trap and Impulse input channels. Existing scenes, presets, Golden_Test output, and start-of-feature state hashes stay unchanged.
+- Rendering never blocks the simulation: a slow render frame drops Snapshots and never lowers kernel steps per second.
+- Every JavaScript and CSS file added or changed passes the check-only scopes `node scripts/spec.js code lines`, `node scripts/spec.js tests`, and `node scripts/spec.js imports` (≤ 150 lines per code file after formatting, `#` import aliases; worker-scope files use relative imports). No task runs `node scripts/spec.js all`, because that scope rewrites files across the repository.
+- Tests run through `node scripts/test.js node|browser` (node `--test` with `fast-check`, component tests with web-test-runner) and the Rust and CLI suites through `npm run check`.
+- The development server on `http://localhost:6342` is never started or stopped by this work.
+
+Out of scope: physics changes of any kind beyond the two input channels; new elements, scenes, or reactions; the deferred audio layers (spatial panning, temperature-noise texture, reaction-heat swell, and the mixer); and server or deployment changes.
+
+**Phase 1 follow-ups (checkpoint 13 feedback, 2026-12-01).** The maintainer tested Phase 1 in desktop browsers and on a tablet. Zoom works well and tablet performance is good. The windowing and the Toolbar are much closer to the goal but not finished. Accepted as-is for now: the 2–3-frame tail of the trap-drawn latency, the busy Lab_Gallery, and the prettier and eslint formatting output. The follow-ups rework the Floating_Panel states (Requirement 3), restore the Selection highlight and Inspector update (Requirement 5), make grab tools work the same with a mouse as on touch (Requirement 6), restore the Slingshot with a desktop affordance and an aim pause (Requirement 8), add the decomposition and commit rules (Requirement 19), and add the trap visualization, the fullscreen toggle, and the paused-display freeze (Requirements 24–26). New criteria are appended to the existing requirements; no existing requirement is renumbered.
+
+**Phase 1 follow-ups (hands-on testing, 2026-12-01).** A second round of maintainer testing found the Optical_Tweezer barely moves anything — it is physically honest at piconewtons, below the thermal wander (the Requirement 19.3 diagnosis: the capped drift speed is cap/(m·γ), about 3 pm/s for the 50 pN tweezer and 150 pm/s for the 2.5 nN AFM_Tip, invisible against thermal wander) — and the AFM_Tip lags the pointer. Destruction is part of a sandbox, so the follow-ups add the Force_Hand, an explicitly unphysical 1:1 mover (Requirement 27); make the default Tool depend on the Primary_Pointer, so a desktop click-and-drag aims the Slingshot and a tablet touch-drag moves 1:1 (Requirement 28, changing Requirement 4.4); extend the Trap channel with an optional damping term and target velocity (Requirement 12.7); keep the Optical_Tweezer physically honest and say so in its tool description (Requirement 7.5); extend the trap visualization to every grab Tool and the Slingshot with a force-field hint and a distinct Force_Hand style (Requirements 24.9–24.12); add composite tool icons built from Lucide glyphs (Requirements 16.4–16.6); and add a Toolbar_Overflow so the Toolbar never wraps at 768 px (Requirement 29). New criteria are appended; no existing requirement is renumbered.
+
+| Phase | Requirements |
+|---|---|
+| Phase 1 (shell, interaction, kernel commands) | 1–19 |
+| Phase 1 follow-ups (checkpoint 13 feedback) | 3 (reworked), 5.7–5.9, 6.9–6.10, 8 (8.1, 8.2, and 8.6 changed; 8.7–8.10 added), 19 (19.1 changed; 19.5–19.8 added), 24–26 |
+| Phase 1 follow-ups (hands-on testing) | 4.1 and 4.4 (changed), 7.5, 12.7, 16.4–16.6, 24.9–24.12, 27–29 |
+| Phase 2 (3D focal slab, orbital splats) | 20–22 |
+| Phase 3 (audio) | 23 |
+
+## Glossary
+
+- **QAS**: The Quantum Atomic Sandbox application in this repository.
+- **Physics_Kernel**: The Rust crate in `wasm-kernel/`, the single source of truth for forces, integration, bonds, boundaries, and now the Trap and Impulse input channels.
+- **CLI_Harness**: The native `qas_sim` binary built from `wasm-kernel/src/bin/qas_sim.rs` and `wasm-kernel/src/bin/qas_sim/`.
+- **Wasm_Build**: The `wasm-pack` build of the Physics_Kernel copied to `src/vendor/wasm-kernel/`.
+- **Sim_Worker**: The Web Worker (`src/sim/simWorker.js` and `src/sim/simCore*.js`) that steps the Wasm_Build on its own loop, independent of rendering.
+- **Command_Channel**: The Sim_Worker command protocol (`src/sim/simProtocol*.js`, `src/sim/simCore*Cmds.js`) through which the Sandbox_UI sends frame-stamped Commands to the Sim_Worker.
+- **Command**: One Command_Channel message, optionally carrying an `atFrame` frame stamp, applied at a frame boundary.
+- **Snapshot**: One read-only simulation frame the Sim_Worker publishes through the triple buffer (`src/sim/simProtocol*.js`), carrying atom ids, positions, velocities, bonds, and Observables.
+- **Observables**: The per-frame scalar block in a Snapshot (frame, temperature, pressure, energies, counts), extended by this feature with External_Work.
+- **Scene_Catalog**: The Rust scene definitions in `wasm-kernel/src/scenes.rs` and `wasm-kernel/src/layout.rs`.
+- **Experiment_Catalog**: The display metadata in `src/data/experimentCatalog*.js`.
+- **Sandbox_UI**: The sandbox page in `src/pages/sandbox/` and its controls, components, and renderer modules.
+- **Canvas_Renderer**: The 2D canvas renderer (`src/sim/renderer.js`, `src/sim/renderView.js`, and the `renderer*.js` passes) that draws the newest Snapshot.
+- **Splat_Renderer**: The WebGPU Gaussian-splat renderer added in Phase 2 that draws illustrative orbital densities, with the Canvas_Renderer as its fallback.
+- **Toolbar**: The primary control bar docked over the canvas, movable by the user and able to autohide.
+- **Floating_Panel**: A control surface over the canvas that the user can move and that has a Panel_State of bar, window, or docked.
+- **Panel_State**: One of the three states of a Floating_Panel: `bar` (the minimum: the Panel_Header only), `window` (a small floating window whose height fits its content up to 40 % of the panel layer height), or `docked` (pinned to the left or right edge of the canvas at the full available height below the Toolbar). The earlier `collapsed` (handle or icon only) and `tall` (full scrollable window) states are retired; persisted records holding them are migrated to `bar` and `window`.
+- **Panel_Header**: The header strip of a Floating_Panel. The Panel_Header holds the panel title, the panel's one-line summary where the panel provides one, and the panel's buttons. The whole Panel_Header except its buttons is the drag handle.
+- **Hide_All_Toggle**: The Toolbar control, also bound to the `H` key, that hides every Floating_Panel and the Developer_Drawer at once and shows them again in their previous states.
+- **Fullscreen_Toggle**: The Toolbar control that enters and exits fullscreen through the Fullscreen API or its WebKit-prefixed form.
+- **Tether**: The view-only line the Canvas_Renderer draws from a trapped atom, or from a trapped molecule's centre of mass, to the Trap target.
+- **Pointer_Events_API**: The W3C Pointer Events interface (`pointerdown`, `pointermove`, `pointerup`, `pointercancel`, and pointer capture), which reports mouse, pen, and touch input through one event model.
+- **Long_Press_Slop**: The distance, in CSS pixels, that a press may move during the long-press time and still count as a long press.
+- **Tool**: A selectable pointer-interaction mode of the Sandbox_UI (for example Optical_Tweezer, AFM_Tip, Force_Hand, Slingshot). Exactly one Tool is active at a time.
+- **Default_Tools**: The Tools and controls shown in the default view: Optical_Tweezer grab, AFM_Tip, Force_Hand, Slingshot, the Lab_Gallery opener, a spawn control, a temperature control, the Spark control, the Audio toggle, pause and step, and reset and clear.
+- **Developer_Drawer**: The advanced panel holding the developer-oriented controls moved out of the default view: the quark and nucleon view, the Morse-well and electronegativity view, the KernelConfig preset selector, the raw physics sliders, single-step, plane alignment, and the temperature and total-energy chart with raw statistics.
+- **Selection**: The current user selection: a selected molecule (a set of atom ids), a marked atom within a selection, or nothing.
+- **Trap**: A kernel-applied external spring force on one atom, F = −k·(x_atom − x_target), optionally with a damping term −c·(v_atom − v_target), limited by a Force_Cap, where x_target is the pointer position in simulation coordinates. A Trap is set, updated, and cleared through the Trap_Command.
+- **Optical_Tweezer**: The piconewton Trap Tool, with a Force_Cap on the order of piconewtons, too weak to break a covalent bond or to drag a molecule against thermal motion.
+- **AFM_Tip**: A Trap Tool, with a Force_Cap on the order of nanonewtons, strong enough to rupture a covalent bond (single-molecule covalent rupture is on the order of 1–4 nN; see the design for the cited source).
+- **Force_Hand**: An unphysical sandbox Tool that moves a grabbed atom, or a selected molecule's centre of mass, nearly 1:1 with the pointer. It is a stiff, near-critically-damped Trap with a large Force_Cap (tens of nanonewtons or more), so it can rip bonds apart. It is labelled a sandbox force, not a real instrument.
+- **Primary_Pointer**: The device's primary pointing device, classified as fine (a mouse or stylus, `matchMedia('(pointer: fine)')`) or coarse (touch), used to pick the Device_Default_Tool.
+- **Device_Default_Tool**: The Tool active on first load when no Tool is persisted: the Slingshot where the Primary_Pointer is fine, the Force_Hand where it is coarse.
+- **Toolbar_Overflow**: A Toolbar "more" menu or collapsible tool group that holds the controls that do not fit on one Toolbar row, so the Toolbar never wraps onto the panels.
+- **Force_Cap**: The maximum magnitude of a Trap force, in kernel force units, set by the active Trap Tool.
+- **Slingshot**: The Tool that aims a kick at an atom or at the Selection. Aim mode starts on a drag or a long press while the Slingshot is the active Tool, on a secondary-button mouse drag under any Tool, or on a long press with any grab Tool where the Primary_Pointer is coarse. While the user aims, the Slingshot pauses the simulation and maps the pull-back vector to a direction and a Kick_Energy; on release the Slingshot applies an Impulse to the targeted atoms and restores the previous run state.
+- **Kick_Energy**: The translational kinetic energy a Slingshot release imparts to the targeted atoms, displayed in kilojoules per mole.
+- **External_Work**: The cumulative work, in kilojoules per mole, that Traps and Slingshots have done on the atoms since the last scene load, computed in the Physics_Kernel and reported in the Observables.
+- **Energy_Readout**: The Sandbox_UI display of the current External_Work ("energy you put in") and of the live Kick_Energy while aiming a Slingshot.
+- **Camera**: The view transform of the Canvas_Renderer and Splat_Renderer: pan, zoom, and, in 3D, focal depth.
+- **Trap_Command**: The Command that sets, updates, or clears a Trap on one atom by id, carrying the Tool's Force_Cap and spring constant and the target position; frame-stamped like every other Command.
+- **Impulse_Command**: The Command that applies one velocity impulse to one atom by id (the existing `impulse` message), used by the Slingshot.
+- **Commands_File**: The CLI_Harness `--commands` JSON file of frame-stamped Commands replayed by one `qas_sim` run.
+- **Parity_Harness**: The scripts in `scripts/parity/` that run the browser modules under node and compare their results with the CLI_Harness.
+- **Golden_Test**: The Rust test comparing CLI_Harness output under preset `legacy-40a8639` with the recorded files in `wasm-kernel/tests/golden/`.
+- **Start_Hash_Test**: The Rust test `wasm-kernel/tests/start_hashes.rs` that replays every recorded scene × preset cell and compares the final state hash and standard output.
+- **Time_Scale**: The ratio of simulated time to wall-clock time, about 10¹² (simulated time runs about 10¹² times slower than wall time).
+- **Finger_Speed_Map**: The deliberate mapping from pointer speed on the canvas to injected atom velocity, bounded by the Speed_Cap.
+- **Speed_Cap**: The maximum atom velocity, in kernel velocity units, that any pointer gesture may inject.
+- **Lab_Gallery**: The full-canvas visual experiment picker that replaces the current Lab drawer dropdown, showing category-grouped cards with a layman title, formula, and icon, plus search and tag filters.
+- **Layman_Title**: A plain-language experiment name (for example "Burning hydrogen") shown with the chemical formula as a subtitle, where a plain-language name is available.
+- **Icon_Set**: The Lucide icon set, loaded through `src/icons.json` and the `app-icon` atom, used for every Sandbox_UI glyph in place of emoji.
+- **Focal_Slab**: The in-focus depth region of the 3D view: atoms inside the slab are drawn sharp and are interactive; atoms outside are blurred and dimmed.
+- **Audio_Engine**: The Phase 3 audio synthesis module (`src/utils/audioSynth.js` and its additions) that reads Snapshots and plays the core audio layer, off by default.
+- **Reference_Device**: The defined tablet-class browser, viewport, and scene set used to measure the performance budgets, recorded in the design and the performance script.
+- **Performance_Budget**: A measurable render frame rate, simulation-isolation, or interaction-latency target verified by the performance harness (`scripts/perf/simFps.js` and its additions).
+- **Reduced_Motion**: The user or operating-system setting exposed as the `prefers-reduced-motion` media query.
+
+## Requirements
+
+### Requirement 1: Canvas-First Shell
+
+**User Story:** As a drop-in tablet user, I want the simulation canvas to fill the view with controls floating over the canvas, so that I interact with atoms directly instead of reading a developer dashboard.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL render the simulation canvas as the primary surface that fills the available viewport below the header.
+2. THE Sandbox_UI SHALL place every control over the canvas as a Toolbar or a Floating_Panel rather than in fixed left and right columns.
+3. THE Sandbox_UI SHALL remove the Antigravity Spec button and the architecture modal that the button opens.
+4. THE Sandbox_UI SHALL remove the Gaussian Splat PoC badge from the header.
+5. WHILE a render frame takes longer than the Snapshot interval, THE Canvas_Renderer SHALL skip the missed Snapshots and SHALL NOT reduce the Sim_Worker steps per second.
+6. WHEN the viewport is resized, THE Sandbox_UI SHALL resize the canvas to the new viewport within one animation frame.
+
+### Requirement 2: Movable Autohiding Toolbar
+
+**User Story:** As a tablet user, I want a primary toolbar I can move and that gets out of the way, so that the canvas stays unobstructed while I play.
+
+#### Acceptance Criteria
+
+1. THE Toolbar SHALL dock at the top edge of the canvas by default.
+2. WHEN the user drags the Toolbar, THE Toolbar SHALL move to the drag position and SHALL stay within the canvas bounds.
+3. WHERE autohide is enabled, WHEN no pointer input reaches the canvas for the idle interval, THE Toolbar SHALL hide.
+4. WHILE the Toolbar is hidden, WHEN a pointer event reaches the canvas, THE Toolbar SHALL reappear.
+5. WHILE Reduced_Motion is active, THE Toolbar SHALL appear and disappear without a motion transition.
+6. THE Sandbox_UI SHALL persist the Toolbar position and the autohide setting in local storage and SHALL restore both on the next load.
+
+### Requirement 3: Three-State Floating Panels
+
+**User Story:** As a user, I want each panel to shrink to a header bar, open as a small window, or dock to one side, and I want to hide every panel at once, so that I can show, hide, and move things out of the way to watch reactions.
+
+#### Acceptance Criteria
+
+1. THE Floating_Panel SHALL have exactly three Panel_States: `bar`, `window`, and `docked`.
+2. WHEN the user activates a Floating_Panel's state control, THE Floating_Panel SHALL advance to the next Panel_State in the order `bar` → `window` → `docked` → `bar`.
+3. WHILE a Floating_Panel is in the `bar` state, THE Floating_Panel SHALL show only the Panel_Header.
+4. WHILE a Floating_Panel is in the `window` or `docked` state and content exceeds the panel height, THE Floating_Panel SHALL scroll content within the panel.
+5. WHEN the user drags a Floating_Panel by the Panel_Header, THE Floating_Panel SHALL move to the drag position and SHALL stay within the canvas bounds.
+6. THE Sandbox_UI SHALL persist each Floating_Panel's Panel_State, position, dock side, and window height in local storage and SHALL restore them on the next load.
+7. WHILE a Floating_Panel is in the `window` state, THE Floating_Panel SHALL fit its height to its content, up to 40 % of the panel layer height.
+8. WHILE a Floating_Panel is in the `docked` state, THE Floating_Panel SHALL pin to the left or right edge of the canvas and SHALL fill the available height below the Toolbar.
+9. WHEN a Floating_Panel enters the `docked` state, THE Floating_Panel SHALL dock to the canvas edge nearer the panel's centre.
+10. WHEN the user drags a docked Floating_Panel by the Panel_Header past the drag threshold, THE Floating_Panel SHALL change to the `window` state and SHALL follow the drag.
+11. WHEN the user presses a button inside the Panel_Header, THE Floating_Panel SHALL activate that button and SHALL start no drag.
+12. WHERE window resizing is provided, WHEN the user drags the resize grip of a Floating_Panel in the `window` state, THE Floating_Panel SHALL set the window height within the panel layer bounds.
+13. WHEN the Sandbox_UI restores a persisted panel record whose Panel_State is the retired `collapsed` or `tall` value, THE Sandbox_UI SHALL restore `collapsed` as `bar` and `tall` as `window` and SHALL keep the stored position.
+14. WHILE the Floating_Panels are shown, WHEN the user activates the Hide_All_Toggle, THE Sandbox_UI SHALL hide every Floating_Panel and the Developer_Drawer.
+15. WHILE the Floating_Panels are hidden by the Hide_All_Toggle, WHEN the user activates the Hide_All_Toggle, THE Sandbox_UI SHALL show every Floating_Panel in its previous Panel_State and position and SHALL reopen the Developer_Drawer when the Developer_Drawer was open before hiding.
+16. THE Sandbox_UI SHALL offer the Hide_All_Toggle as a Toolbar control and as the `H` key while keyboard focus is outside a text field.
+
+### Requirement 4: Tool Set and Tool Selection
+
+**User Story:** As a drop-in user, I want a small set of obvious tools by default, so that I am not overwhelmed and advanced controls stay out of the way.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL present the Default_Tools in the default view: Optical_Tweezer grab, AFM_Tip, Force_Hand, Slingshot, the Lab_Gallery opener, a spawn control, a temperature control, the Spark control, the Audio toggle, pause and step, and reset and clear.
+2. THE Sandbox_UI SHALL place controls not in the Default_Tools in the Developer_Drawer.
+3. WHEN the user selects a Tool, THE Sandbox_UI SHALL make that Tool the active Tool and SHALL deactivate the previously active Tool.
+4. WHEN the Sandbox_UI loads with no persisted Tool, THE Sandbox_UI SHALL set the Device_Default_Tool (Requirement 28) as the active Tool.
+5. THE Sandbox_UI SHALL show which Tool is active.
+
+### Requirement 5: Selection Model
+
+**User Story:** As a user, I want tapping to select a whole molecule and then a single atom, so that tools act on exactly what I mean.
+
+#### Acceptance Criteria
+
+1. WHEN the user taps an atom without dragging and no Selection contains that atom, THE Selection SHALL become the molecule containing that atom, with that atom marked.
+2. WHEN the user taps an atom without dragging and the Selection already contains that atom's molecule, THE Selection SHALL narrow to that single atom.
+3. WHEN the user taps empty space without dragging, THE Selection SHALL become empty.
+4. WHILE the Selection is non-empty, THE Sandbox_UI SHALL show the selected molecule information and the marked atom information together in the Inspector.
+5. WHILE a whole molecule is selected, a Tool action SHALL act on the whole molecule.
+6. WHILE a single atom is selected, a Tool action SHALL act on that atom.
+7. WHILE a whole molecule is selected, THE Canvas_Renderer SHALL draw the selection highlight around the selected molecule and SHALL mark the marked atom.
+8. WHILE a single atom is selected, THE Canvas_Renderer SHALL draw the selection highlight around that atom.
+9. WHEN the Selection changes, THE Sandbox_UI SHALL update the Inspector to the new Selection within one animation frame.
+
+### Requirement 6: Real-Time Grab Trap
+
+**User Story:** As a user, I want to grab an atom and feel it jitter and resist, so that dragging and throwing feel physical rather than scripted.
+
+#### Acceptance Criteria
+
+1. WHEN the user begins a drag on an atom with the Optical_Tweezer or AFM_Tip active, THE Sandbox_UI SHALL send a Trap_Command that attaches a Trap to that atom with the active Tool's Force_Cap.
+2. WHILE a Trap is attached, THE Physics_Kernel SHALL apply the force F = −k·(x_atom − x_target) to the trapped atom, limited in magnitude to the Force_Cap, where x_target is the pointer position in simulation coordinates.
+3. WHILE a Trap is attached, THE Physics_Kernel SHALL keep the trapped atom under the thermostat so that the trapped atom jitters thermally and so that work done by wiggling the Trap is drained by the thermostat.
+4. WHEN the user releases a Trap, THE Sandbox_UI SHALL send a Trap_Command that clears the Trap, and THE Physics_Kernel SHALL keep the atom's current velocity.
+5. WHILE more than one pointer is active, THE Sandbox_UI SHALL maintain one independent Trap per pointer.
+6. WHEN two pointers trap two atoms of one molecule and move apart, THE Physics_Kernel SHALL apply each Trap independently so that the molecule is pulled apart.
+7. WHILE the Selection is a whole molecule and the user drags it, THE Sandbox_UI SHALL send a Trap that acts on the molecule's centre of mass and SHALL distribute the force across the molecule's atoms in proportion to mass.
+8. THE Sandbox_UI SHALL move no atom position directly and SHALL change atom positions only through Commands applied by the Physics_Kernel.
+9. THE Sandbox_UI SHALL receive canvas pointer input from mouse, pen, and touch through the Pointer_Events_API.
+10. WHEN the user drags an atom with the primary button of a mouse, with a pen, or with a touch along the same path, THE Sandbox_UI SHALL send the same sequence of Trap_Commands.
+
+### Requirement 7: AFM Tip Tool
+
+**User Story:** As a curious user, I want a stronger tool that can tear atoms off a molecule, so that I can break bonds on purpose.
+
+#### Acceptance Criteria
+
+1. THE Optical_Tweezer Force_Cap SHALL be on the order of piconewtons and SHALL be too weak to rupture a covalent bond.
+2. WHERE the AFM_Tip is the active Tool, THE AFM_Tip Force_Cap SHALL be on the order of nanonewtons and SHALL be able to rupture a covalent bond.
+3. THE design document SHALL cite a source for the covalent rupture force range used to set the AFM_Tip Force_Cap, or SHALL mark the value pending a source.
+4. WHEN the user drags a single atom of a molecule with the AFM_Tip active and past the rupture force, THE Physics_Kernel SHALL let the bond break through the existing bond dynamics.
+5. THE Sandbox_UI SHALL present the Optical_Tweezer tool description stating that a real optical trap cannot drag a molecule against thermal motion, so the Optical_Tweezer pull is deliberately small.
+
+### Requirement 8: Slingshot
+
+**User Story:** As a user, I want to pull back and launch an atom like a molecular beam, so that I can aim collisions with a known energy.
+
+#### Acceptance Criteria
+
+1. WHEN the user long-presses an atom or the Selection with the Slingshot active, or with any grab Tool active WHERE the Primary_Pointer is coarse, THE Slingshot SHALL enter aim mode.
+2. WHILE the Slingshot is in aim mode, THE Sim_Worker SHALL pause the simulation so that no frame advances.
+3. WHILE the Slingshot is in aim mode, THE Slingshot SHALL map the pull-back vector to a fire direction and a Kick_Energy.
+4. WHILE the Slingshot is in aim mode, THE Energy_Readout SHALL show the current Kick_Energy in kilojoules per mole next to the relevant bond energies and reaction barriers.
+5. WHEN the user releases the Slingshot, THE Sandbox_UI SHALL send an Impulse_Command to each targeted atom that applies the aimed Kick_Energy.
+6. WHEN the user releases or cancels the Slingshot, THE Sim_Worker SHALL restore the run state (running or paused) and the simulation speed that were in effect before aim mode began.
+7. WHILE the Slingshot is the active Tool, WHEN the user presses an atom or the Selection and drags past the drag threshold, THE Slingshot SHALL enter aim mode without waiting for a long press.
+8. WHERE the pointer is a mouse, WHEN the user drags an atom or the Selection with the secondary mouse button, THE Slingshot SHALL enter aim mode.
+9. WHEN a press on an atom stays within the Long_Press_Slop for the long-press time and a long press enters aim mode under the active Tool and Primary_Pointer (criterion 1), THE Slingshot SHALL enter aim mode for mouse, pen, and touch input alike.
+10. WHEN the user releases the Slingshot, THE Sandbox_UI SHALL send the Impulse_Commands before restoring the run state, so that the Impulse applies at the first frame that runs after the aim.
+
+### Requirement 9: Camera Gestures
+
+**User Story:** As a user, I want dragging empty space to move the camera, so that panning and zooming never fight with grabbing atoms.
+
+#### Acceptance Criteria
+
+1. WHEN the user begins a drag on empty space, THE Camera SHALL pan.
+2. WHEN the user performs a two-pointer pinch on empty space, THE Camera SHALL zoom.
+3. WHERE the view is 3D, WHEN the user performs the focal-depth gesture, THE Camera SHALL move the focal depth.
+4. WHILE a drag began on an atom, THE Sandbox_UI SHALL treat the drag as a Trap or Slingshot and SHALL NOT move the Camera.
+5. WHILE a drag began on empty space, THE Sandbox_UI SHALL treat the drag as a Camera gesture and SHALL NOT create a Trap.
+
+### Requirement 10: Energy Readouts
+
+**User Story:** As a learner, I want to see how much energy I am putting in, so that I can relate my pushes to bond energies.
+
+#### Acceptance Criteria
+
+1. THE Physics_Kernel SHALL accumulate the External_Work done by every Trap and Impulse since the last scene load and SHALL report the External_Work in the Observables.
+2. THE Energy_Readout SHALL show the current External_Work in kilojoules per mole, read from the latest Snapshot.
+3. WHEN a scene is loaded or cleared, THE Physics_Kernel SHALL reset the External_Work to zero.
+4. THE Energy_Readout SHALL read every displayed value from Snapshots and SHALL call no Physics_Kernel function on the main thread.
+
+### Requirement 11: Time-Scale and Finger-Speed Mapping
+
+**User Story:** As a user, I want a casual swipe to inject a sensible amount of energy, so that flicking an atom does not create plasma.
+
+#### Acceptance Criteria
+
+1. THE design document SHALL define the Finger_Speed_Map from pointer speed on the canvas to injected atom velocity, together with the Time_Scale it is derived from.
+2. THE Sandbox_UI SHALL limit the atom velocity injected by any pointer gesture to the Speed_Cap.
+3. WHEN a pointer gesture would map to an atom velocity above the Speed_Cap, THE Sandbox_UI SHALL clamp the injected velocity to the Speed_Cap.
+4. THE design document SHALL state the Speed_Cap value and the reasoning that keeps casual swipes below plasma-level energies.
+
+### Requirement 12: Kernel-Owned Trap and Impulse Input Channels
+
+**User Story:** As a maintainer, I want all interaction to reach the kernel as frame-stamped commands, so that the kernel stays the single source of truth and sessions replay exactly.
+
+#### Acceptance Criteria
+
+1. THE Physics_Kernel SHALL provide a Trap input channel that sets, updates, and clears a Trap on one atom with a spring constant, a Force_Cap, and a target position.
+2. THE Physics_Kernel SHALL provide an Impulse input channel that applies one velocity impulse to one atom.
+3. THE Command_Channel SHALL carry the Trap_Command and the Impulse_Command as frame-stamped Commands addressed by atom id.
+4. WHEN the Sandbox_UI applies a Trap or an Impulse, THE Sandbox_UI SHALL send the corresponding Command to the Sim_Worker and SHALL NOT change atom positions or velocities on the main thread.
+5. WHEN a Trap_Command or an Impulse_Command carries the frame stamp f, THE Sim_Worker SHALL apply the Command at the start of frame f, as the CLI_Harness applies the same Command at frame f.
+6. THE CLI_Harness Commands_File parser SHALL accept the Trap and Impulse command types in addition to the existing command types.
+7. THE Trap input channel SHALL accept an optional damping coefficient and an optional target velocity, and WHILE neither is supplied THE Physics_Kernel SHALL apply the undamped capped spring force exactly as before, so that a run with no damping input keeps every trajectory, the Golden_Test output, and the start-of-feature state hashes byte-identical.
+
+### Requirement 13: Determinism, Parity, and Backward Compatibility
+
+**User Story:** As a maintainer, I want the input channels to leave all validated physics untouched and to replay identically everywhere, so that the UI rework cannot silently change results.
+
+#### Acceptance Criteria
+
+1. WHILE no Trap, Impulse, or Slingshot input is applied, THE Physics_Kernel SHALL produce the same final state hash and standard output for every Scene_Catalog scene, preset, seed, and frame count as the Physics_Kernel produced at the start of this feature.
+2. THE Golden_Test SHALL pass against the golden files recorded before this feature, with preset `legacy-40a8639`.
+3. THE Start_Hash_Test SHALL pass for every recorded scene × preset cell.
+4. FOR ALL scenes, seeds, presets, frame counts, and a given Commands_File of Trap and Impulse Commands, the Wasm_Build final state hash SHALL be bitwise equal to the CLI_Harness final state hash for the same inputs.
+5. THE Parity_Harness SHALL drive the Sim_Worker path for a Commands_File that contains Trap and Impulse Commands and SHALL compare its final state hash with the CLI_Harness.
+6. THE QAS test suite SHALL include a replay test that runs one recorded session of Trap and Impulse Commands through the CLI_Harness and the Sim_Worker and SHALL assert their final state hashes are equal.
+
+### Requirement 14: Lab Gallery
+
+**User Story:** As an educator, I want a visual experiment picker with plain-language names, so that a student can find an experiment without reading formulas.
+
+#### Acceptance Criteria
+
+1. THE Lab_Gallery SHALL present the Experiment_Catalog as category-grouped cards, each card showing the experiment's Layman_Title, chemical formula, and icon.
+2. WHERE an experiment has a Layman_Title, THE Lab_Gallery SHALL show the Layman_Title as the card title and the chemical formula as a subtitle.
+3. THE Lab_Gallery SHALL provide a text search over experiment name, formula, and tags, and SHALL provide tag filters.
+4. WHEN the user selects an experiment card, THE Lab_Gallery SHALL load that experiment's scene through the Sim_Worker by Scene_Catalog id and SHALL close the Lab_Gallery.
+5. THE Lab_Gallery SHALL list every Experiment_Catalog entry that the current Lab drawer lists.
+
+### Requirement 15: Developer Drawer
+
+**User Story:** As a developer, I want the advanced kernel controls collected in one drawer, so that the default view stays simple while the tools remain available.
+
+#### Acceptance Criteria
+
+1. THE Developer_Drawer SHALL contain the quark and nucleon view, the Morse-well and electronegativity view, the KernelConfig preset selector, the raw physics sliders, the single-step control, the plane-alignment toggle, and the temperature and total-energy chart with raw statistics.
+2. THE Sandbox_UI SHALL keep the atom and molecule Inspector, the reaction log, and the live species list in the default view.
+3. WHILE the Developer_Drawer is closed, THE Sandbox_UI SHALL hide every control listed in the Developer_Drawer.
+4. WHEN the user opens or closes the Developer_Drawer, THE Sandbox_UI SHALL show or hide the Developer_Drawer without reloading the scene.
+5. THE Developer_Drawer controls SHALL send Commands and read Snapshots through the same Command_Channel and Snapshot path as the rest of the Sandbox_UI.
+
+### Requirement 16: Icon Unification
+
+**User Story:** As a user, I want consistent, legible icons, so that the interface looks coherent across devices.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL render every toolbar and control glyph through the Icon_Set.
+2. WHEN a new glyph is needed, THE QAS repository SHALL add the Lucide icon to the `src/icons.json` build input rather than embed an emoji or inline SVG in a component.
+3. THE Sandbox_UI SHALL replace the emoji glyphs on the Default_Tools controls with Icon_Set icons.
+4. WHERE a Default_Tools glyph is not expressed by a single Lucide icon, THE QAS repository SHALL build a composite icon by combining Lucide glyphs into a small custom SVG generated alongside `src/icons.json` by `scripts/build-icons.js`.
+5. THE composite icons SHALL keep Lucide's stroke style, and THE QAS repository SHALL attribute them under Lucide's ISC licence in `THIRD_PARTY_NOTICES.md`.
+6. THE QAS test suite SHALL include a test that every composite icon is generated and resolves through the Icon_Set.
+
+### Requirement 17: Accessibility
+
+**User Story:** As a user with accessibility needs, I want large touch targets, keyboard operation, reduced motion, and silence by default, so that the sandbox is usable for me.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL give every Toolbar and Default_Tools control a touch target of at least 44 by 44 CSS pixels.
+2. THE Sandbox_UI SHALL make every Toolbar and Default_Tools control operable by keyboard, including focusing the control and activating the control.
+3. WHILE Reduced_Motion is active, THE Sandbox_UI SHALL omit non-essential motion transitions.
+4. THE Audio_Engine SHALL be off by default and SHALL produce no sound until the user enables audio.
+5. THE Sandbox_UI SHALL give each interactive control an accessible name.
+
+### Requirement 18: Performance Budgets
+
+**User Story:** As a user on a tablet, I want the sandbox to stay smooth, so that interaction feels immediate.
+
+#### Acceptance Criteria
+
+1. THE design document SHALL define the Reference_Device, viewport, and scenes used to measure every Performance_Budget.
+2. WHILE rendering the reference scene of about 200 atoms on the Reference_Device, THE Canvas_Renderer SHALL sustain at least 60 render frames per second.
+3. WHILE rendering the heavy reference scene of about 400 atoms on the Reference_Device, THE Canvas_Renderer SHALL sustain at least 30 render frames per second.
+4. WHILE a render frame is deliberately slowed, THE Sim_Worker SHALL keep its steps per second unchanged within the measurement tolerance.
+5. WHEN the user starts a Trap, Slingshot, or Selection gesture, THE Sandbox_UI SHALL reflect the gesture within one animation frame of the pointer event.
+6. THE performance harness SHALL measure the render frame rate, the simulation isolation, and the interaction latency and SHALL report each against its Performance_Budget.
+
+### Requirement 19: Conventions and Test Workflow
+
+**User Story:** As a maintainer, I want the rework to follow the project rules and existing test commands, so that the next session starts from a clean, verified state.
+
+#### Acceptance Criteria
+
+1. THE JavaScript and CSS files added or changed by this feature SHALL pass the check-only scopes `node scripts/spec.js code lines`, `node scripts/spec.js tests`, and `node scripts/spec.js imports`, including the 150-line code-file limit and the `#` import-alias rule, with worker-scope files using relative imports.
+2. THE component behaviour added by this feature SHALL be covered by tests that run through `node scripts/test.js node` and `node scripts/test.js browser`.
+3. THE work SHALL neither start nor stop the development server on `http://localhost:6342`.
+4. WHEN a Sandbox_UI module needs helper logic beyond 150 lines, THE QAS repository SHALL split the logic into additional modules under the existing component or `src/sim/` layout rather than exceed the file limit.
+5. WHEN formatting with the project's prettier and eslint configuration brings a JavaScript or CSS file added or changed by this feature past 150 lines, THE QAS repository SHALL split that file into modules of at most 150 lines that keep the file's exports and behaviour.
+6. THE work SHALL check the file rules from a task through the check-only spec.js scopes only, because `node scripts/spec.js all` rewrites files across the repository.
+7. WHEN the Phase 1 follow-up implementation tasks are complete, THE work SHALL commit Phase 1 and the follow-ups to the branch `physics-platform-buildout` in logical commits that stage explicit paths, and SHALL push the branch without force.
+8. THE work SHALL leave the maintainer's own changes in `src/components/atoms/app-button/` uncommitted unless formatting changed those files, and SHALL report any formatting change to those files.
+
+### Requirement 20: Focal-Slab 3D View (Phase 2)
+
+**User Story:** As a user, I want to explore the simulation like a microscope slide, so that I can focus on one depth and see the rest softly behind it.
+
+#### Acceptance Criteria
+
+1. THE Camera SHALL provide a Focal_Slab defined by a focal depth and a slab thickness.
+2. WHILE the 3D view is active, THE Canvas_Renderer SHALL draw atoms inside the Focal_Slab sharp and SHALL draw atoms outside the Focal_Slab blurred and dimmed with increasing depth distance.
+3. WHILE the 3D view is active, a Tool SHALL act only on atoms inside the Focal_Slab.
+4. WHEN the user scrolls, drags the focal control, or pinches the focal gesture, THE Camera SHALL move the Focal_Slab depth.
+5. THE Sandbox_UI SHALL keep a 2D orthographic view as a selectable mode, equivalent to a thin Focal_Slab viewed straight on.
+6. WHEN the user switches between the 2D orthographic view and the 3D view, THE Sandbox_UI SHALL keep the current Selection and the loaded scene.
+
+### Requirement 21: Orbital Splat Renderer (Phase 2)
+
+**User Story:** As a learner, I want atoms drawn as orbital clouds rather than flat circles, so that the visualization is both engaging and closer to how electrons are distributed.
+
+#### Acceptance Criteria
+
+1. WHERE the browser supports WebGPU, THE Splat_Renderer SHALL draw each atom as a Gaussian splat cloud sampled from an illustrative valence-orbital density built from the atom's quantum numbers.
+2. WHERE the browser does not support WebGPU, THE Sandbox_UI SHALL fall back to the Canvas_Renderer orbital drawing.
+3. THE Splat_Renderer SHALL map an atom's partial charge to the cloud size and colour.
+4. WHILE two atoms are bonded, THE Splat_Renderer SHALL blend the two atoms' densities across the bond.
+5. THE Sandbox_UI SHALL label the orbital visualization as illustrative, because the Physics_Kernel is classical and carries no electrons.
+6. THE Splat_Renderer SHALL read atom positions, charges, and bonds from Snapshots and SHALL call no Physics_Kernel function on the main thread.
+7. WHILE rendering the reference scenes on the Reference_Device, THE Splat_Renderer SHALL meet the same render-frame-rate Performance_Budgets as the Canvas_Renderer or SHALL fall back to the Canvas_Renderer.
+
+### Requirement 22: Locality and Zoom (Phase 2)
+
+**User Story:** As a user, I want to zoom into a region and have only that region drawn, so that large scenes stay responsive.
+
+#### Acceptance Criteria
+
+1. WHEN the user zooms in 2D or 3D, THE Camera SHALL change the visible scale about the gesture focus.
+2. WHILE a locality region is set, THE Canvas_Renderer SHALL draw only atoms within the region of interest around the Camera focus.
+3. WHEN the user changes the zoom or the locality region, THE Sandbox_UI SHALL keep the simulation state unchanged.
+
+### Requirement 23: Core Audio Layer (Phase 3)
+
+**User Story:** As a curious user, I want to optionally hear the molecules, so that motion and bonding become audible, while silence stays the default.
+
+#### Acceptance Criteria
+
+1. THE Audio_Engine SHALL be off by default and SHALL start producing sound only after the user enables audio.
+2. WHILE audio is enabled, THE Audio_Engine SHALL synthesize a per-species tone whose pitch is the species' vibrational frequency scaled into the audible range, so that a heavier isotope sounds lower.
+3. WHEN a bond forms or breaks while audio is enabled, THE Audio_Engine SHALL play a note whose pitch comes from the bond type and whose loudness comes from the bond energy.
+4. WHEN two atoms collide while audio is enabled, THE Audio_Engine SHALL play a click whose loudness comes from the impact speed.
+5. THE Audio_Engine SHALL provide a master mute and a master volume control.
+6. THE Audio_Engine SHALL derive every sound from Snapshots and SHALL call no Physics_Kernel function on the main thread.
+7. THE design document SHALL record the spatial-panning, temperature-noise, reaction-heat-swell, and mixer layers as deferred beyond this spec.
+
+### Requirement 24: Trap Visualization (Phase 1 follow-up)
+
+**User Story:** As a user, I want to see the pull of my grab, so that I can tell how hard the tool is pulling and how much energy I am adding.
+
+#### Acceptance Criteria
+
+1. WHILE a single-atom Trap is attached, THE Canvas_Renderer SHALL draw a Tether from the trapped atom to the Trap target.
+2. WHILE a molecule Trap is attached, THE Canvas_Renderer SHALL draw a Tether from the trapped molecule's centre of mass to the Trap target.
+3. THE Canvas_Renderer SHALL colour each Tether by the Tool that set the Trap.
+4. WHILE a Trap is attached, THE Canvas_Renderer SHALL increase the Tether thickness and glow with the Trap force as a fraction of the Force_Cap, reaching the maximum thickness and glow at the Force_Cap.
+5. WHILE a Trap is attached, THE Sandbox_UI SHALL show next to the Trap target the current Trap force, in piconewtons below 1 nN and in nanonewtons at or above 1 nN.
+6. WHILE a Trap is attached, THE Sandbox_UI SHALL show next to the Trap target the External_Work added since the grab began, in kilojoules per mole.
+7. THE Canvas_Renderer SHALL draw the Tether and the force readout in both the 2D orthographic view and the 3D perspective view.
+8. THE Canvas_Renderer SHALL derive the Tether and the force readout from Snapshots and the held Trap parameters and SHALL send no Command.
+9. WHILE any grab Tool (Optical_Tweezer, AFM_Tip, or Force_Hand) holds a Trap, THE Canvas_Renderer SHALL draw the Tether, the force-field hint, and the force and work readouts for that Trap.
+10. WHILE a Trap is attached, THE Canvas_Renderer SHALL draw a force-field hint around the grab point whose scale follows the Trap force as a fraction of the Force_Cap.
+11. WHERE the Trap was set by the Force_Hand, THE Canvas_Renderer SHALL draw the Tether and the force-field hint in a distinct "impossible force" style different from the Optical_Tweezer and AFM_Tip styles.
+12. THE Canvas_Renderer SHALL draw the Tether, the force-field hint, and the readouts legibly at both the tablet and the desktop reference viewport sizes.
+
+### Requirement 25: Fullscreen Toggle (Phase 1 follow-up)
+
+**User Story:** As a tablet or desktop user, I want one button for fullscreen, so that the canvas can use the whole screen.
+
+#### Acceptance Criteria
+
+1. WHERE the browser supports the Fullscreen API or its WebKit-prefixed form, THE Toolbar SHALL show the Fullscreen_Toggle.
+2. IF the browser supports neither the Fullscreen API nor its WebKit-prefixed form, THEN THE Toolbar SHALL omit the Fullscreen_Toggle.
+3. WHILE the page is not in fullscreen, WHEN the user activates the Fullscreen_Toggle, THE Sandbox_UI SHALL request fullscreen for the page.
+4. WHILE the page is in fullscreen, WHEN the user activates the Fullscreen_Toggle, THE Sandbox_UI SHALL exit fullscreen.
+5. WHILE the page is not in fullscreen, THE Fullscreen_Toggle SHALL show the Lucide `maximize` icon and the accessible name "Enter fullscreen".
+6. WHILE the page is in fullscreen, THE Fullscreen_Toggle SHALL show the Lucide `minimize` icon and the accessible name "Exit fullscreen".
+7. THE Fullscreen_Toggle SHALL be focusable by keyboard and SHALL activate on Enter and Space.
+8. WHEN the page enters or exits fullscreen by any means, including the Escape key, THE Sandbox_UI SHALL resize the canvas within one animation frame and SHALL update the Fullscreen_Toggle icon and accessible name.
+9. IF a fullscreen request is rejected, THEN THE Sandbox_UI SHALL keep the current view, SHALL keep the Fullscreen_Toggle in its not-fullscreen face, and SHALL log a warning.
+
+### Requirement 26: Paused Display (Phase 1 follow-up)
+
+**User Story:** As a learner, I want a paused simulation to hold still, so that I can read the values of one frozen moment.
+
+#### Acceptance Criteria
+
+1. WHILE the simulation is paused, THE Sim_Worker SHALL advance no frame and SHALL keep the published frame number constant.
+2. WHILE the simulation is paused, THE Sandbox_UI SHALL show every per-atom and per-molecule readout, including the temperature labels, as a value derived from the last Snapshot that stays constant across render frames.
+3. WHEN the user steps one frame while the simulation is paused, THE Sim_Worker SHALL advance exactly one frame, and THE Sandbox_UI SHALL update the readouts once from that frame's Snapshot.
+4. WHILE the simulation is paused, THE Sandbox_UI SHALL keep Camera pan and zoom available and SHALL keep every readout value unchanged when the Camera moves.
+### Requirement 27: Force Hand (Phase 1 follow-up)
+
+**User Story:** As a sandbox user, I want a tool that drags an atom or molecule almost exactly with my pointer regardless of the physics, so that I can forcibly move and tear things apart, because destruction is one aspect of a sandbox.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL present the Force_Hand as a sandbox force and SHALL NOT present the Force_Hand as a physical instrument.
+2. WHEN the user drags a single atom with the Force_Hand active, THE Sandbox_UI SHALL send a Trap_Command that attaches a Trap tracking the pointer with the Force_Hand spring constant, the Force_Hand damping coefficient, and the Force_Hand Force_Cap, so that the atom follows the pointer nearly 1:1.
+3. WHILE the Selection is a whole molecule and the user drags it with the Force_Hand active, THE Sandbox_UI SHALL send a group Trap that moves the molecule's centre of mass with the Force_Hand spring, damping, and Force_Cap.
+4. WHILE a Force_Hand Trap is attached, THE Physics_Kernel SHALL apply the force F = −k·(x − x_target) − c·(v − v_target) to the trapped atom or centre of mass, limited in magnitude to the Force_Hand Force_Cap.
+5. THE Force_Hand Force_Cap SHALL be on the order of tens of nanonewtons or more, large enough to rupture covalent bonds and pull molecules apart.
+6. THE Force_Hand spring constant SHALL keep ω·DT below the integrator stability limit for the lightest supported atom (hydrogen, 1 u), where ω = √(k/m).
+7. THE Force_Hand damping coefficient SHALL be near critical damping for the Force_Hand spring.
+8. THE Physics_Kernel SHALL include the damping term in the External_Work accumulation, so that External_Work counts F·dx including the work done by the damping force.
+
+### Requirement 28: Device-Dependent Default Tool (Phase 1 follow-up)
+
+**User Story:** As a user, I want the default tool to match my device, so that a desktop click-and-drag aims the Slingshot and a tablet touch-drag moves things 1:1 without an unintuitive tap-and-hold.
+
+#### Acceptance Criteria
+
+1. WHERE the Primary_Pointer is fine (`matchMedia('(pointer: fine)')` matches), THE Sandbox_UI SHALL set the Slingshot as the Device_Default_Tool.
+2. WHERE the Primary_Pointer is coarse, THE Sandbox_UI SHALL set the Force_Hand as the Device_Default_Tool.
+3. WHILE the Slingshot is the active Tool, WHEN the user drags an atom, THE Slingshot SHALL enter aim mode and release SHALL fire.
+4. WHILE the Force_Hand is the active Tool, WHEN the user drags an atom, THE Force_Hand SHALL move the atom with the pointer.
+5. WHERE the Primary_Pointer is coarse, WHEN the user long-presses an atom, THE Slingshot SHALL enter aim mode.
+6. WHEN a persisted `ui.tool` value exists, THE Sandbox_UI SHALL use the persisted Tool and SHALL override the Device_Default_Tool.
+7. THE Sandbox_UI SHALL derive the Device_Default_Tool from the Primary_Pointer granularity once, and SHALL NOT branch Tool behaviour on the per-event pointerType; event handling SHALL stay uniform under the Pointer_Events_API.
+
+### Requirement 29: Toolbar Overflow (Phase 1 follow-up)
+
+**User Story:** As a user on a narrow viewport, I want extra toolbar controls to collapse into an overflow control, so that the toolbar never wraps onto the panels at a 768 px viewport and stays usable on a phone.
+
+#### Acceptance Criteria
+
+1. WHILE the Toolbar's controls would exceed the available Toolbar width, THE Toolbar SHALL move the controls that do not fit into a Toolbar_Overflow.
+2. WHEN the user activates the Toolbar_Overflow control, THE Toolbar SHALL show the overflowed controls.
+3. WHILE the viewport is 768 CSS pixels wide, THE Toolbar SHALL keep its controls on one row within the canvas width and SHALL NOT wrap onto the Floating_Panels.
+4. WHILE the viewport is phone-sized, THE Toolbar SHALL keep every control reachable through the row and the Toolbar_Overflow.
+5. THE Toolbar_Overflow control and the controls it holds SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.

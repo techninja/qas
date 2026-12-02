@@ -1,0 +1,398 @@
+# Implementation Plan: Canvas-First UI
+
+## Overview
+
+The work runs in three phases, each ending with a checkpoint that stops for the maintainer:
+
+1. **Phase 1 — shell, interaction, kernel commands** (tasks 1–12): the kernel Trap and Impulse input channels with determinism, parity, and replay tests; the canvas-first shell; the movable autohiding toolbar; three-state floating panels; the Selection model and kernel-owned Trap and Slingshot interaction; the Lab_Gallery; the Developer_Drawer; Lucide icons; accessibility; and the performance harness.
+2. **Phase 1 follow-ups** (tasks 19–20, placed after checkpoint 13 and before Phase 2 because 14–18 are already used): the checkpoint 13 feedback (panel-state rework, mouse grab fix, selection regression fix, paused-display freeze, decomposition, commit and push) plus the hands-on-testing round — the Slingshot as a selectable tool with device-dependent defaults (19.5), the Force_Hand 1:1 mover with its damped Trap kernel channel (19.17), the extended trap-and-aim visualization (19.7), composite tool icons (19.18), the fullscreen toggle (19.9), and the toolbar overflow (19.19); closed by checkpoint 20.
+3. **Phase 2 — 3D focal slab and orbital splats** (tasks 14–15).
+4. **Phase 3 — core audio** (task 17).
+
+Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and JavaScript ES modules in `src/` and `scripts/` (node tests with `node --test` + `fast-check`, component tests with web-test-runner). Every JS and CSS file added or changed passes `node scripts/spec.js all` (≤ 150 lines, `#` import aliases; worker-scope files use relative imports). Tests run through `node scripts/test.js node|browser` and `npm run check`. The development server on `http://localhost:6342` is never started or stopped.
+
+**Parked physics.** The only kernel changes are the Trap and Impulse input channels and the External_Work observable. With no input, every trajectory, the Golden_Test, and the start-of-feature state hashes stay byte-identical. Task 5 proves this before any UI work builds on it. Among the Phase 1 follow-ups only task 19.17 touches the kernel: it adds an optional damping coefficient and target velocity to the Trap channel (`traps.rs`, `commands.rs`, `lib.rs`), which is additive — with no damping input the force, trajectory, Golden_Test, and start-of-feature hashes stay byte-identical, re-proved by task 19.20. The other follow-ups change no kernel file; the paused-frame fix (19.13) and the aim pause (19.5) use the existing pause command path.
+
+**Check-only spec scopes.** Phase 1 follow-up tasks check the file rules through `node scripts/spec.js code lines`, `node scripts/spec.js tests`, and `node scripts/spec.js imports` only. No task runs `node scripts/spec.js all`, which rewrites files across the repository.
+
+Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks are never optional.
+
+## Tasks
+
+- [x] 1. Kernel: Trap and Impulse input channels
+  - [x] 1.1 Add Trap state and the `traps.rs` module
+    - Add `MAX_TRAPS`, `MAX_TRAP_MEMBERS`, `TRAP_STRIDE`, and the `traps`, `trap_members`, `n_traps`, `ext_work` fields to `State` (`types.rs`), all zeroed at `State::new`, scene load, and clear
+    - New `wasm-kernel/src/physics/traps.rs`: `set_trap`, `set_group_trap`, `clear_trap`, `apply_traps` (single: capped spring `clamp(-k·(x-target), cap)`; group: capped CoM spring distributed as `m_i·a` for uniform acceleration); accumulate `ext_work` as `F·dx`
+    - Call `apply_traps` in `baoab_substeps` before each force call; keep trapped atoms in the B, A, O steps so they jitter and are thermostatted; add `OBS_EXT_WORK` to the kernel Observables and write it in `update_obs`
+    - With no active trap, the force accumulators and trajectory are unchanged
+    - _Requirements: 6.2, 6.3, 6.4, 6.7, 10.1, 10.3, 12.1, 12.2_
+
+  - [ ]* 1.2 Property test: trap force cap (`wasm-kernel/tests/traps.rs`)
+    - **Property 3: Trap force is the capped spring force**
+    - **Validates: Requirements 6.2, 7.1, 7.2**
+
+  - [ ]* 1.3 Property test: releasing a trap preserves the atom's state
+    - **Property 4: Releasing a Trap preserves the atom's state**
+    - **Validates: Requirements 6.4**
+
+  - [ ]* 1.4 Property test: mass-weighted group-trap distribution
+    - **Property 5: The molecule Trap distributes force without internal stress**
+    - **Validates: Requirements 6.7**
+
+  - [ ]* 1.5 Property test: External_Work neutrality
+    - **Property 6: External_Work is zero without input, resets on load, and is hash-neutral**
+    - **Validates: Requirements 10.1, 10.3**
+
+  - [ ]* 1.6 Unit tests: set/clear behaviour and emergent outcomes
+    - Trapped atom relaxes toward the bath and keeps a non-zero velocity (not pinned); two opposing single traps on a diatomic increase its bond length; an AFM-cap trap pulling an atom past the rupture force emits a break event
+    - _Requirements: 6.3, 6.5, 6.6, 7.4_
+
+- [x] 2. Kernel: Wasm exports and snapshot plumbing
+  - [x] 2.1 Add `wasm_set_trap`, `wasm_set_group_trap`, `wasm_clear_trap` exports in `lib.rs` (wasm32), resetting traps on `wasm_init`, scene load, and clear
+    - _Requirements: 12.1, 12.2_
+
+  - [x] 2.2 Carry External_Work to the browser
+    - Grow `OBS_LEN` in `src/sim/simProtocolLayout.js` to include `OBS_EXT_WORK`; read it in the Observables view and expose it through `wasmObs`
+    - _Requirements: 10.1, 10.2_
+
+- [x] 3. Kernel: CLI Commands_File trap and impulse replay
+  - [x] 3.1 Extend `wasm-kernel/src/bin/qas_sim/commands.rs` with `Trap` (single `slot` and group `slots`) and `Impulse` variants in the `Command` enum, `parse`, and `apply`
+    - _Requirements: 12.6_
+
+  - [ ]* 3.2 Unit tests: parse and apply of `trap` (slot and slots) and `impulse`; malformed entries rejected; replace the former "rejects `drag`" assertion with "accepts `trap`/`impulse`, rejects malformed"
+    - _Requirements: 12.6_
+
+- [x] 4. Command_Channel: trap handler and page bridge
+  - [x] 4.1 Add the `trap` handler to `src/sim/simCoreControlCmds.js` (single by `id`, group by `ids`, mapping ids → slots); confirm `impulse` and the frame-stamped `submit`/`applyDue` path carry both
+    - _Requirements: 12.3, 12.4, 12.5_
+
+  - [x] 4.2 Add `wasmSetTrap` (single and group) and `wasmClearTrap` to `src/sim/wasmBridgeCommands.js`; `wasmAddImpulse` already exists
+    - _Requirements: 12.3, 12.4_
+
+  - [ ]* 4.3 Node test: `trap` and `impulse` commands map ids → slots and apply at the stamped frame boundary
+    - _Requirements: 12.3, 12.5_
+
+- [x] 5. Determinism, parity, and replay
+  - [ ]* 5.1 Run the start-of-feature regression and confirm no cell differs (no `allowed_changes` needed, physics unchanged)
+    - **Property 1: No-input determinism matches the start of this feature**
+    - **Validates: Requirements 13.1, 13.2, 13.3**
+
+  - [x] 5.2 Extend the `scripts/parity/` case generator to emit Trap and Impulse Commands (CLI by slot, worker by id) from one case
+    - _Requirements: 13.4, 13.5_
+
+  - [ ]* 5.3 Parity property test: CLI, Wasm, and Worker final state hashes are equal under random trap+impulse command files
+    - **Property 2: CLI, Wasm, and Worker agree under trap and impulse commands**
+    - **Validates: Requirements 12.5, 13.4, 13.5, 13.6**
+
+  - [ ]* 5.4 Replay test: one recorded session of trap+impulse Commands replays bit-for-bit in the CLI_Harness and the Sim_Worker
+    - **Validates: Requirements 13.6**
+
+- [x] 6. Checkpoint - Kernel input channels, parity, and replay
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 7. Shared UI infrastructure
+  - [x] 7.1 `src/utils/uiPersist.js`: namespaced local-storage get/set with a safe fallback on absent or corrupt storage
+    - _Requirements: 2.6, 3.6_
+
+  - [x] 7.2 Extend `ICON_MAP` in `scripts/build-icons.js` with the Lucide glyphs the toolbar and tools need and regenerate `src/icons.json`
+    - _Requirements: 16.1, 16.2_
+
+  - [ ]* 7.3 Node test: every icon name used by the UI resolves in `icons.json`; `uiPersist` round-trips and falls back on corrupt or absent storage
+    - _Requirements: 16.2, 2.6, 3.6_
+
+- [x] 8. Interaction logic: selection, tools, gestures
+  - [x] 8.1 `src/pages/sandbox/sandboxFieldSelect.js`: pure `nextSelection(current, pick)` implementing the Selection model
+    - _Requirements: 5.1, 5.2, 5.3_
+
+  - [ ]* 8.2 Property test: Selection transitions over random molecule graphs and taps
+    - **Property 8: The Selection transition follows the model**
+    - **Validates: Requirements 5.1, 5.2, 5.3**
+
+  - [x] 8.3 `src/sim/trapTool.js`: Tool registry (Optical_Tweezer default, AFM_Tip) with Force_Caps; `grabAtom`, `grabMolecule` (group trap with the molecule's ids), `releaseTrap`, sending `trap` Commands
+    - _Requirements: 4.3, 4.4, 6.1, 6.7, 7.1, 7.2_
+
+  - [x] 8.4 Update `src/pages/sandbox/sandboxFieldUnits.js` with the Finger_Speed_Map and the Speed_Cap clamp
+    - _Requirements: 11.2, 11.3_
+
+  - [ ]* 8.5 Property test: gesture-injected velocity clamp and monotonicity
+    - **Property 7: Gesture-injected velocity stays within the Speed_Cap**
+    - **Validates: Requirements 11.2, 11.3**
+
+  - [x] 8.6 Rewrite `src/pages/sandbox/sandboxFieldPointer.js`: pick atom vs empty space on pointerdown; per-pointer trap map for multitouch; tap-select, drag-trap, long-press-slingshot routing
+    - _Requirements: 5.1, 5.2, 5.3, 6.1, 6.5, 6.8, 9.4, 9.5_
+
+  - [x] 8.7 `src/pages/sandbox/sandboxFieldCamera.js`: empty-space pan and pinch-zoom writing view settings only (no Commands)
+    - _Requirements: 9.1, 9.2, 9.5, 22.1_
+
+  - [x] 8.8 Update `src/pages/sandbox/sandboxFieldAim.js`: Slingshot sends `impulse`, shows Kick_Energy in kJ/mol, slows and restores the time scale
+    - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 10.2_
+
+  - [ ]* 8.9 Unit tests: pointer routing (atom → trap, empty → camera, long-press → slingshot), slingshot slowmo/impulse/restore, molecule grab sends group ids
+    - _Requirements: 6.1, 6.5, 8.5, 9.4, 9.5_
+
+- [x] 9. Canvas-first shell and chrome
+  - [x] 9.1 Rework `src/index.html`: canvas as the primary surface, remove the Antigravity Spec button, its modal, and the Gaussian Splat PoC badge; add mount containers for the toolbar, panels, and drawer
+    - _Requirements: 1.1, 1.2, 1.3, 1.4_
+
+  - [x] 9.2 `app-toolbar` organism: movable, autohiding, reappearing bar rendering the Default_Tools and the active-tool indicator with Icon_Set icons; position and autohide persisted; Reduced_Motion disables the transition; 44 px targets, keyboard operable, accessible names
+    - _Requirements: 1.2, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 4.1, 4.3, 4.4, 4.5, 16.1, 16.3, 17.1, 17.2, 17.3, 17.5_
+
+  - [x] 9.3 `floating-panel` molecule: three Panel_States with the pure `nextPanelState(s)` helper, drag, and persistence
+    - _Requirements: 3.1, 3.3, 3.4, 3.5, 3.6_
+
+  - [ ]* 9.4 Property test: Panel_State cycle
+    - **Property 9: Panel_State cycles through its three states**
+    - **Validates: Requirements 3.2**
+
+  - [x] 9.5 Move the Inspector, reaction log, and species list into default-view Floating_Panels (molecule and atom shown together) and add the Energy_Readout panel reading External_Work from the Snapshot
+    - _Requirements: 5.4, 10.2, 10.4, 15.2_
+
+  - [x] 9.6 `developer-drawer`: mount `physics-controls`, `thermo-plot`, the quark and Morse canvases, and the preset selector; move the `#physicsPanel` mount out of `sandbox-view.js`; default to collapsed
+    - _Requirements: 15.1, 15.3, 15.4, 15.5_
+
+  - [ ]* 9.7 Component tests: shell (Antigravity button and badge absent), toolbar move/autohide/persist/keyboard/target-size/reduced-motion, panel states/drag/persist, drawer contents vs default keep-set, tool selection, audio off by default
+    - _Requirements: 1.1, 1.3, 1.4, 2.1, 2.2, 2.3, 2.6, 3.1, 3.3, 3.5, 4.1, 4.2, 15.1, 15.2, 17.1, 17.2, 17.3, 17.4, 17.5_
+
+- [x] 10. Lab_Gallery
+  - [x] 10.1 Add the display-only `layman` and `category` fields to the entries in `src/data/experimentCatalog*.js`
+    - _Requirements: 14.1, 14.2_
+
+  - [x] 10.2 `src/sim/labGallery*.js` plus a component: a full-canvas, category-grouped card gallery (Layman_Title, formula, `app-icon`) with search and tag filters; selecting a card loads the scene by id; replace the dropdown Lab drawer opener
+    - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5_
+
+  - [ ]* 10.3 Component tests: category grouping, Layman_Title plus formula, search and tag filter, select loads the scene, every catalog id listed
+    - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5_
+
+- [x] 11. Wire Phase 1 together
+  - [x] 11.1 Update `src/pages/sandbox/sandbox-view.js` and `sandboxEvents*.js` to mount the toolbar, panels, drawer, and gallery, bind the new pointer and camera handlers, retire the UI's position-pin drag path, and feed the Energy_Readout from Snapshots
+    - _Requirements: 1.1, 1.2, 1.5, 6.8, 10.2, 10.4, 15.4_
+
+  - [ ]* 11.2 Browser smoke test: boot the sandbox, grab an atom (a `trap` Command is sent), fire a Slingshot (an `impulse` Command is sent), open the Lab_Gallery and the Developer_Drawer, and assert no console errors
+    - _Requirements: 1.1, 6.1, 8.5, 14.4, 15.4_
+
+- [x] 12. Performance harness and budgets
+  - [x] 12.1 Extend `scripts/perf/simFps.js` to report render frames per second for the ~200- and ~400-atom reference scenes, the simulation isolation under a slowed renderer, and the interaction latency, each against its Performance_Budget, and record the Reference_Device
+    - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
+
+- [x] 13. Checkpoint - Canvas-first shell, interaction, gallery, drawer, and budgets
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 19. Phase 1 follow-ups (checkpoint 13 feedback)
+  - [x] 19.1 Panel state model rework
+    - Change the Panel_States to `bar` → `window` → `docked` → `bar` in `src/utils/panelState.js`: `PANEL_STATES`, `DEFAULT_PANEL_STATE` (`bar`), `nextPanelState`, and a `migratePanelState` that maps `collapsed → bar` and `tall → window` and is idempotent; migrate on read in `loadPanel` and persist dock side and window height in the `ui.panel.<id>` record
+    - `bar` is the minimum (Panel_Header only, the old icon-only `collapsed` removed); `window` fits content up to 40 % of the panel layer height (drop `--fp-tall-height`); `docked` pins to the nearer left or right edge full-height below the Toolbar; make the whole Panel_Header the drag handle except its buttons; add an optional window resize grip if cheap
+    - Rework `floating-panel.js`, `floatingPanelDrag.js`, `floatingPanelSlot.js`, and `floating-panel.css` for the new states and header drag; smaller default panel heights; update `src/index.html` default panel states if needed
+    - Add a Hide_All_Toggle: pure `hideAllPanels`/`showAllPanels` helpers in `src/pages/sandbox/sandboxPanels.js`, a Toolbar `panels` toggle (`eye`/`eye-off`) in `src/utils/toolbarItems.js` and `src/utils/uiIcons.js`, and an `H`-key binding that ignores text fields; closes and reopens the Developer_Drawer
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 3.16_
+
+  - [ ]* 19.2 Update `nextPanelState`, migration, and panel tests
+    - **Property 9: Panel_State cycles through its three states**
+    - **Property 11: Panel record round trip and migration idempotence**
+    - **Property 12: Hide-all then show-all restores every panel**
+    - Update `src/utils/panelState.test.js`, `floating-panel.test.js`, `default-panels.test.js`, `default-panels-fit.test.js`, and add `sandboxPanels.test.js`; remove the retired `collapsed`/`tall` assertions
+    - **Validates: Requirements 3.1, 3.2, 3.6, 3.13, 3.14, 3.15**
+
+  - [x] 19.3 Diagnose and fix grab tools having little or no effect with a mouse on desktop
+    - Reproduce the mouse-vs-touch gap and find the cause among: mouse `pointermove` not reaching the router (pointer capture lost, a `pointer-events: auto` overlay in `#panelLayer`/`#drawerMount`/`#toolbarMount`, or the Toolbar autohide reveal zone), the trap target transform (`pointerToWorld` through `lastView().xf`), `k`/`cap` too weak for mouse drag speed, pointer capture, or `preventDefault` ordering; record the finding in the task notes and the design Force_Cap table if a cap changes (keep the tweezer in the piconewton range, Req 7.1)
+    - Make the canvas, panel, and Toolbar pointer handling use the Pointer_Events_API uniformly in `sandboxFieldPointer.js` and the router/binding: set `touch-action: none` on `#simCanvas`, no `mouse*`/`touch*` listeners, and no branch on `pointerType` except the mouse secondary-button Slingshot
+    - _Finding:_ the input path has no mouse-only defect. In headless Chromium (1024×768, 768×1024, 1440×900 at 2×) the same drag by mouse and by touch gets the same pointer events and capture, posts the same `trap` Commands (same count, last target equal to `pointerToWorld` of the pointer), and moves the molecule the same at the same pace; no overlay or Toolbar reveal zone takes the moves, and a Toolbar click selects the pointer's Tool (`.check/cfui-19.3/diagnose*.out`, `live.out`). Hypotheses 1, 2, and 4 are ruled out. Hypothesis 3 holds in a refined form: a Trap moves the trapped atom or molecule at most at the capped drift speed F_cap/(m·γ), which does not depend on k. For one water at γ = 0.05 fs⁻¹ and 1× (90 fs per wall second) that is 3 pm/s for the tweezer, well inside the ~65 pm thermal wander over 4 s, and 150 pm/s for the AFM_Tip (`tune.out`). A quick drag (400 pm in 0.4 s, released at once) moves the water ~32 pm with the AFM_Tip and under 1 pm with the tweezer; held for 3–4 s, the AFM_Tip arrives. Mouse drags are shorter and faster than finger drags, so the gap is gesture duration, not input type. No Force_Cap changed (design "Force_Cap values"). The code change is `touch-action: none` set on `#simCanvas` by the binding; the regression test is `sandboxFieldPointerType.test.js`. Also seen: a press that reaches the 8 px drag threshold after the 500 ms long-press time (a still mouse, or a main-thread stall) becomes a Slingshot aim instead of a Trap (`live-longpress.out`), which task 19.5's Long_Press_Slop must keep in mind
+    - _Requirements: 6.1, 6.2, 6.5, 6.8, 6.9, 6.10, 7.1_
+
+  - [ ]* 19.4 Regression test: pointer-type invariance of grab
+    - **Property 13: Pointer input type does not change the Commands**
+    - Replay a recorded drag path as mouse, pen, and touch through the binding and assert identical Trap Commands; assert the binding registers only `pointer*`/`wheel`/`contextmenu`
+    - **Validates: Requirements 6.9, 6.10**
+
+  - [x] 19.5 Slingshot as a selectable tool and device-dependent default
+    - Make the Slingshot a selectable Tool (`ui.tool = 'slingshot'`, `kind: 'tool'` in `toolbarItems.js`, replacing the hint): while it is active a drag on an atom aims at once; add a mouse secondary-button drag to aim under any Tool and suppress the canvas `contextmenu`; fix the long press for mouse and touch with a `Long_Press_Slop` in `sandboxFieldGesture.js`
+    - Add a device-dependent default Tool: a pure `deviceDefaultTool(matchMediaFn)` (new `src/pages/sandbox/sandboxFieldTool.js`) returning `slingshot` when `matchMedia('(pointer: fine)')` matches (desktop) and `hand` otherwise (touch/tablet); seed the active Tool from it at boot only when no `ui.tool` is persisted, a persisted Tool overriding it; keep selection device-level, not a per-event `pointerType` branch, so the router stays uniform under the Pointer_Events_API
+    - Fix the task 19.3 accident: a still press that crosses the 8 px drag threshold after the 500 ms long-press time must resolve to a Trap, not become a Slingshot aim; once a press has resolved to a Trap it is never promoted to an aim
+    - Change `sandboxFieldAimTime.js` from slowing to pausing (the aim pause stays): `pauseForAim` saves `{ paused, speed, timeScale }` once and sends `wasmSetPaused(true)`; `restoreAfterAim` sends the saved speed then the saved paused flag; in `sandboxFieldAim.js` send the `impulse` Commands before restoring on release
+    - Update `sandboxFieldRoute.js`/`sandboxFieldPointer.js` entry rules and the Req 8 and Req 28 design notes
+    - _Requirements: 4.4, 8.1, 8.2, 8.3, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 28.1, 28.2, 28.3, 28.4, 28.5, 28.6, 28.7_
+
+  - [ ]* 19.6 Tests: Slingshot entry, device default, and aim-pause round trip
+    - **Property 16: The aim pause restores the prior run state**
+    - **Property 18: The device default follows the primary pointer**
+    - Router tests for Slingshot-active drag-to-aim, Force_Hand-active drag-to-trap, secondary-button aim, and long press within/beyond the slop; a regression that a still press crossing the drag threshold after the long-press time resolves to a Trap, not an aim; `sandboxFieldTool.test.js` for `deviceDefaultTool` over fake `matchMedia` and persisted `ui.tool`; `sandboxFieldAimTime.test.js` for pause/restore with impulse-before-restore ordering
+    - **Validates: Requirements 8.2, 8.6, 8.7, 8.8, 8.9, 8.10, 28.1, 28.2, 28.3, 28.4, 28.6**
+
+  - [x] 19.7 Trap and aim visualization for every grab tool and the Slingshot
+    - Add `heldTraps()` to `trapTool.js` returning `{ trapId, toolId, ids, k, cap, target, workAtGrab }` (carrying `c` and the target velocity for the Force_Hand); add a view-only `src/sim/rendererTrap.js` pass drawing, per held Trap, a Tether from the trapped atom or the molecule's mass-weighted centre of mass to the target, through the drawn view's transform so it shows in the 2D and 3D views; call it from `renderer.js` after atoms and before the aim arrow
+    - Cover every grab Tool (Optical_Tweezer, AFM_Tip, Force_Hand) and the Slingshot aim; colour by Tool, thickness and glow by `|F|/cap` (max at the cap), the force computed with the kernel's damped formula; add a force-field hint (an animated field ring or lines scaled by `|F|/cap`) around the grab point via a pure `fieldHintStyle(f, toolId)`; give the Force_Hand a distinct "impossible force" style
+    - A small readout of the current force (pN below 1 nN, nN at or above) and the work added (ΔW in kJ/mol, counting damping work) via pure `tetherStyle`/`formatTrapReadout`; keep the Tether, hint, and readouts legible at the 768 px tablet and 1024 px desktop sizes; send no Command
+    - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.8, 24.9, 24.10, 24.11, 24.12_
+
+  - [ ]* 19.8 Property test: Tether and field-hint model
+    - **Property 14: Tether geometry, colour, and force scaling**
+    - Cover the anchor (atom vs mass-weighted CoM), the `|F|/cap` fraction in [0, 1] with the damped force, the non-decreasing width, glow, and `fieldHintStyle` scale maxing at the cap, and the Tool-only colour including the distinct Force_Hand "impossible force" style; plus a `formatTrapReadout` unit test for the pN/nN split and ΔW
+    - **Validates: Requirements 24.1, 24.2, 24.3, 24.4, 24.10, 24.11**
+
+  - [x] 19.9 Fullscreen toggle on the toolbar
+    - Add a pure `fullscreenApi(doc)` wrapper over the Fullscreen API with the WebKit-prefixed fallback for iPadOS Safari; add a Toolbar `fullscreen` toggle in `toolbarItems.js`/`uiIcons.js` (`maximize`/`minimize`), hidden when unsupported, keyboard accessible, targeting `document.documentElement`
+    - Mirror the state on `fullscreenchange`/`webkitfullscreenchange` and resize the canvas within one animation frame via the existing `resizeCanvases`; update the icon and accessible name; add the Lucide glyphs to `scripts/build-icons.js` and regenerate `src/icons.json`
+    - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7, 25.8, 25.9_
+
+  - [ ]* 19.10 Tests: fullscreen API wrapper and toolbar face
+    - Unit test `fullscreenApi` over a fake document with the standard API, only the prefixed API, and neither; toolbar test for the icon and accessible-name swap on change and keyboard activation
+    - _Requirements: 25.1, 25.2, 25.5, 25.6, 25.7, 25.8_
+
+  - [x] 19.11 Fix the selection regression
+    - Diagnose why a tap selects but neither the canvas highlight nor the Inspector shows it (the 9.5 `updateInspectorUI` change, the selection highlight renderer reading old fields in `rendererOverlay.js`/`sandboxEventsField.js`, or the 11.1 transform change in pick/highlight); record the cause
+    - Restore the highlight for molecule-plus-marked-atom and single-atom selections through the drawn view's transform, and the Inspector update within one frame
+    - _Finding:_ the pointer path and the Inspector are not the cause. Driven headlessly (1024×768 mouse, 768×1024 touch; Slingshot, Force_Hand, Optical_Tweezer, AFM_Tip), a tap stays a press until release and reaches `nextSelection` under every Tool, and `selection.set` re-renders the Inspector in the same task as the `pointerup`. Three causes were found. (1) The single-atom ring was drawn inside `drawAtom` with a radius built from `atom.electrons`, which Sim_Worker snapshot atoms do not carry (`wasmBridgeEntities.js`), so the radius was NaN and `arc` drew nothing (Req 5.8). (2) Nothing marked the marked atom of a molecule Selection (Req 5.7). (3) `wasmLoadScene` preselected the first non-Ar atom, so every scene opened with a single-atom Selection the user never made, and a tap on that atom left the Selection unchanged: no hull, no visible ring, the same Inspector text. The hull itself was correct, drawn at the view atoms' screen points. Fix: a new selection pass `src/sim/rendererSelection.js` (after the atom pass) draws the hull, a solid ring on the marked atom, and a dashed ring around a single atom, centred on the drawn view atom (`_sx`/`_sy` through `view.xf`, plus `drawAtom`'s parallax) with finite radii, and records the frame in `lastDrawnSelection()`; the ring left `drawAtom`; a scene load now empties the Selection. Tests: `src/sim/rendererSelection.test.js` (2D and 3D, zoom and pan) and `src/components/molecules/floating-panel/selection-tap.test.js` (real Wasm, Playwright taps under the Slingshot and the Force_Hand). Live check: `.check/cfui-19.11/live.mjs`, 108 checks pass
+    - _Requirements: 5.1, 5.2, 5.4, 5.7, 5.8, 5.9_
+
+  - [ ]* 19.12 Browser test: tap selects, highlights, and updates the Inspector
+    - Tap an atom and assert the molecule Selection with the atom marked, the highlight pass ran for those ids, and the Inspector shows the molecule and the marked atom; a second tap narrows to the atom
+    - _Requirements: 5.7, 5.8, 5.9_
+
+  - [x] 19.13 Paused display freeze
+    - Diagnose whether the kernel still steps while paused (the worker loop or pause command path in `simCore.js`/`simWorkerLoop.js`/`simCoreControlCmds.js`) or the renderer adds jitter or samples noise (the `_tempEma`/`_posEma` smoothing in `rendererLabels.js` stepping per render frame, cluster-key churn, or transition interpolation)
+    - Make paused displays static: no frame advance while paused, the published frame constant, and every per-atom and per-molecule readout a function of the newest Snapshot frame only; smoothing advances once per new Snapshot frame; a step advances exactly one frame
+    - _Requirements: 26.1, 26.2, 26.3, 26.4_
+
+  - [ ]* 19.14 Test: paused readouts are constant across render frames
+    - **Property 15: Paused readouts are constant across render frames**
+    - Pause, record the frame and every readout, draw N ≥ 30 render frames, assert all unchanged; a step changes the frame by exactly 1
+    - **Validates: Requirements 26.1, 26.2, 26.3**
+
+  - [x] 19.15 Decompose every file over 150 lines after formatting
+    - Re-run `node scripts/spec.js code lines`, `node scripts/spec.js tests`, and `node scripts/spec.js imports` for the files this feature added or changed, and split those over the limit into sibling modules that re-export their public names, keeping behaviour and exports stable: at least `src/pages/sandbox/sandbox-view.js`, `src/pages/sandbox/sandboxFieldAimEnergy.js`, `src/sim/trapTool.js`, `scripts/parity/caseLegs.js`, and `scripts/perf/perfBudgets.js`, plus anything tasks 19.1–19.13 pushed over; worker-scope files keep relative imports
+    - Never run `node scripts/spec.js all` from this task; report the 12 pre-existing over-limit files under `scripts/` that this feature does not touch rather than splitting them
+    - _Requirements: 19.1, 19.4, 19.5, 19.6_
+
+  - [-] 19.16 Commit and push Phase 1 and the follow-ups
+    - Commit Phase 1 and the follow-ups (including 19.17–19.22) to `physics-platform-buildout` in logical commits that stage explicit paths (no `git add -A`), and push without force
+    - Leave the maintainer's own `src/components/atoms/app-button/*` changes uncommitted unless the formatter touched them, and report any such change
+    - _Requirements: 19.7, 19.8_
+
+  - [x] 19.17 Force_Hand: damped Trap kernel channel and the Force_Hand tool
+    - Kernel (runs with UI-only tasks only, never another kernel task): extend the Trap row and `capped_spring` in `wasm-kernel/src/physics/traps.rs` with an optional damping coefficient `c` and target velocity `(vtx, vty)`, so the force is `clamp(−k·(x − target) − c·(v − v_target), cap)` (single: atom velocity; group: centre-of-mass velocity); keep External_Work as `F·dx` with the full damped force; add the optional `c`/`vtx`/`vty` to the `wasm_set_trap`/`wasm_set_group_trap` exports in `lib.rs` and to the `Trap` variant in `wasm-kernel/src/bin/qas_sim/commands.rs`, all defaulting to zero so an old call or Commands_File is byte-identical (Req 12.7)
+    - Worker and bridge: forward optional `c`/`vx`/`vy` through the `trap` handler in `src/sim/simCoreControlCmds.js` and `wasmSetTrap` in `src/sim/wasmBridgeTrap.js`, absent fields passing as zero
+    - UI tool: add `hand` to `TOOLS` in `src/sim/trapTool.js` (name `Force_Hand`, stiff `k` with `ω·DT ≲ 0.1` for H via `ω = √(k/m)`, near-critical `c ≈ 2·√(k·m)`, large `cap` of tens of nN), pass `c` and the pointer-velocity target in `grab`/`moveTrap`, use the group trap for a molecule Selection; add a `hand` `tool` item in `src/utils/toolbarItems.js` and its icon key in `src/utils/uiIcons.js`
+    - _Requirements: 12.7, 27.1, 27.2, 27.3, 27.4, 27.5, 27.6, 27.7, 27.8_
+
+  - [ ]* 19.20 Tests: damped Trap, determinism, and parity
+    - **Property 17: The damped Trap is additive and accounts its work**
+    - **Property 1: No-input determinism matches the start of this feature**
+    - **Property 2: CLI, Wasm, and Worker agree under trap and impulse commands**
+    - `wasm-kernel/tests/traps.rs` proptest over Δx, Δv, k, c, cap for the capped damped force and its `∫F·dx` work, and that `c = 0` with no target velocity matches the undamped trap bit-for-bit; extend the `scripts/parity/` case generator to emit damped traps and re-run the CLI/Wasm/Worker parity and a damped-trap replay; re-run the start-of-feature regression to confirm a no-damping run is unchanged; a router test that a Force_Hand grab sends a `trap` with `c` and a target velocity
+    - **Validates: Requirements 12.7, 13.1, 13.4, 13.6, 27.4, 27.8**
+
+  - [x] 19.18 Composite tool icons
+    - Add a `COMPOSITE_ICONS` map to `scripts/build-icons.js` that composes small custom SVGs from Lucide glyphs in one 24×24 viewBox (e.g. a hand plus a spring or field lines for the Force_Hand, a beam or laser for the Optical_Tweezer, a cantilever tip for the AFM_Tip, a slingshot or target-with-arrow for the Slingshot), written into `src/icons.json` alongside the extracted glyphs and referenced by their `UI_ICONS` keys in `src/utils/uiIcons.js`
+    - Keep Lucide's stroke style (24×24, `stroke-width: 2`, round caps and joins, no fill); add a composite-icon attribution note to `THIRD_PARTY_NOTICES.md` under the existing Lucide ISC entry listing each composite and the glyphs it is built from
+    - _Requirements: 16.4, 16.5, 16.6_
+
+  - [ ]* 19.21 Node test: composite icons generate and resolve
+    - Assert every `COMPOSITE_ICONS` name is generated into `src/icons.json` and resolves to non-empty SVG, and that every `UI_ICONS` name still resolves
+    - _Requirements: 16.6_
+
+  - [x] 19.19 Toolbar overflow so the bar never wraps at 768 px
+    - In the `app-toolbar` component layout (`appToolbarSlot.js`, `app-toolbar.js`, a new `appToolbarOverflow.js`, `app-toolbar.css`), measure the row against the mount width and move the controls that do not fit into a Toolbar_Overflow — a trailing `ellipsis` "more" button opening a popover, or a collapsible tool group — keeping the grab Tools and pause/step on the row and overflowing the least-used controls first
+    - Keep the bar one row within the canvas width and off the Floating_Panels at 768 px (task 19.1 measured 742 px; the Slingshot Tool and Fullscreen_Toggle push past the row) and reachable on a phone; keep the overflow control and items at 44 px targets, keyboard operable, with accessible names; keep the change out of `toolbarItems.js`/`uiIcons.js` so it stays file-disjoint from 19.5, 19.9, and 19.17
+    - _Requirements: 2.1, 29.1, 29.2, 29.3, 29.4, 29.5_
+
+  - [ ]* 19.22 Component test: toolbar overflow at 768 px
+    - At a 768 px mount, assert the bar is one row within the mount and off the panels, the overflowed controls are reachable through the Toolbar_Overflow, and the overflow control and items keep the 44 px target, keyboard operation, and accessible name
+    - _Requirements: 29.3, 29.4, 29.5_
+
+- [~] 20. Checkpoint - Phase 1 follow-ups
+  - Ensure all of the following pass, then stop for the maintainer: node and browser tests (`node scripts/test.js node|browser`); the kernel guards after the task 19.17 damping change — cargo tests, `capture-start --check`, parity including damped-trap command files, and the trap+impulse replay; the no-input Golden_Test and start-of-feature hashes still byte-identical (the damped Trap is additive); gates 15/15; the perf harness (the trap-drawn latency tail is accepted per the maintainer, so that one row may fail); the spec.js check-only scopes (`code lines`, `tests`, `imports`) clean for changed files; and a live Playwright pass at 1024×768 and 768×1024 with screenshots exercising each grab Tool (including the Force_Hand), the device-default Tool, the extended trap visualization, the composite icons, and the Toolbar_Overflow.
+  - Ask the user if questions arise.
+
+- [ ] 14. Focal-slab 3D view and zoom
+  - [~] 14.1 Add `slabDepth` and `slabThickness` to `SimState.view`; in `renderView.js` add the in-slab test and the blur/dim factor by depth distance; gate `pickAtom` to in-slab atoms; keep the 2D orthographic mode as a thin slab
+    - _Requirements: 20.1, 20.2, 20.3, 20.5, 20.6_
+
+  - [~] 14.2 Extend `sandboxFieldCamera.js` with the focal-depth gesture (scroll, drag, pinch) moving the slab, zoom about the gesture focus, and the locality region
+    - _Requirements: 9.3, 20.4, 22.1, 22.2_
+
+  - [ ]* 14.3 Property test: zoom and locality are view-only
+    - **Property 10: Zoom and locality are view-only**
+    - **Validates: Requirements 22.3**
+
+  - [ ]* 14.4 Component and unit tests: in-slab atoms sharp and pickable, out-of-slab blurred, dimmed, and not pickable; slab moves on the gesture; Selection and scene kept across a mode switch
+    - _Requirements: 20.2, 20.3, 20.4, 20.6_
+
+- [ ] 15. WebGPU orbital Splat_Renderer
+  - [~] 15.1 `src/sim/splat/`: feature-detect `navigator.gpu`; a WGSL instanced-Gaussian pipeline drawing illustrative valence densities from quantum numbers, partial-charge-driven size and colour, bonded-density blending, and the illustrative label; Canvas_Renderer fallback
+    - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6_
+
+  - [~] 15.2 Select the renderer in `sandbox-view.js` (Splat when WebGPU is present, Canvas otherwise), with a runtime fallback on context loss
+    - _Requirements: 21.2, 21.6_
+
+  - [ ]* 15.3 Tests: Canvas fallback when `navigator.gpu` is absent, partial-charge → size and colour mapping, label present, and the render-fps budget met or fallen back
+    - _Requirements: 21.2, 21.3, 21.5, 21.7_
+
+- [~] 16. Checkpoint - 3D focal slab and orbital splats
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 17. Core Audio_Engine
+  - [~] 17.1 Extend `src/utils/audioSynth*.js`: a per-species voice with vibrational-frequency-to-audible-pitch mapping (heavier isotope lower), bond form and break notes (pitch by bond type, loudness by energy) from Snapshot bond events, collision clicks from Snapshot velocity changes, and a master mute and volume; off by default; reads Snapshots only
+    - _Requirements: 17.4, 23.1, 23.2, 23.3, 23.4, 23.5, 23.6_
+
+  - [~] 17.2 Wire the toolbar Audio toggle to the Audio_Engine and keep the deferred-layers note in the design
+    - _Requirements: 4.1, 23.1, 23.7_
+
+  - [ ]* 17.3 Unit tests: `pitch(species)` gives a heavier isotope a lower pitch, bond and collision events map to notes, mute silences output, and audio is off by default
+    - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5_
+
+- [~] 18. Final checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+## Notes
+
+- Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster path; core implementation sub-tasks are never optional.
+- Each task references specific requirement sub-clauses for traceability; property tests reference their design property.
+- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), and the final checkpoint (18) stop for the maintainer.
+- Tasks 19–20 are the Phase 1 follow-ups. They are numbered 19–20 because 14–18 are already used by Phase 2 and Phase 3, and they run after checkpoint 13 and before task 14. Sub-tasks 19.1–19.16 are the checkpoint 13 feedback; 19.5 (revised) and 19.7 (extended) plus 19.17–19.22 are the hands-on-testing round (Force_Hand, device-default Tool, extended visualization, composite icons, toolbar overflow). Sub-tasks are listed in numeric order; the Task Dependency Graph sets the execution order, so the commit (19.16) runs after 19.17–19.22.
+- Phase 1 follow-up tasks check the file rules through the check-only scopes `node scripts/spec.js code lines`, `tests`, and `imports` only; no task runs `node scripts/spec.js all`, which rewrites files repo-wide.
+- Task 5 proves the parked-physics guarantee (Golden_Test, start-of-feature hashes, and CLI/Wasm/Worker parity) before any UI builds on the new input channels; task 19.20 re-proves it after task 19.17 adds the additive damping term to the Trap channel.
+- The trap-drawn interaction-latency tail is accepted as-is per the maintainer (checkpoint 13 feedback); the perf harness still runs and reports it at checkpoint 20.
+- No task starts or stops the development server on `http://localhost:6342`.
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1.1"] },
+    { "id": 1, "tasks": ["1.2", "1.3", "1.4", "1.5", "1.6", "2.1", "2.2", "3.1"] },
+    { "id": 2, "tasks": ["3.2", "4.1", "4.2"] },
+    { "id": 3, "tasks": ["4.3", "5.1", "5.2"] },
+    { "id": 4, "tasks": ["5.3", "5.4"] },
+    { "id": 5, "tasks": ["6"] },
+    { "id": 6, "tasks": ["7.1", "7.2", "8.1", "8.4", "9.1", "10.1"] },
+    { "id": 7, "tasks": ["7.3", "8.2", "8.5", "8.3", "8.7", "9.3", "10.2"] },
+    { "id": 8, "tasks": ["8.6", "8.8", "9.2", "9.4", "9.5", "10.3"] },
+    { "id": 9, "tasks": ["8.9", "9.6"] },
+    { "id": 10, "tasks": ["9.7", "11.1"] },
+    { "id": 11, "tasks": ["11.2", "12.1"] },
+    { "id": 12, "tasks": ["13"] },
+    { "id": 13, "tasks": ["19.1"] },
+    { "id": 14, "tasks": ["19.2", "19.3", "19.13"] },
+    { "id": 15, "tasks": ["19.5"] },
+    { "id": 16, "tasks": ["19.4", "19.6"] },
+    { "id": 17, "tasks": ["19.17"] },
+    { "id": 18, "tasks": ["19.7", "19.20"] },
+    { "id": 19, "tasks": ["19.8", "19.18"] },
+    { "id": 20, "tasks": ["19.9", "19.19"] },
+    { "id": 21, "tasks": ["19.10", "19.11"] },
+    { "id": 22, "tasks": ["19.21", "19.22"] },
+    { "id": 23, "tasks": ["19.12", "19.14"] },
+    { "id": 24, "tasks": ["19.15"] },
+    { "id": 25, "tasks": ["19.16"] },
+    { "id": 26, "tasks": ["20"] },
+    { "id": 27, "tasks": ["14.1", "15.1"] },
+    { "id": 28, "tasks": ["14.2", "14.3", "14.4", "15.2"] },
+    { "id": 29, "tasks": ["15.3"] },
+    { "id": 30, "tasks": ["16"] },
+    { "id": 31, "tasks": ["17.1"] },
+    { "id": 32, "tasks": ["17.2"] },
+    { "id": 33, "tasks": ["17.3"] },
+    { "id": 34, "tasks": ["18"] }
+  ]
+}
+```
