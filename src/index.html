@@ -271,8 +271,9 @@
           <details class="dd-section" data-dd-section="render" open>
             <summary>Render toggles</summary>
             <div id="renderToggles" class="flex flex-wrap items-center gap-x-3 px-3 pb-3 text-xs text-slate-300">
-              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkGaussian" checked class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Gaussian Splats</span></label>
-              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkMonteCarlo" checked class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>|Ψ|² Cloud Dots</span></label>
+              <!-- Gaussian Splats: the orbital clouds and their renderer choice (sim/splat/splatChoice.js, task 15.2). |Ψ|² Cloud Dots: the Canvas_Renderer's dots, drawn only on atoms added on this page. -->
+              <label class="flex items-center gap-1.5 cursor-pointer" title="Orbital clouds: WebGPU splats where WebGPU works, else canvas splats up to 64 atoms and the canvas glow above that. Off: no clouds."><input type="checkbox" id="chkGaussian" checked class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Gaussian Splats</span></label>
+              <label class="flex items-center gap-1.5 cursor-pointer" title="Monte Carlo |Ψ|² dots on atoms added on this page (canvas renderer only; hidden while splats draw the clouds)."><input type="checkbox" id="chkMonteCarlo" checked class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>|Ψ|² Cloud Dots</span></label>
               <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkDipoles" checked class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Dipoles (Δχ)</span></label>
               <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkMolLabels" checked class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Molecule Names</span></label>
               <span class="text-[10px] mono text-slate-500" title="Physics debug console">Shift+D capture · Shift+P print</span>

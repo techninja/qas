@@ -4,7 +4,10 @@
  * toolbar, panels, Developer_Drawer, Lab_Gallery, pointer and camera), and
  * the render loop (rAF). The sim runs in the Sim_Worker on its own loop; this
  * page only renders snapshots, and the Energy_Readout refreshes on the
- * snapshot tick.
+ * snapshot tick. Each frame draws the Canvas_Renderer and the orbital clouds
+ * layer behind it (`sandboxOrbitals.js`: WebGPU splats, the splat Canvas
+ * fallback, or the canvas glow, task 15.2). HUDs over the canvas mount in
+ * `sandboxCanvas.js` (`mountHud`).
  * @module pages/sandbox/sandbox-view
  */
 
@@ -24,6 +27,7 @@ import { PHYSICS_DEBUG_AUTOSTART } from '/debug-config.js';
 import { loadedSceneId } from '#sim/experiments.js';
 import { persistView, restoreView } from '#pages/sandbox/sandboxViewPersist.js';
 import { mountHud, resizeCanvases, watchResize } from '#pages/sandbox/sandboxCanvas.js';
+import { mountOrbitals, pageOrbitals } from '#pages/sandbox/sandboxOrbitals.js';
 // The Developer_Drawer mounts physics-controls, thermo-readout and thermo-plot (task 9.6).
 import '#organisms/developer-drawer/index.js';
 import '#molecules/sim-hud/index.js';
@@ -33,6 +37,12 @@ console.log('[qas] sandbox-view.js module parsed');
 let _firstTick = true;
 let _histogramTick = 0;
 const _badge = () => document.getElementById('speedBadge');
+/** Draw one frame: the orbital clouds layer and the Canvas_Renderer, or the latter alone. */
+function renderFrame() {
+  const orbitals = pageOrbitals();
+  if (orbitals) orbitals.frame();
+  else renderSimulation();
+}
 function loop() {
   const c = document.getElementById('simCanvas');
   if (c) {
@@ -50,7 +60,7 @@ function loop() {
     // Mirror the newest Sim_Worker snapshot, then draw it. Neither call
     // steps the sim; a slow frame here only skips snapshots.
     stepPhysics(c.width, c.height);
-    renderSimulation();
+    renderFrame();
     noteRenderFrame();
     renderInspectors();
 
@@ -86,6 +96,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Toolbar, panels, drawer, Lab_Gallery, pointer and camera handlers (sandboxEvents.js).
   bindEvents();
   mountHud();
+  mountOrbitals(); // behind #simCanvas; the canvas glow draws until a splat renderer is built
   loadPreset('hf_water');
   initWasm(() => {
     console.info('[qas] Wasm ready —', SimState.atoms.length, 'atoms pending rehydrate');
@@ -104,5 +115,5 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   console.log('[qas] boot: atoms:', SimState.atoms.length, '| bonds:', SimState.bonds.length);
   loop();
-  watchResize();
+  watchResize(renderFrame);
 });

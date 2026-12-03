@@ -1,0 +1,60 @@
+/**
+ * Renderer selection of the orbital clouds (canvas-first-ui task 15.2,
+ * Req 21.2, 21.7; design §11 "Renderer selection"), pure, and the per-frame
+ * flag the Canvas_Renderer reads to step aside for the Splat_Renderer.
+ *
+ * - The "Gaussian Splats" render toggle off: the Canvas_Renderer, no clouds.
+ * - WebGPU usable (`createSplatRenderer` reported `supported`, not lost):
+ *   the WebGPU Splat_Renderer at any scene size (60 fps at 384 atoms).
+ * - Otherwise the splat Canvas fallback up to `CANVAS_SPLAT_MAX_ATOMS`, and
+ *   above it the Canvas_Renderer's own glow, so the Req 18 budgets hold on
+ *   the ~200- and ~400-atom reference scenes (Req 18.2, 18.3, 18.5, 21.7).
+ * @module sim/splat/splatChoice
+ */
+
+/**
+ * Largest scene, in atoms, drawn with the splat Canvas fallback, measured on
+ * the Reference_Device (task 15.2, `.check/cfui-15.2/`). The fallback adds
+ * main-thread time per frame: ≤ 4.5 ms up to 64 atoms (water_cluster 4.2 ms),
+ * 3.5–8.6 ms at 128 atoms, 3.0–7.4 ms at 192 (knallgas_3d 7.0 ms). With the
+ * perf harness's light scene set to water_cluster (45 atoms) every Req 18
+ * budget holds (60 fps, Trap Command 6.1 ms). With knallgas_3d (192) or
+ * h2_cl2 (128) the render rate passes (57–58 fps) but the Trap Command
+ * latency is 16.6–16.9 ms against 16.7 ms (6.4 ms with the clouds off). The
+ * 384-atom water_liquid drops from 27–31 fps to 21–22 fps.
+ */
+export const CANVAS_SPLAT_MAX_ATOMS = 64;
+
+/** @typedef {'webgpu' | 'splat-canvas' | 'canvas'} RendererKind */
+
+/**
+ * The renderer of the orbital clouds for one frame.
+ * @param {{ gpuSupported: boolean, atomCount: number, userToggle: boolean,
+ *   maxCanvasAtoms?: number }} o
+ * @returns {RendererKind}
+ */
+export function chooseRenderer({
+  gpuSupported,
+  atomCount,
+  userToggle,
+  maxCanvasAtoms = CANVAS_SPLAT_MAX_ATOMS,
+}) {
+  if (!userToggle) return 'canvas';
+  if (gpuSupported) return 'webgpu';
+  return atomCount <= maxCanvasAtoms ? 'splat-canvas' : 'canvas';
+}
+
+/** Whether a renderer kind draws the orbital clouds (and so shows the illustrative label). */
+export const drawsClouds = (/** @type {RendererKind} */ kind) => kind !== 'canvas';
+
+let clouds = false;
+/**
+ * Whether the Splat_Renderer draws the clouds this frame, behind #simCanvas.
+ * While it does, the Canvas_Renderer draws no orbital glow or |Ψ|² dots and
+ * a see-through atom core (rendererAtoms.js, rendererBonds.js).
+ */
+export const splatClouds = () => clouds;
+/** @param {boolean} on */
+export const setSplatClouds = (on) => {
+  clouds = Boolean(on);
+};

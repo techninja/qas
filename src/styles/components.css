@@ -7,6 +7,7 @@
 @import '../components/atoms/app-badge/app-badge.css';
 @import '../components/atoms/app-icon/app-icon.css';
 @import '../components/atoms/theme-toggle/theme-toggle.css';
+@import '../components/atoms/orbital-label/orbital-label.css';
 
 /* Molecules */
 @import '../components/molecules/physics-controls/physics-controls.css';

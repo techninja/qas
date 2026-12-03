@@ -8,6 +8,7 @@
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { LOD } from '#sim/renderView.js';
+import { splatClouds } from '#sim/splat/splatChoice.js';
 
 /** MIC displacement in pm — mirrors physics.rs mic() */
 const micD = (d, domain) => d - domain * Math.round(d / domain);
@@ -107,7 +108,10 @@ export function drawBonds(ctx, g, geo) {
     // Focal_Slab: a bond fades by the mean dim of its ends (0 in the 2D view, nothing written).
     const fade = ((a._dim || 0) + (bv ? bv._dim || 0 : a._dim || 0)) / 2;
     if (fade > 0) ctx.globalAlpha = 1 - fade;
-    if (SimState.showGaussian && a._lod === LOD.FULL) drawGlow(ctx, bond, a, b, cx, cy);
+    // No glow while the Splat_Renderer draws the bonded clouds behind the canvas (task 15.2).
+    if (SimState.showGaussian && !splatClouds() && a._lod === LOD.FULL) {
+      drawGlow(ctx, bond, a, b, cx, cy);
+    }
     const distPx = Math.hypot(dxPx, dyPx);
     const strain = Math.min(1, Math.max(0, (distPx / ppm - bond.eqDist) / bond.eqDist));
     const strokeStyle =

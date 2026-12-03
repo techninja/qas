@@ -1,0 +1,52 @@
+/**
+ * Canvases of the orbital clouds layer (split from sandboxOrbitals.js, task
+ * 15.2): one canvas per splat renderer, just behind #simCanvas at its size,
+ * with z-index −1 inside the isolated #appShell (so it paints over the page
+ * background and under #simCanvas) and no pointer events (so presses and
+ * `pickAtom` stay on #simCanvas).
+ * @module pages/sandbox/sandboxOrbitalsCanvas
+ */
+
+/** @typedef {Awaited<ReturnType<typeof import('#sim/splat/splatRenderer.js').createSplatRenderer>>} SplatRenderer */
+/** A splat renderer and its canvas. @typedef {{ r: SplatRenderer, c: HTMLCanvasElement }} Layer */
+
+/** No atoms: clears the clouds while there is no current Snapshot (a scene load). */
+export const EMPTY_SNAPSHOT = {
+  nAtoms: 0,
+  atoms: new Float64Array(0),
+  nBonds: 0,
+  bonds: new Float64Array(0),
+};
+
+/** A hidden canvas for one splat renderer, just behind `sim`, at its size. @param {HTMLCanvasElement} sim */
+export function layerCanvas(sim) {
+  const c = document.createElement('canvas');
+  c.className = 'orbital-layer';
+  c.setAttribute('aria-hidden', 'true');
+  const box = { position: 'absolute', inset: '0', width: '100%', height: '100%' };
+  Object.assign(c.style, box, { zIndex: '-1', pointerEvents: 'none', visibility: 'hidden' });
+  [c.width, c.height] = [sim.width, sim.height];
+  sim.before(c);
+  return c;
+}
+
+/**
+ * Show `on` and hide the other layers.
+ * @param {(Layer | null)[]} layers @param {Layer | null} on
+ */
+export function showLayer(layers, on) {
+  for (const l of layers) if (l) l.c.style.visibility = l === on ? '' : 'hidden';
+}
+
+/**
+ * Match the layer's canvas to `sim` (a resize clears it, so it is redrawn
+ * now), then draw the Snapshot under the view; returns the instances drawn.
+ * @param {Layer} l @param {HTMLCanvasElement} sim @param {any} snap @param {any} view
+ */
+export function drawLayer(l, sim, snap, view) {
+  if (l.c.width !== sim.width || l.c.height !== sim.height) {
+    [l.c.width, l.c.height] = [sim.width, sim.height];
+    l.r.resize();
+  }
+  return l.r.draw(snap, view);
+}

@@ -1,0 +1,20 @@
+/* Bottom right, just above the sim-hud rate readout: clear of the panel bars along the bottom left. */
+orbital-label {
+  position: absolute;
+  right: 0.5rem;
+  bottom: calc(0.5rem + 26px);
+  z-index: 10;
+  pointer-events: none;
+
+  & .orbital-label {
+    display: inline-block;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    border: 1px solid rgb(51 65 85 / 60%);
+    background: rgb(2 6 23 / 60%);
+    color: rgb(148 163 184 / 90%);
+    font-family: var(--font-mono, monospace);
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+}

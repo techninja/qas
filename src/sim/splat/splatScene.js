@@ -1,0 +1,70 @@
+/**
+ * Snapshot geometry for the Splat_Renderer's instances (pure): per atom the
+ * minimum-image position about the view's locality centre (`view.center`,
+ * renderLocality.js; the Camera transform's focus when absent), as
+ * `cullAtoms` does; the element and the partial charge; the bond neighbour
+ * lists; and the Camera placement of a point (renderTransform.js
+ * `worldToScreen`), culled by the locality radius about that centre and by
+ * the canvas.
+ * @module sim/splat/splatScene
+ */
+import { mic } from '#sim/renderCull.js';
+import { worldToScreen } from '#sim/renderTransform.js';
+import { ATOM_F, ATOM_STRIDE, BOND_STRIDE } from '#sim/simProtocolLayout.js';
+import { splatElement } from '#sim/splat/splatElements.js';
+
+/** @typedef {[number, number, number]} Vec3 */
+
+/**
+ * @param {Pick<import('#sim/simProtocolDecode.js').Snapshot, 'nAtoms' | 'atoms' | 'nBonds' | 'bonds'>} snap
+ * @param {{ xf: import('#sim/renderTransform.js').ViewTransform, center?: number[], radius?: number }} view
+ */
+export function sceneOf(snap, view) {
+  const { xf } = view;
+  const box = xf.box;
+  const F = view.center ?? xf.focus;
+  const { nAtoms: n, atoms: A, bonds: B } = snap;
+  const radius = view.radius ?? Infinity;
+  const P = new Float64Array(3 * n);
+  /** @type {Map<number, number>} */
+  const index = new Map();
+  for (let k = 0; k < n; k++) {
+    const o = k * ATOM_STRIDE;
+    index.set(A[o + ATOM_F.ID], k);
+    for (let c = 0; c < 3; c++) P[3 * k + c] = F[c] + mic(A[o + ATOM_F.X + c] - F[c], box[c]);
+  }
+  /** @type {number[][]} bond neighbours of each atom */
+  const nb = Array.from({ length: n }, () => []);
+  for (let b = 0; b < snap.nBonds; b++) {
+    const ka = index.get(B[b * BOND_STRIDE]),
+      kb = index.get(B[b * BOND_STRIDE + 1]);
+    if (ka === undefined || kb === undefined || ka === kb || nb[ka].includes(kb)) continue;
+    nb[ka].push(kb);
+    nb[kb].push(ka);
+  }
+  return {
+    n,
+    nb,
+    /** Element of atom k. @param {number} k */
+    el: (k) => splatElement(A[k * ATOM_STRIDE + ATOM_F.EL]),
+    /** Partial charge of atom k. @param {number} k */
+    q: (k) => A[k * ATOM_STRIDE + ATOM_F.Q],
+    /** Position of atom k, pm. @param {number} k @returns {Vec3} */
+    pos: (k) => [P[3 * k], P[3 * k + 1], P[3 * k + 2]],
+    /** Minimum-image offset from atom a to atom b, pm. @param {number} a @param {number} b @returns {Vec3} */
+    delta: (a, b) =>
+      /** @type {Vec3} */ ([0, 1, 2].map((c) => mic(P[3 * b + c] - P[3 * a + c], box[c]))),
+    /**
+     * Screen centre (px) and px per pm of point `p`, or null when it is past the
+     * locality radius or more than `extent` pm outside the canvas.
+     * @param {number[]} p @param {number} extent
+     */
+    place(p, extent) {
+      if (Math.hypot(p[0] - F[0], p[1] - F[1], p[2] - F[2]) > radius) return null;
+      const [sx, sy, s] = worldToScreen(xf, p[0], p[1], p[2]);
+      const k = xf.ppm * xf.zoom * s,
+        m = extent * k;
+      return sx < -m || sx > 2 * xf.cx + m || sy < -m || sy > 2 * xf.cy + m ? null : { sx, sy, k };
+    },
+  };
+}

@@ -2,12 +2,18 @@
  * Per-atom Gaussian orbital splat and Monte Carlo |Ψ|² dot renderer. An atom
  * outside the Focal_Slab (its view-atom `_blur` > 0) is drawn out of focus
  * by `rendererDefocus.js` instead; `rendererSelection.js` draws the rings.
+ * While the Splat_Renderer draws the clouds behind the canvas (`splatClouds`,
+ * task 15.2): no glow or dots, and a see-through core fill, so the cloud is
+ * the atom body and the symbol stays legible.
  * @module sim/rendererAtoms
  */
 
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { drawDefocused } from '#sim/rendererDefocus.js';
+import { splatClouds } from '#sim/splat/splatChoice.js';
+
+const CORE_OVER_CLOUD = 0.3; // core fill opacity over a Splat_Renderer cloud
 
 /**
  * Screen offset (px) of an atom's drawn centre at view depth `z` (pm): the
@@ -72,7 +78,8 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     ctx.globalAlpha = depthAlpha;
   }
 
-  if (SimState.showGaussian && atom.electrons > 0) {
+  const clouds = splatClouds();
+  if (SimState.showGaussian && !clouds && atom.electrons > 0) {
     const pulse = 1 + Math.sin(atom.phase) * 0.05,
       r = cr * pulse;
     const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, r);
@@ -100,7 +107,7 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     }
   }
 
-  if (SimState.showMonteCarlo && atom.electrons > 0) {
+  if (SimState.showMonteCarlo && !clouds && atom.electrons > 0) {
     const dotCount = Math.round(Math.min(36, (ehtDensity ?? atom.electrons * 0.5) * 6));
     ctx.fillStyle = el.color;
     for (let d = 0; d < dotCount; d++) {
@@ -117,7 +124,9 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
   ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.arc(sx, sy, coreR, 0, Math.PI * 2);
+  if (clouds) ctx.globalAlpha = depthAlpha * CORE_OVER_CLOUD;
   ctx.fill();
+  ctx.globalAlpha = depthAlpha;
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.font = '700 12px "JetBrains Mono",monospace';

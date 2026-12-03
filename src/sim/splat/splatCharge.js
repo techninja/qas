@@ -1,0 +1,111 @@
+/**
+ * Partial charge → cloud size and colour of the Splat_Renderer (Req 21.3), pure.
+ *
+ * The charge q is the snapshot's per-atom charge (`ATOM_F.Q`, the kernel's
+ * `atoms[b+10]`: the Charge_Model partial charge, e.g. sqe-dsf, or the fixed
+ * scene charge under the other presets).
+ *
+ * - Charge states (`chargeStates`): q (clamped to the states drawn) is split
+ *   between ⌊q⌋ and ⌊q⌋ + 1 with weights 1 − t and t, t = q − ⌊q⌋. Each state draws
+ *   its own Slater valence shell, so Na⁺ draws the compact 2s² 2p⁶ shell
+ *   rather than an emptied 3s, Cl⁻ a closed 3p⁶, and H⁺ nothing.
+ * - Size (`cloudRadius`): a state with one more electron screens more, so
+ *   its Z_eff is lower and its ⟨r⟩ larger; the mixture's electron-weighted
+ *   ⟨r⟩ never grows as q rises: the more negative the atom, the larger the
+ *   cloud. The cloud's density follows the electron count Σ w·e.
+ * - Colour (`cloudColour`): the element colour mixed by 0.6·min(1, |q|)
+ *   toward electron-rich blue (q < 0) or electron-poor red (q > 0).
+ * - Covalency (`covalency`): 1 − (Δq/2)², clamped to [0, 1], scales the
+ *   density a bond shares, so a full ion pair (Δq = 2) shares none.
+ * @module sim/splat/splatCharge
+ */
+import { A0_PM, valenceShell } from '#sim/splat/slaterRules.js';
+
+/**
+ * Charge states drawn: from −2 to +3, never more than Z electrons removed and
+ * never more added than close the shell up to the next noble gas (H⁻, O²⁻,
+ * Cl⁻, no Ar⁻), past which Slater's rules give no bound state.
+ */
+export const Q_MIN = -2;
+export const Q_MAX = 3;
+const NOBLE = [2, 10, 18, 36, 54, 86, 118];
+/** Most negative charge state of `Z`. @param {number} Z */
+export const minState = (Z) => Math.max(Q_MIN, Z - (NOBLE.find((g) => g >= Z) ?? Z));
+/** Electron-rich (q < 0) and electron-poor (q > 0) colour targets, sRGB 0–255. */
+export const RICH = Object.freeze([0, 96, 255]);
+export const POOR = Object.freeze([255, 64, 0]);
+/** Largest colour shift, reached at |q| = 1. */
+export const SHIFT_MAX = 0.6;
+/** A state weight below this is dropped and its share given to the other state. */
+const W_MIN = 0.02;
+
+/**
+ * Integer charge states of a partial charge and their weights (adding to 1).
+ * @param {number} q @param {number} Z
+ * @returns {{ q: number, w: number }[]}
+ */
+export function chargeStates(q, Z) {
+  const qc = Math.min(Math.min(Q_MAX, Z), Math.max(minState(Z), Number.isFinite(q) ? q : 0));
+  const lo = Math.floor(qc),
+    t = qc - lo;
+  if (t < W_MIN) return [{ q: lo, w: 1 }];
+  if (t > 1 - W_MIN) return [{ q: lo + 1, w: 1 }];
+  return [
+    { q: lo, w: 1 - t },
+    { q: lo + 1, w: t },
+  ];
+}
+
+/** @type {Map<string, { electrons: number, meanR: number }>} */
+const stats = new Map();
+/** Electrons and ⟨r⟩ (pm) of the valence shell of `Z` in state `q`. @param {number} Z @param {number} q */
+export function shellStats(Z, q) {
+  const key = `${Z}|${q}`;
+  let s = stats.get(key);
+  if (!s) {
+    const shell = valenceShell(Z, q);
+    const electrons = shell.reduce((t, x) => t + x.e, 0);
+    const meanR = electrons
+      ? (shell.reduce((t, x) => t + x.e * x.meanA0, 0) / electrons) * A0_PM
+      : 0;
+    stats.set(key, (s = { electrons, meanR }));
+  }
+  return s;
+}
+
+/**
+ * Electron-weighted mean radius (pm) of the cloud of `Z` at partial charge
+ * `q`; 0 when it draws no electrons (H⁺).
+ * @param {number} Z @param {number} q
+ */
+export function cloudRadius(Z, q) {
+  let e = 0,
+    er = 0;
+  for (const st of chargeStates(q, Z)) {
+    const s = shellStats(Z, st.q);
+    e += st.w * s.electrons;
+    er += st.w * s.electrons * s.meanR;
+  }
+  return e > 0 ? er / e : 0;
+}
+
+/** Electrons the cloud of `Z` draws at partial charge `q`. @param {number} Z @param {number} q */
+export const cloudElectrons = (Z, q) =>
+  chargeStates(q, Z).reduce((t, st) => t + st.w * shellStats(Z, st.q).electrons, 0);
+
+/**
+ * Cloud colour (sRGB 0–255) of an element colour `rgb` at partial charge `q`.
+ * @param {readonly number[]} rgb @param {number} q @returns {number[]}
+ */
+export function cloudColour(rgb, q) {
+  const v = Number.isFinite(q) ? q : 0;
+  const t = SHIFT_MAX * Math.min(1, Math.abs(v));
+  const to = v < 0 ? RICH : POOR;
+  return [0, 1, 2].map((i) => rgb[i] + (to[i] - rgb[i]) * t);
+}
+
+/** Share of a bond's overlap density kept at charges `qa`, `qb`. @param {number} qa @param {number} qb */
+export function covalency(qa, qb) {
+  const d = (Number.isFinite(qa) ? qa : 0) - (Number.isFinite(qb) ? qb : 0);
+  return Math.max(0, Math.min(1, 1 - (d / 2) ** 2));
+}

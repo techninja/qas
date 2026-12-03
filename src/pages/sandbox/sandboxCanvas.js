@@ -2,7 +2,8 @@
  * Sandbox canvas sizing (split from sandbox-view.js): size the simulation,
  * quark, and Morse canvases to their boxes, keep the simulation canvas
  * sized with #canvasContainer (Req 1.6), and mount the sim/render rate HUD
- * over it.
+ * over it. The orbital clouds canvas behind #simCanvas follows its size in
+ * the redraw (sandboxOrbitals.js).
  * @module pages/sandbox/sandboxCanvas
  */
 
@@ -45,11 +46,14 @@ export function resizeCanvases() {
  * callback runs after layout and before paint, and the resized (cleared)
  * canvas is redrawn there, so the frame that shows the new size shows the
  * scene; it also catches container changes a window `resize` misses.
- * Without ResizeObserver, the window `resize` event.
+ * Without ResizeObserver, the window `resize` event. `redraw` is the page
+ * frame (sandbox-view.js: the Canvas_Renderer and the orbital clouds layer,
+ * which matches its canvas to #simCanvas and redraws it in the same call).
+ * @param {() => unknown} [redraw]
  */
-export function watchResize() {
+export function watchResize(redraw = renderSimulation) {
   const cont = document.getElementById('canvasContainer');
-  const onResize = () => resizeCanvases() && renderSimulation();
+  const onResize = () => resizeCanvases() && redraw();
   if (cont && typeof ResizeObserver !== 'undefined') new ResizeObserver(onResize).observe(cont);
   else window.addEventListener('resize', onResize);
 }
