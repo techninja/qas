@@ -49,6 +49,13 @@ const clearSelection = (page) =>
     S.selectedMoleculeIds = new Set();
   });
 
+/** Make `id` the page's active Tool (a `TOOL_IDS` id of `#sim/trapTool.js`). */
+const useTool = (page, id) =>
+  page.evaluate(async (id) => {
+    const { pointerTrapTool } = await import('/pages/sandbox/sandboxFieldPointer.js');
+    return pointerTrapTool().selectTool(id);
+  }, id);
+
 /** One tap trial: { frames, ms } or null. */
 async function selectTrial(page, a) {
   await page.mouse.click(a.x, a.y);
@@ -98,9 +105,12 @@ async function aimTrial(page, a) {
  */
 export async function latencyTrials(page, trials) {
   const out = { select: [], trap: [], aim: [], skipped: 0 };
-  // Each trial starts with no Selection, so a drag is a single-atom Trap.
-  const run = async (list, trial) => {
+  // Each trial starts with no Selection, so a drag is a single-atom Trap, and with its Tool
+  // (task 19.5): a mouse drag traps only under a grab Tool (the Optical_Tweezer), and a
+  // fine pointer's long press aims only under the Slingshot (Req 8.1).
+  const run = async (list, trial, tool = 'tweezer') => {
     await clearSelection(page);
+    await useTool(page, tool);
     let a = null;
     for (let tries = 0; !a && tries < 5; tries++)
       a = (await waitFrames(page, 3), await findAtom(page));
@@ -113,7 +123,7 @@ export async function latencyTrials(page, trials) {
   for (let i = 0; i < trials; i++) {
     await run(out.select, selectTrial);
     await run(out.trap, trapTrial);
-    await run(out.aim, aimTrial);
+    await run(out.aim, aimTrial, 'slingshot');
   }
   return out;
 }
