@@ -1,9 +1,9 @@
 /**
  * Camera and view persistence (canvas-first-ui design "UI state", key
- * `ui.view`): the projection mode, the locality, and the Camera zoom and pan
- * are restored from local storage on load and written back when they change.
- * The Phase 2 slab fields (`slabDepth`, `slabThickness`) join the record when
- * task 14.1 adds them to `SimState.view`.
+ * `ui.view`): the projection mode, the locality, the Camera zoom and pan, and
+ * the Focal_Slab (`slabDepth`, `slabThickness`, pm; task 14.1) are restored
+ * from local storage on load and written back when they change. The slab is
+ * stored as set; `focalSlab` (renderSlab.js) clamps it to each scene's box.
  *
  * Restore runs once at boot, before the first frame; `persistView` runs on
  * the page's slow tick (about twice a second) and writes only a changed
@@ -14,6 +14,7 @@
  */
 import { uiGet, uiSet } from '#utils/uiPersist.js';
 import { viewSettings } from '#sim/renderView.js';
+import { clampSlabDepth, clampSlabThickness, SLAB_DEFAULT_PM } from '#sim/renderSlab.js';
 import { cameraOf } from '#pages/sandbox/sandboxFieldCamera.js';
 
 /** Record name inside the `ui.` namespace. */
@@ -26,14 +27,20 @@ export const VIEW_DEFAULTS = Object.freeze({
   zoom: 1,
   panX: 0,
   panY: 0,
+  slabDepth: 0,
+  slabThickness: SLAB_DEFAULT_PM,
 });
 
-/** @typedef {{ mode: 'ortho'|'persp', locality: number, zoom: number, panX: number, panY: number }} ViewRecord */
+/**
+ * @typedef {{ mode: 'ortho'|'persp', locality: number, zoom: number, panX: number, panY: number,
+ *   slabDepth: number, slabThickness: number }} ViewRecord
+ */
 /** @typedef {import('#utils/uiPersist.js').UiStorage} UiStorage */
 
 /**
  * The persisted part of view settings `vs`: a known mode, a locality in
- * (0, 1], and the Camera with its zoom clamped (`cameraOf`).
+ * (0, 1], the Camera with its zoom clamped (`cameraOf`), and the slab with a
+ * finite depth and a thickness of at least SLAB_MIN_PM (no box bound here).
  * @param {Partial<ViewRecord> | null | undefined} vs
  * @returns {ViewRecord}
  */
@@ -43,6 +50,8 @@ export function viewRecord(vs) {
     mode: vs?.mode === 'persp' ? 'persp' : 'ortho',
     locality: loc > 0 && loc <= 1 ? loc : 1,
     ...cameraOf(vs),
+    slabDepth: clampSlabDepth(vs?.slabDepth, Infinity),
+    slabThickness: clampSlabThickness(vs?.slabThickness, Infinity),
   };
 }
 

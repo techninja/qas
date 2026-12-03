@@ -1,11 +1,13 @@
 /**
- * Per-atom Gaussian orbital splat and Monte Carlo |Ψ|² dot renderer. The
- * selection rings are drawn over the atom pass by `rendererSelection.js`.
+ * Per-atom Gaussian orbital splat and Monte Carlo |Ψ|² dot renderer. An atom
+ * outside the Focal_Slab (its view-atom `_blur` > 0) is drawn out of focus
+ * by `rendererDefocus.js` instead; `rendererSelection.js` draws the rings.
  * @module sim/rendererAtoms
  */
 
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
+import { drawDefocused } from '#sim/rendererDefocus.js';
 
 /**
  * Screen offset (px) of an atom's drawn centre at view depth `z` (pm): the
@@ -48,6 +50,11 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     densityScale *
     depthScale *
     k;
+  const coreR = Math.max(11, Math.min(20, 9 + Math.cbrt(atom.mass) * 2.6)) * depthScale * k;
+  // Outside the Focal_Slab (3D view, renderSlab.js): blurred and dimmed, no labels.
+  if (atom._blur > 0) {
+    return drawDefocused(ctx, el, sx, sy, coreR, depthAlpha * (1 - atom._dim), atom._blur);
+  }
 
   ctx.globalAlpha = depthAlpha;
 
@@ -105,7 +112,6 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     ctx.globalAlpha = depthAlpha;
   }
 
-  const coreR = Math.max(11, Math.min(20, 9 + Math.cbrt(atom.mass) * 2.6)) * depthScale * k;
   ctx.fillStyle = '#0f172a';
   ctx.strokeStyle = el.color;
   ctx.lineWidth = 2.2;

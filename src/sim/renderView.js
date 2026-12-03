@@ -1,36 +1,50 @@
 /**
  * View over the mirrored snapshot: projection (2D orthographic or 3D
  * perspective), locality culling with minimum-image wrapping and LOD
- * (`renderCull.js`), and the inverse mapping used by picking and drag.
+ * (`renderCull.js`), the Focal_Slab (`renderSlab.js`), and the inverse
+ * mapping used by picking and drag.
  *
  * `buildView()` returns view atoms whose x/y are "screen pm": the renderer's
  * orthographic formula `x·scale + offX` maps them to the projected screen
- * point, so the existing draw code (bonds, overlays, labels) works unchanged
- * in both projections and under any Camera. View atoms inherit every other
- * field from the SimState atom through the prototype chain.
+ * point, so the draw code (bonds, overlays, labels) works unchanged in both
+ * projections and under any Camera. View atoms inherit every other field from
+ * the SimState atom through the prototype chain, and carry their slab factor
+ * (`_inSlab`, `_dim`, `_blur`): `pickAtom` skips atoms outside the slab.
  *
- * Projection, unprojection and the Camera (zoom, pan) are the shared
- * transform of `renderTransform.js`, so drawing, picking (`renderPick.js`)
- * and trap targets agree; `scale` = ppm·zoom is the drawn px per pm. At
- * zoom 1 and pan 0 the view is bit-for-bit the pre-Camera one.
+ * Projection, unprojection and the Camera are the shared transform of
+ * `renderTransform.js`, so drawing, picking (`renderPick.js`) and trap
+ * targets agree; `scale` = ppm·zoom is the drawn px per pm.
  *
  * SimState.view: { mode: 'ortho'|'persp', locality: number (fraction of the
- * box half-diagonal; ≥ 1 = whole box, no culling), zoom?, panX?, panY? (pm) }.
+ * box half-diagonal; ≥ 1 = whole box, no culling), zoom?, panX?, panY? (pm),
+ * slabDepth?, slabThickness? (pm) }. Below 1 the locality region is centred
+ * on the Camera focus (`renderLocality.js`, Req 22.2); the view's `center`
+ * is that centre (the `focus` with no region), about which atoms are wrapped.
  * @module sim/renderView
  */
 import SimState from '#store/SimState.js';
 import { cullAtoms, mic, LOD } from '#sim/renderCull.js';
 import { setLastView } from '#sim/renderPick.js';
 import { screenToWorld, viewTransform, worldToScreen } from '#sim/renderTransform.js';
+import { clampSlabDepth, clampSlabThickness, focalSlab, slabFactor } from '#sim/renderSlab.js';
+import { localityRegion } from '#sim/renderLocality.js';
 
 export { LOD };
 export { lastView, pickAtom, screenCoM } from '#sim/renderPick.js';
+export { focalSlab, slabFactor } from '#sim/renderSlab.js';
 
-/** @returns {{ mode: 'ortho'|'persp', locality: number, zoom?: number, panX?: number, panY?: number }} */
+/** @returns {{ mode: 'ortho'|'persp', locality: number, zoom?: number, panX?: number, panY?: number, slabDepth?: number, slabThickness?: number }} */
 export function viewSettings() {
   if (!SimState.view) SimState.view = { mode: 'ortho', locality: 1 };
   return SimState.view;
 }
+
+/** Move the focal plane to depth `z` (pm), clamped to the box z range; returns the depth set. */
+export const setSlabDepth = (z) =>
+  (viewSettings().slabDepth = clampSlabDepth(z, SimState.domainDepth || 0));
+/** Set the slab thickness `t` (pm), clamped to [SLAB_MIN_PM, box depth]; returns the thickness set. */
+export const setSlabThickness = (t) =>
+  (viewSettings().slabThickness = clampSlabThickness(t, SimState.domainDepth || 0));
 
 /**
  * @param {{width: number, height: number}} canvas
@@ -47,9 +61,11 @@ export function buildView(canvas) {
   const local = vs.locality < 1;
   const sel = local ? SimState.atoms.find((a) => a.id === SimState.selectedAtomId) : null;
   const focus = sel ? [sel.x, sel.y, sel.z ?? 0] : [W / 2, H / 2, 0];
-  const radius = local ? Math.max(50, vs.locality * halfDiag) : Infinity;
   const persp = vs.mode === 'persp';
   const xf = viewTransform(canvas, { ppm, box: [W, H, D], focus, persp }, vs);
+  const slab = focalSlab(vs, D);
+  // The locality region around the Camera focus (renderLocality.js), or the whole box.
+  const { center, radius } = localityRegion(vs, focus, slab, halfDiag);
   /** Drawn px per pm at the focal plane. */
   const scale = ppm * xf.zoom;
   // The box-centred origin of the "screen pm" frame, moved by the pan.
@@ -72,7 +88,7 @@ export function buildView(canvas) {
     pos[i * 3 + 1] = atoms[i].y;
     pos[i * 3 + 2] = atoms[i].z ?? 0;
   }
-  const cull = cullAtoms(pos, n, { center: focus, box: [W, H, D], radius });
+  const cull = cullAtoms(pos, n, { center, box: [W, H, D], radius });
   /** @type {any[]} */
   const viewAtoms = [];
   /** @type {Map<number, any>} */
@@ -99,6 +115,10 @@ export function buildView(canvas) {
     v._lod = cull.lod[i];
     v._sx = sx;
     v._sy = sy;
+    const f = slabFactor(wz, slab);
+    v._inSlab = f.inSlab;
+    v._dim = f.dim;
+    v._blur = f.blur;
     viewAtoms.push(v);
     byId.set(atoms[i].id, v);
   }
@@ -114,25 +134,9 @@ export function buildView(canvas) {
     return toPm(sx, sy);
   };
   const view = {
-    mode: vs.mode,
-    persp,
-    local,
-    full: !local && !persp,
-    focus,
-    radius,
-    box: [W, H, D],
-    ppm,
-    zoom: xf.zoom,
-    scale,
-    xf,
-    offX,
-    offY,
-    atoms: viewAtoms,
-    byId,
-    counts: cull.counts,
-    project,
-    unproject,
-    partnerPm,
+    ...{ mode: vs.mode, persp, local, full: !local && !persp, focus, center, radius },
+    ...{ box: [W, H, D], ppm, zoom: xf.zoom, scale, xf, offX, offY, slab, atoms: viewAtoms, byId },
+    ...{ counts: cull.counts, project, unproject, partnerPm },
   };
   setLastView(view);
   return view;

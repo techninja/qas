@@ -104,6 +104,9 @@ export function drawBonds(ctx, g, geo) {
     const sf = Math.max(-0.32, Math.min(0.32, dChi * 0.14));
     const cx = ax + dxPx * (0.5 + sf),
       cy = ay + dyPx * (0.5 + sf);
+    // Focal_Slab: a bond fades by the mean dim of its ends (0 in the 2D view, nothing written).
+    const fade = ((a._dim || 0) + (bv ? bv._dim || 0 : a._dim || 0)) / 2;
+    if (fade > 0) ctx.globalAlpha = 1 - fade;
     if (SimState.showGaussian && a._lod === LOD.FULL) drawGlow(ctx, bond, a, b, cx, cy);
     const distPx = Math.hypot(dxPx, dyPx);
     const strain = Math.min(1, Math.max(0, (distPx / ppm - bond.eqDist) / bond.eqDist));
@@ -115,6 +118,7 @@ export function drawBonds(ctx, g, geo) {
     ctx.strokeStyle = strokeStyle;
     geo.bondSeg(ctx, ax, ay, dxPx, dyPx, strokeLine(ctx));
     ctx.setLineDash([]);
+    if (fade > 0) ctx.globalAlpha = 1;
     if (
       SimState.showDipoles &&
       a._lod === LOD.FULL &&

@@ -6,16 +6,20 @@
 
 import { ELEMENTS } from '#data/elements.js';
 
-/** Box wireframe (perspective) or locality circle (focused view). */
+/**
+ * Box wireframe (perspective) or the locality circle (focused view): the
+ * region's radius about its centre, the Camera focus (`view.center`,
+ * renderLocality.js), at the centre's perspective scale.
+ */
 export function drawFrame(ctx, view) {
   ctx.save();
   ctx.strokeStyle = 'rgba(56,189,248,0.18)';
   ctx.lineWidth = 1;
   ctx.setLineDash([6, 6]);
   if (view.local) {
-    const [sx, sy] = view.project(...view.focus);
+    const [sx, sy, s = 1] = view.project(...(view.center ?? view.focus));
     ctx.beginPath();
-    ctx.arc(sx, sy, view.radius * view.scale, 0, Math.PI * 2);
+    ctx.arc(sx, sy, view.radius * view.scale * s, 0, Math.PI * 2);
     ctx.stroke();
   } else {
     const [W, H, D] = view.box;

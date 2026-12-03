@@ -17,7 +17,8 @@
  * View-only (Req 24.8): it reads the held Traps (`heldTraps()` of the page
  * Trap tool), the Snapshot atoms and External_Work, computes the force with
  * the kernel formula (`rendererTrapModel.js`), and sends no Command. The
- * anchor's image near the view focus (where its atoms are drawn) and the
+ * anchor's image near the view's wrap centre (`view.center`, the view focus
+ * or the locality region's centre: where its atoms are drawn) and the
  * target's image near the anchor are projected through the drawn view's
  * transform (`view.xf`) at the anchor's depth, so the pass draws in the 2D
  * and 3D views (Req 24.7). A Trap whose atoms are all missing from the
@@ -43,7 +44,10 @@ export * from '#sim/rendererTrapStyle.js';
 export { MAX_TRAP_MEMBERS, trapAnchor, trapForce } from '#sim/rendererTrapModel.js';
 
 /** @typedef {import('#sim/trapToolHeld.js').TrapView} TrapView */
-/** @typedef {{ xf: import('#sim/renderTransform.js').ViewTransform, focus: number[], box: number[] }} ViewLike */
+/**
+ * @typedef {{ xf: import('#sim/renderTransform.js').ViewTransform, focus: number[], box: number[],
+ *   center?: number[] }} ViewLike  `center`: the wrap centre of the drawn atoms (renderView.js)
+ */
 /**
  * @typedef {object} Tether  one Trap as drawn
  * @property {TrapView} trap
@@ -65,7 +69,7 @@ export function tetherOf(t, view, worldById) {
   const anchor = trapAnchor(t.ids, worldById, box);
   if (!anchor || !Number.isFinite(t.target.x) || !Number.isFinite(t.target.y)) return null;
   const force = trapForce(t, anchor, box);
-  const [fx, fy, fz = 0] = view.focus;
+  const [fx, fy, fz = 0] = view.center ?? view.focus;
   const ax = fx + mic(anchor.x - fx, box[0]);
   const ay = fy + mic(anchor.y - fy, box[1]);
   const az = fz + mic(anchor.z - fz, box[2] ?? 0);

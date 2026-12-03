@@ -16,6 +16,7 @@
 @import '../components/molecules/floating-panel/floating-panel.css';
 @import '../components/molecules/floating-panel/floating-panel-states.css';
 @import '../components/molecules/energy-readout/energy-readout.css';
+@import '../components/molecules/focal-depth-gauge/focal-depth-gauge.css';
 
 /* Organisms */
 @import '../components/organisms/lab-gallery/lab-gallery.css';

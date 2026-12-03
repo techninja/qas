@@ -18,7 +18,11 @@ export const setLastView = (view) => {
 };
 
 /**
- * Nearest drawn atom to a screen point (px), using the last built view.
+ * Nearest drawn atom to a screen point (px), using the last built view. In
+ * the 3D view only atoms inside the Focal_Slab can be picked (Req 20.3): an
+ * atom `buildView` marked `_inSlab: false` is skipped, so a tap or grab there
+ * reaches an in-slab atom drawn behind it, or empty space. A Trap already
+ * holding an atom that leaves the slab is not picked again and keeps working.
  * @param {number} px @param {number} py @param {number} [maxDist]
  * @returns {any|null} the SimState atom
  */
@@ -28,6 +32,7 @@ export function pickAtom(px, py, maxDist = 48) {
     min = maxDist;
   if (v) {
     for (const a of v.atoms) {
+      if (a._inSlab === false) continue;
       const d = Math.hypot(a._sx - px, a._sy - py);
       if (d < min) {
         min = d;

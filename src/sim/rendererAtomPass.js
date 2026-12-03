@@ -49,7 +49,7 @@ export function drawAtomPass(ctx, g) {
   // Reinforces the depth sort visually without obscuring atom labels
   for (const atom of sortedAtoms) {
     const z = atom.z ?? 0;
-    if (z >= -60 || atom._lod === LOD.FAR) continue;
+    if (z >= -60 || atom._lod === LOD.FAR || atom._blur > 0) continue; // out of focus: already soft
     const fogAlpha = Math.min(0.38, (-z - 60) * 0.0008);
     const cr = (ELEMENTS[atom.symbol]?.covRadius ?? 40) * 0.56 * Math.max(0.45, 1 + z * 0.0028) * k;
     ctx.globalAlpha = fogAlpha;
