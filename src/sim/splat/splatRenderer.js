@@ -1,43 +1,46 @@
 /**
- * Splat_Renderer (canvas-first-ui Req 21; design §11): feature-detects
- * WebGPU (`navigator.gpu`, an adapter, a device and both pipelines) and
- * draws the illustrative orbital clouds with one instanced Gaussian draw
- * (splatGpu.js); without WebGPU it returns the Canvas fallback, which draws
- * the same templates as sprites (splatCanvas.js). Both read only Snapshot
- * fields and the view's Camera transform (Req 21.6) and show the
- * illustrative label (Req 21.5).
+ * Splat_Renderer (canvas-first-ui Req 21, 30.7–30.13; design §11, §23):
+ * feature-detects WebGPU (`navigator.gpu`, an adapter, a device and both
+ * pipelines) and draws the orbital clouds as fitted anisotropic 3D Gaussians
+ * projected to exact screen ellipses (splatInstances.js, splatProject.js)
+ * with one instanced draw (splatGpu.js); without WebGPU it returns the Canvas
+ * fallback, which draws the same projected Gaussians as 2D gradients
+ * (splatCanvas.js). Both read only Snapshot fields and the view's Camera
+ * transform (Req 21.6) and show the illustrative label (Req 21.5).
+ * Density_Mode draws the summed fitted Gaussians (buildInstances);
+ * Orbitals_Mode draws one merged Gaussian per lobe and phase, normalised to
+ * its orbital's peak and combined by a per-pixel max (splatLobes.js, task
+ * 21.5), so overlapping lobes stay distinct and both phases read.
  *
- *   const r = await createSplatRenderer(canvas, { points: 256 });
- *   r.supported;            // true: WebGPU; false: Canvas fallback (r.reason says why)
- *   r.draw(snapshot, view); // decodeSnapshot() result, buildView() result → instances drawn
+ *   const r = await createSplatRenderer(canvas, { mode: 'orbitals' });
+ *   r.supported;                   // true: WebGPU; false: Canvas fallback (r.reason says why)
+ *   r.draw(snapshot, view, mode?); // decodeSnapshot() result, buildView() result → records drawn
  *   r.resize(); r.destroy();
  *
- * Options: `points` (per template, the main performance knob), `exposure`
- * (pm² per electron), `minSigmaPx`, `label` (false: no label), `gpu`
- * (inject or, with undefined, hide `navigator.gpu`), `onLost` (the device
- * was lost; drawing stops and the caller falls back and reports it, task
- * 15.2; without it the loss is logged here), `quiet` (no fallback log).
+ * Options: `mode` (the Cloud_Mode drawn when `draw` is given none,
+ * splatMixtures.js CLOUD_MODES), `exposure` (pm² per electron), `minVarPx`
+ * (the anti-aliasing floor, px²), `maxGaussians`, `label` (false: no
+ * label), `gpu` (inject or, with undefined, hide `navigator.gpu`), `onLost`
+ * (the device was lost; drawing stops and the caller falls back and reports
+ * it, task 15.2; without it the loss is logged here), `quiet` (no fallback
+ * log).
  * @module sim/splat/splatRenderer
  */
-import { createRegistry } from '#sim/splat/splatRegistry.js';
-import { DEFAULT_POINTS } from '#sim/splat/splatTemplates.js';
-import { buildInstances } from '#sim/splat/splatInstances.js';
+import { DEFAULT_EXPOSURE, buildInstances } from '#sim/splat/splatInstances.js';
+import { buildLobeInstances } from '#sim/splat/splatLobes.js';
+import { CLOUD_MODES, DEFAULT_CLOUD_MODE } from '#sim/splat/splatMixtures.js';
 import { createGpuSplat } from '#sim/splat/splatGpu.js';
 import { createCanvasSplat } from '#sim/splat/splatCanvas.js';
-import { mountLabel } from '#sim/splat/splatLabel.js';
+import { labelMode, mountLabel } from '#sim/splat/splatLabel.js';
 
-/**
- * Column density scale, pm² per electron. The column through a nucleus is
- * N_e(2ζ)²/(24π) for a 2p shell and N_e(2ζ)²/(4π) for 1s, so after the tone
- * map an O valence cloud is ≈ 88 % opaque at its centre and an H 1s ≈ 35 %.
- */
-export const DEFAULT_EXPOSURE = 4500;
+export { DEFAULT_EXPOSURE };
 
 /**
  * @typedef {object} SplatRendererOptions
- * @property {number} [points]
+ * @property {string} [mode]
  * @property {number} [exposure]
- * @property {number} [minSigmaPx]
+ * @property {number} [minVarPx]
+ * @property {number} [maxGaussians]
  * @property {boolean} [label]
  * @property {any} [gpu]
  * @property {(reason: string) => void} [onLost]
@@ -49,9 +52,13 @@ export const DEFAULT_EXPOSURE = 4500;
  * @param {SplatRendererOptions} [opts]
  */
 export async function createSplatRenderer(canvas, opts = {}) {
-  const points = opts.points ?? DEFAULT_POINTS;
-  const registry = createRegistry(points);
-  const exposure = opts.exposure ?? DEFAULT_EXPOSURE;
+  const pack = {
+    exposure: opts.exposure ?? DEFAULT_EXPOSURE,
+    minVarPx: opts.minVarPx,
+    maxGaussians: opts.maxGaussians,
+    compact: false,
+  };
+  const mode = CLOUD_MODES.includes(opts.mode ?? '') ? opts.mode : DEFAULT_CLOUD_MODE;
   const gpu = 'gpu' in opts ? opts.gpu : globalThis.navigator?.gpu;
   let lost = '';
   /** @type {any} */
@@ -61,9 +68,6 @@ export async function createSplatRenderer(canvas, opts = {}) {
   else {
     try {
       impl = await createGpuSplat(canvas, gpu, {
-        registry,
-        exposure,
-        minSigmaPx: opts.minSigmaPx ?? 0.75,
         onLost: (r) => {
           lost = r;
           if (opts.onLost) opts.onLost(r);
@@ -75,30 +79,40 @@ export async function createSplatRenderer(canvas, opts = {}) {
     }
   }
   const supported = Boolean(impl);
-  if (!impl) impl = createCanvasSplat(canvas, { registry, exposure });
+  pack.compact = !supported; // the Canvas fallback draws each orbital's lobes merged per phase
+  if (!impl) impl = createCanvasSplat(canvas);
   if (!supported && !opts.quiet)
     console.info(`[splat] WebGPU unavailable (${reason}); Canvas fallback`);
   const unmount = opts.label === false ? () => {} : mountLabel(canvas);
-  /** @type {{ data?: Float32Array }} */
+  /** @type {{ data?: Float32Array, warned?: boolean }} */
   const scratch = {};
+  /** @type {{ data?: Float32Array, warned?: boolean }} */
+  const lobeScratch = {};
   return {
     supported,
     kind: supported ? 'webgpu' : 'canvas',
     reason,
     adapter: impl.adapter,
-    points,
-    registry,
+    mode,
     /** Why drawing stopped ('' while drawing). */
     lost: () => lost || (impl.lost() ? 'no drawing context' : ''),
     /**
-     * Draw a Snapshot under a view; returns the instances drawn (0 if lost).
+     * Draw a Snapshot under a view in a Cloud_Mode (default the renderer's);
+     * returns the Gaussians drawn (0 if lost).
      * @param {import('#sim/splat/splatInstances.js').Snapshot} snapshot
      * @param {import('#sim/splat/splatInstances.js').SplatView} view
+     * @param {string} [m]
      */
-    draw(snapshot, view) {
+    draw(snapshot, view, m) {
       if (!snapshot || !view?.xf || impl.lost()) return 0;
-      const { data, count } = buildInstances(snapshot, view, registry, scratch);
-      return impl.frame(data, count) ? count : 0;
+      const opt = { ...pack, mode: m && CLOUD_MODES.includes(m) ? m : mode };
+      if (opts.label !== false) labelMode(canvas, opt.mode);
+      if (opt.mode === 'orbitals') {
+        const r = buildLobeInstances(snapshot, view, { minVarPx: opt.minVarPx }, lobeScratch);
+        return impl.frame(r.data, r.count, 'lobes') ? r.count : 0;
+      }
+      const { data, count } = buildInstances(snapshot, view, opt, scratch);
+      return impl.frame(data, count, 'density') ? count : 0;
     },
     resize: () => impl.resize(),
     destroy() {

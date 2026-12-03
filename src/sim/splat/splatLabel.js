@@ -1,10 +1,13 @@
 /**
- * The illustrative label of the orbital clouds (Req 21.5): one
+ * The illustrative label of the orbital clouds (Req 21.5, 30.19): one
  * `<orbital-label>` corner tag in the drawing canvas's container, shown
- * while a Splat_Renderer (WebGPU or Canvas fallback) is alive.
+ * while a Splat_Renderer (WebGPU or Canvas fallback) is alive, naming the
+ * Cloud_Mode drawn ("Orbitals: illustrative (classical kernel)" in the
+ * default Orbitals_Mode).
  * @module sim/splat/splatLabel
  */
 import '#atoms/orbital-label/index.js';
+import { CLOUD_MODES, DEFAULT_CLOUD_MODE } from '#sim/splat/splatMixtures.js';
 
 /**
  * Show the label over `canvas`; returns the function that removes it (only
@@ -18,4 +21,15 @@ export function mountLabel(canvas) {
   const el = document.createElement('orbital-label');
   host.append(el);
   return () => el.remove();
+}
+
+/**
+ * Point the label over `canvas` (if any) at Cloud_Mode `mode` (the default
+ * when unknown); a no-op when it already shows it.
+ * @param {HTMLCanvasElement} canvas @param {string | undefined} mode
+ */
+export function labelMode(canvas, mode) {
+  const el = /** @type {any} */ (canvas.parentElement?.querySelector('orbital-label'));
+  const m = mode && CLOUD_MODES.includes(mode) ? mode : DEFAULT_CLOUD_MODE;
+  if (el && el.mode !== m) el.mode = m;
 }

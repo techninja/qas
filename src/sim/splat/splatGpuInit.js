@@ -1,6 +1,7 @@
 /**
  * WebGPU set-up of the Splat_Renderer (splatGpu.js): adapter, device, the
- * two pipelines of splatShaders.js, and a presentation probe on a scratch
+ * two Density_Mode pipelines of splatShaders.js and the two Orbitals_Mode
+ * lobe pipelines of splatLobeShaders.js, and a presentation probe on a scratch
  * canvas. It runs before the drawing canvas's context is taken, so any
  * failure (no adapter, a shader or pipeline error, or a device that cannot
  * present to a canvas, as headless SwiftShader on macOS) rejects with the
@@ -8,10 +9,12 @@
  * @module sim/splat/splatGpuInit
  */
 import { SPLAT_WGSL, TONE_WGSL } from '#sim/splat/splatShaders.js';
+import { LOBE_TONE_WGSL, LOBE_WGSL } from '#sim/splat/splatLobeShaders.js';
 
-/** Format of the density target. */
+/** Format of the density target, and of the Orbitals_Mode tint and lobe targets. */
 export const ACC_FORMAT = 'rgba16float';
 const ADD = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
+const MAX = { srcFactor: 'one', dstFactor: 'one', operation: 'max' };
 
 /** Vendor, architecture and fallback flag of an adapter, for honest reporting. @param {any} a */
 export const adapterInfo = (a) => ({
@@ -44,29 +47,37 @@ async function probePresent(device, format) {
 /**
  * @param {any} gpu  `navigator.gpu`
  * @returns {Promise<{ adapter: ReturnType<typeof adapterInfo>, device: any, format: string,
- *   splatPipe: any, tonePipe: any }>}
+ *   splatPipe: any, tonePipe: any, lobePipe: any, lobeTonePipe: any }>}  the Density_Mode
+ *   pipelines (splat, tone) and the Orbitals_Mode lobe pipelines (lobe, lobe tone)
  */
 export async function initGpu(gpu) {
   const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('no WebGPU adapter');
   const device = await adapter.requestDevice();
   const format = gpu.getPreferredCanvasFormat();
-  const pipe = (/** @type {string} */ code, /** @type {any} */ target) => {
+  const pipe = (/** @type {string} */ code, /** @type {any[]} */ targets) => {
     const module = device.createShaderModule({ code });
     return device.createRenderPipelineAsync({
       layout: 'auto',
       vertex: { module, entryPoint: 'vs' },
-      fragment: { module, entryPoint: 'fs', targets: [target] },
+      fragment: { module, entryPoint: 'fs', targets },
       primitive: { topology: 'triangle-list' },
     });
   };
+  const target = (/** @type {any} */ op) => ({
+    format: ACC_FORMAT,
+    blend: { color: op, alpha: op },
+  });
   try {
-    const [splatPipe, tonePipe] = await Promise.all([
-      pipe(SPLAT_WGSL, { format: ACC_FORMAT, blend: { color: ADD, alpha: ADD } }),
-      pipe(TONE_WGSL, { format }),
+    const [splatPipe, tonePipe, lobePipe, lobeTonePipe] = await Promise.all([
+      pipe(SPLAT_WGSL, [target(ADD)]),
+      pipe(TONE_WGSL, [{ format }]),
+      pipe(LOBE_WGSL, [target(ADD), target(MAX)]),
+      pipe(LOBE_TONE_WGSL, [{ format }]),
     ]);
     await probePresent(device, format);
-    return { adapter: adapterInfo(adapter), device, format, splatPipe, tonePipe };
+    const info = adapterInfo(adapter);
+    return { adapter: info, device, format, splatPipe, tonePipe, lobePipe, lobeTonePipe };
   } catch (e) {
     device.destroy();
     throw e;

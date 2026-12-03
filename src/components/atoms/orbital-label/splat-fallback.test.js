@@ -1,13 +1,15 @@
 /**
  * Browser tests for the Splat_Renderer's feature detection and Canvas
- * fallback (canvas-first-ui task 15.1, Req 21.2, 21.5): without
- * `navigator.gpu` it reports `supported: false` with the reason, draws the
- * orbital clouds with the Canvas 2D fallback, and shows the illustrative
- * label until destroyed; where WebGPU is present but unusable it still
- * never throws.
+ * fallback (canvas-first-ui tasks 15.1 and 21.2, Req 21.2, 21.5, 30.11):
+ * without `navigator.gpu` it reports `supported: false` with the reason,
+ * draws every projected Gaussian of both Cloud_Modes with the Canvas 2D
+ * fallback, and shows the illustrative label until destroyed; where WebGPU
+ * is present but unusable it still never throws.
  */
 import { expect } from '@open-wc/testing';
 import { createSplatRenderer } from '#sim/splat/splatRenderer.js';
+import { buildInstances } from '#sim/splat/splatInstances.js';
+import { buildLobeInstances } from '#sim/splat/splatLobes.js';
 import { viewTransform } from '#sim/renderTransform.js';
 import { ATOM_STRIDE, BOND_STRIDE } from '#sim/simProtocolLayout.js';
 import { EL_SYMBOLS } from '#sim/elementTable.js';
@@ -62,15 +64,22 @@ describe('Splat_Renderer feature detection and Canvas fallback', () => {
   afterEach(() => host.remove());
 
   it('without navigator.gpu: supported false, Canvas fallback draws, label shown until destroy', async () => {
-    const r = await createSplatRenderer(c, { gpu: undefined, points: 64 });
+    const r = await createSplatRenderer(c, { gpu: undefined });
     expect(r.supported).to.equal(false);
     expect(r.kind).to.equal('canvas');
     expect(r.reason).to.match(/navigator\.gpu/);
     expect(host.querySelectorAll('orbital-label').length).to.equal(1);
-    expect(r.draw(water(), view(c))).to.equal(2 + 1 + 1 + 2);
-    const p = painted(c);
-    expect(p.n).to.be.greaterThan(500);
-    expect(p.at, 'the O cloud covers its nucleus').to.be.greaterThan(40);
+    for (const mode of ['density', 'orbitals']) {
+      // Orbitals_Mode draws one record per lobe and phase (task 21.5), Density_Mode one per Gaussian.
+      const n =
+        mode === 'orbitals'
+          ? buildLobeInstances(water(), view(c)).count
+          : buildInstances(water(), view(c), { mode, compact: true }).count;
+      expect(r.draw(water(), view(c), mode), `${mode}: one per record`).to.equal(n);
+      const p = painted(c);
+      expect(p.n, mode).to.be.greaterThan(500);
+      expect(p.at, `${mode}: the O cloud covers its nucleus`).to.be.greaterThan(40);
+    }
     r.destroy();
     expect(host.querySelector('orbital-label')).to.equal(null);
   });
@@ -78,7 +87,7 @@ describe('Splat_Renderer feature detection and Canvas fallback', () => {
   it('detects a missing navigator.gpu by itself', async () => {
     Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true });
     try {
-      const r = await createSplatRenderer(c, { points: 32, label: false });
+      const r = await createSplatRenderer(c, { label: false });
       expect(r.supported).to.equal(false);
       expect(r.reason).to.match(/absent/);
       expect(host.querySelector('orbital-label')).to.equal(null);
@@ -90,7 +99,7 @@ describe('Splat_Renderer feature detection and Canvas fallback', () => {
 
   it('never throws where WebGPU is present but unusable, and draws either way', async () => {
     c.getContext('2d'); // a canvas already holding a 2D context cannot take WebGPU
-    const r = await createSplatRenderer(c, { points: 32 });
+    const r = await createSplatRenderer(c);
     expect(r.supported).to.equal(false);
     expect(r.reason).to.be.a('string').and.not.equal('');
     expect(r.draw(water(), view(c))).to.be.greaterThan(0);

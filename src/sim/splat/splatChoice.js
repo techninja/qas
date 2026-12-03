@@ -22,6 +22,17 @@
  * h2_cl2 (128) the render rate passes (57–58 fps) but the Trap Command
  * latency is 16.6–16.9 ms against 16.7 ms (6.4 ms with the clouds off). The
  * 384-atom water_liquid drops from 27–31 fps to 21–22 fps.
+ *
+ * Re-measured for the fitted Gaussians (task 21.2, `.check/cfui-21.2/
+ * threshold-final.out`), the draw per frame: Density 1.5–2.8 ms and
+ * Orbitals 3.0–5.6 ms up to 64 atoms, all at 60 fps; at 128 atoms (h2_cl2)
+ * 6.6 and 13.0 ms (Orbitals 48 fps), at 192 (knallgas_3d) 3.9 and 6.9 ms,
+ * above the ≤ 4.5 ms that kept the Req 18 budgets. The threshold stays at 64.
+ *
+ * Re-measured for the Orbitals_Mode lobe pass (task 21.5, `.check/cfui-21.5/
+ * threshold.out`): Orbitals 0.6–1.8 ms up to 64 atoms, 6.4 ms at 128 (h2_cl2)
+ * and 3.0 ms at 192 (knallgas_3d); Density unchanged, 7.4 ms at 128. Both
+ * modes go over 4.5 ms at 128 atoms, so the threshold stays at 64.
  */
 export const CANVAS_SPLAT_MAX_ATOMS = 64;
 
@@ -51,7 +62,9 @@ let clouds = false;
 /**
  * Whether the Splat_Renderer draws the clouds this frame, behind #simCanvas.
  * While it does, the Canvas_Renderer draws no orbital glow or |Ψ|² dots and
- * a see-through atom core (rendererAtoms.js, rendererBonds.js).
+ * no atom body: the symbols and charges only, with the Selection rings as
+ * the selected atom's outline (rendererAtoms.js, rendererAtomPass.js,
+ * rendererSelection.js, rendererBonds.js; task 21.5).
  */
 export const splatClouds = () => clouds;
 /** @param {boolean} on */

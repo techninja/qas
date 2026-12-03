@@ -1,26 +1,30 @@
 /**
  * WGSL of the Splat_Renderer's WebGPU path (splatGpu.js), and the kernel and
- * tone-map constants the Canvas fallback shares (splatSprite.js).
+ * tone-map constants the Canvas fallback shares (splatGradient.js).
  *
- * SPLAT_WGSL: one instanced draw, 6 vertices (a quad) per template point and
- * one instance per cloud or bond (the record of splatFrame.js). A point is
- * placed at the instance centre + M·p (pm) · k (px/pm) and drawn as a round
- * 2D Gaussian, windowed to reach 0 at KERNEL_R σ, whose integral is its
- * electrons, so the target accumulates the column density (electrons per
- * pm², × the exposure) and the colour weighted by it. Blending is additive:
- * overlapping clouds, bonded or not, add up to shared density without any
- * sorting. Points past the instance's level of detail collapse to a
- * degenerate quad, and the drawn ones carry their share.
+ * SPLAT_WGSL: one instanced draw, 6 vertices (a quad) per projected 3D
+ * Gaussian (the record of splatProject.js). The quad spans ±KERNEL_R σ along
+ * the ellipse's principal axes (σ-scaled, px), so the interpolated corner
+ * coordinate q is the Mahalanobis offset and the fragment evaluates
+ * exp(−½ dᵀ Σ'⁻¹ d) as exp(−½ |q|²), windowed to reach 0 at the quad's rim
+ * and renormalised (KERNEL_NORM) so each Gaussian still integrates to its
+ * column density × the ellipse area: amp is the column density peak
+ * (exposure × electrons per pm², signed). Blending is additive into an
+ * rgba16float target: rgb accumulates colour × density and a the density,
+ * both signed, so the hollow-shell and Density_Mode fits (differences of
+ * Gaussians) sum to their true, non-negative column density in any order;
+ * the colour is per Gaussian, so the phase colours (task 21.3) need no other
+ * target.
  *
- * TONE_WGSL: a full-screen triangle that maps the column density D to the
- * opacity 1 − e^(−D^γ), γ = TONE_GAMMA (a display tone map, so a dense ion
- * core does not blow out and a lone H 1s cloud stays visible), with the
+ * TONE_WGSL: a full-screen triangle that maps the summed column density D to
+ * the opacity 1 − e^(−D^γ), γ = TONE_GAMMA (a display tone map, so a dense
+ * ion core does not blow out and a lone H 1s cloud stays visible), with the
  * density-weighted mean colour, premultiplied, onto the canvas.
  * @module sim/splat/splatShaders
  */
 
 /** Byte size of the splat pass uniform block `U`. */
-export const UNIFORM_BYTES = 32;
+export const UNIFORM_BYTES = 16;
 /** Kernel radius in σ; the kernel is e^(−r²/2) − e^(−R²/2), 0 at the rim. */
 export const KERNEL_R = 3;
 export const KERNEL_EDGE = Math.exp(-0.5 * KERNEL_R * KERNEL_R);
@@ -28,49 +32,48 @@ export const KERNEL_EDGE = Math.exp(-0.5 * KERNEL_R * KERNEL_R);
 export const KERNEL_NORM = (1 - KERNEL_EDGE * (1 + 0.5 * KERNEL_R * KERNEL_R)) / (1 - KERNEL_EDGE);
 /** Tone-map exponent γ. */
 export const TONE_GAMMA = 0.7;
+/** Summed density below which a pixel is left transparent. */
+export const TONE_FLOOR = 1e-4;
 /** Tone-mapped opacity of a column density. @param {number} d */
 export const toneAlpha = (d) => 1 - Math.exp(-(d > 0 ? d ** TONE_GAMMA : 0));
-/** Windowed kernel at squared radius r² (σ units), peak 1. @param {number} r2 */
+/**
+ * Windowed, renormalised kernel at squared Mahalanobis radius r²: 0 at the
+ * rim, and its 2D integral equals the full Gaussian's (2π).
+ * @param {number} r2
+ */
 export const kernel = (r2) =>
-  r2 >= KERNEL_R * KERNEL_R ? 0 : (Math.exp(-0.5 * r2) - KERNEL_EDGE) / (1 - KERNEL_EDGE);
+  r2 >= KERNEL_R * KERNEL_R
+    ? 0
+    : (Math.exp(-0.5 * r2) - KERNEL_EDGE) / ((1 - KERNEL_EDGE) * KERNEL_NORM);
 
 const f = (/** @type {number} */ x) => x.toFixed(8);
 
 export const SPLAT_WGSL = /* wgsl */ `
-struct U { size: vec2f, nPts: u32, minSigma: f32, exposure: f32, p0: f32, p1: f32, p2: f32 };
-struct Inst { c: vec4f, m0: vec4f, m1: vec4f, m2: vec4f, col: vec4f };
+struct U { size: vec2f, p0: f32, p1: f32 };
+struct Inst { a: vec4f, b: vec4f, col: vec4f };
 @group(0) @binding(0) var<uniform> u: U;
-@group(0) @binding(1) var<storage, read> pts: array<vec4f>;
-@group(0) @binding(2) var<storage, read> inst: array<Inst>;
+@group(0) @binding(1) var<storage, read> inst: array<Inst>;
 struct V { @builtin(position) pos: vec4f, @location(0) q: vec2f, @location(1) col: vec4f };
 const R = ${f(KERNEL_R)};
 const EDGE = ${f(KERNEL_EDGE)};
-const NORM = ${f(2 * Math.PI * KERNEL_NORM)};
+const INV = ${f(1 / ((1 - KERNEL_EDGE) * KERNEL_NORM))};
 const QUAD = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0),
                              vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0));
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> V {
   let I = inst[ii];
-  let j = vi / 6u;
-  let nUse = max(1u, u32(ceil(I.col.w * f32(u.nPts))));
-  var o: V;
-  if (j >= nUse) { o.pos = vec4f(2.0, 2.0, 2.0, 1.0); return o; }
-  let p = pts[u32(I.c.w) * u.nPts + j];
-  let off = I.m0.xyz * p.x + I.m1.xyz * p.y + I.m2.xyz * p.z;
-  let sPx = max(I.m0.w * I.c.z, u.minSigma);
-  let sPm = sPx / I.c.z;
   var quad = QUAD;
-  let corner = quad[vi % 6u] * R;
-  let px = I.c.xy + off.xy * I.c.z + corner * sPx;
+  let q = quad[vi] * R;
+  let px = I.a.xy + I.a.zw * q.x + I.b.xy * q.y;
+  var o: V;
   o.pos = vec4f(px.x / u.size.x * 2.0 - 1.0, 1.0 - px.y / u.size.y * 2.0, 0.0, 1.0);
-  o.q = corner;
-  let share = f32(u.nPts) / f32(nUse);
-  o.col = vec4f(I.col.rgb, u.exposure * p.w * I.m1.w * share / (NORM * sPm * sPm));
+  o.q = q;
+  o.col = vec4f(I.col.rgb, I.b.z);
   return o;
 }
 @fragment fn fs(v: V) -> @location(0) vec4f {
   let r2 = dot(v.q, v.q);
   if (r2 >= R * R) { discard; }
-  let a = v.col.a * (exp(-0.5 * r2) - EDGE) / (1.0 - EDGE);
+  let a = v.col.a * (exp(-0.5 * r2) - EDGE) * INV;
   return vec4f(v.col.rgb * a, a);
 }
 `;
@@ -83,8 +86,9 @@ export const TONE_WGSL = /* wgsl */ `
 }
 @fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
   let a = textureLoad(acc, vec2i(p.xy), 0);
-  if (a.a <= 1e-5) { return vec4f(0.0); }
+  if (a.a <= ${f(TONE_FLOOR)}) { return vec4f(0.0); }
   let alpha = 1.0 - exp(-pow(a.a, ${f(TONE_GAMMA)}));
-  return vec4f(a.rgb / a.a * alpha, alpha);
+  let rgb = clamp(a.rgb / a.a, vec3f(0.0), vec3f(1.0));
+  return vec4f(rgb * alpha, alpha);
 }
 `;

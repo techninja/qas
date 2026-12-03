@@ -6,6 +6,7 @@
  * `pickAtom` stay on #simCanvas).
  * @module pages/sandbox/sandboxOrbitalsCanvas
  */
+import { labelMode } from '#sim/splat/splatLabel.js';
 
 /** @typedef {Awaited<ReturnType<typeof import('#sim/splat/splatRenderer.js').createSplatRenderer>>} SplatRenderer */
 /** A splat renderer and its canvas. @typedef {{ r: SplatRenderer, c: HTMLCanvasElement }} Layer */
@@ -40,13 +41,17 @@ export function showLayer(layers, on) {
 
 /**
  * Match the layer's canvas to `sim` (a resize clears it, so it is redrawn
- * now), then draw the Snapshot under the view; returns the instances drawn.
+ * now), then draw the Snapshot under the view in Cloud_Mode `mode` (the
+ * default when absent) and point the illustrative label over `sim` at that
+ * mode (Req 30.19); returns the Gaussians drawn.
  * @param {Layer} l @param {HTMLCanvasElement} sim @param {any} snap @param {any} view
+ * @param {string} [mode]
  */
-export function drawLayer(l, sim, snap, view) {
+export function drawLayer(l, sim, snap, view, mode) {
   if (l.c.width !== sim.width || l.c.height !== sim.height) {
     [l.c.width, l.c.height] = [sim.width, sim.height];
     l.r.resize();
   }
-  return l.r.draw(snap, view);
+  labelMode(sim, mode);
+  return l.r.draw(snap, view, mode);
 }

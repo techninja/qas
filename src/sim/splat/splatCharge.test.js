@@ -8,6 +8,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SPLAT_ELEMENTS } from '#sim/splat/splatElements.js';
 import {
+  PHASE_MINUS,
+  PHASE_PLUS,
+  PHASE_TINT_MAX,
   POOR,
   RICH,
   chargeStates,
@@ -15,6 +18,7 @@ import {
   cloudElectrons,
   cloudRadius,
   covalency,
+  phaseColour,
 } from '#sim/splat/splatCharge.js';
 
 const GRID = Array.from({ length: 61 }, (_, i) => -1.5 + i * 0.05);
@@ -77,6 +81,20 @@ test('colour: element colour at q = 0, monotonic from blue (−) to red (+)', ()
     assert.ok(w0 < warmth(el.rgb) && warmth(el.rgb) < w1, el.symbol);
   }
   assert.deepEqual([warmth([...RICH]), warmth([...POOR])], [-255, 255]);
+});
+
+test('phase colours (Orbitals_Mode): orange +, sky blue −, a charge tint that keeps them apart', () => {
+  assert.deepEqual([phaseColour(1, 0), phaseColour(-1, 0)], [[...PHASE_PLUS], [...PHASE_MINUS]]);
+  assert.ok(PHASE_TINT_MAX <= 0.25, 'a subtle tint');
+  for (const q of [...GRID, -2, 2, NaN]) {
+    const [p, m] = [phaseColour(1, q), phaseColour(-1, q)];
+    assert.ok(p[0] > p[2] + 60, `+ stays warm at ${q}: ${p}`);
+    assert.ok(m[2] > m[0] + 40, `− stays cool at ${q}: ${m}`);
+    assert.ok(Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) > 150, `apart at ${q}`);
+  }
+  const warmth = (/** @type {number[]} */ c) => c[0] - c[2];
+  assert.ok(warmth(phaseColour(1, -1)) < warmth(PHASE_PLUS), 'electron-rich tints toward blue');
+  assert.ok(warmth(phaseColour(-1, 1)) > warmth(PHASE_MINUS), 'electron-poor tints toward red');
 });
 
 test('covalency: 1 for equal charges, 0 for a full ion pair, symmetric', () => {

@@ -1,7 +1,11 @@
 /**
- * WebGPU path of the Splat_Renderer (Req 21.1): the template and instance
- * storage buffers and the frame (splats → rgba16float density target → tone
- * map → canvas), on the device and pipelines of splatGpuInit.js.
+ * WebGPU path of the Splat_Renderer (Req 21.1, 30.7, 30.8): the instance
+ * storage buffer (one splatProject.js record per projected 3D Gaussian) and
+ * the frame: one instanced draw of screen-space ellipse quads, added into an
+ * rgba16float column-density target (signed, order-independent), then the
+ * tone map onto the canvas; on the device and pipelines of splatGpuInit.js.
+ * `frame(data, count, 'lobes')` draws Orbitals_Mode lobe records instead
+ * (splatLobes.js) through the lobe pass of splatGpuLobes.js (task 21.5).
  *
  * The set-up runs before the canvas context is taken, so a failure leaves
  * the canvas free for the Canvas fallback. A lost device stops drawing and
@@ -9,21 +13,23 @@
  * @module sim/splat/splatGpu
  */
 import { UNIFORM_BYTES } from '#sim/splat/splatShaders.js';
-import { INST_FLOATS } from '#sim/splat/splatFrame.js';
+import { INST_FLOATS } from '#sim/splat/splatProject.js';
 import { ACC_FORMAT, initGpu } from '#sim/splat/splatGpuInit.js';
+import { createGpuLobes } from '#sim/splat/splatGpuLobes.js';
 
 const S = { STORAGE: 0x80, COPY_DST: 0x08, UNIFORM: 0x40, RENDER: 0x10, BINDING: 0x04 };
 
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {any} gpu  `navigator.gpu`
- * @param {{ registry: import('#sim/splat/splatRegistry.js').SplatRegistry, exposure: number,
- *   minSigmaPx: number, onLost?: (reason: string) => void }} o
- * @returns {Promise<{ adapter: object, frame: (data: Float32Array, count: number) => boolean,
+ * @param {{ onLost?: (reason: string) => void }} o
+ * @returns {Promise<{ adapter: object,
+ *   frame: (data: Float32Array, count: number, kind?: 'density' | 'lobes') => boolean,
  *   resize: () => void, destroy: () => void, lost: () => boolean }>}  rejects with why WebGPU is unusable
  */
 export async function createGpuSplat(canvas, gpu, o) {
-  const { adapter, device, format, splatPipe, tonePipe } = await initGpu(gpu);
+  const pipes = await initGpu(gpu);
+  const { adapter, device, format, splatPipe, tonePipe } = pipes;
   const ctx = canvas.getContext('webgpu');
   if (!ctx) {
     device.destroy();
@@ -31,14 +37,12 @@ export async function createGpuSplat(canvas, gpu, o) {
   }
   ctx.configure({ device, format, alphaMode: 'premultiplied' });
 
-  const { registry: reg } = o;
-  const N = reg.points;
   const buf = (/** @type {number} */ size, /** @type {number} */ usage) =>
     device.createBuffer({ size, usage: usage | S.COPY_DST });
   const uni = buf(UNIFORM_BYTES, S.UNIFORM);
-  const pts = buf(reg.capacity * N * 16, S.STORAGE);
-  let inst = buf(64 * INST_FLOATS * 4, S.STORAGE);
-  let instCap = 64;
+  const lobes = createGpuLobes(device, pipes, uni, canvas);
+  let instCap = 1024;
+  let inst = buf(instCap * INST_FLOATS * 4, S.STORAGE);
   /** @type {any} */ let acc = null;
   /** @type {any} */ let splatBind = null;
   /** @type {any} */ let toneBind = null;
@@ -53,7 +57,7 @@ export async function createGpuSplat(canvas, gpu, o) {
   const bindSplat = () =>
     (splatBind = device.createBindGroup({
       layout: splatPipe.getBindGroupLayout(0),
-      entries: [uni, pts, inst].map((buffer, binding) => ({ binding, resource: { buffer } })),
+      entries: [uni, inst].map((buffer, binding) => ({ binding, resource: { buffer } })),
     }));
   bindSplat();
   const ensureAcc = () => {
@@ -73,7 +77,7 @@ export async function createGpuSplat(canvas, gpu, o) {
     inst = buf(instCap * INST_FLOATS * 4, S.STORAGE);
     bindSplat();
   };
-  const u = new ArrayBuffer(UNIFORM_BYTES);
+  const u = new Float32Array(UNIFORM_BYTES / 4);
   const pass = (/** @type {any} */ enc, /** @type {any} */ view) =>
     enc.beginRenderPass({
       colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
@@ -81,23 +85,24 @@ export async function createGpuSplat(canvas, gpu, o) {
   return {
     adapter,
     lost: () => isLost,
-    frame(data, count) {
+    frame(data, count, kind = 'density') {
       if (isLost) return false;
-      ensureAcc();
-      ensureInst(count);
-      for (const t of reg.takeDirty()) {
-        if (t.points.length) device.queue.writeBuffer(pts, Number(t.slot) * N * 16, t.points);
-      }
-      if (count) device.queue.writeBuffer(inst, 0, data, 0, count * INST_FLOATS);
-      new Float32Array(u).set([acc.width, acc.height, 0, o.minSigmaPx, o.exposure]);
-      new Uint32Array(u)[2] = N;
+      u.set([Math.max(1, canvas.width), Math.max(1, canvas.height)]);
       device.queue.writeBuffer(uni, 0, u);
       const enc = device.createCommandEncoder();
+      if (kind === 'lobes') {
+        lobes.encode(enc, ctx.getCurrentTexture().createView(), data, count);
+        device.queue.submit([enc.finish()]);
+        return true;
+      }
+      ensureAcc();
+      ensureInst(count);
+      if (count) device.queue.writeBuffer(inst, 0, data, 0, count * INST_FLOATS);
       const p1 = pass(enc, acc.createView());
       if (count) {
         p1.setPipeline(splatPipe);
         p1.setBindGroup(0, splatBind);
-        p1.draw(6 * N, count);
+        p1.draw(6, count);
       }
       p1.end();
       const p2 = pass(enc, ctx.getCurrentTexture().createView());
@@ -108,9 +113,13 @@ export async function createGpuSplat(canvas, gpu, o) {
       device.queue.submit([enc.finish()]);
       return true;
     },
-    resize: ensureAcc,
+    resize() {
+      if (acc) ensureAcc(); // the targets of the modes drawn so far; the others size on first use
+      lobes.resize();
+    },
     destroy() {
       acc?.destroy();
+      lobes.destroy();
       ctx.unconfigure();
       device.destroy();
     },

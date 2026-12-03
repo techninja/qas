@@ -32,7 +32,7 @@ import { showLayer } from '#pages/sandbox/sandboxOrbitalsCanvas.js';
  * @property {() => void} [render]  the Canvas_Renderer frame (default `renderSimulation`)
  * @property {() => any} [snapshot]  the newest decoded Snapshot (default the Sim_Worker's)
  * @property {() => any} [view]  the view the frame drew (default `lastView`)
- * @property {number} [points]
+ * @property {() => string | undefined} [cloudMode]  the Cloud_Mode (default `SimState.view.cloudMode`)
  * @property {any} [gpu]  inject or, with undefined, hide `navigator.gpu`
  * @property {(msg: string) => void} [log]  the one device-loss message (default console.warn)
  */
@@ -49,7 +49,8 @@ export function createOrbitalLayer(o) {
   const snapshot = o.snapshot ?? (() => bridge.client?.latest() ?? null);
   const view = o.view ?? lastView;
   const log = o.log ?? ((/** @type {string} */ m) => console.warn(m));
-  const base = { label: false, points: o.points, ...('gpu' in o ? { gpu: o.gpu } : {}) };
+  const mode = o.cloudMode ?? (() => /** @type {any} */ (SimState.view)?.cloudMode);
+  const base = { label: false, ...('gpu' in o ? { gpu: o.gpu } : {}) };
   /** @type {Layer | null} */ let gpu = null;
   /** @type {Layer | null} */ let cpu = null;
   /** @type {import('#sim/splat/splatChoice.js').RendererKind} */ let kind = 'canvas';
@@ -113,7 +114,7 @@ export function createOrbitalLayer(o) {
       const l = layerOf(k);
       const snap = l ? (snapshot() ?? EMPTY_SNAPSHOT) : null;
       render();
-      drawn = l ? drawLayer(l, sim, snap, view()) : 0;
+      drawn = l ? drawLayer(l, sim, snap, view(), mode()) : 0;
       return k;
     },
     /** What draws the clouds, why, and the instances of the last frame. */
