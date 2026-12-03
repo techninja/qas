@@ -3,8 +3,9 @@
  * portrait tablet): the Default_Tools, the Slingshot Tool included, stay one
  * row of 44 px buttons inside the mount with no sideways scroll (the
  * Toolbar_Overflow takes what does not fit), the active-tool label stays in
- * the accessibility tree, and a wide viewport keeps the full bar with no
- * overflow (Req 2.1, 4.5, 17.1, 17.5, 29.3).
+ * the accessibility tree, a 1280 px viewport keeps the full bar with no
+ * overflow, and a 1024 px one moves only the two least-used controls
+ * (Req 2.1, 4.5, 17.1, 17.5, 29.1, 29.3).
  */
 import { expect } from '@open-wc/testing';
 import { TOOLBAR_BUTTONS } from '#utils/toolbarItems.js';
@@ -55,11 +56,22 @@ describe('app-toolbar on a narrow viewport', () => {
     expect(shown(sling.querySelector('app-icon .icon')), 'Slingshot icon on screen').to.equal(true);
   });
 
-  it('shows the full bar with its labels and no overflow on a 1024 px viewport', async () => {
-    const { el, root } = await mountAt(1024);
+  it('shows the full bar with its labels and no overflow on a 1280 px viewport', async () => {
+    const { el, root } = await mountAt(1280);
     expect(box(root).height).to.be.at.most(52);
     expect(shown(root.querySelector('[data-tb-status]'))).to.equal(true);
     expect([el.overflow, root.querySelector('[data-tb-more-btn]')]).to.deep.equal(['', null]);
     expect(keysIn(root.querySelector('.tb-tools'))).to.deep.equal(TOOLBAR_BUTTONS.map((b) => b.key));
+  });
+
+  it('keeps its labels on a 1024 px viewport with only the two least-used controls in the overflow', async () => {
+    // The 1024 px bar was 1 px from full before the Cloud_Mode button (task 21.5): 1015 of 1016 px.
+    const { el, root } = await mountAt(1024);
+    expect(box(root).height).to.be.at.most(52);
+    expect(shown(root.querySelector('[data-tb-status]'))).to.equal(true);
+    expect(el.overflow).to.equal('developer autohide');
+    expect(keysIn(root.querySelector('.tb-tools'))).to.deep.equal(
+      TOOLBAR_BUTTONS.map((b) => b.key).filter((k) => !['developer', 'autohide'].includes(k)),
+    );
   });
 });

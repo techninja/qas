@@ -3,17 +3,20 @@
  * outside the Focal_Slab (its view-atom `_blur` > 0) is drawn out of focus
  * by `rendererDefocus.js` instead; `rendererSelection.js` draws the rings.
  * While the Splat_Renderer draws the clouds behind the canvas (`splatClouds`,
- * task 15.2): no glow or dots, and a see-through core fill, so the cloud is
- * the atom body and the symbol stays legible.
+ * tasks 15.2 and 21.5, Req 30.25): the cloud is the atom body, so no glow,
+ * dots, shadow, core disc or outline, and no out-of-focus disc; only the
+ * symbol and the charge, outlined (rendererAtomLabels.js). The thin outline
+ * on the selected or marked atom is the Selection ring.
  * @module sim/rendererAtoms
  */
 
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { drawDefocused } from '#sim/rendererDefocus.js';
+import { drawAtomLabels } from '#sim/rendererAtomLabels.js';
 import { splatClouds } from '#sim/splat/splatChoice.js';
 
-const CORE_OVER_CLOUD = 0.3; // core fill opacity over a Splat_Renderer cloud
+/** @typedef {'body' | 'symbol' | 'defocused' | 'none'} AtomDrawn */
 
 /**
  * Screen offset (px) of an atom's drawn centre at view depth `z` (pm): the
@@ -29,6 +32,8 @@ export const parallax = (z) => [z * 0.012, z * 0.008];
  * @param {number} screenY
  * @param {number} [z]
  * @param {number} [k]  size factor of the Camera zoom (`atomScale`, renderer.js); 1 at zoom 1
+ * @returns {AtomDrawn} what it drew: the full body, the text only (over a cloud), the
+ *   out-of-focus disc, or nothing (out of focus over a cloud)
  */
 export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
   const el = ELEMENTS[atom.symbol];
@@ -57,15 +62,19 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     depthScale *
     k;
   const coreR = Math.max(11, Math.min(20, 9 + Math.cbrt(atom.mass) * 2.6)) * depthScale * k;
-  // Outside the Focal_Slab (3D view, renderSlab.js): blurred and dimmed, no labels.
+  const clouds = splatClouds();
+  // Outside the Focal_Slab (3D view, renderSlab.js): blurred and dimmed, no labels; the
+  // Splat_Renderer defocuses its own cloud.
   if (atom._blur > 0) {
-    return drawDefocused(ctx, el, sx, sy, coreR, depthAlpha * (1 - atom._dim), atom._blur);
+    if (clouds) return 'none';
+    drawDefocused(ctx, el, sx, sy, coreR, depthAlpha * (1 - atom._dim), atom._blur);
+    return 'defocused';
   }
 
   ctx.globalAlpha = depthAlpha;
 
   // Behind-plane shadow halo: faint dark ring for atoms at z < -30pm
-  if (z < -30) {
+  if (z < -30 && !clouds) {
     const shadowR = cr * 1.15;
     const shadowAlpha = Math.min(0.45, (-z - 30) * 0.0012);
     ctx.save();
@@ -78,7 +87,6 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     ctx.globalAlpha = depthAlpha;
   }
 
-  const clouds = splatClouds();
   if (SimState.showGaussian && !clouds && atom.electrons > 0) {
     const pulse = 1 + Math.sin(atom.phase) * 0.05,
       r = cr * pulse;
@@ -119,32 +127,19 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     ctx.globalAlpha = depthAlpha;
   }
 
-  ctx.fillStyle = '#0f172a';
-  ctx.strokeStyle = el.color;
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.arc(sx, sy, coreR, 0, Math.PI * 2);
-  if (clouds) ctx.globalAlpha = depthAlpha * CORE_OVER_CLOUD;
-  ctx.fill();
-  ctx.globalAlpha = depthAlpha;
-  ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '700 12px "JetBrains Mono",monospace';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(atom.symbol === 'H' && atom.mass === 2 ? '²D' : atom.symbol, sx, sy + 0.5);
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '600 9px "JetBrains Mono",monospace';
-  ctx.fillText(`${atom.mass}`, sx - coreR - 4, sy - coreR + 2);
-  if (atom.charge !== 0) {
-    ctx.fillStyle = atom.charge > 0 ? '#fb7185' : '#38bdf8';
-    ctx.font = '700 10px "JetBrains Mono",monospace';
-    ctx.fillText(
-      atom.charge > 0 ? `+${atom.charge}` : `${atom.charge}`,
-      sx + coreR + 6,
-      sy - coreR + 2,
-    );
+  // The core disc and its outline: the atom body, unless the cloud is the body (Req 30.25).
+  if (!clouds) {
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = el.color;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, coreR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = depthAlpha;
+    ctx.stroke();
   }
+  drawAtomLabels(ctx, atom, sx, sy, coreR, clouds);
 
   ctx.globalAlpha = 1.0;
+  return clouds ? 'symbol' : 'body';
 }

@@ -12,13 +12,16 @@
  *   from `device.lost`; the fallback it switches to is the real one;
  * - with clouds drawn (the real kernel, mol_h2o, `renderSimulation`), the
  *   cloud canvas sits behind #simCanvas and takes no pointer events, picking
- *   still hits the atom, the atom core lets the cloud show through, and the
- *   Selection ring is still drawn on #simCanvas on top.
+ *   still hits the atom, the atoms draw no core over the cloud (their text
+ *   only, task 21.5) and their bodies again without it, and the Selection
+ *   ring is still drawn on #simCanvas on top.
  */
 import { expect } from '@open-wc/testing';
 import SimState from '#store/SimState.js';
 import { createSplatRenderer } from '#sim/splat/splatRenderer.js';
+import { buildLobeInstances } from '#sim/splat/splatLobes.js';
 import { CANVAS_SPLAT_MAX_ATOMS, splatClouds } from '#sim/splat/splatChoice.js';
+import { lastAtomPass } from '#sim/rendererAtomPass.js';
 import { createOrbitalLayer } from '#pages/sandbox/sandboxOrbitals.js';
 import { viewTransform } from '#sim/renderTransform.js';
 import { ATOM_STRIDE, BOND_STRIDE } from '#sim/simProtocolLayout.js';
@@ -104,11 +107,12 @@ describe('orbital clouds layer: renderer selection and fallback', () => {
   });
   const opts = () => ({
     sim,
-    points: 64,
     render: () => {},
     snapshot: water,
     view: () => view(sim),
   });
+  /** Records the real splat Canvas fallback draws for the water: Orbitals_Mode lobes (task 21.5). */
+  const drawnByCanvas = () => buildLobeInstances(water(), view(sim)).count;
 
   it('without WebGPU: splat canvas up to the threshold, glow above it or toggled off; label only with clouds', async () => {
     const layer = createOrbitalLayer({ ...opts(), gpu: undefined });
@@ -117,7 +121,8 @@ describe('orbital clouds layer: renderer selection and fallback', () => {
     await layer.ready();
     expect(layer.frame()).to.equal('splat-canvas');
     expect(layer.state().fallback?.reason).to.match(/navigator\.gpu/);
-    expect([layer.state().drawn, splatClouds(), shown().length]).to.deep.equal([6, true, 1]);
+    const n = drawnByCanvas();
+    expect([layer.state().drawn, splatClouds(), shown().length]).to.deep.equal([n, true, 1]);
     expect(label(), 'illustrative label while clouds draw').to.not.equal(null);
     expect(painted(shown()[0])).to.be.greaterThan(500);
 
@@ -154,7 +159,7 @@ describe('orbital clouds layer: renderer selection and fallback', () => {
     expect([splatClouds(), label()]).to.deep.equal([false, null]);
     await layer.ready();
     expect(layer.frame(), 'then the splat Canvas fallback').to.equal('splat-canvas');
-    expect(layer.state().drawn).to.equal(6);
+    expect(layer.state().drawn).to.equal(drawnByCanvas());
     expect(painted(shown()[0])).to.be.greaterThan(500);
     expect(label()).to.not.equal(null);
 
@@ -203,7 +208,7 @@ describe('orbital clouds layer: the 2D overlay pass stays on top', () => {
       <canvas id="simCanvas" width="${PW}" height="${PH}" style="display:block;width:100%;height:100%"></canvas></div>`;
     document.body.append(box);
     const sim = /** @type {HTMLCanvasElement} */ (document.getElementById('simCanvas'));
-    const layer = createOrbitalLayer({ sim, gpu: undefined, points: 128 });
+    const layer = createOrbitalLayer({ sim, gpu: undefined });
     await layer.ready();
     expect(await wasmLoadScene('mol_h2o')).to.not.equal(null);
     wasmSetPaused(true);
@@ -240,11 +245,20 @@ describe('orbital clouds layer: the 2D overlay pass stays on top', () => {
       return g.getImageData(Math.round(x), Math.round(y), 1, 1).data[3];
     };
     const withClouds = coreAlpha();
+    const drawnWith = { ...lastAtomPass() };
     SimState.showGaussian = false;
     expect(layer.frame()).to.equal('canvas');
     const without = coreAlpha();
     expect(without, 'opaque core without clouds').to.be.greaterThan(150);
-    expect(withClouds, 'the cloud shows through the core').to.be.below(0.5 * without);
+    expect(withClouds, 'no core over the cloud (task 21.5)').to.be.below(0.15 * without);
+    expect(
+      [drawnWith.clouds, drawnWith.body, drawnWith.symbol],
+      'text only over the clouds',
+    ).to.deep.equal([true, 0, 3]);
+    expect(
+      [lastAtomPass().clouds, lastAtomPass().body],
+      'the bodies are back without them',
+    ).to.deep.equal([false, 3]);
 
     SimState.showGaussian = true;
     SimState.selectedMoleculeIds = new Set([o, ...hs]);

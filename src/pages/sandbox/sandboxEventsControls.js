@@ -14,6 +14,7 @@ import { updateThermalBathUI, updateMacroscopicReadouts } from '#sim/uiReadouts.
 import { initAudioIfNeeded } from '#utils/audioSynth.js';
 import { formatTempUnits, sliderToK, kToSlider } from '#utils/thermalDomain.js';
 import { wasmSetBath, wasmSetPaused } from '#sim/wasmBridge.js';
+import { bindCloudMode } from '#pages/sandbox/sandboxCloudMode.js';
 
 // Toolbar handlers (the former #legacyToolbar and header buttons), run by
 // the app-toolbar's `toolbar-action` events (sandboxEventsToolbar.js).
@@ -70,6 +71,7 @@ export function bindControlEvents() {
   document.getElementById('chkGaussian').addEventListener('change', (e) => {
     SimState.showGaussian = e.target.checked;
   });
+  bindCloudMode(); // the Density / Orbitals switch beside it (task 21.5)
   document.getElementById('chkMonteCarlo').addEventListener('change', (e) => {
     SimState.showMonteCarlo = e.target.checked;
   });

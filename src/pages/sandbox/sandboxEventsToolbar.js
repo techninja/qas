@@ -1,8 +1,8 @@
 /**
  * Sandbox toolbar binding (task 9.2): runs each `<app-toolbar>`
  * `toolbar-action` through the handler the retired #legacyToolbar and
- * header buttons ran, and mirrors the paused, audio, and drawer state back
- * into the toolbar. The Fullscreen_Toggle has its own binding
+ * header buttons ran, and mirrors the paused, audio, drawer, and Cloud_Mode
+ * state back into the toolbar. The Fullscreen_Toggle has its own binding
  * (`#pages/sandbox/sandboxFullscreen.js`, task 19.9).
  *
  * The Lab button is bound by `bindLabGallery` (`#sim/labGalleryBind.js`)
@@ -31,6 +31,7 @@ import { clearAll } from '#pages/sandbox/sandboxEventsSpawn.js';
 import { pointerTrapTool } from '#pages/sandbox/sandboxFieldPointer.js';
 import { HIDE_ALL_EVENT, panelsHidden, toggleAllPanels } from '#pages/sandbox/sandboxPanelsHide.js';
 import { bindFullscreen, toggleFullscreen } from '#pages/sandbox/sandboxFullscreen.js';
+import { cloudMode, toggleCloudMode } from '#pages/sandbox/sandboxCloudMode.js';
 
 /** How often the toolbar re-reads SimState.paused and audioEnabled, ms. */
 export const SYNC_MS = 250;
@@ -38,7 +39,7 @@ export const SYNC_MS = 250;
 /**
  * @typedef {HTMLElement & { paused: boolean, audio: boolean, drawerOpen: boolean,
  *   panelsHidden: boolean, drawer: string, fullscreen: boolean,
- *   fullscreenSupported: boolean }} ToolbarEl
+ *   fullscreenSupported: boolean, cloudMode: string }} ToolbarEl
  */
 
 /** @param {ToolbarEl} tb */
@@ -80,6 +81,8 @@ export const TOOLBAR_ACTIONS = {
   panels: (tb) => void toggleAllPanels(tb.ownerDocument),
   /** Fullscreen_Toggle (Req 25.3, 25.4): run inside the click, for the user activation. */
   fullscreen: (tb) => void toggleFullscreen(tb),
+  /** Cloud_Mode button (Req 30.24): Orbitals ↔ Density, mirrored into the drawer's switch. */
+  clouds: (tb) => void toggleCloudMode(tb.ownerDocument),
 };
 
 /** Mirror SimState, the drawer, and the Hide_All_Toggle into the toolbar (unchanged values do not re-render). @param {ToolbarEl} tb */
@@ -88,6 +91,7 @@ export function syncToolbar(tb) {
   tb.audio = Boolean(SimState.audioEnabled);
   tb.drawerOpen = Boolean(drawerOf(tb)?.open);
   tb.panelsHidden = panelsHidden();
+  tb.cloudMode = cloudMode();
 }
 
 /**

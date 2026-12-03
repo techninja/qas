@@ -4,6 +4,8 @@
  * the Focal_Slab (`slabDepth`, `slabThickness`, pm; task 14.1) are restored
  * from local storage on load and written back when they change. The slab is
  * stored as set; `focalSlab` (renderSlab.js) clamps it to each scene's box.
+ * The Cloud_Mode (`cloudMode`, Req 30.24, task 21.5) is stored too; an
+ * unknown value restores as the default, Orbitals.
  *
  * Restore runs once at boot, before the first frame; `persistView` runs on
  * the page's slow tick (about twice a second) and writes only a changed
@@ -16,6 +18,7 @@ import { uiGet, uiSet } from '#utils/uiPersist.js';
 import { viewSettings } from '#sim/renderView.js';
 import { clampSlabDepth, clampSlabThickness, SLAB_DEFAULT_PM } from '#sim/renderSlab.js';
 import { cameraOf } from '#pages/sandbox/sandboxFieldCamera.js';
+import { DEFAULT_CLOUD_MODE, cloudModeOf } from '#sim/splat/splatCloudMode.js';
 
 /** Record name inside the `ui.` namespace. */
 export const VIEW_KEY = 'view';
@@ -29,18 +32,20 @@ export const VIEW_DEFAULTS = Object.freeze({
   panY: 0,
   slabDepth: 0,
   slabThickness: SLAB_DEFAULT_PM,
+  cloudMode: DEFAULT_CLOUD_MODE,
 });
 
 /**
  * @typedef {{ mode: 'ortho'|'persp', locality: number, zoom: number, panX: number, panY: number,
- *   slabDepth: number, slabThickness: number }} ViewRecord
+ *   slabDepth: number, slabThickness: number, cloudMode: 'density'|'orbitals' }} ViewRecord
  */
 /** @typedef {import('#utils/uiPersist.js').UiStorage} UiStorage */
 
 /**
  * The persisted part of view settings `vs`: a known mode, a locality in
  * (0, 1], the Camera with its zoom clamped (`cameraOf`), and the slab with a
- * finite depth and a thickness of at least SLAB_MIN_PM (no box bound here).
+ * finite depth and a thickness of at least SLAB_MIN_PM (no box bound here),
+ * and a known Cloud_Mode (`cloudModeOf`).
  * @param {Partial<ViewRecord> | null | undefined} vs
  * @returns {ViewRecord}
  */
@@ -52,6 +57,7 @@ export function viewRecord(vs) {
     ...cameraOf(vs),
     slabDepth: clampSlabDepth(vs?.slabDepth, Infinity),
     slabThickness: clampSlabThickness(vs?.slabThickness, Infinity),
+    cloudMode: cloudModeOf(vs?.cloudMode),
   };
 }
 

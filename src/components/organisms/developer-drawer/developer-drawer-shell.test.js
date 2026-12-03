@@ -21,6 +21,7 @@ const DRAWER_IDS = [
   ...['sliderGamma', 'labelGamma', 'sliderLaunchEnergy', 'labelLaunchEnergy', 'btnProtonTransfer'],
   ...['thermalDomainBadge', 'thermalDomainDesc', 'thermalDomainWiki'],
   ...['renderToggles', 'chkGaussian', 'chkMonteCarlo', 'chkDipoles', 'chkMolLabels'],
+  'cloudModeSwitch', // the Density / Orbitals switch (task 21.5)
   ...[
     'quarkCanvas',
     'quarkCountReadout',

@@ -107,6 +107,8 @@ describe('app-toolbar keyboard', () => {
       'developer',
     ]);
     await sendKeys({ press: 'ArrowDown' });
+    expect(focused(), 'the Cloud_Mode button, after the drawer (task 21.5)').to.equal('clouds');
+    await sendKeys({ press: 'ArrowDown' });
     expect(focused()).to.equal('panels');
     await sendKeys({ press: 'End' });
     expect(focused()).to.equal('autohide');

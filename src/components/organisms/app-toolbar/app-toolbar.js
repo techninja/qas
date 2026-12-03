@@ -16,7 +16,8 @@
  *   `{ action }`; the page binds them (`#pages/sandbox/sandboxEventsToolbar.js`).
  *   `spawn` also toggles the popover, `autohide` toggles autohide.
  * - State the page mirrors in: `paused`, `audio`, `drawerOpen`, `panelsHidden`,
- *   `fullscreen`, and `fullscreenSupported` (false omits the Fullscreen_Toggle).
+ *   `fullscreen`, `fullscreenSupported` (false omits the Fullscreen_Toggle),
+ *   and `cloudMode` (the Cloud_Mode button's face).
  * - Position and autohide persist as `ui.toolbar` `{ x, y, autohide }`;
  *   `x < 0` is docked (centred on the top edge, the first-load default).
  * - Toolbar_Overflow (Req 29): the row is measured against the mount width
@@ -32,6 +33,7 @@
 import { define } from 'hybrids';
 import '#atoms/app-icon/app-icon.js';
 import { DEFAULT_TOOL, createTrapTool } from '#sim/trapTool.js';
+import { DEFAULT_CLOUD_MODE } from '#sim/splat/splatCloudMode.js';
 import { AUTOHIDE_MS, TOOLBAR_DEFAULTS, loadToolbar } from '#utils/toolbarState.js';
 import { keepInBounds, rootOf } from './appToolbarMove.js';
 import { bootAutohide, reveal } from './appToolbarHide.js';
@@ -95,6 +97,8 @@ export default define({
   fullscreenSupported: false,
   /** True while the page is in fullscreen (the Fullscreen_Toggle face, Req 25.5, 25.6). */
   fullscreen: false,
+  /** The Cloud_Mode drawn (the `clouds` button face, Req 30.24); the page mirrors it in. */
+  cloudMode: DEFAULT_CLOUD_MODE,
   /** Id of the drawer the developer button opens (its `aria-controls`). */
   drawer: '',
   /** A `createTrapTool()` instance; one is created on connect when unset. */

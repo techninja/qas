@@ -18,7 +18,9 @@ export const MORE_ID = 'toolbarMore';
 
 /** The order controls move into the overflow: the first key moves first. */
 export const OVERFLOW_ORDER = Object.freeze(
-  'autohide developer panels fullscreen audio clear reset spark cold hot spawn lab step'.split(' '),
+  'autohide developer clouds panels fullscreen audio clear reset spark cold hot spawn lab step'.split(
+    ' ',
+  ),
 );
 
 /** @typedef {{ key: string, kind?: string, sep?: boolean }} RowItem */

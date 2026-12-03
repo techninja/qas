@@ -8,10 +8,11 @@
  *             grab Tools, the Force_Hand included (task 19.17), and the
  *             Slingshot, task 19.5); the active one is `aria-pressed`
  *             (Req 4.3, 4.5).
- * - `action`  a button that fires `toolbar-action` with its key. Pause and
- *             the Fullscreen_Toggle swap their icon and accessible name with
- *             the state instead of using `aria-pressed` (a toggle's name
- *             stays fixed, Req 25.5, 25.6).
+ * - `action`  a button that fires `toolbar-action` with its key. Pause, the
+ *             Fullscreen_Toggle and the Cloud_Mode button (`clouds`, task
+ *             21.5) swap their icon and accessible name with the state
+ *             instead of using `aria-pressed` (a toggle's name stays fixed,
+ *             Req 25.5, 25.6).
  * - `toggle`  an action whose on/off state is `aria-pressed`.
  * - `popover` an action that also opens the toolbar popover (`aria-expanded`).
  * - `drawer`  an action that opens a drawer (`aria-expanded`).
@@ -29,15 +30,25 @@
  */
 /**
  * `panelsHidden` is the Hide_All_Toggle state (Req 3.14, 3.15); `fullscreen`
- * and `fullscreenSupported` are the Fullscreen_Toggle state (Req 25).
+ * and `fullscreenSupported` are the Fullscreen_Toggle state (Req 25);
+ * `cloudMode` is the Cloud_Mode drawn (Req 30.24; absent: Orbitals).
  * @typedef {{ tool: string, audio: boolean, paused: boolean, autohide: boolean,
  *   popover: string, drawerOpen: boolean, panelsHidden?: boolean, fullscreen?: boolean,
- *   fullscreenSupported?: boolean }} ToolbarView
+ *   fullscreenSupported?: boolean, cloudMode?: string }} ToolbarView
  */
 /**
  * @typedef {{ icon: string, label: string, pressed?: boolean, expanded?: boolean,
  *   disabled: boolean }} ItemFace
  */
+
+/**
+ * Faces of the Cloud_Mode button (task 21.5, Req 30.24): its icon shows the
+ * mode drawn and its name says the mode and what a press switches to.
+ */
+export const CLOUD_LABELS = Object.freeze({
+  orbitals: 'Cloud mode: Orbitals (switch to Density)',
+  density: 'Cloud mode: Density (switch to Orbitals)',
+});
 
 /** @type {readonly ToolbarItem[]} */
 export const TOOLBAR_ITEMS = Object.freeze(
@@ -67,6 +78,7 @@ export const TOOLBAR_ITEMS = Object.freeze(
     { key: 'pause', kind: 'action', icon: 'pause', label: 'Pause' },
     { key: 'step', kind: 'action', icon: 'step', label: 'Step one frame' },
     { key: 'developer', kind: 'drawer', icon: 'developer', label: 'Developer drawer', sep: true },
+    { key: 'clouds', kind: 'action', icon: 'clouds-orbitals', label: CLOUD_LABELS.orbitals },
     { key: 'panels', kind: 'toggle', icon: 'panels-shown', label: 'Hide all panels (H)' },
     {
       key: 'fullscreen',
@@ -118,6 +130,10 @@ export function toolbarFace(item, v) {
       return { ...f, icon: v.paused ? 'play' : 'pause', label: v.paused ? 'Play' : 'Pause' };
     case 'fullscreen':
       return v.fullscreen ? { ...f, icon: 'fullscreen-exit', label: 'Exit fullscreen' } : f;
+    case 'clouds':
+      return v.cloudMode === 'density'
+        ? { ...f, icon: 'clouds-density', label: CLOUD_LABELS.density }
+        : f;
     case 'step':
       return { ...f, disabled: !v.paused, label: v.paused ? item.label : `${item.label} (pause first)` };
     default:

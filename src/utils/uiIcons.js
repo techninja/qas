@@ -95,6 +95,10 @@ export const UI_ICONS = Object.freeze({
   'fullscreen-enter': 'maximize',
   /** Fullscreen_Toggle while in fullscreen: leave it. */
   'fullscreen-exit': 'minimize',
+  /** Cloud_Mode button while Orbitals_Mode draws: an atom's orbits, for the orbital lobes. */
+  'clouds-orbitals': 'atom',
+  /** Cloud_Mode button while Density_Mode draws: overlapping discs, the summed density. */
+  'clouds-density': 'blend',
   /** Toolbar_Overflow "more" button: the controls that do not fit the row. */
   more: 'ellipsis',
   /** Search field (Lab_Gallery). */

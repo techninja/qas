@@ -1,9 +1,10 @@
 /**
  * The Fullscreen_Toggle item (task 19.9): shown only with the Fullscreen API,
  * and its face swaps the Lucide `maximize`/`minimize` icon and the accessible
- * name with the fullscreen state, without `aria-pressed`.
+ * name with the fullscreen state, without `aria-pressed`. The Cloud_Mode
+ * button (task 21.5) swaps its icon and name with the Cloud_Mode the same way.
  *
- * **Validates: Requirements 25.1, 25.2, 25.5, 25.6**
+ * **Validates: Requirements 25.1, 25.2, 25.5, 25.6, 30.24**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,6 +32,24 @@ test('shownItems omits the Fullscreen_Toggle unless fullscreenSupported is true'
     ['fullscreen'],
     'no other item is conditional',
   );
+});
+
+test('the Cloud_Mode button face follows the mode: the atom glyph for Orbitals, blend for Density (task 21.5)', () => {
+  const it = ITEM_BY_KEY.clouds;
+  assert.equal(it.kind, 'action');
+  const orb = toolbarFace(it, { ...VIEW, cloudMode: 'orbitals' });
+  const den = toolbarFace(it, { ...VIEW, cloudMode: 'density' });
+  assert.deepEqual([orb.icon, orb.label, den.icon, den.label], [
+    'clouds-orbitals',
+    'Cloud mode: Orbitals (switch to Density)',
+    'clouds-density',
+    'Cloud mode: Density (switch to Orbitals)',
+  ]);
+  assert.deepEqual([UI_ICONS[orb.icon], UI_ICONS[den.icon]], ['atom', 'blend']);
+  assert.deepEqual(toolbarFace(it, VIEW), orb, 'Orbitals, the default, without a cloudMode');
+  for (const f of [orb, den]) {
+    assert.deepEqual([f.pressed, f.expanded, f.disabled], [undefined, undefined, false]);
+  }
 });
 
 test('the Fullscreen_Toggle face: maximize and "Enter fullscreen", minimize and "Exit fullscreen"', () => {

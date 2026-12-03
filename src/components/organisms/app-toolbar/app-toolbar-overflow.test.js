@@ -14,8 +14,11 @@ import { keysIn, mountAt, record, setWidth, settle, setup, unmount } from './app
 
 const ALL = TOOLBAR_BUTTONS.map((b) => b.key);
 const PHONE_ROW = ['tweezer', 'afm', 'hand', 'slingshot', 'pause', 'step'];
-/** The overflow of a 768 px mount, with the Fullscreen_Toggle on the row (task 19.9). */
-const OVER_768 = ['developer', 'panels', 'autohide'];
+/**
+ * The overflow of a 768 px mount, with the Fullscreen_Toggle on the row (task 19.9) and the
+ * Cloud_Mode button in the overflow (task 21.5).
+ */
+const OVER_768 = ['developer', 'clouds', 'panels', 'autohide'];
 const box = (el) => el.getBoundingClientRect();
 /** The row's keys, the popover's keys, the more button, and the popover. @param {Element} root */
 const parts = (root) => ({
@@ -33,7 +36,7 @@ describe('app-toolbar overflow', () => {
     const m = { base: 48, unit: 44, gap: 0, sep: 0 };
     const at = (avail, items = TOOLBAR_BUTTONS) => overflowKeys(items, { ...m, avail });
     expect(at(48 + 44 * ALL.length), 'everything fits').to.deep.equal([]);
-    expect(at(760)).to.deep.equal(['developer', 'panels', 'autohide']);
+    expect(at(760)).to.deep.equal(['developer', 'clouds', 'panels', 'autohide']);
     expect(at(382)).to.deep.equal(ALL.filter((k) => !PHONE_ROW.includes(k)));
     expect(at(100), 'pinned controls stay').to.deep.equal(
       ALL.filter((k) => !['tweezer', 'afm', 'hand', 'slingshot', 'pause'].includes(k)),
