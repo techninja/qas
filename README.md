@@ -239,6 +239,26 @@ when a budget fails. The Reference_Device, scenes, and pass rules are defined
 in the canvas-first-ui design (`.kiro/specs/canvas-first-ui/design.md`,
 "Performance budgets").
 
+### Orbital_Gallery
+
+A review contact sheet of the orbital clouds, drawn by the served sandbox
+page (dev server on port 6342; it is never started or stopped):
+
+```bash
+node scripts/diag/orbitalGallery.js                       # ~20 s
+node scripts/diag/orbitalGallery.js --renderers=canvas    # Canvas fallback only
+```
+
+It draws the single atoms H, C, N, O, F, Na, Cl, Ar and the molecules H₂,
+H₂O, NH₃, CH₄, HF, NaCl, O₂, N₂ in Orbitals and Density mode at 0.6 and
+1.5 px/pm, with WebGPU (`--enable-unsafe-webgpu --use-angle=metal`) and with
+the Canvas fallback (`navigator.gpu` hidden). The sim is paused and each
+molecule is turned by a fixed tilt so its lobes do not hide each other. It
+writes one labelled grid per mode and renderer (`orbitals-webgpu.png`, …),
+the tiles, `index.html` and `gallery.json` to `.check/orbital-gallery/` (or
+`--out=path`). It exits 1 when a renderer or tile is not what was asked for,
+and 2 when the server is not reachable.
+
 ---
 
 ## Architecture
