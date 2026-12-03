@@ -177,7 +177,7 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
 - [x] 13. Checkpoint - Canvas-first shell, interaction, gallery, drawer, and budgets
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 19. Phase 1 follow-ups (checkpoint 13 feedback)
+- [x] 19. Phase 1 follow-ups (checkpoint 13 feedback)
   - [x] 19.1 Panel state model rework
     - Change the Panel_States to `bar` → `window` → `docked` → `bar` in `src/utils/panelState.js`: `PANEL_STATES`, `DEFAULT_PANEL_STATE` (`bar`), `nextPanelState`, and a `migratePanelState` that maps `collapsed → bar` and `tall → window` and is idempotent; migrate on read in `loadPanel` and persist dock side and window height in the `ui.panel.<id>` record
     - `bar` is the minimum (Panel_Header only, the old icon-only `collapsed` removed); `window` fits content up to 40 % of the panel layer height (drop `--fp-tall-height`); `docked` pins to the nearer left or right edge full-height below the Toolbar; make the whole Panel_Header the drag handle except its buttons; add an optional window resize grip if cheap
@@ -262,7 +262,7 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Never run `node scripts/spec.js all` from this task; report the 12 pre-existing over-limit files under `scripts/` that this feature does not touch rather than splitting them
     - _Requirements: 19.1, 19.4, 19.5, 19.6_
 
-  - [-] 19.16 Commit and push Phase 1 and the follow-ups
+  - [x] 19.16 Commit and push Phase 1 and the follow-ups
     - Commit Phase 1 and the follow-ups (including 19.17–19.22) to `physics-platform-buildout` in logical commits that stage explicit paths (no `git add -A`), and push without force
     - Leave the maintainer's own `src/components/atoms/app-button/*` changes uncommitted unless the formatter touched them, and report any such change
     - _Requirements: 19.7, 19.8_
@@ -298,15 +298,15 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - At a 768 px mount, assert the bar is one row within the mount and off the panels, the overflowed controls are reachable through the Toolbar_Overflow, and the overflow control and items keep the 44 px target, keyboard operation, and accessible name
     - _Requirements: 29.3, 29.4, 29.5_
 
-- [~] 20. Checkpoint - Phase 1 follow-ups
+- [x] 20. Checkpoint - Phase 1 follow-ups
   - Ensure all of the following pass, then stop for the maintainer: node and browser tests (`node scripts/test.js node|browser`); the kernel guards after the task 19.17 damping change — cargo tests, `capture-start --check`, parity including damped-trap command files, and the trap+impulse replay; the no-input Golden_Test and start-of-feature hashes still byte-identical (the damped Trap is additive); gates 15/15; the perf harness (the trap-drawn latency tail is accepted per the maintainer, so that one row may fail); the spec.js check-only scopes (`code lines`, `tests`, `imports`) clean for changed files; and a live Playwright pass at 1024×768 and 768×1024 with screenshots exercising each grab Tool (including the Force_Hand), the device-default Tool, the extended trap visualization, the composite icons, and the Toolbar_Overflow.
   - Ask the user if questions arise.
 
-- [ ] 14. Focal-slab 3D view and zoom
-  - [~] 14.1 Add `slabDepth` and `slabThickness` to `SimState.view`; in `renderView.js` add the in-slab test and the blur/dim factor by depth distance; gate `pickAtom` to in-slab atoms; keep the 2D orthographic mode as a thin slab
+- [x] 14. Focal-slab 3D view and zoom
+  - [x] 14.1 Add `slabDepth` and `slabThickness` to `SimState.view`; in `renderView.js` add the in-slab test and the blur/dim factor by depth distance; gate `pickAtom` to in-slab atoms; keep the 2D orthographic mode as a thin slab
     - _Requirements: 20.1, 20.2, 20.3, 20.5, 20.6_
 
-  - [~] 14.2 Extend `sandboxFieldCamera.js` with the focal-depth gesture (scroll, drag, pinch) moving the slab, zoom about the gesture focus, and the locality region
+  - [x] 14.2 Extend `sandboxFieldCamera.js` with the focal-depth gesture (scroll, drag, pinch) moving the slab, zoom about the gesture focus, and the locality region
     - _Requirements: 9.3, 20.4, 22.1, 22.2_
 
   - [ ]* 14.3 Property test: zoom and locality are view-only
@@ -316,17 +316,17 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
   - [ ]* 14.4 Component and unit tests: in-slab atoms sharp and pickable, out-of-slab blurred, dimmed, and not pickable; slab moves on the gesture; Selection and scene kept across a mode switch
     - _Requirements: 20.2, 20.3, 20.4, 20.6_
 
-- [ ] 15. WebGPU orbital Splat_Renderer
-  - [~] 15.1 `src/sim/splat/`: feature-detect `navigator.gpu`; a WGSL instanced-Gaussian pipeline drawing illustrative valence densities from quantum numbers, partial-charge-driven size and colour, bonded-density blending, and the illustrative label; Canvas_Renderer fallback
+- [x] 15. WebGPU orbital Splat_Renderer
+  - [x] 15.1 `src/sim/splat/`: feature-detect `navigator.gpu`; a WGSL instanced-Gaussian pipeline drawing illustrative valence densities from quantum numbers, partial-charge-driven size and colour, bonded-density blending, and the illustrative label; Canvas_Renderer fallback
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6_
 
-  - [~] 15.2 Select the renderer in `sandbox-view.js` (Splat when WebGPU is present, Canvas otherwise), with a runtime fallback on context loss
+  - [x] 15.2 Select the renderer in `sandbox-view.js` (Splat when WebGPU is present, Canvas otherwise), with a runtime fallback on context loss
     - _Requirements: 21.2, 21.6_
 
   - [ ]* 15.3 Tests: Canvas fallback when `navigator.gpu` is absent, partial-charge → size and colour mapping, label present, and the render-fps budget met or fallen back
     - _Requirements: 21.2, 21.3, 21.5, 21.7_
 
-- [~] 16. Checkpoint - 3D focal slab and orbital splats
+- [-] 16. Checkpoint - 3D focal slab and orbital splats
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 17. Core Audio_Engine

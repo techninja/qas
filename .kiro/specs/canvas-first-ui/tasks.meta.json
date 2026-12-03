@@ -463,6 +463,16 @@
         "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796242602123
+      },
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796269246483
+      },
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796272660570
       }
     ],
     "14.2 Extend `sandboxFieldCamera.js` with the focal-depth gesture (scroll, drag, pinch) moving the slab, zoom about the gesture focus, and the locality region": [
@@ -480,6 +490,16 @@
         "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796242602173
+      },
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796272669590
+      },
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796275464177
       }
     ],
     "15.1 `src/sim/splat/`: feature-detect `navigator.gpu`; a WGSL instanced-Gaussian pipeline drawing illustrative valence densities from quantum numbers, partial-charge-driven size and colour, bonded-density blending, and the illustrative label; Canvas_Renderer fallback": [
@@ -497,6 +517,16 @@
         "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796242602248
+      },
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796269246739
+      },
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796272661309
       }
     ],
     "15.2 Select the renderer in `sandbox-view.js` (Splat when WebGPU is present, Canvas otherwise), with a runtime fallback on context loss": [
@@ -514,6 +544,16 @@
         "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796242602336
+      },
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796272670256
+      },
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796275463039
       }
     ],
     "16. Checkpoint - 3D focal slab and orbital splats": [
@@ -531,6 +571,11 @@
         "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796242602403
+      },
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796275469314
       }
     ],
     "17.1 Extend `src/utils/audioSynth*.js`: a per-species voice with vibrational-frequency-to-audible-pitch mapping (heavier isotope lower), bond form and break notes (pitch by bond type, loudness by energy) from Snapshot bond events, collision clicks from Snapshot velocity changes, and a master mute and volume; off by default; reads Snapshots only": [
@@ -817,6 +862,11 @@
         "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796254353209
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796255182892
       }
     ],
     "20. Checkpoint - Phase 1 follow-ups": [
@@ -829,6 +879,16 @@
         "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796242602073
+      },
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796255185486
+      },
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796269232758
       }
     ],
     "19.5 Slingshot as a selectable tool and device-dependent default": [
@@ -914,6 +974,27 @@
         "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796252431149
+      }
+    ],
+    "19. Phase 1 follow-ups (checkpoint 13 feedback)": [
+      {
+        "executionId": "27092dbd-f61d-4cdd-a78e-b2ddae9c09e9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796255184742
+      }
+    ],
+    "15. WebGPU orbital Splat_Renderer": [
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796275463979
+      }
+    ],
+    "14. Focal-slab 3D view and zoom": [
+      {
+        "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796275464224
       }
     ]
   }
