@@ -3,6 +3,10 @@
     "5.3 Parity property test: CLI, Wasm, and Worker final state hashes are equal under random trap+impulse command files": {
       "status": "passed",
       "lastRunTimestamp": 1796187561941
+    },
+    "21.8 Node test: 3D projection and promolecule density sum": {
+      "status": "passed",
+      "lastRunTimestamp": 1796325914718
     }
   },
   "executionHistory": {
@@ -576,6 +580,11 @@
         "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796275469314
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796312573089
       }
     ],
     "17.1 Extend `src/utils/audioSynth*.js`: a per-species voice with vibrational-frequency-to-audible-pitch mapping (heavier isotope lower), bond form and break notes (pitch by bond type, loudness by energy) from Snapshot bond events, collision clicks from Snapshot velocity changes, and a master mute and volume; off by default; reads Snapshots only": [
@@ -995,6 +1004,127 @@
         "executionId": "50f49ae3-5e79-410e-8ff8-e9146fe342a9",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796275464224
+      }
+    ],
+    "21.1 Offline Gaussian fitting of orbital densities": [
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796313426394
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796313433895
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796317155043
+      }
+    ],
+    "21.2 True 3D Gaussian splatting renderer": [
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796313426519
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796317155387
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796320821520
+      }
+    ],
+    "21.3 Orbitals mode (the default)": [
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796313426615
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796320832610
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796324716599
+      }
+    ],
+    "21.4 Density mode": [
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796313426802
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796324717443
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796326991752
+      }
+    ],
+    "21.5 Cloud_Mode switch and atom drawing": [
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796313426848
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796326997837
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796331242259
+      }
+    ],
+    "21.6 Visual review harness": [
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796313426901
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796331242609
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796332672847
+      }
+    ],
+    "22. Checkpoint - Orbital rendering rework": [
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796313426965
+      },
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796332673362
+      }
+    ],
+    "21. Phase 2 follow-ups (orbital rendering rework)": [
+      {
+        "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796332673025
       }
     ]
   }

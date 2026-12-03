@@ -28,12 +28,15 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 
 **Phase 1 follow-ups (hands-on testing, 2026-12-01).** A second round of maintainer testing found the Optical_Tweezer barely moves anything — it is physically honest at piconewtons, below the thermal wander (the Requirement 19.3 diagnosis: the capped drift speed is cap/(m·γ), about 3 pm/s for the 50 pN tweezer and 150 pm/s for the 2.5 nN AFM_Tip, invisible against thermal wander) — and the AFM_Tip lags the pointer. Destruction is part of a sandbox, so the follow-ups add the Force_Hand, an explicitly unphysical 1:1 mover (Requirement 27); make the default Tool depend on the Primary_Pointer, so a desktop click-and-drag aims the Slingshot and a tablet touch-drag moves 1:1 (Requirement 28, changing Requirement 4.4); extend the Trap channel with an optional damping term and target velocity (Requirement 12.7); keep the Optical_Tweezer physically honest and say so in its tool description (Requirement 7.5); extend the trap visualization to every grab Tool and the Slingshot with a force-field hint and a distinct Force_Hand style (Requirements 24.9–24.12); add composite tool icons built from Lucide glyphs (Requirements 16.4–16.6); and add a Toolbar_Overflow so the Toolbar never wraps at 768 px (Requirement 29). New criteria are appended; no existing requirement is renumbered.
 
+**Phase 2 follow-ups (checkpoint 16 feedback, 2026-12-02).** The maintainer reviewed the Phase 2 orbital clouds and found them messier than an atom's electron cloud should look, asking whether they follow the wave function. They do — each cloud is a Monte Carlo sample of a Slater-type radial density times the real s/p/d harmonics, filled by Hund's rule — but three things make them read as messy: each template is about 1024 Monte Carlo points drawn as small isotropic Gaussians, a grainy sample rather than the density itself; Hund's-rule partial p subshells oriented by the first bond give lopsided shapes (F 2p⁵, O 2p⁴); and the 2D atom circles are drawn on top. A free atom's total electron density is in fact essentially spherical (Unsöld's theorem for closed subshells, plus the average over the degenerate ground state); the textbook lobes are individual orbitals. The maintainer's decision: offer both display modes — Orbitals and Density — drawn as fitted Gaussian splats, with Orbitals as the default, the atom circles removed while the clouds are on, and a thin outline kept only on the selected atom. These become Requirement 30; no existing requirement is renumbered.
+
 | Phase | Requirements |
 |---|---|
 | Phase 1 (shell, interaction, kernel commands) | 1–19 |
 | Phase 1 follow-ups (checkpoint 13 feedback) | 3 (reworked), 5.7–5.9, 6.9–6.10, 8 (8.1, 8.2, and 8.6 changed; 8.7–8.10 added), 19 (19.1 changed; 19.5–19.8 added), 24–26 |
 | Phase 1 follow-ups (hands-on testing) | 4.1 and 4.4 (changed), 7.5, 12.7, 16.4–16.6, 24.9–24.12, 27–29 |
 | Phase 2 (3D focal slab, orbital splats) | 20–22 |
+| Phase 2 follow-ups (orbital rendering rework) | 30 |
 | Phase 3 (audio) | 23 |
 
 ## Glossary
@@ -95,6 +98,14 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 - **Reference_Device**: The defined tablet-class browser, viewport, and scene set used to measure the performance budgets, recorded in the design and the performance script.
 - **Performance_Budget**: A measurable render frame rate, simulation-isolation, or interaction-latency target verified by the performance harness (`scripts/perf/simFps.js` and its additions).
 - **Reduced_Motion**: The user or operating-system setting exposed as the `prefers-reduced-motion` media query.
+- **Element_Table**: The kernel element list (`src/sim/elementTable.js` `EL_SYMBOLS`): H, C, N, O, F, Na, Mg, P, S, Cl, Ar, K, Ca, Fe, Br, and I.
+- **Orbital_Fit_Builder**: The build-time script (for example `scripts/orbitals/fitOrbitals.js`) that fits the illustrative orbital densities to small Gaussian mixtures and writes the Orbital_Fits module.
+- **Orbital_Fits**: The generated, committed data module (for example `src/sim/splat/orbitalFits.js`) holding, per Element_Table element, the fitted Gaussian mixtures for each valence orbital, each hybrid, and the spherically averaged total valence density.
+- **Orbital_Fit_Bound**: The stated maximum per-orbital fit error (a normalised L2 or KL measure) that every Orbital_Fits entry must meet.
+- **Cloud_Mode**: The orbital-cloud display mode, either Orbitals_Mode or Density_Mode, persisted in the `ui.view` record.
+- **Orbitals_Mode**: The Cloud_Mode that draws the textbook valence and hybrid orbitals as fitted-Gaussian lobes with the orbital phase shown in two colours; the default Cloud_Mode.
+- **Density_Mode**: The Cloud_Mode that draws the summed, near-spherical total valence density (the promolecule) from the fitted total-density Gaussians.
+- **Orbital_Gallery**: The visual review harness (for example `scripts/diag/orbitalGallery.js`, Playwright plus WebGPU flags) that renders a contact sheet of single atoms and molecules in both Cloud_Modes at two zoom levels for maintainer review.
 
 ## Requirements
 
@@ -495,3 +506,37 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 3. WHILE the viewport is 768 CSS pixels wide, THE Toolbar SHALL keep its controls on one row within the canvas width and SHALL NOT wrap onto the Floating_Panels.
 4. WHILE the viewport is phone-sized, THE Toolbar SHALL keep every control reachable through the row and the Toolbar_Overflow.
 5. THE Toolbar_Overflow control and the controls it holds SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
+
+### Requirement 30: Orbital Rendering Rework (Phase 2 follow-up)
+
+**User Story:** As a learner, I want the atom clouds drawn as smooth orbital and electron-density shapes fitted from the wave function, so that they read as electron clouds rather than a grainy dot sample.
+
+#### Acceptance Criteria
+
+1. THE Orbital_Fit_Builder SHALL write the Orbital_Fits data module from the Slater radial functions and the real spherical harmonics already in `src/sim/splat/slaterRules.js` and `src/sim/splat/orbitalSampling.js`.
+2. WHEN the Orbital_Fit_Builder runs, THE Orbital_Fit_Builder SHALL fit, for each Element_Table element and each occupied valence orbital (s, p_x, p_y, p_z, and the d set where occupied) and each hybrid (sp, sp², sp³), the orbital density |ψ|² with between 4 and 16 anisotropic 3D Gaussians, each carrying a weight, a mean, and a covariance, by least squares or expectation-maximisation on a dense grid or sample set.
+3. WHEN the Orbital_Fit_Builder fits an orbital, THE Orbital_Fit_Builder SHALL record that orbital's fit error as a normalised L2 or KL measure and SHALL keep the fit error at or below the Orbital_Fit_Bound.
+4. WHEN the Orbital_Fit_Builder runs, THE Orbital_Fit_Builder SHALL fit each Element_Table element's spherically averaged total valence density as a few concentric isotropic Gaussians for Density_Mode, with the core shown faintly or omitted as designed.
+5. THE Orbital_Fits data module SHALL be deterministic across builds and SHALL be committed to the repository.
+6. THE QAS test suite SHALL include a node test that verifies the Orbital_Fit_Bound, the normalisation of each fitted density to its electron count, and the symmetry of the p and hybrid lobe fits.
+7. THE Splat_Renderer SHALL draw each fitted Gaussian as an anisotropic 3D Gaussian projected to a 2D ellipse by the projection Σ' = J·W·Σ·Wᵀ·Jᵀ.
+8. THE Splat_Renderer SHALL composite the projected Gaussians in back-to-front order or by weighted order-independent blending.
+9. WHEN the Splat_Renderer draws an atom, THE Splat_Renderer SHALL transform that atom's fitted Gaussians by the atom's orientation frame.
+10. THE Splat_Renderer SHALL drive each cloud's size and colour from the atom's partial charge, as Requirement 21.3 requires.
+11. THE Splat_Renderer SHALL keep the Focal_Slab defocus (`slabFactor`), the locality culling about the view locality centre (`view.center`), the illustrative label, the Canvas_Renderer fallback, and the device-loss fallback of the Phase 2 renderer.
+12. WHILE rendering the reference scene of about 200 atoms on the Reference_Device with WebGPU, THE Splat_Renderer SHALL sustain at least 60 render frames per second.
+13. WHEN the atom count exceeds the measured Canvas-fallback threshold, THE Sandbox_UI SHALL fall back to the Canvas_Renderer orbital drawing.
+14. THE Cloud_Mode SHALL default to Orbitals_Mode.
+15. WHILE Orbitals_Mode is active, THE Splat_Renderer SHALL draw each valence orbital as lobes built from its fitted Gaussians and SHALL colour the orbital phase in two colours for the positive and negative sign.
+16. WHILE Orbitals_Mode is active and an atom is bonded, THE Splat_Renderer SHALL draw hybrid orbitals selected from the bond-order graph and the atom's coordination, orienting the lobes by the bond vectors and the VSEPR geometry: sp³ for oxygen in H₂O with two bonding and two lone-pair lobes, sp³ for nitrogen in NH₃ and carbon in CH₄, and sp² or sp where the bond order marks a multiple bond.
+17. WHILE Orbitals_Mode is active and an atom is unbonded, THE Splat_Renderer SHALL draw the atom's valence orbitals in a fixed lab frame, or the spherical average for a closed-shell atom.
+18. WHILE Orbitals_Mode is active, THE Splat_Renderer SHALL draw a bond's σ overlap as the meeting of the two atoms' hybrid lobes rather than as a drawn bond stick.
+19. WHILE Orbitals_Mode is active, THE Sandbox_UI SHALL show the label "Orbitals: illustrative (classical kernel)".
+20. WHILE Density_Mode is active, THE Splat_Renderer SHALL draw each atom's smooth, near-spherical valence density from the fitted total valence density.
+21. WHILE Density_Mode is active, THE Splat_Renderer SHALL sum the bonded atoms' fitted densities as a promolecule so that bonded atoms merge into shared density, with an optional bond-region enhancement proportional to bond order.
+22. WHILE Density_Mode is active, THE Splat_Renderer SHALL draw the density smoothly, so that no sample graininess is visible.
+23. WHILE Density_Mode is active, THE Sandbox_UI SHALL show the label "Electron density: illustrative (classical kernel)".
+24. THE Sandbox_UI SHALL present a Density / Orbitals switch where the render toggles live and SHALL persist the Cloud_Mode in the `ui.view` record.
+25. WHILE the Splat_Renderer draws clouds, THE Canvas_Renderer SHALL limit atom-body drawing to the symbols and labels and a thin outline on the selected atom and on the marked atom of a molecule selection.
+26. WHILE the Splat_Renderer draws clouds, THE Canvas_Renderer SHALL draw the Selection, the Tether, the Slingshot aim overlay, and the other overlays on top of the clouds.
+27. THE Orbital_Gallery SHALL render a contact sheet of the single atoms H, C, N, O, F, Na, Cl, and Ar and the molecules H₂, H₂O, NH₃, CH₄, HF, NaCl, O₂, and N₂ in both Cloud_Modes at two zoom levels for maintainer review.

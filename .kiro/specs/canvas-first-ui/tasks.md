@@ -7,7 +7,8 @@ The work runs in three phases, each ending with a checkpoint that stops for the 
 1. **Phase 1 — shell, interaction, kernel commands** (tasks 1–12): the kernel Trap and Impulse input channels with determinism, parity, and replay tests; the canvas-first shell; the movable autohiding toolbar; three-state floating panels; the Selection model and kernel-owned Trap and Slingshot interaction; the Lab_Gallery; the Developer_Drawer; Lucide icons; accessibility; and the performance harness.
 2. **Phase 1 follow-ups** (tasks 19–20, placed after checkpoint 13 and before Phase 2 because 14–18 are already used): the checkpoint 13 feedback (panel-state rework, mouse grab fix, selection regression fix, paused-display freeze, decomposition, commit and push) plus the hands-on-testing round — the Slingshot as a selectable tool with device-dependent defaults (19.5), the Force_Hand 1:1 mover with its damped Trap kernel channel (19.17), the extended trap-and-aim visualization (19.7), composite tool icons (19.18), the fullscreen toggle (19.9), and the toolbar overflow (19.19); closed by checkpoint 20.
 3. **Phase 2 — 3D focal slab and orbital splats** (tasks 14–15).
-4. **Phase 3 — core audio** (task 17).
+4. **Phase 2 follow-ups — orbital rendering rework** (tasks 21–22, placed after checkpoint 16 and before Phase 3 because 19–20 are used): the checkpoint 16 feedback, replacing the grainy Monte Carlo orbital point clouds with committed fitted-Gaussian splats in two Cloud_Modes (Orbitals default, Density), the atom circles removed while the clouds are on; closed by checkpoint 22.
+5. **Phase 3 — core audio** (task 17).
 
 Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and JavaScript ES modules in `src/` and `scripts/` (node tests with `node --test` + `fast-check`, component tests with web-test-runner). Every JS and CSS file added or changed passes `node scripts/spec.js all` (≤ 150 lines, `#` import aliases; worker-scope files use relative imports). Tests run through `node scripts/test.js node|browser` and `npm run check`. The development server on `http://localhost:6342` is never started or stopped.
 
@@ -326,8 +327,59 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
   - [ ]* 15.3 Tests: Canvas fallback when `navigator.gpu` is absent, partial-charge → size and colour mapping, label present, and the render-fps budget met or fallen back
     - _Requirements: 21.2, 21.3, 21.5, 21.7_
 
-- [-] 16. Checkpoint - 3D focal slab and orbital splats
+- [x] 16. Checkpoint - 3D focal slab and orbital splats
   - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 21. Phase 2 follow-ups (orbital rendering rework)
+  - [x] 21.1 Offline Gaussian fitting of orbital densities
+    - Add a build-time `scripts/orbitals/fitOrbitals.js` that writes the generated, committed `src/sim/splat/orbitalFits.js`; for each Element_Table element and each occupied valence orbital (s, p_x/p_y/p_z, the d set where occupied) and each hybrid (sp, sp², sp³), fit |ψ|² with 4–16 anisotropic 3D Gaussians {weight, mean, covariance} by least squares or EM on a dense grid or sample set, from the Slater radial functions and real harmonics already in `src/sim/splat/slaterRules.js` and `src/sim/splat/orbitalSampling.js`
+    - Record each orbital's normalised fit error (L2 or KL) and keep it at or below the Orbital_Fit_Bound (fail the build otherwise); also fit each element's spherically averaged total valence density as a few concentric isotropic Gaussians for Density mode (core shown faintly or omitted); make the fits deterministic and commit the module
+    - _Requirements: 30.1, 30.2, 30.3, 30.4, 30.5_
+
+  - [x] 21.2 True 3D Gaussian splatting renderer
+    - Rework `src/sim/splat/` to draw anisotropic 3D Gaussians projected to exact 2D ellipses (the 3DGS projection Σ' = J·W·Σ·Wᵀ·Jᵀ) with back-to-front or weighted order-independent compositing, replacing the Monte Carlo point clouds; per atom transform its fitted Gaussians by the atom's orientation frame (`atomFrame`)
+    - Keep the partial-charge-driven size and colour (`splatCharge.js`), the slab defocus (`slabFactor`), the locality culling about `view.center` (`splatScene.js`), the illustrative label, the Canvas fallback (2D ellipse gradients for small scenes) and the device-loss fallback (`splatChoice.js`, `sandboxOrbitals.js`); hold the perf budgets (60 fps at ~200 atoms on WebGPU; a measured atom-count threshold for the Canvas fallback)
+    - _Requirements: 30.7, 30.8, 30.9, 30.10, 30.11, 30.12, 30.13_
+
+  - [x] 21.3 Orbitals mode (the default)
+    - Draw the textbook valence orbitals as lobes from the fitted Gaussians with the phase in two colours (+/−); for bonded atoms draw hybrid orbitals chosen from the bond-order graph and coordination — sp³ for O in H₂O (two bonding and two lone-pair lobes oriented by the bond vectors and the VSEPR geometry), sp³ for N in NH₃ and C in CH₄, sp² and sp for multiple bonds where the bond order marks them
+    - Draw unbonded atoms' valence orbitals in a fixed lab frame (spherical average for a closed shell); show a bond's σ overlap as the meeting of the hybrid lobes with no bond sticks in the cloud layer; show the label "Orbitals: illustrative (classical kernel)"; make Orbitals the default Cloud_Mode
+    - _Requirements: 30.14, 30.15, 30.16, 30.17, 30.18, 30.19_
+
+  - [x] 21.4 Density mode
+    - Draw smooth, near-spherical atomic densities from the fitted total valence density, summed as a promolecule so bonded atoms merge into shared density, with an optional mild bond-region enhancement proportional to bond order; keep it smooth with no visible graininess; show the label "Electron density: illustrative (classical kernel)"
+    - _Requirements: 30.20, 30.21, 30.22, 30.23_
+
+  - [x] 21.5 Cloud_Mode switch and atom drawing
+    - Add a Density / Orbitals switch persisted in `ui.view` as `cloudMode` (default `orbitals`) in `sandboxViewPersist.js`, exposed where the render toggles live (Developer_Drawer `#renderToggles`), plus a compact toolbar or overflow control if it fits the Toolbar rules
+    - While the clouds are drawn, stop the Canvas_Renderer drawing atom circles and outlines in `rendererAtoms.js` (keep symbols and labels where legible, or reduce them) except a thin outline on the selected atom and the marked atom of a molecule selection (from `rendererSelection.js`); keep the Selection, Tether, aim, and overlays on top
+    - _Requirements: 30.24, 30.25, 30.26_
+
+  - [x] 21.6 Visual review harness
+    - Add a check-friendly `scripts/diag/orbitalGallery.js` (Playwright plus the WebGPU flags) that renders a contact sheet of single atoms (H, C, N, O, F, Na, Cl, Ar) and molecules (H₂, H₂O, NH₃, CH₄, HF, NaCl, O₂, N₂) in both Cloud_Modes at two zooms, written to `.check/` for maintainer review
+    - _Requirements: 30.27_
+
+  - [ ]* 21.7 Node test: orbital fits
+    - **Property 19: Orbital fits are normalised, bounded, and symmetric**
+    - `src/sim/splat/orbitalFits.test.js`: the Orbital_Fit_Bound, the normalisation of each mixture to its electron count, and the symmetry of the p and hybrid lobe fits over every Element_Table element and orbital/hybrid
+    - **Validates: Requirements 30.2, 30.3, 30.6**
+
+  - [ ]* 21.8 Node test: 3D projection and promolecule density sum
+    - **Property 20: Density mode is the promolecule sum of atomic densities**
+    - Test the Σ' = J·W·Σ·Wᵀ·Jᵀ projection (a known covariance projects to the expected 2D ellipse) and the order-independent promolecule sum; a unit check that the Canvas fallback resolves when `navigator.gpu` is absent
+    - **Validates: Requirements 30.7, 30.20, 30.21**
+
+  - [ ]* 21.9 Component/browser test: modes, switch, and atom drawing
+    - Orbitals is the default; H₂O/NH₃/CH₄ draw sp³ hybrid lobes and O₂/N₂ sp²/sp lobes; the phase shows in two colours; the mode labels read as specified; `cloudMode` persists in `ui.view`; while clouds draw the Canvas_Renderer draws no atom circles except a thin outline on the selected and marked atoms, with the Selection, Tether, and aim overlays on top
+    - **Validates: Requirements 30.14, 30.15, 30.16, 30.19, 30.22, 30.23, 30.24, 30.25, 30.26**
+
+  - [ ]* 21.10 Perf test: WebGPU render rate and Canvas-fallback threshold
+    - Extend the perf harness to report the Splat_Renderer render fps at ~200 atoms on WebGPU (≥ 60 fps) and the measured Canvas-fallback atom-count threshold
+    - **Validates: Requirements 30.12, 30.13**
+
+- [-] 22. Checkpoint - Orbital rendering rework
+  - Ensure all of the following pass, then stop for the maintainer: node and browser tests (`node scripts/test.js node|browser`); the check-only spec.js scopes (`code lines`, `tests`, `imports`) clean for the changed files; the perf harness in both the default and the WebGPU runs; the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity still byte-identical (no kernel change is expected); and a live Playwright pass with screenshots including the Orbital_Gallery review contact sheet; then commit and push the rework to `physics-platform-buildout` in logical commits that stage explicit paths, without force.
+  - Ask the user if questions arise.
 
 - [ ] 17. Core Audio_Engine
   - [~] 17.1 Extend `src/utils/audioSynth*.js`: a per-species voice with vibrational-frequency-to-audible-pitch mapping (heavier isotope lower), bond form and break notes (pitch by bond type, loudness by energy) from Snapshot bond events, collision clicks from Snapshot velocity changes, and a master mute and volume; off by default; reads Snapshots only
@@ -346,7 +398,8 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster path; core implementation sub-tasks are never optional.
 - Each task references specific requirement sub-clauses for traceability; property tests reference their design property.
-- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), and the final checkpoint (18) stop for the maintainer.
+- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), the Phase 2 follow-up checkpoint (22), and the final checkpoint (18) stop for the maintainer.
+- Tasks 21–22 are the Phase 2 follow-ups (orbital rendering rework, checkpoint 16 feedback). They are numbered 21–22 because 19–20 are used by the Phase 1 follow-ups, and they run after checkpoint 16 and before task 17. Task 21 changes only the renderer and its committed fit data (no kernel file), so checkpoint 22 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical.
 - Tasks 19–20 are the Phase 1 follow-ups. They are numbered 19–20 because 14–18 are already used by Phase 2 and Phase 3, and they run after checkpoint 13 and before task 14. Sub-tasks 19.1–19.16 are the checkpoint 13 feedback; 19.5 (revised) and 19.7 (extended) plus 19.17–19.22 are the hands-on-testing round (Force_Hand, device-default Tool, extended visualization, composite icons, toolbar overflow). Sub-tasks are listed in numeric order; the Task Dependency Graph sets the execution order, so the commit (19.16) runs after 19.17–19.22.
 - Phase 1 follow-up tasks check the file rules through the check-only scopes `node scripts/spec.js code lines`, `tests`, and `imports` only; no task runs `node scripts/spec.js all`, which rewrites files repo-wide.
 - Task 5 proves the parked-physics guarantee (Golden_Test, start-of-feature hashes, and CLI/Wasm/Worker parity) before any UI builds on the new input channels; task 19.20 re-proves it after task 19.17 adds the additive damping term to the Trap channel.
@@ -389,10 +442,17 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     { "id": 28, "tasks": ["14.2", "14.3", "14.4", "15.2"] },
     { "id": 29, "tasks": ["15.3"] },
     { "id": 30, "tasks": ["16"] },
-    { "id": 31, "tasks": ["17.1"] },
-    { "id": 32, "tasks": ["17.2"] },
-    { "id": 33, "tasks": ["17.3"] },
-    { "id": 34, "tasks": ["18"] }
+    { "id": 31, "tasks": ["21.1"] },
+    { "id": 32, "tasks": ["21.2", "21.7"] },
+    { "id": 33, "tasks": ["21.3"] },
+    { "id": 34, "tasks": ["21.4"] },
+    { "id": 35, "tasks": ["21.5", "21.8"] },
+    { "id": 36, "tasks": ["21.6", "21.9", "21.10"] },
+    { "id": 37, "tasks": ["22"] },
+    { "id": 38, "tasks": ["17.1"] },
+    { "id": 39, "tasks": ["17.2"] },
+    { "id": 40, "tasks": ["17.3"] },
+    { "id": 41, "tasks": ["18"] }
   ]
 }
 ```
