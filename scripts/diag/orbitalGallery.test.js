@@ -1,15 +1,21 @@
 /**
- * Unit tests for the Orbital_Gallery's pure helpers (canvas-first-ui task
- * 21.6): the subject list, the sheet grid and file names, the index page,
- * and the fixed molecule tilt.
- * **Validates: Requirements 30.27**
+ * Unit tests for the Orbital_Gallery's pure helpers (canvas-first-ui tasks
+ * 21.6 and 23.6): the subject list and the three Cloud_Modes, the sheet grid
+ * with its size-comparison strip, the size row, the file names, the index
+ * page, and the fixed molecule tilt.
+ * **Validates: Requirements 30.27, 31.27, 31.28**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CLOUD_CYCLE, DEFAULT_CLOUD_MODE } from '#sim/splat/splatCloudMode.js';
 import { MODES, RENDERERS, SUBJECTS, ZOOMS, diatomic } from './orbitalGallerySubjects.js';
+import { CENTRE } from './orbitalGallerySubjects.js';
 import * as G from './orbitalGalleryLayout.js';
 import { esc, indexHtml } from './orbitalGalleryIndex.js';
 import * as O from './orbitalGalleryOrient.js';
+import { VIEWPORT } from './orbitalGalleryPage.js';
+import { SIZE, SIZE_LABEL, SIZE_ROW, SIZE_STRIP, sizeRecord } from './orbitalGallerySize.js';
+import { sizeRowMolecule } from './orbitalGallerySize.js';
 
 const A = (sym, x, y, z) => ({ sym, mass: 1, q: 0, pos: [x, y, z] });
 const B = (a, b) => ({ a, b, De: 1, r0: 1, alpha: 1 });
@@ -32,16 +38,26 @@ const METHANE = {
 const dist = (m, i, j) =>
   Math.hypot(...[0, 1, 2].map((c) => m.atoms[i].pos[c] - m.atoms[j].pos[c]));
 
-test('subjects: the Req 30.27 atoms and molecules, both modes, two zooms, two renderers', () => {
+test('subjects: the Req 30.27 atoms and molecules, three modes, two zooms, two renderers', () => {
   const of = (s) => SUBJECTS.filter((x) => x.section === s).map((x) => x.label);
   assert.deepEqual(of('atoms'), ['H', 'C', 'N', 'O', 'F', 'Na', 'Cl', 'Ar']);
   assert.deepEqual(of('molecules'), ['H₂', 'H₂O', 'NH₃', 'CH₄', 'HF', 'NaCl', 'O₂', 'N₂']);
   assert.equal(new Set(SUBJECTS.map((s) => s.key)).size, SUBJECTS.length);
   for (const s of SUBJECTS)
     assert.ok(Boolean(s.scene) !== Boolean(s.mol), `${s.key}: scene or built`);
+  // Req 31.27: every Cloud_Mode, the default (Combined) first, in the Toolbar's cycle order.
   assert.deepEqual(
     MODES.map((m) => m.key),
-    ['orbitals', 'density'],
+    ['combined', 'orbitals', 'density'],
+  );
+  assert.deepEqual(
+    MODES.map((m) => m.key),
+    [...CLOUD_CYCLE],
+  );
+  assert.equal(MODES[0].key, DEFAULT_CLOUD_MODE);
+  assert.deepEqual(
+    MODES.map((m) => m.title),
+    ['Combined_Mode (default)', 'Orbitals_Mode', 'Density_Mode'],
   );
   assert.equal(ZOOMS.length, 2);
   assert.ok(ZOOMS[0].ppm < ZOOMS[1].ppm);
@@ -66,28 +82,91 @@ test('sheetRows: each section at each zoom, in subject order', () => {
 
 test('sheetLayout: tiles inside the sheet, apart, with captions above and labels on the left', () => {
   const S = G.SHEET;
-  const L = G.sheetLayout({ rows: 4, cols: 8 });
+  const strip = { count: 2, width: 1001, marks: [45, 500, 956] };
+  const L = G.sheetLayout({ rows: 4, cols: 8, strip });
   assert.equal(L.width, S.left + 8 * S.tile + 7 * S.gap + S.pad);
-  assert.equal(L.height, S.top + 4 * (S.caption + S.tile) + 3 * S.gap + S.pad);
-  assert.equal(L.cells.length, 32);
+  assert.equal(L.height, S.top + 5 * (S.caption + S.tile) + 4 * S.gap + S.pad);
+  assert.equal(L.cells.length, 32 + 2);
   for (const c of L.cells) {
-    assert.ok(c.x >= S.left && c.y >= S.top && c.x + c.size <= L.width && c.y + c.size <= L.height);
+    assert.ok(c.x >= S.left && c.y >= S.top && c.x + c.w <= L.width && c.y + c.h <= L.height);
+    assert.deepEqual([c.w, c.h], [c.row === 4 ? strip.width : S.tile, S.tile]);
     for (const d of L.cells) {
       if (d === c) continue;
-      const apart =
-        c.x + c.size <= d.x || d.x + d.size <= c.x || c.y + c.size <= d.y || d.y + d.size <= c.y;
+      const apart = c.x + c.w <= d.x || d.x + d.w <= c.x || c.y + c.h <= d.y || d.y + d.h <= c.y;
       assert.ok(apart, `cells ${c.row},${c.col} and ${d.row},${d.col} overlap`);
     }
-    const cap = L.captions.find((p) => p.row === c.row && p.col === c.col);
-    assert.ok(cap && cap.y < c.y && cap.y > c.y - S.caption && cap.x >= c.x);
+    const caps = L.captions.filter((p) => p.row === c.row && p.col === c.col);
+    assert.equal(caps.length, c.row === 4 ? strip.marks.length : 1);
+    for (const cap of caps) {
+      assert.ok(cap.y < c.y && cap.y > c.y - S.caption && cap.x >= c.x && cap.x < c.x + c.w);
+      assert.equal(cap.align, c.row === 4 ? 'center' : 'left');
+    }
+    if (c.row === 4)
+      assert.deepEqual(
+        caps.map((p) => p.x - c.x),
+        strip.marks,
+      );
   }
   for (const p of L.rowLabels) assert.ok(p.x < S.left && p.y > L.cells[8 * p.row].y);
   assert.ok(L.title.y < S.top);
   assert.deepEqual(
-    G.sheetLayout({ rows: 1, cols: 1 }, { tile: 10, gap: 0, left: 0, top: 0, caption: 0, pad: 0 })
-      .cells,
-    [{ row: 0, col: 0, x: 0, y: 0, size: 10 }],
+    G.sheetLayout({ rows: 4, cols: 8 }).height,
+    L.height - S.caption - S.tile - S.gap,
   );
+  const tiny = { tile: 10, gap: 0, left: 0, top: 0, caption: 0, pad: 0 };
+  assert.deepEqual(G.sheetLayout({ rows: 1, cols: 1 }, tiny).cells, [
+    { row: 0, col: 0, x: 0, y: 0, w: 10, h: 10 },
+  ]);
+  // A strip wider than the square rows widens the sheet.
+  const wide = G.sheetLayout({ rows: 1, cols: 1, strip: { count: 2, width: 30, marks: [] } }, tiny);
+  assert.equal(wide.width, 60);
+});
+
+test('sizeRow: slots reach × ⟨r⟩ either side, gap apart, centred; the tile holds the row', () => {
+  const o = { ppm: 0.5, reach: 1.5, gap: 40, margin: 10 };
+  const r = G.sizeRow([20, 100, 40], o);
+  // Slot half-widths 30, 150, 60: centres 30, 250, 500 of a 560 pm row, less its 280 pm middle.
+  assert.deepEqual(r.xPm, [-250, -30, 220]);
+  assert.equal(r.span, 2 * 1.5 * 160 + 2 * 40);
+  assert.equal(r.width, 0.5 * 560 + 20);
+  assert.deepEqual(r.marks, [150 - 125, 150 - 15, 150 + 110]);
+  assert.deepEqual(G.sizeRow([], o), { xPm: [], span: 0, width: 20, marks: [] });
+  // The gallery's row: H … Ar at the neutral ⟨r⟩, in one tile on the Reference_Device canvas.
+  assert.deepEqual(SIZE_ROW.symbols, ['H', 'C', 'N', 'O', 'F', 'Na', 'Cl', 'Ar']);
+  const at = (s) => SIZE_ROW.radii[SIZE_ROW.symbols.indexOf(s)];
+  assert.ok(at('Na') > 4.9 * at('F') && at('Na') === Math.max(...SIZE_ROW.radii));
+  assert.ok(SIZE.width <= VIEWPORT.width, `${SIZE.width} px row`);
+  // The Density_Mode silhouette ends at 1.465 ⟨r⟩: Na's fits the tile height and its slot.
+  assert.ok(2 * 1.465 * at('Na') * SIZE_ROW.ppm < G.SHEET.tile && SIZE_ROW.reach > 1.465);
+  for (let i = 1; i < SIZE.xPm.length; i++) {
+    const slot = SIZE_ROW.reach * (SIZE_ROW.radii[i - 1] + SIZE_ROW.radii[i]) + SIZE_ROW.gap;
+    assert.ok(Math.abs(SIZE.xPm[i] - SIZE.xPm[i - 1] - slot) < 1e-9);
+    assert.ok(SIZE.marks[i] > SIZE.marks[i - 1]);
+  }
+  assert.ok(SIZE.marks[0] > 0 && SIZE.marks.at(-1) < SIZE.width);
+  assert.deepEqual(SIZE_STRIP, { count: 2, width: SIZE.width, marks: SIZE.marks });
+  assert.deepEqual(SIZE_LABEL, [
+    'Size comparison',
+    '0.38 px/pm',
+    'left: clouds only',
+    'right: + ⟨r⟩ rings',
+  ]);
+  assert.deepEqual(
+    SIZE_ROW.variants.map((v) => v.rings),
+    [false, true],
+  );
+  const m = sizeRowMolecule(SIZE.xPm);
+  assert.deepEqual(
+    m.atoms.map((a) => a.sym),
+    SIZE_ROW.symbols,
+  );
+  assert.deepEqual(m.bonds, []);
+  for (const [i, a] of m.atoms.entries()) {
+    assert.deepEqual([a.pos[0], a.pos[1], a.pos[2], a.q], [CENTRE[0] + SIZE.xPm[i], 2000, 0, 0]);
+  }
+  const rec = sizeRecord();
+  assert.deepEqual([rec.ppm, rec.pageZoom, rec.atoms.length], [0.38, null, 8]);
+  assert.equal(rec.atoms[5].sym, 'Na');
 });
 
 test('file names and the centred clip', () => {
@@ -95,10 +174,15 @@ test('file names and the centred clip', () => {
     G.tileFile('webgpu', 'orbitals', 'close', 'h2o'),
     'tiles/webgpu-orbitals-close-h2o.png',
   );
+  assert.equal(
+    G.tileFile('canvas', 'combined', 'size', 'rings'),
+    'tiles/canvas-combined-size-rings.png',
+  );
   assert.equal(G.sheetFile('density', 'canvas'), 'density-canvas.png');
   // #simCanvas below a 99.5 px Toolbar row: the clip is centred on the canvas centre.
-  const clip = G.centreClip({ left: 0, top: 99.5, width: 1024, height: 668.5 }, 300);
-  assert.deepEqual(clip, { x: 362, y: 284, width: 300, height: 300 });
+  const rect = { left: 0, top: 99.5, width: 1024, height: 668.5 };
+  assert.deepEqual(G.centreClip(rect, 300), { x: 362, y: 284, width: 300, height: 300 });
+  assert.deepEqual(G.centreClip(rect, 1001, 300), { x: 12, y: 284, width: 1001, height: 300 });
 });
 
 test('indexHtml: every sheet linked, text escaped, problems listed only when present', () => {
@@ -121,6 +205,13 @@ test('indexHtml: every sheet linked, text escaped, problems listed only when pre
   assert.match(html, /a 0°, b -40°/);
   assert.doesNotMatch(html, /Problems/);
   assert.match(indexHtml({ ...run, problems: ['x & y'] }), /<li>x &amp; y<\/li>/);
+  assert.doesNotMatch(html, /Size comparison row/);
+  const sized = indexHtml({ ...run, sizeRow: { ...sizeRecord(), pageZoom: 0.5 } });
+  assert.match(
+    sized,
+    /Size comparison row: the single atoms side by side at 0\.38 px\/pm \(page zoom 0\.500\)/,
+  );
+  assert.match(sized, /H 79\.4, C 81\.4, .*Na 252\.6, Cl 91\.1, Ar 82\.3\./);
   assert.equal(esc(`"'<>&`), '&quot;&#39;&lt;&gt;&amp;');
 });
 

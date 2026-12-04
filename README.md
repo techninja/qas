@@ -245,18 +245,26 @@ A review contact sheet of the orbital clouds, drawn by the served sandbox
 page (dev server on port 6342; it is never started or stopped):
 
 ```bash
-node scripts/diag/orbitalGallery.js                       # ~20 s
+node scripts/diag/orbitalGallery.js                       # ~35 s
 node scripts/diag/orbitalGallery.js --renderers=canvas    # Canvas fallback only
 ```
 
 It draws the single atoms H, C, N, O, F, Na, Cl, Ar and the molecules H₂,
-H₂O, NH₃, CH₄, HF, NaCl, O₂, N₂ in Orbitals and Density mode at 0.6 and
-1.5 px/pm, with WebGPU (`--enable-unsafe-webgpu --use-angle=metal`) and with
-the Canvas fallback (`navigator.gpu` hidden). The sim is paused and each
-molecule is turned by a fixed tilt so its lobes do not hide each other. It
-writes one labelled grid per mode and renderer (`orbitals-webgpu.png`, …),
-the tiles, `index.html` and `gallery.json` to `.check/orbital-gallery/` (or
-`--out=path`). It exits 1 when a renderer or tile is not what was asked for,
+H₂O, NH₃, CH₄, HF, NaCl, O₂, N₂ in all three Cloud_Modes (Combined, the
+default, then Orbitals and Density) at 0.6 and 1.5 px/pm, with WebGPU
+(`--enable-unsafe-webgpu --use-angle=metal`) and with the Canvas fallback
+(`navigator.gpu` hidden). The sim is paused and each molecule is turned by a
+fixed tilt so its lobes do not hide each other. Each sheet ends with a
+size-comparison row: the eight atoms side by side at 0.38 px/pm, so diffuse
+clouds (Na's 3s) and compact ones (F's 2p) compare at one zoom under the
+per-atom display mapping. The row is drawn twice: with only the clouds, and
+with the Size_Reference rings at ⟨r⟩ (with the grid, nucleus markers and
+element labels of the canvas layer). It writes one labelled grid per mode and
+renderer (`combined-webgpu.png`, `orbitals-webgpu.png`, …), the tiles,
+`index.html` and `gallery.json` to `.check/orbital-gallery/` (or
+`--out=path`). The tiles and sheets carry no run time, so a second run
+writes byte-identical PNGs; the run time is in `index.html` and
+`gallery.json`. It exits 1 when a renderer or tile is not what was asked for,
 and 2 when the server is not reachable.
 
 ---

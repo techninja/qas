@@ -99,8 +99,8 @@ export const UI_ICONS = Object.freeze({
   'clouds-orbitals': 'atom',
   /** Cloud_Mode button while Density_Mode draws: overlapping discs, the summed density. */
   'clouds-density': 'blend',
-  /** Cloud_Mode button while Combined_Mode draws (task 23.5): stacked layers, the lobes over the density. */
-  'clouds-combined': 'layers',
+  /** Cloud_Mode button while Combined_Mode draws (task 23.5): two layers, the lobes over the density (not `focal-depth`'s three). */
+  'clouds-combined': 'layers-2',
   /** Toolbar_Overflow "more" button: the controls that do not fit the row. */
   more: 'ellipsis',
   /** Search field (Lab_Gallery). */

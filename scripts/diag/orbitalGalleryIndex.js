@@ -1,7 +1,8 @@
 /**
  * The Orbital_Gallery's `index.html` (`orbitalGallery.js`, canvas-first-ui
- * task 21.6), pure: the run settings, each sheet linked to its full-size
- * PNG, the subjects with their source and tilt, and any problems.
+ * tasks 21.6 and 23.6), pure: the run settings and the size-comparison row,
+ * each sheet linked to its full-size PNG, the subjects with their source and
+ * tilt, and any problems.
  * @module scripts/diag/orbitalGalleryIndex
  */
 
@@ -14,6 +15,8 @@
  * @property {{ key: string, ppm: number, pageZoom: number }[]} zooms
  * @property {{ file: string, title: string }[]} sheets
  * @property {{ key: string, label: string, source: string, atoms: number, a: number, b: number, score: number | null }[]} subjects
+ * @property {{ ppm: number, reach: number, gap: number, pageZoom: number | null, atoms: { sym: string, r: number, x: number }[] }} [sizeRow]
+ *   the size-comparison row: zoom, slot (reach × ⟨r⟩ + gap pm), and per atom its ⟨r⟩ and x from the row centre, pm
  * @property {Record<string, string>} browsers  renderer key → what drew it
  * @property {string[]} problems
  */
@@ -40,7 +43,19 @@ function settings(run) {
     .join('');
   return `<p>${esc(run.at)} · ${esc(run.url)} · seed ${run.seed} · box ${run.box.join(' × ')} pm
  · ortho view, sim paused, HUD, labels and the Canvas_Renderer layer hidden · zooms: ${zooms}</p>
-<ul>${drew}</ul>`;
+${sizeRow(run)}<ul>${drew}</ul>`;
+}
+
+/** @param {GalleryRun} run */
+function sizeRow(run) {
+  const s = run.sizeRow;
+  if (!s) return '';
+  const radii = s.atoms.map((a) => `${esc(a.sym)} ${a.r}`).join(', ');
+  const zoom = s.pageZoom === null ? '' : ` (page zoom ${s.pageZoom.toFixed(3)})`;
+  return `<p>Size comparison row: the single atoms side by side at ${s.ppm} px/pm${zoom}, each in a slot
+ ${s.reach} ⟨r⟩ either side, ${s.gap} pm apart; left only the clouds, right with the Size_Reference
+ rings and #simCanvas (grid, Nucleus_Markers, element labels). ⟨r⟩ (pm): ${radii}.</p>
+`;
 }
 
 /** @param {GalleryRun} run */
@@ -74,7 +89,7 @@ ${problems}
 ${sheets}
 <h2>Subjects</h2>
 ${subjects(run)}
-<p>Written by scripts/diag/orbitalGallery.js (canvas-first-ui task 21.6, Req 30.27).</p>
+<p>Written by scripts/diag/orbitalGallery.js (canvas-first-ui tasks 21.6 and 23.6, Req 30.27, 31.27, 31.28).</p>
 </body></html>
 `;
 }

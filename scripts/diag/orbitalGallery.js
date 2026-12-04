@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /**
- * Orbital_Gallery (canvas-first-ui task 21.6, Req 30.27): a contact sheet of
- * the single atoms H, C, N, O, F, Na, Cl, Ar and the molecules H₂, H₂O, NH₃,
- * CH₄, HF, NaCl, O₂, N₂ in both Cloud_Modes at two zooms, drawn by the served
- * sandbox page's own orbital layer, for maintainer review. A diagnostic, not
- * an assertion test. It never starts or stops the dev server.
+ * Orbital_Gallery (canvas-first-ui tasks 21.6 and 23.6, Req 30.27, 31.27,
+ * 31.28): a contact sheet of the single atoms H, C, N, O, F, Na, Cl, Ar and
+ * the molecules H₂, H₂O, NH₃, CH₄, HF, NaCl, O₂, N₂ in the three Cloud_Modes
+ * (Combined, the default, then Orbitals and Density) at two zooms, plus a
+ * size-comparison row of the single atoms side by side at one zoom without
+ * and with the Size_Reference rings, drawn by the served sandbox page's own
+ * orbital layer, for maintainer review. A diagnostic, not an assertion test.
+ * It never starts or stops the dev server.
  *
  *   node scripts/diag/orbitalGallery.js [url=http://localhost:6342/sandbox]
  *     [--out=.check/orbital-gallery] [--renderers=webgpu,canvas]
@@ -15,9 +18,11 @@
  * first Snapshot, or the worker's addAtom/seedBond commands; see
  * `orbitalGallerySubjects.js`), turned by its fixed tilt
  * (`orbitalGalleryOrient.js`) and drawn ortho with only the cloud canvas
- * visible. Writes `<mode>-<renderer>.png` sheets, `tiles/*.png`,
- * `index.html` and `gallery.json` to `--out`; exits 1 when a renderer was
- * not the one asked for or a tile drew no clouds, 2 when the server is down.
+ * visible (`orbitalGallerySize.js` for the size row). The tiles and sheets
+ * carry no run time, so a second run writes byte-identical PNGs. Writes
+ * `<mode>-<renderer>.png` sheets, `tiles/*.png`, `index.html` and
+ * `gallery.json` to `--out`; exits 1 when a renderer was not the one asked
+ * for or a tile drew no clouds, 2 when the server is down.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,6 +33,7 @@ import * as G from './orbitalGalleryLayout.js';
 import { indexHtml } from './orbitalGalleryIndex.js';
 import { openSandbox, quiet, sceneMolecule, unreachable } from './orbitalGalleryPage.js';
 import { canvasRect, composeSheet, frameAt, inject } from './orbitalGalleryDraw.js';
+import * as Size from './orbitalGallerySize.js';
 
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const url =
@@ -44,13 +50,15 @@ if (down) {
 }
 mkdirSync(join(out, 'tiles'), { recursive: true });
 const rows = G.sheetRows(SUBJECTS, ZOOMS);
-const L = G.sheetLayout({
-  rows: rows.length,
-  cols: Math.max(...rows.map((r) => r.subjects.length)),
-});
+const cols = Math.max(...rows.map((r) => r.subjects.length));
+const L = G.sheetLayout({ rows: rows.length, cols, strip: Size.SIZE_STRIP });
+/** The text of each caption: the subject over a square tile, the atom over a size-row mark. */
+const captions = L.captions.map((p) =>
+  p.row < rows.length ? (rows[p.row].subjects[p.col]?.label ?? '') : Size.SIZE_ROW.symbols[p.k],
+);
 /** @type {import('./orbitalGalleryIndex.js').GalleryRun} */
 const run = { at: new Date().toISOString(), url, seed: SEED, box: BOX, zooms: [], sheets: [] };
-Object.assign(run, { subjects: [], browsers: {}, problems: [] });
+Object.assign(run, { subjects: [], sizeRow: Size.sizeRecord(), browsers: {}, problems: [] });
 const written = [];
 
 /** The subject's geometry (its scene's first Snapshot, or built), turned and centred. */
@@ -84,22 +92,23 @@ async function captureAll(page, r) {
         shots.set(`${m.key}/${z.key}/${s.key}`, png);
       }
   }
+  say(`${r.key}: size row`);
+  for (const [k, png] of await Size.captureSizeRow(page, r, run, out)) shots.set(k, png);
   return shots;
 }
 
 /** Compose and write the sheet of each Cloud_Mode for renderer `r`. */
 async function writeSheets(context, r, shots) {
   const blank = await context.newPage();
+  const b64 = (k) => shots.get(k)?.toString('base64') ?? null;
   for (const m of MODES) {
     const file = G.sheetFile(m.key, r.key);
-    const title = `Orbital_Gallery · ${m.title} · ${r.title} · ${run.at.slice(0, 16)}Z`;
-    const tiles = rows.map((row) =>
-      row.subjects.map(
-        (s) => shots.get(`${m.key}/${row.zoom.key}/${s.key}`)?.toString('base64') ?? null,
-      ),
-    );
-    const captions = rows.map((row) => row.subjects.map((s) => s.label));
-    const rowLabels = rows.map((x) => x.label);
+    const title = `Orbital_Gallery · ${m.title} · ${r.title}`;
+    const tiles = [
+      ...rows.map((row) => row.subjects.map((s) => b64(`${m.key}/${row.zoom.key}/${s.key}`))),
+      Size.SIZE_ROW.variants.map((v) => b64(`${m.key}/${Size.SIZE_ROW.key}/${v.key}`)),
+    ];
+    const rowLabels = [...rows.map((x) => x.label), [...Size.SIZE_LABEL]];
     const png = await composeSheet(blank, { L, title, rowLabels, captions, tiles });
     writeFileSync(join(out, file), Buffer.from(png, 'base64'));
     run.sheets.push({ file, title: `${m.title} · ${r.title}` });

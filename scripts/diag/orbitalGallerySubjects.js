@@ -1,6 +1,7 @@
 /**
- * Subjects, renderers and zooms of the Orbital_Gallery (`orbitalGallery.js`,
- * canvas-first-ui task 21.6, Req 30.27), pure data.
+ * Subjects, Cloud_Modes, renderers and zooms of the Orbital_Gallery
+ * (`orbitalGallery.js`, canvas-first-ui tasks 21.6 and 23.6, Req 30.27,
+ * 31.27), pure data; the size-comparison row is `orbitalGallerySize.js`.
  *
  * Molecules with a catalog scene take its geometry, charges and bond
  * parameters from the scene's first Snapshot (loaded paused, with `SEED`).
@@ -11,6 +12,7 @@
  * @module scripts/diag/orbitalGallerySubjects
  */
 import { ELEMENTS } from '#data/elements.js';
+import { CLOUD_CYCLE, DEFAULT_CLOUD_MODE } from '#sim/splat/splatCloudMode.js';
 
 /** Layout seed passed to every scene load (`qas_sim --seed`); the sim is never stepped. */
 export const SEED = 1;
@@ -39,8 +41,13 @@ export const CENTRE = Object.freeze([BOX[0] / 2, BOX[1] / 2, 0]);
  * @property {string} source  where the geometry comes from (index.html)
  */
 
-/** One neutral atom of `sym` at the origin. @param {string} sym @param {number[]} [pos] */
-const atom = (sym, pos = [0, 0, 0]) => ({ sym, mass: ELEMENTS[sym].defaultMass, q: 0, pos });
+/** One neutral atom of `sym` (at the origin). @param {string} sym @param {number[]} [pos] @returns {GalleryAtom} */
+export const atom = (sym, pos = [0, 0, 0]) => ({
+  sym,
+  mass: ELEMENTS[sym].defaultMass,
+  q: 0,
+  pos,
+});
 
 /**
  * A homonuclear diatomic along x at bond length r0 with the kernel's bond parameters.
@@ -52,7 +59,8 @@ export const diatomic = (sym, p) => ({
   bonds: [{ a: 0, b: 1, ...p }],
 });
 
-const ATOM_SYMBOLS = ['H', 'C', 'N', 'O', 'F', 'Na', 'Cl', 'Ar'];
+/** The single atoms, in sheet order (also the size-comparison row's). */
+export const ATOM_SYMBOLS = Object.freeze(['H', 'C', 'N', 'O', 'F', 'Na', 'Cl', 'Ar']);
 
 /** @type {Subject[]} */
 export const SUBJECTS = [
@@ -101,11 +109,18 @@ export const SUBJECTS = [
   },
 ];
 
-/** The two Cloud_Modes, in sheet order. */
-export const MODES = Object.freeze([
-  { key: 'orbitals', title: 'Orbitals_Mode' },
-  { key: 'density', title: 'Density_Mode' },
-]);
+const MODE_TITLE = {
+  combined: 'Combined_Mode',
+  orbitals: 'Orbitals_Mode',
+  density: 'Density_Mode',
+};
+/** The three Cloud_Modes (Req 31.27) in the Toolbar's cycle order, the default (Combined) first. */
+export const MODES = Object.freeze(
+  CLOUD_CYCLE.map((key) => ({
+    key,
+    title: `${MODE_TITLE[key]}${key === DEFAULT_CLOUD_MODE ? ' (default)' : ''}`,
+  })),
+);
 
 /** The two zooms, as drawn px per pm (the page zoom is this over `SimState.pxPerPm`). */
 export const ZOOMS = Object.freeze([

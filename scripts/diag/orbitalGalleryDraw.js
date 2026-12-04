@@ -1,8 +1,9 @@
 /**
  * In-page drawing steps of the Orbital_Gallery (`orbitalGallery.js`,
- * canvas-first-ui task 21.6): put one subject into the paused worker through
- * its own `clear`, `setBounds`, `addAtom` and `seedBond` commands, draw it in
- * a Cloud_Mode at a zoom, and compose the captured tiles into a sheet.
+ * canvas-first-ui tasks 21.6 and 23.6): put one subject into the paused
+ * worker through its own `clear`, `setBounds`, `addAtom` and `seedBond`
+ * commands, draw it in a Cloud_Mode at a zoom, and compose the captured
+ * tiles (square, or the wide size-comparison tiles) into a sheet.
  * @module scripts/diag/orbitalGalleryDraw
  */
 
@@ -97,7 +98,7 @@ export const canvasRect = (page) =>
  * @property {ReturnType<typeof import('./orbitalGalleryLayout.js').sheetLayout>} L
  * @property {string} title
  * @property {string[][]} rowLabels  per row, its lines
- * @property {string[][]} captions  per row and column
+ * @property {string[]} captions  the text of each `L.captions` entry
  * @property {(string | null)[][]} tiles  per row and column, a base64 PNG
  */
 
@@ -118,14 +119,18 @@ export const composeSheet = (page, spec) =>
     g.fillStyle = '#cbd5e1';
     for (const p of L.rowLabels)
       rowLabels[p.row].forEach((t, i) => g.fillText(t, p.x, p.y + 20 * i));
-    for (const p of L.captions) g.fillText(captions[p.row]?.[p.col] ?? '', p.x, p.y);
+    L.captions.forEach((p, i) => {
+      g.textAlign = p.align === 'center' ? 'center' : 'left';
+      g.fillText(captions[i] ?? '', p.x, p.y);
+    });
+    g.textAlign = 'left';
     g.strokeStyle = '#1e293b';
     for (const cell of L.cells) {
       const b64 = tiles[cell.row]?.[cell.col];
       if (!b64) continue;
       const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();
-      g.drawImage(await createImageBitmap(blob), cell.x, cell.y, cell.size, cell.size);
-      g.strokeRect(cell.x + 0.5, cell.y + 0.5, cell.size - 1, cell.size - 1);
+      g.drawImage(await createImageBitmap(blob), cell.x, cell.y, cell.w, cell.h);
+      g.strokeRect(cell.x + 0.5, cell.y + 0.5, cell.w - 1, cell.h - 1);
     }
     const buf = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
     let s = '';

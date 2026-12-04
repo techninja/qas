@@ -38,7 +38,7 @@ test('shownItems omits the Fullscreen_Toggle unless fullscreenSupported is true'
   );
 });
 
-test('the Cloud_Mode button face follows the mode: layers for Combined, atom for Orbitals, blend for Density (tasks 21.5, 23.5)', () => {
+test('the Cloud_Mode button face follows the mode: layers-2 for Combined, atom for Orbitals, blend for Density (tasks 21.5, 23.5)', () => {
   const it = ITEM_BY_KEY.clouds;
   assert.equal(it.kind, 'action');
   const [com, orb, den] = ['combined', 'orbitals', 'density'].map((cloudMode) =>
@@ -54,8 +54,9 @@ test('the Cloud_Mode button face follows the mode: layers for Combined, atom for
   );
   assert.deepEqual(
     [com, orb, den].map((f) => UI_ICONS[f.icon]),
-    ['layers', 'atom', 'blend'],
+    ['layers-2', 'atom', 'blend'],
   );
+  assert.notEqual(UI_ICONS[com.icon], UI_ICONS['focal-depth'], 'not the focal-depth glyph');
   assert.deepEqual(toolbarFace(it, VIEW), com, 'Combined, the default, without a cloudMode');
   assert.deepEqual(toolbarFace(it, { ...VIEW, cloudMode: 'blobs' }), com, 'or an unknown one');
   assert.deepEqual([it.icon, it.label], [com.icon, com.label]);
