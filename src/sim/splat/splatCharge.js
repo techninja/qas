@@ -16,18 +16,22 @@
  * - Colour (`cloudColour`, Density_Mode): the element colour mixed by
  *   0.6·min(1, |q|) toward electron-rich blue (q < 0) or electron-poor red
  *   (q > 0).
- * - Phase colour (`phaseColour`, Orbitals_Mode, task 21.3): the orbital
- *   phase in two colour-blind-safe colours of the Okabe–Ito palette (M.
- *   Okabe and K. Ito, "Color Universal Design", 2008), orange for + and sky
- *   blue for −, the same for every element (the symbols name the atoms). The
- *   partial charge is a subtle tint on top, at most PHASE_TINT_MAX toward the
- *   same blue or red, so the + colour stays warm (R > B) and the − colour
- *   cool (B > R) at any charge.
+ * - Phase colour (`phaseColour`, Orbitals_Mode, tasks 21.3 and 23.3): the
+ *   orbital phase in the Okabe–Ito orange and blue hues (M. Okabe and K.
+ *   Ito, "Color Universal Design", 2008), + a light amber and − a deep blue,
+ *   so the phases differ in hue and in luminance (2.2:1, at least 1.7:1
+ *   under the simulated protanopia, deuteranopia and tritanopia of
+ *   splatPalette.js), the same for every element (the symbols name the
+ *   atoms). The partial charge is a subtle tint on top, at most
+ *   PHASE_TINT_MAX toward blue or red, each moved to the phase's own
+ *   luminance (`PHASE_TARGETS`), so the tint shifts the hue but keeps the
+ *   phases' luminance apart; + stays warm (R > B) and − cool (B > R).
  * - Covalency (`covalency`): 1 − (Δq/2)², clamped to [0, 1], scales the
  *   density a bond shares, so a full ion pair (Δq = 2) shares none.
  * @module sim/splat/splatCharge
  */
 import { A0_PM, valenceShell } from '#sim/splat/slaterRules.js';
+import { matchLuminance } from '#sim/splat/splatPalette.js';
 
 /**
  * Charge states drawn: from −2 to +3, never more than Z electrons removed and
@@ -104,26 +108,38 @@ export const cloudElectrons = (Z, q) =>
 /**
  * Cloud colour (sRGB 0–255) of an element colour `rgb` at partial charge `q`.
  * @param {readonly number[]} rgb @param {number} q
- * @param {number} [shift]  the mix at |q| ≥ 1 @returns {number[]}
+ * @param {number} [shift]  the mix at |q| ≥ 1 @param {readonly (readonly number[])[]} [targets]
+ *   the colours toward which q < 0 and q > 0 shift @returns {number[]}
  */
-export function cloudColour(rgb, q, shift = SHIFT_MAX) {
+export function cloudColour(rgb, q, shift = SHIFT_MAX, targets = [RICH, POOR]) {
   const v = Number.isFinite(q) ? q : 0;
   const t = shift * Math.min(1, Math.abs(v));
-  const to = v < 0 ? RICH : POOR;
+  const to = v < 0 ? targets[0] : targets[1];
   return [0, 1, 2].map((i) => rgb[i] + (to[i] - rgb[i]) * t);
 }
 
-/** Orbitals_Mode phase colours, sRGB 0–255: Okabe–Ito orange (+) and sky blue (−). */
-export const PHASE_PLUS = Object.freeze([230, 159, 0]);
-export const PHASE_MINUS = Object.freeze([86, 180, 233]);
+/**
+ * Orbitals_Mode phase colours, sRGB 0–255 (task 23.3): + amber (the Okabe–Ito orange lightened,
+ * relative luminance 0.57) and − blue (between the Okabe–Ito sky blue and blue, 0.24).
+ */
+export const PHASE_PLUS = Object.freeze([247, 190, 30]);
+export const PHASE_MINUS = Object.freeze([30, 136, 229]);
 /** Largest partial-charge tint of a phase colour, reached at |q| = 1. */
 export const PHASE_TINT_MAX = 0.25;
+/** Per phase (+, −): its tint targets, RICH and POOR at the phase colour's luminance. */
+export const PHASE_TARGETS = Object.freeze(
+  [PHASE_PLUS, PHASE_MINUS].map((c) =>
+    Object.freeze([RICH, POOR].map((t) => Object.freeze(matchLuminance(t, c)))),
+  ),
+);
 /**
  * Phase colour (sRGB 0–255) of an orbital lobe of sign `phase` at partial charge `q`.
  * @param {number} phase @param {number} q
  */
 export const phaseColour = (phase, q) =>
-  cloudColour(phase < 0 ? PHASE_MINUS : PHASE_PLUS, q, PHASE_TINT_MAX);
+  phase < 0
+    ? cloudColour(PHASE_MINUS, q, PHASE_TINT_MAX, PHASE_TARGETS[1])
+    : cloudColour(PHASE_PLUS, q, PHASE_TINT_MAX, PHASE_TARGETS[0]);
 
 /** Share of a bond's overlap density kept at charges `qa`, `qb`. @param {number} qa @param {number} qb */
 export function covalency(qa, qb) {

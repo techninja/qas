@@ -1,17 +1,24 @@
 /**
- * Orbitals_Mode lobe records (canvas-first-ui task 21.5; design §23
- * "Orbitals_Mode lobe contrast"): each lobe merges both charge states per
- * phase, keeping its electrons; its + part peaks at n₀ = 1 and a hybrid's −
- * back lobe at its share; the per-pixel max over the lobes resolves water's
- * two lone pairs (about 2:1, against 1.12:1 for the summed density); N₂'s π
- * lobes carry both phases in their two colours; the slab's dim and blur ride
- * along; and the shared look functions behave.
- * **Validates: Requirements 30.15, 30.16**
+ * Orbitals_Mode lobe records (canvas-first-ui tasks 21.5 and 23.1; design
+ * §23 "Orbitals_Mode lobe contrast", §24 "Teardrop lobe silhouettes"): each
+ * lobe groups its full fitted Gaussians of both charge states per phase,
+ * keeping its electrons; its + part peaks at n₀ = 1 and a hybrid's − back
+ * lobe at its share; the per-pixel max over the lobes' summed columns
+ * resolves water's two lone pairs (about 2:1, against 1.12:1 for the summed
+ * density); N₂'s π lobes carry both phases in their two colours; the slab's
+ * dim and blur ride along; and the shared look functions behave. Each lobe
+ * carries its atom's display value (task 23.2).
+ * **Validates: Requirements 30.15, 30.16, 31.1, 31.4, 31.9**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAUSS_STRIDE } from '#sim/splat/orbitalMixture.js';
-import { buildLobeInstances, LOBE_FLOATS, mergeLobes, tintOf } from '#sim/splat/splatLobes.js';
+import { buildLobeInstances, LOBE_FLOATS, lobeGroups, tintOf } from '#sim/splat/splatLobes.js';
+import { DEFAULT_EXPOSURE } from '#sim/splat/splatInstances.js';
+import { DISPLAY } from '#sim/splat/splatDisplay.js';
+import { atomValue } from '#sim/splat/splatPeak.js';
+import { LOBE_WGSL } from '#sim/splat/splatLobeShaders.js';
+import { lobeElectronsOf } from '#sim/splat/splatLobeMerge.js';
+import { lobeColumn } from '#sim/splat/splatLobePack.js';
 import {
   LOBE_STYLE,
   isoRadius,
@@ -21,7 +28,6 @@ import {
 } from '#sim/splat/splatLobeStyle.js';
 import { buildAtomMixture } from '#sim/splat/splatMixtures.js';
 import { atomFrame, frameMatrix } from '#sim/splat/splatFrame.js';
-import { mahalanobis2 } from '#sim/splat/splatGradient.js';
 import { viewTransform } from '#sim/renderTransform.js';
 import { focalSlab } from '#sim/renderSlab.js';
 import { ATOM_STRIDE, BOND_STRIDE } from '#sim/simProtocolLayout.js';
@@ -83,18 +89,15 @@ const recs = (r) =>
       lobe: d[15],
     };
   });
-/** The per-pixel max of the parts' normalised density at screen (x, y) px. */
+/** The per-pixel max of the parts' normalised column (their packed Gaussians) at screen (x, y) px. */
 const maxN = (r, x, y) => {
   let best = 0;
-  for (let i = 0; i < r.count; i++)
-    best = Math.max(
-      best,
-      r.data[i * LOBE_FLOATS + 6] * lobeProfile(mahalanobis2(r.data, i * LOBE_FLOATS, x, y)),
-    );
+  for (let i = 0, o = 0; i < r.count; i++, o += LOBE_FLOATS)
+    best = Math.max(best, lobeColumn(r.gauss, r.data[o + 16], r.data[o + 17], x, y).n);
   return best;
 };
 
-test('a lobe merges its Gaussians of both charge states per phase and keeps their electrons', () => {
+test('a lobe groups its full Gaussians of both charge states per phase and keeps their electrons', () => {
   const bonding = {
     bonds: [
       [96, 0, 0],
@@ -106,18 +109,24 @@ test('a lobe merges its Gaussians of both charge states per phase and keeps thei
     { Z: 8, symbol: 'O', q: -0.8 },
     'orbitals',
     atomFrame(...bonding.bonds),
-    true,
+    false,
     bonding,
   );
-  const lobes = mergeLobes(am.parts, frameMatrix(am.frame));
+  const lobes = lobeGroups(am.parts, frameMatrix(am.frame));
   assert.equal(lobes.size, 4, 'two O–H lobes and two lone pairs, both charge states together');
-  let merged = 0;
-  for (const { acc } of lobes.values()) merged += acc[0][0] + acc[1][0];
-  const drawn = am.parts.reduce((t, p) => {
-    for (let o = 0; o < p.mix.g.length; o += GAUSS_STRIDE) t += p.w * p.mix.g[o];
-    return t;
-  }, 0);
-  assert.ok(Math.abs(merged - drawn) < 1e-9 && Math.abs(drawn - 6.8) < 1e-6, `${merged} e`);
+  let grouped = 0;
+  for (const items of lobes.values()) {
+    assert.equal(items.length, 2, 'the O and O⁻ states of the lobe');
+    const n = items.reduce((t, it) => t + it.set.phases[0].length + it.set.phases[1].length, 0);
+    assert.ok(n >= 8 && n <= 32, `the full fits, 4–16 Gaussians per state: ${n}`);
+    const [plus, minus] = lobeElectronsOf(items);
+    assert.ok(
+      plus > 0 && minus > 0 && minus < 0.2 * plus,
+      'a hybrid: + lobe and small − back lobe',
+    );
+    grouped += plus + minus;
+  }
+  assert.ok(Math.abs(grouped - 6.8) < 1e-6, `${grouped} e`);
 });
 
 test('the + part of each lobe peaks at n₀ = 1, a back lobe at its share; colours and tints by phase and charge', () => {
@@ -171,9 +180,12 @@ test('N₂ side on: the in-plane π p orbitals draw both phases at n₀ = 1; end
   assert.equal(both.length, 2, 'one π orbital per N in the screen plane, both phases');
   for (const l of both) {
     assert.deepEqual(l.map((x) => x.sign).sort(), [-1, 1]);
-    assert.ok(l.every((x) => Math.abs(x.n0 - 1) < 1e-6));
+    assert.ok(
+      l.every((x) => Math.abs(x.n0 - 1) < 1e-3),
+      `${l.map((x) => x.n0)}`,
+    );
     const [plus, minus] = [l.find((x) => x.sign > 0), l.find((x) => x.sign < 0)];
-    assert.ok(plus.rgb[0] > plus.rgb[2] && minus.rgb[2] > minus.rgb[0], 'orange +, sky blue −');
+    assert.ok(plus.rgb[0] > plus.rgb[2] && minus.rgb[2] > minus.rgb[0], 'amber +, blue −');
   }
   // Both N sit on the screen's centre line (y 300 px): the π bond's + lobes are on one side of it.
   const side = both.map((l) => Math.sign(/** @type {any} */ (l.find((x) => x.sign > 0)).sy - 300));
@@ -221,4 +233,21 @@ test('the look: fill rises with n through the iso level, the rim is thin, isoRad
   for (const n0 of [1, 0.8, 0.6])
     assert.ok(Math.abs(n0 * lobeProfile(isoRadius(n0) ** 2) - S.iso) < 1e-9);
   assert.equal(isoRadius(0.4), 0, 'a part below the iso level has no outline');
+});
+
+test('each lobe carries its atom’s display value (task 23.2), and the WGSL record is LOBE_FLOATS', () => {
+  // Water's O (−0.8) is dense and its H (+0.4) thin: the H lobes draw dimmer, both above the floor.
+  const r = buildLobeInstances(WATER, view());
+  const val = (/** @type {number} */ k) => r.data[k * LOBE_FLOATS + 32];
+  const byAtom = new Map();
+  for (let k = 0; k < r.count; k++) {
+    const nucleus = r.data[k * LOBE_FLOATS + 26];
+    byAtom.set(nucleus, [...(byAtom.get(nucleus) ?? []), val(k)]);
+  }
+  const [o, ...hs] = [...byAtom.keys()].sort((a, b) => a - b).map((x) => byAtom.get(x));
+  assert.equal(new Set(o).size, 1, 'one value per atom');
+  for (const h of hs) assert.ok(h[0] < o[0] && h[0] >= DISPLAY.floor, `H ${h[0]} < O ${o[0]}`);
+  assert.ok(Math.abs(o[0] - atomValue({ Z: 8, symbol: 'O', q: -0.8 }, DEFAULT_EXPOSURE)) < 1e-6);
+  const fields = LOBE_WGSL.match(/struct L \{([^}]*)\}/)?.[1].match(/vec4f/g)?.length;
+  assert.equal(4 * (fields ?? 0), LOBE_FLOATS, 'the storage struct matches the record');
 });

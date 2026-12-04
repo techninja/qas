@@ -83,7 +83,7 @@ test('colour: element colour at q = 0, monotonic from blue (−) to red (+)', ()
   assert.deepEqual([warmth([...RICH]), warmth([...POOR])], [-255, 255]);
 });
 
-test('phase colours (Orbitals_Mode): orange +, sky blue −, a charge tint that keeps them apart', () => {
+test('phase colours (Orbitals_Mode): amber +, blue −, a charge tint that keeps them apart', () => {
   assert.deepEqual([phaseColour(1, 0), phaseColour(-1, 0)], [[...PHASE_PLUS], [...PHASE_MINUS]]);
   assert.ok(PHASE_TINT_MAX <= 0.25, 'a subtle tint');
   for (const q of [...GRID, -2, 2, NaN]) {

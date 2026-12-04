@@ -45,6 +45,8 @@ export function sceneOf(snap, view) {
   return {
     n,
     nb,
+    /** Snapshot id of atom k. @param {number} k */
+    id: (k) => A[k * ATOM_STRIDE + ATOM_F.ID],
     /** Element of atom k. @param {number} k */
     el: (k) => splatElement(A[k * ATOM_STRIDE + ATOM_F.EL]),
     /** Partial charge of atom k. @param {number} k */

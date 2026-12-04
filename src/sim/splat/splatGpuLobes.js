@@ -1,12 +1,17 @@
 /**
  * Orbitals_Mode lobe pass of the WebGPU Splat_Renderer (canvas-first-ui task
- * 21.5, design §23; shaders: splatLobeShaders.js): the lobe record buffer
- * (splatLobes.js), the `tint` (additive) and `lobe` (max-blend) rgba16float
- * targets at the canvas size, and the frame: one instanced draw of the lobe
- * quads into both targets, then the lobe tone pass onto the canvas.
+ * 21.5, design §23; full mixtures since task 23.1, design §24; shaders:
+ * splatLobeShaders.js): the lobe part record buffer and the packed Gaussian
+ * buffer the fragment loops over (splatLobes.js, splatLobePack.js; each
+ * record holds its run's offset and count), the `tint` (additive), `lobe`
+ * and `minus` (max-blend, task 23.3) rgba16float targets at the canvas
+ * size, and the frame: one instanced draw of the part quads into the three
+ * targets, then the lobe tone pass onto the canvas. The buffers grow by doubling and are reused, so a
+ * steady scene allocates nothing per frame; the Gaussian count is capped by
+ * the record builder (`MAX_LOBE_GAUSSIANS`).
  * @module sim/splat/splatGpuLobes
  */
-import { LOBE_FLOATS } from '#sim/splat/splatLobes.js';
+import { LOBE_FLOATS, LOBE_GAUSS_FLOATS } from '#sim/splat/splatLobes.js';
 import { ACC_FORMAT } from '#sim/splat/splatGpuInit.js';
 
 const S = { STORAGE: 0x80, COPY_DST: 0x08, RENDER: 0x10, BINDING: 0x04 };
@@ -17,26 +22,36 @@ const S = { STORAGE: 0x80, COPY_DST: 0x08, RENDER: 0x10, BINDING: 0x04 };
  * @param {HTMLCanvasElement} canvas
  */
 export function createGpuLobes(device, pipes, uni, canvas) {
-  let cap = 512;
-  /** @type {any} */ let buf = null;
+  const cap = [512, 4096];
+  const floats = [LOBE_FLOATS, LOBE_GAUSS_FLOATS];
+  /** @type {any[]} */ const bufs = [null, null];
   /** @type {any} */ let bind = null;
   /** @type {any[]} */ let tex = [];
   /** @type {any} */ let toneBind = null;
-  const ensureBuf = (/** @type {number} */ count) => {
-    if (buf && count <= cap) return;
-    while (cap < count) cap *= 2;
-    buf?.destroy();
-    buf = device.createBuffer({ size: cap * LOBE_FLOATS * 4, usage: S.STORAGE | S.COPY_DST });
-    bind = device.createBindGroup({
-      layout: pipes.lobePipe.getBindGroupLayout(0),
-      entries: [uni, buf].map((buffer, binding) => ({ binding, resource: { buffer } })),
+  /** Buffers for `n` records and `g` Gaussians. @param {number} n @param {number} g */
+  const ensureBufs = (n, g) => {
+    let changed = false;
+    [n, g].forEach((need, i) => {
+      if (bufs[i] && need <= cap[i]) return;
+      while (cap[i] < need) cap[i] *= 2;
+      bufs[i]?.destroy();
+      bufs[i] = device.createBuffer({
+        size: cap[i] * floats[i] * 4,
+        usage: S.STORAGE | S.COPY_DST,
+      });
+      changed = true;
     });
+    if (changed)
+      bind = device.createBindGroup({
+        layout: pipes.lobePipe.getBindGroupLayout(0),
+        entries: [uni, ...bufs].map((buffer, binding) => ({ binding, resource: { buffer } })),
+      });
   };
   const ensureTex = () => {
     const [w, h] = [Math.max(1, canvas.width), Math.max(1, canvas.height)];
     if (tex[0] && tex[0].width === w && tex[0].height === h) return;
     tex.forEach((t) => t.destroy());
-    tex = [0, 1].map(() =>
+    tex = [0, 1, 2].map(() =>
       device.createTexture({ size: [w, h], format: ACC_FORMAT, usage: S.RENDER | S.BINDING }),
     );
     toneBind = device.createBindGroup({
@@ -55,11 +70,15 @@ export function createGpuLobes(device, pipes, uni, canvas) {
     /**
      * Encode the lobe pass and its tone pass onto `out` (the canvas texture view).
      * @param {any} enc @param {any} out @param {Float32Array} data @param {number} count
+     * @param {{ gauss: Float32Array, gaussCount: number }} g  the parts' packed Gaussians
      */
-    encode(enc, out, data, count) {
+    encode(enc, out, data, count, g) {
       ensureTex();
-      ensureBuf(count);
-      if (count) device.queue.writeBuffer(buf, 0, data, 0, count * LOBE_FLOATS);
+      ensureBufs(count, g.gaussCount);
+      if (count) {
+        device.queue.writeBuffer(bufs[0], 0, data, 0, count * LOBE_FLOATS);
+        device.queue.writeBuffer(bufs[1], 0, g.gauss, 0, g.gaussCount * LOBE_GAUSS_FLOATS);
+      }
       const p1 = enc.beginRenderPass({ colorAttachments: tex.map((t) => clear(t.createView())) });
       if (count) {
         p1.setPipeline(pipes.lobePipe);
@@ -75,7 +94,7 @@ export function createGpuLobes(device, pipes, uni, canvas) {
     },
     destroy() {
       tex.forEach((t) => t.destroy());
-      buf?.destroy();
+      bufs.forEach((b) => b?.destroy());
     },
   };
 }
