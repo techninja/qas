@@ -7,6 +7,10 @@
     "21.8 Node test: 3D projection and promolecule density sum": {
       "status": "passed",
       "lastRunTimestamp": 1796325914718
+    },
+    "23.7 Property tests: Cloud_Mode cycle and persistence": {
+      "status": "passed",
+      "lastRunTimestamp": 1796413597972
     }
   },
   "executionHistory": {
@@ -1118,6 +1122,11 @@
         "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796332673362
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796392829824
       }
     ],
     "21. Phase 2 follow-ups (orbital rendering rework)": [
@@ -1125,6 +1134,127 @@
         "executionId": "cf5ba8ad-6409-42fb-a77b-528af1ffdcbd",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796332673025
+      }
+    ],
+    "23.1 Teardrop lobe silhouettes (isosurface-like)": [
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796394119916
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796394131444
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796401738284
+      }
+    ],
+    "23.2 Visible, comparable diffuse clouds": [
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796394122745
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796401738925
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796405505611
+      }
+    ],
+    "23.3 Contrast and colour for attention": [
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796394122843
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796405506309
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796408628885
+      }
+    ],
+    "23.4 Nucleus markers, labels, and orientation": [
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796394122897
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796408629252
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796412395494
+      }
+    ],
+    "23.5 Combined Cloud_Mode and the default": [
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796394122953
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796412395762
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796414907975
+      }
+    ],
+    "23.6 Update the Orbital_Gallery and regenerate the sheets": [
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796394123066
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796414908500
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796415978935
+      }
+    ],
+    "24. Checkpoint - Orbital visual clarity": [
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796394123288
+      },
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796415979996
+      }
+    ],
+    "23. Orbital visual clarity (checkpoint 22 feedback)": [
+      {
+        "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796415979043
       }
     ]
   }

@@ -8,7 +8,8 @@ The work runs in three phases, each ending with a checkpoint that stops for the 
 2. **Phase 1 follow-ups** (tasks 19–20, placed after checkpoint 13 and before Phase 2 because 14–18 are already used): the checkpoint 13 feedback (panel-state rework, mouse grab fix, selection regression fix, paused-display freeze, decomposition, commit and push) plus the hands-on-testing round — the Slingshot as a selectable tool with device-dependent defaults (19.5), the Force_Hand 1:1 mover with its damped Trap kernel channel (19.17), the extended trap-and-aim visualization (19.7), composite tool icons (19.18), the fullscreen toggle (19.9), and the toolbar overflow (19.19); closed by checkpoint 20.
 3. **Phase 2 — 3D focal slab and orbital splats** (tasks 14–15).
 4. **Phase 2 follow-ups — orbital rendering rework** (tasks 21–22, placed after checkpoint 16 and before Phase 3 because 19–20 are used): the checkpoint 16 feedback, replacing the grainy Monte Carlo orbital point clouds with committed fitted-Gaussian splats in two Cloud_Modes (Orbitals default, Density), the atom circles removed while the clouds are on; closed by checkpoint 22.
-5. **Phase 3 — core audio** (task 17).
+5. **Phase 2 follow-ups — orbital visual clarity** (tasks 23–24, placed after checkpoint 22 and before Phase 3): the checkpoint 22 feedback — teardrop lobe silhouettes drawn from each lobe's full fitted mixture and shaded as a surface, visible and comparable diffuse clouds, +/− contrast and colour, nucleus markers, labels and a 3D orientation gizmo, and a third Combined Cloud_Mode (density backdrop under the lobe silhouettes) made the default; closed by checkpoint 24.
+6. **Phase 3 — core audio** (task 17).
 
 Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and JavaScript ES modules in `src/` and `scripts/` (node tests with `node --test` + `fast-check`, component tests with web-test-runner). Every JS and CSS file added or changed passes `node scripts/spec.js all` (≤ 150 lines, `#` import aliases; worker-scope files use relative imports). Tests run through `node scripts/test.js node|browser` and `npm run check`. The development server on `http://localhost:6342` is never started or stopped.
 
@@ -377,8 +378,61 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Extend the perf harness to report the Splat_Renderer render fps at ~200 atoms on WebGPU (≥ 60 fps) and the measured Canvas-fallback atom-count threshold
     - **Validates: Requirements 30.12, 30.13**
 
-- [-] 22. Checkpoint - Orbital rendering rework
+- [x] 22. Checkpoint - Orbital rendering rework
   - Ensure all of the following pass, then stop for the maintainer: node and browser tests (`node scripts/test.js node|browser`); the check-only spec.js scopes (`code lines`, `tests`, `imports`) clean for the changed files; the perf harness in both the default and the WebGPU runs; the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity still byte-identical (no kernel change is expected); and a live Playwright pass with screenshots including the Orbital_Gallery review contact sheet; then commit and push the rework to `physics-platform-buildout` in logical commits that stage explicit paths, without force.
+  - Ask the user if questions arise.
+
+- [x] 23. Orbital visual clarity (checkpoint 22 feedback)
+  - [x] 23.1 Teardrop lobe silhouettes (isosurface-like)
+    - Draw each Orbitals_Mode lobe from its full fitted multi-Gaussian mixture instead of the one moment-matched Gaussian (`splatLobes.js`, `splatLobeMerge.js`): one screen-space quad per lobe whose fragment sums that lobe's projected Gaussians (the `splatProject.js` Σ' = J·Σ·Jᵀ projection and the task 21.2 column-density amplitude), normalised by the lobe's + peak and thresholded at `LOBE_STYLE.iso`
+    - Shade the lobe as a surface — a fake normal from the column-density gradient (`fwidth` or the analytic derivative), a soft key light, and the rim — keeping the phase colours, so it reads as 3D with a clear orientation (`splatLobeShaders.js`, `splatGpuLobes.js`, `splatLobeStyle.js`); give the Canvas fallback a precomputed per-lobe-type silhouette sprite or polygon rendered from the fit, then rotated and scaled (`splatCanvasLobes.js`, `splatSurface.js`)
+    - Keep the perf budgets and re-measure the 64-atom `CANVAS_SPLAT_MAX_ATOMS` fallback threshold; record the new value
+    - _Requirements: 31.1, 31.2, 31.3, 31.4, 31.5, 31.6_
+
+  - [x] 23.2 Visible, comparable diffuse clouds
+    - Replace the global tone map with a per-atom display mapping (`splatShaders.js`, `splatGradient.js`, `splatDensity.js`): draw each atom's (or orbital's) silhouette at the iso level of its own normalised column so the extent stays legible regardless of absolute peak, encoding the absolute density in brightness or saturation (a log or asinh mapping with an exposure floor), and keep the silhouette radius on the atom's fitted valence extent so Na's 3s reads larger than F's at the same zoom
+    - Add an optional per-atom Size_Reference (a faint ring at ⟨r⟩ or r_max, `slaterRules.js` `peakRadius`), off by default, in a Canvas_Renderer overlay; add the mapping line to the illustrative label tooltip
+    - _Requirements: 31.7, 31.8, 31.9, 31.10, 31.11_
+
+  - [x] 23.3 Contrast and colour for attention
+    - Keep the Okabe–Ito +/− palette (`splatCharge.js` `phaseColour`) and add a luminance separation between the phases; where + and − overlap, keep a second cue on the − phase (a distinct outline, optionally hatched) rather than a mixed tint, on both the WebGPU rim and the Canvas iso stroke (`splatLobeShaders.js`, `splatCanvasLobes.js`, `splatLobeStyle.js`)
+    - Size the rim and the edge colour so each lobe edge holds ≥ 3:1 luminance contrast against the `#050811` background; add a unit check of the computed ratio
+    - _Requirements: 31.12, 31.13, 31.14_
+
+  - [x] 23.4 Nucleus markers, labels, and orientation
+    - Draw a crisp Nucleus_Marker (a dot or crosshair with the `TEXT_OUTLINE` casing) at each nucleus on top of the clouds (`rendererAtoms.js`, `rendererAtomPass.js`); keep each element label legible at every zoom with a leader line where a label would overlap a cloud (`rendererAtomLabels.js`)
+    - Add optional per-lobe labels for the selected atom at close zoom in Orbitals and Combined mode ("lone pair", "σ O–H", "π") from the `splatHybrid.js` roles, toggled with Molecule Names or a new #renderToggles toggle; add a 3D Orientation_Gizmo (x/y/z axes) in a corner of the `persp` view; hint the selected atom's lobe principal axis or nodal plane (`splatHybridFrame.js` `lobeDirections`)
+    - _Requirements: 31.15, 31.16, 31.17, 31.18, 31.19_
+
+  - [x] 23.5 Combined Cloud_Mode and the default
+    - Add a third Cloud_Mode `combined` that draws the Density_Mode promolecule as a reduced-opacity translucent backdrop with the Orbitals_Mode teardrop lobe silhouettes (outlined) on top, composing the existing density and lobe passes in order on both paths; grow `CLOUD_MODES` to `['density', 'orbitals', 'combined']` and set `DEFAULT_CLOUD_MODE` to `'combined'` (updating Req 30.14), restoring any other stored value to the default (`splatCloudMode.js`, `sandboxViewPersist.js`)
+    - Add a third "Combined" drawer radio (`#cloudModeSwitch`, `src/index.html`); make the Toolbar `clouds` action a 3-way `cycleCloudMode` (Combined → Orbitals → Density) with a `clouds-combined` face (Lucide `layers`) and its accessible name (`toolbarItems.js`, `sandboxCloudMode.js`), re-measuring the Toolbar fit; add the `combined` label text to `orbital-label` (`LABEL_TEXTS`, `labelMode`)
+    - _Requirements: 31.20, 31.21, 31.22, 31.23, 31.24, 31.25, 31.26_
+
+  - [x] 23.6 Update the Orbital_Gallery and regenerate the sheets
+    - Grow `scripts/diag/orbitalGallerySubjects.js` `MODES` to the three Cloud_Modes so the sheet renders Orbitals, Density, and Combined; add a single-zoom size-comparison row of H, C, N, O, F, Na, Cl, Ar (`orbitalGalleryLayout.js`, `orbitalGallery.js`); regenerate the contact sheets into `.check/` for the checkpoint 24 review
+    - _Requirements: 31.27, 31.28_
+
+  - [ ]* 23.7 Property tests: Cloud_Mode cycle and persistence
+    - **Property 21: Cloud_Mode cycles through its three states** (`src/sim/splat/splatCloudMode.test.js`)
+    - **Property 22: Cloud_Mode persists and falls back to the default** (`src/pages/sandbox/sandboxViewPersist.test.js`)
+    - **Validates: Requirements 31.21, 31.22, 31.23, 31.25**
+
+  - [ ]* 23.8 Property tests: combined backdrop and diffuse comparability
+    - **Property 23: Combined_Mode backdrop is the promolecule density** (`src/sim/splat/splatDensity.test.js`)
+    - **Property 24: Diffuse clouds stay comparable at one zoom** (`src/sim/splat/splatLobes.test.js`)
+    - **Validates: Requirements 31.7, 31.8, 31.20**
+
+  - [ ]* 23.9 Component/browser test: teardrops, contrast, labels, orientation
+    - A lobe draws a shaded teardrop silhouette (not a filled ellipse) with its phase colours; the − phase keeps a distinct outline where it overlaps a + region and each lobe edge holds ≥ 3:1 contrast against the background; a Nucleus_Marker draws at each nucleus and element labels stay legible with leader lines; per-lobe labels and the selected-atom axis hint draw for the selected atom at close zoom; the Orientation_Gizmo draws in the 3D view; the Canvas fallback draws per-lobe-type silhouettes
+    - _Requirements: 31.1, 31.3, 31.4, 31.5, 31.12, 31.13, 31.14, 31.15, 31.16, 31.17, 31.18, 31.19, 31.24, 31.26_
+
+  - [ ]* 23.10 Perf test: WebGPU teardrop rate and the re-measured threshold
+    - Extend the perf harness to report the Splat_Renderer render fps at ~200 and ~400 atoms on WebGPU with the teardrop lobes and the re-measured Canvas-fallback atom-count threshold
+    - _Requirements: 31.6_
+
+- [-] 24. Checkpoint - Orbital visual clarity
+  - Ensure all of the following pass, then stop for the maintainer: node and browser tests (`node scripts/test.js node|browser`); the check-only spec.js scopes (`code lines`, `tests`, `imports`) clean for the changed files; the perf harness in both the default and the WebGPU runs; the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity still byte-identical (no kernel change is expected); and a live Playwright pass with screenshots including the regenerated Orbital_Gallery (the three Cloud_Modes and the size-comparison row); then commit and push to `physics-platform-buildout` in logical commits that stage explicit paths, without force.
   - Ask the user if questions arise.
 
 - [ ] 17. Core Audio_Engine
@@ -398,8 +452,9 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster path; core implementation sub-tasks are never optional.
 - Each task references specific requirement sub-clauses for traceability; property tests reference their design property.
-- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), the Phase 2 follow-up checkpoint (22), and the final checkpoint (18) stop for the maintainer.
+- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), the Phase 2 follow-up checkpoints (22 and 24), and the final checkpoint (18) stop for the maintainer.
 - Tasks 21–22 are the Phase 2 follow-ups (orbital rendering rework, checkpoint 16 feedback). They are numbered 21–22 because 19–20 are used by the Phase 1 follow-ups, and they run after checkpoint 16 and before task 17. Task 21 changes only the renderer and its committed fit data (no kernel file), so checkpoint 22 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical.
+- Tasks 23–24 are the second Phase 2 follow-up (orbital visual clarity, checkpoint 22 feedback). They run after checkpoint 22 and before task 17. Task 23 changes only the renderer, the Cloud_Mode data, and the review harness (no kernel file), so checkpoint 24 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical. The default Cloud_Mode becomes Combined_Mode (task 23.5), which changes Requirement 30.14; the two zooms and both renderer paths of the Orbital_Gallery are kept and extended with the third Cloud_Mode and a size-comparison row.
 - Tasks 19–20 are the Phase 1 follow-ups. They are numbered 19–20 because 14–18 are already used by Phase 2 and Phase 3, and they run after checkpoint 13 and before task 14. Sub-tasks 19.1–19.16 are the checkpoint 13 feedback; 19.5 (revised) and 19.7 (extended) plus 19.17–19.22 are the hands-on-testing round (Force_Hand, device-default Tool, extended visualization, composite icons, toolbar overflow). Sub-tasks are listed in numeric order; the Task Dependency Graph sets the execution order, so the commit (19.16) runs after 19.17–19.22.
 - Phase 1 follow-up tasks check the file rules through the check-only scopes `node scripts/spec.js code lines`, `tests`, and `imports` only; no task runs `node scripts/spec.js all`, which rewrites files repo-wide.
 - Task 5 proves the parked-physics guarantee (Golden_Test, start-of-feature hashes, and CLI/Wasm/Worker parity) before any UI builds on the new input channels; task 19.20 re-proves it after task 19.17 adds the additive damping term to the Trap channel.
@@ -449,10 +504,17 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     { "id": 35, "tasks": ["21.5", "21.8"] },
     { "id": 36, "tasks": ["21.6", "21.9", "21.10"] },
     { "id": 37, "tasks": ["22"] },
-    { "id": 38, "tasks": ["17.1"] },
-    { "id": 39, "tasks": ["17.2"] },
-    { "id": 40, "tasks": ["17.3"] },
-    { "id": 41, "tasks": ["18"] }
+    { "id": 38, "tasks": ["23.1"] },
+    { "id": 39, "tasks": ["23.2"] },
+    { "id": 40, "tasks": ["23.3"] },
+    { "id": 41, "tasks": ["23.4"] },
+    { "id": 42, "tasks": ["23.5"] },
+    { "id": 43, "tasks": ["23.6", "23.7", "23.8", "23.9", "23.10"] },
+    { "id": 44, "tasks": ["24"] },
+    { "id": 45, "tasks": ["17.1"] },
+    { "id": 46, "tasks": ["17.2"] },
+    { "id": 47, "tasks": ["17.3"] },
+    { "id": 48, "tasks": ["18"] }
   ]
 }
 ```

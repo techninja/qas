@@ -30,6 +30,8 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 
 **Phase 2 follow-ups (checkpoint 16 feedback, 2026-12-02).** The maintainer reviewed the Phase 2 orbital clouds and found them messier than an atom's electron cloud should look, asking whether they follow the wave function. They do — each cloud is a Monte Carlo sample of a Slater-type radial density times the real s/p/d harmonics, filled by Hund's rule — but three things make them read as messy: each template is about 1024 Monte Carlo points drawn as small isotropic Gaussians, a grainy sample rather than the density itself; Hund's-rule partial p subshells oriented by the first bond give lopsided shapes (F 2p⁵, O 2p⁴); and the 2D atom circles are drawn on top. A free atom's total electron density is in fact essentially spherical (Unsöld's theorem for closed subshells, plus the average over the degenerate ground state); the textbook lobes are individual orbitals. The maintainer's decision: offer both display modes — Orbitals and Density — drawn as fitted Gaussian splats, with Orbitals as the default, the atom circles removed while the clouds are on, and a thin outline kept only on the selected atom. These become Requirement 30; no existing requirement is renumbered.
 
+**Phase 2 follow-ups (checkpoint 22 feedback, 2026-12-03).** The maintainer reviewed the fitted-Gaussian clouds at checkpoint 22 and asked for five changes. The Orbitals_Mode lobes read as overlapping rimmed ellipses or bubbles rather than isosurfaces, because each lobe is drawn as one moment-matched Gaussian normalised to its own peak and combined by a per-pixel max; the maintainer wants true teardrop silhouettes shaded like a surface, with clearer contrast, positions, labels, and orientation. Sodium's very diffuse 3s cloud is physically the largest here but is nearly invisible, because the global tone map fades a low-peak density away; diffuse clouds must stay visible and comparable in size next to compact atoms like fluorine at one zoom. The positive and negative phases must stay distinguishable where they overlap, with no muddy mixed tint, and lobe edges must hold contrast against the dark background. Positions, labels, and orientation need to be clearer: crisp nucleus markers, legible element labels, optional per-lobe labels at close zoom, a 3D orientation gizmo, and a hint of the selected atom's lobe axis or nodal plane. Finally the maintainer leaned toward a combined visualization, so a third Combined_Mode draws the total density as a translucent backdrop under the orbital lobe silhouettes and becomes the default Cloud_Mode. These become Requirement 31, change Requirement 30.14 (the default Cloud_Mode), and extend the Orbital_Gallery of Requirement 30.27; no existing requirement is renumbered. The Toolbar overflow at 1024 px is accepted as-is.
+
 | Phase | Requirements |
 |---|---|
 | Phase 1 (shell, interaction, kernel commands) | 1–19 |
@@ -37,6 +39,7 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 | Phase 1 follow-ups (hands-on testing) | 4.1 and 4.4 (changed), 7.5, 12.7, 16.4–16.6, 24.9–24.12, 27–29 |
 | Phase 2 (3D focal slab, orbital splats) | 20–22 |
 | Phase 2 follow-ups (orbital rendering rework) | 30 |
+| Phase 2 follow-ups (orbital visual clarity, checkpoint 22 feedback) | 30.14 (changed), 31 |
 | Phase 3 (audio) | 23 |
 
 ## Glossary
@@ -102,10 +105,14 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 - **Orbital_Fit_Builder**: The build-time script (for example `scripts/orbitals/fitOrbitals.js`) that fits the illustrative orbital densities to small Gaussian mixtures and writes the Orbital_Fits module.
 - **Orbital_Fits**: The generated, committed data module (for example `src/sim/splat/orbitalFits.js`) holding, per Element_Table element, the fitted Gaussian mixtures for each valence orbital, each hybrid, and the spherically averaged total valence density.
 - **Orbital_Fit_Bound**: The stated maximum per-orbital fit error (a normalised L2 or KL measure) that every Orbital_Fits entry must meet.
-- **Cloud_Mode**: The orbital-cloud display mode, either Orbitals_Mode or Density_Mode, persisted in the `ui.view` record.
-- **Orbitals_Mode**: The Cloud_Mode that draws the textbook valence and hybrid orbitals as fitted-Gaussian lobes with the orbital phase shown in two colours; the default Cloud_Mode.
+- **Cloud_Mode**: The orbital-cloud display mode, one of Orbitals_Mode, Density_Mode, or Combined_Mode, persisted in the `ui.view` record.
+- **Orbitals_Mode**: The Cloud_Mode that draws the textbook valence and hybrid orbitals as fitted-Gaussian lobes with the orbital phase shown in two colours.
 - **Density_Mode**: The Cloud_Mode that draws the summed, near-spherical total valence density (the promolecule) from the fitted total-density Gaussians.
-- **Orbital_Gallery**: The visual review harness (for example `scripts/diag/orbitalGallery.js`, Playwright plus WebGPU flags) that renders a contact sheet of single atoms and molecules in both Cloud_Modes at two zoom levels for maintainer review.
+- **Combined_Mode**: The Cloud_Mode that draws the total valence density as a translucent backdrop with the Orbitals_Mode lobe silhouettes drawn on top; the default Cloud_Mode after the checkpoint 22 follow-up (Requirement 31).
+- **Orbital_Gallery**: The visual review harness (for example `scripts/diag/orbitalGallery.js`, Playwright plus WebGPU flags) that renders a contact sheet of single atoms and molecules in the Cloud_Modes at two zoom levels, plus a single-zoom size-comparison row of atoms, for maintainer review.
+- **Nucleus_Marker**: The small crisp dot or crosshair the Canvas_Renderer draws at each atom's nucleus on top of the clouds, marking the atom's position once the core disc is removed while the clouds draw.
+- **Orientation_Gizmo**: The small corner widget drawn in the 3D view showing the x, y, and z camera axes.
+- **Size_Reference**: The optional per-atom size cue (a faint radius ring at the atom's valence mean radius ⟨r⟩ or maximum radial density r_max, or a ruler or legend in picometres) that makes cloud sizes comparable across atoms.
 
 ## Requirements
 
@@ -540,3 +547,38 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 25. WHILE the Splat_Renderer draws clouds, THE Canvas_Renderer SHALL limit atom-body drawing to the symbols and labels and a thin outline on the selected atom and on the marked atom of a molecule selection.
 26. WHILE the Splat_Renderer draws clouds, THE Canvas_Renderer SHALL draw the Selection, the Tether, the Slingshot aim overlay, and the other overlays on top of the clouds.
 27. THE Orbital_Gallery SHALL render a contact sheet of the single atoms H, C, N, O, F, Na, Cl, and Ar and the molecules H₂, H₂O, NH₃, CH₄, HF, NaCl, O₂, and N₂ in both Cloud_Modes at two zoom levels for maintainer review.
+
+### Requirement 31: Orbital Visual Clarity (Phase 2 follow-up)
+
+**User Story:** As a learner comparing atoms side by side, I want the orbital lobes to read as 3D isosurfaces, diffuse clouds to stay visible and comparable, and clear colours, labels, and orientation, so that I can tell what I am looking at and compare atoms at one zoom.
+
+#### Acceptance Criteria
+
+1. WHILE Orbitals_Mode or Combined_Mode is active, THE Splat_Renderer SHALL render each lobe from that lobe's full fitted multi-Gaussian mixture rather than from a single moment-matched Gaussian.
+2. WHILE Orbitals_Mode or Combined_Mode is active, THE Splat_Renderer SHALL form each lobe silhouette by thresholding the lobe's projected column density at the Orbitals_Mode iso level.
+3. WHILE Orbitals_Mode or Combined_Mode is active, THE Splat_Renderer SHALL shade each lobe with a surface normal derived from the column-density gradient, a key light, and a rim light, so that the lobe reads as a three-dimensional surface and the lobe orientation is visible.
+4. WHILE Orbitals_Mode or Combined_Mode is active, THE Splat_Renderer SHALL draw the positive and negative phase colours on the shaded lobes.
+5. WHERE the active renderer is the Canvas_Renderer fallback, THE Sandbox_UI SHALL draw each lobe as a per-lobe-type silhouette derived from the fit, rotated and scaled to the lobe's orientation and size.
+6. WHILE rendering the reference scene of about 200 atoms on the Reference_Device with WebGPU, THE Splat_Renderer SHALL sustain at least 60 render frames per second while drawing the teardrop lobes.
+7. THE Splat_Renderer SHALL apply a display mapping that keeps each atom's cloud extent legible regardless of the atom's absolute peak density.
+8. WHILE a diffuse atom and a compact atom are drawn at the same zoom, THE Splat_Renderer SHALL draw the diffuse atom's cloud silhouette larger than the compact atom's cloud silhouette in proportion to their valence mean radii, so that sodium's 3s cloud reads larger than fluorine's.
+9. THE Splat_Renderer SHALL encode each atom's absolute density in the cloud brightness or saturation while keeping the cloud extent legible.
+10. WHERE the Size_Reference is enabled, THE Sandbox_UI SHALL draw each atom's Size_Reference at the atom's valence mean radius or maximum radial density.
+11. THE Sandbox_UI SHALL state the display mapping in the illustrative label tooltip.
+12. THE Splat_Renderer SHALL draw the positive and negative phases in a colour-blind-safe palette whose two phases differ in both hue and luminance on the WebGPU path and on the Canvas_Renderer path.
+13. WHERE positive and negative phase regions overlap, THE Splat_Renderer SHALL keep the two phases distinguishable with a second cue on the negative phase, an outline or hatching, rather than blending the two phases into a single mixed tint.
+14. THE Splat_Renderer SHALL draw each lobe edge at a luminance contrast of at least 3:1 against the dark canvas background.
+15. WHILE the Splat_Renderer draws clouds, THE Canvas_Renderer SHALL draw a Nucleus_Marker at each atom's nucleus on top of the clouds.
+16. WHILE the Splat_Renderer draws clouds, THE Canvas_Renderer SHALL keep each element label legible at every zoom and SHALL draw a leader line from the label to its atom where the label would otherwise overlap a cloud.
+17. WHERE per-lobe labels are enabled and the zoom is at or above the per-lobe-label zoom threshold, THE Sandbox_UI SHALL draw a descriptive label on each lobe of the selected atom in Orbitals_Mode and Combined_Mode.
+18. WHILE the 3D view is active, THE Sandbox_UI SHALL draw an Orientation_Gizmo showing the x, y, and z camera axes in a corner of the canvas.
+19. WHILE Orbitals_Mode or Combined_Mode is active and an atom is selected, THE Splat_Renderer SHALL hint the selected atom's lobe principal axis or nodal plane.
+20. THE Cloud_Mode SHALL include a third mode, Combined_Mode, that draws the total valence density as a translucent backdrop with the Orbitals_Mode lobe silhouettes drawn on top.
+21. THE Cloud_Mode SHALL default to Combined_Mode, updating Requirement 30.14.
+22. THE Sandbox_UI SHALL persist the Cloud_Mode as one of Orbitals_Mode, Density_Mode, or Combined_Mode in the `ui.view` record.
+23. IF a persisted Cloud_Mode value is none of Orbitals_Mode, Density_Mode, or Combined_Mode, THEN THE Sandbox_UI SHALL restore the default Cloud_Mode.
+24. THE Developer_Drawer SHALL offer the three Cloud_Modes as radios.
+25. THE Toolbar Cloud_Mode control SHALL cycle the three Cloud_Modes.
+26. WHILE Combined_Mode is active, THE Sandbox_UI SHALL show a combined illustrative label naming both the density and the orbital lobes.
+27. THE Orbital_Gallery SHALL render its contact sheet in Orbitals_Mode, Density_Mode, and Combined_Mode.
+28. THE Orbital_Gallery SHALL render a size-comparison row of the single atoms H, C, N, O, F, Na, Cl, and Ar at one zoom.
