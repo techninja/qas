@@ -85,6 +85,7 @@ function drawGlow(ctx, bond, a, b, cx, cy) {
 /** Draw every mirrored bond with a drawn end. */
 export function drawBonds(ctx, g, geo) {
   const { view, worldById, ppm, sxd, syd } = g;
+  dipoles = [];
   ctx.save();
   for (const bond of SimState.bonds) {
     // Start from a drawn end; the other end may be culled (drawn through the minimum image).
@@ -129,11 +130,21 @@ export function drawBonds(ctx, g, geo) {
       Math.abs(dChi) >= 0.35 &&
       SimState.atoms.length <= 6
     ) {
-      ctx.fillStyle = 'rgba(226,232,240,0.78)';
-      ctx.font = '500 10px "JetBrains Mono",monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(`Δχ=${Math.abs(dChi).toFixed(2)}`, midX, midY - 8);
+      const text = `Δχ=${Math.abs(dChi).toFixed(2)}`;
+      // Over the clouds the label pass lays it out with the other labels (task 23.4).
+      if (splatClouds()) dipoles.push({ text, x: midX, y: midY, dx: dxPx, dy: dyPx });
+      else {
+        ctx.fillStyle = 'rgba(226,232,240,0.78)';
+        ctx.font = '500 10px "JetBrains Mono",monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(text, midX, midY - 8);
+      }
     }
   }
   ctx.restore();
 }
+
+/** @type {{ text: string, x: number, y: number, dx: number, dy: number }[]} */
+let dipoles = [];
+/** The Δχ labels the last bond pass left to the cloud label pass: bond midpoint and vector (px). */
+export const lastDipoleLabels = () => dipoles;

@@ -4,9 +4,10 @@
  * by `rendererDefocus.js` instead; `rendererSelection.js` draws the rings.
  * While the Splat_Renderer draws the clouds behind the canvas (`splatClouds`,
  * tasks 15.2 and 21.5, Req 30.25): the cloud is the atom body, so no glow,
- * dots, shadow, core disc or outline, and no out-of-focus disc; only the
- * symbol and the charge, outlined (rendererAtomLabels.js). The thin outline
- * on the selected or marked atom is the Selection ring.
+ * dots, shadow, core disc or outline, and no out-of-focus disc; since task
+ * 23.4 the atom draws nothing here, and the cloud pass draws its
+ * Nucleus_Marker and its laid-out label (rendererCloudLabels.js). The thin
+ * outline on the selected or marked atom is the Selection ring.
  * @module sim/rendererAtoms
  */
 
@@ -32,8 +33,8 @@ export const parallax = (z) => [z * 0.012, z * 0.008];
  * @param {number} screenY
  * @param {number} [z]
  * @param {number} [k]  size factor of the Camera zoom (`atomScale`, renderer.js); 1 at zoom 1
- * @returns {AtomDrawn} what it drew: the full body, the text only (over a cloud), the
- *   out-of-focus disc, or nothing (out of focus over a cloud)
+ * @returns {AtomDrawn} what it drew: the full body, nothing with its text left to the cloud
+ *   pass (`symbol`, over a cloud), the out-of-focus disc, or nothing (out of focus over a cloud)
  */
 export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
   const el = ELEMENTS[atom.symbol];
@@ -70,11 +71,13 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     drawDefocused(ctx, el, sx, sy, coreR, depthAlpha * (1 - atom._dim), atom._blur);
     return 'defocused';
   }
+  // Over a cloud the label pass draws its marker and text (rendererCloudLabels.js, task 23.4).
+  if (clouds) return 'symbol';
 
   ctx.globalAlpha = depthAlpha;
 
   // Behind-plane shadow halo: faint dark ring for atoms at z < -30pm
-  if (z < -30 && !clouds) {
+  if (z < -30) {
     const shadowR = cr * 1.15;
     const shadowAlpha = Math.min(0.45, (-z - 30) * 0.0012);
     ctx.save();
@@ -87,7 +90,7 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     ctx.globalAlpha = depthAlpha;
   }
 
-  if (SimState.showGaussian && !clouds && atom.electrons > 0) {
+  if (SimState.showGaussian && atom.electrons > 0) {
     const pulse = 1 + Math.sin(atom.phase) * 0.05,
       r = cr * pulse;
     const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, r);
@@ -115,7 +118,7 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     }
   }
 
-  if (SimState.showMonteCarlo && !clouds && atom.electrons > 0) {
+  if (SimState.showMonteCarlo && atom.electrons > 0) {
     const dotCount = Math.round(Math.min(36, (ehtDensity ?? atom.electrons * 0.5) * 6));
     ctx.fillStyle = el.color;
     for (let d = 0; d < dotCount; d++) {
@@ -127,19 +130,17 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     ctx.globalAlpha = depthAlpha;
   }
 
-  // The core disc and its outline: the atom body, unless the cloud is the body (Req 30.25).
-  if (!clouds) {
-    ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = el.color;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(sx, sy, coreR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = depthAlpha;
-    ctx.stroke();
-  }
-  drawAtomLabels(ctx, atom, sx, sy, coreR, clouds);
+  // The core disc and its outline: the atom body (over a cloud the cloud is the body, Req 30.25).
+  ctx.fillStyle = '#0f172a';
+  ctx.strokeStyle = el.color;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(sx, sy, coreR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = depthAlpha;
+  ctx.stroke();
+  drawAtomLabels(ctx, atom, sx, sy, coreR);
 
   ctx.globalAlpha = 1.0;
-  return clouds ? 'symbol' : 'body';
+  return 'body';
 }

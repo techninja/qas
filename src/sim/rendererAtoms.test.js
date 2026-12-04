@@ -2,19 +2,21 @@
  * Atom drawing of the Canvas_Renderer over the orbital clouds (canvas-first-ui
  * task 21.5; Req 30.25, 30.26; design §23 "Mode switch and atom drawing"):
  * while the Splat_Renderer draws the clouds (`splatClouds()`), an atom draws
- * its symbol (and charge) only, outlined, with no core disc, outline, shadow,
- * fog disc, far-LOD dot or out-of-focus disc; with the clouds off it draws
- * its body as before; the selected and the marked atom keep a thin outline
- * (the Selection ring, with a dark casing over a cloud), drawn after the
- * atoms. Recorded 2D-context calls, as rendererSelection.test.js.
+ * no core disc, outline, shadow, fog disc, far-LOD dot or out-of-focus disc,
+ * and since task 23.4 the cloud pass draws its symbol (and charge) outlined;
+ * with the clouds off it draws its body as before; the selected and the
+ * marked atom keep a thin outline (the Selection ring, with a dark casing
+ * over a cloud, centred on the Nucleus_Marker), drawn after the atoms and
+ * their labels. Recorded 2D-context calls, as rendererSelection.test.js.
  * **Validates: Requirements 30.25, 30.26**
  */
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import SimState from '#store/SimState.js';
 import { buildView, LOD } from '#sim/renderView.js';
-import { drawAtom } from '#sim/rendererAtoms.js';
+import { drawAtom, parallax } from '#sim/rendererAtoms.js';
 import { drawAtomPass, lastAtomPass } from '#sim/rendererAtomPass.js';
+import { drawCloudOverlay } from '#sim/rendererCloudLabels.js';
 import { RING_CASING, RING_COLOUR, drawSelection } from '#sim/rendererSelection.js';
 import { setSplatClouds } from '#sim/splat/splatChoice.js';
 
@@ -95,26 +97,24 @@ test('clouds off: the atom draws its core disc, outline, symbol, mass and charge
   assert.equal(calls(ops, 'strokeText').length, 0);
 });
 
-test('clouds on: no circle or outline, the symbol and charge outlined, no mass', () => {
+test('clouds on: no circle or outline; the cloud pass outlines the symbol and charge, no mass', () => {
   setSplatClouds(true);
   const { ctx, ops } = recorder();
   assert.equal(drawAtom(ctx, ATOMS[0], 300, 200, -120), 'symbol');
-  for (const name of ['arc', 'fill', 'stroke', 'fillRect', 'createRadialGradient'])
-    assert.equal(calls(ops, name).length, 0, name);
-  assert.deepEqual(
-    calls(ops, 'fillText').map((op) => op[1]),
-    ['O', '-1'],
-  );
-  assert.deepEqual(
-    calls(ops, 'strokeText').map((op) => op[1]),
-    ['O', '-1'],
-    'outlined over the cloud',
-  );
-  const zoomed = recorder();
-  drawAtom(zoomed.ctx, ATOMS[0], 300, 200, 0, 7);
-  const [sym, charge] = calls(zoomed.ops, 'fillText');
-  const gap = Math.hypot(charge[2] - sym[2], charge[3] - sym[3]);
-  assert.ok(gap < 20, `the charge stays beside the symbol at zoom 7: ${gap.toFixed(1)} px`);
+  assert.equal(ops.length, 0, 'the atom draws nothing: its marker and label are the cloud pass’s');
+  for (const zoom of [1, 7]) {
+    SimState.view = { mode: 'ortho', locality: 1, zoom };
+    const view = buildView(CANVAS);
+    const text = frame(view, (c, g) => drawCloudOverlay(c, { ...g, ppm: view.scale, k: Math.max(0.5, zoom) })); // prettier-ignore
+    const fills = calls(text, 'fillText').map((op) => op[1]);
+    const want = zoom === 1 ? ['-1', 'Ar', 'H', 'H', 'O'] : ['-1', 'H', 'H', 'O']; // Ar off the canvas at 7
+    assert.deepEqual(fills.sort(), want, `zoom ${zoom}: no mass`);
+    assert.deepEqual(calls(text, 'strokeText').map((op) => op[1]).sort(), fills, 'outlined over the cloud'); // prettier-ignore
+    const [sym] = calls(text, 'fillText').filter((op) => op[1] === 'O');
+    const [charge] = calls(text, 'fillText').filter((op) => op[1] === '-1');
+    const gap = Math.hypot(charge[2] - sym[2], charge[3] - sym[3]);
+    assert.ok(gap < 20, `the charge stays beside the symbol at zoom ${zoom}: ${gap.toFixed(1)} px`);
+  }
   const defocused = { ...ATOMS[3], _blur: 0.6, _dim: 0.5 };
   const off = recorder();
   assert.equal(
@@ -161,6 +161,7 @@ test('the selected and the marked atom keep a thin, cased ring over the clouds, 
     let drawn = null;
     const ops = frame(view, (ctx, g) => {
       drawAtomPass(ctx, g);
+      drawCloudOverlay(ctx, { ...g, ppm: view.scale });
       drawn = drawSelection(ctx, g);
     });
     assert.equal(drawn.rings[0]?.kind, kind);
@@ -179,10 +180,18 @@ test('the selected and the marked atom keep a thin, cased ring over the clouds, 
     const lastText = ops.findLastIndex((op) => op[0] === 'fillText');
     assert.ok(lastText >= 0 && casing > lastText, 'the ring is drawn over every atom');
 
+    const v = view.byId.get(sel.atomId);
+    assert.deepEqual([ring.x, ring.y], [v._sx, v._sy], 'centred on the Nucleus_Marker');
+
     setSplatClouds(false);
     let plain = null;
     const off = frame(view, (ctx, g) => (plain = drawSelection(ctx, g)));
     assert.equal(off.filter((op) => op[0] === 'set' && op[2] === RING_CASING).length, 0);
-    assert.deepEqual(plain.rings, drawn.rings, 'the same ring with the clouds off');
+    const [px, py] = parallax(v.z ?? 0);
+    assert.deepEqual(
+      plain.rings,
+      [{ ...ring, x: v._sx + px, y: v._sy + py }],
+      'the same ring on the drawn disc, parallax and all, with the clouds off',
+    );
   }
 });

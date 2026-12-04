@@ -15,7 +15,8 @@
  *
  * While the Splat_Renderer draws the clouds (task 21.5, Req 30.25) the atoms
  * draw no core outline, so these rings are the thin outline left on the
- * selected and the marked atom; each gets a dark casing under it there.
+ * selected and the marked atom; each gets a dark casing under it there, and
+ * since task 23.4 it is centred on the Nucleus_Marker, with no parallax.
  *
  * `lastDrawnSelection()` is what the last frame drew (hull circles and
  * rings, px), for tests and tools. Nothing here sends a Command.
@@ -57,16 +58,18 @@ export const RING_CASING_PX = 1.5;
  * @param {Selection | null | undefined} sel
  * @param {Map<number, any>} byId  view atoms with `_sx`, `_sy`, `z`, `symbol`
  * @param {number} [k]
+ * @param {boolean} [flat]  no depth parallax: over the clouds the ring circles the
+ *   Nucleus_Marker at the projected nucleus (task 23.4)
  * @returns {SelectionRing[]}
  */
-export function selectionRings(sel, byId, k = 1) {
+export function selectionRings(sel, byId, k = 1, flat = false) {
   const kind = selectionKind(sel);
   const id = sel?.atomId;
   if (kind === 'none' || id === null || id === undefined) return [];
   if (kind === 'molecule' && !sel?.moleculeIds.has(id)) return [];
   const v = byId.get(id);
   if (!v) return [];
-  const [px, py] = parallax(v.z ?? 0);
+  const [px, py] = flat ? [0, 0] : parallax(v.z ?? 0);
   const r = hullRadius(v.symbol, k);
   const ring = { id, x: v._sx + px, y: v._sy + py };
   return [
@@ -92,7 +95,7 @@ export function drawSelection(ctx, g) {
   const { view, sxd, syd, dw, dh, k = 1 } = g;
   const sel = { moleculeIds: SimState.selectedMoleculeIds, atomId: SimState.selectedAtomId };
   const hull = drawMoleculeSelection(ctx, sxd, syd, dw, dh, k);
-  const rings = selectionRings(sel, view.byId, k);
+  const rings = selectionRings(sel, view.byId, k, splatClouds());
   if (rings.length) {
     ctx.save();
     ctx.strokeStyle = RING_COLOUR;
@@ -101,7 +104,7 @@ export function drawSelection(ctx, g) {
       ctx.lineWidth = lw;
       ctx.setLineDash(ring.kind === 'atom' ? [4, 4] : []);
       // Over a cloud the ring is the atom's only outline (Req 30.25): a dark casing keeps the
-      // thin cyan line readable on the sky-blue − phase and the bright cores.
+      // thin cyan line readable on the blue − phase and the bright cores.
       if (splatClouds()) {
         ctx.strokeStyle = RING_CASING;
         ctx.lineWidth = lw + RING_CASING_PX;

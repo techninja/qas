@@ -2,10 +2,12 @@
  * Main simulation canvas renderer — grid, bonds, atoms, labels.
  *
  * Passes live in their own modules: frame and grid (`rendererFrame.js`),
- * bonds (`rendererBonds.js`), atoms (`rendererAtomPass.js`), the Selection
- * hull and rings (`rendererSelection.js`), molecule labels
- * (`rendererLabels.js`), Trap Tethers (`rendererTrap.js`) and the aim overlay
- * (`rendererAim.js`).
+ * bonds (`rendererBonds.js`), atoms (`rendererAtomPass.js`), the optional
+ * Size_Reference rings (`rendererSizeRing.js`), over the clouds the
+ * Nucleus_Markers, axis hints and laid-out labels (`rendererCloudLabels.js`),
+ * the Selection hull and rings (`rendererSelection.js`), molecule labels
+ * (`rendererLabels.js`), the 3D Orientation_Gizmo (`rendererGizmo.js`), Trap
+ * Tethers (`rendererTrap.js`) and the aim overlay (`rendererAim.js`).
  * @module sim/renderer
  */
 
@@ -18,9 +20,13 @@ import { buildView, LOD } from '#sim/renderView.js';
 import { drawFrame, drawGrid } from '#sim/rendererFrame.js';
 import { bondGeometry, drawBonds, strokeLine } from '#sim/rendererBonds.js';
 import { drawAtomPass } from '#sim/rendererAtomPass.js';
-import { drawMoleculeLabels } from '#sim/rendererLabels.js';
+import { drawSizeRings } from '#sim/rendererSizeRing.js';
+import { drawMoleculeLabels, moleculePills } from '#sim/rendererLabels.js';
+import { drawCloudOverlay } from '#sim/rendererCloudLabels.js';
+import { clearGizmo, drawGizmo } from '#sim/rendererGizmo.js';
 import { drawAimArrow } from '#sim/rendererAim.js';
 import { drawTraps } from '#sim/rendererTrap.js';
+import { splatClouds } from '#sim/splat/splatChoice.js';
 import { refreshMoleculeSelection } from '#pages/sandbox/sandboxEventsField.js';
 
 /**
@@ -71,6 +77,7 @@ function drawScene(canvas, view, worldById) {
   const ctx = canvas.getContext('2d');
   const g = frameGeometry(canvas, view, worldById);
   const { w, h, dw, dh, ppm, offX, offY, sxd, syd, full, k } = g;
+  const clouds = splatClouds();
   ctx.clearRect(0, 0, w, h);
   refreshMoleculeSelection();
   if (!full) drawFrame(ctx, view);
@@ -79,6 +86,7 @@ function drawScene(canvas, view, worldById) {
   const geo = bondGeometry(g);
   drawBonds(ctx, g, geo);
   drawAtomPass(ctx, g);
+  if (SimState.showSizeRings) drawSizeRings(ctx, g); // the Size_Reference, off by default (Req 31.10)
 
   // Transition_Pairs: dashed, opacity by BO between OFF and ON (Req 16.1).
   // Full-detail atoms only (the mid LOD band drops dashes). Drawn over the
@@ -98,10 +106,17 @@ function drawScene(canvas, view, worldById) {
     },
   );
 
+  // Over the clouds: the axis hints, Nucleus_Markers and the laid-out labels, clear of the
+  // molecule names drawn later (task 23.4, Req 31.15–31.17, 31.19).
+  const pills = clouds && SimState.showMolLabels ? moleculePills(ctx, h, sxd, syd) : null;
+  if (clouds) drawCloudOverlay(ctx, g, pills ?? []);
   drawSelection(ctx, g); // the hull, the marked atom, or the single atom (Req 5.7, 5.8)
   drawPhaseEffects(ctx, sxd, syd);
-  if (SimState.showMolLabels) drawMoleculeLabels(ctx, h, sxd, syd);
+  if (SimState.showMolLabels) drawMoleculeLabels(ctx, h, sxd, syd, pills);
   drawWavefronts(ctx);
+  // The Orientation_Gizmo, in the 3D view only (Req 31.18).
+  if (view.persp) drawGizmo(ctx, g);
+  else clearGizmo();
   drawTraps(ctx, g); // Tethers, field hints, readouts: over the atoms and labels, under the aim
   drawAimArrow(ctx);
 }

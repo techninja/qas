@@ -24,6 +24,7 @@
  * @property {boolean} showDipoles
  * @property {boolean} showMolLabels
  * @property {boolean} showSizeRings  the Size_Reference rings at ⟨r⟩ (rendererSizeRing.js), off by default
+ * @property {boolean} showLobeLabels  the selected atom's per-lobe labels at close zoom (rendererLobeHints.js), on by default
  * @property {any[]} detectedClusters
  * @property {string|null} activeExperiment
  * @property {boolean} experimentCompleted
@@ -62,6 +63,7 @@ const SimState = {
   showDipoles: true,
   showMolLabels: true,
   showSizeRings: false,
+  showLobeLabels: true,
   detectedClusters: [],
   activeExperiment: null,
   activeExperimentSpec: null,

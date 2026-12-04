@@ -81,6 +81,12 @@ export function bindControlEvents() {
   document.getElementById('chkMolLabels').addEventListener('change', (e) => {
     SimState.showMolLabels = e.target.checked;
   });
+  document.getElementById('chkSizeRings')?.addEventListener('change', (e) => {
+    SimState.showSizeRings = e.target.checked; // the Size_Reference rings (task 23.2)
+  });
+  document.getElementById('chkLobeLabels')?.addEventListener('change', (e) => {
+    SimState.showLobeLabels = e.target.checked; // the selected atom's per-lobe labels (task 23.4)
+  });
   document
     .getElementById('btnProtonTransfer')
     .addEventListener('click', () => triggerProtonTunneling());

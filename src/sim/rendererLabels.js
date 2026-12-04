@@ -54,14 +54,26 @@ function drawLabel(ctx, text, tSmooth, labelX, labelY) {
   ctx.font = '600 10px "Inter",sans-serif';
 }
 
-/** Draw molecule labels for full-detail clusters, culling overlaps. */
-export function drawMoleculeLabels(ctx, h, sxd, syd) {
+/** Font of the label pill's name. */
+const PILL_FONT = '600 10px "Inter",sans-serif';
+
+/**
+ * @typedef {{ text: string, t: number, x: number, y: number, w: number }} MoleculePill  name,
+ *   smoothed temperature (K), centre of the name (px) and the pill's width (px)
+ */
+/**
+ * The labels to draw this frame: full-detail clusters, lone atoms left out in dense scenes,
+ * and a label within 75 px of one before it culled. Measures in the context's current font
+ * (`PILL_FONT`) and draws nothing.
+ * @param {CanvasRenderingContext2D} ctx @param {number} h
+ * @param {(pm: number) => number} sxd @param {(pm: number) => number} syd
+ * @returns {MoleculePill[]}
+ */
+function pillsOf(ctx, h, sxd, syd) {
   const clusters = detectMolecules();
   const frame = snapshotFrameKey();
-  ctx.save();
-  ctx.font = '600 10px "Inter",sans-serif';
-  ctx.textAlign = 'center';
-  const drawnLabelPositions = []; // for overlap culling
+  /** @type {MoleculePill[]} */
+  const pills = []; // for overlap culling
   const isDense = clusters.length > 6;
   for (const cl of clusters) {
     if (!cl.atoms.length || cl.atoms.some((a) => a._lod !== LOD.FULL)) continue;
@@ -74,10 +86,38 @@ export function drawMoleculeLabels(ctx, h, sxd, syd) {
     const labelY = Math.min(h - 28, syd(m.by) + 52);
 
     // Cull if another label is within 75px
-    if (drawnLabelPositions.some(([lx, ly]) => Math.hypot(labelX - lx, labelY - ly) < 75)) continue;
-    drawnLabelPositions.push([labelX, labelY]);
-    drawLabel(ctx, text, m.t, labelX, labelY);
+    if (pills.some((p) => Math.hypot(labelX - p.x, labelY - p.y) < 75)) continue;
+    pills.push({ text, t: m.t, x: labelX, y: labelY, w: ctx.measureText(text).width + 12 });
   }
   evictLabels(clusters);
+  return pills;
+}
+
+/**
+ * The molecule labels of this frame, laid out before they are drawn, so the labels over the
+ * clouds (rendererCloudLabels.js) keep clear of them (task 23.4).
+ * @param {CanvasRenderingContext2D} ctx @param {number} h
+ * @param {(pm: number) => number} sxd @param {(pm: number) => number} syd
+ */
+export function moleculePills(ctx, h, sxd, syd) {
+  ctx.save();
+  ctx.font = PILL_FONT;
+  const pills = pillsOf(ctx, h, sxd, syd);
+  ctx.restore();
+  return pills;
+}
+
+/**
+ * Draw molecule labels for full-detail clusters, culling overlaps; `pills` the labels
+ * `moleculePills` laid out this frame, if it did.
+ * @param {CanvasRenderingContext2D} ctx @param {number} h
+ * @param {(pm: number) => number} sxd @param {(pm: number) => number} syd
+ * @param {MoleculePill[] | null} [pills]
+ */
+export function drawMoleculeLabels(ctx, h, sxd, syd, pills = null) {
+  ctx.save();
+  ctx.font = PILL_FONT;
+  ctx.textAlign = 'center';
+  for (const p of pills ?? pillsOf(ctx, h, sxd, syd)) drawLabel(ctx, p.text, p.t, p.x, p.y);
   ctx.restore();
 }
