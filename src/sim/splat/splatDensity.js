@@ -51,6 +51,7 @@ export const BOND_KIND = 3;
  * @property {(number[] | null)[]} rgb  colour (sRGB 0–255), and no − phase colour
  * @property {number} share  1
  * @property {number} radial  BOND_KIND: the record kind that marks a bond term (splatProject.js)
+ * @property {number[]} of  its atoms a, b and the share fa atom a gave (the display mapping, splatPeak.js)
  */
 
 /**
@@ -119,6 +120,7 @@ export function sceneDensity(sc) {
       rgb: [ca.map((v, i) => fa * v + (1 - fa) * cb[i]), null],
       share: 1,
       radial: BOND_KIND,
+      of: [a, b, fa],
     };
   });
   return { keep: t.keep, bonds };

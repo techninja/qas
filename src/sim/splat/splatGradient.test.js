@@ -3,7 +3,8 @@
  * Req 30.11, 30.21): an atom's radial Gaussians, signed weights included,
  * merge into one non-negative profile sampled from their exact sum; the
  * lobes stay separate, positive ellipses; a Density_Mode bond term draws its
- * tone-mapped increment over the atoms.
+ * tone-mapped increment over the atoms. The tone map is the per-atom display
+ * mapping of task 23.2 (splatDisplay.js), on the renderer's display records.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,9 +20,11 @@ import {
   ellipseProfile,
 } from '#sim/splat/splatGradient.js';
 import { atomColumn, ellipseReach, mahalanobis2 } from '#sim/splat/splatGradient.js';
-import { KERNEL_R, kernel, toneAlpha } from '#sim/splat/splatShaders.js';
+import { KERNEL_R, kernel } from '#sim/splat/splatShaders.js';
+// The display mapping both paths draw (task 23.2): opacity of a column over its own peak.
+import { silhouette as toneAlpha } from '#sim/splat/splatDisplay.js';
 
-/** One neutral atom of `symbol` at the canvas centre, packed in `mode`. */
+/** One neutral atom of `symbol` at the canvas centre, packed in `mode` as the renderer does. */
 function one(symbol, mode) {
   const a = new Float64Array(ATOM_STRIDE);
   a.set([1, EL_SYMBOLS.indexOf(symbol), 1, 0, 1000, 600, 0, 0, 0, 0, NaN]);
@@ -32,7 +35,7 @@ function one(symbol, mode) {
   return buildInstances(
     { nAtoms: 1, atoms: a, nBonds: 0, bonds: new Float64Array(0) },
     { xf, radius: Infinity },
-    { mode },
+    { mode, display: true },
   );
 }
 
@@ -72,7 +75,8 @@ test('Density_Mode bond term: drawn as its increment over the atoms, T(B + D) âˆ
     { ppm: 1, box: [2000, 1200, 600], focus: [1000, 600, 0] },
   );
   const snap = { nAtoms: 2, atoms: a, nBonds: 1, bonds: Float64Array.of(1, 2, 900, 110, 2) };
-  const { data, count } = buildInstances(snap, { xf, radius: Infinity }, { mode: 'density' });
+  const opts = { mode: 'density', display: true };
+  const { data, count } = buildInstances(snap, { xf, radius: Infinity }, opts);
   const kinds = Array.from({ length: count }, (_, i) => data[i * INST_FLOATS + 11]);
   const i = kinds.indexOf(3);
   assert.equal(kinds.filter((k) => k === 3).length, 1, 'Nâ‰¡N: one bond term, last');

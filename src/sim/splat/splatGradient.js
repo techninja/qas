@@ -11,19 +11,22 @@
  *   screen-space fit of the signed mixture.
  * - Its other Gaussians (the p, d and hybrid lobes, all positive) are each an
  *   elliptical sprite of the kernel's profile; any negative one is dropped.
- * - An atom of radial Gaussians only (Density_Mode) is tone-mapped exactly
- *   (1 − e^(−D^γ) of its own column). A Density_Mode bond term (kind ±3,
+ * - An atom of radial Gaussians only (Density_Mode) is mapped exactly,
+ *   T(D) of its own column through the display mapping (splatDisplay.js
+ *   `silhouette`: the records carry each atom's column over its own peak and
+ *   its value in the colour, task 23.2). A Density_Mode bond term (kind ±3,
  *   splatDensity.js) draws its increment over the atoms' column B at its
  *   centre, T(B + D) − T(B), as WebGPU does. Otherwise one linear scale per atom,
  *   T(D₀)/D₀ at its centre column D₀, maps density to opacity, so the
  *   isolated atom's centre matches the WebGPU path and its lobes add up
  *   linearly; the faint tails come out dimmer than on WebGPU.
- * Overlapping atoms add with `lighter` compositing (clamped at 1), not
- * through one tone map of their summed density.
+ * Overlapping atoms combine with `lighten` compositing (splatCanvas.js,
+ * task 23.3), not through one mapping of their summed density.
  * @module sim/splat/splatGradient
  */
 import { INST_FLOATS } from '#sim/splat/splatProject.js';
-import { KERNEL_EDGE, KERNEL_NORM, KERNEL_R, kernel, toneAlpha } from '#sim/splat/splatShaders.js';
+import { KERNEL_EDGE, KERNEL_NORM, KERNEL_R, kernel } from '#sim/splat/splatShaders.js';
+import { silhouette as toneAlpha } from '#sim/splat/splatDisplay.js';
 
 /** Stops of a radial group's profile. */
 export const RADIAL_STOPS = 16;

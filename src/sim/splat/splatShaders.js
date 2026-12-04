@@ -16,12 +16,16 @@
  * the colour is per Gaussian, so the phase colours (task 21.3) need no other
  * target.
  *
- * TONE_WGSL: a full-screen triangle that maps the summed column density D to
- * the opacity 1 − e^(−D^γ), γ = TONE_GAMMA (a display tone map, so a dense
- * ion core does not blow out and a lone H 1s cloud stays visible), with the
- * density-weighted mean colour, premultiplied, onto the canvas.
+ * TONE_WGSL: a full-screen triangle that maps the summed column to opacity
+ * by the per-atom display mapping of splatDisplay.js (task 23.2): the
+ * records' amplitudes are each atom's column over its own peak and their
+ * colours carry its value (splatInstances.js `display`), so the sum is the
+ * normalised column n and the opacity is `silhouette(n)`, with the
+ * density-weighted mean colour, premultiplied, onto the canvas. It replaced
+ * the absolute tone map 1 − e^(−D^0.7), under which a diffuse cloud faded out.
  * @module sim/splat/splatShaders
  */
+import { DISPLAY, T_NORM } from '#sim/splat/splatDisplay.js';
 
 /** Byte size of the splat pass uniform block `U`. */
 export const UNIFORM_BYTES = 16;
@@ -30,12 +34,8 @@ export const KERNEL_R = 3;
 export const KERNEL_EDGE = Math.exp(-0.5 * KERNEL_R * KERNEL_R);
 /** Integral of the windowed kernel over that of the full Gaussian. */
 export const KERNEL_NORM = (1 - KERNEL_EDGE * (1 + 0.5 * KERNEL_R * KERNEL_R)) / (1 - KERNEL_EDGE);
-/** Tone-map exponent γ. */
-export const TONE_GAMMA = 0.7;
-/** Summed density below which a pixel is left transparent. */
+/** Summed density below which a pixel is left transparent (the Orbitals_Mode lobe tone). */
 export const TONE_FLOOR = 1e-4;
-/** Tone-mapped opacity of a column density. @param {number} d */
-export const toneAlpha = (d) => 1 - Math.exp(-(d > 0 ? d ** TONE_GAMMA : 0));
 /**
  * Windowed, renormalised kernel at squared Mahalanobis radius r²: 0 at the
  * rim, and its 2D integral equals the full Gaussian's (2π).
@@ -78,7 +78,11 @@ const QUAD = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.
 }
 `;
 
-export const TONE_WGSL = /* wgsl */ `
+/**
+ * The tone pass at `scale` of its opacity: 1 for Density_Mode (TONE_WGSL), the backdrop's
+ * opacity for Combined_Mode (splatBackdrop.js, task 23.5). @param {number} [scale]
+ */
+export const toneWgsl = (scale = 1) => /* wgsl */ `
 @group(0) @binding(0) var acc: texture_2d<f32>;
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
@@ -86,9 +90,13 @@ export const TONE_WGSL = /* wgsl */ `
 }
 @fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
   let a = textureLoad(acc, vec2i(p.xy), 0);
-  if (a.a <= ${f(TONE_FLOOR)}) { return vec4f(0.0); }
-  let alpha = 1.0 - exp(-pow(a.a, ${f(TONE_GAMMA)}));
+  if (a.a <= ${f(DISPLAY.fade)}) { return vec4f(0.0); }
+  let t = (1.0 - exp(-pow(${f(DISPLAY.gain)} * a.a, ${f(DISPLAY.gamma)}))) * ${f(T_NORM)};
+  let w = smoothstep(${f(DISPLAY.fade)}, ${f(DISPLAY.edge)}, a.a);
+  let alpha = min(1.0, ${f(DISPLAY.top)} * t * w) * ${f(scale)};
   let rgb = clamp(a.rgb / a.a, vec3f(0.0), vec3f(1.0));
   return vec4f(rgb * alpha, alpha);
 }
 `;
+
+export const TONE_WGSL = toneWgsl();

@@ -23,6 +23,7 @@
  * @property {boolean} showMonteCarlo
  * @property {boolean} showDipoles
  * @property {boolean} showMolLabels
+ * @property {boolean} showSizeRings  the Size_Reference rings at ⟨r⟩ (rendererSizeRing.js), off by default
  * @property {any[]} detectedClusters
  * @property {string|null} activeExperiment
  * @property {boolean} experimentCompleted
@@ -60,6 +61,7 @@ const SimState = {
   showMonteCarlo: true,
   showDipoles: true,
   showMolLabels: true,
+  showSizeRings: false,
   detectedClusters: [],
   activeExperiment: null,
   activeExperimentSpec: null,

@@ -19,7 +19,8 @@
  * Focal_Slab (renderSlab.js `slabFactor`) the weight is × (1 − dim) and Σ'
  * gains the blur (BLUR_PM · blur, pm). An atom's radial Gaussians come
  * first. PBC ghosts are not drawn. Past `maxGaussians` the rest are dropped
- * and that is logged once.
+ * and that is logged once. With `display` (the renderer's Density_Mode, task
+ * 23.2) a source is over its own peak, its colour × its value (splatPeak.js).
  * @module sim/splat/splatInstances
  */
 import { slabFactor } from '#sim/renderSlab.js';
@@ -29,17 +30,14 @@ import { sceneDensity } from '#sim/splat/splatDensity.js';
 import { atomFrame, frameMatrix, toWorld } from '#sim/splat/splatFrame.js';
 import { CLOUD_MODES, DEFAULT_CLOUD_MODE, buildAtomMixture } from '#sim/splat/splatMixtures.js';
 import { sceneBonding } from '#sim/splat/splatOrbitals.js';
+import { displayScale, displayScales } from '#sim/splat/splatPeak.js';
 import { INST_FLOATS, MIN_VAR_PX, columnPeak } from '#sim/splat/splatProject.js';
 import { jacobianAt, projectCov, writeRecord } from '#sim/splat/splatProject.js';
 import { KERNEL_R } from '#sim/splat/splatShaders.js';
 import { sceneOf } from '#sim/splat/splatScene.js';
 
 export { INST_FLOATS };
-/**
- * Column density scale, pm² per electron. The column through a nucleus is
- * N_e(2ζ)²/(24π) for a 2p shell and N_e(2ζ)²/(4π) for 1s, so after the tone
- * map an O valence cloud is ≈ 88 % opaque at its centre and an H 1s ≈ 35 %.
- */
+/** Column density scale, pm² per electron: an O valence column peaks at 3.2, an H 1s at 0.53. */
 export const DEFAULT_EXPOSURE = 4500;
 /** Most Gaussians drawn in one frame (48 bytes each on the GPU). */
 export const MAX_GAUSSIANS = 65536;
@@ -48,8 +46,8 @@ export const BLUR_PM = 40;
 /** Gaussians of fewer electrons than this are not drawn. */
 const W_MIN = 1e-5;
 const SHARP = { inSlab: true, dim: 0, blur: 0 };
-/** sRGB 0–255 → 0–1. @param {number[]} c */
-const unitRgb = (c) => c.map((v) => v / 255);
+/** sRGB 0–255 → 0–1, × the value `v`. @param {number[]} c @param {number} v */
+const unitRgb = (c, v) => c.map((x) => (x * v) / 255);
 
 /** @typedef {import('#sim/simProtocolDecode.js').Snapshot} Snapshot */
 /**
@@ -66,6 +64,7 @@ const unitRgb = (c) => c.map((v) => v / 255);
  * @property {number} [minVarPx]  anti-aliasing floor, px²
  * @property {number} [maxGaussians]
  * @property {boolean} [compact]  each orbital's lobes merged per phase (the Canvas fallback)
+ * @property {boolean} [display]  Density_Mode: each source over its own peak, its value in the colour
  */
 
 /**
@@ -83,11 +82,11 @@ export function buildInstances(snap, view, opts = {}, scratch = {}) {
   const sc = sceneOf(snap, view);
   const bonding = orbitals ? sceneBonding(sc) : () => null;
   const dens = orbitals ? null : sceneDensity(sc);
+  const per = opts.display && dens ? displayScales(sc.n) : null;
+  const ds = { inv: 1, val: 1 };
   const { xf } = view;
   let out = scratch.data ?? new Float32Array(256 * INST_FLOATS);
-  let count = 0,
-    serial = 0,
-    over = 0;
+  let [count, serial, over] = [0, 0, 0];
   const m = [0, 0, 0],
     c = [0, 0, 0, 0, 0, 0];
   const j = { sx: 0, sy: 0, k: 0, tx: 0, ty: 0 },
@@ -105,13 +104,13 @@ export function buildInstances(snap, view, opts = {}, scratch = {}) {
   };
   for (let k = 0; k < sc.n + (dens?.bonds.length ?? 0); k++) {
     const src = k < sc.n ? atomSource(k) : dens?.bonds[k - sc.n];
-    if (!src) continue;
+    if (!src || (per && !(displayScale(src, k, exposure, per, ds).inv > 0))) continue;
     const { am, P } = src;
     const f = view.slab ? slabFactor(P[2], view.slab) : SHARP;
     const keep = 1 - f.dim,
       blurPm = BLUR_PM * f.blur;
     if (!am.parts.length || keep <= 1e-4 || !sc.place(P, am.extent + 3 * blurPm)) continue;
-    const [plus, minus] = src.rgb.map((x) => x && unitRgb(x));
+    const [plus, minus] = src.rgb.map((x) => x && unitRgb(x, ds.val));
     const R0 = frameMatrix(am.frame);
     serial++;
     for (const radialPass of [1, 0])
@@ -136,7 +135,7 @@ export function buildInstances(snap, view, opts = {}, scratch = {}) {
           const sign = mix.g[o + 10] < 0 ? -1 : 1;
           const kind = sign * (radialPass ? src.radial : 1);
           const rgb = /** @type {number[]} */ (sign < 0 && minus ? minus : plus);
-          writeRecord(out, count++, p, exposure * columnPeak(w, p), serial, rgb, kind);
+          writeRecord(out, count++, p, exposure * columnPeak(w, p) * ds.inv, serial, rgb, kind);
         }
   }
   if (over && !scratch.warned) {
