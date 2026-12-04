@@ -1,15 +1,16 @@
 /**
- * Browser tests for the Density / Orbitals switch (canvas-first-ui task
- * 21.5; Req 30.14, 30.24): the Developer_Drawer's radio pair as shipped in
- * src/index.html (`#cloudModeSwitch`) and the Toolbar's `clouds` button both
+ * Browser tests for the Cloud_Mode switch (canvas-first-ui tasks 21.5 and
+ * 23.5; Req 30.24, 31.21, 31.24–31.26): the Developer_Drawer's three radios
+ * as shipped in src/index.html (`#cloudModeSwitch`, Combined checked) and the
+ * Toolbar's `clouds` button, which cycles Combined → Orbitals → Density, both
  * set `SimState.view.cloudMode` and mirror each other; the button's icon and
  * accessible name follow the mode; and the orbital layer then draws that
  * mode and points the illustrative label at it (the real Canvas fallback,
- * as without WebGPU).
+ * as without WebGPU), Combined drawing the lobes and the density backdrop.
  */
 import { expect } from '@open-wc/testing';
 import SimState from '#store/SimState.js';
-import { CLOUD_LABELS } from '#utils/toolbarItems.js';
+import { CLOUD_ICONS, CLOUD_LABELS } from '#utils/toolbarItems.js';
 import { bindToolbar } from '#pages/sandbox/sandboxEventsToolbar.js';
 import { SWITCH_ID, bindCloudMode, cloudMode } from '#pages/sandbox/sandboxCloudMode.js';
 import { createOrbitalLayer } from '#pages/sandbox/sandboxOrbitals.js';
@@ -35,7 +36,9 @@ function water() {
   return { nAtoms: 3, atoms: a, nBonds: 2, bonds: b, box: BOX };
 }
 
-describe('Density / Orbitals switch', () => {
+const MODES = ['density', 'orbitals', 'combined'];
+
+describe('Cloud_Mode switch', () => {
   /** @type {HTMLElement} */ let drawer;
   /** @type {HTMLElement | null} */ let host = null;
   before(async () => {
@@ -60,7 +63,9 @@ describe('Density / Orbitals switch', () => {
   const radio = (/** @type {string} */ m) =>
     /** @type {HTMLInputElement} */ (drawer.querySelector(`input[name="cloudMode"][value="${m}"]`));
 
-  it('the shipped switch lists Density and Orbitals as a named radio group, Orbitals checked', () => {
+  const checked = () => MODES.filter((m) => radio(m).checked);
+
+  it('the shipped switch lists Density, Orbitals and Combined as a named radio group, Combined checked', () => {
     const box = /** @type {HTMLElement} */ (drawer.querySelector(`#${SWITCH_ID}`));
     expect([box.getAttribute('role'), box.getAttribute('aria-label')]).to.deep.equal([
       'radiogroup',
@@ -73,8 +78,9 @@ describe('Density / Orbitals switch', () => {
     expect(radios).to.deep.equal([
       ['density', 'Density'],
       ['orbitals', 'Orbitals'],
+      ['combined', 'Combined'],
     ]);
-    expect(radio('orbitals').checked).to.equal(true);
+    expect(checked()).to.deep.equal(['combined']);
   });
 
   it('the drawer radios and the toolbar button set SimState.view.cloudMode and mirror each other', async () => {
@@ -83,30 +89,24 @@ describe('Density / Orbitals switch', () => {
     expect(bindCloudMode()).to.equal(true);
     const btn = item(root, 'clouds');
     const face = () => [btn.getAttribute('aria-label'), btn.querySelector('app-icon')?.name];
-    expect([cloudMode(), radio('orbitals').checked, el.cloudMode]).to.deep.equal([
-      'orbitals',
-      true,
-      'orbitals',
-    ]);
-    expect(face()).to.deep.equal([CLOUD_LABELS.orbitals, 'clouds-orbitals']);
+    const state = () => [cloudMode(), checked(), el.cloudMode, ...face()];
+    /** @param {string} m */
+    const want = (m) => [m, [m], m, CLOUD_LABELS[m], CLOUD_ICONS[m]];
+    expect(state(), 'Combined, the default').to.deep.equal(want('combined'));
 
     radio('density').click();
     await settle();
-    expect([SimState.view.cloudMode, radio('density').checked, el.cloudMode]).to.deep.equal([
-      'density',
-      true,
-      'density',
-    ]);
-    expect(face()).to.deep.equal([CLOUD_LABELS.density, 'clouds-density']);
-
-    btn.click();
+    expect(state()).to.deep.equal(want('density'));
+    radio('orbitals').click();
     await settle();
-    expect([
-      SimState.view.cloudMode,
-      radio('orbitals').checked,
-      radio('density').checked,
-    ]).to.deep.equal(['orbitals', true, false]);
-    expect(face()).to.deep.equal([CLOUD_LABELS.orbitals, 'clouds-orbitals']);
+    expect(state()).to.deep.equal(want('orbitals'));
+
+    // The button cycles Combined → Orbitals → Density → Combined, from wherever it is.
+    for (const m of ['density', 'combined', 'orbitals', 'density']) {
+      btn.click();
+      await settle();
+      expect(state(), `a press to ${m}`).to.deep.equal(want(m));
+    }
   });
 
   it('the orbital layer draws the switched mode and its label follows', async () => {
@@ -132,17 +132,22 @@ describe('Density / Orbitals switch', () => {
     const text = () => host?.querySelector('orbital-label')?.textContent?.trim();
     expect(layer.frame()).to.equal('splat-canvas');
     await settle();
-    expect(text()).to.equal(LABEL_TEXTS.orbitals);
-    const lobes = layer.state().drawn;
-    radio('density').click();
-    expect(layer.frame()).to.equal('splat-canvas');
-    await settle();
-    expect(text()).to.equal(LABEL_TEXTS.density);
-    expect(layer.state().drawn, 'the Density_Mode Gaussians, not the lobes').to.not.equal(lobes);
-    radio('orbitals').click();
-    layer.frame();
-    await settle();
-    expect([text(), layer.state().drawn]).to.deep.equal([LABEL_TEXTS.orbitals, lobes]);
+    expect(text(), 'Combined, the default').to.equal(LABEL_TEXTS.combined);
+    const both = layer.state().drawn;
+    /** @type {Record<string, number>} */
+    const drawn = {};
+    for (const m of ['density', 'orbitals', 'combined']) {
+      radio(m).click();
+      expect(layer.frame()).to.equal('splat-canvas');
+      await settle();
+      expect(text()).to.equal(LABEL_TEXTS[m]);
+      drawn[m] = layer.state().drawn;
+    }
+    expect(drawn.density, 'the Density_Mode Gaussians, not the lobes').to.not.equal(drawn.orbitals);
+    expect(drawn.combined, 'the lobes and the density backdrop').to.equal(
+      drawn.orbitals + drawn.density,
+    );
+    expect(both).to.equal(drawn.combined);
     layer.destroy();
   });
 });

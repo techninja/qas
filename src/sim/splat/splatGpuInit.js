@@ -1,7 +1,8 @@
 /**
  * WebGPU set-up of the Splat_Renderer (splatGpu.js): adapter, device, the
- * two Density_Mode pipelines of splatShaders.js and the two Orbitals_Mode
- * lobe pipelines of splatLobeShaders.js, and a presentation probe on a scratch
+ * two Density_Mode pipelines of splatShaders.js, the two Orbitals_Mode
+ * lobe pipelines of splatLobeShaders.js and the Combined_Mode backdrop tone
+ * of splatBackdrop.js, and a presentation probe on a scratch
  * canvas. It runs before the drawing canvas's context is taken, so any
  * failure (no adapter, a shader or pipeline error, or a device that cannot
  * present to a canvas, as headless SwiftShader on macOS) rejects with the
@@ -10,11 +11,14 @@
  */
 import { SPLAT_WGSL, TONE_WGSL } from '#sim/splat/splatShaders.js';
 import { LOBE_TONE_WGSL, LOBE_WGSL } from '#sim/splat/splatLobeShaders.js';
+import { BACKDROP_TONE_WGSL } from '#sim/splat/splatBackdrop.js';
 
-/** Format of the density target, and of the Orbitals_Mode tint and lobe targets. */
+/** Format of the density target, and of the Orbitals_Mode tint, lobe and minus targets. */
 export const ACC_FORMAT = 'rgba16float';
 const ADD = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
 const MAX = { srcFactor: 'one', dstFactor: 'one', operation: 'max' };
+/** Premultiplied "under": the new layer goes behind what the canvas holds (the Combined_Mode backdrop). */
+const UNDER = { srcFactor: 'one-minus-dst-alpha', dstFactor: 'one', operation: 'add' };
 
 /** Vendor, architecture and fallback flag of an adapter, for honest reporting. @param {any} a */
 export const adapterInfo = (a) => ({
@@ -47,8 +51,9 @@ async function probePresent(device, format) {
 /**
  * @param {any} gpu  `navigator.gpu`
  * @returns {Promise<{ adapter: ReturnType<typeof adapterInfo>, device: any, format: string,
- *   splatPipe: any, tonePipe: any, lobePipe: any, lobeTonePipe: any }>}  the Density_Mode
- *   pipelines (splat, tone) and the Orbitals_Mode lobe pipelines (lobe, lobe tone)
+ *   splatPipe: any, tonePipe: any, lobePipe: any, lobeTonePipe: any, backdropPipe: any }>}  the
+ *   Density_Mode pipelines (splat, tone), the Orbitals_Mode lobe pipelines (lobe, lobe tone) and
+ *   the Combined_Mode backdrop tone (task 23.5), which blends under the lobes on the canvas
  */
 export async function initGpu(gpu) {
   const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
@@ -69,15 +74,17 @@ export async function initGpu(gpu) {
     blend: { color: op, alpha: op },
   });
   try {
-    const [splatPipe, tonePipe, lobePipe, lobeTonePipe] = await Promise.all([
+    const [splatPipe, tonePipe, lobePipe, lobeTonePipe, backdropPipe] = await Promise.all([
       pipe(SPLAT_WGSL, [target(ADD)]),
       pipe(TONE_WGSL, [{ format }]),
-      pipe(LOBE_WGSL, [target(ADD), target(MAX)]),
+      pipe(LOBE_WGSL, [target(ADD), target(MAX), target(MAX)]),
       pipe(LOBE_TONE_WGSL, [{ format }]),
+      pipe(BACKDROP_TONE_WGSL, [{ format, blend: { color: UNDER, alpha: UNDER } }]),
     ]);
     await probePresent(device, format);
     const info = adapterInfo(adapter);
-    return { adapter: info, device, format, splatPipe, tonePipe, lobePipe, lobeTonePipe };
+    const pipes = { splatPipe, tonePipe, lobePipe, lobeTonePipe, backdropPipe };
+    return { adapter: info, device, format, ...pipes };
   } catch (e) {
     device.destroy();
     throw e;

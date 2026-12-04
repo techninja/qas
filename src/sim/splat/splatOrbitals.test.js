@@ -1,6 +1,7 @@
 /**
- * Orbitals_Mode, the default Cloud_Mode (canvas-first-ui task 21.3,
- * Req 30.14–30.18), through the fitted Orbital_Fits: a bonded atom's hybrid
+ * Orbitals_Mode (canvas-first-ui task 21.3, Req 30.14–30.18; its lobes are
+ * also Combined_Mode's, the default since task 23.5), through the fitted
+ * Orbital_Fits: a bonded atom's hybrid
  * lobes point along its bond vectors within a few degrees and its lone pairs
  * lie where VSEPR puts them, each lobe turned on its own; the electrons
  * follow the charge states; π bonds draw p orbitals with both phases;
@@ -43,10 +44,11 @@ const bonded = (Z, symbol, q, bonds, orders) =>
     orders,
   });
 
-test('Orbitals is the default Cloud_Mode', () => {
-  assert.equal(DEFAULT_CLOUD_MODE, 'orbitals');
+test('Orbitals is the default mixture set; Combined, the default Cloud_Mode, draws it for its lobes', () => {
+  assert.equal(DEFAULT_CLOUD_MODE, 'combined'); // task 23.5, Req 31.21
   assert.ok(CLOUD_MODES.includes(DEFAULT_CLOUD_MODE));
   assert.equal(stateMixture(8, 'O', 0, 'nonsense'), stateMixture(8, 'O', 0, 'orbitals'));
+  assert.equal(stateMixture(8, 'O', 0, 'combined'), stateMixture(8, 'O', 0, 'orbitals'));
 });
 
 test('H₂O: the sp³ O–H lobes point along the bonds, the lone pairs ⟂ the bond plane', () => {

@@ -1,22 +1,27 @@
 /**
- * The Density / Orbitals switch of the orbital clouds (canvas-first-ui task
- * 21.5; Req 30.14, 30.24; design §23). The Cloud_Mode lives in
+ * The Cloud_Mode switch of the orbital clouds (canvas-first-ui tasks 21.5
+ * and 23.5; Req 30.24, 31.21–31.25; design §23, §24): Combined (the
+ * default), Orbitals or Density. The Cloud_Mode lives in
  * `SimState.view.cloudMode`, so `persistView` writes it to `ui.view` on the
- * page's slow tick and `restoreView` brings it back on load (an unknown
- * value gives Orbitals, the default). The orbital layer passes it to the
- * Splat_Renderer every frame (`sandboxOrbitals.js`), which also points the
- * illustrative label at the mode it draws.
+ * page's slow tick and `restoreView` brings it back on load (an absent or
+ * unknown value gives Combined, the default; a stored Orbitals or Density
+ * stays). The orbital layer passes it to the Splat_Renderer every frame
+ * (`sandboxOrbitals.js`), which also points the illustrative label at the
+ * mode it draws.
  *
- * Two controls show and set it: the radio pair in the Developer_Drawer's
+ * Two controls show and set it: the three radios in the Developer_Drawer's
  * render toggles (`#cloudModeSwitch`, bound here) and the Toolbar's `clouds`
- * button (`toggleCloudMode`, sandboxEventsToolbar.js). `setCloudMode`
- * mirrors the mode into both. View-only: nothing here sends a Command.
+ * button (`cycleCloudMode`, sandboxEventsToolbar.js: Combined → Orbitals →
+ * Density → Combined). `setCloudMode` mirrors the mode into both. View-only:
+ * nothing here sends a Command.
  * @module pages/sandbox/sandboxCloudMode
  */
 import { viewSettings } from '#sim/renderView.js';
-import { cloudModeOf } from '#sim/splat/splatCloudMode.js';
+import { cloudModeOf, nextCloudMode } from '#sim/splat/splatCloudMode.js';
 
-/** Id of the Developer_Drawer's Density / Orbitals radio group. */
+/** @typedef {import('#sim/splat/splatCloudMode.js').CloudMode} CloudMode */
+
+/** Id of the Developer_Drawer's Cloud_Mode radio group. */
 export const SWITCH_ID = 'cloudModeSwitch';
 /** Name of the switch's radio inputs (their values are the Cloud_Modes). */
 export const SWITCH_NAME = 'cloudMode';
@@ -27,7 +32,7 @@ export const cloudMode = () => cloudModeOf(viewSettings().cloudMode);
 /**
  * Mirror the Cloud_Mode into the drawer's radios and every `<app-toolbar>`.
  * @param {Document | null} [doc]
- * @returns {'density' | 'orbitals'} the mode
+ * @returns {CloudMode} the mode
  */
 export function syncCloudMode(doc = globalThis.document ?? null) {
   const m = cloudMode();
@@ -51,9 +56,9 @@ export function setCloudMode(mode, doc = globalThis.document ?? null) {
   return syncCloudMode(doc);
 }
 
-/** Switch Orbitals ↔ Density (the Toolbar button). @param {Document | null} [doc] */
-export const toggleCloudMode = (doc = globalThis.document ?? null) =>
-  setCloudMode(cloudMode() === 'orbitals' ? 'density' : 'orbitals', doc);
+/** Step to the next Cloud_Mode, Combined → Orbitals → Density → Combined (the Toolbar button). @param {Document | null} [doc] */
+export const cycleCloudMode = (doc = globalThis.document ?? null) =>
+  setCloudMode(nextCloudMode(cloudMode()), doc);
 
 /**
  * Bind the drawer's switch: a checked radio sets its mode. Starts it on the

@@ -4,8 +4,10 @@
  * the Focal_Slab (`slabDepth`, `slabThickness`, pm; task 14.1) are restored
  * from local storage on load and written back when they change. The slab is
  * stored as set; `focalSlab` (renderSlab.js) clamps it to each scene's box.
- * The Cloud_Mode (`cloudMode`, Req 30.24, task 21.5) is stored too; an
- * unknown value restores as the default, Orbitals.
+ * The Cloud_Mode (`cloudMode`, Req 30.24, 31.22, tasks 21.5 and 23.5) is
+ * stored too: a stored 'orbitals', 'density' or 'combined' is kept, and an
+ * absent or unknown value restores as the default, Combined (Req 31.21,
+ * 31.23), so a record saved before task 23.5 keeps its mode.
  *
  * Restore runs once at boot, before the first frame; `persistView` runs on
  * the page's slow tick (about twice a second) and writes only a changed
@@ -37,7 +39,8 @@ export const VIEW_DEFAULTS = Object.freeze({
 
 /**
  * @typedef {{ mode: 'ortho'|'persp', locality: number, zoom: number, panX: number, panY: number,
- *   slabDepth: number, slabThickness: number, cloudMode: 'density'|'orbitals' }} ViewRecord
+ *   slabDepth: number, slabThickness: number,
+ *   cloudMode: import('#sim/splat/splatCloudMode.js').CloudMode }} ViewRecord
  */
 /** @typedef {import('#utils/uiPersist.js').UiStorage} UiStorage */
 

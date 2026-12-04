@@ -28,7 +28,8 @@ import { GAUSS_STRIDE } from '#sim/splat/orbitalMixture.js';
 import { cloudColour, phaseColour } from '#sim/splat/splatCharge.js';
 import { sceneDensity } from '#sim/splat/splatDensity.js';
 import { atomFrame, frameMatrix, toWorld } from '#sim/splat/splatFrame.js';
-import { CLOUD_MODES, DEFAULT_CLOUD_MODE, buildAtomMixture } from '#sim/splat/splatMixtures.js';
+import { buildAtomMixture } from '#sim/splat/splatMixtures.js';
+import { mixtureModeOf } from '#sim/splat/splatCloudMode.js';
 import { sceneBonding } from '#sim/splat/splatOrbitals.js';
 import { displayScale, displayScales } from '#sim/splat/splatPeak.js';
 import { INST_FLOATS, MIN_VAR_PX, columnPeak } from '#sim/splat/splatProject.js';
@@ -59,7 +60,7 @@ const unitRgb = (c, v) => c.map((x) => (x * v) / 255);
  */
 /**
  * @typedef {object} PackOptions
- * @property {string} [mode]  Cloud_Mode (splatMixtures.js CLOUD_MODES)
+ * @property {string} [mode]  the mixture set: 'density', else 'orbitals' (splatCloudMode.js `mixtureModeOf`)
  * @property {number} [exposure]  pm² per electron
  * @property {number} [minVarPx]  anti-aliasing floor, px²
  * @property {number} [maxGaussians]
@@ -77,7 +78,7 @@ const unitRgb = (c, v) => c.map((x) => (x * v) / 255);
 export function buildInstances(snap, view, opts = {}, scratch = {}) {
   const { exposure = DEFAULT_EXPOSURE, minVarPx = MIN_VAR_PX } = opts;
   const { maxGaussians = MAX_GAUSSIANS, compact = false } = opts;
-  const mode = opts.mode && CLOUD_MODES.includes(opts.mode) ? opts.mode : DEFAULT_CLOUD_MODE;
+  const mode = mixtureModeOf(opts.mode);
   const orbitals = mode === 'orbitals';
   const sc = sceneOf(snap, view);
   const bonding = orbitals ? sceneBonding(sc) : () => null;

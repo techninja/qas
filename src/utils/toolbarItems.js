@@ -22,6 +22,7 @@
  * when true (`shownItems`): the Fullscreen_Toggle needs `fullscreenSupported`.
  * @module utils/toolbarItems
  */
+import { cloudModeOf } from '#sim/splat/splatCloudMode.js';
 
 /** @typedef {'tool' | 'action' | 'toggle' | 'popover' | 'drawer'} ItemKind */
 /**
@@ -31,7 +32,7 @@
 /**
  * `panelsHidden` is the Hide_All_Toggle state (Req 3.14, 3.15); `fullscreen`
  * and `fullscreenSupported` are the Fullscreen_Toggle state (Req 25);
- * `cloudMode` is the Cloud_Mode drawn (Req 30.24; absent: Orbitals).
+ * `cloudMode` is the Cloud_Mode drawn (Req 31.25; absent or unknown: Combined).
  * @typedef {{ tool: string, audio: boolean, paused: boolean, autohide: boolean,
  *   popover: string, drawerOpen: boolean, panelsHidden?: boolean, fullscreen?: boolean,
  *   fullscreenSupported?: boolean, cloudMode?: string }} ToolbarView
@@ -42,12 +43,19 @@
  */
 
 /**
- * Faces of the Cloud_Mode button (task 21.5, Req 30.24): its icon shows the
- * mode drawn and its name says the mode and what a press switches to.
+ * Faces of the Cloud_Mode button (tasks 21.5, 23.5; Req 30.24, 31.25): its icon shows the mode
+ * drawn and its name the mode and the next in the cycle (splatCloudMode.js `CLOUD_CYCLE`).
  */
 export const CLOUD_LABELS = Object.freeze({
+  combined: 'Cloud mode: Combined (switch to Orbitals)',
   orbitals: 'Cloud mode: Orbitals (switch to Density)',
-  density: 'Cloud mode: Density (switch to Orbitals)',
+  density: 'Cloud mode: Density (switch to Combined)',
+});
+/** Icon of the Cloud_Mode button by the mode drawn (`UI_ICONS` keys). */
+export const CLOUD_ICONS = Object.freeze({
+  combined: 'clouds-combined',
+  orbitals: 'clouds-orbitals',
+  density: 'clouds-density',
 });
 
 /** @type {readonly ToolbarItem[]} */
@@ -78,7 +86,7 @@ export const TOOLBAR_ITEMS = Object.freeze(
     { key: 'pause', kind: 'action', icon: 'pause', label: 'Pause' },
     { key: 'step', kind: 'action', icon: 'step', label: 'Step one frame' },
     { key: 'developer', kind: 'drawer', icon: 'developer', label: 'Developer drawer', sep: true },
-    { key: 'clouds', kind: 'action', icon: 'clouds-orbitals', label: CLOUD_LABELS.orbitals },
+    { key: 'clouds', kind: 'action', icon: 'clouds-combined', label: CLOUD_LABELS.combined },
     { key: 'panels', kind: 'toggle', icon: 'panels-shown', label: 'Hide all panels (H)' },
     {
       key: 'fullscreen',
@@ -130,10 +138,10 @@ export function toolbarFace(item, v) {
       return { ...f, icon: v.paused ? 'play' : 'pause', label: v.paused ? 'Play' : 'Pause' };
     case 'fullscreen':
       return v.fullscreen ? { ...f, icon: 'fullscreen-exit', label: 'Exit fullscreen' } : f;
-    case 'clouds':
-      return v.cloudMode === 'density'
-        ? { ...f, icon: 'clouds-density', label: CLOUD_LABELS.density }
-        : f;
+    case 'clouds': {
+      const m = cloudModeOf(v.cloudMode);
+      return { ...f, icon: CLOUD_ICONS[m], label: CLOUD_LABELS[m] };
+    }
     case 'step':
       return { ...f, disabled: !v.paused, label: v.paused ? item.label : `${item.label} (pause first)` };
     default:

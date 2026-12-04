@@ -7,6 +7,9 @@ orbital-label {
   pointer-events: none;
 
   & .orbital-label {
+    /* The tag itself takes the pointer, so its tooltip (the reason and the display mapping) shows. */
+    pointer-events: auto;
+    cursor: help;
     display: inline-block;
     padding: 0.1rem 0.4rem;
     border-radius: 4px;

@@ -4,8 +4,13 @@
  * the frame: one instanced draw of screen-space ellipse quads, added into an
  * rgba16float column-density target (signed, order-independent), then the
  * tone map onto the canvas; on the device and pipelines of splatGpuInit.js.
- * `frame(data, count, 'lobes')` draws Orbitals_Mode lobe records instead
- * (splatLobes.js) through the lobe pass of splatGpuLobes.js (task 21.5).
+ * `frame(data, count, 'lobes', lobes)` draws Orbitals_Mode lobe part records
+ * and their packed Gaussians instead (splatLobes.js, `lobes` its result)
+ * through the lobe pass of splatGpuLobes.js (tasks 21.5 and 23.1).
+ * `frame(data, count, 'combined', lobes)` (Combined_Mode, task 23.5) draws
+ * both as two layers: the lobe pass and its tone onto the canvas, then the
+ * density records `data` into the density target and its backdrop tone
+ * (splatBackdrop.js) blended under the lobes.
  *
  * The set-up runs before the canvas context is taken, so a failure leaves
  * the canvas free for the Canvas fallback. A lost device stops drawing and
@@ -24,12 +29,14 @@ const S = { STORAGE: 0x80, COPY_DST: 0x08, UNIFORM: 0x40, RENDER: 0x10, BINDING:
  * @param {any} gpu  `navigator.gpu`
  * @param {{ onLost?: (reason: string) => void }} o
  * @returns {Promise<{ adapter: object,
- *   frame: (data: Float32Array, count: number, kind?: 'density' | 'lobes') => boolean,
+ *   frame: (data: Float32Array, count: number, kind?: 'density' | 'lobes' | 'combined',
+ *     lobes?: { gauss: Float32Array, gaussCount: number, data?: Float32Array,
+ *       count?: number }) => boolean,
  *   resize: () => void, destroy: () => void, lost: () => boolean }>}  rejects with why WebGPU is unusable
  */
 export async function createGpuSplat(canvas, gpu, o) {
   const pipes = await initGpu(gpu);
-  const { adapter, device, format, splatPipe, tonePipe } = pipes;
+  const { adapter, device, format, splatPipe, tonePipe, backdropPipe } = pipes;
   const ctx = canvas.getContext('webgpu');
   if (!ctx) {
     device.destroy();
@@ -46,6 +53,7 @@ export async function createGpuSplat(canvas, gpu, o) {
   /** @type {any} */ let acc = null;
   /** @type {any} */ let splatBind = null;
   /** @type {any} */ let toneBind = null;
+  /** @type {any} */ let backBind = null;
   let isLost = false;
   device.addEventListener?.('uncapturederror', (/** @type {any} */ e) =>
     console.warn('[splat] WebGPU error:', e.error?.message ?? e),
@@ -65,10 +73,12 @@ export async function createGpuSplat(canvas, gpu, o) {
     if (acc && acc.width === w && acc.height === h) return;
     acc?.destroy();
     acc = device.createTexture({ size: [w, h], format: ACC_FORMAT, usage: S.RENDER | S.BINDING });
-    toneBind = device.createBindGroup({
-      layout: tonePipe.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: acc.createView() }],
-    });
+    [toneBind, backBind] = [tonePipe, backdropPipe].map((p) =>
+      device.createBindGroup({
+        layout: p.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: acc.createView() }],
+      }),
+    );
   };
   const ensureInst = (/** @type {number} */ count) => {
     if (count <= instCap) return;
@@ -78,22 +88,34 @@ export async function createGpuSplat(canvas, gpu, o) {
     bindSplat();
   };
   const u = new Float32Array(UNIFORM_BYTES / 4);
-  const pass = (/** @type {any} */ enc, /** @type {any} */ view) =>
+  const pass = (/** @type {any} */ enc, /** @type {any} */ view, load = false) =>
     enc.beginRenderPass({
-      colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
+      colorAttachments: [
+        { view, loadOp: load ? 'load' : 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
+      ],
     });
+  const NO_GAUSS = { gauss: new Float32Array(0), gaussCount: 0 };
   return {
     adapter,
     lost: () => isLost,
-    frame(data, count, kind = 'density') {
+    frame(data, count, kind = 'density', lobeGauss) {
       if (isLost) return false;
       u.set([Math.max(1, canvas.width), Math.max(1, canvas.height)]);
       device.queue.writeBuffer(uni, 0, u);
       const enc = device.createCommandEncoder();
+      const out = ctx.getCurrentTexture().createView();
       if (kind === 'lobes') {
-        lobes.encode(enc, ctx.getCurrentTexture().createView(), data, count);
+        const g = lobeGauss ?? NO_GAUSS;
+        lobes.encode(enc, out, data, g.gaussCount ? count : 0, g);
         device.queue.submit([enc.finish()]);
         return true;
+      }
+      // Combined_Mode (task 23.5): the lobes onto the canvas first, then the density tone at the
+      // backdrop's opacity blended under them, so the − phase's cut-outs keep the backdrop.
+      const both = kind === 'combined';
+      if (both) {
+        const r = /** @type {any} */ (lobeGauss) ?? { data, count: 0, ...NO_GAUSS };
+        lobes.encode(enc, out, r.data, r.gaussCount ? r.count : 0, r);
       }
       ensureAcc();
       ensureInst(count);
@@ -105,9 +127,9 @@ export async function createGpuSplat(canvas, gpu, o) {
         p1.draw(6, count);
       }
       p1.end();
-      const p2 = pass(enc, ctx.getCurrentTexture().createView());
-      p2.setPipeline(tonePipe);
-      p2.setBindGroup(0, toneBind);
+      const p2 = pass(enc, out, both);
+      p2.setPipeline(both ? backdropPipe : tonePipe);
+      p2.setBindGroup(0, both ? backBind : toneBind);
       p2.draw(3);
       p2.end();
       device.queue.submit([enc.finish()]);

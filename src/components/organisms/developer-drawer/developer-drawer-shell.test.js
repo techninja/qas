@@ -22,6 +22,8 @@ const DRAWER_IDS = [
   ...['thermalDomainBadge', 'thermalDomainDesc', 'thermalDomainWiki'],
   ...['renderToggles', 'chkGaussian', 'chkMonteCarlo', 'chkDipoles', 'chkMolLabels'],
   'cloudModeSwitch', // the Density / Orbitals switch (task 21.5)
+  'chkSizeRings', // the Size_Reference rings, off by default (task 23.2)
+  'chkLobeLabels', // the selected atom's per-lobe labels, on by default (task 23.4)
   ...[
     'quarkCanvas',
     'quarkCountReadout',

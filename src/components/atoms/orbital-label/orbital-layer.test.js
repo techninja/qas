@@ -20,8 +20,10 @@ import { expect } from '@open-wc/testing';
 import SimState from '#store/SimState.js';
 import { createSplatRenderer } from '#sim/splat/splatRenderer.js';
 import { buildLobeInstances } from '#sim/splat/splatLobes.js';
+import { buildInstances } from '#sim/splat/splatInstances.js';
 import { CANVAS_SPLAT_MAX_ATOMS, splatClouds } from '#sim/splat/splatChoice.js';
 import { lastAtomPass } from '#sim/rendererAtomPass.js';
+import { lastCloudOverlay } from '#sim/rendererCloudLabels.js';
 import { createOrbitalLayer } from '#pages/sandbox/sandboxOrbitals.js';
 import { viewTransform } from '#sim/renderTransform.js';
 import { ATOM_STRIDE, BOND_STRIDE } from '#sim/simProtocolLayout.js';
@@ -111,8 +113,13 @@ describe('orbital clouds layer: renderer selection and fallback', () => {
     snapshot: water,
     view: () => view(sim),
   });
-  /** Records the real splat Canvas fallback draws for the water: Orbitals_Mode lobes (task 21.5). */
-  const drawnByCanvas = () => buildLobeInstances(water(), view(sim)).count;
+  /**
+   * Records the real splat Canvas fallback draws for the water in Combined_Mode, the default
+   * (task 23.5): the Orbitals_Mode lobes (task 21.5) and the Density_Mode backdrop.
+   */
+  const drawnByCanvas = () =>
+    buildLobeInstances(water(), view(sim)).count +
+    buildInstances(water(), view(sim), { mode: 'density', compact: true, display: true }).count;
 
   it('without WebGPU: splat canvas up to the threshold, glow above it or toggled off; label only with clouds', async () => {
     const layer = createOrbitalLayer({ ...opts(), gpu: undefined });
@@ -232,15 +239,24 @@ describe('orbital clouds layer: the 2D overlay pass stays on top', () => {
     ).to.equal(sim);
     expect(pickAtom(v._sx, v._sy)?.id).to.equal(o);
 
-    /** Alpha of #simCanvas inside the O core, 7 px from its centre away from the bonds. */
+    /**
+     * Alpha of #simCanvas inside the O core, 7 px from its centre (outside its Nucleus_Marker)
+     * in the direction farthest from the bonds and, over the clouds, from the O's label.
+     */
     const coreAlpha = () => {
       const by = lastView().byId;
       const a = by.get(o);
-      const [px, py] = parallax(a.z ?? 0);
-      const u = hs.map((h) => [by.get(h)._sx - a._sx, by.get(h)._sy - a._sy]);
-      const [ux, uy] = [u[0][0] + u[1][0], u[0][1] + u[1][1]];
-      const n = Math.hypot(ux, uy) || 1;
-      const [x, y] = [a._sx + px - (7 * ux) / n, a._sy + py - (7 * uy) / n];
+      const [px, py] = splatClouds() ? [0, 0] : parallax(a.z ?? 0);
+      const avoid = hs.map((h) => Math.atan2(by.get(h)._sy - a._sy, by.get(h)._sx - a._sx));
+      const label = lastCloudOverlay().boxes.find((b) => b.id === o && b.kind === 'atom');
+      if (splatClouds() && label) avoid.push(Math.atan2(label.y - a._sy, label.x - a._sx));
+      let [best, clear] = [0, -1];
+      for (let i = 0; i < 64; i++) {
+        const t = (i / 64) * 2 * Math.PI;
+        const c = Math.min(...avoid.map((u) => Math.abs(Math.atan2(Math.sin(t - u), Math.cos(t - u))))); // prettier-ignore
+        if (c > clear) [best, clear] = [t, c];
+      }
+      const [x, y] = [a._sx + px + 7 * Math.cos(best), a._sy + py + 7 * Math.sin(best)];
       const g = /** @type {CanvasRenderingContext2D} */ (sim.getContext('2d'));
       return g.getImageData(Math.round(x), Math.round(y), 1, 1).data[3];
     };

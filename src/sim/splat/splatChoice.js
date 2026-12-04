@@ -33,6 +33,17 @@
  * threshold.out`): Orbitals 0.6–1.8 ms up to 64 atoms, 6.4 ms at 128 (h2_cl2)
  * and 3.0 ms at 192 (knallgas_3d); Density unchanged, 7.4 ms at 128. Both
  * modes go over 4.5 ms at 128 atoms, so the threshold stays at 64.
+ *
+ * Re-measured for the full-fit lobe silhouettes (task 23.1, `.check/cfui-23.1/
+ * threshold.out`): Orbitals 1.4–2.9 ms up to 64 atoms at 60 fps, 10.6 ms at
+ * 128 (h2_cl2, 33 fps) and 7.8 ms at 192 (knallgas_3d); Density 1.6–3.5 ms up
+ * to 64 and 9.2 ms at 128 on the same, busier run. Both stay under 4.5 ms up
+ * to 64 atoms and go over it at 128, so the threshold stays at 64.
+ *
+ * Re-measured for Combined_Mode, the default (task 23.5, `.check/cfui-23.5/
+ * threshold.out`), which draws both passes: 4.8 ms at 45 atoms (water_cluster,
+ * 59.5 fps) and 2.5 ms at 64 (argon_cluster), against Orbitals 3.1 and 1.7 ms;
+ * 15.3 ms at 128 (h2_cl2, 28 fps). The threshold stays at 64.
  */
 export const CANVAS_SPLAT_MAX_ATOMS = 64;
 

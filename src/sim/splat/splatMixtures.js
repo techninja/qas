@@ -11,7 +11,8 @@
  *   shape of its n* scaled by its 1/ζ. The nodeless Slater radial function
  *   is the same for every l, so that is the exact spherical average, and for
  *   the neutral main-group elements it is the same mixture `densityFit` gives.
- * - Orbitals_Mode (the default, task 21.3): a bonded atom draws the hybrid
+ * - Orbitals_Mode (the default mixture set, task 21.3; Combined_Mode draws
+ *   both sets in two passes, task 23.5): a bonded atom draws the hybrid
  *   lobes of its bond orders and coordination, each with its own rotation
  *   (splatOrbitals.js); an unbonded atom, or one no hybrid covers, the
  *   occupied valence orbitals by Hund's rule (`atomOrbitals`), each mixture
@@ -31,7 +32,7 @@ import { chargeStates } from '#sim/splat/splatCharge.js';
 import { compactMixture, packMixture } from '#sim/splat/splatCompact.js';
 import { nobleShell } from '#sim/splat/splatHybrid.js';
 import { hybridLobes, lobeParts } from '#sim/splat/splatOrbitals.js';
-import { CLOUD_MODES, DEFAULT_CLOUD_MODE } from '#sim/splat/splatCloudMode.js';
+import { CLOUD_MODES, DEFAULT_CLOUD_MODE, mixtureModeOf } from '#sim/splat/splatCloudMode.js';
 
 export { CLOUD_MODES, DEFAULT_CLOUD_MODE };
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -104,7 +105,7 @@ const cache = new Map();
  * @returns {AtomMixture}
  */
 export function stateMixture(Z, symbol, q, mode, compact = false) {
-  const m = CLOUD_MODES.includes(mode) ? mode : DEFAULT_CLOUD_MODE;
+  const m = mixtureModeOf(mode);
   const c = compact && m === 'orbitals';
   const key = `${m}|${Z}|${q}|${c ? 'c' : ''}`;
   let mix = cache.get(key);
@@ -129,7 +130,7 @@ export function stateMixture(Z, symbol, q, mode, compact = false) {
  * @returns {{ frame: number[][], parts: MixturePart[], extent: number }}
  */
 export function buildAtomMixture(atom, mode, frame, compact = false, bonding = null) {
-  const m = CLOUD_MODES.includes(mode) ? mode : DEFAULT_CLOUD_MODE;
+  const m = mixtureModeOf(mode);
   const lobes = m === 'orbitals' && bonding?.bonds.length ? hybridLobes(atom.Z, bonding) : null;
   /** @type {MixturePart[]} */
   const parts = chargeStates(atom.q, atom.Z).flatMap((st) => {

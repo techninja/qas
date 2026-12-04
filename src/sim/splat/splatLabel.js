@@ -2,8 +2,8 @@
  * The illustrative label of the orbital clouds (Req 21.5, 30.19): one
  * `<orbital-label>` corner tag in the drawing canvas's container, shown
  * while a Splat_Renderer (WebGPU or Canvas fallback) is alive, naming the
- * Cloud_Mode drawn ("Orbitals: illustrative (classical kernel)" in the
- * default Orbitals_Mode).
+ * Cloud_Mode drawn ("Orbitals + density: illustrative (classical kernel)"
+ * in the default Combined_Mode, task 23.5).
  * @module sim/splat/splatLabel
  */
 import '#atoms/orbital-label/index.js';

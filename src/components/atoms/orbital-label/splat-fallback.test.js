@@ -1,15 +1,17 @@
 /**
  * Browser tests for the Splat_Renderer's feature detection and Canvas
- * fallback (canvas-first-ui tasks 15.1 and 21.2, Req 21.2, 21.5, 30.11):
- * without `navigator.gpu` it reports `supported: false` with the reason,
- * draws every projected Gaussian of both Cloud_Modes with the Canvas 2D
- * fallback, and shows the illustrative label until destroyed; where WebGPU
- * is present but unusable it still never throws.
+ * fallback (canvas-first-ui tasks 15.1, 21.2 and 23.5, Req 21.2, 21.5,
+ * 30.11, 31.20): without `navigator.gpu` it reports `supported: false` with
+ * the reason, draws every record of the three Cloud_Modes with the Canvas 2D
+ * fallback (Combined_Mode: the lobes over a faint density backdrop), and
+ * shows the illustrative label until destroyed; where WebGPU is present but
+ * unusable it still never throws.
  */
 import { expect } from '@open-wc/testing';
 import { createSplatRenderer } from '#sim/splat/splatRenderer.js';
 import { buildInstances } from '#sim/splat/splatInstances.js';
 import { buildLobeInstances } from '#sim/splat/splatLobes.js';
+import { BACKDROP } from '#sim/splat/splatBackdrop.js';
 import { viewTransform } from '#sim/renderTransform.js';
 import { ATOM_STRIDE, BOND_STRIDE } from '#sim/simProtocolLayout.js';
 import { EL_SYMBOLS } from '#sim/elementTable.js';
@@ -69,17 +71,30 @@ describe('Splat_Renderer feature detection and Canvas fallback', () => {
     expect(r.kind).to.equal('canvas');
     expect(r.reason).to.match(/navigator\.gpu/);
     expect(host.querySelectorAll('orbital-label').length).to.equal(1);
-    for (const mode of ['density', 'orbitals']) {
-      // Orbitals_Mode draws one record per lobe and phase (task 21.5), Density_Mode one per Gaussian.
-      const n =
-        mode === 'orbitals'
-          ? buildLobeInstances(water(), view(c)).count
-          : buildInstances(water(), view(c), { mode, compact: true }).count;
-      expect(r.draw(water(), view(c), mode), `${mode}: one per record`).to.equal(n);
+    // Orbitals_Mode draws one record per lobe and phase (task 21.5), Density_Mode one per
+    // Gaussian, and Combined_Mode both (task 23.5).
+    const lobes = buildLobeInstances(water(), view(c)).count;
+    const dens = buildInstances(water(), view(c), { mode: 'density', compact: true }).count;
+    const want = { orbitals: lobes, density: dens, combined: lobes + dens };
+    /** @type {Record<string, Uint8ClampedArray>} */
+    const alpha = {};
+    for (const mode of /** @type {const} */ (['density', 'orbitals', 'combined'])) {
+      expect(r.draw(water(), view(c), mode), `${mode}: one per record`).to.equal(want[mode]);
       const p = painted(c);
       expect(p.n, mode).to.be.greaterThan(500);
       expect(p.at, `${mode}: the O cloud covers its nucleus`).to.be.greaterThan(40);
+      const d = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(0, 0, W, H).data; // prettier-ignore
+      alpha[mode] = d.filter((_, i) => i % 4 === 3);
     }
+    // The backdrop shows where no lobe draws, faint: at most its opacity.
+    let [extra, top] = [0, 0];
+    alpha.combined.forEach((a, i) => {
+      if (alpha.orbitals[i] > 2 || a <= 8) return;
+      extra++;
+      top = Math.max(top, a);
+    });
+    expect(extra, 'backdrop pixels outside the lobes').to.be.greaterThan(200);
+    expect(top / 255, 'the backdrop stays faint').to.be.at.most(BACKDROP.alpha + 0.02);
     r.destroy();
     expect(host.querySelector('orbital-label')).to.equal(null);
   });

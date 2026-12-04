@@ -7,12 +7,21 @@
  * fallback, which draws the same projected Gaussians as 2D gradients
  * (splatCanvas.js). Both read only Snapshot fields and the view's Camera
  * transform (Req 21.6) and show the illustrative label (Req 21.5).
- * Density_Mode draws the summed fitted Gaussians (buildInstances);
- * Orbitals_Mode draws one merged Gaussian per lobe and phase, normalised to
- * its orbital's peak and combined by a per-pixel max (splatLobes.js, task
- * 21.5), so overlapping lobes stay distinct and both phases read.
+ * Density_Mode draws the summed fitted Gaussians (buildInstances), each
+ * atom over its own peak with its absolute density as the colour's value
+ * (splatDisplay.js, task 23.2), so a diffuse cloud keeps its true size;
+ * Orbitals_Mode draws each lobe from its full fitted mixture, normalised to
+ * its orbital's peak, thresholded at the iso level, shaded as a surface and
+ * combined by a per-pixel max (splatLobes.js, tasks 21.5 and 23.1), so
+ * overlapping lobes stay distinct and both phases read; the Canvas fallback
+ * draws each lobe's precomputed silhouette (splatLobeContour.js).
+ * Combined_Mode, the default (task 23.5), draws the Orbitals_Mode lobes
+ * over the Density_Mode records as a faint, desaturated backdrop
+ * (splatBackdrop.js). Each draw publishes the lobes it drew
+ * (splatLobeList.js `drawnLobes`, none in Density_Mode) for the
+ * Canvas_Renderer's per-lobe labels (task 23.4).
  *
- *   const r = await createSplatRenderer(canvas, { mode: 'orbitals' });
+ *   const r = await createSplatRenderer(canvas, { mode: 'combined' });
  *   r.supported;                   // true: WebGPU; false: Canvas fallback (r.reason says why)
  *   r.draw(snapshot, view, mode?); // decodeSnapshot() result, buildView() result → records drawn
  *   r.resize(); r.destroy();
@@ -28,10 +37,12 @@
  */
 import { DEFAULT_EXPOSURE, buildInstances } from '#sim/splat/splatInstances.js';
 import { buildLobeInstances } from '#sim/splat/splatLobes.js';
+import { publishLobes } from '#sim/splat/splatLobeList.js';
 import { CLOUD_MODES, DEFAULT_CLOUD_MODE } from '#sim/splat/splatMixtures.js';
 import { createGpuSplat } from '#sim/splat/splatGpu.js';
 import { createCanvasSplat } from '#sim/splat/splatCanvas.js';
 import { labelMode, mountLabel } from '#sim/splat/splatLabel.js';
+import { backdropRecords } from '#sim/splat/splatBackdrop.js';
 
 export { DEFAULT_EXPOSURE };
 
@@ -57,6 +68,7 @@ export async function createSplatRenderer(canvas, opts = {}) {
     minVarPx: opts.minVarPx,
     maxGaussians: opts.maxGaussians,
     compact: false,
+    display: true, // the per-atom display mapping (splatDisplay.js, task 23.2)
   };
   const mode = CLOUD_MODES.includes(opts.mode ?? '') ? opts.mode : DEFAULT_CLOUD_MODE;
   const gpu = 'gpu' in opts ? opts.gpu : globalThis.navigator?.gpu;
@@ -98,21 +110,29 @@ export async function createSplatRenderer(canvas, opts = {}) {
     lost: () => lost || (impl.lost() ? 'no drawing context' : ''),
     /**
      * Draw a Snapshot under a view in a Cloud_Mode (default the renderer's);
-     * returns the Gaussians drawn (0 if lost).
+     * returns the records drawn (Combined_Mode: lobe parts + density; 0 if lost).
      * @param {import('#sim/splat/splatInstances.js').Snapshot} snapshot
      * @param {import('#sim/splat/splatInstances.js').SplatView} view
      * @param {string} [m]
      */
     draw(snapshot, view, m) {
       if (!snapshot || !view?.xf || impl.lost()) return 0;
-      const opt = { ...pack, mode: m && CLOUD_MODES.includes(m) ? m : mode };
-      if (opts.label !== false) labelMode(canvas, opt.mode);
-      if (opt.mode === 'orbitals') {
-        const r = buildLobeInstances(snapshot, view, { minVarPx: opt.minVarPx }, lobeScratch);
-        return impl.frame(r.data, r.count, 'lobes') ? r.count : 0;
+      const cm = m && CLOUD_MODES.includes(m) ? m : mode;
+      if (opts.label !== false) labelMode(canvas, cm);
+      const opt = { ...pack, mode: 'density' };
+      if (cm === 'density') {
+        publishLobes(null);
+        const { data, count } = buildInstances(snapshot, view, opt, scratch);
+        return impl.frame(data, count, 'density') ? count : 0;
       }
-      const { data, count } = buildInstances(snapshot, view, opt, scratch);
-      return impl.frame(data, count, 'density') ? count : 0;
+      const lo = { minVarPx: opt.minVarPx, shapes: !supported };
+      const r = buildLobeInstances(snapshot, view, lo, lobeScratch);
+      publishLobes(r.lobeList); // the lobes drawn, for the overlay's labels (task 23.4)
+      if (cm === 'orbitals') return impl.frame(r.data, r.count, 'lobes', r) ? r.count : 0;
+      // Combined_Mode (task 23.5): the Density_Mode records, desaturated, under the lobes.
+      const d = buildInstances(snapshot, view, opt, scratch);
+      backdropRecords(d.data, d.count);
+      return impl.frame(d.data, d.count, 'combined', r) ? r.count + d.count : 0;
     },
     resize: () => impl.resize(),
     destroy() {
