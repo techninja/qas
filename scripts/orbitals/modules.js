@@ -28,8 +28,8 @@ export const shapeName = (ns, tag) => {
 const grid = (/** @type {{ nr: number, nu: number, nphi: number }} */ g) =>
   `${g.nr}×${g.nu}×${g.nphi}`;
 
-/** @param {string} form @param {any} v */
-const entry = (form, v) =>
+/** One form's entry of a shapes module. @param {string} form @param {any} v */
+export const entry = (form, v) =>
   v.lobes
     ? `${form}: { dirs: ${JSON.stringify(v.dirs).replace(/,/g, ', ')}, lobes: [${v.lobes.map((l) => fitText(l, SHAPE_DIGITS)).join(', ')}] },`
     : `${form}: ${fitText(v, SHAPE_DIGITS)},`;

@@ -8,7 +8,10 @@
  * 'orbitals' or 'density'). Its tooltip (`title`) and accessible name give
  * the reason and the display mapping (Req 31.11, task 23.2: splatDisplay.js;
  * the Combined_Mode backdrop: splatBackdrop.js), from the mapping's own
- * numbers.
+ * numbers. `lobeStyle` is the Lobe_Style drawn (task 25.1, Req 32.8): in
+ * 'textbook' the Orbitals and Combined labels name the textbook shape and
+ * the tooltip says how it differs from the faithful one ('faithful', the
+ * default).
  * @module components/atoms/orbital-label
  */
 import { html, define } from 'hybrids';
@@ -16,6 +19,7 @@ import { DISPLAY } from '#sim/splat/splatDisplay.js';
 import { LOBE_STYLE } from '#sim/splat/splatLobeStyle.js';
 import { BACKDROP } from '#sim/splat/splatBackdrop.js';
 import { DEFAULT_CLOUD_MODE, cloudModeOf } from '#sim/splat/splatCloudMode.js';
+import { DEFAULT_LOBE_STYLE, lobeStyleOf } from '#sim/splat/splatLobeStyle.js';
 
 const KERNEL = 'The physics kernel is classical and carries no electrons. ';
 const pc = (/** @type {number} */ x) => `${Math.round(100 * x)} %`;
@@ -65,20 +69,41 @@ export const LABEL_DETAILS = Object.freeze({
 export const LABEL_TEXT = LABEL_TEXTS[DEFAULT_CLOUD_MODE];
 export const LABEL_DETAIL = LABEL_DETAILS[DEFAULT_CLOUD_MODE];
 
+/** Label text in the textbook Lobe_Style (task 25.1, Req 32.8), by the Cloud_Modes it changes. */
+export const TEXTBOOK_TEXTS = Object.freeze({
+  orbitals: 'Orbitals (textbook shape): illustrative',
+  combined: 'Orbitals (textbook shape) + density: illustrative',
+});
+/** How the textbook shape differs from the faithful one: the tooltip's last line in that style. */
+export const TEXTBOOK_NOTE =
+  'Textbook shape: each lobe is its angular part squared again, |Y|⁴, times a smooth radial ' +
+  'envelope whose radial probability peaks at the orbital’s mean radius ⟨r⟩, so it is the ' +
+  'cusped teardrop textbooks draw, sized by its atom. The faithful shape (the default) draws ' +
+  'the computed |ψ|², where the s and p share one radial part, so a hybrid lobe is a blunt ' +
+  'egg. The lobe style is set in the Developer drawer.';
+
+/**
+ * The label's text and reason for Cloud_Mode `mode` and Lobe_Style `style` (each the default
+ * when unknown); Density_Mode reads the same in either style (Req 32.9).
+ * @param {unknown} mode @param {unknown} [style] @returns {{ text: string, detail: string }}
+ */
+export function labelOf(mode, style) {
+  const k = cloudModeOf(mode);
+  if (k === 'density' || lobeStyleOf(style) !== 'textbook')
+    return { text: LABEL_TEXTS[k], detail: LABEL_DETAILS[k] };
+  return { text: TEXTBOOK_TEXTS[k], detail: `${LABEL_DETAILS[k]} ${TEXTBOOK_NOTE}` };
+}
+
 export default define({
   tag: 'orbital-label',
   mode: DEFAULT_CLOUD_MODE,
+  lobeStyle: DEFAULT_LOBE_STYLE,
   render: {
-    value: ({ mode }) => {
-      const k = cloudModeOf(mode);
+    value: ({ mode, lobeStyle }) => {
+      const { text, detail } = labelOf(mode, lobeStyle);
       return html`
-        <span
-          class="orbital-label"
-          role="note"
-          title="${LABEL_DETAILS[k]}"
-          aria-label="${LABEL_TEXTS[k]}. ${LABEL_DETAILS[k]}"
-        >
-          ${LABEL_TEXTS[k]}
+        <span class="orbital-label" role="note" title="${detail}" aria-label="${text}. ${detail}">
+          ${text}
         </span>
       `;
     },

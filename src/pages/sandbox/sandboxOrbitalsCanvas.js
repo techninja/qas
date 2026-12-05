@@ -41,17 +41,18 @@ export function showLayer(layers, on) {
 
 /**
  * Match the layer's canvas to `sim` (a resize clears it, so it is redrawn
- * now), then draw the Snapshot under the view in Cloud_Mode `mode` (the
- * default when absent) and point the illustrative label over `sim` at that
- * mode (Req 30.19); returns the Gaussians drawn.
+ * now), then draw the Snapshot under the view in Cloud_Mode `mode` and
+ * Lobe_Style `style` (each the default when absent; task 25.1) and point the
+ * illustrative label over `sim` at them (Req 30.19, 32.8); returns the
+ * Gaussians drawn.
  * @param {Layer} l @param {HTMLCanvasElement} sim @param {any} snap @param {any} view
- * @param {string} [mode]
+ * @param {string} [mode] @param {string} [style]
  */
-export function drawLayer(l, sim, snap, view, mode) {
+export function drawLayer(l, sim, snap, view, mode, style) {
   if (l.c.width !== sim.width || l.c.height !== sim.height) {
     [l.c.width, l.c.height] = [sim.width, sim.height];
     l.r.resize();
   }
-  labelMode(sim, mode);
-  return l.r.draw(snap, view, mode);
+  labelMode(sim, mode, style);
+  return l.r.draw(snap, view, mode, style);
 }

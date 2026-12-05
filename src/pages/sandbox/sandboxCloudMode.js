@@ -18,6 +18,7 @@
  */
 import { viewSettings } from '#sim/renderView.js';
 import { cloudModeOf, nextCloudMode } from '#sim/splat/splatCloudMode.js';
+import { bindLobeStyle } from '#pages/sandbox/sandboxLobeStyle.js';
 
 /** @typedef {import('#sim/splat/splatCloudMode.js').CloudMode} CloudMode */
 
@@ -62,11 +63,13 @@ export const cycleCloudMode = (doc = globalThis.document ?? null) =>
 
 /**
  * Bind the drawer's switch: a checked radio sets its mode. Starts it on the
- * restored mode.
+ * restored mode. The Lobe_Style radios beside it are bound too
+ * (sandboxLobeStyle.js, task 25.1).
  * @param {Document} [doc]
  * @returns {boolean} false when the switch is missing
  */
 export function bindCloudMode(doc = document) {
+  bindLobeStyle(doc);
   const box = doc.getElementById(SWITCH_ID);
   if (!box) return false;
   box.addEventListener('change', (e) => {

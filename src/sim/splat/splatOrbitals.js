@@ -44,19 +44,21 @@ const cache = new Map();
 
 /**
  * Cached one-electron mixture (pm, on +z) of `form` (a hybrid kind: its lobe 0;
- * or 'pz') on the s subshell of Z in integer charge state q; null when the
- * state has no s with a p shell beside it, or no such fit.
+ * or 'pz') on the s subshell of Z in integer charge state q, in Lobe_Style
+ * `style` (task 25.1); null when the state has no s with a p shell beside it,
+ * or no such fit.
  * @param {number} Z @param {number} q @param {string} form @param {boolean} compact
+ * @param {string} [style]  'faithful' (default) or 'textbook'
  */
-export function lobeMixture(Z, q, form, compact) {
-  const key = `${Z}|${q}|${form}|${compact ? 'c' : ''}`;
+export function lobeMixture(Z, q, form, compact, style = 'faithful') {
+  const key = `${Z}|${q}|${form}|${compact ? 'c' : ''}|${style}`;
   if (cache.has(key)) return /** @type {AtomMixture | null} */ (cache.get(key));
   const s = valenceShell(Z, q).find((x) => x.l === 0 && x.nStar > 1);
-  const pz = s && shapeOf(s.nStar, 'pz');
+  const pz = s && shapeOf(s.nStar, 'pz', style);
   const g =
     form === 'pz'
       ? s && pz && transformMixture(pz.g, I, shellUnit(s))
-      : hybridFit(Z, form, q)?.lobes[0];
+      : hybridFit(Z, form, q, style)?.lobes[0];
   const mix = g ? packMixture(compact ? compactMixture(g) : g) : null;
   cache.set(key, mix);
   return mix;
@@ -89,13 +91,13 @@ export function hybridLobes(Z, b) {
  * mixture, its weight (the state's weight × the lobe's electrons) and its
  * rotation; null when the state has no hybrid fit.
  * @param {HybridLobes} L @param {number} Z @param {{ q: number, w: number }} st
- * @param {boolean} [compact]  the Canvas fallback's merged lobes
+ * @param {boolean} [compact]  the Canvas fallback's merged lobes @param {string} [style]  Lobe_Style
  * @returns {{ mix: AtomMixture, w: number, R: number[], lobe: string }[] | null}  `lobe` names
  *   the lobe (its role and index), the same in each charge state
  */
-export function lobeParts(L, Z, st, compact = false) {
-  const lobe = lobeMixture(Z, st.q, L.h.kind, compact);
-  const p = L.h.pi ? lobeMixture(Z, st.q, 'pz', compact) : null;
+export function lobeParts(L, Z, st, compact = false, style = 'faithful') {
+  const lobe = lobeMixture(Z, st.q, L.h.kind, compact, style);
+  const p = L.h.pi ? lobeMixture(Z, st.q, 'pz', compact, style) : null;
   if (!lobe || (L.h.pi && !p)) return null;
   const e = lobeElectrons(L.h, shellStats(Z, st.q).electrons);
   return L.dirs.flatMap(({ role, R }, i) => {

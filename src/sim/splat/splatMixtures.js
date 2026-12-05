@@ -19,7 +19,8 @@
  *   × its electrons, in the fixed lab frame (unbonded) or the bond frame. A
  *   noble-gas shell (Ar, Na⁺, Cl⁻) draws its spherical average
  *   (`shellDensity`). `compact` (the Canvas fallback) merges each orbital's
- *   lobes per phase (splatCompact.js).
+ *   lobes per phase (splatCompact.js). The Lobe_Style `style` (task 25.1)
+ *   picks the faithful or the textbook p, hybrid and d shapes.
  *
  * A partial charge is drawn as its two integer charge states (splatCharge.js
  * `chargeStates`), so the cloud's size and electrons follow the charge.
@@ -75,16 +76,17 @@ const densityMixture = (Z, symbol, q) => (q === 0 && densityFit(symbol)) || shel
  * Orbitals_Mode mixture (pm) of Z in integer charge state q, without hybrids,
  * and the orbital each Gaussian draws (`2px`, …; `shell` for a noble shell).
  * @param {number} Z @param {number} q @param {boolean} compact  lobes merged per phase
+ * @param {string} style  Lobe_Style
  * @returns {{ flat: number[], keys: string[] }}
  */
-function orbitalsMixture(Z, q, compact) {
+function orbitalsMixture(Z, q, compact, style) {
   if (nobleShell(Z, q)) {
     const flat = shellDensity(Z, q);
     return { flat, keys: Array(flat.length / GAUSS_STRIDE).fill('shell') };
   }
   /** @type {number[]} */ const flat = [];
   /** @type {string[]} */ const keys = [];
-  for (const o of atomOrbitals(Z, q)) {
+  for (const o of atomOrbitals(Z, q, style)) {
     if (!o.g) continue;
     const g = weighted(compact ? compactMixture(o.g) : o.g, o.e);
     flat.push(...g);
@@ -98,19 +100,19 @@ const cache = new Map();
 
 /**
  * Cached atom-frame mixture of Z (`symbol`) in integer charge state q and
- * Cloud_Mode `mode` (Orbitals_Mode without hybrids), `compact` for the
- * Canvas fallback; empty when the state draws no electrons (H⁺).
+ * Cloud_Mode `mode` (Orbitals_Mode without hybrids, in Lobe_Style `style`),
+ * `compact` for the Canvas fallback; empty when the state draws no electrons (H⁺).
  * @param {number} Z @param {string} symbol @param {number} q @param {string} mode
- * @param {boolean} [compact]
- * @returns {AtomMixture}
+ * @param {boolean} [compact] @param {string} [style] @returns {AtomMixture}
  */
-export function stateMixture(Z, symbol, q, mode, compact = false) {
+export function stateMixture(Z, symbol, q, mode, compact = false, style = 'faithful') {
   const m = mixtureModeOf(mode);
   const c = compact && m === 'orbitals';
-  const key = `${m}|${Z}|${q}|${c ? 'c' : ''}`;
+  const t = m === 'orbitals' && style === 'textbook' ? 'textbook' : '';
+  const key = `${m}|${Z}|${q}|${c ? 'c' : ''}${t}`;
   let mix = cache.get(key);
   if (!mix) {
-    const orb = m === 'orbitals' ? orbitalsMixture(Z, q, c) : null;
+    const orb = m === 'orbitals' ? orbitalsMixture(Z, q, c, t || 'faithful') : null;
     mix = orb ? packMixture(orb.flat, orb.keys) : packMixture(densityMixture(Z, symbol, q));
     cache.set(key, mix);
   }
@@ -127,16 +129,17 @@ export function stateMixture(Z, symbol, q, mode, compact = false) {
  * @param {string} mode @param {number[][]} frame  `atomFrame` (splatFrame.js)
  * @param {boolean} [compact]  the Canvas fallback's merged lobes
  * @param {Bonding | null} [bonding]  the atom's bonds this frame (splatOrbitals.js `sceneBonding`)
+ * @param {string} [style]  Lobe_Style of the Orbitals_Mode lobes
  * @returns {{ frame: number[][], parts: MixturePart[], extent: number }}
  */
-export function buildAtomMixture(atom, mode, frame, compact = false, bonding = null) {
+export function buildAtomMixture(atom, mode, frame, compact = false, bonding = null, style) {
   const m = mixtureModeOf(mode);
   const lobes = m === 'orbitals' && bonding?.bonds.length ? hybridLobes(atom.Z, bonding) : null;
   /** @type {MixturePart[]} */
   const parts = chargeStates(atom.q, atom.Z).flatMap((st) => {
     const hybrid =
-      lobes && !nobleShell(atom.Z, st.q) ? lobeParts(lobes, atom.Z, st, compact) : null;
-    return hybrid ?? [{ mix: stateMixture(atom.Z, atom.symbol, st.q, m, compact), w: st.w }];
+      lobes && !nobleShell(atom.Z, st.q) ? lobeParts(lobes, atom.Z, st, compact, style) : null;
+    return hybrid ?? [{ mix: stateMixture(atom.Z, atom.symbol, st.q, m, compact, style), w: st.w }];
   });
   const drawn = parts.filter((p) => p.mix.n > 0 && p.w > 0);
   return {

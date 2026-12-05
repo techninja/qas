@@ -7,7 +7,9 @@
  * The Cloud_Mode (`cloudMode`, Req 30.24, 31.22, tasks 21.5 and 23.5) is
  * stored too: a stored 'orbitals', 'density' or 'combined' is kept, and an
  * absent or unknown value restores as the default, Combined (Req 31.21,
- * 31.23), so a record saved before task 23.5 keeps its mode.
+ * 31.23), so a record saved before task 23.5 keeps its mode. The Lobe_Style
+ * (`lobeStyle`, task 25.1, Req 32.11, 32.12) is kept when it is 'faithful' or
+ * 'textbook' and restores as 'faithful', the default, otherwise.
  *
  * Restore runs once at boot, before the first frame; `persistView` runs on
  * the page's slow tick (about twice a second) and writes only a changed
@@ -21,6 +23,7 @@ import { viewSettings } from '#sim/renderView.js';
 import { clampSlabDepth, clampSlabThickness, SLAB_DEFAULT_PM } from '#sim/renderSlab.js';
 import { cameraOf } from '#pages/sandbox/sandboxFieldCamera.js';
 import { DEFAULT_CLOUD_MODE, cloudModeOf } from '#sim/splat/splatCloudMode.js';
+import { DEFAULT_LOBE_STYLE, lobeStyleOf } from '#sim/splat/splatLobeStyle.js';
 
 /** Record name inside the `ui.` namespace. */
 export const VIEW_KEY = 'view';
@@ -35,12 +38,14 @@ export const VIEW_DEFAULTS = Object.freeze({
   slabDepth: 0,
   slabThickness: SLAB_DEFAULT_PM,
   cloudMode: DEFAULT_CLOUD_MODE,
+  lobeStyle: DEFAULT_LOBE_STYLE,
 });
 
 /**
  * @typedef {{ mode: 'ortho'|'persp', locality: number, zoom: number, panX: number, panY: number,
  *   slabDepth: number, slabThickness: number,
- *   cloudMode: import('#sim/splat/splatCloudMode.js').CloudMode }} ViewRecord
+ *   cloudMode: import('#sim/splat/splatCloudMode.js').CloudMode,
+ *   lobeStyle: import('#sim/splat/splatLobeStyle.js').LobeStyle }} ViewRecord
  */
 /** @typedef {import('#utils/uiPersist.js').UiStorage} UiStorage */
 
@@ -48,7 +53,7 @@ export const VIEW_DEFAULTS = Object.freeze({
  * The persisted part of view settings `vs`: a known mode, a locality in
  * (0, 1], the Camera with its zoom clamped (`cameraOf`), and the slab with a
  * finite depth and a thickness of at least SLAB_MIN_PM (no box bound here),
- * and a known Cloud_Mode (`cloudModeOf`).
+ * a known Cloud_Mode (`cloudModeOf`) and a known Lobe_Style (`lobeStyleOf`).
  * @param {Partial<ViewRecord> | null | undefined} vs
  * @returns {ViewRecord}
  */
@@ -61,6 +66,7 @@ export function viewRecord(vs) {
     slabDepth: clampSlabDepth(vs?.slabDepth, Infinity),
     slabThickness: clampSlabThickness(vs?.slabThickness, Infinity),
     cloudMode: cloudModeOf(vs?.cloudMode),
+    lobeStyle: lobeStyleOf(vs?.lobeStyle),
   };
 }
 

@@ -17,7 +17,10 @@ import { bridge } from '#sim/wasmBridgeState.js';
 import { lastView } from '#sim/renderPick.js';
 import { createSplatRenderer } from '#sim/splat/splatRenderer.js';
 
-/** @param {import('#sim/splat/splatRenderer.js').SplatRendererOptions & { solo?: boolean }} [opts] */
+/**
+ * @param {import('#sim/splat/splatRenderer.js').SplatRendererOptions &
+ *   { solo?: boolean, lobeStyle?: string }} [opts]  lobeStyle: the Lobe_Style drawn (task 25.1)
+ */
 export async function mountSplatDev(opts = {}) {
   const sim = /** @type {HTMLCanvasElement | null} */ (document.getElementById('simCanvas'));
   if (!sim?.parentElement) throw new Error('mountSplatDev: no #simCanvas');
@@ -44,7 +47,7 @@ export async function mountSplatDev(opts = {}) {
     const view = lastView();
     if (snap && view) {
       const t = performance.now();
-      st.instances = renderer.draw(snap, view);
+      st.instances = renderer.draw(snap, view, undefined, opts.lobeStyle);
       st.drawMs += performance.now() - t;
       st.frames++;
     }

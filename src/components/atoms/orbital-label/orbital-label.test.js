@@ -5,11 +5,12 @@
  * illustrative (classical kernel)" in Combined_Mode, the default since task
  * 23.5; "Orbitals: …" and "Electron density: …" in the other two), and
  * gives the reason as its accessible name; since task 23.2 its tooltip also
- * states the display mapping (Req 31.11).
+ * states the display mapping (Req 31.11); since task 25.1 the textbook
+ * Lobe_Style names the textbook shape and says how it differs (Req 32.8).
  */
 import { expect } from '@open-wc/testing';
 import { LABEL_DETAIL, LABEL_DETAILS, LABEL_TEXT, LABEL_TEXTS } from './orbital-label.js';
-import { DISPLAY_NOTES } from './orbital-label.js';
+import { DISPLAY_NOTES, TEXTBOOK_NOTE, TEXTBOOK_TEXTS, labelOf } from './orbital-label.js';
 import { DISPLAY } from '#sim/splat/splatDisplay.js';
 import { LOBE_STYLE } from '#sim/splat/splatLobeStyle.js';
 import { BACKDROP } from '#sim/splat/splatBackdrop.js';
@@ -81,5 +82,33 @@ describe('orbital-label', () => {
     expect(LABEL_DETAILS.combined)
       .to.match(/backdrop/)
       .and.to.match(/lobes/);
+  });
+
+  it('names the textbook shape in Orbitals and Combined, and leaves Density alone (Req 32.8, 32.9)', async () => {
+    el = document.createElement('orbital-label');
+    document.body.append(el);
+    const tag = () => /** @type {HTMLElement} */ (el?.querySelector('.orbital-label'));
+    /** @type {any} */ (el).lobeStyle = 'textbook';
+    for (const mode of MODES) {
+      /** @type {any} */ (el).mode = mode;
+      await frame();
+      const { text, detail } = labelOf(mode, 'textbook');
+      expect(tag().textContent?.trim()).to.equal(text);
+      expect(tag().title).to.equal(detail);
+      expect(tag().getAttribute('aria-label')).to.equal(`${text}. ${detail}`);
+      const faithful = [LABEL_TEXTS[mode], LABEL_DETAILS[mode]];
+      if (mode === 'density') expect([text, detail]).to.deep.equal(faithful);
+      else expect(detail).to.contain(TEXTBOOK_NOTE);
+    }
+    expect(TEXTBOOK_TEXTS.orbitals).to.equal('Orbitals (textbook shape): illustrative');
+    expect(TEXTBOOK_TEXTS.combined).to.equal('Orbitals (textbook shape) + density: illustrative');
+    expect(TEXTBOOK_NOTE)
+      .to.match(/⟨r⟩/)
+      .and.to.match(/faithful/i)
+      .and.to.match(/egg/);
+    /** @type {any} */ (el).lobeStyle = 'nonsense';
+    /** @type {any} */ (el).mode = 'orbitals';
+    await frame();
+    expect(tag().textContent?.trim()).to.equal(LABEL_TEXTS.orbitals, 'unknown: the faithful label');
   });
 });

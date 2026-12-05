@@ -1,7 +1,8 @@
 /**
  * Subjects, Cloud_Modes, renderers and zooms of the Orbital_Gallery
  * (`orbitalGallery.js`, canvas-first-ui tasks 21.6 and 23.6, Req 30.27,
- * 31.27), pure data; the size-comparison row is `orbitalGallerySize.js`.
+ * 31.27), pure data; the size-comparison row is `orbitalGallerySize.js`, and
+ * the Lobe_Styles and sheet variants are `orbitalGalleryStyle.js`.
  *
  * Molecules with a catalog scene take its geometry, charges and bond
  * parameters from the scene's first Snapshot (loaded paused, with `SEED`).
@@ -109,11 +110,12 @@ export const SUBJECTS = [
   },
 ];
 
-const MODE_TITLE = {
+/** Each Cloud_Mode's title on a sheet. */
+export const MODE_TITLE = Object.freeze({
   combined: 'Combined_Mode',
   orbitals: 'Orbitals_Mode',
   density: 'Density_Mode',
-};
+});
 /** The three Cloud_Modes (Req 31.27) in the Toolbar's cycle order, the default (Combined) first. */
 export const MODES = Object.freeze(
   CLOUD_CYCLE.map((key) => ({

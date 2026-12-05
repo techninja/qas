@@ -1,9 +1,10 @@
 /**
  * Unit tests for the Orbital_Gallery's pure helpers (canvas-first-ui tasks
- * 21.6 and 23.6): the subject list and the three Cloud_Modes, the sheet grid
- * with its size-comparison strip, the size row, the file names, the index
- * page, and the fixed molecule tilt.
- * **Validates: Requirements 30.27, 31.27, 31.28**
+ * 21.6, 23.6 and 25.1): the subject list and the three Cloud_Modes, the
+ * Lobe_Style variants and comparison sheet, the sheet grid with its
+ * size-comparison strip, the size row, the file names, the index page, and
+ * the fixed molecule tilt.
+ * **Validates: Requirements 30.27, 31.27, 31.28, 32.15**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,6 +17,7 @@ import * as O from './orbitalGalleryOrient.js';
 import { VIEWPORT } from './orbitalGalleryPage.js';
 import { SIZE, SIZE_LABEL, SIZE_ROW, SIZE_STRIP, sizeRecord } from './orbitalGallerySize.js';
 import { sizeRowMolecule } from './orbitalGallerySize.js';
+import { STYLES, STYLE_SHEET, VARIANTS, styleRows } from './orbitalGalleryStyle.js';
 
 const A = (sym, x, y, z) => ({ sym, mass: 1, q: 0, pos: [x, y, z] });
 const B = (a, b) => ({ a, b, De: 1, r0: 1, alpha: 1 });
@@ -68,6 +70,31 @@ test('subjects: the Req 30.27 atoms and molecules, three modes, two zooms, two r
   const n2 = diatomic('N', { De: 941.2, r0: 145, alpha: 2.1 });
   assert.equal(dist(n2, 0, 1), 145);
   assert.deepEqual(n2.bonds, [{ a: 0, b: 1, De: 941.2, r0: 145, alpha: 2.1 }]);
+});
+
+test('Lobe_Style variant (Req 32.15): the faithful sheets as before, then textbook Combined and Orbitals', () => {
+  assert.deepEqual(
+    VARIANTS.map((v) => `${v.key}=${v.mode}/${v.style}`),
+    [
+      ...['combined=combined/faithful', 'orbitals=orbitals/faithful', 'density=density/faithful'],
+      ...['combined-textbook=combined/textbook', 'orbitals-textbook=orbitals/textbook'],
+    ],
+  );
+  assert.deepEqual(
+    STYLES.map((s) => s.title),
+    ['Faithful_Lobe (default)', 'Textbook_Lobe'],
+  );
+  assert.equal(VARIANTS[4].title, 'Orbitals_Mode · Textbook_Lobe');
+  // The comparison sheet: per section its faithful row, then its textbook row, at the close zoom.
+  const rows = styleRows();
+  assert.deepEqual(
+    rows.map((r) => `${r.section}/${r.variant}/${r.subjects.length}`),
+    ['atoms/orbitals/8', 'atoms/orbitals-textbook/8', 'molecules/orbitals/8', 'molecules/orbitals-textbook/8'], // prettier-ignore
+  );
+  assert.deepEqual(rows[0].label, ['Single atoms', 'Faithful_Lobe', 'Orbitals · 1.5 px/pm']);
+  assert.deepEqual(rows[1].label, ['Single atoms', 'Textbook_Lobe', 'Orbitals · 1.5 px/pm']);
+  assert.equal(G.sheetFile(STYLE_SHEET.key, 'webgpu'), 'lobe-style-webgpu.png');
+  assert.equal(G.sheetFile(VARIANTS[3].key, 'canvas'), 'combined-textbook-canvas.png');
 });
 
 test('sheetRows: each section at each zoom, in subject order', () => {

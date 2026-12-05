@@ -12,11 +12,13 @@
  * - Hybrids: spⁿ = (Y_s + √n·Y_pz)/√(n + 1) along +z, the standard
  *   sp, sp², sp³ combinations of the valence s and p, which share one Slater
  *   radial function (one screening group).
+ * - Textbook_Lobe (`textbookOrbital`, task 25.1): the same Y with an envelope.
  * Γ is the Lanczos approximation (g = 7, n = 9; C. Lanczos, SIAM J. Numer.
  * Anal. B 1, 86–96, 1964, https://doi.org/10.1137/0701008), ~15 digits.
  * @module scripts/orbitals/targets
  */
 import { ANGULAR } from '#sim/splat/orbitalSampling.js';
+import { gaussLegendre } from './grid.js';
 
 /** ∫ ANGULAR[form] dΩ over the unit sphere (closed forms). */
 export const ANGULAR_NORM = Object.freeze({
@@ -95,5 +97,53 @@ export function orbital(ns, Y) {
   return (x, y, z) => {
     const r = Math.hypot(x, y, z);
     return r > 0 ? R(r) * Y(x / r, y / r, z / r) : R(0) * Y(0, 0, 1);
+  };
+}
+
+/**
+ * Textbook_Lobe shape (canvas-first-ui task 25.1, Req 32.3–32.7): the density
+ * |Y|^(2m)·E(r) in lengths of the orbital's ⟨r⟩, E(r) = e^(−λr)·r²/(r² + ε²),
+ * whose radial probability r²E peaks at ⟨r⟩. The ε core keeps it smooth at the
+ * nucleus, where |Y|^(2m)·e^(−λr) has a direction-dependent limit no Gaussian
+ * mixture follows; m = 2 keeps the softened sp lobe cusped (design §25).
+ */
+export const TEXTBOOK = Object.freeze({ m: 2, eps: 0.15 });
+/** λ of E: d/dr ln(r²E) = 4/r − λ − 2r/(r² + ε²) vanishes at r = 1. */
+export const TEXTBOOK_LAMBDA = 4 - 2 / (1 + TEXTBOOK.eps ** 2);
+/** E(r), reduced (⟨r⟩ = 1). @param {number} r */
+export const envelope = (r) =>
+  (Math.exp(-TEXTBOOK_LAMBDA * r) * r * r) / (r * r + TEXTBOOK.eps ** 2);
+/** ∫ r²E dr, midpoint rule to r = 40. */
+const RADIAL_NORM = (() => {
+  const n = 40000,
+    dr = 40 / n;
+  let t = 0;
+  for (let i = 0; i < n; i++) t += ((i + 0.5) * dr) ** 2 * envelope((i + 0.5) * dr) * dr;
+  return t;
+})();
+
+/**
+ * Signed, normalised Textbook_Lobe amplitude ψ = sign(Y)·|Y|^m·√E / N (lengths in ⟨r⟩);
+ * N² = ∫|Y|^(2m) dΩ (48 Gauss–Legendre nodes × 96 in φ, exact here) × ∫ r²E dr.
+ * @param {Field} Y  angular part of a unit direction @returns {Field}
+ */
+export function textbookOrbital(Y) {
+  const { m } = TEXTBOOK;
+  const { u, w } = gaussLegendre(48);
+  let ang = 0;
+  for (let j = 0; j < 48; j++) {
+    const s = Math.sqrt(1 - u[j] * u[j]);
+    for (let k = 0; k < 96; k++) {
+      const phi = ((k + 0.5) * Math.PI) / 48;
+      const a = Y(s * Math.cos(phi), s * Math.sin(phi), u[j]);
+      ang += (w[j] * Math.PI * Math.abs(a) ** (2 * m)) / 48;
+    }
+  }
+  const k = 1 / Math.sqrt(ang * RADIAL_NORM);
+  return (x, y, z) => {
+    const r = Math.hypot(x, y, z);
+    if (!(r > 0)) return 0;
+    const a = Y(x / r, y / r, z / r);
+    return k * Math.sign(a) * Math.abs(a) ** m * Math.sqrt(envelope(r));
   };
 }

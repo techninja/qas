@@ -23,7 +23,7 @@
  *
  *   const r = await createSplatRenderer(canvas, { mode: 'combined' });
  *   r.supported;                   // true: WebGPU; false: Canvas fallback (r.reason says why)
- *   r.draw(snapshot, view, mode?); // decodeSnapshot() result, buildView() result → records drawn
+ *   r.draw(snapshot, view, mode?, lobeStyle?); // decodeSnapshot(), buildView() → records drawn
  *   r.resize(); r.destroy();
  *
  * Options: `mode` (the Cloud_Mode drawn when `draw` is given none,
@@ -43,6 +43,7 @@ import { createGpuSplat } from '#sim/splat/splatGpu.js';
 import { createCanvasSplat } from '#sim/splat/splatCanvas.js';
 import { labelMode, mountLabel } from '#sim/splat/splatLabel.js';
 import { backdropRecords } from '#sim/splat/splatBackdrop.js';
+import { lobeStyleOf } from '#sim/splat/splatLobeStyle.js';
 
 export { DEFAULT_EXPOSURE };
 
@@ -109,23 +110,25 @@ export async function createSplatRenderer(canvas, opts = {}) {
     /** Why drawing stopped ('' while drawing). */
     lost: () => lost || (impl.lost() ? 'no drawing context' : ''),
     /**
-     * Draw a Snapshot under a view in a Cloud_Mode (default the renderer's);
+     * Draw a Snapshot under a view in a Cloud_Mode (default the renderer's) and
+     * Lobe_Style (default faithful; task 25.1, the lobes of Orbitals and Combined only);
      * returns the records drawn (Combined_Mode: lobe parts + density; 0 if lost).
      * @param {import('#sim/splat/splatInstances.js').Snapshot} snapshot
      * @param {import('#sim/splat/splatInstances.js').SplatView} view
-     * @param {string} [m]
+     * @param {string} [m] @param {string} [style]
      */
-    draw(snapshot, view, m) {
+    draw(snapshot, view, m, style) {
       if (!snapshot || !view?.xf || impl.lost()) return 0;
       const cm = m && CLOUD_MODES.includes(m) ? m : mode;
-      if (opts.label !== false) labelMode(canvas, cm);
+      const lobeStyle = lobeStyleOf(style);
+      if (opts.label !== false) labelMode(canvas, cm, lobeStyle);
       const opt = { ...pack, mode: 'density' };
       if (cm === 'density') {
         publishLobes(null);
         const { data, count } = buildInstances(snapshot, view, opt, scratch);
         return impl.frame(data, count, 'density') ? count : 0;
       }
-      const lo = { minVarPx: opt.minVarPx, shapes: !supported };
+      const lo = { minVarPx: opt.minVarPx, shapes: !supported, lobeStyle };
       const r = buildLobeInstances(snapshot, view, lo, lobeScratch);
       publishLobes(r.lobeList); // the lobes drawn, for the overlay's labels (task 23.4)
       if (cm === 'orbitals') return impl.frame(r.data, r.count, 'lobes', r) ? r.count : 0;

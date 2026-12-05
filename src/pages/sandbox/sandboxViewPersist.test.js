@@ -4,8 +4,10 @@
  * record, and fall back to the defaults on a corrupt one; the Cloud_Mode
  * (tasks 21.5 and 23.5) round-trips, a record stored before task 23.5 keeps
  * its Orbitals or Density, and an absent or unknown one restores as
- * Combined, the default.
+ * Combined, the default; the Lobe_Style (task 25.1) round-trips the same way,
+ * an absent or unknown one restoring as Faithful.
  * **Validates: Requirements 31.21, 31.22, 31.23** (design Property 22)
+ * **Validates: Requirements 32.11, 32.12** (design Property 25)
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,6 +16,7 @@ import SimState from '#store/SimState.js';
 import { ZOOM_MAX } from '#pages/sandbox/sandboxFieldCamera.js';
 import { SLAB_DEFAULT_PM, SLAB_MIN_PM } from '#sim/renderSlab.js';
 import { CLOUD_MODES, DEFAULT_CLOUD_MODE } from '#sim/splat/splatCloudMode.js';
+import { DEFAULT_LOBE_STYLE, LOBE_STYLES, lobeStyleOf } from '#sim/splat/splatLobeStyle.js';
 import {
   VIEW_DEFAULTS,
   persistView,
@@ -40,10 +43,10 @@ beforeEach(() => {
   SimState.view = { mode: 'ortho', locality: 1 };
 });
 
-test('a stored Camera, view, Focal_Slab and Cloud_Mode are restored, and mirrored into physics-controls', () => {
+test('a stored Camera, view, Focal_Slab, Cloud_Mode and Lobe_Style are restored, and mirrored into physics-controls', () => {
   const rec = {
     ...{ mode: 'persp', locality: 0.4, zoom: 2.5, panX: -120, panY: 64 },
-    ...{ slabDepth: -350, slabThickness: 220, cloudMode: 'density' },
+    ...{ slabDepth: -350, slabThickness: 220, cloudMode: 'density', lobeStyle: 'textbook' },
   };
   const pc = { viewMode: 'ortho', locality: 1 };
   const doc = /** @type {any} */ ({
@@ -54,7 +57,7 @@ test('a stored Camera, view, Focal_Slab and Cloud_Mode are restored, and mirrore
   assert.deepEqual(pc, { viewMode: 'persp', locality: 0.4 });
 });
 
-test('only a changed view is written, as { mode, locality, zoom, panX, panY, slabDepth, slabThickness, cloudMode }', () => {
+test('only a changed view is written, as { mode, locality, zoom, panX, panY, slabDepth, slabThickness, cloudMode, lobeStyle }', () => {
   const s = memStorage();
   restoreView({ storage: s, doc: null });
   assert.deepEqual(SimState.view, { ...VIEW_DEFAULTS });
@@ -70,6 +73,7 @@ test('only a changed view is written, as { mode, locality, zoom, panX, panY, sla
   assert.deepEqual(JSON.parse(s.m.get(KEY)), {
     ...{ mode: 'ortho', locality: 1, zoom: 3, panX: 40, panY: 0 },
     ...{ slabDepth: 180, slabThickness: SLAB_DEFAULT_PM, cloudMode: 'combined' },
+    lobeStyle: 'faithful',
   });
 });
 
@@ -158,5 +162,57 @@ test('a corrupt or out-of-range record gives defaults and a clamped zoom', () =>
   assert.deepEqual(SimState.view, {
     ...{ mode: 'ortho', locality: 1, zoom: ZOOM_MAX, panX: 3, panY: 0 },
     ...{ slabDepth: 0, slabThickness: SLAB_MIN_PM, cloudMode: DEFAULT_CLOUD_MODE },
+    lobeStyle: DEFAULT_LOBE_STYLE,
   });
+});
+
+test('Property 25: a Lobe_Style persists, and any other stored value falls back to the default', () => {
+  // Feature: canvas-first-ui, Property 25: Lobe_Style persists and falls back to the default
+  assert.deepEqual([...LOBE_STYLES], ['faithful', 'textbook']);
+  assert.equal(DEFAULT_LOBE_STYLE, 'faithful');
+  assert.equal(VIEW_DEFAULTS.lobeStyle, 'faithful', 'Faithful is the default Lobe_Style');
+  const others = fc.oneof(
+    fc.string().filter((s) => !LOBE_STYLES.includes(s)),
+    fc.integer(),
+    fc.double(),
+    fc.boolean(),
+    fc.constant(null),
+    fc.array(fc.constantFrom(...LOBE_STYLES)),
+    fc.dictionary(fc.string(), fc.constantFrom(...LOBE_STYLES)),
+  );
+  const rest = fc.record({
+    zoom: fc.double({ min: 0.5, max: 4, noNaN: true }),
+    cloudMode: fc.constantFrom(...CLOUD_MODES),
+  });
+  fc.assert(
+    fc.property(fc.constantFrom(...LOBE_STYLES), rest, (style, r) => {
+      const s = memStorage();
+      restoreView({ storage: s, doc: null });
+      Object.assign(SimState.view, { lobeStyle: style, ...r });
+      persistView(s);
+      SimState.view = { mode: 'ortho', locality: 1 }; // a reload
+      const rec = restoreView({ storage: s, doc: null });
+      return (
+        rec.lobeStyle === style &&
+        SimState.view.lobeStyle === style &&
+        rec.zoom === r.zoom &&
+        rec.cloudMode === r.cloudMode
+      );
+    }),
+  );
+  fc.assert(
+    fc.property(others, rest, (v, r) => {
+      const raw = JSON.stringify({ ...VIEW_DEFAULTS, ...r, lobeStyle: v });
+      const rec = restoreView({ storage: memStorage({ [KEY]: raw }), doc: null });
+      const kept = rec.zoom === r.zoom && rec.cloudMode === r.cloudMode;
+      return rec.lobeStyle === DEFAULT_LOBE_STYLE && kept;
+    }),
+  );
+  // A record saved before task 25.1 has no lobeStyle: it restores as Faithful, the rest kept.
+  const old = { ...VIEW_DEFAULTS, zoom: 1.5, cloudMode: 'orbitals', lobeStyle: undefined };
+  const rec = restoreView({ storage: memStorage({ [KEY]: JSON.stringify(old) }), doc: null });
+  assert.deepEqual([rec.lobeStyle, rec.zoom, rec.cloudMode], ['faithful', 1.5, 'orbitals']);
+  assert.equal(viewRecord({ lobeStyle: 'textbook' }).lobeStyle, 'textbook');
+  for (const v of ['Textbook', 'teardrop', '', 0, null, ['textbook']])
+    assert.equal(lobeStyleOf(v), 'faithful', JSON.stringify(v));
 });

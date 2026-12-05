@@ -53,19 +53,22 @@ export const inject = (page, mol, box) =>
   );
 
 /**
- * Draw the field in Cloud_Mode `mode` at `ppm` drawn px per pm (ortho, the
- * box centre at the canvas centre), and wait until a frame at that scale has
- * drawn clouds, plus two more frames. `stuck` when none did within 2 s.
- * @param {Page} page @param {string} mode @param {number} ppm
+ * Draw the field in Cloud_Mode `mode` and Lobe_Style `style` (task 25.1) at
+ * `ppm` drawn px per pm (ortho, the box centre at the canvas centre), and
+ * wait until a frame at that scale has drawn clouds, plus two more frames.
+ * `stuck` when none did within 2 s.
+ * @param {Page} page @param {string} mode @param {number} ppm @param {string} [style]
  */
-export const frameAt = (page, mode, ppm) =>
+export const frameAt = (page, mode, ppm, style = 'faithful') =>
   page.evaluate(
-    async ({ mode, ppm }) => {
+    async ({ mode, ppm, style }) => {
       const S = (await import('/store/SimState.js')).default;
       const { setCloudMode } = await import('/pages/sandbox/sandboxCloudMode.js');
+      const { setLobeStyle } = await import('/pages/sandbox/sandboxLobeStyle.js');
       const { lastView } = await import('/sim/renderPick.js');
       const o = (await import('/pages/sandbox/sandboxOrbitals.js')).pageOrbitals();
       setCloudMode(mode);
+      setLobeStyle(style);
       const zoom = ppm / S.pxPerPm;
       S.view = { ...S.view, mode: 'ortho', locality: 1, zoom, panX: 0, panY: 0 };
       const raf = () => new Promise((r) => requestAnimationFrame(r));
@@ -79,9 +82,10 @@ export const frameAt = (page, mode, ppm) =>
       await raf();
       const st = o.state();
       const label = document.querySelector('orbital-label')?.textContent?.trim() ?? '';
-      return { zoom, stuck, kind: st.kind, drawn: st.drawn, mode: S.view.cloudMode, label };
+      const { cloudMode, lobeStyle } = S.view;
+      return { zoom, stuck, kind: st.kind, drawn: st.drawn, mode: cloudMode, lobeStyle, label };
     },
-    { mode, ppm },
+    { mode, ppm, style },
   );
 
 /** The client rect of #simCanvas. @param {Page} page */

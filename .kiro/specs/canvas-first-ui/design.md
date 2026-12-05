@@ -761,6 +761,73 @@ Task 23 builds the five checkpoint 22 changes (Overview, "Phase 2 follow-ups (ch
 
 The iso level, rim width, key-light direction, and the backdrop opacity are visual choices, so task 23 leaves the final tuning for the maintainer's review at checkpoint 24, next to the regenerated Orbital_Gallery.
 
+### 25. Textbook lobe style (Phase 2 follow-up, task 25; Req 32)
+
+The checkpoint 24 round adds a second Lobe_Style the user chooses between. It is a renderer-and-data change on top of task 23; no kernel file changes, so checkpoint 18 (the final checkpoint) still finds the Golden_Test, the start-of-feature hashes, and parity byte-identical.
+
+**Why two shapes (the §24 task 23.1 finding).** Task 23.1 drew each lobe from its full fitted |ψ|² mixture and found the silhouette is an egg blunt toward the nucleus, not the cusped teardrop textbooks draw, because Slater's 2s and 2p share the radial part r·e^(−ζr) so the s share of a hybrid widens the lobe about the nucleus. The faithful egg's width at 75 % of its length over its width at 25 % is ≈ 0.89 (wider toward the nucleus, §24 table). The textbook teardrop is the polar plot of the angular part (for sp³, ½ + (3/2) cos θ), a shape of the angle alone with no radial widening at the nucleus. The maintainer wants both available.
+
+- **The two styles (`splatLobeStyle.js`, a `LobeStyle` of `faithful | textbook`).** `faithful` is today's full-mixture lobe (task 23.1), the default. `textbook` draws each lobe from its angular part |Y(θ,φ)|² (the hybrid's angular combination `(Y_s + √n·Y_pz)/√(n+1)` for a hybrid, matching the Orbital_Fit_Builder's `targets.js`) times a smooth radial envelope peaked at the orbital's valence mean radius ⟨r⟩ (`slaterRules.js` `meanRadius`), so the lobe is cusped toward the nucleus and bulbous away while its extent still tracks the element (Req 32.3, 32.4, 32.6).
+- **How it is drawn.** Two options, chosen in task 25.1 and recorded there:
+  1. **A second committed fit set.** The Orbital_Fit_Builder (`scripts/orbitals/`) fits the textbook angular-envelope densities with the same Gaussian-fitting pipeline into a second committed module (for example `orbitalShapesTextbook*.js` / a `TEXTBOOK_SHAPES` export), at or below the Orbital_Fit_Bound, so the existing `splatLobes`/`splatProject` path draws them unchanged — the renderer only swaps the mixture source by Lobe_Style (Req 32.7).
+  2. **An analytic polar-shape silhouette.** The textbook lobe is drawn directly from the polar shape r(θ) = |A(θ)|^(2m) · E(r) with E the ⟨r⟩-peaked envelope, as a screen-space silhouette (a WebGPU shape function and a Canvas polygon), without a fit.
+  Task 25.1 picks one; the second-fit-set route reuses the task 23.1 shading and Canvas polygon path with the least new code and keeps the fit-error guarantee, so it is the default plan, with the analytic route as the fallback if the fit of a cusped shape proves hard. Either way both styles draw on the WebGPU path and the Canvas fallback (Req 32.13).
+- **Asymmetry (the test target, task 25.2).** The side-on silhouette width at 75 % of the length from the nucleus over the width at 25 % is above 1 for `textbook` (measured ≈ 1.1–1.3 for |A|^(2m) × a monotone or mildly peaked envelope, m ∈ {1, 2}) and below 1 for `faithful` (≈ 0.89). The teardrop-asymmetry test asserts `textbook > 1 > faithful` for the sp, sp², sp³ and p lobes of C, N and O (Req 32.6).
+- **Scope.** Lobe_Style applies in Orbitals_Mode and Combined_Mode; Density_Mode is drawn from the total valence density and is unchanged (Req 32.9). The faithful↔textbook choice is orthogonal to the Cloud_Mode cycle.
+- **Label (Req 32.8).** In the textbook style the `<orbital-label>` reads "Orbitals (textbook shape): illustrative" (and the combined-mode variant names the backdrop too); `LABEL_TEXTS` gains the textbook variants, and `labelMode`/`drawLayer` pick the text from the Lobe_Style as well as the Cloud_Mode.
+- **Control and persistence (Req 32.10, 32.11, 32.12).** A Lobe_Style switch (a two-option radio or toggle) sits next to the Cloud_Mode radios `#cloudModeSwitch` in the Developer_Drawer (`src/index.html`). It persists in the `ui.view` record as `lobeStyle` (`sandboxViewPersist.js` `VIEW_DEFAULTS` gains `lobeStyle: 'faithful'`, `viewRecord` sanitises an unknown value back to the default through a `lobeStyleOf` helper beside `cloudModeOf`, Req 32.12).
+- **Gallery and perf (Req 32.14, 32.15).** `scripts/diag/orbitalGallery*.js` adds the Lobe_Style variant so the Faithful_Lobe and Textbook_Lobe shapes sit side by side for review. The textbook draw is no heavier than the faithful full-mixture draw (an analytic silhouette or a fit of the same size), so the task re-runs the perf harness and holds the §11 budgets / `CANVAS_SPLAT_MAX_ATOMS` threshold, falling back to the Canvas_Renderer the same way.
+
+**Built (task 25.1).**
+
+- *Route: the second committed fit set.* The renderer only swaps the mixture source, so the task 23.1 lobe draw, its shading, the task 23.3 phase rules, the task 23.4 lobe labels and the Canvas polygon contours all serve the textbook lobes unchanged, and every fit keeps the Orbital_Fit_Bound (Req 32.7).
+- *The target, |Y|⁴ rather than |Y|² (the maintainer's choice at task 25.1).* The density is |Y|^(2m)·E(r) in lengths of the orbital's ⟨r⟩, with E(r) = e^(−λr)·r²/(r² + ε²), ε = 0.15 ⟨r⟩ and λ = 4 − 2/(1 + ε²) = 2.044, so the radial probability r²E peaks at ⟨r⟩ (`scripts/orbitals/targets.js` `TEXTBOOK`, `envelope`, `textbookOrbital`). "Peaked at ⟨r⟩" is read as the radial probability, the convention of `slaterRules.js` `peakRadius`. A density factor that itself peaked at ⟨r⟩ would draw lobes about 2.6 ⟨r⟩ long, against the faithful 0.9–1.0 ⟨r⟩. The measurements behind m = 2 and ε are in `.check/cfui-25.1/` (`kTry.out`, `epsTry.out`, `epsTry-m2.out`):
+  - The literal |Y|²·e^(−2r/⟨r⟩) has a direction-dependent limit at the nucleus that no Gaussian mixture follows. With the faithful counts its fit errors are p_z 0.284, sp 0.097 and sp³ 0.165. With 12 Gaussians p_z still reads 0.234, sp³ with 16 + 2 reads 0.154, and 1 500 Adam steps change nothing.
+  - |Y|² with the ε core fits at 0.05–0.09 for ε from 0.05 to 0.15, but the sp lobe is then no longer cusped (w75/w25 0.98–0.99), and sp³ reads only 1.00–1.06.
+  - m = 2 at ε = 0.15 fits under the bound and is cusped in every form, as below. Req 32.3 reads |Y|²; design §25 allows |A|^(2m) with m ∈ {1, 2}.
+- *The fit set* (`scripts/orbitals/textbook.js`, `textbookModules.js`, `fitTextbook.js [--check]`). The fit reuses the faithful EM + Adam pipeline: the same regions and seeding, with seed keys `<form>|textbook`. `fitShapes` and `buildShapeSet` take the target family as an `Amplitude`, and the faithful build is byte-identical (`fitOrbitals.js --check`, `.check/cfui-25.1/fitOrbitals-check.out`). The shapes are fitted once in units of ⟨r⟩, on the n* = 1 grids with 64 radial nodes for the fit and 96 for the error, to resolve the ε core. They are stored rounded in `src/sim/splat/orbitalShapesTextbook{,H,D,D2}.js`, indexed by `orbitalTextbookFits.js` (`TEXTBOOK_SHAPES`, `TEXTBOOK_TARGET`, `TEXTBOOK_FIT_WORST`).
+  - The p and hybrid lobes have the faithful Gaussian counts (p 5 per lobe; hybrid 8 + 2).
+  - The narrower |Y|⁴ d lobes need 6 Gaussians per region (d_z² 6 + 3), 24 per orbital against the faithful 16. With the faithful counts they read 0.146 and 0.170. Only Fe has a d shell.
+  - The worst error per family is p 0.0586, hybrid 0.0412 and d 0.0928 (d_z²).
+  - There is no textbook s: an s orbital is spherical in either style and draws its faithful fit, so H 1s keeps its size. A noble shell is unchanged.
+  - The build takes about 80 s and `--check` rewrites it byte-identically.
+- *Lookup and draw* (`orbitalFitLookup.js` `shapeOf(nStar, form, style)`, `orbitalFit`, `atomOrbitals`, `hybridFit`; `splatOrbitals.js` `lobeMixture`, `lobeParts`; `splatMixtures.js` `stateMixture`, `buildAtomMixture`). A textbook shape is scaled from ⟨r⟩ to 1/ζ by (2n* + 1)/2 and to pm by the subshell's 1/ζ. A lobe therefore spans the subshell's ⟨r⟩ in pm (Req 32.4), and the caches key on the style. `buildLobeInstances` takes `lobeStyle`, and `draw(snapshot, view, mode, lobeStyle)` (`splatRenderer.js`) passes it in Orbitals_Mode and Combined_Mode only. Density_Mode never reads it (Req 32.9). The WebGPU path draws the textbook mixtures through the same lobe pipeline. The Canvas fallback's contours are cached per mixture (`splatLobeContour.js` `shapeIndex`), so the textbook lobes get their own polygon contours at every tilt with no new code (Req 32.13). `splatLobeStyle.js` holds `LOBE_STYLES`, `DEFAULT_LOBE_STYLE` = `'faithful'` and `lobeStyleOf`.
+- *Shape* (`.check/cfui-25.1/lobeStats.out`, the CPU contour side on at iso 0.5). The textbook shapes are universal in ⟨r⟩, so C, N, O and Cl give one ratio per form. Width at 75 % over width at 25 % of the length (Property 26):
+
+  | Lobe | Textbook | Faithful C, N, O | Faithful Cl |
+  | --- | --- | --- | --- |
+  | sp | 1.129 | 0.871 | 0.816 |
+  | sp² | 1.180 | 0.900 | 0.845 |
+  | sp³ | 1.164 | 0.900 | 0.836 |
+  | p | 1.237 | 0.973 | 0.902 |
+
+  - A textbook lobe spans 0.15–1.20 ⟨r⟩ from the nucleus and the faithful one 0.13–0.95 ⟨r⟩. C sp³ is 12.9–94.0 pm long and 68.9 pm wide in the textbook style, against 12.7–75.0 pm and 78.7 pm faithful. So the textbook lobe is about 25 % longer and 12 % narrower.
+  - The |Y|⁴ hybrid back lobe is under 0.05 of its + peak, so it falls below the drawn fade and is not drawn. That leaves fewer records: mol_h2o draws 6 lobe parts in the textbook style against 10 faithful, and water_liquid 761 against 1 251. A textbook drawing of sp³ often shows a small back lobe, so this is a visible difference for the maintainer's review.
+- *Label* (`orbital-label.js` `TEXTBOOK_TEXTS`, `TEXTBOOK_NOTE`, `labelOf`, property `lobeStyle`; `splatLabel.js` `labelMode(canvas, mode, style)`; `sandboxOrbitalsCanvas.js` `drawLayer(…, mode, style)`). In the textbook style, Orbitals_Mode reads "Orbitals (textbook shape): illustrative" and Combined_Mode reads "Orbitals (textbook shape) + density: illustrative". The tooltip ends with how the textbook shape differs from the faithful one. Density_Mode keeps its label in either style (Req 32.8, 32.9).
+- *Control and persistence* (`src/index.html` `#lobeStyleSwitch`, `sandboxLobeStyle.js`, `sandboxViewPersist.js`). Two radios, "Lobes: Faithful / Textbook", sit right after `#cloudModeSwitch` in #renderToggles, with Faithful checked in the shipped HTML (Req 32.10). `bindCloudMode` binds them through `bindLobeStyle`, so `sandboxEventsControls.js` is unchanged. There is no Toolbar control. The style is `SimState.view.lobeStyle`. `VIEW_DEFAULTS` has `lobeStyle: 'faithful'`, and `viewRecord` sanitises the field through `lobeStyleOf`. A record without the field (saved before task 25.1) or with an unknown value restores as Faithful, and the rest of the record is kept (Req 32.11, 32.12).
+- *Gallery* (`orbitalGalleryStyle.js` `STYLES`, `VARIANTS`, `styleRows`, `writeStyleSheet`; `orbitalGallerySheets.js`; `frameAt(page, mode, ppm, style)`). The sheets are now the three faithful Cloud_Modes, with file names unchanged, then `combined-textbook-` and `orbitals-textbook-<renderer>.png`. A `lobe-style-<renderer>.png` sheet puts each subject's Faithful_Lobe row directly above its Textbook_Lobe row (Orbitals_Mode, 1.5 px/pm). The sheets are regenerated in `.check/orbital-gallery/` (Req 32.15).
+- *Perf* (`.check/cfui-25.1/simFps-*.out`, `styleProbe.out`, `threshold.out`; `textbookStyle.mjs` preloads `ui.view` with the textbook style).
+  - The default run passes every budget except the accepted Trap-drawn tail (2 frames).
+  - WebGPU, faithful: knallgas_3d runs at 60.0 fps (draw p50 5.0 ms) and water_liquid at 60.0 fps (11.0 ms).
+  - WebGPU, textbook (two runs): knallgas_3d at 60.0 fps (4.9 and 4.8 ms) and water_liquid at 60.0 fps (11.0 and 11.1 ms), so the render-rate budgets hold in both styles (Req 32.14).
+  - Max-speed isolation failed in all three WebGPU runs (19.9 %, 12.0 % and 34.1 %, one of them loaded faster than unloaded), with a load average near 8 from other work on the machine. That row has failed now and then since task 15.2, and the Lobe_Style does not touch the worker. The Trap-drawn tail read 1–2 frames.
+  - One extra page frame (CPU) in Combined_Mode, faithful against textbook: knallgas_3d p50 2.96 against 3.06 ms, water_liquid 9.40 against 9.56 ms.
+  - Canvas fallback per draw, faithful against textbook: water_cluster Orbitals 3.15 against 2.83 ms and Combined 6.09 against 4.92 ms; argon_cluster 1.61 against 1.59 and 2.52 against 2.49 ms; h2_cl2 (128 atoms) Orbitals 11.68 against 9.84 ms and Combined 17.40 against 14.33 ms, still over the budget. `CANVAS_SPLAT_MAX_ATOMS` stays 64.
+- *Live* (`.check/cfui-25.1/live.mjs` with the noReload hook; `live.out`, `live.json`, `live-*.png`). The pass ran on WebGPU (Metal) and on the Canvas fallback, on mol_h2o:
+  - a fresh boot draws Faithful;
+  - the drawer's Textbook radio sets the style, the label and its tooltip follow, `ui.view` stores it, and a reload keeps it;
+  - Density_Mode draws pixel-identical clouds in both styles, and Orbitals_Mode does not;
+  - the Faithful radio and a second reload bring the default back;
+  - there are no console errors.
+- *Close-ups* (`.check/cfui-25.1/closeups.mjs`). `closeups-orbitals.png` and `closeups-combined.png` show H₂O, NH₃, CH₄, N₂, C and Cl in both styles on both renderers, with the separate `closeup-{metal,nogpu}-{orbitals,combined}-{faithful,textbook}-<id>.png`.
+- *Tests.*
+  - `splatLobeStyle.test.js`: `lobeStyleOf`, the stored errors at or below the bound, and Property 26 over the sp, sp², sp³ and p lobes of C, N and O, textbook above 1 and faithful below 1.
+  - `sandboxViewPersist.test.js`: Property 25, the round trip, the fallback for any other value with the rest kept, and a pre-25.1 record.
+  - `scripts/orbitals/fitTextbook.test.js`: the seeded textbook p_z rebuilds exactly; every fit is at or below the bound, with the stored worst per family; and every element's textbook lobes in pm keep the stored error at their own ⟨r⟩.
+  - `orbital-label.test.js`: the textbook labels.
+  - `orbitalGallery.test.js`: the variants and the comparison rows.
+  - `developer-drawer-shell.test.js`: the new id.
+
 ## Data Models
 
 ### Kernel buffers (new, preallocated)

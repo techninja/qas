@@ -13,7 +13,8 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ELEMENTS } from '#data/elements.js';
 import { cloudRadius } from '#sim/splat/splatCharge.js';
-import { ATOM_SYMBOLS, BOX, CENTRE, MODES, atom } from './orbitalGallerySubjects.js';
+import { ATOM_SYMBOLS, BOX, CENTRE, atom } from './orbitalGallerySubjects.js';
+import { VARIANTS } from './orbitalGalleryStyle.js';
 import * as G from './orbitalGalleryLayout.js';
 import { canvasRect, frameAt, inject } from './orbitalGalleryDraw.js';
 
@@ -99,9 +100,9 @@ export const showRings = (page, on) =>
   }, on);
 
 /**
- * Draw the size row in every Cloud_Mode and variant for renderer `r`, write
- * its tiles under `out` and return them keyed `mode/size/variant`; problems
- * and the page zoom go to `run`.
+ * Draw the size row in every sheet variant (Cloud_Mode and Lobe_Style) and
+ * ring variant for renderer `r`, write its tiles under `out` and return them
+ * keyed `sheet/size/variant`; problems and the page zoom go to `run`.
  * @param {Page} page @param {{ key: string, title: string, kind: string }} r
  * @param {{ problems: string[], sizeRow: ReturnType<typeof sizeRecord> }} run @param {string} out
  */
@@ -112,13 +113,13 @@ export async function captureSizeRow(page, r, run, out) {
   const rect = await canvasRect(page);
   if (SIZE.width > rect.width)
     run.problems.push(`${r.title} size row: ${SIZE.width} px is wider than the canvas`);
-  for (const m of MODES)
+  for (const m of VARIANTS)
     for (const v of SIZE_ROW.variants) {
       await showRings(page, v.rings);
-      const f = await frameAt(page, m.key, SIZE_ROW.ppm);
+      const f = await frameAt(page, m.mode, SIZE_ROW.ppm, m.style);
       run.sizeRow.pageZoom = f.zoom;
       const late = f.stuck ? ' (no clouds within 2 s)' : '';
-      if (f.stuck || f.kind !== r.kind || f.mode !== m.key)
+      if (f.stuck || f.kind !== r.kind || f.mode !== m.mode || f.lobeStyle !== m.style)
         run.problems.push(`${r.title} ${m.key} size ${v.key}: ${f.kind}, ${f.mode}${late}`);
       const png = await page.screenshot({ clip: G.centreClip(rect, SIZE.width, G.SHEET.tile) });
       writeFileSync(join(out, G.tileFile(r.key, m.key, SIZE_ROW.key, v.key)), png);

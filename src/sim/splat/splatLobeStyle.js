@@ -29,10 +29,23 @@
  *   denser s shell; elsewhere the phase of the larger fill draws;
  * - the Focal_Slab: an out-of-focus lobe's opacity is × its keep (1 − dim),
  *   its iso edge widens by `blurSoft` × blur and its rim fades with the blur.
+ * The Lobe_Style (task 25.1, Req 32.1, 32.2): `faithful` |ψ|² eggs or the
+ * `textbook` teardrops of the second fit set (orbitalTextbookFits.js).
  * @module sim/splat/splatLobeStyle
  */
 import { KERNEL_EDGE } from '#sim/splat/splatShaders.js';
 import { BACKGROUND, over } from '#sim/splat/splatPalette.js';
+
+/** @typedef {'faithful' | 'textbook'} LobeStyle */
+/** The Lobe_Styles, in the order the drawer's switch lists them. */
+export const LOBE_STYLES = Object.freeze(['faithful', 'textbook']);
+/** Lobe_Style drawn when none is given or the stored one is unknown (Req 32.2, 32.12). */
+export const DEFAULT_LOBE_STYLE = 'faithful';
+/** A known Lobe_Style, or the default for anything else. @param {unknown} style @returns {LobeStyle} */
+export const lobeStyleOf = (style) =>
+  /** @type {LobeStyle} */ (
+    typeof style === 'string' && LOBE_STYLES.includes(style) ? style : DEFAULT_LOBE_STYLE
+  );
 
 /** The tunables. Levels are in n (a lobe's peak is 1); opacities are 0–1. */
 export const LOBE_STYLE = Object.freeze({

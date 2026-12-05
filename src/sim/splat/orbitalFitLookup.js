@@ -9,10 +9,14 @@
  * Z_eff and n* the Monte Carlo templates use, so any charge state whose n*
  * was fitted (all of −2 … +3 for the Element_Table) has a mixture. Each
  * orbital and hybrid lobe mixture is one electron (weights add up to 1);
- * multiply the weights by the electrons drawn in it.
+ * multiply the weights by the electrons drawn in it. The Lobe_Style
+ * 'textbook' (task 25.1) takes the p, hybrid and d shapes from the second
+ * fit set (`orbitalTextbookFits.js`, lengths in ⟨r⟩), so a textbook lobe
+ * is sized by its subshell's ⟨r⟩.
  * @module sim/splat/orbitalFitLookup
  */
 import { DENSITY_FITS, ORBITAL_SHAPES } from '#sim/splat/orbitalFits.js';
+import { TEXTBOOK_SHAPES } from '#sim/splat/orbitalTextbookFits.js';
 import { transformMixture } from '#sim/splat/orbitalMixture.js';
 import { occupancy } from '#sim/splat/orbitalSampling.js';
 import { A0_PM, valenceShell } from '#sim/splat/slaterRules.js';
@@ -26,31 +30,56 @@ const lOf = (form) => (form === 's' ? 0 : form[0] === 'p' ? 1 : 2);
 /** pm per reduced length unit (1/ζ) of a subshell. @param {{ nStar: number, zeff: number }} s */
 export const shellUnit = (s) => (A0_PM * s.nStar) / s.zeff;
 
-/** Stored shape of n* and form, or null. @param {number} nStar @param {string} form */
-export const shapeOf = (nStar, form) => ORBITAL_SHAPES[nStar]?.[form] ?? null;
+/** @type {Map<string, any>} */
+const textbook = new Map();
+/**
+ * The Textbook_Lobe shape (task 25.1) of a p, hybrid or d form at the scale of n* (1/ζ): its
+ * lengths in ⟨r⟩ × ⟨r⟩ in 1/ζ, (2n* + 1)/2; null for an s, which has none.
+ * @param {number} nStar @param {string} form
+ */
+function textbookShape(nStar, form) {
+  const t = TEXTBOOK_SHAPES[/** @type {keyof typeof TEXTBOOK_SHAPES} */ (form)];
+  const key = `${nStar}|${form}`;
+  if (!t || textbook.has(key)) return t ? textbook.get(key) : null;
+  const of = (/** @type {{ error: number, g: number[] }} */ f) => ({
+    error: f.error,
+    g: transformMixture(f.g, I, nStar + 0.5),
+  });
+  const s = 'lobes' in t ? { dirs: t.dirs, lobes: t.lobes.map(of) } : of(t);
+  textbook.set(key, s);
+  return s;
+}
+
+/**
+ * Stored shape of n* and form, or null; Lobe_Style `style` 'textbook' gives the textbook shape
+ * of a p, hybrid or d form (an s keeps its faithful fit).
+ * @param {number} nStar @param {string} form @param {string} [style]
+ */
+export const shapeOf = (nStar, form, style = 'faithful') =>
+  (style === 'textbook' && textbookShape(nStar, form)) || (ORBITAL_SHAPES[nStar]?.[form] ?? null);
 
 /**
  * One-electron mixture (pm) of the real orbital `form` (s, px, py, pz, dz2,
  * dxz, dyz, dxy, dx2y2) of the valence subshell of its l, or null when the
  * valence shell of Z in state q has no such subshell.
- * @param {number} Z @param {string} form @param {number} [q]
+ * @param {number} Z @param {string} form @param {number} [q] @param {string} [style]  Lobe_Style
  */
-export function orbitalFit(Z, form, q = 0) {
+export function orbitalFit(Z, form, q = 0, style = 'faithful') {
   const s = valenceShell(Z, q).find((x) => x.l === lOf(form));
-  const fit = s && shapeOf(s.nStar, form);
+  const fit = s && shapeOf(s.nStar, form, style);
   return fit && !fit.lobes ? transformMixture(fit.g, I, shellUnit(s)) : null;
 }
 
 /**
  * The occupied valence orbitals of Z in state q by Hund's rule
  * (`occupancy`), each with its electrons and one-electron mixture (pm).
- * @param {number} Z @param {number} [q]
+ * @param {number} Z @param {number} [q] @param {string} [style]  Lobe_Style
  * @returns {{ n: number, l: number, form: string, e: number, g: number[] | null }[]}
  */
-export function atomOrbitals(Z, q = 0) {
+export function atomOrbitals(Z, q = 0, style = 'faithful') {
   return valenceShell(Z, q).flatMap((s) =>
     occupancy(s.l, s.e).map((o) => {
-      const fit = s.l < 3 ? shapeOf(s.nStar, o.form) : null;
+      const fit = s.l < 3 ? shapeOf(s.nStar, o.form, style) : null;
       return {
         n: s.n,
         l: s.l,
@@ -66,12 +95,12 @@ export function atomOrbitals(Z, q = 0) {
  * Hybrid lobes of `kind` (sp, sp2, sp3) built on the valence s of Z: the
  * unit lobe directions (lobe 0 on +z) and one-electron mixtures (pm); null
  * for H, whose valence shell has no p.
- * @param {number} Z @param {string} kind @param {number} [q]
+ * @param {number} Z @param {string} kind @param {number} [q] @param {string} [style]  Lobe_Style
  * @returns {{ dirs: number[][], lobes: number[][] } | null}
  */
-export function hybridFit(Z, kind, q = 0) {
+export function hybridFit(Z, kind, q = 0, style = 'faithful') {
   const s = valenceShell(Z, q).find((x) => x.l === 0 && x.nStar > 1);
-  const fit = s && shapeOf(s.nStar, kind);
+  const fit = s && shapeOf(s.nStar, kind, style);
   if (!fit?.lobes) return null;
   const u = shellUnit(s);
   return {

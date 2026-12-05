@@ -11,7 +11,7 @@
  * them, and picking (`pickAtom`) still runs on #simCanvas. A lost WebGPU
  * device hands the next frame to the Canvas path without a reload, and is
  * logged once. The illustrative label (Req 21.5) shows only while clouds are
- * drawn. Reads Snapshots and the drawn view only (Req 21.6).
+ * drawn. Reads Snapshots, the drawn view and its Cloud_Mode and Lobe_Style.
  * @module pages/sandbox/sandboxOrbitals
  */
 import SimState from '#store/SimState.js';
@@ -33,6 +33,7 @@ import { showLayer } from '#pages/sandbox/sandboxOrbitalsCanvas.js';
  * @property {() => any} [snapshot]  the newest decoded Snapshot (default the Sim_Worker's)
  * @property {() => any} [view]  the view the frame drew (default `lastView`)
  * @property {() => string | undefined} [cloudMode]  the Cloud_Mode (default `SimState.view.cloudMode`)
+ * @property {() => string | undefined} [lobeStyle]  the Lobe_Style (default `SimState.view.lobeStyle`)
  * @property {any} [gpu]  inject or, with undefined, hide `navigator.gpu`
  * @property {(msg: string) => void} [log]  the one device-loss message (default console.warn)
  */
@@ -50,6 +51,7 @@ export function createOrbitalLayer(o) {
   const view = o.view ?? lastView;
   const log = o.log ?? ((/** @type {string} */ m) => console.warn(m));
   const mode = o.cloudMode ?? (() => /** @type {any} */ (SimState.view)?.cloudMode);
+  const style = o.lobeStyle ?? (() => /** @type {any} */ (SimState.view)?.lobeStyle);
   const base = { label: false, ...('gpu' in o ? { gpu: o.gpu } : {}) };
   /** @type {Layer | null} */ let gpu = null;
   /** @type {Layer | null} */ let cpu = null;
@@ -114,7 +116,7 @@ export function createOrbitalLayer(o) {
       const l = layerOf(k);
       const snap = l ? (snapshot() ?? EMPTY_SNAPSHOT) : null;
       render();
-      drawn = l ? drawLayer(l, sim, snap, view(), mode()) : 0;
+      drawn = l ? drawLayer(l, sim, snap, view(), mode(), style()) : 0;
       return k;
     },
     /** What draws the clouds, why, and the instances of the last frame. */
@@ -127,8 +129,7 @@ export function createOrbitalLayer(o) {
     }),
     destroy() {
       gone = true;
-      drop(gpu);
-      drop(cpu);
+      [gpu, cpu].forEach(drop);
       [gpu, cpu, kind] = [null, null, 'canvas'];
       unlabel?.();
       unlabel = null;

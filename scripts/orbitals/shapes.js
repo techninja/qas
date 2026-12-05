@@ -14,6 +14,8 @@
  *   90° images of alternating phase; d_x²−y², d_xz, d_yz are d_xy rotated;
  *   d_z² from the +z lobe (4) and its mirror, and the − torus from one 90°
  *   sector (2) and its three rotations.
+ * The Textbook_Lobe set (textbook.js) fits the same forms and regions to its
+ * own targets (an `Amplitude`), without the s.
  * @module scripts/orbitals/shapes
  */
 import { axisRotation as rot, matMul, transformMixture } from '#sim/splat/orbitalMixture.js';
@@ -55,9 +57,14 @@ const quarter = (/** @type {number[]} */ phases) =>
 /** Adam steps of the L2 refinement. */
 const STEPS = 300;
 
-/** Fitted p_z of n*, unrounded. @param {number} ns @param {import('./grid.js').Grid} grid */
-export const fitPz = (ns, grid) =>
-  fitShape(grid, orbital(ns, harmonic('pz')), REGIONS.pz(null), `pz|${ns}`, { steps: STEPS }).g;
+/**
+ * Fitted p_z of n* (or of the `amp` family), unrounded.
+ * @param {number} ns @param {import('./grid.js').Grid} grid @param {Amplitude | null} [amp]
+ */
+export const fitPz = (ns, grid, amp = null) => {
+  const psi = amp ? amp.of(harmonic('pz')) : orbital(ns, harmonic('pz'));
+  return fitShape(grid, psi, REGIONS.pz(null), `pz|${amp?.key ?? ns}`, { steps: STEPS }).g;
+};
 
 /** Concentric s fit as a flat mixture. @param {number} ns */
 export function sShape(ns) {
@@ -66,7 +73,11 @@ export function sShape(ns) {
   return fit.s.flatMap((s, k) => [fit.w[k], 0, 0, 0, s * s, 0, 0, s * s, 0, s * s, 1]);
 }
 
-/** Lobe regions of each fitted form. @type {Record<string, (psi: (x: number, y: number, z: number) => number) => Region[]>} */
+/** @typedef {{ dxy?: number, dz2?: [number, number] }} Counts  Gaussians per d lobe region */
+/**
+ * Lobe regions of each fitted form; `k` overrides the d counts (the Textbook_Lobe set).
+ * @type {Record<string, (psi: ((x: number, y: number, z: number) => number) | null, k?: Counts) => Region[]>}
+ */
 const REGIONS = {
   pz: () => [
     { K: 5, phase: 1, select: (x, y, z) => z > 0, images: [...one(), { R: MIRROR_Z, phase: -1 }] },
@@ -75,52 +86,63 @@ const REGIONS = {
     { K: 8, phase: 1, select: (x, y, z) => psi(x, y, z) > 0, images: one() },
     { K: 2, phase: -1, select: (x, y, z) => psi(x, y, z) < 0, images: one() },
   ],
-  dxy: () => [
-    { K: 4, phase: 1, select: (x, y) => x > 0 && y > 0, images: quarter([1, -1, 1, -1]) },
+  dxy: (_, k = {}) => [
+    { K: k.dxy ?? 4, phase: 1, select: (x, y) => x > 0 && y > 0, images: quarter([1, -1, 1, -1]) },
   ],
-  dz2: () => {
+  dz2: (_, k = {}) => {
     const c = 1 / Math.sqrt(3);
+    const [lobe, ring] = k.dz2 ?? [4, 2];
     const torus = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) =>
       Math.abs(z) < c * Math.hypot(x, y, z) && x > 0 && y >= 0;
     return [
       {
-        K: 4,
+        K: lobe,
         phase: 1,
         select: (x, y, z) => z > c * Math.hypot(x, y, z),
         images: [...one(), { R: MIRROR_Z, phase: 1 }],
       },
-      { K: 2, phase: -1, select: torus, images: quarter([1, 1, 1, 1]) },
+      { K: ring, phase: -1, select: torus, images: quarter([1, 1, 1, 1]) },
     ];
   },
 };
 
 /**
+ * @typedef {{ key: string, of: (Y: (x: number, y: number, z: number) => number) =>
+ *   ((x: number, y: number, z: number) => number), K?: Counts }} Amplitude  another target
+ *   family (the Textbook_Lobe, textbook.js): its seed key, amplitude of a Y, and d counts
+ */
+
+/**
  * Fitted shapes of one n*, unrounded: a map from form to flat mixture, the
- * hybrids as arrays of lobes.
+ * hybrids as arrays of lobes. With `amp` the targets are `amp.of(Y)` instead
+ * of the Slater orbital of n*, seeded by `amp.key`, and there is no s.
  * @param {number} ns @param {boolean} withD @param {import('./grid.js').Grid} grid  fitting grid
+ * @param {Amplitude | null} [amp]
  * @returns {Record<string, number[] | number[][]>}
  */
-export function fitShapes(ns, withD, grid) {
+export function fitShapes(ns, withD, grid, amp = null) {
   /** @type {Record<string, number[] | number[][]>} */
-  const out = { s: sShape(ns) };
-  if (ns === 1) return out;
+  const out = amp ? {} : { s: sShape(ns) };
+  if (ns === 1 && !amp) return out;
+  const psiOf = (/** @type {(x: number, y: number, z: number) => number} */ Y) =>
+    amp ? amp.of(Y) : orbital(ns, Y);
   const fit = (
     /** @type {string} */ key,
     /** @type {(x: number, y: number, z: number) => number} */ psi,
     /** @type {Region[]} */ regions,
-  ) => fitShape(grid, psi, regions, `${key}|${ns}`, { steps: STEPS }).g;
-  const pz = fitPz(ns, grid);
+  ) => fitShape(grid, psi, regions, `${key}|${amp?.key ?? ns}`, { steps: STEPS }).g;
+  const pz = fitPz(ns, grid, amp);
   Object.assign(out, { pz, ...map(P_FROM_Z, (R) => transformMixture(pz, R)) });
   [1, 2, 3].forEach((n) => {
     const key = n === 1 ? 'sp' : `sp${n}`,
-      psi = orbital(ns, hybridHarmonic(n));
+      psi = psiOf(hybridHarmonic(n));
     const lobe = fit(key, psi, REGIONS.hybrid(psi));
     out[key] = HYBRID_ROTATIONS[key].map((R) => transformMixture(lobe, R));
   });
   if (!withD) return out;
-  const dxy = fit('dxy', orbital(ns, harmonic('dxy')), REGIONS.dxy(null));
+  const dxy = fit('dxy', psiOf(harmonic('dxy')), REGIONS.dxy(null, amp?.K));
   Object.assign(out, { dxy, ...map(D_FROM_XY, (R) => transformMixture(dxy, R)) });
-  out.dz2 = fit('dz2', orbital(ns, harmonic('dz2')), REGIONS.dz2(null));
+  out.dz2 = fit('dz2', psiOf(harmonic('dz2')), REGIONS.dz2(null, amp?.K));
   return out;
 }
 

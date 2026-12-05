@@ -56,15 +56,16 @@ const moments = () => ({ W: 0, sx: 0, sy: 0, z: 0, xx: 0, xy: 0, yy: 0 });
  * Lobe records and their Gaussians of a Snapshot under a view (Orbitals_Mode).
  * @param {Pick<import('#sim/simProtocolDecode.js').Snapshot, 'nAtoms' | 'atoms' | 'nBonds' | 'bonds'>} snap
  * @param {import('#sim/splat/splatInstances.js').SplatView} view
- * @param {{ minVarPx?: number, maxLobes?: number, maxGaussians?: number, shapes?: boolean }} [opts]
- *   shapes: the Canvas fallback's silhouette fields (else 19 is −1 and 28–31 are 0)
+ * @param {{ minVarPx?: number, maxLobes?: number, maxGaussians?: number, shapes?: boolean,
+ *   lobeStyle?: string }} [opts]  shapes: the Canvas fallback's silhouette fields (else 19 is
+ *   −1 and 28–31 are 0); lobeStyle: 'faithful' (default) or 'textbook' (task 25.1)
  * @param {{ data?: Float32Array, gauss?: Float32Array, tmp?: any[], warned?: boolean,
  *   lobeList?: import('#sim/splat/splatLobeList.js').LobeList }} [scratch]  the reused buffers
  * @returns {{ data: Float32Array, count: number, lobes: number, gauss: Float32Array,
  *   gaussCount: number, lobeList: import('#sim/splat/splatLobeList.js').LobeList }}
  */
 export function buildLobeInstances(snap, view, opts = {}, scratch = {}) {
-  const { minVarPx = MIN_VAR_PX, maxLobes = MAX_GAUSSIANS, shapes = true } = opts;
+  const { minVarPx = MIN_VAR_PX, maxLobes = MAX_GAUSSIANS, shapes = true, lobeStyle } = opts;
   const maxG = opts.maxGaussians ?? MAX_LOBE_GAUSSIANS;
   const sc = sceneOf(snap, view);
   const bonding = sceneBonding(sc);
@@ -85,7 +86,8 @@ export function buildLobeInstances(snap, view, opts = {}, scratch = {}) {
     const [first = null, second = null] = sc.nb[k].slice(0, 2).map((n) => sc.delta(k, n));
     const q = sc.q(k);
     const atom = { Z: e.Z, symbol: e.symbol, q };
-    const am = buildAtomMixture(atom, 'orbitals', atomFrame(first, second), false, bonding(k));
+    const fr = atomFrame(first, second);
+    const am = buildAtomMixture(atom, 'orbitals', fr, false, bonding(k), lobeStyle);
     const P = sc.pos(k);
     const f = view.slab ? slabFactor(P[2], view.slab) : SHARP;
     const keep = 1 - f.dim,

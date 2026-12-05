@@ -31,10 +31,17 @@ export const DENSITY_DIGITS = 2;
 /** Concentric Gaussians of a Density_Mode fit. */
 export const DENSITY_K = 4;
 
-/** Target amplitude of a stored form (a hybrid lobe given by its rotation). @param {number} ns @param {string} form @param {number[]} [R] */
-export function target(ns, form, R) {
-  if (!R) return orbital(ns, harmonic(/** @type {any} */ (form)));
-  const psi = orbital(ns, hybridHarmonic(form === 'sp' ? 1 : Number(form[2])));
+/**
+ * Target amplitude of a stored form (a hybrid lobe given by its rotation): the Slater orbital of
+ * n*, or of the `amp` family (shapes.js `Amplitude`).
+ * @param {number} ns @param {string} form @param {number[]} [R]
+ * @param {import('./shapes.js').Amplitude | null} [amp]
+ */
+export function target(ns, form, R, amp = null) {
+  const of = (/** @type {(x: number, y: number, z: number) => number} */ Y) =>
+    amp ? amp.of(Y) : orbital(ns, Y);
+  if (!R) return of(harmonic(/** @type {any} */ (form)));
+  const psi = of(hybridHarmonic(form === 'sp' ? 1 : Number(form[2])));
   return (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) =>
     psi(
       R[0] * x + R[3] * y + R[6] * z,
@@ -54,13 +61,16 @@ export function requiredShapes() {
 }
 
 /**
- * Rounded shapes of one n* with their errors.
+ * Rounded shapes of one n* with their errors; `o.amp` fits another target family on the grids
+ * `o.fit` and `o.error` (the Textbook_Lobe set, textbook.js).
  * @param {number} ns @param {boolean} withD
+ * @param {{ amp?: import('./shapes.js').Amplitude, fit?: typeof FIT_GRID, error?: typeof ERROR_GRID }} [o]
  * @returns {Record<string, { error: number, g: number[] } | { dirs: number[][], lobes: { error: number, g: number[] }[] }>}
  */
-export function buildShapeSet(ns, withD) {
-  const raw = fitShapes(ns, withD, sphereGrid(ns, FIT_GRID));
-  const grid = sphereGrid(ns, ERROR_GRID);
+export function buildShapeSet(ns, withD, o = {}) {
+  const { amp = null, fit = FIT_GRID, error = ERROR_GRID } = o;
+  const raw = fitShapes(ns, withD, sphereGrid(ns, fit), amp);
+  const grid = sphereGrid(ns, error);
   const scored = (
     /** @type {number[]} */ g,
     /** @type {(x: number, y: number, z: number) => number} */ psi,
@@ -82,10 +92,10 @@ export function buildShapeSet(ns, withD) {
       ? {
           dirs: HYBRID_DIRS[form].map((d) => d.map((v) => Number(fmt(v, 6)))),
           lobes: /** @type {number[][]} */ (g).map((lobe, k) =>
-            scored(lobe, target(ns, form, HYBRID_ROTATIONS[form][k])),
+            scored(lobe, target(ns, form, HYBRID_ROTATIONS[form][k], amp)),
           ),
         }
-      : scored(/** @type {number[]} */ (g), target(ns, form));
+      : scored(/** @type {number[]} */ (g), target(ns, form, undefined, amp));
   }
   return out;
 }
