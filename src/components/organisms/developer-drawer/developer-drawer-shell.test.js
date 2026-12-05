@@ -14,7 +14,7 @@ const settle = async () => (await frame(), frame());
 const SHELL_CSS =
   '.relative{position:relative}.h-44{height:11rem}.h-48{height:12rem}.w-full{width:100%}.h-full{height:100%}.block{display:block}.hidden{display:none}';
 /** Sections in order: the two the drawer renders, then the shipped ones. */
-const SECTIONS = ['kernel', 'thermo', 'bath', 'render', 'quark', 'morse', 'molecules'];
+const SECTIONS = ['kernel', 'thermo', 'bath', 'render', 'audio', 'quark', 'morse', 'molecules'];
 /** Every id inside the drawer: the drawer set (Req 15.1) with the ids the page binds. */
 const DRAWER_IDS = [
   ...['physicsPanel', 'sliderTemp', 'labelTemp', 'sliderMorseScale', 'labelMorseScale'],

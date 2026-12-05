@@ -11,7 +11,8 @@ import { addReactionLog } from '#sim/bondManager.js';
 import { triggerProtonTunneling } from '#sim/reactions.js';
 import { updateInspectorUI, renderReactionLog } from '#sim/ui.js';
 import { updateThermalBathUI, updateMacroscopicReadouts } from '#sim/uiReadouts.js';
-import { initAudioIfNeeded } from '#utils/audioSynth.js';
+import { initAudioIfNeeded, stopAudio } from '#utils/audioSynth.js';
+import '#molecules/audio-mixer/index.js';
 import { formatTempUnits, sliderToK, kToSlider } from '#utils/thermalDomain.js';
 import { wasmSetBath, wasmSetPaused } from '#sim/wasmBridge.js';
 import { bindCloudMode } from '#pages/sandbox/sandboxCloudMode.js';
@@ -44,10 +45,20 @@ export function togglePause() {
   wasmSetPaused(!SimState.paused);
 }
 
-/** Audio on/off; off by default (Req 17.4); the first enable starts the audio context. */
+/**
+ * The Toolbar Audio toggle, the master enable (Req 17.4, 23.1): off by
+ * default and on every load. On runs inside the click (the user gesture) and
+ * creates or resumes the AudioContext; without Web Audio audio stays off. Off
+ * fades the engine to silence, then suspends the context (`stopAudio`). The
+ * Developer_Drawer's Audio_Mixer (`<audio-mixer>`) sets the levels only.
+ */
 export function toggleAudio() {
-  SimState.audioEnabled = !SimState.audioEnabled;
-  if (SimState.audioEnabled) initAudioIfNeeded();
+  if (SimState.audioEnabled) {
+    SimState.audioEnabled = false;
+    void stopAudio();
+  } else {
+    SimState.audioEnabled = initAudioIfNeeded();
+  }
 }
 
 export function bindControlEvents() {

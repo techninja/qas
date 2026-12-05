@@ -55,6 +55,10 @@ export const UI_ICONS = Object.freeze({
   'audio-on': 'volume-2',
   /** Audio toggle, off (was 🔇). */
   'audio-off': 'volume-x',
+  /** Audio_Mixer master mute (task 17.5): a speaker with no sound. */
+  'audio-mute': 'volume-off',
+  /** Audio_Mixer Calm_Preset (task 17.5): a feather, light and quiet. */
+  'audio-calm': 'feather',
   /** Pause (was ⏸). */
   pause: 'pause',
   /** Play / resume (was ▶). */

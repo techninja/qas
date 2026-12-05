@@ -11,6 +11,7 @@ import { expect } from '@open-wc/testing';
 import SimState from '#store/SimState.js';
 import { TOOLBAR_BUTTONS } from '#utils/toolbarItems.js';
 import { TOOLBAR_ACTIONS, bindToolbar } from '#pages/sandbox/sandboxEventsToolbar.js';
+import { audioEngine } from '#utils/audioSynth.js';
 import { bindLabGallery } from '#sim/labGalleryBind.js';
 import { pointerTrapTool } from '#pages/sandbox/sandboxFieldPointer.js';
 import '#organisms/lab-gallery/index.js';
@@ -60,12 +61,14 @@ describe('app-toolbar page binding', () => {
       true,
       'true',
     ]);
+    expect(audioEngine().enabled, 'the toggle is the master enable').to.equal(true);
     audio.click();
     await settle();
     expect([SimState.audioEnabled, audio.getAttribute('aria-pressed')]).to.deep.equal([
       false,
       'false',
     ]);
+    expect(audioEngine().enabled, 'toggled off: the engine is disabled too').to.equal(false);
     const dev = item(root, 'developer');
     dev.click();
     await settle();
