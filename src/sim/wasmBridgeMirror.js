@@ -119,6 +119,6 @@ export function stepPhysicsWasm() {
   mirrorBonds(snap, byId);
   mirrorScalars(snap);
   debugCapture(snap);
-  notifySnapshot();
+  notifySnapshot(snap);
   return true;
 }

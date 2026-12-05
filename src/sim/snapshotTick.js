@@ -7,12 +7,15 @@
  * @module sim/snapshotTick
  */
 
-/** @type {Set<() => void>} */
+/** @typedef {(snap?: import('#sim/simProtocolDecode.js').Snapshot) => void} SnapshotListener */
+
+/** @type {Set<SnapshotListener>} */
 const listeners = new Set();
 
 /**
- * Run `fn` after every new Snapshot.
- * @param {() => void} fn
+ * Run `fn` after every new Snapshot; it receives that Snapshot (read it
+ * synchronously: its arrays are views into the shared buffer).
+ * @param {SnapshotListener} fn
  * @returns {() => void} unsubscribe
  */
 export function onSnapshot(fn) {
@@ -22,11 +25,15 @@ export function onSnapshot(fn) {
   };
 }
 
-/** Run the listeners (the Snapshot mirror, once per fresh Snapshot). A throwing listener is logged and skipped. */
-export function notifySnapshot() {
+/**
+ * Run the listeners (the Snapshot mirror, once per fresh Snapshot, passing
+ * it). A throwing listener is logged and skipped.
+ * @param {import('#sim/simProtocolDecode.js').Snapshot} [snap]
+ */
+export function notifySnapshot(snap) {
   for (const fn of listeners) {
     try {
-      fn();
+      fn(snap);
     } catch (e) {
       console.warn('[qas] snapshot listener failed:', e);
     }
