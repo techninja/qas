@@ -9,7 +9,8 @@ The work runs in three phases, each ending with a checkpoint that stops for the 
 3. **Phase 2 — 3D focal slab and orbital splats** (tasks 14–15).
 4. **Phase 2 follow-ups — orbital rendering rework** (tasks 21–22, placed after checkpoint 16 and before Phase 3 because 19–20 are used): the checkpoint 16 feedback, replacing the grainy Monte Carlo orbital point clouds with committed fitted-Gaussian splats in two Cloud_Modes (Orbitals default, Density), the atom circles removed while the clouds are on; closed by checkpoint 22.
 5. **Phase 2 follow-ups — orbital visual clarity** (tasks 23–24, placed after checkpoint 22 and before Phase 3): the checkpoint 22 feedback — teardrop lobe silhouettes drawn from each lobe's full fitted mixture and shaded as a surface, visible and comparable diffuse clouds, +/− contrast and colour, nucleus markers, labels and a 3D orientation gizmo, and a third Combined Cloud_Mode (density backdrop under the lobe silhouettes) made the default; closed by checkpoint 24.
-6. **Phase 3 — core audio** (task 17).
+6. **Phase 2 follow-ups — textbook lobe style** (task 25, placed after checkpoint 24 and before Phase 3, numbered 25 because 19–24 are used): the checkpoint 24 feedback — a Lobe_Style setting the user chooses between, the faithful measured |ψ|² egg lobes (today's default) and the classic textbook teardrop drawn from the angular part times an ⟨r⟩-peaked radial envelope, in Orbitals and Combined modes, with a drawer switch, persistence, both renderers, the Orbital_Gallery variant, and optional tests.
+7. **Phase 3 — audio** (task 17): the Audio_Engine, reworked around the checkpoint 24 anti-cacophony design — a master bus with a limiter and a voice budget (17.1), event extraction and aggregation with consonance from Snapshots (17.2), a temperature-coupled ambient bed (17.3), spatial/focus attenuation (17.4), the mixer UI and toolbar toggle wiring (17.5), and a WAV feedback renderer (17.6); closed by the final checkpoint 18, which stops for a maintainer listening review.
 
 Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and JavaScript ES modules in `src/` and `scripts/` (node tests with `node --test` + `fast-check`, component tests with web-test-runner). Every JS and CSS file added or changed passes `node scripts/spec.js all` (≤ 150 lines, `#` import aliases; worker-scope files use relative imports). Tests run through `node scripts/test.js node|browser` and `npm run check`. The development server on `http://localhost:6342` is never started or stopped.
 
@@ -431,30 +432,80 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Extend the perf harness to report the Splat_Renderer render fps at ~200 and ~400 atoms on WebGPU with the teardrop lobes and the re-measured Canvas-fallback atom-count threshold
     - _Requirements: 31.6_
 
-- [-] 24. Checkpoint - Orbital visual clarity
+- [x] 24. Checkpoint - Orbital visual clarity
   - Ensure all of the following pass, then stop for the maintainer: node and browser tests (`node scripts/test.js node|browser`); the check-only spec.js scopes (`code lines`, `tests`, `imports`) clean for the changed files; the perf harness in both the default and the WebGPU runs; the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity still byte-identical (no kernel change is expected); and a live Playwright pass with screenshots including the regenerated Orbital_Gallery (the three Cloud_Modes and the size-comparison row); then commit and push to `physics-platform-buildout` in logical commits that stage explicit paths, without force.
   - Ask the user if questions arise.
 
-- [ ] 17. Core Audio_Engine
-  - [~] 17.1 Extend `src/utils/audioSynth*.js`: a per-species voice with vibrational-frequency-to-audible-pitch mapping (heavier isotope lower), bond form and break notes (pitch by bond type, loudness by energy) from Snapshot bond events, collision clicks from Snapshot velocity changes, and a master mute and volume; off by default; reads Snapshots only
-    - _Requirements: 17.4, 23.1, 23.2, 23.3, 23.4, 23.5, 23.6_
+- [x] 25. Textbook lobe style (checkpoint 24 feedback)
+  - [x] 25.1 Lobe_Style setting and the textbook lobe renderer
+    - Add a `LobeStyle` of `faithful` (today's full-mixture egg lobes, task 23.1, the default) and `textbook` to `src/sim/splat/splatLobeStyle.js`, with a pure `lobeStyleOf(value)` that sanitises an unknown value back to `faithful` (beside `cloudModeOf`); the choice applies in Orbitals_Mode and Combined_Mode and leaves Density_Mode unchanged
+    - Draw the textbook lobe from the orbital's angular part |Y(θ,φ)|² (the hybrid's angular combination `(Y_s + √n·Y_pz)/√(n+1)` for a hybrid, as `scripts/orbitals/targets.js` defines) times a smooth radial envelope peaked at the orbital's valence mean radius ⟨r⟩ (`slaterRules.js` `meanRadius`), so the lobe is cusped toward the nucleus and bulbous away while its extent still matches the element; pick one of two routes and record it in the task notes: a second committed fit set from the same `scripts/orbitals/` Gaussian-fitting pipeline (an `orbitalShapesTextbook*.js` / `TEXTBOOK_SHAPES` module, at or below the Orbital_Fit_Bound, reusing the task 23.1 lobe draw and Canvas polygon path), or an analytic polar-shape silhouette `r(θ) = |A(θ)|^(2m)·E(r)` drawn without a fit
+    - Draw both styles on the WebGPU path (`splatLobeShaders.js`, `splatGpuLobes.js`) and the Canvas fallback (`splatCanvasLobes.js`, `splatSurface.js`); keep the task 23 shading, phase colours, contrast and labels
+    - Add the Lobe_Style switch (a two-option radio or toggle) next to the Cloud_Mode radios `#cloudModeSwitch` in the Developer_Drawer (`src/index.html`); persist it in the `ui.view` record as `lobeStyle` (`sandboxViewPersist.js` `VIEW_DEFAULTS` `lobeStyle: 'faithful'`, `viewRecord` via `lobeStyleOf`)
+    - Show the textbook label "Orbitals (textbook shape): illustrative" (and the combined-mode variant) through `LABEL_TEXTS`/`labelMode` in `orbital-label.js`/`splatLabel.js`
+    - Add the Lobe_Style variant to `scripts/diag/orbitalGallery*.js` so the faithful and textbook shapes render side by side into `.check/`; re-run the perf harness to confirm the budgets and the `CANVAS_SPLAT_MAX_ATOMS` threshold hold, falling back to the Canvas_Renderer as before
+    - Task note (route chosen): the second committed fit set (`scripts/orbitals/fitTextbook.js` → `src/sim/splat/orbitalTextbookFits.js`, `orbitalShapesTextbook*.js`), with the target |Y|⁴·E(r) (m = 2, the maintainer's choice; |Y|² cannot meet both the Orbital_Fit_Bound and the cusp), E(r) = e^(−λr)·r²/(r² + ε²) in units of ⟨r⟩ with r²E peaking at ⟨r⟩; details in design §25 "Built (task 25.1)"
+    - _Requirements: 32.1, 32.2, 32.3, 32.4, 32.5, 32.7, 32.8, 32.9, 32.10, 32.11, 32.13, 32.14, 32.15_
 
-  - [~] 17.2 Wire the toolbar Audio toggle to the Audio_Engine and keep the deferred-layers note in the design
-    - _Requirements: 4.1, 23.1, 23.7_
+  - [ ]* 25.2 Tests: fit error, teardrop asymmetry, and persistence
+    - **Property 25: Lobe_Style persists and falls back to the default** (`src/pages/sandbox/sandboxViewPersist.test.js`)
+    - **Property 26: The textbook lobe is cusped toward the nucleus** (`src/sim/splat/splatLobeStyle.test.js`): the side-on silhouette width at 75 % of the length from the nucleus over the width at 25 % is above 1 for `textbook` and below 1 for `faithful`, over the sp, sp², sp³ and p lobes of C, N and O; where the second-fit-set route is used, each textbook fit's error is at or below the Orbital_Fit_Bound
+    - **Validates: Requirements 32.3, 32.6, 32.7, 32.11, 32.12**
 
-  - [ ]* 17.3 Unit tests: `pitch(species)` gives a heavier isotope a lower pitch, bond and collision events map to notes, mute silences output, and audio is off by default
-    - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5_
+- [x] 17. Audio_Engine (anti-cacophony rework, checkpoint 24 feedback)
+  - [x] 17.1 Audio_Engine core: master bus, limiter, and voice budget
+    - Rework `src/utils/audioSynth*.js` into an Audio_Engine that reads Snapshots only (no Physics_Kernel call on the main thread), off by default, split into sibling modules under the 150-line rule (`audioEngine.js`, `audioBus.js`, `audioVoices.js`), `audioSynth.js` re-exporting the public names so `bondManager.js`, `reactionRules.js`, and `reactions.js` keep working
+    - Build the signal graph lazily on the first enable gesture: per-event voices and the ambient/reaction voices into submix gains, a master gain and mute, and a `DynamicsCompressorNode` set as a limiter so the peak output never exceeds the limiter ceiling for any input
+    - Add the Voice_Budget (at most 8 concurrent event voices) with priority stealing by event energy and proximity to the Camera focus or the Selection, and the sub-linear events-submix loudness law `eventGain(N) = base/√N`
+    - _Requirements: 23.1, 23.5, 23.10, 23.13, 23.14_
 
-- [~] 18. Final checkpoint - Ensure all tests pass
-  - Ensure all tests pass, ask the user if questions arise.
+  - [x] 17.2 Event extraction, aggregation, and consonance from Snapshots
+    - `audioEvents.js`: each frame read the Snapshot bond-event records (`EVENT_STRIDE`) and derive collision events from per-atom velocity changes; bin events per frame and per spatial region (Event_Aggregation) and, at or above the rate threshold, play one textured voice per bin instead of one voice per event; keep the formed/broken counters exact
+    - `audioScale.js`: a per-species voice with the vibrational-frequency-to-audible pitch (heavier isotope lower), bond form/break notes (pitch by bond type and vibrational frequency, loudness by energy), and collision clicks (loudness by impact speed), every event pitch quantised to the chosen Consonance_Scale through a pure, idempotent, monotone `quantise(freq, scale, key)`
+    - `audioEvents.js` reaction cue: a distinct, rate-limited cue on a net exothermic burst (a downward Snapshot potential-energy spike or a cluster of exothermic bond-formation events)
+    - _Requirements: 23.2, 23.3, 23.4, 23.6, 23.8, 23.9, 23.11, 23.12, 23.18_
+
+  - [x] 17.3 Temperature-coupled ambient bed
+    - `audioAmbience.js`: an Ambient_Bed voice (filtered noise or a granular texture) whose density and brightness rise with the newest Snapshot's bath or kinetic temperature (`OBS_T`); the master or ambient level follows Temperature_Coupling, a perceptual curve `level(T) = clamp(a·log(1 + T/T0), 0, cap)` — silent at 0 K, non-decreasing in T, and capped — with a mixer toggle to switch the coupling off
+    - _Requirements: 23.15, 23.16_
+
+  - [x] 17.4 Spatial and focus attenuation
+    - `audioPan.js`: pan each event voice by its screen x (a `StereoPannerNode`) and attenuate it by distance from the Camera focus, by the Focal_Slab, and by the locality region (an out-of-region event muted), reading the same `view` transform as the renderer; give the selected molecule's events a small loudness emphasis; send no Command
+    - _Requirements: 23.17_
+
+  - [x] 17.5 Mixer UI and toolbar toggle wiring
+    - Confirm the Toolbar Audio toggle (`sandboxEventsControls.js` `toggleAudio`) is the master enable, off by default (Req 17.4); add an `audio-mixer` component (a Developer_Drawer section or a Floating_Panel) with master, ambience, events, and collisions faders, a master mute, the Consonance_Scale choice, the Temperature_Coupling on/off, and a Calm_Preset; persist the mixer state in a `ui.audio` record but keep the master enable off on every load; leave audio off and unchanged while Reduced_Motion is active; keep the design's layers-built-vs-deferred note current
+    - _Requirements: 4.1, 17.4, 23.1, 23.5, 23.7, 23.12, 23.19_
+
+  - [x] 17.6 WAV feedback renderer for the maintainer
+    - `scripts/diag/audioClips.js`: drive the Audio_Engine from recorded Snapshot sequences through an `OfflineAudioContext` and write short WAV clips for knallgas ignition, `water_liquid` ambience, and a Force_Hand bond break into `.check/` for the maintainer to listen to and give feedback; a diagnostic, not an assertion test
+    - _Requirements: 23.7_
+
+  - [ ]* 17.7 Tests: aggregation, voice budget, quantisation, and temperature mapping
+    - **Property 27: Event aggregation stays within the voice budget** (`src/utils/audioEvents.test.js`)
+    - **Property 28: Event pitches land on the consonance scale** (`src/utils/audioScale.test.js`)
+    - **Property 30: Temperature coupling is monotone and capped** (`src/utils/audioAmbience.test.js`)
+    - Plus unit checks that `pitch(species)` gives a heavier isotope a lower pitch, bond and collision events map to notes, mute silences output, and audio is off by default
+    - **Validates: Requirements 23.2, 23.3, 23.4, 23.8, 23.9, 23.10, 23.11, 23.16**
+
+  - [ ]* 17.8 OfflineAudioContext render tests: loudness and the limiter ceiling
+    - **Property 29: Event loudness grows sub-linearly in event count** (`src/utils/audioBus.test.js`)
+    - Render a dense knallgas burst and assert the peak level stays under the limiter ceiling and the RMS loudness grows sub-linearly with the event rate
+    - **Validates: Requirements 23.13, 23.14**
+
+- [-] 18. Final checkpoint - Audio and a maintainer listening review
+  - Ensure all node and browser tests pass; the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical (no kernel change in task 17 or 25); the check-only spec.js scopes (`code lines`, `tests`, `imports`) are clean for the changed files; and the perf harness still meets its budgets (the accepted Trap-drawn tail aside)
+  - Render the WAV feedback clips (task 17.6) and the Orbital_Gallery Lobe_Style variant (task 25.1) into `.check/`, then stop for the maintainer to listen to the audio and review the textbook lobe shape. Ask the user if questions arise.
 
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster path; core implementation sub-tasks are never optional.
 - Each task references specific requirement sub-clauses for traceability; property tests reference their design property.
-- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), the Phase 2 follow-up checkpoints (22 and 24), and the final checkpoint (18) stop for the maintainer.
+- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), the Phase 2 follow-up checkpoints (22 and 24), and the final checkpoint (18) stop for the maintainer. The final checkpoint 18 also stops for a maintainer listening review of the audio and the textbook lobe shape.
 - Tasks 21–22 are the Phase 2 follow-ups (orbital rendering rework, checkpoint 16 feedback). They are numbered 21–22 because 19–20 are used by the Phase 1 follow-ups, and they run after checkpoint 16 and before task 17. Task 21 changes only the renderer and its committed fit data (no kernel file), so checkpoint 22 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical.
 - Tasks 23–24 are the second Phase 2 follow-up (orbital visual clarity, checkpoint 22 feedback). They run after checkpoint 22 and before task 17. Task 23 changes only the renderer, the Cloud_Mode data, and the review harness (no kernel file), so checkpoint 24 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical. The default Cloud_Mode becomes Combined_Mode (task 23.5), which changes Requirement 30.14; the two zooms and both renderer paths of the Orbital_Gallery are kept and extended with the third Cloud_Mode and a size-comparison row.
+- Task 25 is the third Phase 2 follow-up (textbook lobe style, checkpoint 24 feedback). It is numbered 25 because 19–24 are used, and it runs after checkpoint 24 and before task 17. It adds the Faithful_Lobe (default) / Textbook_Lobe choice (Requirement 32); it changes only the renderer, a committed textbook fit set or an analytic silhouette, the `ui.view` `lobeStyle`, the drawer switch, and the review harness (no kernel file). The faithful shape stays the default per the maintainer's checkpoint 22 decision (the §24 egg-vs-teardrop finding); the textbook shape is the classic teardrop drawn from the angular part.
+- Task 17 is Phase 3 audio, reworked around the checkpoint 24 anti-cacophony design. Existing IDs 17.1–17.3 are reused with revised text (17.1 the engine core with the master bus, limiter and voice budget; 17.2 event extraction, aggregation and consonance; 17.3 the temperature-coupled ambient bed) and 17.4–17.8 are appended (spatial/focus attenuation, the mixer UI and toggle wiring, the WAV feedback renderer, and the optional tests). Task 17 reads Snapshots only and changes no kernel file, so the final checkpoint 18 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical. The master enable stays off on every load (Req 17.4, 23.1).
 - Tasks 19–20 are the Phase 1 follow-ups. They are numbered 19–20 because 14–18 are already used by Phase 2 and Phase 3, and they run after checkpoint 13 and before task 14. Sub-tasks 19.1–19.16 are the checkpoint 13 feedback; 19.5 (revised) and 19.7 (extended) plus 19.17–19.22 are the hands-on-testing round (Force_Hand, device-default Tool, extended visualization, composite icons, toolbar overflow). Sub-tasks are listed in numeric order; the Task Dependency Graph sets the execution order, so the commit (19.16) runs after 19.17–19.22.
 - Phase 1 follow-up tasks check the file rules through the check-only scopes `node scripts/spec.js code lines`, `tests`, and `imports` only; no task runs `node scripts/spec.js all`, which rewrites files repo-wide.
 - Task 5 proves the parked-physics guarantee (Golden_Test, start-of-feature hashes, and CLI/Wasm/Worker parity) before any UI builds on the new input channels; task 19.20 re-proves it after task 19.17 adds the additive damping term to the Trap channel.
@@ -511,10 +562,15 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     { "id": 42, "tasks": ["23.5"] },
     { "id": 43, "tasks": ["23.6", "23.7", "23.8", "23.9", "23.10"] },
     { "id": 44, "tasks": ["24"] },
-    { "id": 45, "tasks": ["17.1"] },
-    { "id": 46, "tasks": ["17.2"] },
-    { "id": 47, "tasks": ["17.3"] },
-    { "id": 48, "tasks": ["18"] }
+    { "id": 45, "tasks": ["25.1"] },
+    { "id": 46, "tasks": ["25.2"] },
+    { "id": 47, "tasks": ["17.1"] },
+    { "id": 48, "tasks": ["17.2"] },
+    { "id": 49, "tasks": ["17.3"] },
+    { "id": 50, "tasks": ["17.4"] },
+    { "id": 51, "tasks": ["17.5", "17.6"] },
+    { "id": 52, "tasks": ["17.7", "17.8"] },
+    { "id": 53, "tasks": ["18"] }
   ]
 }
 ```

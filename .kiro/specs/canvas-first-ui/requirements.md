@@ -22,7 +22,7 @@ Conventions carried over from `.kiro/specs/realism-expansion/`, binding for ever
 - Tests run through `node scripts/test.js node|browser` (node `--test` with `fast-check`, component tests with web-test-runner) and the Rust and CLI suites through `npm run check`.
 - The development server on `http://localhost:6342` is never started or stopped by this work.
 
-Out of scope: physics changes of any kind beyond the two input channels; new elements, scenes, or reactions; the deferred audio layers (spatial panning, temperature-noise texture, reaction-heat swell, and the mixer); and server or deployment changes.
+Out of scope: physics changes of any kind beyond the two input channels; new elements, scenes, or reactions; and server or deployment changes. The audio layers once deferred (spatial panning, the temperature-noise texture, the reaction-heat swell, and the mixer) are brought in by the checkpoint 24 round in their minimal forms, because they are what keeps the sound from becoming a cacophony (Requirement 23, revised).
 
 **Phase 1 follow-ups (checkpoint 13 feedback, 2026-12-01).** The maintainer tested Phase 1 in desktop browsers and on a tablet. Zoom works well and tablet performance is good. The windowing and the Toolbar are much closer to the goal but not finished. Accepted as-is for now: the 2–3-frame tail of the trap-drawn latency, the busy Lab_Gallery, and the prettier and eslint formatting output. The follow-ups rework the Floating_Panel states (Requirement 3), restore the Selection highlight and Inspector update (Requirement 5), make grab tools work the same with a mouse as on touch (Requirement 6), restore the Slingshot with a desktop affordance and an aim pause (Requirement 8), add the decomposition and commit rules (Requirement 19), and add the trap visualization, the fullscreen toggle, and the paused-display freeze (Requirements 24–26). New criteria are appended to the existing requirements; no existing requirement is renumbered.
 
@@ -32,6 +32,8 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 
 **Phase 2 follow-ups (checkpoint 22 feedback, 2026-12-03).** The maintainer reviewed the fitted-Gaussian clouds at checkpoint 22 and asked for five changes. The Orbitals_Mode lobes read as overlapping rimmed ellipses or bubbles rather than isosurfaces, because each lobe is drawn as one moment-matched Gaussian normalised to its own peak and combined by a per-pixel max; the maintainer wants true teardrop silhouettes shaded like a surface, with clearer contrast, positions, labels, and orientation. Sodium's very diffuse 3s cloud is physically the largest here but is nearly invisible, because the global tone map fades a low-peak density away; diffuse clouds must stay visible and comparable in size next to compact atoms like fluorine at one zoom. The positive and negative phases must stay distinguishable where they overlap, with no muddy mixed tint, and lobe edges must hold contrast against the dark background. Positions, labels, and orientation need to be clearer: crisp nucleus markers, legible element labels, optional per-lobe labels at close zoom, a 3D orientation gizmo, and a hint of the selected atom's lobe axis or nodal plane. Finally the maintainer leaned toward a combined visualization, so a third Combined_Mode draws the total density as a translucent backdrop under the orbital lobe silhouettes and becomes the default Cloud_Mode. These become Requirement 31, change Requirement 30.14 (the default Cloud_Mode), and extend the Orbital_Gallery of Requirement 30.27; no existing requirement is renumbered. The Toolbar overflow at 1024 px is accepted as-is.
 
+**Checkpoint 24 feedback (2026-12-04).** The maintainer reviewed the orbital visual clarity work and accepted it: the Density colour look and the atoms drawn at true size are correct. Two decisions follow. First, the maintainer asked for a textbook lobe style the user can choose between: the current faithful shape (the measured |ψ|² egg lobes of the checkpoint 22 round, the §24 task 23.1 finding that thresholding the true fit gives an egg blunt toward the nucleus, not a cusped teardrop) stays the default, and a new textbook style draws the classic teardrop from the angular part times a smooth radial envelope so the size still matches the element. This becomes Requirement 32 and leaves Requirement 31 unchanged. Second, the maintainer turned to Phase 3 audio with one worry — making sound without a cacophony — and a guess that the overall volume should scale with the total temperature, while inviting other ideas. Requirement 23 is revised and extended to specify an anti-cacophony design (event aggregation and a voice budget, consonance by pitch quantisation, a limiter with sub-linear loudness, a temperature-coupled ambient bed, spatial and focus attenuation, a reaction cue, accessibility, and a minimal mixer), keeping the parked-physics rule that audio reads Snapshots only and stays off by default; the previously deferred mixer and panning layers are brought in now in minimal form. New criteria are appended and some existing criteria of Requirement 23 are revised in place; no existing requirement is renumbered.
+
 | Phase | Requirements |
 |---|---|
 | Phase 1 (shell, interaction, kernel commands) | 1–19 |
@@ -40,7 +42,8 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 | Phase 2 (3D focal slab, orbital splats) | 20–22 |
 | Phase 2 follow-ups (orbital rendering rework) | 30 |
 | Phase 2 follow-ups (orbital visual clarity, checkpoint 22 feedback) | 30.14 (changed), 31 |
-| Phase 3 (audio) | 23 |
+| Phase 2 follow-ups (textbook lobe style, checkpoint 24 feedback) | 32 |
+| Phase 3 (audio) | 23 (revised: 23.1 and 23.7 changed; 23.8–23.19 added) |
 
 ## Glossary
 
@@ -113,6 +116,18 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 - **Nucleus_Marker**: The small crisp dot or crosshair the Canvas_Renderer draws at each atom's nucleus on top of the clouds, marking the atom's position once the core disc is removed while the clouds draw.
 - **Orientation_Gizmo**: The small corner widget drawn in the 3D view showing the x, y, and z camera axes.
 - **Size_Reference**: The optional per-atom size cue (a faint radius ring at the atom's valence mean radius ⟨r⟩ or maximum radial density r_max, or a ruler or legend in picometres) that makes cloud sizes comparable across atoms.
+- **Lobe_Style**: The shape style of the Orbitals_Mode and Combined_Mode lobes, one of Faithful_Lobe or Textbook_Lobe, persisted in the `ui.view` record as `lobeStyle`.
+- **Faithful_Lobe**: The default Lobe_Style: the measured |ψ|² lobe silhouette from the full fitted Gaussian mixture (the checkpoint 22 round, Requirement 31), which thresholds to an egg blunt toward the nucleus (the §24 task 23.1 finding).
+- **Textbook_Lobe**: The alternative Lobe_Style: the classic teardrop silhouette drawn from the orbital's angular part |Y(θ,φ)|² (or the hybrid's angular combination) times a smooth radial envelope peaked at the orbital's valence mean radius ⟨r⟩, so the lobe is cusped toward the nucleus and bulbous away while its size still matches the element.
+- **Audio_Engine**: The Phase 3 audio synthesis module (`src/utils/audioSynth.js` and its additions) that reads Snapshots and plays the audio layers, off by default.
+- **Master_Bus**: The single output stage of the Audio_Engine carrying a master volume, a master mute, and a compressor/limiter that caps the output level.
+- **Voice_Budget**: The fixed maximum number of concurrent event voices the Audio_Engine plays; when more events arrive than voices, the Audio_Engine steals voices by priority (event energy and proximity to the Camera focus or the Selection).
+- **Event_Aggregation**: The binning of Snapshot bond and collision events per frame and per spatial region, with rate limiting, so that above a rate threshold many events become one textured sound rather than many separate clicks.
+- **Consonance_Scale**: The musical scale (for example pentatonic or a chosen mode) that event pitches are quantised to so simultaneous notes harmonise; its key or mode is choosable.
+- **Ambient_Bed**: The continuous background audio layer (filtered noise or a granular texture) whose density and brightness are driven by the bath or kinetic temperature of the newest Snapshot.
+- **Temperature_Coupling**: The mapping from the Snapshot temperature to the Ambient_Bed and the master or ambient level, on a perceptual curve (for example log T), quiet near 0 K and capped; the mapping can be switched off.
+- **Audio_Mixer**: The small mixer panel or Developer_Drawer section exposing the master, ambience, events, and collisions levels, the Consonance_Scale choice, and the Temperature_Coupling on/off control.
+- **Calm_Preset**: A built-in Audio_Mixer preset that lowers the event and collision levels and the Temperature_Coupling for a quieter, sparser soundscape.
 
 ## Requirements
 
@@ -414,19 +429,31 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 2. WHILE a locality region is set, THE Canvas_Renderer SHALL draw only atoms within the region of interest around the Camera focus.
 3. WHEN the user changes the zoom or the locality region, THE Sandbox_UI SHALL keep the simulation state unchanged.
 
-### Requirement 23: Core Audio Layer (Phase 3)
+### Requirement 23: Audio Layer (Phase 3)
 
-**User Story:** As a curious user, I want to optionally hear the molecules, so that motion and bonding become audible, while silence stays the default.
+**User Story:** As a curious user, I want to optionally hear the molecules, so that motion and bonding become audible without becoming a cacophony, while silence stays the default.
 
 #### Acceptance Criteria
 
-1. THE Audio_Engine SHALL be off by default and SHALL start producing sound only after the user enables audio.
-2. WHILE audio is enabled, THE Audio_Engine SHALL synthesize a per-species tone whose pitch is the species' vibrational frequency scaled into the audible range, so that a heavier isotope sounds lower.
-3. WHEN a bond forms or breaks while audio is enabled, THE Audio_Engine SHALL play a note whose pitch comes from the bond type and whose loudness comes from the bond energy.
+1. THE Audio_Engine SHALL be off by default, SHALL start producing sound only after the user enables audio, and SHALL present a clear master control for enabling and disabling audio.
+2. WHILE audio is enabled, THE Audio_Engine SHALL synthesize a per-species voice whose pitch is the species' vibrational frequency scaled into the audible range, so that a heavier isotope sounds lower, and SHALL keep the per-species voice subtle.
+3. WHEN a bond forms or breaks while audio is enabled, THE Audio_Engine SHALL play a note whose pitch comes from the bond type and vibrational frequency and whose loudness comes from the bond energy.
 4. WHEN two atoms collide while audio is enabled, THE Audio_Engine SHALL play a click whose loudness comes from the impact speed.
 5. THE Audio_Engine SHALL provide a master mute and a master volume control.
 6. THE Audio_Engine SHALL derive every sound from Snapshots and SHALL call no Physics_Kernel function on the main thread.
-7. THE design document SHALL record the spatial-panning, temperature-noise, reaction-heat-swell, and mixer layers as deferred beyond this spec.
+7. THE design document SHALL record which audio layers are built in minimal form by this spec (the Audio_Mixer, spatial panning, the temperature-driven Ambient_Bed, and the reaction cue) and which remain deferred.
+8. WHILE audio is enabled, THE Audio_Engine SHALL aggregate the Snapshot bond and collision events per frame and per spatial region through Event_Aggregation before synthesizing sound.
+9. WHILE the aggregated event rate is at or above the Event_Aggregation rate threshold, THE Audio_Engine SHALL play the events as one textured sound rather than one sound per event.
+10. THE Audio_Engine SHALL play at most Voice_Budget concurrent event voices, and WHEN more events than available voices arrive, THE Audio_Engine SHALL steal voices by priority, keeping the voices of higher event energy and of greater proximity to the Camera focus or the Selection.
+11. WHILE audio is enabled, THE Audio_Engine SHALL quantise every event pitch to the current Consonance_Scale, so that simultaneous notes harmonise.
+12. THE Audio_Mixer SHALL let the user choose the Consonance_Scale key or mode.
+13. THE Master_Bus SHALL apply a compressor or limiter that caps the output level at the limiter ceiling for every input.
+14. WHILE the aggregated event density increases, THE Audio_Engine SHALL scale the summed event loudness sub-linearly in the event count (for example by a √N or log N law), so that many simultaneous events do not grow louder in proportion to their number.
+15. WHILE audio is enabled, THE Audio_Engine SHALL drive the Ambient_Bed density and brightness from the newest Snapshot's bath or kinetic temperature.
+16. THE Audio_Engine SHALL set the master or ambient level from the Snapshot temperature on a perceptual curve through Temperature_Coupling, so that the level is quiet near 0 K, rises with temperature, is non-decreasing in temperature, and is capped at the Temperature_Coupling ceiling.
+17. WHILE audio is enabled, THE Audio_Engine SHALL pan each event by its screen x position and SHALL attenuate each event by its distance from the Camera focus, by the Focal_Slab, and by the locality region, so that out-of-focus events are quieter, and SHALL give the selected molecule a gentle loudness emphasis.
+18. WHEN a net exothermic burst (a reaction-heat spike) occurs while audio is enabled, THE Audio_Engine SHALL play a distinct reaction cue, rate-limited so that repeated bursts do not stack.
+19. THE Audio_Mixer SHALL provide the master, ambience, events, and collisions levels, the Consonance_Scale choice, the Temperature_Coupling on/off control, and a Calm_Preset, and WHILE Reduced_Motion is active THE Audio_Engine SHALL leave audio off and unchanged.
 
 ### Requirement 24: Trap Visualization (Phase 1 follow-up)
 
@@ -582,3 +609,24 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 26. WHILE Combined_Mode is active, THE Sandbox_UI SHALL show a combined illustrative label naming both the density and the orbital lobes.
 27. THE Orbital_Gallery SHALL render its contact sheet in Orbitals_Mode, Density_Mode, and Combined_Mode.
 28. THE Orbital_Gallery SHALL render a size-comparison row of the single atoms H, C, N, O, F, Na, Cl, and Ar at one zoom.
+### Requirement 32: Textbook Lobe Style (Phase 2 follow-up, checkpoint 24 feedback)
+
+**User Story:** As a learner, I want to choose between the faithful measured orbital lobes and the classic textbook teardrop shape, so that I can see either the shape the model actually computes or the shape chemistry textbooks draw.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL provide a Lobe_Style setting with exactly two values, Faithful_Lobe and Textbook_Lobe.
+2. THE Lobe_Style SHALL default to Faithful_Lobe, the measured |ψ|² egg lobes drawn from the full fitted Gaussian mixture (Requirement 31).
+3. WHILE the Lobe_Style is Textbook_Lobe, THE Splat_Renderer SHALL draw each orbital or hybrid lobe from its angular part |Y(θ,φ)|² times a smooth radial envelope peaked at the orbital's valence mean radius ⟨r⟩.
+4. WHILE the Lobe_Style is Textbook_Lobe, THE Splat_Renderer SHALL size each lobe so that the lobe extent matches the drawing element's valence extent, as the Faithful_Lobe style does.
+5. WHILE the Lobe_Style is Textbook_Lobe and a hybrid lobe is drawn, THE Splat_Renderer SHALL use the hybrid's angular combination of the valence s and p orbitals for the lobe's angular part.
+6. THE Textbook_Lobe silhouette SHALL be cusped toward the nucleus and bulbous away from it, so that its width at 75 % of its length from the nucleus exceeds its width at 25 % of its length, which is the opposite asymmetry of the Faithful_Lobe egg.
+7. THE Orbital_Fit_Builder SHALL fit the Textbook_Lobe angular-envelope silhouettes with the same Gaussian-fitting pipeline (`scripts/orbitals/`) into a second committed fit set, or the Splat_Renderer SHALL draw them from an analytic polar-shape silhouette, keeping each fit at or below the Orbital_Fit_Bound where the Gaussian-fitting pipeline is used.
+8. WHILE the Lobe_Style is Textbook_Lobe, THE Sandbox_UI SHALL show a label naming the textbook shape as illustrative, for example "Orbitals (textbook shape): illustrative".
+9. THE Lobe_Style SHALL apply in Orbitals_Mode and Combined_Mode and SHALL NOT change Density_Mode.
+10. THE Sandbox_UI SHALL place the Lobe_Style switch next to the Cloud_Mode radios in the Developer_Drawer.
+11. THE Sandbox_UI SHALL persist the Lobe_Style in the `ui.view` record as `lobeStyle`.
+12. IF a persisted `lobeStyle` value is neither Faithful_Lobe nor Textbook_Lobe, THEN THE Sandbox_UI SHALL restore the default Lobe_Style.
+13. THE Splat_Renderer SHALL draw both Lobe_Styles on the WebGPU path and on the Canvas_Renderer fallback.
+14. WHILE rendering the reference scenes on the Reference_Device, THE Splat_Renderer SHALL meet the same render-frame-rate Performance_Budgets in the Textbook_Lobe style as in the Faithful_Lobe style, or SHALL fall back to the Canvas_Renderer.
+15. THE Orbital_Gallery SHALL render the Lobe_Style variant, so that the Faithful_Lobe and Textbook_Lobe shapes can be compared.

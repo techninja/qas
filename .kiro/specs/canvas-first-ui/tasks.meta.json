@@ -11,6 +11,10 @@
     "23.7 Property tests: Cloud_Mode cycle and persistence": {
       "status": "passed",
       "lastRunTimestamp": 1796413597972
+    },
+    "25.2 Tests: fit error, teardrop asymmetry, and persistence": {
+      "status": "passed",
+      "lastRunTimestamp": 1796434367173
     }
   },
   "executionHistory": {
@@ -1248,6 +1252,11 @@
         "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796415979996
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796428768686
       }
     ],
     "23. Orbital visual clarity (checkpoint 22 feedback)": [
@@ -1255,6 +1264,136 @@
         "executionId": "f64f4ea0-9fb9-4175-b66d-dffd34f10611",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796415979043
+      }
+    ],
+    "25.1 Lobe_Style setting and the textbook lobe renderer": [
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796430049219
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796430060737
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796435820447
+      }
+    ],
+    "17.3 Temperature-coupled ambient bed": [
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796430049362
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796443089779
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796444162018
+      }
+    ],
+    "17.4 Spatial and focus attenuation": [
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796430049422
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796444165133
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796445280619
+      }
+    ],
+    "17.5 Mixer UI and toolbar toggle wiring": [
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796430049496
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796445284681
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796446658864
+      }
+    ],
+    "17.6 WAV feedback renderer for the maintainer": [
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796430049583
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796445284970
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796446659235
+      }
+    ],
+    "17.1 Audio_Engine core: master bus, limiter, and voice budget": [
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796430061246
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796435820912
+      }
+    ],
+    "25. Textbook lobe style (checkpoint 24 feedback)": [
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796435820560
+      }
+    ],
+    "17.2 Event extraction, aggregation, and consonance from Snapshots": [
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796435821283
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796443085273
+      }
+    ],
+    "17. Audio_Engine (anti-cacophony rework, checkpoint 24 feedback)": [
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796446659338
+      }
+    ],
+    "18. Final checkpoint - Audio and a maintainer listening review": [
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796446662180
       }
     ]
   }

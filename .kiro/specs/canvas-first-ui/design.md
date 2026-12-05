@@ -109,6 +109,16 @@ At checkpoint 22 the maintainer accepted the fitted-Gaussian rework and asked fo
 
 **Decision (2026-12-03).** Add a third Cloud_Mode, Combined_Mode (the Density backdrop under the orbital lobe silhouettes), and make it the default. This is Requirement 31, built by task group 23 (Components and Interfaces §24); it changes Requirement 30.14 (the default Cloud_Mode) and extends the Orbital_Gallery (Req 30.27 → task 23.6). It is a renderer-and-data change only: no kernel file changes, so the Golden_Test, the start-of-feature hashes, and the CLI/Wasm/Worker parity stay byte-identical, which checkpoint 24 re-runs to confirm.
 
+### Phase 2 follow-ups (checkpoint 24 feedback, 2026-12-04)
+
+At checkpoint 24 the maintainer accepted the orbital visual clarity work: the Density colour look and the atoms drawn at true size are right. Two decisions came out of the review.
+
+1. **A textbook lobe style the user can choose.** The checkpoint 22 round found that thresholding the true |ψ|² fit gives an egg blunt toward the nucleus, not the cusped teardrop textbooks draw (the §24 task 23.1 "Built" finding: Slater's 2s and 2p share the radial part r·e^(−ζr), so the s share widens a hybrid lobe about the nucleus; the textbook teardrop is the polar plot of the angular part ½ + (3/2) cos θ, not a density). The maintainer chose the faithful shape as the default then and now asks for the textbook shape as a selectable alternative. So the Faithful_Lobe style stays the default and a Textbook_Lobe style draws each lobe from its angular part |Y(θ,φ)|² (the hybrid's angular combination for a hybrid) times a smooth radial envelope peaked at the orbital's ⟨r⟩, so the lobe is cusped toward the nucleus and bulbous away while its size still matches the element. This is Requirement 32, built by task group 25 (Components and Interfaces §25). It is a renderer-and-data change only; no kernel file changes.
+
+   A side-on silhouette check confirms the two styles invert the asymmetry (the width at 75 % of the length from the nucleus over the width at 25 %, measured on the column at the iso level): the faithful egg is ≈ 0.89 (wider toward the nucleus, §24 task 23.1 table), while the textbook angular envelope |A(θ)|^(2m) × a monotone or mildly peaked radial envelope is ≈ 1.1–1.3 (wider away from the nucleus), the textbook direction. The test in task 25.2 asserts the textbook ratio is above 1 and the faithful ratio below it.
+
+2. **Audio without a cacophony.** The maintainer turned to Phase 3 audio with one worry — making sound without a cacophony — and a guess that the overall volume should scale with the total temperature, inviting other ideas. The design answer (Components and Interfaces §12, revised; Requirement 23, revised and extended) is an anti-cacophony chain that keeps the parked-physics rule (audio reads Snapshots only, off by default, a clear master control): Event_Aggregation and a Voice_Budget so collisions become a texture rather than a hail of clicks; pitch quantisation to a Consonance_Scale so simultaneous notes harmonise; a Master_Bus limiter with sub-linear (√N or log N) loudness so density does not pile up; a temperature-driven Ambient_Bed and a Temperature_Coupling of the master or ambient level on a log curve, quiet near 0 K and capped (the maintainer's temperature idea); spatial panning and focus attenuation so out-of-focus events are quieter; a rate-limited reaction cue; and a minimal Audio_Mixer. The mixer and panning the earlier spec deferred are brought in now in minimal form, because they are what prevents the cacophony. A WAV feedback renderer writes short clips of representative scenes to `.check/` so the maintainer can listen and give feedback.
+
 ## Architecture
 
 ```mermaid
@@ -149,7 +159,9 @@ Three loops, as today: the interaction loop (pointer events → Commands) on the
 - **Phase 1 follow-ups** (tasks 19–20) touch: `src/utils/panelState.js` and `src/components/molecules/floating-panel/` (panel model, Hide_All_Toggle state), `src/pages/sandbox/sandboxField*.js` and `src/sim/trapTool.js` (pointer, Slingshot), a new Tether pass beside `src/sim/renderer*.js`, `src/utils/toolbarItems.js`, `src/utils/uiIcons.js`, `scripts/build-icons.js`, and `src/components/organisms/app-toolbar/` (Slingshot Tool, Hide_All_Toggle, Fullscreen_Toggle), the selection and Inspector path (`rendererOverlay.js`, `src/sim/ui.js`, `src/sim/inspector*.js`), the pause path (`src/sim/simCore*.js`, `src/sim/simWorkerLoop.js`) and `src/sim/rendererLabels.js`, and the files split by 19.8. No kernel file changes.
 - **Phase 2** adds: Focal_Slab in `renderView.js`/`renderPick.js`, a WebGPU `src/sim/splat/` renderer with a Canvas fallback, and zoom/locality controls.
 - **Phase 2 follow-ups** (tasks 21–22) touch: a new build-time `scripts/orbitals/fitOrbitals.js` and its generated `src/sim/splat/orbitalFits.js`; the `src/sim/splat/` renderer (the projection, compositing, and the two Cloud_Modes, replacing the Monte Carlo point templates); the render toggles and `ui.view` (`cloudMode`); the Canvas_Renderer atom-body drawing (`rendererAtoms.js`, so clouds leave only a selected-atom outline); the illustrative label (`splatLabel.js`); and a new review harness `scripts/diag/orbitalGallery.js`. No kernel file changes.
-- **Phase 3** adds: the core Audio_Engine in `src/utils/audioSynth*.js`.
+- **Phase 2 follow-ups** (tasks 23–24, orbital visual clarity) touch the `src/sim/splat/` lobe, display, palette, backdrop, and Cloud_Mode modules, the Canvas-renderer overlays (`rendererMarkers.js`, `rendererCloudLabels.js`, `rendererLobeHints.js`, `rendererGizmo.js`, `rendererSizeRing.js`), `src/index.html` and the Toolbar Cloud_Mode control, and the `scripts/diag/orbitalGallery*.js` harness. No kernel file changes.
+- **Phase 2 follow-ups** (task 25, textbook lobe style) touch `scripts/orbitals/` (a second committed textbook fit set, or an analytic polar silhouette module), the `src/sim/splat/` lobe shape and style modules (`splatLobeStyle.js`, the lobe shaders and the Canvas lobe path), the `ui.view` record (`lobeStyle`) and `sandboxViewPersist.js`, the Developer_Drawer Lobe_Style switch in `src/index.html`, the illustrative label (`orbital-label.js`/`splatLabel.js`), and the `scripts/diag/orbitalGallery*.js` harness. No kernel file changes.
+- **Phase 3** adds: the Audio_Engine in `src/utils/audioSynth*.js` and its sibling modules (the Master_Bus and voice budget, the Snapshot event extraction and aggregation, the temperature-driven Ambient_Bed, the spatial/focus panning, and the Audio_Mixer), the Toolbar Audio toggle wiring, and a `scripts/diag/` WAV feedback renderer writing to `.check/`. It reads Snapshots only and touches no kernel file.
 
 ### Frame pipeline (kernel, with Traps)
 
@@ -946,7 +958,8 @@ The damping `c` and target velocity `vx`, `vy` (task 19.17) are optional and def
 | `ui.toolbar` | `{ x, y, autohide }` | Toolbar position and autohide flag |
 | `ui.panel.<id>` | `{ x, y, state, dock?, h? }` | each Floating_Panel's position, Panel_State (`bar`, `window`, or `docked`), dock side (`left` or `right`, set while `docked`), and window height in CSS px (only with the optional resize grip) |
 | `ui.tool` | `string` | last active Tool: `tweezer`, `afm`, `hand` (task 19.17), or `slingshot` (task 19.3). Absent on first load, when the active Tool is the Device_Default_Tool (§19): `slingshot` for a fine Primary_Pointer, `hand` for a coarse one. A set value overrides the device default (Req 28.6). |
-| `ui.view` | `{ mode, locality, zoom, panX, panY, slabDepth, slabThickness }` | Camera/view, written on the slow tick when changed (so the camera gestures, the wheel, the focal-depth gauge, and the drawer's view controls are all saved); the slab is clamped to each scene's box when drawn |
+| `ui.view` | `{ mode, locality, zoom, panX, panY, slabDepth, slabThickness, cloudMode, lobeStyle }` | Camera/view, written on the slow tick when changed (so the camera gestures, the wheel, the focal-depth gauge, and the drawer's view controls are all saved); the slab is clamped to each scene's box when drawn. `cloudMode` is the Cloud_Mode (`density`/`orbitals`/`combined`, default `combined`, task 23.5); `lobeStyle` is the Lobe_Style (`faithful`/`textbook`, default `faithful`, task 25). Both sanitise an unknown stored value back to the default on read (`cloudModeOf`, `lobeStyleOf`) |
+| `ui.audio` | `{ master, ambience, events, collisions, scale, key, tempCoupling, preset }` | Audio_Mixer state (task 17.5), written on every mixer change: the four level faders in [0, 1] (defaults 0.8, 0.5, 0.7, 0.5), the Consonance_Scale (`pentatonic`, `minorPentatonic`, `major`, `minor`, `dorian`, `lydian`; default `pentatonic`) and its key (`C` … `B`; default `C`), the Temperature_Coupling on/off (default on), and the Calm_Preset flag (default off; on selects `CALM_CURVE`). An unknown scale or key, a wrong kind, or an out-of-range level falls back to its default or is clamped on read (`sanitizeAudioPrefs`). The master **enable** and the master **mute** are deliberately not stored: audio is off and unmuted on every load (Req 17.4, 23.1) |
 
 The Hide_All_Toggle state is kept in memory for the session and is not persisted, so a reload always shows the panels.
 
@@ -1140,6 +1153,42 @@ Most of this feature is UI structure, rendering, and audio, which are validated 
 
 **Validates: Requirements 31.7, 31.8**
 
+### Property 25: Lobe_Style persists and falls back to the default
+
+*For any* Lobe_Style in {faithful, textbook}, saving it to the `ui.view` record then loading returns the same style; and for any stored `lobeStyle` value that is neither, loading returns the default Lobe_Style (faithful), with the rest of the record kept.
+
+**Validates: Requirements 32.11, 32.12**
+
+### Property 26: The textbook lobe is cusped toward the nucleus
+
+*For any* lobe shape among sp, sp², sp³ and p, the Textbook_Lobe side-on silhouette is wider at 75 % of its length from the nucleus than at 25 % of its length (asymmetry ratio above 1), while the Faithful_Lobe silhouette of the same orbital is wider at 25 % than at 75 % (ratio below 1), so the two styles invert the lobe asymmetry.
+
+**Validates: Requirements 32.3, 32.6**
+
+### Property 27: Event aggregation stays within the voice budget
+
+*For any* set of Snapshot bond and collision events in one frame, the Audio_Engine sounds at most Voice_Budget event voices, the voices it keeps are those of highest priority (event energy and proximity to the Camera focus or the Selection), and once the aggregated event rate reaches the Event_Aggregation threshold the bin contributes one textured voice rather than one voice per event.
+
+**Validates: Requirements 23.8, 23.9, 23.10**
+
+### Property 28: Event pitches land on the consonance scale
+
+*For any* raw event pitch and any Consonance_Scale and key, the quantised pitch is a degree of that scale, quantising an already-in-scale pitch returns it unchanged (idempotence), and the quantiser is non-decreasing in the raw pitch.
+
+**Validates: Requirements 23.11, 23.12**
+
+### Property 29: Event loudness grows sub-linearly in event count
+
+*For any* active event-voice count N ≥ 1, the summed event loudness is non-decreasing in N and grows sub-linearly (the summed loudness of N equal events is at most that of one event times N and the per-event gain is non-increasing in N), so dense bursts do not grow louder in proportion to their number, and the Master_Bus limiter keeps the output peak at or below the limiter ceiling for every input.
+
+**Validates: Requirements 23.13, 23.14**
+
+### Property 30: Temperature coupling is monotone and capped
+
+*For any* Snapshot temperature T ≥ 0, the Temperature_Coupling level is non-decreasing in T, is zero (or the configured floor) at T = 0, and never exceeds the Temperature_Coupling ceiling.
+
+**Validates: Requirements 23.16**
+
 ## Error Handling
 
 - **Unknown or out-of-range trap id.** `set_trap`/`clear_trap` with a trap id at or above `MAX_TRAPS`, or a slot that is inactive, is a no-op in the kernel; the force accumulation is unchanged and no allocation occurs. The UI never issues more trap ids than `MAX_TRAPS` because it maps at most one trap per active pointer.
@@ -1147,7 +1196,10 @@ Most of this feature is UI structure, rendering, and audio, which are validated 
 - **Malformed Commands_File entry.** `commands.rs` rejects a `trap` or `impulse` entry with a missing or non-finite field, naming the entry index, exactly as it does for existing commands; the run exits non-zero before stepping.
 - **WebGPU unavailable or lost.** The Splat_Renderer feature-detects `navigator.gpu` and falls back to the Canvas_Renderer; a lost GPU context falls back at runtime without stopping the simulation.
 - **Local-storage unavailable or corrupt.** `uiPersist.js` wraps reads and writes; a parse failure or a disabled storage falls back to defaults (top-docked toolbar, panels in `bar`) and warns, never throwing (no silent empty catch, per the conventions). A retired `collapsed` or `tall` state is migrated, not treated as corrupt (Req 3.13).
-- **Audio context blocked.** The Audio_Engine stays off by default and only creates or resumes the audio context on an explicit user enable gesture; a blocked context leaves audio off and warns.
+- **Audio context blocked.** The Audio_Engine stays off by default and only creates or resumes the audio context on an explicit user enable gesture; a blocked or failed context leaves audio off, keeps the Toolbar Audio toggle in its off face, and warns (no silent empty catch).
+- **Audio event flood.** A frame with far more events than the Voice_Budget cannot overload the graph: Event_Aggregation bins the events and, above the rate threshold, plays one textured voice per bin, and the Voice_Budget with priority stealing caps the sounding event voices at 8. The Master_Bus limiter holds the output peak at or below the limiter ceiling even if every voice sounds at once (Req 23.9, 23.10, 23.13).
+- **Snapshot missing events or temperature.** A Snapshot with no bond-event records plays no event voices that frame; a non-finite or absent `OBS_T` holds the Ambient_Bed and Temperature_Coupling at their last finite value and warns once, never throwing. The engine reads the newest Snapshot only, so a dropped Snapshot simply skips a frame of audio.
+- **Unknown Lobe_Style (task 25).** A persisted `lobeStyle` that is neither `faithful` nor `textbook` restores as the default `faithful` and the rest of the `ui.view` record is kept (`lobeStyleOf`, Req 32.12). A lobe whose textbook mixture or shape is missing falls back to the faithful lobe for that orbital rather than crashing, and the renderer logs one warning naming the element and orbital.
 - **Slow render.** A render frame slower than the Snapshot interval drops Snapshots (triple buffer) and never blocks the Sim_Worker; this is a designed path, not an error.
 - **Fullscreen request rejected.** A rejected `requestFullscreen` promise, or a prefixed call that throws, leaves the view and the Fullscreen_Toggle unchanged and warns (Req 25.9). A browser with neither the standard nor the WebKit-prefixed API hides the toggle (Req 25.2).
 - **Trap anchor missing from a Snapshot.** For the one frame after a clear, or if a trapped atom is removed, the Tether's anchor atom may be absent from the Snapshot. The Tether pass skips a Trap whose anchor is missing, or draws it dashed to its last known anchor, and never throws; the force readout is hidden for that frame.
@@ -1199,6 +1251,12 @@ Most of this feature is UI structure, rendering, and audio, which are validated 
 | 22 Cloud_Mode persist + default | `src/pages/sandbox/sandboxViewPersist.test.js` | fast-check over records incl. unknown `cloudMode` values |
 | 23 Combined backdrop = promolecule | `src/sim/splat/splatDensity.test.js` | fast-check over atom/bond sets; backdrop field = Density_Mode field |
 | 24 Diffuse-cloud comparability | `src/sim/splat/splatLobes.test.js` | fast-check over element pairs; iso radius non-decreasing in ⟨r⟩ |
+| 25 Lobe_Style persist + default | `src/pages/sandbox/sandboxViewPersist.test.js` | fast-check over records incl. unknown `lobeStyle` values |
+| 26 Textbook lobe cusped toward nucleus | `src/sim/splat/splatLobeStyle.test.js` | fast-check over sp/sp²/sp³/p; textbook w75/w25 > 1 > faithful |
+| 27 Aggregation within the voice budget | `src/utils/audioEvents.test.js` | fast-check over event sets; ≤ 8 voices, highest priority kept, texture above threshold |
+| 28 Pitch quantisation on scale | `src/utils/audioScale.test.js` | fast-check over pitches, scales, keys; on-scale, idempotent, monotone |
+| 29 Loudness sub-linear + limiter | `src/utils/audioBus.test.js` + OfflineAudioContext | fast-check over N; monotone, sub-linear; render peak ≤ ceiling |
+| 30 Temperature coupling monotone + capped | `src/utils/audioAmbience.test.js` | fast-check over T ≥ 0; non-decreasing, zero at 0 K, ≤ cap |
 
 Each kernel property test is a single property-based test at ≥ 100 iterations, using the `proptest`/`fast-check` library already in the project; none is implemented by hand.
 
@@ -1242,6 +1300,22 @@ Each kernel property test is a single property-based test at ≥ 100 iterations,
 - **Perf (23.1, 23.10).** The perf harness re-reports the Splat_Renderer render fps at ~200 and ~400 atoms on WebGPU with the teardrop lobes (≥ 60 and ≥ 30 fps) and the re-measured `CANVAS_SPLAT_MAX_ATOMS` fallback threshold (Req 31.6).
 - **Review harness (23.6).** `scripts/diag/orbitalGallery.js` renders the contact sheet in all three Cloud_Modes plus the single-zoom size-comparison row into `.check/` for the checkpoint 24 maintainer review (Req 31.27, 31.28); it is a diagnostic, not an assertion test.
 
+### Phase 2 follow-up tests (textbook lobe style, task 25)
+
+- **Lobe_Style persistence (25.2).** `sandboxViewPersist.test.js` extended so the `lobeStyle` field round-trips and an unknown stored value falls back to the default `faithful` with the rest of the `ui.view` record kept (Property 25; Req 32.11, 32.12).
+- **Teardrop asymmetry (25.2).** `splatLobeStyle.test.js` builds each lobe's side-on silhouette in both styles and asserts the width at 75 % of the length from the nucleus over the width at 25 % is above 1 for `textbook` and below 1 for `faithful`, over the sp, sp², sp³ and p lobes of C, N and O (Property 26; Req 32.3, 32.6). Where the second-fit-set route is used, it also asserts each textbook fit's error is at or below the Orbital_Fit_Bound (Req 32.7).
+- **Mode scope and label (25.2, component/browser).** A test that the Lobe_Style switch changes the Orbitals_Mode and Combined_Mode lobes but not Density_Mode (Req 32.9), that the textbook label reads "Orbitals (textbook shape): illustrative" (Req 32.8), and that both styles draw on the WebGPU path and the Canvas fallback (Req 32.13).
+- **Perf and gallery (25.1).** The perf harness re-runs in the textbook style to confirm the §11 budgets and the `CANVAS_SPLAT_MAX_ATOMS` threshold hold (Req 32.14); `scripts/diag/orbitalGallery*.js` renders the Faithful_Lobe and Textbook_Lobe variants into `.check/` for the checkpoint 18 maintainer review (Req 32.15), a diagnostic, not an assertion test.
+
+### Phase 3 tests (audio, task 17)
+
+- **Engine core and voice budget (17.1, 17.7).** `audioVoices.test.js` for the Voice_Budget cap and priority stealing (highest energy and proximity kept) and `audioBus.test.js` for the sub-linear loudness law and the limiter ceiling with an OfflineAudioContext render (Properties 27, 29; Req 23.10, 23.13, 23.14).
+- **Event extraction, aggregation, and consonance (17.2, 17.7).** `audioEvents.test.js` that bond and collision events are binned per frame and region, that above the rate threshold a bin yields one textured voice (Property 27; Req 23.8, 23.9), and `audioScale.test.js` that every event pitch is quantised onto the chosen Consonance_Scale and the quantiser is idempotent and monotone (Property 28; Req 23.11, 23.12). A unit test that `pitch(species)` gives a heavier isotope a lower pitch and that bond/collision events map to notes (Req 23.2, 23.3, 23.4).
+- **Temperature and spatial (17.3, 17.4, 17.7).** `audioAmbience.test.js` that the Temperature_Coupling level is monotone, zero at 0 K, and capped (Property 30; Req 23.15, 23.16), and `audioPan.test.js` that an event's pan follows its screen x and its gain falls with distance from the Camera focus, out-of-slab, and outside the locality region, with the selected molecule emphasised (Req 23.17).
+- **Mixer and off-by-default (17.5, 17.7).** `audioMixer.test.js` and `audioMixerCalm.test.js` (node, fake AudioContext): the mixer never enables audio, the faders set the engine levels on their own submixes, the mute silences the master and is not stored, the scale and key reach `quantise` (a bond note lands on the chosen scale), the Temperature_Coupling toggle reaches the engine, the Calm_Preset caps the faders and couples on the gentler `CALM_CURVE` (never above the standard curve, monotone, capped at 0.6) and restores both when off, and `ui.audio` round-trips with audio off and unmuted on reload. `audioSynth.test.js`: toggled off, the engine is disabled and faded and the context suspends; on again resumes it. Component tests `audio-mixer.test.js` and `audio-mixer-state.test.js` drive the same through the `<audio-mixer>` controls (44 px targets, accessible names) and check that under Reduced_Motion the page's mixer creates no AudioContext and enables nothing; `app-toolbar-bind.test.js` checks the Toolbar toggle enables and disables the engine (Req 23.1, 23.5, 23.12, 23.19, 17.4).
+- **Dense-burst render (17.8).** An OfflineAudioContext render of a dense knallgas burst asserts the peak level stays under the limiter ceiling and the RMS loudness grows sub-linearly with the event rate (Req 23.13, 23.14).
+- **WAV feedback renderer (17.6).** `scripts/diag/audioClips.js` renders short WAV clips for knallgas ignition, `water_liquid` ambience, and a Force_Hand bond break into `.check/` for the maintainer to listen to; it is a diagnostic, not an assertion test.
+
 ### Performance budgets (Requirement 18)
 
 **Reference_Device.** Playwright Chromium, headless, with a 1024 × 768 CSS px viewport (tablet landscape) at device scale factor 1, on the served sandbox page (`http://localhost:6342/sandbox`, cross-origin isolated, so snapshots use the SharedArrayBuffer triple buffer). Every result records the host machine model, OS, CPU, memory, browser version, the page's WebGL renderer (GPU), and the canvas size.
@@ -1271,4 +1345,4 @@ A frame count of 1 means the first frame that begins after the page handles the 
 
 ### Why some criteria have no property
 
-DOM structure, toolbar and panel interaction, icon rendering, accessibility, the Lab_Gallery and Developer_Drawer layout, the fullscreen toggle, the trap-visualization drawing (its style and anchor math do have Property 14), the selection-highlight drawing, WebGPU splat rendering, the focal-slab visuals, the orbital-cloud drawing and Cloud_Mode switch (its fit data and density sum do have Properties 19 and 20), and the audio synthesis are either fixed-structure or side-effecting and do not have a meaningful "for all inputs" statement; they are covered by example, component, and integration tests.
+DOM structure, toolbar and panel interaction, icon rendering, accessibility, the Lab_Gallery and Developer_Drawer layout, the fullscreen toggle, the trap-visualization drawing (its style and anchor math do have Property 14), the selection-highlight drawing, WebGPU splat rendering, the focal-slab visuals, the orbital-cloud drawing and Cloud_Mode switch (its fit data and density sum do have Properties 19 and 20), the Lobe_Style lobe drawing (its persistence and silhouette asymmetry do have Properties 25 and 26), and the audio synthesis itself (its pure aggregation, voice-budget, quantisation, loudness, and temperature-coupling logic do have Properties 27–30, and the limiter ceiling and sub-linear loudness are checked by OfflineAudioContext renders) are either fixed-structure or side-effecting and do not have a meaningful "for all inputs" statement; they are covered by example, component, and integration tests.
