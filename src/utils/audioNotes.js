@@ -1,8 +1,10 @@
 /**
- * Event notes (design §12, Req 23.3, 23.4, 23.9, 23.11, 23.18): the tone of a
- * bond form/break note, a collision click, a textured bin grain, and the
- * reaction-cue swell. Every pitch goes through `quantise`, so each lands on
- * the chosen Consonance_Scale. Pure: these build tone records for the engine.
+ * Event notes (design §12, §26; Req 23.3, 23.4, 23.11, 23.18, 33.19): the
+ * tone of a bond form/break note, a collision click, and the reaction-cue
+ * swell. Every pitch goes through `quantise`, so each lands on the chosen
+ * Consonance_Scale. A busy bin's voice, once a noise grain here, is the tonal
+ * strum of `audioStrum.js` (Req 33.8). Pure: these build tone records for
+ * the engine.
  * @module utils/audioNotes
  */
 import { keyOf, noteToFreq, quantise } from '#utils/audioScale.js';
@@ -17,9 +19,10 @@ export const CLICK_V_REF = 2;
 export const CLICK_PEAK = 0.12;
 /** Highest raw click pitch (Hz), before quantising. */
 export const CLICK_MAX_HZ = 3520;
-/** Bin rate (events/s) at which a texture is half as bright and dense as it gets. */
-export const TEXTURE_RATE_REF = 600;
-export const TEXTURE_PEAK = 0.5;
+/** Click pitch over the colliding pair's pitch: two octaves up, brighter than the notes. */
+export const CLICK_RATIO = 4;
+/** The click's pitch drop over its transient (an octave down): the snap of a struck block. */
+export const CLICK_GLIDE = 0.5;
 
 /** x/(x + ref) in [0, 1): 0 for non-positive or NaN, 1 for +∞. @param {number} x @param {number} ref */
 const sat = (x, ref) => (x === Infinity ? 1 : x > 0 ? x / (x + ref) : 0);
@@ -38,12 +41,13 @@ const BROKEN_ENV = Object.freeze({
   hold: 0.02,
   release: 0.1,
 });
-const CLICK_ENV = Object.freeze({
+/** The click transient: a 2 ms attack and a 12 ms decay to silence (19 ms with the release). */
+export const CLICK_ENV = Object.freeze({
   attack: 0.002,
-  decay: 0.018,
+  decay: 0.012,
   sustain: 0,
   hold: 0,
-  release: 0.01,
+  release: 0.005,
 });
 const CUE_ENV = Object.freeze({ attack: 0.25, decay: 0.3, sustain: 0.6, hold: 0.2, release: 0.8 });
 
@@ -69,9 +73,11 @@ export function bondNote({ kind, wn, energy }, scale, key) {
 }
 
 /**
- * A collision click: a short triangle tick an octave above the colliding
- * fragment's pitch (a heavier fragment ticks lower), quantised, whose loudness
- * rises with the impact speed.
+ * A collision click (Req 33.19): a crisp transient distinct from the bond
+ * notes, a sine tick two octaves above the colliding pair's pitch (a heavier
+ * pair ticks lower), quantised, that drops an octave as it decays over a
+ * few milliseconds. One partial, so it is band-limited and does not hiss;
+ * its loudness rises with the impact speed.
  * @param {{ wn: number, speed: number }} e
  * @param {unknown} [scale]
  * @param {unknown} [key]
@@ -79,30 +85,11 @@ export function bondNote({ kind, wn, energy }, scale, key) {
  */
 export function collisionClick({ wn, speed }, scale, key) {
   return {
-    freq: quantise(Math.min(CLICK_MAX_HZ, 2 * toAudible(wn)), scale, key),
-    type: 'triangle',
+    freq: quantise(Math.min(CLICK_MAX_HZ, CLICK_RATIO * toAudible(wn)), scale, key),
+    type: 'sine',
+    glide: CLICK_GLIDE,
     peak: CLICK_PEAK * sat(speed, CLICK_V_REF),
     env: CLICK_ENV,
-  };
-}
-
-/**
- * The textured voice of one busy bin (Req 23.9): a band-passed noise grain
- * whose brightness (band centre, 400 Hz to 3.2 kHz, quantised), density
- * (sustain length) and level rise with the bin rate. A complete envelope,
- * so the caller can read its length.
- * @param {{ rate: number }} bin
- * @param {unknown} [scale]
- * @param {unknown} [key]
- * @returns {{ freq: number, q: number, peak: number, env: import('#utils/audioTone.js').Adsr }}
- */
-export function textureGrain({ rate }, scale, key) {
-  const r = sat(rate, TEXTURE_RATE_REF);
-  return {
-    freq: quantise(400 * 8 ** r, scale, key),
-    q: 2,
-    peak: TEXTURE_PEAK * (0.4 + 0.6 * r),
-    env: { attack: 0.01, decay: 0.03, sustain: 0.7, hold: 0.03 + 0.05 * r, release: 0.04 },
   };
 }
 

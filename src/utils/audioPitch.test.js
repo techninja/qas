@@ -1,16 +1,17 @@
 /**
  * Vibrational pitch and event notes (task 17.2): the Morse bond wavenumber,
  * the audible map, a heavier isotope sounding lower, bond notes pitched by
- * the bond and loud by its energy, clicks loud by the impact speed, textures
- * brighter and denser with the bin rate, and every event pitch on the scale.
+ * the bond and loud by its energy, clicks loud by the impact speed, and
+ * every event pitch on the scale, the strum's notes included (task 26.3).
  *
- * **Validates: Requirements 23.2, 23.3, 23.4, 23.9, 23.11**
+ * **Validates: Requirements 23.2, 23.3, 23.4, 23.11, 33.8**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { AUDIBLE, bondWavenumber, speciesPitch, toAudible, WAVENUMBERS } from './audioPitch.js';
-import { bondNote, collisionClick, cueChord, textureGrain } from './audioNotes.js';
+import { bondNote, collisionClick, cueChord } from './audioNotes.js';
+import { strumTone } from './audioStrum.js';
 import { KEYS, SCALES, isInScale } from './audioScale.js';
 
 const H = 1.008;
@@ -59,12 +60,10 @@ test('bond notes: pitched by the bond, louder with energy, a break an octave-ish
   );
 });
 
-test('clicks grow louder with impact speed; textures grow brighter and denser with rate', () => {
+test('clicks grow louder with impact speed', () => {
   const click = (/** @type {number} */ speed) => collisionClick({ wn: 700, speed });
   assert.deepEqual([click(0).peak, click(-1).peak], [0, 0]);
   assert.ok(click(0.5).peak < click(2).peak && click(2).peak < click(8).peak);
-  const [lo, hi] = [textureGrain({ rate: 180 }), textureGrain({ rate: 2000 })];
-  assert.ok(lo.freq < hi.freq && lo.env.hold < hi.env.hold && lo.peak < hi.peak);
 });
 
 test('every event pitch lands on the chosen scale and key', () => {
@@ -79,7 +78,9 @@ test('every event pitch lands on the chosen scale and key', () => {
           bondNote({ kind: 'formed', wn, energy: 300 }, s, k).freq,
           bondNote({ kind: 'broken', wn, energy: 300 }, s, k).freq,
           collisionClick({ wn, speed: 2 }, s, k).freq,
-          textureGrain({ rate }, s, k).freq,
+          ...strumTone({ rate, events: [] }, [{ el: 3, mass: 16, count: 1 }], s, k).notes.map(
+            (n) => n.freq,
+          ),
           ...cueChord(s, k).map((t) => t.freq),
         ];
         for (const f of freqs) assert.ok(isInScale(f, s, k), `${f} in ${k} ${s}`);

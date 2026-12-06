@@ -3,6 +3,7 @@
  * energy and proximity, the pool never sounds more than the budget, a full
  * pool steals its lowest-priority (then oldest) voice only for a candidate
  * that outranks it, and a same-instant burst keeps the top-priority voices.
+ * The disjoint note and click budgets are in audioVoicesBudget.test.js.
  *
  * **Validates: Requirements 23.10**
  */
@@ -62,11 +63,8 @@ test('pickVictim takes the lowest priority, the oldest on a tie, and only when o
 test('a full pool steals or drops, and ended voices free their slots', () => {
   const pool = createVoicePool(2);
   const a = pool.admit({ priority: 0.5, end: 1 }, 0);
-  const b = pool.admit({ priority: 0.2, end: 1, bus: 'collisions' }, 0);
-  assert.deepEqual(
-    [a.stolen, b.stolen, pool.count(), pool.count('collisions')],
-    [null, null, 2, 1],
-  );
+  const b = pool.admit({ priority: 0.2, end: 1 }, 0);
+  assert.deepEqual([a.stolen, b.stolen, pool.count(), pool.count('events')], [null, null, 2, 2]);
   assert.equal(pool.admit({ priority: 0.1, end: 1 }, 0), null, 'a lower priority is dropped');
   const c = pool.admit({ priority: 0.7, end: 2 }, 0.5);
   assert.equal(c.stolen, b.voice, 'the lowest-priority voice is stolen');
