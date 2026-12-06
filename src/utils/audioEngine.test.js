@@ -2,13 +2,15 @@
  * Audio_Engine core (task 17.1) over the fake AudioContext: off by default,
  * no AudioContext before the enable gesture, the graph built once on the
  * first enable, the master level, mute, and disable, the Voice_Budget cap
- * with stealing, and the events submix following base/√N.
+ * with stealing, the events submix following base/√N, and each voice on its
+ * Mixer_Channel (task 26.6; the channel mutes: audioMixerChannels.test.js).
  *
- * **Validates: Requirements 17.4, 23.1, 23.5, 23.10, 23.13, 23.14**
+ * **Validates: Requirements 17.4, 23.1, 23.5, 23.10, 23.13, 23.14, 33.29, 33.32**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAudioEngine } from './audioEngine.js';
+import { MIX_DEFAULTS } from './audioChannels.js';
 import { AUDIO_DEFAULTS } from './audioPrefs.js';
 import { VOICE_BUDGET } from './audioVoices.js';
 import { fakeAudioContext, lastTarget, nodesOf } from './audioTestKit.js';
@@ -74,10 +76,16 @@ test('mute, the master fader, and disable drive the master gain; levels are clam
   engine.setMute(false);
   engine.setLevel('master', 0.3);
   assert.equal(lastTarget(g), 0.3);
-  engine.setLevel('events', 2);
+  engine.setLevel('formed', 2);
+  engine.setLevel('pad', -1);
   engine.setLevel('bogus', 0.1);
-  engine.setLevel('ambience', NaN);
-  assert.deepEqual(engine.levels(), { master: 0.3, ambience: 0.5, events: 1, collisions: 0.5 });
+  engine.setLevel('clicks', NaN);
+  engine.setLevel('events', 0.1); // a four-fader name is no level now
+  const levels = { ...MIX_DEFAULTS, master: 0.3, formed: 1.4, pad: 0 };
+  assert.deepEqual(engine.levels(), levels, 'clamped to [0, the fader top]');
+  engine.setLevel('master', 2);
+  assert.equal(engine.levels().master, 1, 'the master tops out at 1');
+  engine.setLevel('master', 0.3);
   engine.disable();
   assert.deepEqual([engine.enabled, lastTarget(g)], [false, 0]);
   assert.equal(engine.play(ev(400)), null, 'nothing plays once disabled');
@@ -110,18 +118,25 @@ test('each event submix follows base/√N of its sounding voices, and recovers a
   const { made, engine } = rig();
   engine.enable();
   const { events, collisions } = engine.bus.submix;
-  for (let i = 0; i < 4; i++) engine.play(ev(300));
+  const { formed, broken, clicks } = engine.bus.channel;
+  for (let i = 0; i < 3; i++) engine.play(ev(300));
+  engine.play({ ...ev(300), channel: 'broken' });
   engine.play(ev(300, 'collisions'));
-  assert.equal(lastTarget(events.gain), AUDIO_DEFAULTS.events / 2);
-  assert.equal(lastTarget(collisions.gain), AUDIO_DEFAULTS.collisions);
-  // Each voice feeds its own submix.
+  assert.equal(lastTarget(events.gain), 1 / 2);
+  assert.equal(lastTarget(collisions.gain), 1);
+  // Each voice feeds its Mixer_Channel (its submix's default without one), each into its submix.
   const amps = nodesOf(made[0], 'oscillator').map((o) => o.outputs[0]);
   assert.deepEqual(
     amps.map((a) => a.outputs[0]),
-    [events, events, events, events, collisions],
+    [formed, formed, formed, broken, clicks],
   );
+  assert.deepEqual(
+    [formed, broken, clicks].map((c) => c.outputs[0]),
+    [events, events, collisions],
+  );
+  assert.equal(lastTarget(formed.gain), AUDIO_DEFAULTS.formed, 'the channel carries the fader');
   made[0].currentTime = 5;
   engine.update();
   assert.equal(engine.pool.count(), 0);
-  assert.equal(lastTarget(events.gain), AUDIO_DEFAULTS.events);
+  assert.equal(lastTarget(events.gain), 1);
 });

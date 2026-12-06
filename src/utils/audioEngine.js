@@ -1,19 +1,19 @@
 /**
- * Audio_Engine core (design §12, Req 23.1, 23.5, 23.10, 23.13, 23.14, 23.16):
+ * Audio_Engine core (design §12, §26, Req 23.1, 23.5, 23.10, 23.13, 23.14, 23.16, 33.24, 33.35):
  * off by default; the AudioContext and the Master_Bus graph are built lazily
  * on the first `enable()`, from a user gesture (the browser autoplay policy).
- * Event voices go through the Voice_Budget into their submix (the base/√N
- * law); the master is its fader times the Temperature_Coupling level.
- *
- * The engine plays what it is handed and reads Snapshots only (the event and
- * ambience readers feed it); it calls no Physics_Kernel function. The context
- * is injected, so node tests use a fake and render tests an OfflineAudioContext.
+ * Every enable fades the output in over the Soft_Start (`opts.softStart` s,
+ * default SOFT_START_S, `audioSoftStart.js`); every disable cancels it.
+ * Event voices pass their submix's own Voice_Budget (8 notes, 4 clicks) into
+ * their Mixer_Channel, then the submix (base/√N); the master is its fader × coupling.
+ * It plays what the Snapshot readers hand it and calls no Physics_Kernel
+ * function. The context is injected: a fake in node tests, an offline one in the clips.
  * @module utils/audioEngine
  */
 import { buildMasterBus, busGains } from '#utils/audioBus.js';
 import { createVoicePool, voicePriority } from '#utils/audioVoices.js';
 import { envelopeLength, makeAdsr, startTone, MIN_RELEASE } from '#utils/audioTone.js';
-import { AUDIO_DEFAULTS, LEVEL_NAMES, sanitizeAudioPrefs } from '#utils/audioPrefs.js';
+import { AUDIO_DEFAULTS, LEVEL_NAMES, clampLevel, sanitizeAudioPrefs } from '#utils/audioPrefs.js';
 
 /**
  * A new page AudioContext (webkit-prefixed on older Safari), or null without
@@ -27,17 +27,15 @@ export function browserAudioContext() {
 }
 
 /**
- * One event for the Voice_Budget: its submix, energy (kJ/mol) and proximity
- * (0..1) for the priority, the tone to play, and the voice that plays it
- * (`startTone`, or `startGrain` for a textured bin).
- * @typedef {{ bus?: 'events' | 'collisions', energy?: number, proximity?: number,
+ * One event for the Voice_Budget: its submix and Mixer_Channel, energy
+ * (kJ/mol) and proximity (0..1) for the priority, the tone to play, and the
+ * voice that plays it (`startTone`, or `startStrum` for a busy bin's strum).
+ * @typedef {{ bus?: 'events' | 'collisions', channel?: string, energy?: number, proximity?: number,
  *   tone: import('#utils/audioTone.js').Tone,
  *   start?: (ctx: BaseAudioContext, dest: AudioNode, tone: any, t0: number) => { fade(now: number): void } }} AudioEvent
  */
 
-/**
- * @param {{ createContext?: () => BaseAudioContext | null, prefs?: unknown, budget?: number }} [opts]
- */
+/** @param {{ createContext?: () => BaseAudioContext | null, prefs?: unknown, budget?: import('#utils/audioVoices.js').Budget, softStart?: number }} [opts] */
 export function createAudioEngine(opts = {}) {
   const { createContext = browserAudioContext, prefs = AUDIO_DEFAULTS, budget } = opts;
   /** @type {BaseAudioContext | null} */
@@ -45,7 +43,7 @@ export function createAudioEngine(opts = {}) {
   /** @type {ReturnType<typeof buildMasterBus> | null} */
   let bus = null;
   let enabled = false;
-  let muted = false;
+  const mutes = /** @type {Record<string, boolean>} */ ({}); // the master's and each channel's
   let coupling = 1; // the Temperature_Coupling level: the fader alone until a reading
   const levels = sanitizeAudioPrefs(prefs);
   const pool = createVoicePool(budget);
@@ -57,7 +55,7 @@ export function createAudioEngine(opts = {}) {
     pool.prune(now);
     const counts = { events: pool.count('events'), collisions: pool.count('collisions') };
     const k = levels.tempCoupling ? coupling : 1;
-    bus.apply(busGains({ levels, enabled, muted, counts, coupling: k }), now);
+    bus.apply(busGains({ levels, enabled, mutes, counts, coupling: k }), now);
   }
 
   return {
@@ -66,7 +64,7 @@ export function createAudioEngine(opts = {}) {
       return enabled;
     },
     get muted() {
-      return muted;
+      return !!mutes.master;
     },
     /** The AudioContext, or null before the first enable gesture. */
     get context() {
@@ -77,7 +75,7 @@ export function createAudioEngine(opts = {}) {
       return bus;
     },
     pool,
-    /** The four fader levels. */
+    /** The master and Mixer_Channel levels. */
     levels: () => Object.fromEntries(LEVEL_NAMES.map((k) => [k, levels[k]])),
     /**
      * Turn audio on. Call from a user gesture: the first call creates the
@@ -88,31 +86,33 @@ export function createAudioEngine(opts = {}) {
       if (!ctx) {
         ctx = createContext();
         if (!ctx) return false;
-        bus = buildMasterBus(ctx);
+        bus = buildMasterBus(ctx, opts.softStart);
       }
       if (ctx.state !== 'running' && ctx.state !== 'closed') {
         Promise.resolve(/** @type {any} */ (ctx).resume?.()).catch(() => {});
       }
       enabled = true;
       refresh();
+      bus.fadeIn(ctx.currentTime); // the Soft_Start (Req 33.24)
       return true;
     },
-    /** Turn audio off: fade every voice and glide the master to 0. */
+    /** Turn audio off: fade every voice, cancel the Soft_Start, and glide the master to 0. */
     disable() {
       enabled = false;
       if (!bus) return;
       for (const v of pool.clear()) v.handle?.fade(ctx.currentTime);
+      bus.fadeOut(ctx.currentTime);
       refresh();
     },
-    /** Master mute (Req 23.5). @param {boolean} on */
-    setMute(on) {
-      muted = !!on;
+    /** Mute the master, or channel `name` (Req 23.5, 33.32). @param {boolean} on @param {string} [name] */
+    setMute(on, name = 'master') {
+      mutes[name] = !!on;
       refresh();
     },
-    /** Set one fader in [0, 1] (Req 23.5). @param {string} name @param {number} value */
+    /** Set the master or a channel fader, up to its top (Req 23.5, 33.32). @param {string} name @param {number} value */
     setLevel(name, value) {
       if (!LEVEL_NAMES.includes(name) || !Number.isFinite(value)) return;
-      levels[name] = Math.min(1, Math.max(0, value));
+      levels[name] = clampLevel(name, value);
       refresh();
     },
     /** Temperature_Coupling on/off; off, the master is its fader alone. @param {boolean} on */
@@ -126,8 +126,8 @@ export function createAudioEngine(opts = {}) {
       refresh();
     },
     /**
-     * Play one event voice through the Voice_Budget, stealing the
-     * lowest-priority voice when it outranks it.
+     * Play one event voice through its submix's Voice_Budget, stealing that
+     * submix's lowest-priority voice when it outranks it (never the other's).
      * @param {AudioEvent} event
      * @returns {import('#utils/audioVoices.js').Voice | null} null while off or when dropped
      */
@@ -140,7 +140,7 @@ export function createAudioEngine(opts = {}) {
       const got = pool.admit({ priority: voicePriority(event), end, bus: name }, now);
       if (!got) return null;
       got.stolen?.handle?.fade(now);
-      got.voice.handle = (event.start ?? startTone)(ctx, bus.submix[name], tone, now);
+      got.voice.handle = (event.start ?? startTone)(ctx, bus.input(event.channel, name), tone, now);
       refresh();
       return got.voice;
     },

@@ -1,30 +1,36 @@
 /**
- * The `ui.audio` record (design data model, Req 23.19): the Audio_Mixer's four
- * level faders in [0, 1], the Consonance_Scale and its key, the
- * Temperature_Coupling on/off, and the Calm_Preset flag. The master enable is
- * deliberately not part of it: audio is off on every load (Req 17.4, 23.1).
- * Reads and writes never throw (`uiPersist.js`).
+ * The `ui.audio` record (design data model, §26, Req 23.19, 33.38, 33.39):
+ * the Audio_Mixer's master level and one level per Mixer_Channel
+ * (`audioChannels.js`), each in [0, its fader top], the Consonance_Scale and
+ * its key, the Temperature_Coupling on/off, and the Calm_Preset flag. The
+ * master enable, the master mute and the channel mutes are deliberately not
+ * part of it: audio is off and unmuted on every load (Req 17.4, 23.1, 33.22,
+ * 33.23; a stored `enabled`, `mute` or `mutes` key is dropped). A stored
+ * four-fader record (`ambience`, `events`, `collisions`) migrates to the
+ * channel levels (`migrateLevels`, Req 33.39). Reads and writes never throw
+ * (`uiPersist.js`).
  * @module utils/audioPrefs
  */
 import { uiGet, uiSet } from '#utils/uiPersist.js';
 import { DEFAULT_KEY, DEFAULT_SCALE, isKey, isScale } from '#utils/audioScale.js';
+import { CHANNEL_NAMES, MIX_DEFAULTS, clampLevel, migrateLevels } from '#utils/audioChannels.js';
+
+export { clampLevel } from '#utils/audioChannels.js';
 
 /** Record name inside the `ui.` namespace. */
 export const AUDIO_RECORD = 'audio';
-/** The four level faders. */
-export const LEVEL_NAMES = Object.freeze(['master', 'ambience', 'events', 'collisions']);
+/** The level faders: the master, then each Mixer_Channel in mixer order. */
+export const LEVEL_NAMES = Object.freeze(['master', ...CHANNEL_NAMES]);
 
 /**
- * @typedef {{ master: number, ambience: number, events: number, collisions: number,
+ * @typedef {{ master: number, pad: number, formed: number, broken: number, clicks: number,
+ *   strum: number, cue: number, noise: number,
  *   scale: string, key: string, tempCoupling: boolean, preset: boolean }} AudioPrefs
  */
 
 /** @type {Readonly<AudioPrefs>} */
 export const AUDIO_DEFAULTS = Object.freeze({
-  master: 0.8,
-  ambience: 0.5,
-  events: 0.7,
-  collisions: 0.5,
+  .../** @type {Record<typeof LEVEL_NAMES[number], number>} */ (MIX_DEFAULTS),
   scale: DEFAULT_SCALE,
   key: DEFAULT_KEY,
   tempCoupling: true,
@@ -32,19 +38,21 @@ export const AUDIO_DEFAULTS = Object.freeze({
 });
 
 /**
- * Fit any value to the record: the default keys only (so no `enabled` key
- * survives), each level clamped to [0, 1], wrong kinds back to the default,
- * and an unknown Consonance_Scale or key (`audioScale.js`) back to its default.
+ * Fit any value to the record: a four-fader record migrated first, then the
+ * default keys only (so no `enabled` key survives), each level clamped to
+ * [0, its fader top], wrong kinds back to the default, and an unknown
+ * Consonance_Scale or key (`audioScale.js`) back to its default.
  * @param {unknown} rec
  * @returns {AudioPrefs}
  */
 export function sanitizeAudioPrefs(rec) {
-  const src = rec && typeof rec === 'object' ? /** @type {Record<string, unknown>} */ (rec) : {};
+  const obj = rec && typeof rec === 'object' ? /** @type {Record<string, unknown>} */ (rec) : {};
+  const src = migrateLevels(obj);
   /** @type {Record<string, unknown>} */
   const out = {};
   for (const [k, d] of Object.entries(AUDIO_DEFAULTS)) {
     const v = src[k];
-    if (typeof d === 'number') out[k] = Number.isFinite(v) ? Math.min(1, Math.max(0, +v)) : d;
+    if (typeof d === 'number') out[k] = Number.isFinite(v) ? clampLevel(k, +v) : d;
     else out[k] = typeof v === typeof d && v !== '' ? v : d;
   }
   if (!isScale(out.scale)) out.scale = DEFAULT_SCALE;
@@ -53,14 +61,16 @@ export function sanitizeAudioPrefs(rec) {
 }
 
 /**
- * The stored mixer state, or the defaults.
+ * The stored mixer state, or the defaults. The record is read raw (no
+ * fallback shape, which would drop the four-fader keys before they migrate)
+ * and then sanitised.
  * @param {import('#utils/uiPersist.js').UiStorage | null} [storage]
  */
 export const loadAudioPrefs = (storage) =>
-  sanitizeAudioPrefs(uiGet(AUDIO_RECORD, AUDIO_DEFAULTS, storage));
+  sanitizeAudioPrefs(uiGet(AUDIO_RECORD, /** @type {unknown} */ (undefined), storage));
 
 /**
- * Store the mixer state (sanitised, without any enable flag).
+ * Store the mixer state (sanitised, without any enable flag or mute).
  * @param {unknown} prefs
  * @param {import('#utils/uiPersist.js').UiStorage | null} [storage]
  */
