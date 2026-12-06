@@ -1,24 +1,27 @@
 /**
  * Snapshot → sound per frame (task 17.2) over the fake AudioContext: silent
  * until the enable gesture, bond notes on the chosen scale into the events
- * submix, a dense burst as one noise grain within the Voice_Budget, the
- * rate-limited reaction cue, and the subtle per-species voices.
+ * submix, a dense burst as one tonal strum within the Voice_Budget (task
+ * 26.3), the rate-limited reaction cue, and the Element_Chord pad on the
+ * ambience submix with the per-species voices folded in (task 26.2).
  *
- * **Validates: Requirements 23.2, 23.3, 23.6, 23.8, 23.9, 23.11, 23.12, 23.18**
+ * **Validates: Requirements 23.2, 23.3, 23.6, 23.8, 23.11, 23.12, 23.18, 33.3, 33.8, 33.30**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAudioEngine } from './audioEngine.js';
 import { createSnapshotAudio } from './audioSnapshot.js';
 import { isInScale } from './audioScale.js';
-import { SPECIES_HOLD } from './audioSpecies.js';
+import { CHORD_HOLD } from './audioChordBed.js';
+import { elementNote } from './audioElement.js';
 import { fakeAudioContext, lastTarget, nodesOf } from './audioTestKit.js';
 import { fakeSnapshot } from './audioSnapKit.js';
 
-/** An enabled engine and its Snapshot reader over a fake context. */
+/** An engine and its Snapshot reader over a fake context, with no Soft_Start window (audioSoftStart.test.js). */
 function rig(opts = {}) {
   const ctx = fakeAudioContext();
-  const engine = createAudioEngine({ createContext: () => /** @type {any} */ (ctx) });
+  const createContext = () => /** @type {any} */ (ctx);
+  const engine = createAudioEngine({ createContext, softStart: 0 });
   const audio = createSnapshotAudio(engine, opts);
   return { ctx, engine, audio };
 }
@@ -34,6 +37,12 @@ const into = (/** @type {any} */ ctx, /** @type {string} */ kind, /** @type {any
   nodesOf(ctx, kind).filter(
     (n) => n.outputs[0]?.outputs[0] === dest || n.outputs[0]?.outputs[0]?.outputs[0] === dest,
   );
+/** Whether `node` feeds `dest` through any chain of nodes. */
+const feeds = (/** @type {any} */ node, /** @type {any} */ dest) =>
+  node === dest || (node.outputs ?? []).some((/** @type {any} */ o) => feeds(o, dest));
+/** The Element_Chord pad's note oscillators: those that reach the ambience submix. */
+const padNotes = (/** @type {any} */ ctx, /** @type {any} */ engine) =>
+  nodesOf(ctx, 'oscillator').filter((o) => feeds(o, engine.bus.submix.ambience));
 
 test('silent and context-free until the engine is enabled', () => {
   const { ctx, engine, audio } = rig();
@@ -44,7 +53,7 @@ test('silent and context-free until the engine is enabled', () => {
   assert.equal(audio.frame(undefined), null, 'a tick with no Snapshot does nothing');
 });
 
-test('a formed bond plays one note on the chosen scale; the species voices sit on ambience', () => {
+test('a formed bond plays one note on the chosen scale; the Element_Chord pad sits on ambience', () => {
   const { ctx, engine, audio } = rig({ scale: 'dorian', key: 'D' });
   engine.enable();
   audio.frame(fakeSnapshot({ frame: 1, atoms: crowd(2) }));
@@ -55,16 +64,15 @@ test('a formed bond plays one note on the chosen scale; the species voices sit o
   assert.deepEqual([got.played, got.plays[0].kind, got.cued], [1, 'note', false]);
   const [note] = into(ctx, 'oscillator', engine.bus.submix.events);
   assert.ok(isInScale(note.frequency.calls[0][1], 'dorian', 'D'));
-  const species = into(ctx, 'oscillator', engine.bus.submix.ambience);
-  assert.equal(species.length, 1, 'one species (H) voice');
-  assert.ok(
-    lastTarget(species[0].outputs[0].gain) === 0,
-    'it fades unless a new Snapshot re-arms it',
-  );
-  assert.equal(species[0].outputs[0].gain.calls.at(-1)[2], 0.02 + SPECIES_HOLD);
+  const pad = padNotes(ctx, engine);
+  assert.equal(pad.length, 1, 'one pad note (H)');
+  assert.equal(pad[0].frequency.calls[0][1], elementNote('H', 1.008, 'dorian', 'D'));
+  const amp = pad[0].outputs[0];
+  assert.ok(lastTarget(amp.gain) === 0, 'it fades unless a new Snapshot re-arms it');
+  assert.equal(amp.gain.calls.at(-1)[2], 0.02 + CHORD_HOLD);
 });
 
-test('a dense burst in one region is one noise grain, retriggered only as it releases', () => {
+test('a dense burst in one region is one tonal strum, no noise, that its cell joins while it sounds', () => {
   const { ctx, engine, audio } = rig();
   engine.enable();
   const atoms = crowd(400);
@@ -73,39 +81,43 @@ test('a dense burst in one region is one noise grain, retriggered only as it rel
     fakeSnapshot({ frame, atoms, events: formedPairs(200) });
   ctx.currentTime = 1 / 60;
   const got = audio.frame(burst(2));
-  assert.deepEqual([got.plays.length, got.plays[0].kind, got.bins[0].count], [1, 'texture', 200]);
-  assert.equal(into(ctx, 'buffersource', engine.bus.submix.events).length, 1);
-  assert.equal(into(ctx, 'oscillator', engine.bus.submix.events).length, 2, 'only the cue swell');
+  assert.deepEqual([got.plays.length, got.plays[0].kind, got.bins[0].count], [1, 'strum', 200]);
+  assert.equal(nodesOf(ctx, 'buffersource').length, 0, 'no noise source');
+  const tones = into(ctx, 'oscillator', engine.bus.submix.events).map(
+    (o) => o.frequency.calls[0][1],
+  );
+  assert.equal(tones.length, 5 + 2, 'a five-note strum, then the cue swell');
+  const octaves = tones.slice(0, 5).map((f) => Math.log2(f / elementNote('H')));
+  assert.ok(
+    octaves.every((o) => Math.abs(o - Math.round(o)) < 1e-9),
+    "octaves of H's note",
+  );
   assert.equal(got.cued, true, '200 formed bonds are an exothermic burst');
   ctx.currentTime = 2 / 60;
-  assert.equal(audio.frame(burst(3)).played, 0, 'the grain is still sounding');
+  const again = audio.frame(burst(3));
+  assert.deepEqual([again.played, again.bins[0].mode], [0, 'joined'], 'the strum still sounds');
   ctx.currentTime = 0.5;
   const later = audio.frame(burst(4));
-  assert.deepEqual([later.played, later.cued], [1, false], 'a new grain; the cue is rate-limited');
+  assert.deepEqual([later.played, later.cued], [1, false], 'a new strum; the cue is rate-limited');
   assert.ok(engine.pool.count() <= engine.pool.budget);
 });
 
-test('two isotopes get two species voices, the heavier lower; reset fades them', () => {
-  const { ctx, engine, audio } = rig();
-  engine.enable();
-  audio.frame(
-    fakeSnapshot({
-      atoms: [
-        { id: 1, ...H },
-        { id: 2, ...D },
-        { id: 3, ...D },
-      ],
-    }),
-  );
-  const [d, h] = into(ctx, 'oscillator', engine.bus.submix.ambience);
-  assert.ok(
-    d.frequency.calls[0][1] < h.frequency.calls[0][1],
-    'D (2 atoms, listed first) is lower',
-  );
-  assert.ok(lastTarget(d.outputs[0].gain) === 0 && d.stops.length === 0);
-  ctx.currentTime = 0.1;
-  audio.reset();
-  assert.ok(d.stops.length === 1 && h.stops.length === 1, 'both stopped after a fade');
+test('the pad sounds an element at its most populous isotope, D under H; reset fades it', () => {
+  const sound = (/** @type {any[]} */ isotopes) => {
+    const r = rig();
+    r.engine.enable();
+    r.audio.frame(fakeSnapshot({ atoms: isotopes.map((a, i) => ({ id: i + 1, ...a })) }));
+    return { ...r, notes: padNotes(r.ctx, r.engine) };
+  };
+  const heavy = sound([H, D, D]);
+  const light = sound([H, H, D]);
+  assert.deepEqual([heavy.notes.length, light.notes.length], [1, 1], 'one note per element');
+  const [d, h] = [heavy.notes[0], light.notes[0]].map((o) => o.frequency.calls[0][1]);
+  assert.ok(d < h, 'mostly D sounds lower than mostly H');
+  assert.equal(heavy.notes[0].stops.length, 0);
+  heavy.ctx.currentTime = 0.1;
+  heavy.audio.reset();
+  assert.equal(heavy.notes[0].stops.length, 1, 'stopped after a fade');
 });
 
 test('setConsonance changes the scale and key and ignores unknown names', () => {

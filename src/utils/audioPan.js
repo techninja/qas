@@ -126,14 +126,14 @@ export function placeEvents(events, view, selected) {
 export const CENTRE = Object.freeze(spot(false, NaN, 0, 1, false));
 
 /**
- * The Spot of one play: its event's, or for a textured bin the centroid of
+ * The Spot of one play: its event's, or for a strummed bin the centroid of
  * its events' Spots (the mean pan and gain, the highest proximity).
  * @param {import('#utils/audioEventsBin.js').Play} p
  * @param {Map<SoundEvent, Spot>} spots
  * @returns {Spot}
  */
 export function spotOf(p, spots) {
-  if (p.kind !== 'texture') return spots.get(p.event) ?? CENTRE;
+  if (p.kind !== 'strum') return spots.get(p.event) ?? CENTRE;
   const list = p.bin.events.map((e) => spots.get(e)).filter((s) => !!s);
   if (!list.length) return CENTRE;
   const mean = (/** @type {(s: Spot) => number} */ f) =>

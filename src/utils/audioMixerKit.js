@@ -5,18 +5,14 @@
  * @module utils/audioMixerKit
  */
 import { createAudioEngine } from '#utils/audioEngine.js';
+import { MIX_DEFAULTS } from '#utils/audioChannels.js';
 import { createAudioMixer } from '#utils/audioMixer.js';
 import { createSnapshotAudio } from '#utils/audioSnapshot.js';
 import { fakeAudioContext, lastTarget } from '#utils/audioTestKit.js';
 import { fakeSnapshot } from '#utils/audioSnapKit.js';
 
-/** The default faders (`AUDIO_DEFAULTS`). */
-export const DEFAULT_LEVELS = Object.freeze({
-  master: 0.8,
-  ambience: 0.5,
-  events: 0.7,
-  collisions: 0.5,
-});
+/** The default levels: the master and every Mixer_Channel (`MIX_DEFAULTS`). */
+export const DEFAULT_LEVELS = MIX_DEFAULTS;
 
 /** In-memory Web Storage; `map` holds the raw records. */
 export function memoryStorage() {

@@ -3,7 +3,7 @@
  * `buildView`: an out-of-slab event is quieter by exactly the alpha the
  * renderer removes from an atom there, the 2D view has no depth fade, an
  * event outside the locality region (an atom there is not drawn) is muted
- * and steals no voice from the Voice_Budget, and a textured bin sounds at
+ * and steals no voice from the Voice_Budget, and a strummed bin sounds at
  * the centroid of its events.
  *
  * **Validates: Requirements 23.9, 23.10, 23.17**
@@ -61,11 +61,11 @@ test('outside the locality region an event is muted and steals no voice', () => 
   );
 });
 
-test('a textured bin sounds at the centroid of its events', () => {
+test('a strummed bin sounds at the centroid of its events', () => {
   const burst = Array.from({ length: 6 }, (_, i) => ev(700 + i * 120, 800 + i * 30));
   const { spots } = placeEvents(burst, buildView(CANVAS));
   const [play] = aggregate(burst, { cell: 2400, threshold: 1 }).plays;
-  assert.equal(play.kind, 'texture');
+  assert.equal(play.kind, 'strum');
   const s = spotOf(play, spots);
   const each = burst.map((e) => spots.get(e));
   const mean = (/** @type {number[]} */ xs) => xs.reduce((t, v) => t + v, 0) / xs.length;

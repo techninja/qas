@@ -51,6 +51,12 @@ export function togglePause() {
  * creates or resumes the AudioContext; without Web Audio audio stays off. Off
  * fades the engine to silence, then suspends the context (`stopAudio`). The
  * Developer_Drawer's Audio_Mixer (`<audio-mixer>`) sets the levels only.
+ *
+ * Soft_Start (Req 33.22–33.26): `SimState.audioEnabled` starts false and is
+ * never stored, nor is the master mute, so every load starts off and
+ * unmuted and the toggle shows its off face (`syncToolbar` mirrors the
+ * flag). On fades the output in from silence over about 1.5 s, and the first
+ * Snapshot after it sounds no event (`initAudioIfNeeded`).
  */
 export function toggleAudio() {
   if (SimState.audioEnabled) {

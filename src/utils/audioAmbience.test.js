@@ -1,11 +1,10 @@
 /**
- * Temperature_Coupling and the temperature-driven ambience (task 17.3): the
- * level is 0 at 0 K (and for NaN or negative T), non-decreasing and capped; a
- * frame-0 Snapshot has no temperature; the master is fader × level while the
- * coupling is on, the fader alone while off; and the bed, on the ambience
- * submix, is silent at 0 K, denser and brighter hot, quiet paused and reset.
+ * Temperature_Coupling (task 17.3, unchanged at 26.2): the level is 0 at 0 K
+ * (and for NaN or negative T), non-decreasing and capped; a frame-0 Snapshot
+ * has no temperature; the master is fader × level while the coupling is on,
+ * the fader alone while off. The pad it drives: `audioAmbiencePad.test.js`.
  *
- * **Validates: Requirements 23.15, 23.16**
+ * **Validates: Requirements 23.16, 33.4**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,39 +17,10 @@ import {
   smoothTemp,
   snapTemperature,
 } from './audioAmbience.js';
-import { BED_RATE } from './audioAmbienceBed.js';
-import { createAudioEngine } from './audioEngine.js';
+import { FADER, near, rig } from './audioAmbienceKit.js';
 import { AUDIO_DEFAULTS } from './audioPrefs.js';
-import { createSnapshotAudio } from './audioSnapshot.js';
-import { fakeAudioContext, lastTarget, nodesOf } from './audioTestKit.js';
+import { lastTarget } from './audioTestKit.js';
 import { fakeSnapshot } from './audioSnapKit.js';
-
-const FADER = AUDIO_DEFAULTS.master;
-const near = (/** @type {number} */ a, /** @type {number} */ b, eps = 1e-3) =>
-  assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
-
-/** An enabled engine and its Snapshot reader; `step` sounds a Snapshot 1/60 s after the last. */
-function rig(prefs = AUDIO_DEFAULTS) {
-  const ctx = /** @type {any} */ (fakeAudioContext());
-  const engine = createAudioEngine({ createContext: () => ctx, prefs });
-  engine.enable();
-  const audio = createSnapshotAudio(engine);
-  const atoms = [{ id: 1 }, { id: 2, x: 500 }];
-  let frame = 0;
-  const step = (/** @type {number} */ temp, extra = {}) => {
-    ctx.currentTime += 1 / 60;
-    return audio.frame({ ...fakeSnapshot({ frame: ++frame, atoms, temp }), ...extra });
-  };
-  const run = (/** @type {number} */ n, /** @type {number} */ temp, extra = {}) =>
-    Array.from({ length: n }, () => step(temp, extra));
-  /** The bed's grains: noise sources into the ambience submix. */
-  const grains = () =>
-    nodesOf(ctx, 'buffersource').filter(
-      (s) => s.outputs[0].outputs[0].outputs[0] === engine.bus.submix.ambience,
-    );
-  const master = () => lastTarget(engine.bus.master.gain);
-  return { ctx, engine, audio, step, run, grains, master };
-}
 
 test('the coupling level is 0 at 0 K, rises on a log curve, never decreases, and is capped', () => {
   assert.equal(couplingLevel(0), 0);
@@ -68,7 +38,7 @@ test('the coupling level is 0 at 0 K, rises on a log curve, never decreases, and
   }
   const calm = { ...COUPLING, cap: 0.5 };
   assert.deepEqual([couplingLevel(0, calm), couplingLevel(1e4, calm)], [0, 0.5]);
-  assert.deepEqual([heat(300), heat(1e4)], [couplingLevel(300), 1], 'the bed heat tops out at 1');
+  assert.deepEqual([heat(300), heat(1e4)], [couplingLevel(300), 1], 'the pad heat tops out at 1');
 });
 
 test('the Snapshot temperature is OBS.T from frame 1 on, smoothed; a frame-0 Snapshot has none', () => {
@@ -102,44 +72,4 @@ test('the engine master is fader × coupling level while on, and the fader alone
   const off = rig({ ...AUDIO_DEFAULTS, tempCoupling: false }).engine;
   off.couple(0.1);
   assert.equal(lastTarget(off.bus.master.gain), FADER, 'a stored coupling-off is honoured');
-});
-
-test('per Snapshot: silent at 0 K; a warm bed on ambience; a hot bed denser and brighter', () => {
-  const cold = rig();
-  cold.run(30, 0);
-  assert.deepEqual([cold.grains().length, cold.master()], [0, 0], 'silent at 0 K');
-  const warm = rig();
-  assert.equal(warm.step(300).ambient.temp, 300);
-  warm.run(59, 300);
-  near(warm.master(), FADER * couplingLevel(300), 1e-12);
-  const n = warm.grains().length;
-  assert.ok(Math.abs(n - BED_RATE * heat(300)) <= 1, `${n} grains in 1 s at 300 K`);
-  const hot = rig();
-  hot.run(60, 3000);
-  near(hot.master(), FADER, 1e-12);
-  const band = (/** @type {ReturnType<typeof rig>} */ r) =>
-    r.grains().map((s) => s.outputs[0].frequency.calls[0][1]);
-  assert.ok(hot.grains().length > n, 'denser');
-  assert.ok(Math.min(...band(hot)) > Math.max(...band(warm)), 'brighter');
-  const off = rig({ ...AUDIO_DEFAULTS, tempCoupling: false });
-  off.run(30, 300);
-  assert.equal(off.master(), FADER, 'coupling off: the fader alone');
-  assert.ok(off.grains().length > 0, 'the bed still follows T');
-});
-
-test('a frame-0 Snapshot keeps the reading; paused Snapshots start no grain; reset fades the bed', () => {
-  const r = rig();
-  r.run(30, 1000);
-  const level = r.master();
-  r.ctx.currentTime += 1 / 60;
-  r.audio.frame(fakeSnapshot({ frame: 0, atoms: [{ id: 1 }] }));
-  assert.equal(r.master(), level, 'no dip to 0 K on a frame-0 Snapshot');
-  const before = r.grains().length;
-  r.run(30, 1000, { paused: true });
-  assert.deepEqual([r.grains().length, r.master()], [before, level], 'paused: no new grain');
-  r.run(5, 1000);
-  const live = r.grains().filter((s) => s.stops[0] > r.ctx.currentTime + 0.01);
-  r.audio.reset();
-  assert.ok(live.length > 0 && live.every((s) => s.stops.length === 2), 'reset fades the bed');
-  assert.equal(r.step(300).ambient.temp, 300, 'a fresh reading after reset');
 });

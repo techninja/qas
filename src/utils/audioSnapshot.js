@@ -2,9 +2,11 @@
  * Snapshot → sound, once per frame (design §12, Req 23.2–23.4, 23.6, 23.8,
  * 23.9, 23.11, 23.15, 23.16, 23.18): read the frame's bond and collision
  * events, aggregate them per region, play the chosen notes, clicks and
- * textures through the engine's Voice_Budget, fire the rate-limited reaction
- * cue on an exothermic burst, keep the per-species voices current, and let
- * the temperature drive the Ambient_Bed and the coupled master level. Every
+ * strums through the engine's Voice_Budget, fire the rate-limited reaction
+ * cue on an exothermic burst, and let the temperature and the element census
+ * drive the Element_Chord pad (the per-species voices folded in) and the
+ * coupled master level (`audioAmbience.js`). Each source sounds on its own
+ * Mixer_Channel (formed, broken, clicks, strum, cue, pad; task 26.6). Every
  * pitch is quantised to the current Consonance_Scale. Before aggregation the
  * events are placed in the drawn view (`audioPan.js`, Req 23.17): those
  * outside the locality region are dropped, the rest are panned, attenuated
@@ -19,11 +21,10 @@ import {
   createEventReader,
   isBurst,
 } from '#utils/audioEvents.js';
-import { bondNote, collisionClick, cueChord, textureGrain } from '#utils/audioNotes.js';
+import { bondNote, collisionClick, cueChord } from '#utils/audioNotes.js';
 import { DEFAULT_KEY, DEFAULT_SCALE, isKey, isScale } from '#utils/audioScale.js';
-import { createSpeciesBank, speciesCensus, speciesVoices } from '#utils/audioSpecies.js';
 import { createAmbience } from '#utils/audioAmbience.js';
-import { startGrain } from '#utils/audioGrain.js';
+import { createStrumGate } from '#utils/audioStrumGate.js';
 import { placeEvents, spotOf, spotStart, spotTone } from '#utils/audioPan.js';
 import { startTone } from '#utils/audioTone.js';
 
@@ -45,29 +46,29 @@ export function createSnapshotAudio(engine, opts = {}) {
   const reader = createEventReader();
   const gate = createCueGate();
   const ambience = createAmbience(engine, { curve: opts.curve });
-  /** Texture bin key → the time its grain starts to release (no retrigger before). */
-  const busy = new Map();
-  /** @type {ReturnType<typeof createSpeciesBank> | null} */
-  let bank = null;
+  /** The busy bins' strums (`audioStrumGate.js`): which keys still roll, their recent events. */
+  const strums = createStrumGate();
   let last = NaN;
+  let epoch = NaN; // the last sounded Snapshot's epoch; NaN after a reset (the Soft_Start)
   let scale = isScale(opts.scale) ? opts.scale : DEFAULT_SCALE;
   let key = isKey(opts.key) ? opts.key : DEFAULT_KEY;
 
-  /** @param {import('#utils/audioEventsBin.js').Play} p @param {number} now */
-  function playOne(p, now) {
+  /** @param {import('#utils/audioEventsBin.js').Play} p @param {number} now @param {any} snap */
+  function playOne(p, now, snap) {
     const { bus, energy, proximity, spot } = p;
-    if (p.kind === 'texture') {
-      if ((busy.get(p.bin.key) ?? -Infinity) > now) return null;
-      const tone = spotTone(textureGrain(p.bin, scale, key), spot);
-      const v = engine.play({ bus, energy, proximity, tone, start: spotStart(startGrain, spot) });
-      const { attack, decay, hold } = tone.env;
-      if (v) busy.set(p.bin.key, now + attack + decay + hold);
-      return v;
-    }
+    if (p.kind === 'strum') return strums.play(engine, p, now, snap, { scale, key });
     const e = p.event;
-    const note = e.kind === 'collision' ? collisionClick(e, scale, key) : bondNote(e, scale, key);
-    const tone = spotTone(note, spot);
-    return engine.play({ bus, energy, proximity, tone, start: spotStart(startTone, spot) });
+    const click = e.kind === 'collision';
+    const note = click ? collisionClick(e, scale, key) : bondNote(e, scale, key);
+    const [tone, channel] = [spotTone(note, spot), click ? 'clicks' : e.kind]; // formed or broken
+    return engine.play({
+      bus,
+      channel,
+      energy,
+      proximity,
+      tone,
+      start: spotStart(startTone, spot),
+    });
   }
 
   return {
@@ -87,14 +88,16 @@ export function createSnapshotAudio(engine, opts = {}) {
       return ambience.curve;
     },
     setCurve: ambience.setCurve,
-    /** Forget the previous Snapshot; fade the species voices and the bed (audio toggled off). */
+    /** The optional noise texture's level setter (0 by default: no noise source, Req 33.2). */
+    setNoise: ambience.setNoise,
+    /** Forget the previous Snapshot; fade the Element_Chord pad (audio toggled off). */
     reset() {
       const now = engine.context?.currentTime ?? 0;
       reader.reset();
       gate.reset();
-      busy.clear();
+      strums.clear();
       last = NaN;
-      bank?.stop(now);
+      epoch = NaN;
       ambience.reset(now);
     },
     /**
@@ -109,25 +112,30 @@ export function createSnapshotAudio(engine, opts = {}) {
       const step = now - last;
       const dt = step > 0 ? Math.min(DT_RANGE.max, Math.max(DT_RANGE.min, step)) : undefined;
       last = now;
-      for (const [k, t] of busy) if (t <= now) busy.delete(k);
+      strums.prune(now);
       const read = reader.read(snap);
+      // Soft_Start (Req 33.25): the first Snapshot after a reset (an enable) or of a new epoch
+      // (a scene load or reset) sounds no event, and the reaction cue waits out the window.
+      const fresh = snap.epoch !== epoch;
+      epoch = snap.epoch;
+      if (fresh) gate.hold(now + engine.bus.softStart);
       const cell = Math.max(snap.box[0] || 0, snap.box[1] || 0) / BINS_ACROSS;
-      const events = [...read.bonds, ...read.collisions];
+      const events = fresh ? [] : [...read.bonds, ...read.collisions];
       const { audible, spots, muted } = placeEvents(events, opts.view?.(), opts.selection?.());
       const proximity = (/** @type {any} */ e) => spots.get(e)?.proximity ?? 0;
       const budget = engine.pool.budget;
-      const { bins, plays } = aggregate(audible, { cell, dt, budget, proximity });
+      const room = strums.room(engine.pool, now);
+      const { bins, plays } = aggregate(audible, { cell, dt, budget, proximity, ...room });
+      strums.saw(bins, now);
       let played = 0;
       for (const p of plays) {
         p.spot = spotOf(p, spots);
-        if (playOne(p, now)) played++;
+        if (playOne(p, now, snap)) played++;
       }
       const cued = isBurst(read) && gate.burst(now);
-      if (cued)
-        for (const t of cueChord(scale, key)) startTone(ctx, engine.bus.submix.events, t, now);
-      bank ??= createSpeciesBank(ctx, engine.bus.submix.ambience);
-      bank.update(speciesVoices(speciesCensus(snap)), now);
-      const ambient = ambience.frame(snap, now, dt);
+      const cue = engine.bus.input('cue', 'events'); // outside the Voice_Budget
+      if (cued) for (const t of cueChord(scale, key)) startTone(ctx, cue, t, now);
+      const ambient = ambience.frame(snap, now, dt, { scale, key });
       engine.update();
       return { read, bins, plays, played, muted, cued, ambient };
     },

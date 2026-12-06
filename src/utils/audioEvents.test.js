@@ -1,24 +1,16 @@
 /**
- * Snapshot event extraction and Event_Aggregation (task 17.2): bond events
- * from the EVENT_STRIDE records with their bond energy, the formed/broken
- * counters kept exact past the event-record cap, and Property 27 — a frame
- * never asks for more than the Voice_Budget, keeps the highest-priority
- * voices, and a bin at or above the rate threshold plays one texture.
+ * Snapshot event extraction (tasks 17.2, 26.4): bond events from the
+ * EVENT_STRIDE records with their bond energy and minimum-image midpoint,
+ * the formed/broken counters kept exact past the event-record cap, and the
+ * potential-energy step. Event_Aggregation and Property 27 moved to
+ * audioEventsBin.test.js (task 26.3).
  *
- * **Validates: Requirements 23.3, 23.6, 23.8, 23.9, 23.10**
+ * **Validates: Requirements 23.3, 23.6, 33.21**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fc from 'fast-check';
-import {
-  AGG_RATE,
-  FALLBACK_BOND,
-  PE_NOISE_RATE,
-  aggregate,
-  createEventReader,
-} from './audioEvents.js';
+import { FALLBACK_BOND, PE_NOISE_RATE, createEventReader } from './audioEvents.js';
 import { bondWavenumber } from './audioPitch.js';
-import { VOICE_BUDGET } from './audioVoices.js';
 import { fakeSnapshot } from './audioSnapKit.js';
 
 const pair = [
@@ -47,6 +39,26 @@ test('bond events carry the midpoint, the De (newest Snapshot if formed, previou
   assert.equal(got.heat, 300 + FALLBACK_BOND[0] - 432);
 });
 
+test('a bond across the periodic boundary sounds at its minimum-image midpoint', () => {
+  const atoms = [
+    { id: 1, x: 1980, y: 100 },
+    { id: 2, x: 30, y: 1960 },
+    { id: 3, x: 900 },
+    { id: 4, x: 1000 },
+  ];
+  const events = [
+    [1, 2, 1],
+    [3, 4, 1],
+  ];
+  const at = (/** @type {number[]} */ box) =>
+    createEventReader()
+      .read(fakeSnapshot({ frame: 1, box, atoms, events }))
+      .bonds.map((e) => [e.x, e.y]);
+  // 1980 + mic(30 − 1980)/2 = 1980 + 25 and 100 + mic(1860)/2 = 100 − 70: beside both atoms.
+  assert.deepEqual(at([2000, 2000, 2000]), [[2005, 30], [950, 0]]); // prettier-ignore
+  assert.deepEqual(at([0, 2000, 2000]), [[1005, 30], [950, 0]], 'x does not wrap'); // prettier-ignore
+});
+
 test('the formed/broken counters stay exact when the worker drops event records', () => {
   const r = createEventReader();
   /** formed, broken, dFormed, dBroken, dropped @param {object} s */
@@ -73,72 +85,4 @@ test('the potential-energy step skips the uncomputed frame-0 Observables and tra
   assert.deepEqual([got.dPE, got.noise], [600, 600 * PE_NOISE_RATE]);
 });
 
-const base = { kind: 'formed', ids: [], y: 10, z: 0, wn: 3000 };
-const ev = (/** @type {number} */ x, energy = 300) => ({ ...base, x, energy });
-/** @param {{ plays: { kind: string }[] }} r */
-const kinds = (r) => r.plays.map((p) => p.kind);
-const many = (/** @type {number} */ n, /** @type {(i: number) => any} */ f) =>
-  Array.from({ length: n }, (_, i) => f(i));
-
-test('aggregation: a bin below the threshold plays each event, one at or above it one texture', () => {
-  const opts = { cell: 500, dt: 1 / 60 };
-  assert.deepEqual(kinds(aggregate([ev(10), ev(20)], opts)), ['note', 'note']);
-  assert.equal(3 / opts.dt, AGG_RATE);
-  assert.deepEqual(
-    kinds(aggregate([ev(10), ev(20), ev(30)], opts)),
-    ['texture'],
-    'at the threshold',
-  );
-  const burst = aggregate(many(200, ev), opts);
-  assert.deepEqual([burst.plays.length, burst.bins[0].count], [1, 200]);
-  const spread = aggregate(
-    many(60, (i) => ev(i * 250, i)),
-    opts,
-  );
-  assert.equal(spread.plays.length, VOICE_BUDGET, 'two per cell, then cut to the budget');
-  assert.deepEqual(
-    spread.plays.map((p) => p.energy),
-    [59, 58, 57, 56, 55, 54, 53, 52],
-  );
-});
-
-const num = (/** @type {number} */ max) => fc.double({ min: 0, max, noNaN: true });
-const event = fc.record({
-  kind: fc.constantFrom('formed', 'broken', 'collision'),
-  x: num(2000),
-  y: num(2000),
-  energy: num(1000),
-  near: num(1),
-});
-
-test('Property 27: event aggregation stays within the voice budget', () => {
-  fc.assert(
-    fc.property(
-      fc.array(event, { maxLength: 120 }),
-      fc.double({ min: 1 / 240, max: 1 / 10, noNaN: true }),
-      fc.integer({ min: 1, max: 16 }),
-      (raw, dt, budget) => {
-        const events = raw.map((e) => ({ ...e, ids: [], z: 0, wn: 1000 }));
-        const opts = { cell: 500, dt, proximity: (/** @type {any} */ e) => e.near };
-        const { plays } = aggregate(events, { ...opts, budget });
-        const { bins, plays: all } = aggregate(events, { ...opts, budget: Infinity });
-        assert.ok(plays.length <= budget);
-        assert.equal(
-          bins.reduce((s, b) => s + b.count, 0),
-          events.length,
-          'each event in a bin',
-        );
-        const cut = all[plays.length]?.priority ?? -Infinity;
-        assert.ok(
-          plays.every((p) => p.priority >= cut),
-          'the kept outrank the dropped',
-        );
-        for (const bin of bins) {
-          const mine = all.filter((p) => p.bin === bin).map((p) => p.kind);
-          const want = bin.rate >= AGG_RATE ? ['texture'] : Array(bin.count).fill('note');
-          assert.deepEqual(mine, want);
-        }
-      },
-    ),
-  );
-});
+// Event_Aggregation (Property 27 and its examples) is tested in audioEventsBin.test.js.

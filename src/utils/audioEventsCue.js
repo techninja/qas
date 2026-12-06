@@ -6,7 +6,9 @@
  * rate-limits the swell: at most one cue per CUE_INTERVAL, and a burst that
  * arrives while the gate is closed keeps it closed for CUE_COOLDOWN more, so
  * a sustained reaction plays one swell and re-arms only after a quiet gap
- * instead of stacking.
+ * instead of stacking. `hold` keeps the gate closed through the Soft_Start
+ * window after an enable, a scene load or a reset (design §26, Req 33.25),
+ * so a fresh start plays no swell.
  * @module utils/audioEventsCue
  */
 
@@ -73,6 +75,10 @@ export function createCueGate({ interval = CUE_INTERVAL, cooldown = CUE_COOLDOWN
     /** Re-open the gate (audio re-enabled or a new scene). */
     reset() {
       readyAt = -Infinity;
+    },
+    /** Keep the gate closed until at least `until` (never opening it sooner). @param {number} until */
+    hold(until) {
+      readyAt = Math.max(readyAt, until);
     },
   };
 }

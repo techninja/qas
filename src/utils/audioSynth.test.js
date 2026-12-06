@@ -4,10 +4,11 @@
  * flagged on before the gesture), the Toolbar toggle's `initAudioIfNeeded`
  * creates exactly one, the legacy sounds then play through the engine's
  * events submix, each new Snapshot on the snapshot tick is sounded while
- * audio is on (task 17.2), and the toggle's off disables the engine and then
- * suspends the context (task 17.5).
+ * audio is on (task 17.2), the toggle's off disables the engine and then
+ * suspends the context (task 17.5), and each enable's first Snapshot is
+ * silent (task 26.5).
  *
- * **Validates: Requirements 17.4, 23.1, 23.6**
+ * **Validates: Requirements 17.4, 23.1, 23.6, 33.25**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -52,14 +53,14 @@ test('no AudioContext exists before the enable gesture, even with audio flagged 
   assert.equal(snapshotAudio(), null, 'no Snapshot reader before the gesture');
 });
 
-test('the toggle gesture creates one context; legacy sounds then play into the events submix', () => {
+test('the toggle gesture creates one context; legacy sounds then play on the formed channel', () => {
   initAudioIfNeeded();
   initAudioIfNeeded();
   assert.equal(made.length, 1);
   assert.equal(SimState.audioCtx, made[0]);
   playQuantumSound('bond', 300);
   const [osc] = nodesOf(made[0], 'oscillator');
-  assert.equal(osc.outputs[0].outputs[0], audioEngine().bus.submix.events);
+  assert.equal(osc.outputs[0].outputs[0], audioEngine().bus.channel.formed);
   SimState.audioEnabled = false;
   playQuantumSound('bond', 300);
   assert.equal(nodesOf(made[0], 'oscillator').length, 1, 'silent once toggled off');
@@ -70,12 +71,13 @@ test('after the gesture each Snapshot is sounded while audio is on, and forgotte
   const before = nodesOf(ctx, 'oscillator').length;
   SimState.audioEnabled = true;
   notifySnapshot(fakeSnapshot({ atoms: [{ id: 1 }] }));
-  const [species, ...rest] = nodesOf(ctx, 'oscillator').slice(before);
-  assert.equal(rest.length, 0, 'one atom, no events: only its species voice');
-  assert.equal(species.outputs[0].outputs[0], audioEngine().bus.submix.ambience);
+  const [note, ...rest] = nodesOf(ctx, 'oscillator').slice(before);
+  assert.equal(rest.length, 0, 'one atom, no events: only its Element_Chord pad note');
+  const duck = note.outputs[0].outputs[0].outputs[0]; // note gain → pad low-pass → duck
+  assert.equal(duck.outputs[0], audioEngine().bus.channel.pad);
   SimState.audioEnabled = false;
   notifySnapshot(fakeSnapshot({ frame: 2, atoms: [{ id: 1 }] }));
-  assert.equal(species.stops.length, 1, 'toggled off: the species voice fades and stops');
+  assert.equal(note.stops.length, 1, 'toggled off: the pad note fades and stops');
   notifySnapshot();
   assert.equal(nodesOf(ctx, 'oscillator').length, before + 1, 'nothing new while off');
 });
@@ -103,6 +105,23 @@ test('toggled off, the engine is disabled and faded, then the context suspends; 
   SimState.audioEnabled = initAudioIfNeeded(); // on again before the fade ends
   await left;
   assert.deepEqual([ctx.suspends, ctx.state], [1, 'running'], 'not suspended while on');
+  SimState.audioEnabled = false;
+  await stopAudio();
+});
+
+test('each enable starts the reader afresh: its first Snapshot sounds no bond note (task 26.5)', async () => {
+  const events = audioEngine().bus.submix.events;
+  const feeds = (/** @type {any} */ n) => n === events || (n.outputs ?? []).some(feeds);
+  const notes = () => nodesOf(made[0], 'oscillator').filter(feeds).length;
+  const atoms = [{ id: 1 }, { id: 2, x: 1 }];
+  const snap = (/** @type {number} */ frame, /** @type {number} */ kind) =>
+    fakeSnapshot({ frame, atoms, bonds: [[1, 2]], events: [[1, 2, kind]] });
+  SimState.audioEnabled = initAudioIfNeeded();
+  const before = notes();
+  notifySnapshot(snap(50, 1));
+  assert.equal(notes(), before, 'the first Snapshot after the enable');
+  notifySnapshot(snap(51, -1));
+  assert.equal(notes(), before + 1, 'the next one sounds its bond event');
   SimState.audioEnabled = false;
   await stopAudio();
 });

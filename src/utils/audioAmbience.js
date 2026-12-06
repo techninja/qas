@@ -1,99 +1,70 @@
 /**
- * Temperature-coupled ambience (design §12, Req 23.15, 23.16). Each Snapshot's
- * kinetic temperature (`obs[OBS.T]`, K; the Snapshot carries no bath
- * temperature), smoothed over TEMP_SMOOTH, sets
- *  - the Ambient_Bed's density and brightness (`audioAmbienceBed.js`) from
- *    `heat(T)` in [0, 1], and
- *  - the Temperature_Coupling level `level(T) = clamp(a·ln(1 + T/T0), 0, cap)`,
- *    which scales the master (`engine.couple`): the maintainer's "overall
- *    volume scales with total temperature", so the events, collisions and
- *    ambience all follow it. With the coupling off (`ui.audio.tempCoupling`)
- *    the master is its fader alone.
+ * Temperature-coupled ambience (design §12, §26, Req 23.16, 33.2–33.7). Each
+ * Snapshot's kinetic temperature (`obs[OBS.T]`, K), smoothed over
+ * TEMP_SMOOTH (`audioAmbienceCurve.js`, re-exported here), sets
+ *  - the Temperature_Coupling level, which scales the master
+ *    (`engine.couple`): the maintainer's "overall volume scales with total
+ *    temperature". With the coupling off (`ui.audio.tempCoupling`) the master
+ *    is its fader alone;
+ *  - the Ambient_Bed, the tonal Element_Chord pad (`audioChord.js`,
+ *    `audioChordBed.js`) of the Snapshot's most abundant elements: `heat(T)`,
+ *    the same unchanged curve capped at 1, opens its low-pass (brightness)
+ *    and quickens its arpeggio (movement). The pad ducks while event voices
+ *    sound (the engine's Voice_Budget count), and fades on a paused
+ *    Snapshot, with no Snapshot (CHORD_HOLD), and on `reset` (audio off).
  *
- * The constants: T0 = 50 K, a = 1/ln(1 + 3000 K/T0) ≈ 0.243 and cap = 1, so
- * the level is 0 at 0 K, ≈ 0.47 (−6.5 dB) at 300 K (liquid water), ≈ 0.74
- * (−2.6 dB) at 1000 K, and the full fader from 3000 K (a knallgas ignition)
- * up: a hot scene is fuller, never louder than the fader.
- *
- * A frame-0 Snapshot's Observables are all zero, not a 0 K reading, so it
- * keeps the last temperature. A paused Snapshot (a command while paused)
- * still updates the reading but starts no bed grain.
+ * No temperature drives a noise density (Req 33.4) and the default builds no
+ * noise source (Req 33.2): the retired filtered-noise bed
+ * (`audioAmbienceBed.js`) is an optional texture at the fixed NOISE_HEAT,
+ * built only once `setNoise` (the noise Mixer_Channel's level, task 26.6)
+ * raises it. The pad sounds on the pad channel and the texture on the noise
+ * channel (`bus.input`), whose gains carry their levels and mutes. A
+ * frame-0 Snapshot carries no temperature, so it keeps the last one.
  * @module utils/audioAmbience
  */
-import { OBS } from '#sim/wasmBridgeViews.js';
 import { createAmbientBed } from '#utils/audioAmbienceBed.js';
+import {
+  COUPLING,
+  couplingLevel,
+  heat,
+  smoothTemp,
+  snapTemperature,
+} from '#utils/audioAmbienceCurve.js';
+import { elementChord } from '#utils/audioChord.js';
+import { createChordBed } from '#utils/audioChordBed.js';
+import { speciesCensus } from '#utils/audioSpecies.js';
 
-/** The curve's temperature scale T0 (K), and the temperature (K) where it reaches the cap. */
-export const TEMP_T0 = 50;
-export const TEMP_TOP = 3000;
-/**
- * A Temperature_Coupling curve `clamp(a·ln(1 + T/t0), 0, cap)`.
- * @typedef {{ a: number, t0: number, cap: number }} CouplingCurve
- */
-/** @type {Readonly<CouplingCurve>} */
-export const COUPLING = Object.freeze({
-  a: 1 / Math.log1p(TEMP_TOP / TEMP_T0),
-  t0: TEMP_T0,
-  cap: 1,
-});
-/** The bed's curve: the coupling's, capped at 1 whatever the coupling cap. */
-const HEAT = Object.freeze({ ...COUPLING, cap: 1 });
-/** Time constant (s) of the temperature smoothing: it hides the frame-to-frame jitter of T. */
-export const TEMP_SMOOTH = 0.3;
+export {
+  COUPLING,
+  TEMP_SMOOTH,
+  TEMP_T0,
+  TEMP_TOP,
+  couplingLevel,
+  heat,
+  smoothTemp,
+  snapTemperature,
+} from '#utils/audioAmbienceCurve.js';
+/** @typedef {import('#utils/audioAmbienceCurve.js').CouplingCurve} CouplingCurve */
 
-/**
- * The Temperature_Coupling level at `T` K: 0 at 0 K and for a negative or
- * NaN T, non-decreasing in T, and never above `curve.cap`.
- * @param {number} T
- * @param {CouplingCurve} [curve]
- */
-export function couplingLevel(T, { a, t0, cap } = COUPLING) {
-  if (!(T > 0)) return 0;
-  return Math.min(cap, Math.max(0, a * Math.log1p(T / t0)));
-}
-
-/** The Ambient_Bed heat in [0, 1] at `T` K (1 from TEMP_TOP up). @param {number} T */
-export const heat = (T) => couplingLevel(T, HEAT);
+/** The optional noise texture's fixed heat (its grain density and band). */
+export const NOISE_HEAT = 0.5;
 
 /**
- * A Snapshot's kinetic temperature (K, at least 0), or NaN when it has none:
- * no Observables, a frame-0 Snapshot (Observables all zero), or a non-finite T.
- * @param {import('#sim/simProtocolDecode.js').Snapshot} [snap]
- */
-export function snapTemperature(snap) {
-  const obs = snap?.obs;
-  if (!obs || !(obs[OBS.FRAME] > 0)) return NaN;
-  const T = obs[OBS.T];
-  return Number.isFinite(T) ? Math.max(0, T) : NaN;
-}
-
-/**
- * One smoothing step from `prev` toward the reading `T` over `dt` s: the
- * first reading is taken as it is; a NaN reading or a missing `dt` keeps `prev`.
- * @param {number} prev
- * @param {number} T
- * @param {number} [dt]
- * @param {number} [tau]
- */
-export function smoothTemp(prev, T, dt, tau = TEMP_SMOOTH) {
-  if (!Number.isFinite(T)) return prev;
-  if (!Number.isFinite(prev)) return T;
-  return dt > 0 ? prev - (T - prev) * Math.expm1(-dt / tau) : prev;
-}
-
-/**
- * The engine's ambience: per Snapshot frame, smooth the temperature, drive
- * the Ambient_Bed on the ambience submix, and set the engine's coupling
- * level. Call `frame` only once the engine has its context and bus.
+ * The engine's ambience: per Snapshot frame, smooth the temperature, set the
+ * engine's coupling level, and sound the pad on the ambience submix. Call
+ * `frame` only once the engine has its context and bus.
  * @param {ReturnType<typeof import('#utils/audioEngine.js').createAudioEngine>} engine
- * @param {{ curve?: CouplingCurve }} [opts]
+ * @param {{ curve?: CouplingCurve, noise?: number }} [opts]  `noise`: the texture level, 0 by default
  */
 export function createAmbience(engine, opts = {}) {
   let curve = opts.curve ?? COUPLING;
-  let temp = NaN;
+  let [temp, noise] = [NaN, 0];
+  /** @type {ReturnType<typeof createChordBed> | null} */
+  let pad = null;
   /** @type {ReturnType<typeof createAmbientBed> | null} */
-  let bed = null;
-  return {
+  let tex = null;
+  const sounding = () => engine.pool.count('events') + engine.pool.count('collisions');
+  const ambience = {
     /** The smoothed temperature (K); NaN before the first reading. */
     get temperature() {
       return temp;
@@ -111,26 +82,51 @@ export function createAmbience(engine, opts = {}) {
       curve = next ?? COUPLING;
       if (Number.isFinite(temp) && engine.bus) engine.couple(couplingLevel(temp, curve));
     },
+    /** The optional noise texture's level; 0 (the default) builds no noise source. */
+    get noise() {
+      return noise;
+    },
     /**
-     * Sound one Snapshot's temperature; null before the first reading.
+     * Set the noise texture level (at least 0): above 0 the texture runs (built
+     * at the next frame), 0 fades its grains and starts no more. The level
+     * itself is the noise channel's gain (`engine.setLevel('noise', …)`).
+     * @param {number} level
+     */
+    setNoise(level) {
+      noise = level > 0 && level < Infinity ? level : 0;
+      if (!noise) tex?.stop(engine.context?.currentTime ?? 0);
+    },
+    /**
+     * Sound one Snapshot: its temperature and its Element_Chord on `tune`'s
+     * Consonance_Scale and key. Null before the first temperature reading.
      * @param {import('#sim/simProtocolDecode.js').Snapshot} snap
      * @param {number} now - audio clock, s
      * @param {number} [dt] - audio-clock time since the last frame, s
+     * @param {{ scale?: unknown, key?: unknown }} [tune]
      */
-    frame(snap, now, dt) {
+    frame(snap, now, dt, tune = {}) {
       temp = smoothTemp(temp, snapTemperature(snap), dt);
       if (!Number.isFinite(temp)) return null;
-      bed ??= createAmbientBed(engine.context, engine.bus.submix.ambience);
-      const h = heat(temp);
-      const grains = bed.update(snap.paused ? 0 : h, now, dt);
       const level = couplingLevel(temp, curve);
-      engine.couple(level);
-      return { temp, heat: h, level, grains };
+      engine.couple(level); // also frees the ended voices, so the count below is current
+      const h = heat(temp);
+      const chord = elementChord(speciesCensus(snap), tune.scale, tune.key);
+      pad ??= createChordBed(engine.context, engine.bus.input('pad', 'ambience'));
+      const shape = snap.paused ? pad.hush(now) : pad.update(chord, h, now, dt, sounding() > 0);
+      let grains = 0;
+      if (noise) {
+        tex ??= createAmbientBed(engine.context, engine.bus.input('noise', 'ambience'));
+        grains = tex.update(snap.paused ? 0 : NOISE_HEAT, now, dt);
+      }
+      return { temp, heat: h, level, chord, ...shape, grains };
     },
-    /** Forget the temperature and fade the bed (audio toggled off). @param {number} now */
+    /** Forget the temperature and fade the pad and any texture (audio off). @param {number} now */
     reset(now) {
       temp = NaN;
-      bed?.stop(now);
+      pad?.stop(now);
+      tex?.stop(now);
     },
   };
+  ambience.setNoise(opts.noise ?? 0);
+  return ambience;
 }

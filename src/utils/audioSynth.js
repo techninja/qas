@@ -9,6 +9,11 @@
  * `playQuantumSound` and the mixer never do, so nothing is created before a
  * gesture. `stopAudio()`, the toggle's off, fades the engine to silence and
  * then suspends the context.
+ *
+ * Soft_Start (design §26, Req 33.22–33.25): audio is off and unmuted on every
+ * load (`SimState.audioEnabled` starts false, and neither it nor the mute is
+ * in `ui.audio`); each enable fades the output in over SOFT_START_S and
+ * starts the Snapshot reader afresh, so its first Snapshot sounds no event.
  * @module utils/audioSynth
  */
 
@@ -67,7 +72,8 @@ export function audioMixer() {
  * Enable the engine. Call only from a user gesture: the first call creates
  * the AudioContext, later calls resume it if it was suspended. Once there is
  * a context, each new Snapshot is sounded while audio is on; while it is off
- * the reader forgets its last Snapshot and the species voices fade.
+ * the reader forgets its last Snapshot and the Element_Chord pad fades. Each
+ * call is a Soft_Start: the output fades in and the reader starts afresh.
  * @returns {boolean} false, with a warning, when there is no Web Audio or the context fails
  */
 export function initAudioIfNeeded() {
@@ -82,19 +88,21 @@ export function initAudioIfNeeded() {
   }
   if (!on) console.warn('[qas] audio: no Web Audio in this browser; audio stays off');
   SimState.audioCtx = /** @type {AudioContext | null} */ (e.context);
+  reader?.reset(); // a fresh start: the first Snapshot after an enable sounds nothing (Req 33.25)
   if (!on || reader) return on;
   const { scale, key, preset } = m.state();
   const curve = couplingCurve({ preset });
   // Events sound where the renderer last drew them (Req 23.17), read-only.
   const selection = () => selectionIds(SimState);
   const r = (reader = createSnapshotAudio(e, { scale, key, curve, view: lastView, selection }));
+  m.apply(); // the mixer reaches the new reader: its noise channel level, too
   onSnapshot((snap) => void (SimState.audioEnabled ? r.frame(snap) : r.reset()));
   return true;
 }
 
 /**
  * Turn audio off (the Toolbar toggle): fade every voice, glide the master to
- * 0, fade the species voices and the Ambient_Bed, then, SUSPEND_AFTER_MS
+ * 0, fade the Element_Chord pad and any noise texture, then, SUSPEND_AFTER_MS
  * later, suspend the AudioContext unless audio was turned on again.
  * @returns {Promise<void>} settles once the context is suspended or left running
  */
@@ -120,5 +128,12 @@ export function playQuantumSound(type, energyKj = 300) {
   if (!SimState.audioEnabled) return;
   const e = audioEngine();
   if (!e.enabled) return;
-  e.play({ bus: 'events', energy: energyKj, proximity: 1, tone: legacyTone(type, energyKj) });
+  const channel = type === 'break' ? 'broken' : 'formed'; // a tunnel chirp rides the formed fader
+  e.play({
+    bus: 'events',
+    channel,
+    energy: energyKj,
+    proximity: 1,
+    tone: legacyTone(type, energyKj),
+  });
 }

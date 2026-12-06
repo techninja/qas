@@ -72,7 +72,7 @@ test('a frame pans an in-region voice, drops an out-of-region one, and posts no 
   const [panner, ...more] = nodesOf(ctx, 'panner');
   assert.equal(more.length, 0, 'one panned voice');
   assert.deepEqual(panner.pan.calls, [['set', spot.pan, 0.02]]);
-  assert.equal(panner.outputs[0], engine.bus.submix.events);
+  assert.equal(panner.outputs[0], engine.bus.channel.formed);
   const note = nodesOf(ctx, 'oscillator').find((o) => o.outputs[0]?.outputs[0] === panner);
   const peak = bondNote(play.event, audio.scale, audio.key).peak * spot.gain;
   assert.ok(Math.abs(peakOf(note.outputs[0].gain) - peak) < 1e-12, 'peak × gain');
