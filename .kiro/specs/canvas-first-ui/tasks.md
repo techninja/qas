@@ -10,7 +10,8 @@ The work runs in three phases, each ending with a checkpoint that stops for the 
 4. **Phase 2 follow-ups — orbital rendering rework** (tasks 21–22, placed after checkpoint 16 and before Phase 3 because 19–20 are used): the checkpoint 16 feedback, replacing the grainy Monte Carlo orbital point clouds with committed fitted-Gaussian splats in two Cloud_Modes (Orbitals default, Density), the atom circles removed while the clouds are on; closed by checkpoint 22.
 5. **Phase 2 follow-ups — orbital visual clarity** (tasks 23–24, placed after checkpoint 22 and before Phase 3): the checkpoint 22 feedback — teardrop lobe silhouettes drawn from each lobe's full fitted mixture and shaded as a surface, visible and comparable diffuse clouds, +/− contrast and colour, nucleus markers, labels and a 3D orientation gizmo, and a third Combined Cloud_Mode (density backdrop under the lobe silhouettes) made the default; closed by checkpoint 24.
 6. **Phase 2 follow-ups — textbook lobe style** (task 25, placed after checkpoint 24 and before Phase 3, numbered 25 because 19–24 are used): the checkpoint 24 feedback — a Lobe_Style setting the user chooses between, the faithful measured |ψ|² egg lobes (today's default) and the classic textbook teardrop drawn from the angular part times an ⟨r⟩-peaked radial envelope, in Orbitals and Combined modes, with a drawer switch, persistence, both renderers, the Orbital_Gallery variant, and optional tests.
-7. **Phase 3 — audio** (task 17): the Audio_Engine, reworked around the checkpoint 24 anti-cacophony design — a master bus with a limiter and a voice budget (17.1), event extraction and aggregation with consonance from Snapshots (17.2), a temperature-coupled ambient bed (17.3), spatial/focus attenuation (17.4), the mixer UI and toolbar toggle wiring (17.5), and a WAV feedback renderer (17.6); closed by the final checkpoint 18, which stops for a maintainer listening review.
+7. **Phase 3 — audio** (task 17): the Audio_Engine, reworked around the checkpoint 24 anti-cacophony design — a master bus with a limiter and a voice budget (17.1), event extraction and aggregation with consonance from Snapshots (17.2), a temperature-coupled ambient bed (17.3), spatial/focus attenuation (17.4), the mixer UI and toolbar toggle wiring (17.5), and a WAV feedback renderer (17.6); closed by checkpoint 18, which stopped for a maintainer listening review.
+8. **Phase 3 follow-up — audio tone rework** (task 26, placed after checkpoint 18, numbered 26 because 17–25 are used): the checkpoint 18 listening feedback — keep the bond notes exactly, replace the broadband-noise ambient bed with a tonal Element_Chord pad and the aggregation grain with a tonal strum, pattern each element's voice after its periodic-table position (the Element_Note, superseding Requirement 23.2's pitch source and Requirement 23.9's noise texture), make collision clicks need a Contact_Partner on their own four-voice budget and fix the minimum-image bond midpoint, add a Soft_Start so audio starts off, unmuted, and faded in with no load/reset burst, and give every sound source its own Audio_Mixer channel with meters, a Reset mix, and a migration from the four faders (26.6); closed by the final checkpoint 27, which tidies up the changes, does a tablet touch check, commits, and stops for a maintainer listening review and the larger tablet testing. Task 26 reads Snapshots only and changes no kernel file.
 
 Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and JavaScript ES modules in `src/` and `scripts/` (node tests with `node --test` + `fast-check`, component tests with web-test-runner). Every JS and CSS file added or changed passes `node scripts/spec.js all` (≤ 150 lines, `#` import aliases; worker-scope files use relative imports). Tests run through `node scripts/test.js node|browser` and `npm run check`. The development server on `http://localhost:6342` is never started or stopped.
 
@@ -493,15 +494,80 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Render a dense knallgas burst and assert the peak level stays under the limiter ceiling and the RMS loudness grows sub-linearly with the event rate
     - **Validates: Requirements 23.13, 23.14**
 
-- [-] 18. Final checkpoint - Audio and a maintainer listening review
+- [x] 18. Final checkpoint - Audio and a maintainer listening review
   - Ensure all node and browser tests pass; the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical (no kernel change in task 17 or 25); the check-only spec.js scopes (`code lines`, `tests`, `imports`) are clean for the changed files; and the perf harness still meets its budgets (the accepted Trap-drawn tail aside)
   - Render the WAV feedback clips (task 17.6) and the Orbital_Gallery Lobe_Style variant (task 25.1) into `.check/`, then stop for the maintainer to listen to the audio and review the textbook lobe shape. Ask the user if questions arise.
+
+- [x] 26. Audio tone rework (checkpoint 18 feedback)
+  - [x] 26.1 Element_Note and Isotope_Step mapping
+    - Add `src/utils/audioElement.js`: `elementPosition(Z)` → `{ period, group, block }` by the standard filling order (covering the kernel Element_Table and the periodic-table-tour elements), and `elementNote(el, mass, scale, key)` = `quantise` of the chromatic target `REG(period) + COL(column)` with `REG(period) = −5·(period − 1)` and the `COL` table (group 1 −12 … noble gas 0, so the noble gas sits on that period's register home), then the Isotope_Step (one Consonance_Scale degree down per rank up the element's ascending isotope list) and the block → timbre lookup (s = sine, p = low-passed triangle, d = soft FM bell, f = softer bell); a d- or f-block element maps to the nearest main-group (mid) column
+    - Re-pitch the per-species voice in `src/utils/audioSpecies.js` from `speciesPitch` to `elementNote`, superseding Requirement 23.2's reference-spring pitch while keeping the heavier-isotope-lower behaviour; leave the bond notes (`audioNotes.js`, `audioPitch.js`) untouched (Req 33.1)
+    - Sibling modules under the 150-line rule; `audioEngine.js` must not grow
+    - _Requirements: 33.1, 33.10, 33.11, 33.12, 33.13, 33.14, 33.15, 33.16_
+
+  - [x] 26.2 Tonal Element_Chord pad replacing the noise bed, with ducking
+    - Add `src/utils/audioChord.js` and `src/utils/audioChordBed.js`: build the Element_Chord from the ≤ 4 most abundant elements (`speciesCensus`), each note an `elementNote` oscillator in its block timbre on the ambience submix
+    - Revise `src/utils/audioAmbience.js` so the Ambient_Bed is the tonal pad: temperature drives the pad brightness (a low-pass cutoff over the chord) and movement (a slow arpeggio/tremolo) through the unchanged Temperature_Coupling curve, and drives no noise density; duck the pad by `CHORD_DUCK` while event voices sound; fade on pause and disable; keep it deterministic for an offline render
+    - Retire the default filtered-noise bed (`audioAmbienceBed.js` / `audioGrain.js` noise) so the default graph builds no broadband-noise source; a noise texture may remain only as a non-default Audio_Mixer option
+    - _Requirements: 33.2, 33.3, 33.4, 33.5, 33.6, 33.7_
+
+  - [x] 26.3 Tonal aggregation strum and the threshold retune
+    - Add `src/utils/audioStrum.js`: a short roll of three to five quantised Consonance_Scale notes from the bin's elements' Element_Notes, replacing the `textureGrain` noise voice in `audioNotes.js` / `audioEventsBin.js`
+    - Lower `AGG_RATE` (from 180 ev/s toward ≈ 60) and add a budget-pressure rule that promotes the densest bins to strums first when a frame's note plays would exceed the note budget, so the eight note voices are freed within well under a second; read the final threshold back from the re-rendered knallgas `clips.json`
+    - _Requirements: 33.8, 33.9_
+
+  - [x] 26.4 Contact_Partner clicks, the separate click budget, the crisper click, and the minimum-image midpoint
+    - Revise `src/utils/audioEventsHit.js`: a collision click needs two bonded-atom fragments within the Contact_Partner contact distance (from the van der Waals `sigma` radii) whose centre-of-mass velocities change with opposing impulses between two Snapshots (each Δv ≥ `COLLISION_DV`, opposite along the separation axis); a lone thermostat kick or a lone Trap pull makes no click
+    - Give the click a crisper short-transient timbre in `audioNotes.js`; split the voice pool in `audioVoices.js` / `audioEngine.js` into an 8-voice note budget and a separate 4-voice collision budget with no cross-bus stealing
+    - Fix the bond-event midpoint in `audioEvents.js` to the minimum-image midpoint (`renderCull.js` `mic`)
+    - Sibling modules under the 150-line rule; `audioEngine.js` must not grow
+    - _Requirements: 33.17, 33.18, 33.19, 33.20, 33.21_
+
+  - [x] 26.5 Soft_Start
+    - Revise `src/utils/audioEngine.js`, `src/utils/audioSynth.js`, and `src/pages/sandbox/sandboxEventsControls.js`: a ≈ 1.5 s master fade-in from silence on enable (a one-shot ramp distinct from the `GAIN_SMOOTH` glide); restate that audio is off and unmuted on every load (neither the enable nor the mute is persisted); play no sound on a scene load or reset or from the first Snapshot after an enable (reset the Snapshot reader, suppress the first post-reset frame's bond events and collisions, and hold the reaction-cue gate through the Soft_Start window); the Toolbar Audio toggle shows its off face on load
+    - `audioEngine.js` must not grow past 150 lines; put the Soft_Start ramp helper in a sibling if needed
+    - _Requirements: 33.22, 33.23, 33.24, 33.25, 33.26_
+
+  - [x] 26.6 Per-source Audio_Mixer channels
+    - Add `src/utils/audioChannels.js`: the Mixer_Channel set (pad, formed, broken, clicks, strum, cue, noise; the per-species voices are folded into the pad at 26.2, so there is no species channel) with each channel's default level, Calm cap, headroom ceiling (≈ +6 dB above its default, at least 1.0), and submix (pad/noise → ambience; formed/broken/strum/cue → events; clicks → collisions), plus the four-fader → per-channel migration (master→master, ambience→pad, events→formed, broken and strum, collisions→clicks, cue→its default), idempotent; the noise channel drives `reader.setNoise` (`audioAmbience.js`, default 0)
+    - Revise `src/utils/audioBus.js` and the source routing so each source feeds its own channel gain before its submix (channel gain → submix → master × Temperature_Coupling → limiter), add a per-channel mute and an AnalyserNode tapped off each channel gain, and apply a level or mute change within a frame with no graph rebuild; the noise channel defaults to 0 so the default graph builds no broadband-noise source
+    - Revise `src/utils/audioMixer.js` for the per-channel Calm caps (never raising a channel) and a Reset mix control that restores every channel and the master to its default; revise `src/utils/audioPrefs.js` to store the per-channel levels in `ui.audio` and migrate the old four-fader record, keeping the master enable, master mute, and per-channel mutes unpersisted
+    - Revise `src/components/molecules/audio-mixer/*` to show a fader, a mute, and an RMS activity meter per channel, the meter refreshed at most once per render frame and only while the drawer section is open; every control a 44-by-44 CSS px target with keyboard operation and an accessible name, usable on a tablet in portrait and landscape at the 1024×768 and 768×1024 reference viewports
+    - Sibling modules under the 150-line rule; `audioEngine.js` must not grow past 150 lines
+    - _Requirements: 33.29, 33.30, 33.31, 33.32, 33.33, 33.34, 33.35, 33.36, 33.37, 33.38, 33.39, 33.40, 33.41_
+
+  - [x] 26.7 Clip re-render and the periodic-table tour
+    - Add `scripts/diag/audioClipsTour.js` and a `periodic-table-tour` entry in `scripts/diag/audioClipsScenes.js` `CLIPS` that drives `elementNote` directly (no simulation) to play H, He, Li, C, N, O, F, Ne, Na, Mg, Al, Si, P, S, Cl, Ar in order, one note each (≈ 0.4 s apart), written as `periodic-table-tour.wav`
+    - Re-render the knallgas-ignition, water-liquid-ambience, and Force_Hand bond-break clips and their Calm variants through `scripts/diag/audioClips.js --calm` into `.check/audio-clips/`, now through the per-channel graph at the default channel levels; a diagnostic, not an assertion test
+    - Print each Mixer_Channel's RMS (dBFS) in the clip summary so the noise sources can be compared by number
+    - _Requirements: 33.27, 33.28_
+
+  - [ ]* 26.8 Property and unit tests for the tone rework
+    - **Property 31: The Element_Note is ordered by period and group** (`src/utils/audioElement.test.js`)
+    - **Property 32: The Isotope_Step keeps a heavier isotope lower** (`src/utils/audioElement.test.js`)
+    - **Property 33: The Element_Chord is the abundance-weighted top elements and is deterministic** (`src/utils/audioChord.test.js` plus an OfflineAudioContext render of the same sequence twice)
+    - **Property 34: A collision click requires a Contact_Partner** (`src/utils/audioEventsHit.test.js`)
+    - **Property 35: The bond-event position is the minimum-image midpoint** (`src/utils/audioEvents.test.js`)
+    - **Property 36: The note and collision voice budgets are disjoint** (`src/utils/audioVoices.test.js`)
+    - **Property 37: A muted or zero Mixer_Channel is silent and the Calm_Preset never raises a channel** (`src/utils/audioChannels.test.js` plus an OfflineAudioContext render that a muted channel's source does not reach the output)
+    - **Property 38: The four-fader migration preserves the effective default mix** (`src/utils/audioPrefs.test.js`)
+    - Plus example checks: bond notes unchanged, block → timbre and the d/f mapping, the pad ducks and fades and brightens with temperature with no noise source, the crisper click envelope, the Soft_Start fade-in and no load/reset burst, audio off and unmuted on load with the Toolbar off face, a level or mute change within a frame with no graph rebuild, the Reset mix restoring the defaults, the activity meters refreshing only while the drawer section is open, and each channel row keeping its 44 px target, keyboard operation, and accessible name at the tablet reference viewports
+    - **Validates: Requirements 33.1, 33.2, 33.3, 33.4, 33.5, 33.6, 33.7, 33.8, 33.13, 33.14, 33.15, 33.17, 33.18, 33.19, 33.20, 33.21, 33.22, 33.23, 33.24, 33.25, 33.26, 33.31, 33.32, 33.33, 33.34, 33.35, 33.36, 33.37, 33.38, 33.39, 33.40, 33.41**
+
+- [-] 27. Checkpoint - Audio tone rework, tidy-up, and ready for tablet testing
+  - Ensure all node and browser tests pass; the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical (no kernel change in task 26); the check-only spec.js scopes (`code lines`, `tests`, `imports`) are clean for the changed files (every changed JS file ≤ 150 lines after formatting, `audioEngine.js` not grown past 150); and the perf harness still meets its budgets (the accepted Trap-drawn tail aside)
+  - Render the three WAV clips and their Calm variants and the periodic-table-tour clip (task 26.7) into `.check/audio-clips/`
+  - Tidy up the changes since `2a422d0`: no stray debug code or console logging, no dead modules left from the retired noise bed (delete `audioAmbienceBed.js`, `audioGrain.js`, and their tests if nothing imports them), the design's built-vs-deferred table current, and the spec's task statuses consistent
+  - Run a quick touch check of the Toolbar Audio toggle and the Audio_Mixer section at the tablet reference viewport (1024×768 and 768×1024) through the existing Playwright setup
+  - Commit and push to `physics-platform-buildout` in logical commits that stage explicit paths, without force
+  - Stop for the maintainer to listen to the reworked tone and the per-source mix and to begin the larger tablet testing. Ask the user if questions arise.
 
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster path; core implementation sub-tasks are never optional.
 - Each task references specific requirement sub-clauses for traceability; property tests reference their design property.
-- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), the Phase 2 follow-up checkpoints (22 and 24), and the final checkpoint (18) stop for the maintainer. The final checkpoint 18 also stops for a maintainer listening review of the audio and the textbook lobe shape.
+- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), the Phase 2 follow-up checkpoints (22 and 24), checkpoint 18, and the final checkpoint (27) stop for the maintainer. Checkpoint 18 stopped for a maintainer listening review of the audio and the textbook lobe shape; the final checkpoint 27 tidies up, does a tablet touch check, commits, and stops for a listening review of the reworked audio tone and the per-source mix before the larger tablet testing.
+- Task 26 is the Phase 3 follow-up (audio tone rework, checkpoint 18 feedback), numbered 26 because 17–25 are used; it runs after checkpoint 18. It keeps the bond notes (Req 33.1), replaces the broadband-noise bed with the tonal Element_Chord pad (26.2) and the aggregation grain with a tonal strum (26.3), patterns each element's voice after its periodic-table position via the Element_Note (26.1, superseding Requirement 23.2's pitch source and Requirement 23.9's noise texture), makes collision clicks need a Contact_Partner on a separate 4-voice budget and fixes the minimum-image bond midpoint (26.4), adds a Soft_Start (26.5), gives every sound source its own Audio_Mixer channel with meters, a Reset mix, and a four-fader migration (26.6), and re-renders the feedback clips with per-channel RMS (26.7). It reads Snapshots only and changes no kernel file, so the final checkpoint 27 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical. New sibling modules go under `src/utils/`; every changed JS file stays ≤ 150 lines and `audioEngine.js` must not grow past its 150-line limit.
 - Tasks 21–22 are the Phase 2 follow-ups (orbital rendering rework, checkpoint 16 feedback). They are numbered 21–22 because 19–20 are used by the Phase 1 follow-ups, and they run after checkpoint 16 and before task 17. Task 21 changes only the renderer and its committed fit data (no kernel file), so checkpoint 22 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical.
 - Tasks 23–24 are the second Phase 2 follow-up (orbital visual clarity, checkpoint 22 feedback). They run after checkpoint 22 and before task 17. Task 23 changes only the renderer, the Cloud_Mode data, and the review harness (no kernel file), so checkpoint 24 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical. The default Cloud_Mode becomes Combined_Mode (task 23.5), which changes Requirement 30.14; the two zooms and both renderer paths of the Orbital_Gallery are kept and extended with the third Cloud_Mode and a size-comparison row.
 - Task 25 is the third Phase 2 follow-up (textbook lobe style, checkpoint 24 feedback). It is numbered 25 because 19–24 are used, and it runs after checkpoint 24 and before task 17. It adds the Faithful_Lobe (default) / Textbook_Lobe choice (Requirement 32); it changes only the renderer, a committed textbook fit set or an analytic silhouette, the `ui.view` `lobeStyle`, the drawer switch, and the review harness (no kernel file). The faithful shape stays the default per the maintainer's checkpoint 22 decision (the §24 egg-vs-teardrop finding); the textbook shape is the classic teardrop drawn from the angular part.
@@ -570,7 +636,14 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     { "id": 50, "tasks": ["17.4"] },
     { "id": 51, "tasks": ["17.5", "17.6"] },
     { "id": 52, "tasks": ["17.7", "17.8"] },
-    { "id": 53, "tasks": ["18"] }
+    { "id": 53, "tasks": ["18"] },
+    { "id": 54, "tasks": ["26.1"] },
+    { "id": 55, "tasks": ["26.2", "26.4"] },
+    { "id": 56, "tasks": ["26.3", "26.5"] },
+    { "id": 57, "tasks": ["26.6"] },
+    { "id": 58, "tasks": ["26.7"] },
+    { "id": 59, "tasks": ["26.8"] },
+    { "id": 60, "tasks": ["27"] }
   ]
 }
 ```

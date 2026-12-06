@@ -1394,6 +1394,159 @@
         "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796446662180
+      },
+      {
+        "executionId": "7807da51-fc24-4463-8ffb-1507d9e59bb8",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796499468291
+      }
+    ],
+    "26.1 Element_Note and Isotope_Step mapping": [
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796513356293
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796513362984
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796514314657
+      }
+    ],
+    "26.2 Tonal Element_Chord pad replacing the noise bed, with ducking": [
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796513356408
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796514328856
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796520292956
+      }
+    ],
+    "26.3 Tonal aggregation strum and the threshold retune": [
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796513356481
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796520300457
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796522023209
+      }
+    ],
+    "26.4 Contact_Partner clicks, the separate click budget, the crisper click, and the minimum-image midpoint": [
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796513356553
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796514329055
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796520293259
+      }
+    ],
+    "26.5 Soft_Start": [
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796513356604
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796520300611
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796522023499
+      }
+    ],
+    "26.6 Per-source Audio_Mixer channels": [
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796513356657
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796522026851
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796524040680
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796525425089
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796527318111
+      }
+    ],
+    "26.7 Clip re-render and the periodic-table tour": [
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796513356744
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796524043988
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796525417023
+      }
+    ],
+    "27. Checkpoint - Audio tone rework, tidy-up, and ready for tablet testing": [
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796513356819
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796527323365
+      }
+    ],
+    "26. Audio tone rework (checkpoint 18 feedback)": [
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796525417205
       }
     ]
   }
