@@ -1,33 +1,48 @@
 /**
  * Render one recorded clip in the clip page (`audioClipsPage.js`,
- * canvas-first-ui task 17.6): the Audio_Engine (`audioEngine.js`) on an
- * injected stereo OfflineAudioContext, enabled with the default mixer levels
+ * canvas-first-ui tasks 17.6, 26.7): the Audio_Engine (`audioEngine.js`) on
+ * an injected OfflineAudioContext, enabled with the default mixer levels
  * (or with the Calm_Preset set through the Audio_Mixer, `audioMixer.js`),
- * and the Snapshot reader (`audioSnapshot.js`) fed one
- * recorded Snapshot per 1/60 s of audio time. The context is suspended at
- * each frame time, the frame is sounded, and rendering resumes, so every
- * voice starts at its frame's `currentTime` exactly as it would live.
- * Returns the rendered channels and per-second counts of what was heard.
+ * and the Snapshot reader (`audioSnapshot.js`) fed one recorded Snapshot
+ * per 1/60 s of audio time. The context is suspended at each frame time, the
+ * frame is sounded, and rendering resumes, so every voice starts at its
+ * frame's `currentTime` exactly as it would live.
+ *
+ * A clip is heard as with audio already on when the scene loads: no
+ * Soft_Start fade-in (`softStart: 0`), but the reaction cue held for the
+ * Soft_Start window from the load, as a live scene load holds it. `soft`
+ * renders an enable at the load instead (the default fade-in and hold).
+ * The per-channel recorder (`audioClipsTaps.js`) renders each
+ * Mixer_Channel's share alongside the output. Returns the output channels,
+ * the per-track levels, the limiter's gain reduction (`audioClipsGr.js`,
+ * the output against the pre-limiter sum) and per-second counts of what
+ * was heard.
  * @module scripts/diag/audioClipsRender
  */
 import { float32FromBase64 } from './audioClipsWav.js';
 
 /** In the page: render clip `name` from its Snapshot bytes. */
-async function inPage({ name, offsets, view, rate, fps, tail, calm }) {
-  const [E, S, P, D] = await Promise.all([
+async function inPage({ name, offsets, view, rate, fps, tail, calm, soft }) {
+  const [E, S, P, D, F, K, G] = await Promise.all([
     import('/utils/audioEngine.js'),
     import('/utils/audioSnapshot.js'),
     import('/utils/audioPrefs.js'),
     import('/sim/simProtocol.js'),
+    import('/utils/audioSoftStart.js'),
+    import('/__diag/audioClipsTaps.js'),
+    import('/__diag/audioClipsGr.js'),
   ]);
   const M = calm ? await import('/utils/audioMixer.js').catch((e) => ({ error: e })) : null;
   if (calm && !M.createAudioMixer) return { missing: `no Audio_Mixer yet (${M.error ?? '?'})` };
   const data = new Float64Array(await (await fetch(`/__clip/${name}.bin`)).arrayBuffer());
   const n = offsets.length - 1;
-  const ctx = new OfflineAudioContext(2, Math.ceil((n / fps + tail) * rate), rate);
+  const ctx = new OfflineAudioContext(K.TAP_CHANNELS, Math.ceil((n / fps + tail) * rate), rate);
   let prefs = P.AUDIO_DEFAULTS;
-  const engine = E.createAudioEngine({ createContext: () => ctx, prefs });
+  const softStart = soft ? F.SOFT_START_S : 0;
+  const engine = E.createAudioEngine({ createContext: () => ctx, prefs, softStart });
   if (!engine.enable()) throw new Error('the Audio_Engine did not enable');
+  K.tapChannels(ctx, engine);
+  engine.bus.softStart = F.SOFT_START_S; // a scene load's reaction-cue hold
   const { scale, key } = prefs;
   const audio = S.createSnapshotAudio(engine, { scale, key, view: () => view });
   if (calm) {
@@ -40,7 +55,7 @@ async function inPage({ name, offsets, view, rate, fps, tail, calm }) {
   const [secs, cues, errors] = [[], [], []];
   const span = { T: [Infinity, -Infinity], level: [Infinity, -Infinity] };
   const widen = (k, v) => (span[k] = [Math.min(span[k][0], v), Math.max(span[k][1], v)]);
-  const zero = (t) => ({ t, formed: 0, broken: 0, hits: 0, notes: 0, clicks: 0, textures: 0 });
+  const zero = (t) => ({ t, formed: 0, broken: 0, hits: 0, notes: 0, clicks: 0, strums: 0 });
   const second = (t) => (secs[t] ??= { ...zero(t), played: 0, muted: 0, voices: 0 });
   const run = (i) => {
     const r = audio.frame(D.decodeSnapshot(data.subarray(offsets[i], offsets[i + 1])));
@@ -49,7 +64,7 @@ async function inPage({ name, offsets, view, rate, fps, tail, calm }) {
     for (const e of r.read.bonds) s[e.kind]++;
     s.hits += r.read.collisions.length;
     for (const p of r.plays) {
-      if (p.kind === 'texture') s.textures++;
+      if (p.kind === 'strum') s.strums++;
       else if (p.event.kind === 'collision') s.clicks++;
       else s.notes++;
     }
@@ -79,29 +94,28 @@ async function inPage({ name, offsets, view, rate, fps, tail, calm }) {
       .catch((e) => errors.push(`suspend ${i}: ${e?.message ?? e}`));
   }
   const out = await ctx.startRendering();
-  const b64 = (f32) => {
-    const u8 = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength);
-    let s = '';
-    for (let i = 0; i < u8.length; i += 0x8000)
-      s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-    return btoa(s);
-  };
-  const channels = [0, 1].map((c) => b64(out.getChannelData(c)));
+  const channels = [0, 1].map((c) => K.toBase64(out.getChannelData(c)));
   const levels = { ...engine.levels(), curve: audio.curve ?? null };
-  return { channels, rate: out.sampleRate, secs, span, cues, errors, preset, levels, prefs };
+  const mix = K.mixStats(out);
+  const [ch, s] = [(c) => out.getChannelData(c), 2 * (K.TRACKS.length - 1)];
+  const limiter = G.limiterReduction([ch(0), ch(1)], [ch(s), ch(s + 1)], out.sampleRate);
+  const o = { channels, rate: out.sampleRate, secs, span, cues, errors, preset, levels, prefs };
+  return { ...o, mix, limiter };
 }
 
 /**
  * Render recording `rec` (`recordClip`) in `page`.
  * @param {import('playwright').Page} page
  * @param {ReturnType<typeof import('./audioClipsScenes.js').recordClip>} rec
- * @param {{ rate?: number, fps: number, tail?: number, calm?: boolean }} o
- *   `tail`: seconds rendered after the last frame, so the last voices release
+ * @param {{ rate?: number, fps: number, tail?: number, calm?: boolean, soft?: boolean }} o
+ *   `tail`: seconds rendered after the last frame, so the last voices release;
+ *   `soft`: fade in over the Soft_Start, as an enable at the load would
  */
-export async function renderClip(page, rec, { rate = 48000, fps, tail = 0.5, calm = false }) {
+export async function renderClip(page, rec, { rate = 48000, fps, tail = 0.5, calm, soft }) {
   const { name } = rec.clip;
   const { offsets, view } = rec;
-  const r = await page.evaluate(inPage, { name, offsets, view, rate, fps, tail, calm });
+  const o = { name, offsets, view, rate, fps, tail, calm: !!calm, soft: !!soft };
+  const r = await page.evaluate(inPage, o);
   if (r.missing) return r;
-  return { ...r, channels: r.channels.map(float32FromBase64) };
+  return { ...r, softStart: !!soft, channels: r.channels.map(float32FromBase64) };
 }

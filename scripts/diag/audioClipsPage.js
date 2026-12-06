@@ -5,7 +5,8 @@
  * not the dev server's: Playwright answers every request to ORIGIN itself,
  * serving `src/` as the dev server does (with the import map of
  * `src/index.html`, so the modules resolve their `#` aliases as in the
- * sandbox) and each recorded clip's Snapshots at `/__clip/<name>.bin`. So
+ * sandbox), each recorded clip's Snapshots at `/__clip/<name>.bin`, and
+ * this folder's page-side modules at `/__diag/<file>.js`. So
  * the dev server need not run, and a concurrent save cannot reload the page.
  * @module scripts/diag/audioClipsPage
  */
@@ -16,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 /** The page origin; never on the network (every request is fulfilled here). */
 export const ORIGIN = 'http://qas-audio-clips.test';
 const SRC = new URL('../../src/', import.meta.url);
+/** This folder: its page-side modules (`audioClipsTaps.js`) are served at `/__diag/`. */
+const DIAG = new URL('./', import.meta.url);
 const TYPES = { '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 
 /** The `<script type="importmap">` of the sandbox page. */
@@ -48,13 +51,14 @@ export async function openClipPage(browser, clips) {
     const clip = path.match(/^\/__clip\/([\w-]+)\.bin$/);
     if (clip) {
       const rec = clips.get(clip[1]);
-      if (!rec) return route.fulfill({ status: 404, body: '' });
+      if (!rec?.data) return route.fulfill({ status: 404, body: '' });
       const { buffer, byteOffset, byteLength } = rec.data;
       const body = Buffer.from(buffer, byteOffset, byteLength);
       return route.fulfill({ contentType: 'application/octet-stream', body });
     }
-    const file = new URL(`.${path}`, SRC);
-    if (!file.href.startsWith(SRC.href)) return route.fulfill({ status: 403, body: '' });
+    const diag = path.match(/^\/__diag\/([\w-]+\.js)$/);
+    const file = diag ? new URL(diag[1], DIAG) : new URL(`.${path}`, SRC);
+    if (!diag && !file.href.startsWith(SRC.href)) return route.fulfill({ status: 403, body: '' });
     try {
       const body = readFileSync(fileURLToPath(file));
       return route.fulfill({ contentType: TYPES[extname(path)] ?? 'text/plain', body });

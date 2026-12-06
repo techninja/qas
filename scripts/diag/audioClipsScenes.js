@@ -16,6 +16,7 @@ import { createSimCore } from '#sim/simCore.js';
 import { decodeSnapshot } from '#sim/simProtocol.js';
 import { buildView } from '#sim/renderView.js';
 import { createHandDrag } from './audioClipsHand.js';
+import { TOUR_SECONDS } from './audioClipsTour.js';
 
 /** Snapshots (display frames) per second. */
 export const FPS = 60;
@@ -27,12 +28,14 @@ const memory = kernel.initSync({ module: readFileSync(wasm) }).memory;
 
 /**
  * The clips: file name, catalog scene, length (s), whether the scene's own
- * ignition is armed (the Lab_Gallery's run), and an optional pointer driver.
+ * ignition is armed (the Lab_Gallery's run), and an optional pointer driver;
+ * the periodic-table tour has no scene (`audioClipsTour.js`, task 26.7).
  */
 export const CLIPS = Object.freeze([
   { name: 'knallgas-ignition', scene: 'knallgas', seconds: 10, autoSpark: true },
   { name: 'water-liquid-ambience', scene: 'water_liquid', seconds: 8, autoSpark: false },
   { name: 'force-hand-bond-break', scene: 'mol_hcl', seconds: 8, autoSpark: false, hand: true },
+  { name: 'periodic-table-tour', scene: null, seconds: TOUR_SECONDS, tour: true },
 ]);
 
 /**
