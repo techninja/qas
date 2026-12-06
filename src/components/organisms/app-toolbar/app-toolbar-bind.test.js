@@ -1,8 +1,8 @@
 /**
  * Page binding for <app-toolbar> (task 9.2): every action the toolbar does
  * not handle itself has a page handler; the toolbar gets the pointer's Trap
- * tool (Req 4.3); the audio toggle (off by default,
- * Req 17.4) and the developer drawer run their real handlers and mirror back
+ * tool (Req 4.3); the audio toggle (off by default with its off face,
+ * Req 17.4, 33.26) and the developer drawer run their real handlers and mirror back
  * into the toolbar; and the toolbar's Lab button is the one `bindLabGallery`
  * binds (Req 14.4), still bound after it moves into the Toolbar_Overflow on
  * a phone-width mount (Req 29.4).
@@ -55,11 +55,14 @@ describe('app-toolbar page binding', () => {
       false,
       'false',
     ]);
+    const icon = () => audio.querySelector('app-icon').name;
+    expect(icon(), 'the off face on load (Req 33.26)').to.equal('audio-off');
     audio.click();
     await settle();
-    expect([SimState.audioEnabled, audio.getAttribute('aria-pressed')]).to.deep.equal([
+    expect([SimState.audioEnabled, audio.getAttribute('aria-pressed'), icon()]).to.deep.equal([
       true,
       'true',
+      'audio-on',
     ]);
     expect(audioEngine().enabled, 'the toggle is the master enable').to.equal(true);
     audio.click();

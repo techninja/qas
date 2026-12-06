@@ -1,7 +1,8 @@
 /**
- * Browser tests for the <audio-mixer> state (canvas-first-ui task 17.5; Req
- * 17.4, 23.1, 23.19): Calm sets and restores the gentle levels and curve; a
- * reload shows the stored `ui.audio`, unmuted and with audio off; and under
+ * Browser tests for the <audio-mixer> state (canvas-first-ui tasks 17.5 and
+ * 26.6; Req 17.4, 23.1, 23.19, 33.36, 33.38): Calm sets and restores the
+ * gentle levels and curve on every channel; a reload shows the stored
+ * `ui.audio`, with the master and channels unmuted and audio off; and under
  * Reduced_Motion the page's own mixer leaves audio off, creating no
  * AudioContext, whatever its controls do.
  */
@@ -35,7 +36,7 @@ describe('audio-mixer state', () => {
     const calm = [{ ...CALM_LEVELS }, CALM_CURVE, 'true'];
     expect([engine.levels(), reader.curve, pressed('calm')]).to.deep.equal(calm);
     const shown = FADERS.map((n) => +$(`[name="${n}"]`).value);
-    expect(shown).to.deep.equal(Object.values(CALM_LEVELS));
+    expect(shown).to.deep.equal(FADERS.map((n) => CALM_LEVELS[n]));
     await press('calm');
     expect([engine.levels(), reader.curve, pressed('calm')]).to.deep.equal([
       STANDARD,
@@ -47,15 +48,17 @@ describe('audio-mixer state', () => {
   it('a reload shows the stored ui.audio, unmuted and with audio off', async () => {
     const storage = memoryStorage();
     await mountMixer(storage);
-    await set('ambience', 0.2);
+    await set('pad', 0.1); // under the pad's Calm cap, so Calm keeps it
     await set('scale', 'lydian', 'change');
     await press('mute');
+    await press('mute-cue');
     await press('calm');
     kit.unmount();
     const { engine } = await mountMixer(storage, { enable: false });
-    const shown = [+$('[name="ambience"]').value, $('[name="scale"]').value];
-    expect(shown).to.deep.equal([0.2, 'lydian']);
-    expect([pressed('mute'), pressed('calm')]).to.deep.equal(['false', 'true']);
+    const shown = [+$('[name="pad"]').value, $('[name="scale"]').value];
+    expect(shown).to.deep.equal([0.1, 'lydian']);
+    const buttons = ['mute', 'mute-cue', 'calm'].map(pressed);
+    expect(buttons).to.deep.equal(['false', 'false', 'true'], 'unmuted after a reload');
     expect([engine.enabled, engine.context, engine.muted]).to.deep.equal([false, null, false]);
   });
 

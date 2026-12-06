@@ -3,9 +3,10 @@
  * and its face swaps the Lucide `maximize`/`minimize` icon and the accessible
  * name with the fullscreen state, without `aria-pressed`. The Cloud_Mode
  * button (tasks 21.5, 23.5) swaps its icon and name with the Cloud_Mode the
- * same way, over its three modes.
+ * same way, over its three modes. The Audio toggle shows its off face on
+ * load (task 26.5).
  *
- * **Validates: Requirements 25.1, 25.2, 25.5, 25.6, 30.24, 31.25**
+ * **Validates: Requirements 25.1, 25.2, 25.5, 25.6, 30.24, 31.25, 33.26**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -63,6 +64,18 @@ test('the Cloud_Mode button face follows the mode: layers-2 for Combined, atom f
   for (const f of [com, orb, den]) {
     assert.deepEqual([f.pressed, f.expanded, f.disabled], [undefined, undefined, false]);
   }
+});
+
+test('the Audio toggle shows its off face on load and its on face only while audio is on', () => {
+  const it = ITEM_BY_KEY.audio;
+  assert.deepEqual([it.kind, it.icon], ['toggle', 'audio-off'], 'the static face is off');
+  const face = (/** @type {object} */ v) => {
+    const f = toolbarFace(it, /** @type {any} */ ({ ...VIEW, ...v }));
+    return [f.icon, f.pressed, f.label];
+  };
+  assert.deepEqual(face({}), ['audio-off', false, 'Audio'], 'the load view: audio off');
+  assert.deepEqual(face({ audio: undefined }), ['audio-off', false, 'Audio'], 'no flag yet');
+  assert.deepEqual(face({ audio: true }), ['audio-on', true, 'Audio']);
 });
 
 test('the Fullscreen_Toggle face: maximize and "Enter fullscreen", minimize and "Exit fullscreen"', () => {
