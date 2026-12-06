@@ -1,11 +1,14 @@
 /**
- * The Ambient_Bed voice (task 17.3) over the fake AudioContext: a grain's
- * band centre (brightness) and the bed's grain rate (density) rise with the
- * heat, a dense bed's grains are quieter each, a cold bed starts nothing, a
- * long frame gap does not burst, the jitter repeats, and `stop` fades every
- * grain.
+ * The optional noise texture (task 17.3's Ambient_Bed, off by default since
+ * task 26.2 and built only behind the noise Mixer_Channel, task 26.6) over
+ * the fake AudioContext: a grain's band centre (brightness) and the
+ * texture's grain rate (density) rise with the heat, a dense texture's
+ * grains are quieter each, a cold one starts nothing, a long frame gap does
+ * not burst, the jitter repeats, and `stop` fades every grain. That the
+ * default graph builds none is `audioAmbiencePad.test.js` and
+ * `audioChannels.test.js`.
  *
- * **Validates: Requirements 23.15**
+ * **Validates: Requirements 23.15, 33.31**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

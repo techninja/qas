@@ -1,9 +1,10 @@
 /**
- * The textured event voice (design §12, Req 23.9): a short grain of
- * band-passed noise under the same ADSR as a tone, so a busy bin sounds as
- * one rush of texture instead of many clicks. It has the `startTone`
- * contract (`{ end, fade(now) }`), so the Voice_Budget treats it as any
- * other voice.
+ * A noise grain (design §12, §26): a short grain of band-passed noise under
+ * the same ADSR as a tone, with the `startTone` contract (`{ end,
+ * fade(now) }`). Since §26 (Req 33.2, 33.8) no default sound uses it: a busy
+ * Event_Aggregation bin plays a tonal strum (`audioStrum.js`), and only the
+ * optional noise texture (`audioAmbienceBed.js`, behind `setNoise`, default
+ * 0) builds grains.
  *
  * The noise is one seeded buffer per context, so a render repeats exactly.
  * @module utils/audioGrain

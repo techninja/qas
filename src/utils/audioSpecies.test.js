@@ -1,15 +1,14 @@
 /**
- * The per-species voice and the noise grain (task 17.2): the species census
- * (an element at one isotope mass, most populous first), voice gains that
- * stay subtle for any mix, a heavier isotope pitched lower, and the seeded
- * noise grain's node chain.
+ * The species census and the noise grain (tasks 17.2, 26.2): the census (an
+ * element at one isotope mass, most populous first) that the Element_Chord
+ * pad reads (the per-species voices are folded into the pad,
+ * `audioChord.test.js`), and the seeded noise grain's node chain.
  *
- * **Validates: Requirements 23.2, 23.9**
+ * **Validates: Requirements 23.2, 23.9, 33.3, 33.30**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fc from 'fast-check';
-import { MAX_SPECIES, SPECIES_PEAK, speciesCensus, speciesVoices } from './audioSpecies.js';
+import { speciesCensus } from './audioSpecies.js';
 import { fillNoise, noiseBuffer, startGrain } from './audioGrain.js';
 import { fakeAudioContext, nodesOf } from './audioTestKit.js';
 import { fakeSnapshot } from './audioSnapKit.js';
@@ -30,24 +29,7 @@ test('the census groups atoms by element and isotope mass, most populous first',
       [3, 15.999, 1],
     ],
   );
-  const [h, d, o] = speciesVoices(census);
-  assert.ok(h.freq > d.freq && d.freq > o.freq, 'heavier is lower');
-  assert.ok(h.gain > d.gain && d.gain === o.gain, 'gain follows the share');
-});
-
-test('the species voices stay subtle: at most MAX_SPECIES, summed gain ≤ SPECIES_PEAK·√MAX_SPECIES', () => {
-  fc.assert(
-    fc.property(
-      fc.array(fc.integer({ min: 1, max: 50 }), { minLength: 1, maxLength: 12 }),
-      (counts) => {
-        const census = counts.map((count, i) => ({ key: `${i}`, el: i, mass: i + 1, count }));
-        const voices = speciesVoices(census);
-        const sum = voices.reduce((s, v) => s + v.gain, 0);
-        assert.ok(voices.length <= MAX_SPECIES);
-        assert.ok(sum <= SPECIES_PEAK * Math.sqrt(MAX_SPECIES) + 1e-12);
-      },
-    ),
-  );
+  assert.deepEqual(speciesCensus(fakeSnapshot()), [], 'no atoms, no species');
 });
 
 test('the noise is seeded, in [−1, 1), and made once per context; a grain is band-passed noise', () => {

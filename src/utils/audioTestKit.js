@@ -115,6 +115,14 @@ export function fakeAudioContext({ state = 'running', currentTime = 0 } = {}) {
       }),
     createWaveShaper: () => node('waveshaper', { curve: null, oversample: 'none' }),
     createStereoPanner: () => node('panner', { pan: fakeParam(0) }),
+    /** An analyser whose time-domain read fills the block with its `level` (set it to fake a signal). */
+    createAnalyser: () => {
+      const a = node('analyser', { fftSize: 2048, level: 0, reads: 0 });
+      return Object.assign(a, {
+        getFloatTimeDomainData: (/** @type {Float32Array} */ buf) =>
+          void (a.reads++, buf.fill(a.level)),
+      });
+    },
     createOscillator: () => source('oscillator', { type: 'sine', frequency: fakeParam(440) }),
     createBufferSource: () => source('buffersource', { buffer: null, loop: false }),
     createBiquadFilter: () =>

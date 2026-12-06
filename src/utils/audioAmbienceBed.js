@@ -1,19 +1,24 @@
 /**
- * The Ambient_Bed (design §12, Req 23.15): a granular texture of soft,
- * band-passed noise grains (`audioGrain.js` `startGrain` over its seeded
- * noise buffer) on the ambience submix, outside the Voice_Budget. Its heat h
- * in [0, 1] (`audioAmbience.js` `heat`, a log curve of the temperature) sets
- *  - the density: BED_RATE·h grains per second, sparse soft puffs when cold
- *    and an overlapping wash when hot, and
+ * The optional noise texture (design §12, §26, Req 23.15, 33.2, 33.31): the
+ * filtered-noise bed that was the default Ambient_Bed until task 26.2, now
+ * built only behind the non-default noise Mixer_Channel (`audioAmbience.js`
+ * `setNoise`, default 0, so the default graph has no noise source). It is a
+ * granular texture of soft, band-passed noise grains (`audioGrain.js`
+ * `startGrain` over its seeded noise buffer) into the noise channel's gain,
+ * outside the Voice_Budget. Its heat h in [0, 1] (the fixed NOISE_HEAT of
+ * `audioAmbience.js`, so no temperature drives it, Req 33.4) sets
+ *  - the density: BED_RATE·h grains per second, sparse soft puffs at a low
+ *    heat and an overlapping wash at a high one, and
  *  - the brightness: the band centre BED_BAND.lo·(hi/lo)^h, 220 Hz to 2.2 kHz.
  * Each grain's peak is BED_PEAK/√overlap (the expected number of grains
- * sounding at once, at least 1), so a dense bed is smoother, not louder: the
- * level comes from the ambience fader and the Temperature_Coupling.
+ * sounding at once, at least 1), so a denser texture is smoother, not
+ * louder: the level comes from the noise channel's fader, the master and
+ * the Temperature_Coupling.
  *
  * Grains start only from a Snapshot frame, so with no Snapshot (a paused sim)
- * the bed is quiet once its last grain ends, within 0.4 s like the species
- * voices; `stop` fades every grain at once. The start times and the band
- * jitter come from a seeded table, so a render repeats.
+ * the texture is quiet once its last grain ends; `stop` fades every grain at
+ * once. The start times and the band jitter come from a seeded table, so a
+ * render repeats.
  * @module utils/audioAmbienceBed
  */
 import { fillNoise, startGrain } from '#utils/audioGrain.js';
