@@ -1540,6 +1540,11 @@
         "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796527323365
+      },
+      {
+        "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796534088180
       }
     ],
     "26. Audio tone rework (checkpoint 18 feedback)": [
@@ -1547,6 +1552,116 @@
         "executionId": "19420bce-39e2-48fb-a48f-ed7b804390af",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796525417205
+      }
+    ],
+    "28.1 Touch gesture arbitration": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593709210
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593728821
+      }
+    ],
+    "28.2 Adaptive grid and scale ruler": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593709508
+      }
+    ],
+    "28.3 Periodic stage clarity: box boundary and ghost fade/cull": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593709724
+      }
+    ],
+    "28.4 Aspect-ratio-aware Zoom_Fit, refit on every canvas change, zoom-out rubber-band, and soft pan limits": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593709805
+      }
+    ],
+    "29.1 Toolbar labels, long-press tooltips, Interaction_Contexts, the Explore_Tool, the handle and Tool_Chip, and the overflow-close fix": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593709873
+      }
+    ],
+    "29.2 Collapse the header into a Brand_Button and About_Sheet": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593709935
+      }
+    ],
+    "29.3 Floating panel grip, direct-transition buttons, closed-state persistence, and the Panels_Menu": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593710005
+      }
+    ],
+    "30.1 Place_Tool and Element_Palette": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593710083
+      }
+    ],
+    "30.2 Erase_Tool with atom/molecule second-tap and Edit_Undo": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593710185
+      }
+    ],
+    "31.1 Renderer_Readout and the fallback console note": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593710253
+      }
+    ],
+    "31.2 Disabled / explanatory Cloud_Mode toggle": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593710406
+      }
+    ],
+    "31.3 Canvas_LOD: nearest-N clouds plus glow for the rest": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593710502
+      }
+    ],
+    "32.1 Audio_Arm: remember the enable preference": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593710570
+      }
+    ],
+    "32.2 Tool_Channel and interaction sounds": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593710661
+      }
+    ],
+    "33. Checkpoint - Tablet round 2": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796593710732
       }
     ]
   }

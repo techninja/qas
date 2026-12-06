@@ -38,6 +38,10 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 
 **Checkpoint 18 follow-up (audio mixer, 2026-12-05).** After listening to the live build of the tone rework the maintainer liked the tones but still heard broadband noise drowning out the rest, and asked for an audio mixer that turns each noise source up and down by ear while it plays, so the mix can be tuned before a tidy-up commit and the larger tablet testing. Requirement 33 is extended (33.29–33.41): the Audio_Mixer gives every sound-producing source its own Mixer_Channel with a level fader, a mute, and an activity meter; the optional noise texture defaults to silence, so the default graph stays free of broadband noise; the Calm_Preset caps every channel and a Reset mix restores the defaults; the per-channel levels persist in `ui.audio` with a migration from the old four-fader record; and every control keeps the Requirement 17 touch, keyboard, and accessible-name rules on a tablet. New criteria are appended to Requirement 33; no existing requirement is renumbered.
 
+**Tablet round 1 feedback (hands-on tablet testing, 2026-12-06).** After checkpoint 27 the maintainer did the first hands-on tablet testing, on a Pixel Tablet (Android Chrome, touch only, a small screen) and on desktop. The sounds, the mixer, the three push/pull interactions, the trap visualization, and the "window" resize and dock all land well. The things holding the tablet experience back are all interaction, shell, and rendering, not physics, so this round adds no physics and keeps the parked-physics rule: audio and rendering read Snapshots and the existing input channels only, the Physics_Kernel is unchanged, and the Golden_Test output, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical. The follow-ups are: gesture arbitration on touch, so interacting, editing a scene, and looking around stop fighting (Requirement 34); an adaptive, world-anchored grid and a scale ruler, replacing the offset fixed-spacing grid (Requirement 35); periodic-stage clarity and cost, fading and culling the eight PBC ghost tiles and rubber-banding the zoom-out (Requirement 36); scene editing on touch with an Add tool and an Erase tool, because placement only worked with Shift on desktop (Requirement 37); toolbar labels and discoverability, because the unlabelled icons are inscrutable with no hover on touch (Requirement 38); reclaiming the header's screen space on the small tablet (Requirement 39); clearer floating-panel affordances for drag, close, and reopen (Requirement 40); renderer consistency, so the knallgas "coloured circle" fallback is diagnosable and the view toggle never silently does nothing (Requirement 41); and audio follow-ups, remembering the enable preference and giving the tools their own audible Mixer_Channel (Requirement 42). The physics roadmap the maintainer raised (radiation, X-ray and photon emission, electrons) is out of scope for this round and is parked for a separate discussion. New criteria are appended as Requirements 34–42; Requirement 34 changes the entry condition of Requirement 6.6 (two-finger molecule splitting now requires the first finger to have held an atom past the Gesture_Window) and Requirement 42 supersedes the off-on-every-load rule of Requirements 23.1 and 33.22 for a returning user who enabled audio; no existing requirement is renumbered.
+
+**Tablet round 1 plan review (2026-12-06).** The maintainer reviewed the tablet round 1 plan and approved it with two refinements and one parked idea. First, the framing must account for the stage's aspect ratio against the display's, so the user always sees the whole simulation box with a little room outside it. The Zoom_Fit now takes both the box's projected aspect ratio and the Fit_Rect's aspect ratio, is the default framing of every scene and the rubber-band zoom-out limit, and is recomputed on every canvas resize, orientation change, fullscreen toggle, header collapse, docked-panel change, and 2D/3D switch (Requirement 36.8 changed; 36.10–36.16 added). The small-cluster framing the plan proposed for 36.8 was not existing behaviour, so it is dropped in favour of the Zoom_Fit with centring. Second, the maintainer agreed to manage tool context with the autohiding Toolbar: the Toolbar groups its Tools into three labelled Interaction_Contexts (Explore, Push/pull, Build); the Toolbar_Handle's Tool_Chip keeps the active Tool and its context visible while the Toolbar is hidden and returns to the Device_Default_Tool on a tap; a Mode_Chip stays on the canvas while an editing Tool is active; and two-finger Camera gestures work in every context (Requirements 37.11–37.15 and 38.9–38.19 added; 38.6 changed; 38.13 refines Requirement 9.4 for the Explore_Tool only). The maintainer's idea of an erase that explodes the atom, once nuclei are modelled, is deferred to the planned physics-expansion spec. No existing requirement is renumbered.
+
 | Phase | Requirements |
 |---|---|
 | Phase 1 (shell, interaction, kernel commands) | 1–19 |
@@ -49,6 +53,8 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 | Phase 2 follow-ups (textbook lobe style, checkpoint 24 feedback) | 32 |
 | Phase 3 (audio) | 23 (revised: 23.1 and 23.7 changed; 23.8–23.19 added) |
 | Phase 3 follow-up (audio tone rework, checkpoint 18 feedback) | 33 (supersedes the pitch source of 23.2 and the noise texture of 23.9; 33.29–33.41 add the per-source Audio_Mixer channels) |
+| Tablet round 1 follow-ups (hands-on tablet testing) | 34 (changes the 6.6 entry condition), 35, 36, 37, 38, 39, 40, 41, 42 (supersedes the off-on-load rule of 23.1 and 33.22 for a returning user) |
+| Tablet round 1 plan review (framing and tool context) | 36.8 and 38.6 (changed), 36.10–36.16, 37.11–37.15, 38.9–38.19 (38.13 refines 9.4 for the Explore_Tool) |
 
 ## Glossary
 
@@ -138,7 +144,38 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 - **Element_Chord**: The tonal Ambient_Bed pad (checkpoint 18, Requirement 33) built from the Element_Notes of the elements present in the newest Snapshot, weighted by element abundance and capped at the four most abundant elements; it replaces the filtered-noise bed. Temperature drives its brightness and movement, not any noise density, and it ducks a few decibels while event voices sound.
 - **Contact_Partner**: The second fragment a collision click now requires (checkpoint 18, Requirement 33): two bonded-atom fragments within a contact distance (derived from the covalent or van der Waals radii) whose centre-of-mass velocities change with opposing impulses between two Snapshots. A thermostat kick on an isolated atom and a Trap's own pull with no partner have no Contact_Partner and make no click.
 - **Soft_Start**: The no-surprises enable behaviour (checkpoint 18, Requirement 33): audio is off and unmuted on every load (neither the master enable nor the master mute is persisted), the Toolbar Audio toggle shows its off face on every load, enabling audio fades in from silence over about 1.5 seconds, and a scene load or reset plays no sound, including no reaction cue and no texture or strum from the first Snapshots after an enable.
-- **Mixer_Channel**: One Audio_Mixer channel for a single sound-producing source (checkpoint 18 follow-up, Requirement 33): the Element_Chord pad (with the per-species voices folded into it, Requirement 33.30), the bond formed notes, the bond broken notes, the collision clicks, the aggregation strum, the reaction cue, and the optional noise texture. Each Mixer_Channel has its own gain (a level fader from silence to about 6 dB above its default and a mute) and an activity meter, and sits before its submix in the graph (channel gain → submix → master × Temperature_Coupling → limiter). The optional noise-texture Mixer_Channel defaults to silence.
+- **Mixer_Channel**: One Audio_Mixer channel for a single sound-producing source (checkpoint 18 follow-up, Requirement 33): the Element_Chord pad (with the per-species voices folded into it, Requirement 33.30), the bond formed notes, the bond broken notes, the collision clicks, the aggregation strum, the reaction cue, the optional noise texture, and the Tool_Channel (tablet round 1, Requirement 42). Each Mixer_Channel has its own gain (a level fader from silence to about 6 dB above its default and a mute) and an activity meter, and sits before its submix in the graph (channel gain → submix → master × Temperature_Coupling → limiter). The optional noise-texture Mixer_Channel defaults to silence.
+- **Pointer_Count**: The number of the Sandbox_UI's own active canvas pointers, counted from the Pointer_Events_API pointerdown and pointerup/pointercancel events, independent of each event's `pointerType` (Requirement 28.7).
+- **Gesture_Window**: The short interval after a first canvas pointer goes down (default about 200 ms, within a 150–250 ms band) during which a second pointer landing reclassifies the gesture as a Camera gesture; a Trap the first pointer began within the Gesture_Window is released with no Impulse (tablet round 1, Requirement 34).
+- **Adaptive_Grid**: The Canvas_Renderer background grid whose lines are anchored in world coordinates (pm) and move exactly with Camera pan and zoom, spaced on a 1-2-5 sequence so the on-screen spacing stays within the readable band, with major and minor lines and a smooth fade between levels (tablet round 1, Requirement 35). It replaces the fixed 48-px screen-spaced grid of `rendererFrame.js`.
+- **Readable_Band**: The on-screen spacing band (default 40–120 CSS px) the Adaptive_Grid keeps its minor-line spacing within by choosing the 1-2-5 Grid_Level for the current zoom.
+- **Grid_Level**: One step of the 1-2-5 spacing sequence (…, 10, 20, 50, 100, 200, 500, … pm) the Adaptive_Grid draws at for the current zoom; adjacent levels fade in and out across the Readable_Band.
+- **Scale_Bar**: The corner ruler the Canvas_Renderer draws with a unit-aware label (pm, Å, or nm) giving the world length of a round on-screen segment at the current zoom; view-only, updated with zoom (tablet round 1, Requirement 35).
+- **Periodic_Ghost**: A periodic-boundary copy of an atom (or of a bond) the Canvas_Renderer draws in a neighbouring PBC tile (`rendererAtomPass.js`, `rendererBonds.js`). A Periodic_Ghost is view-only and never pickable.
+- **Ghost_Margin**: The distance outside the simulation box edge, as a fraction of the box size (default about 10–15 %), within which Periodic_Ghosts are drawn and faded to nothing; tiles entirely beyond the Ghost_Margin are not drawn, so they cost nothing (tablet round 1, Requirement 36).
+- **Zoom_Fit**: The zoom at which the whole simulation box plus the Ghost_Margin fits inside the Fit_Rect, computed from both the box's projected aspect ratio (W:H in the 2D view; the projected footprint of the W×H×D box in the 3D view, whose near face draws largest) and the Fit_Rect's aspect ratio. The limiting dimension decides it and the box is centred, so a wide box on a portrait tablet still shows whole with a margin on every side. The Zoom_Fit is the default framing of every scene; the Camera resists zooming out past it and springs back to it on release (the rubber-band), and pan is limited softly so that part of the box stays in view. The Zoom_Fit is recomputed on every canvas resize, orientation change, fullscreen toggle, header collapse, docked-panel change, and 2D/3D switch (tablet round 1, Requirement 36; plan review).
+- **Fit_Rect**: The part of the canvas the Zoom_Fit frames the simulation box in: the canvas rect minus the columns of any docked Floating_Panels (Requirement 3.8), or the whole canvas when no panel is docked. The Fit_Rect's centre is the Camera's projection centre (tablet round 1, Requirement 36; plan review).
+- **Place_Tool**: The scene-editing Tool that, while active, places the chosen Element_Palette element at a tapped empty-space point (at the Focal_Slab depth in 3D) through the existing addAtom input channel (tablet round 1, Requirement 37).
+- **Element_Palette**: The compact element picker the Place_Tool opens, listing the elements the Physics_Kernel supports with the most recently placed elements first, optionally with a few Molecule_Stamps (tablet round 1, Requirement 37).
+- **Molecule_Stamp**: An optional Element_Palette entry that stamps a small preset molecule from an existing scene template rather than a single atom; a recorded stretch item (tablet round 1, Requirement 37).
+- **Erase_Tool**: The scene-editing Tool that, while active, removes a tapped atom through the existing removeAtom input channel, and on a second tap on the same molecule within the Erase_Window removes the whole molecule (the Selection model's tap-to-narrow in reverse) (tablet round 1, Requirement 37).
+- **Erase_Window**: The short interval after an atom is erased during which a second tap on the same molecule removes the whole molecule rather than one atom.
+- **Edit_Undo**: The undo of the last Place_Tool add or Erase_Tool erase, expressed through the existing addAtom and removeAtom input channels where feasible; otherwise deferred in the design (tablet round 1, Requirement 37).
+- **Toolbar_Label**: The short text label shown under a Toolbar button's icon, on by default on a coarse Primary_Pointer, hidden by a persisted setting (tablet round 1, Requirement 38).
+- **Toolbar_Handle**: The small persistent affordance the Toolbar shows while autohidden, marking where the Toolbar is, carrying the Tool_Chip, and summoning the Toolbar on a tap outside the Tool_Chip (tablet round 1, Requirement 38).
+- **Interaction_Context**: One of the three labelled, visually separated Toolbar groups that hold the Tools and their controls, each with its own tint (tablet round 1, Requirement 38; plan review): **Explore** (the Explore_Tool for select and inspect, and the Fit_View camera control), **Push/pull** (the Optical_Tweezer, AFM_Tip, Force_Hand, and Slingshot), and **Build** (the Place_Tool with its Element_Palette, the Erase_Tool, and Edit_Undo). Each Tool belongs to exactly one Interaction_Context.
+- **Explore_Tool**: The Explore Interaction_Context's Tool: a tap on an atom updates the Selection (Requirement 5) and the Inspector, and a one-pointer drag pans the Camera wherever the drag begins. The Explore_Tool holds no Trap, sends no Command, and moves no atom (tablet round 1, Requirement 38; plan review).
+- **Fit_View**: The Explore Interaction_Context's camera control that frames the scene at the Zoom_Fit, centred on the simulation box (tablet round 1, Requirement 38; plan review).
+- **Tool_Chip**: The part of the Toolbar_Handle that, while the Toolbar is autohidden, shows the active Tool's icon in its Interaction_Context's tint, plus the Element_Palette's chosen element while the Place_Tool is active. A tap on the Tool_Chip returns to the Device_Default_Tool (tablet round 1, Requirement 38; plan review).
+- **Mode_Chip**: The small view-only chip on the canvas shown exactly while an editing Tool (the Place_Tool or the Erase_Tool) is active, naming the mode, for example "Placing O" or "Erasing", so that a user never edits the scene by surprise (tablet round 1, Requirement 37; plan review).
+- **Brand_Button**: The small brand/logo button at the start of the Toolbar in the sandbox that opens the About_Sheet, into which the page header collapses by default to free canvas height (tablet round 1, Requirement 39).
+- **About_Sheet**: The sheet the Brand_Button opens, holding the branding and the About/menu content moved out of the collapsed header (tablet round 1, Requirement 39).
+- **Panel_Grip**: The visible grip drawn on a Floating_Panel's Panel_Header so that the header reads as draggable from the design alone (tablet round 1, Requirement 40).
+- **Panels_Menu**: The Toolbar or More-overflow menu that reopens closed Floating_Panels; the closed state of each panel persists (tablet round 1, Requirement 40).
+- **Renderer_Readout**: The Developer_Drawer readout of the orbital-cloud renderer state: WebGPU available, lost, or absent; the renderer kind drawn; and the atom count against the fallback thresholds (tablet round 1, Requirement 41).
+- **Canvas_LOD**: The Canvas-fallback level-of-detail that, above `CANVAS_SPLAT_MAX_ATOMS` atoms, draws clouds for the atoms nearest the Camera focus or the Selection and the plain glow for the rest, when the performance budget holds (tablet round 1, Requirement 41).
+- **Audio_Arm**: The persisted audio preference (tablet round 1, Requirement 42): once the user has enabled audio, the next load arms audio so that the first user gesture on the page starts it with the Soft_Start fade; it does not create an AudioContext before that gesture and does not persist the live master enable or the master mute.
+- **Tool_Channel**: The Audio_Mixer Mixer_Channel for the user's tool interactions (tablet round 1, Requirement 42): gentle tonal sounds for grab, tether tension, release, slingshot launch, place, and erase, so interaction sources are audible in the mixer; it reads Snapshots and UI events only and sends no Command.
 
 ## Requirements
 
@@ -688,3 +725,167 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 39. WHEN a stored `ui.audio` record holds the four-fader layout, THE Audio_Mixer SHALL migrate it to the per-Mixer_Channel levels, mapping the master level to the master, the ambience level to the Element_Chord pad Mixer_Channel (the per-species voices are folded into the pad, Requirement 33.30, so there is no per-species Mixer_Channel), the events level to the bond formed, bond broken, and aggregation strum Mixer_Channels, and the collisions level to the collision-clicks Mixer_Channel, and SHALL set the reaction-cue Mixer_Channel to its default level.
 40. THE Audio_Mixer SHALL give every Mixer_Channel control the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
 41. WHILE the viewport is a tablet reference viewport in portrait or landscape, THE Audio_Mixer SHALL keep the mixer section usable, with every Mixer_Channel control reachable and operable.
+
+### Requirement 34: Touch Gesture Arbitration (tablet round 1)
+
+**User Story:** As a tablet user, I want two fingers to always move the camera and one finger to interact or pan, so that interacting, editing, and looking around stop fighting each other.
+
+#### Acceptance Criteria
+
+1. WHILE the Pointer_Count is two or more, THE Sandbox_UI SHALL treat the gesture as a Camera gesture (pinch-zoom about the midpoint, two-finger pan, or the focal-depth gesture), whatever lies under the pointers, and SHALL send no Command for that gesture.
+2. WHEN one pointer goes down on an atom and no second pointer is down, THE Sandbox_UI SHALL run the active Tool's interaction for that pointer.
+3. WHEN one pointer goes down on empty space and no second pointer is down, THE Sandbox_UI SHALL pan the Camera.
+4. IF a second pointer goes down within the Gesture_Window of the first pointer, THEN THE Sandbox_UI SHALL release any Trap the first pointer began, SHALL apply no Impulse for that release, and SHALL make the gesture a Camera gesture.
+5. WHERE the first pointer has held an atom past the Gesture_Window and a second pointer goes down on an atom, THE Sandbox_UI SHALL keep both single-atom Traps, so that two fingers pull a molecule apart; this changes the entry condition of Requirement 6.6.
+6. IF a second pointer goes down on an atom when the first pointer has not held an atom past the Gesture_Window, THEN THE Sandbox_UI SHALL make the gesture a Camera gesture.
+7. THE Sandbox_UI SHALL leave the desktop mouse interactions of Requirements 6, 8, and 9 unchanged.
+8. THE Sandbox_UI SHALL derive the arbitration from the Pointer_Count and the Gesture_Window timing and SHALL NOT branch the arbitration on the per-event `pointerType`, keeping the uniform Pointer_Events_API handling of Requirement 28.7.
+9. THE design document SHALL state the Gesture_Window default and its 150–250 ms band.
+
+### Requirement 35: Adaptive Grid and Scale Ruler (tablet round 1)
+
+**User Story:** As a user looking around the scene, I want a grid that stays put under pan and zoom and a ruler that shows the scale, so that I can judge sizes and distances like a microscope reticle.
+
+#### Acceptance Criteria
+
+1. THE Canvas_Renderer SHALL anchor the Adaptive_Grid lines in world coordinates (pm) through the drawn view transform, so that the grid moves exactly with Camera pan and zoom.
+2. THE Canvas_Renderer SHALL space the Adaptive_Grid lines on a 1-2-5 sequence and SHALL choose the Grid_Level for the current zoom so that the on-screen minor-line spacing stays within the Readable_Band.
+3. THE Canvas_Renderer SHALL draw the Adaptive_Grid with major and minor lines and SHALL fade smoothly between adjacent Grid_Levels as the zoom crosses the Readable_Band.
+4. THE Canvas_Renderer SHALL draw the Scale_Bar in a canvas corner with a unit-aware label in picometres, ångström, or nanometres.
+5. WHEN the Camera zoom changes, THE Canvas_Renderer SHALL update the Scale_Bar length and label so that the label states the world length of the drawn segment at the new zoom.
+6. THE Canvas_Renderer SHALL draw the Adaptive_Grid and the Scale_Bar in the 2D orthographic view and in the 3D Focal_Slab view, drawing them at the Focal_Slab depth in the 3D view.
+7. THE Adaptive_Grid and the Scale_Bar SHALL be view-only and SHALL send no Command.
+8. THE design document SHALL state the Readable_Band default spacing and the unit thresholds between picometres, ångström, and nanometres.
+
+### Requirement 36: Periodic Stage Clarity and Cost (tablet round 1)
+
+**User Story:** As a user zooming out, I want the simulation box drawn clearly, framed whole for my screen's shape with a little room around it, and the periodic copies faded away, so that I can tell what I am looking at and the renderer does not pay for eight copies of the scene.
+
+#### Acceptance Criteria
+
+1. THE Canvas_Renderer SHALL draw the simulation box boundary clearly.
+2. THE Canvas_Renderer SHALL fade each Periodic_Ghost by its distance outside the box edge, reaching full transparency at the Ghost_Margin.
+3. THE Canvas_Renderer SHALL draw only the Periodic_Ghosts within the Ghost_Margin and SHALL draw no ghost copies for tiles entirely beyond the Ghost_Margin.
+4. THE Sandbox_UI SHALL keep every Periodic_Ghost non-pickable, so that picking and every gesture act only on the primary atoms.
+5. WHILE the user zooms out past the Zoom_Fit, THE Camera SHALL resist the further zoom-out and SHALL spring back to the Zoom_Fit when the gesture is released.
+6. WHILE the user pans past the soft pan limit, THE Camera SHALL resist the further pan and SHALL spring back within the limit when the gesture is released.
+7. THE Canvas_Renderer SHALL fade and cull the wrap-edge ghost bonds consistently with the Periodic_Ghost atoms.
+8. WHEN the user loads a scene from the Lab_Gallery or resets the scene, THE Camera SHALL frame the scene at the Zoom_Fit, centred on the simulation box in the Fit_Rect.
+9. THE design document SHALL state the Ghost_Margin default and the Zoom_Fit framing rule.
+10. THE Camera SHALL compute the Zoom_Fit from both the simulation box's projected aspect ratio (W:H in the 2D view, and the projected footprint of the W×H×D box in the 3D view) and the Fit_Rect's aspect ratio, taking the limiting dimension, so that the box plus the Ghost_Margin lies inside the Fit_Rect on both axes and meets the Fit_Rect's edges on the limiting axis.
+11. WHILE the Camera is at the Zoom_Fit, THE Camera SHALL centre the simulation box in the Fit_Rect with at least the Ghost_Margin between the box and every Fit_Rect edge, so that a wide box on a portrait canvas shows whole with a margin on every side.
+12. WHEN the canvas is resized, the device orientation changes, fullscreen is entered or exited, the page header collapses or expands, a Floating_Panel docks or leaves its dock, or the view switches between 2D and 3D, THE Camera SHALL recompute the Fit_Rect and the Zoom_Fit within one animation frame.
+13. WHEN the Zoom_Fit is recomputed and the Camera was at or further out than the previous Zoom_Fit, THE Camera SHALL frame the scene at the new Zoom_Fit, centred on the simulation box.
+14. WHEN the Zoom_Fit is recomputed and the Camera was closer in than the previous Zoom_Fit, THE Camera SHALL keep the user's drawn scale and the world point at the Fit_Rect centre, and SHALL frame the scene at the new Zoom_Fit instead if that drawn scale is further out than the new Zoom_Fit.
+15. THE Camera SHALL place the soft pan limit so that part of the simulation box stays inside the Fit_Rect at every zoom from the Zoom_Fit inward.
+16. WHEN the page loads, THE Camera SHALL restore a persisted Camera with its zoom clamped to no further out than the Zoom_Fit and its pan clamped to the soft pan limit, or SHALL frame the scene at the Zoom_Fit, centred, when no Camera is persisted.
+
+### Requirement 37: Scene Editing on Touch — Add and Erase (tablet round 1)
+
+**User Story:** As a tablet user, I want to place and remove atoms by tapping, so that I can build and edit a scene without a keyboard.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL present a Place_Tool in the Toolbar that opens the Element_Palette.
+2. THE Element_Palette SHALL list the elements the Physics_Kernel supports (the Element_Table) with the most recently placed elements first.
+3. WHILE the Place_Tool is active and an element is chosen, WHEN the user taps empty space, THE Sandbox_UI SHALL place that element at the tapped point through the existing addAtom input channel, at the Focal_Slab depth in the 3D view, with the scene's spawn velocity.
+4. THE Sandbox_UI SHALL present an Erase_Tool in the Toolbar.
+5. WHILE the Erase_Tool is active, WHEN the user taps an atom, THE Sandbox_UI SHALL remove that atom through the existing removeAtom input channel.
+6. WHILE the Erase_Tool is active, WHEN the user taps the same molecule a second time within the Erase_Window, THE Sandbox_UI SHALL remove the whole molecule, mirroring the Selection model's tap-to-narrow in reverse.
+7. THE Place_Tool and the Erase_Tool SHALL coexist with the Optical_Tweezer, AFM_Tip, Force_Hand, and Slingshot through the existing Tool registry, and THE Sandbox_UI SHALL show which Tool is active (Requirement 4.5).
+8. WHERE the Primary_Pointer is fine, THE Sandbox_UI SHALL keep the Shift+click placement on the canvas working.
+9. WHERE the existing addAtom and removeAtom Commands allow it, THE Sandbox_UI SHALL provide an Edit_Undo of the last add or erase; otherwise THE design document SHALL record Edit_Undo as deferred and state why.
+10. THE Sandbox_UI SHALL NOT bind a two- or three-finger tap to Add or Erase by default, because such a tap conflicts with Requirement 34; THE design document SHALL record the multi-finger-tap shortcut as deferred.
+11. WHILE the Place_Tool or the Erase_Tool is active, THE Sandbox_UI SHALL show the Mode_Chip on the canvas naming the mode ("Placing" with the chosen element's symbol for the Place_Tool, for example "Placing O", or "Erasing" for the Erase_Tool), whether the Toolbar is shown or autohidden.
+12. WHILE neither the Place_Tool nor the Erase_Tool is active, THE Sandbox_UI SHALL hide the Mode_Chip.
+13. WHILE any Tool is active, including the Explore_Tool, the Place_Tool, and the Erase_Tool, THE Sandbox_UI SHALL treat a gesture with two or more pointers as a Camera gesture under Requirement 34 and SHALL send no addAtom or removeAtom Command for that gesture.
+14. THE Mode_Chip SHALL be view-only, sending no Command and passing canvas taps beneath it to the active Tool.
+15. THE Mode_Chip SHALL expose its text to assistive technology as a polite status message.
+
+### Requirement 38: Toolbar Labels and Discoverability (tablet round 1)
+
+**User Story:** As a new tablet user with no mouse to hover, I want labels on the toolbar, tools grouped by what I am doing, a way to summon the toolbar, and the active tool visible while the toolbar is hidden, so that the icons are not inscrutable and I always know what a touch will do.
+
+#### Acceptance Criteria
+
+1. WHERE the Primary_Pointer is coarse, THE Toolbar SHALL show a Toolbar_Label under each toolbar icon by default.
+2. THE Sandbox_UI SHALL provide a setting that hides the Toolbar_Labels and SHALL persist that setting in local storage.
+3. WHEN the user long-presses a Toolbar button, THE Toolbar SHALL show that button's tooltip and SHALL NOT activate the button.
+4. WHEN the user taps a Toolbar button, THE Toolbar SHALL activate the button.
+5. THE Toolbar_Overflow "more" menu SHALL list a label next to each icon.
+6. WHILE the Toolbar is autohidden, THE Toolbar SHALL show a persistent Toolbar_Handle marking its position, and WHEN the user taps the Toolbar_Handle outside its Tool_Chip, THE Toolbar SHALL reappear.
+7. WHEN the user chooses an item from the Toolbar_Overflow "more" menu, THE Toolbar SHALL close the "more" menu, so that it does not stay open over the Developer_Drawer.
+8. THE Toolbar_Labels, the Toolbar_Handle, and the "more" menu items SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
+9. THE Toolbar SHALL group its Tools into the Explore, Push/pull, and Build Interaction_Contexts, in that order, drawing each Interaction_Context as a visually separated group in its own tint.
+10. WHILE the Toolbar_Labels are shown, THE Toolbar SHALL show each Interaction_Context's label with its group.
+11. THE Toolbar SHALL place the Explore_Tool and the Fit_View control in the Explore context; the Optical_Tweezer, AFM_Tip, Force_Hand, and Slingshot in the Push/pull context; and the Place_Tool with its Element_Palette, the Erase_Tool, and Edit_Undo (where Requirement 37.9 builds it) in the Build context, so that each Tool belongs to exactly one Interaction_Context.
+12. WHILE the Explore_Tool is active, WHEN the user taps an atom, THE Sandbox_UI SHALL update the Selection by the Selection model of Requirement 5 and SHALL send no Command.
+13. WHILE the Explore_Tool is active, WHEN the user drags with one pointer, THE Camera SHALL pan whether the drag began on an atom or on empty space, and THE Sandbox_UI SHALL send no Command for the drag; this refines Requirement 9.4 for the Explore_Tool only.
+14. WHEN the user activates the Fit_View control, THE Camera SHALL frame the scene at the Zoom_Fit, centred on the simulation box (Requirement 36.11).
+15. WHILE the Toolbar is autohidden, THE Toolbar_Handle SHALL show the Tool_Chip with the active Tool's icon in its Interaction_Context's tint.
+16. WHILE the Toolbar is autohidden and the Place_Tool is active, THE Tool_Chip SHALL show the Element_Palette's chosen element.
+17. WHEN the user taps the Tool_Chip while the active Tool differs from the Device_Default_Tool, THE Sandbox_UI SHALL make the Device_Default_Tool the active Tool.
+18. WHEN the user taps the Tool_Chip while the active Tool is the Device_Default_Tool, THE Toolbar SHALL reappear.
+19. THE Interaction_Context groups, the Explore_Tool, the Fit_View control, and the Tool_Chip SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17, with each group exposed as a named group, the Tool_Chip's accessible name stating the active Tool, its Interaction_Context, and the tap action, and the tint never the only cue to the Interaction_Context.
+
+### Requirement 39: Reclaim Screen Space — Header (tablet round 1)
+
+**User Story:** As a tablet user on a small screen, I want the branding header to stop eating canvas height, so that I have room to work.
+
+#### Acceptance Criteria
+
+1. WHILE the sandbox page is shown, THE Sandbox_UI SHALL collapse the page header by default into a Brand_Button at the start of the Toolbar.
+2. WHEN the user activates the Brand_Button, THE Sandbox_UI SHALL open the About_Sheet holding the branding and the About/menu content.
+3. WHILE the header is collapsed, THE Sandbox_UI SHALL give the canvas the full viewport height below the Toolbar.
+4. THE Sandbox_UI SHALL keep the branding reachable through the Brand_Button and the About_Sheet.
+5. THE Brand_Button SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
+6. THE design document SHALL record the alternative of auto-hiding the header instead of collapsing it into the Brand_Button, so that the maintainer may choose.
+
+### Requirement 40: Floating Panel Affordances (tablet round 1)
+
+**User Story:** As a user, I want panels that read as draggable and that I can close and reopen directly, so that I can manage them without guessing.
+
+#### Acceptance Criteria
+
+1. THE Floating_Panel SHALL draw a visible Panel_Grip on the Panel_Header, so that the header reads as draggable.
+2. THE Floating_Panel SHALL present explicit Panel_Header buttons for the direct transitions: collapse to `bar`, float to `window`, dock to `docked`, and close.
+3. WHEN the user activates a direct-transition button, THE Floating_Panel SHALL change to that Panel_State, or close, without cycling through the other Panel_States.
+4. WHEN the user closes a Floating_Panel, THE Sandbox_UI SHALL hide that panel and SHALL persist its closed state in local storage.
+5. THE Sandbox_UI SHALL present a Panels_Menu that reopens a closed Floating_Panel, and WHEN the user reopens a panel, THE Sandbox_UI SHALL restore it to a shown Panel_State.
+6. THE Sandbox_UI SHALL keep the Hide_All_Toggle and the `H` key of Requirement 3.14–3.16 and the Toolbar hide mode working.
+7. THE Panel_Grip, the direct-transition buttons, and the Panels_Menu controls SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
+
+### Requirement 41: Renderer Consistency (tablet round 1)
+
+**User Story:** As a user and a maintainer, I want to know which renderer is drawing and never have the view toggle silently do nothing, so that the knallgas "coloured circle" view is understood and controllable.
+
+#### Acceptance Criteria
+
+1. THE Developer_Drawer SHALL show a Renderer_Readout giving whether WebGPU is available, lost, or absent, the renderer kind drawn, and the atom count against the Canvas-fallback thresholds.
+2. IF the active renderer cannot draw clouds, THEN THE Sandbox_UI SHALL show the Cloud_Mode and view toggle in a disabled or explanatory state rather than letting it do nothing silently.
+3. WHILE the active renderer can draw clouds, THE Sandbox_UI SHALL keep the Cloud_Mode and view toggle active.
+4. WHERE the active renderer is the splat Canvas fallback and the atom count exceeds `CANVAS_SPLAT_MAX_ATOMS` and the performance budget holds, THE Splat_Renderer SHALL draw clouds for the `CANVAS_SPLAT_MAX_ATOMS` atoms nearest the Camera focus or the Selection (Canvas_LOD) and the Canvas_Renderer SHALL draw the plain glow for the rest.
+5. IF the Canvas_LOD performance budget does not hold, THEN THE Sandbox_UI SHALL keep the plain glow and the explanatory state of criterion 2.
+6. WHEN the renderer falls back from WebGPU to a Canvas path, or from clouds to the plain glow, THE Sandbox_UI SHALL log a console note naming the reason.
+7. THE Periodic_Ghost fade and cull of Requirement 36 SHALL apply on the Canvas_LOD path and the plain-glow path alike.
+
+### Requirement 42: Audio Follow-ups — Remembered Enable and Tool Sounds (tablet round 1)
+
+**User Story:** As a returning user, I want the sandbox to remember that I had sound on and to make my tool interactions audible, so that the sound comes back without a hunt and I can hear what I am doing in the mixer.
+
+#### Acceptance Criteria
+
+1. WHEN the user first visits with no stored audio preference, THE Audio_Engine SHALL stay off, superseding the off-on-every-load rule of Requirements 23.1 and 33.22 only for a returning user.
+2. WHEN the user enables audio, THE Audio_Engine SHALL store the Audio_Arm preference so that a later load arms audio.
+3. WHILE audio is armed on a load, WHEN the first user gesture reaches the page, THE Audio_Engine SHALL start audio with the Soft_Start fade of Requirement 33.24.
+4. WHILE audio is armed on a load and before the first user gesture, THE Audio_Engine SHALL create no AudioContext.
+5. WHEN the user disables audio, THE Audio_Engine SHALL clear the Audio_Arm preference so that the next load stays off.
+6. THE Audio_Engine SHALL NOT persist the live master enable or the master mute, so that audio makes no sound until the arming gesture and is unmuted on every load; the design document SHALL justify keeping the master mute unpersisted.
+7. THE Toolbar Audio toggle SHALL show the armed state on load.
+8. THE Audio_Mixer SHALL give the user's tool interactions their own Tool_Channel with its own level fader, mute, and activity meter.
+9. WHEN the user grabs, releases, launches a Slingshot, places an atom, or erases an atom while audio sounds, THE Audio_Engine SHALL play a gentle tonal sound for that interaction on the Tool_Channel.
+10. WHILE a Trap tether holds, THE Audio_Engine SHALL play a quiet hum on the Tool_Channel whose pitch rises with the Trap force as a fraction of the Force_Cap.
+11. WHEN the Audio_Engine plays a place or erase sound, THE Audio_Engine SHALL pitch it from the element's Element_Note.
+12. THE Tool_Channel SHALL default to a modest level, SHALL be capped by the Calm_Preset, and SHALL follow the Mixer_Channel migration rule of Requirement 33.39, taking its default level when migrated from an older record.
+13. THE Tool_Channel SHALL read Snapshots and UI events only and SHALL send no Command.
+14. THE Tool_Channel controls SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
