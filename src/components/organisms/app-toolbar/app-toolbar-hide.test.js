@@ -8,16 +8,7 @@
  */
 import { expect } from '@open-wc/testing';
 import { sendKeys, sendMouse } from '@web/test-runner-commands';
-import {
-  item,
-  mount,
-  mountAt,
-  settle,
-  setup,
-  stored,
-  unmount,
-  wait,
-} from './appToolbarTestKit.js';
+import { item, mount, mountAt, settle, setup, stored, unmount, wait } from './appToolbarTestKit.js';
 
 const IDLE = 250;
 const attrs = `idle-ms="${IDLE}"`;

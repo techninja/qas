@@ -38,12 +38,13 @@ export function openLabGallery(host, opener = host.ownerDocument.activeElement) 
 }
 
 /**
- * Close the gallery and load `id` by Scene_Catalog id (Req 14.4).
+ * Close the gallery and load `id` by Scene_Catalog id (Req 14.4), framed at
+ * the Zoom_Fit, centred (Req 36.8).
  * @param {{ open: boolean }} host @param {string} id @param {boolean} [autoTrigger]
  */
 export function selectExperiment(host, id, autoTrigger = false) {
   host.open = false;
-  return loadClassicExperiment(id, { autoTrigger });
+  return loadClassicExperiment(id, { autoTrigger, frame: true });
 }
 
 /** @type {import('./labGalleryCards.js').Handlers} */

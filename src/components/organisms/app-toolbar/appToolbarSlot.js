@@ -1,7 +1,12 @@
 /**
  * Light-DOM slots for the Toolbar. Light DOM has no `<slot>`, so the
  * host's own children are moved into the popover container
- * (`[data-tb-pop]`) that opens under the bar from the spawn button:
+ * (`[data-tb-pop]`) that opens under the bar from the spawn button, a
+ * `data-tb-popover="brand"` child into the About_Sheet's body
+ * (`[data-tb-about-body]`, appToolbarBrand.js, task 29.2), and a
+ * `data-tb-popover="panes"` child into the Panels_Menu (`[data-tb-panes]`),
+ * and a `data-tb-popover="place"` child into the Element_Palette
+ * (`[data-tb-palette]`, task 30.1):
  *
  *   <app-toolbar><div data-tb-popover="spawn">…spawn controls…</div></app-toolbar>
  *
@@ -12,34 +17,46 @@
  * their row slot (`[data-tb-slot]`) and the Toolbar_Overflow popover
  * (`[data-tb-more]`). The button element itself moves, never a copy, so
  * page bindings on it (the Lab_Gallery opener) and its focus survive.
- * Hybrids keeps updating it: its template only holds node references.
+ * Hybrids keeps updating it: its template only holds node references. A
+ * button whose slot is gone (an item no longer shown) leaves the popover.
  * @module components/organisms/app-toolbar/appToolbarSlot
  */
 
 /** @type {WeakMap<HTMLElement, Set<Node>>} Content waiting for the container. */
 const pending = new WeakMap();
 
+/** The toolbar's own top-level elements: the bar, the Toolbar_Handle, and the tooltip. */
+const OWN = '[data-tb-root], [data-tb-tab], [data-tb-tip]';
+
 /** @param {Node} n */
 const isContent = (n) =>
-  n instanceof Element
-    ? !n.hasAttribute('data-tb-root')
-    : n.nodeType !== Node.TEXT_NODE || !!n.textContent?.trim();
+  n instanceof Element ? !n.matches(OWN) : n.nodeType !== Node.TEXT_NODE || !!n.textContent?.trim();
+
+/** @param {Node} n */
+const popoverOf = (n) => (n instanceof Element ? n.getAttribute('data-tb-popover') : null);
 
 /**
- * Move the host's content children into the popover, or hold them until it
- * has rendered.
+ * Move the host's content children into their popover, or hold them until
+ * it has rendered: `brand` into the About_Sheet, `panes` into the
+ * Panels_Menu (task 29.3), `place` into the Element_Palette (task 30.1),
+ * the rest into the spawn popover.
  * @param {HTMLElement} host
  */
 export function adopt(host) {
   const keep = pending.get(host) ?? new Set();
   for (const n of host.childNodes) if (isContent(n)) keep.add(n);
-  const pop = host.querySelector(':scope > [data-tb-root] > [data-tb-pop]');
-  if (!pop) {
+  const root = host.querySelector(':scope > [data-tb-root]');
+  const pop = root?.querySelector(':scope > [data-tb-pop]');
+  const about = root?.querySelector(':scope > [data-tb-about] > [data-tb-about-body]');
+  const panes = root?.querySelector(':scope > [data-tb-panes]');
+  const place = root?.querySelector(':scope > [data-tb-palette]');
+  if (!pop || !about || !panes || !place) {
     pending.set(host, keep);
     return;
   }
   pending.delete(host);
-  if (keep.size) pop.append(...keep);
+  const into = { brand: about, panes, place };
+  for (const n of keep) (into[/** @type {'brand'} */ (popoverOf(n))] ?? pop).append(n);
 }
 
 /**
@@ -70,10 +87,16 @@ export function placeOverflow(host) {
   if (!root || !box) return;
   const over = new Set(host.overflow.split(' ').filter(Boolean));
   const active = host.ownerDocument.activeElement;
+  const slots = [...root.querySelectorAll('[data-tb-slot]')];
+  // An item that stopped showing (the Panels_Menu once no panel is closed) lost its
+  // slot while its button sat in the popover: drop that orphan.
+  const keys = new Set(slots.map((s) => /** @type {HTMLElement} */ (s).dataset.tbSlot));
+  for (const b of box.querySelectorAll(':scope > [data-toolbar-item]'))
+    if (!keys.has(/** @type {HTMLElement} */ (b).dataset.toolbarItem)) b.remove();
   /** @type {Element | null} */
   let prev = null;
   let movedActive = false;
-  for (const slot of root.querySelectorAll('[data-tb-slot]')) {
+  for (const slot of slots) {
     const key = /** @type {HTMLElement} */ (slot).dataset.tbSlot;
     const btn =
       slot.querySelector(':scope > [data-toolbar-item]') ??

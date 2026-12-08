@@ -13,6 +13,7 @@
  * @module components/organisms/app-toolbar/appToolbarOverflow
  */
 import { shownItems } from '#utils/toolbarItems.js';
+import { rowItems } from '#utils/toolbarContexts.js';
 import { boundsOf, rootOf } from './appToolbarMove.js';
 import { MORE_KEY, overflowKeys } from './appToolbarOverflowKeys.js';
 
@@ -60,7 +61,8 @@ export function measureRow(host) {
 export function fitOverflow(host) {
   const m = measureRow(host);
   if (!m) return;
-  const keys = overflowKeys(shownItems(host), m).join(' ');
+  // As drawn: the Interaction_Context groups, each after a separator, then the rest.
+  const keys = overflowKeys(rowItems(shownItems(host)), m).join(' ');
   if (keys === host.overflow) return;
   host.overflow = keys;
   if (!keys && host.popover === MORE_KEY) host.popover = '';

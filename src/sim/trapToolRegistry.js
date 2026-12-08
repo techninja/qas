@@ -25,8 +25,16 @@
  *
  * The Slingshot (`slingshot`) is a selectable Tool too, but it aims an
  * Impulse and holds no Trap, so `toolOf('slingshot')` is null and
- * `toolDef('slingshot')` is SLINGSHOT_TOOL. Every TOOL_IDS value is a valid
- * persisted `ui.tool`.
+ * `toolDef('slingshot')` is SLINGSHOT_TOOL. The Explore_Tool (`explore`,
+ * task 29.1, Req 38.12, 38.13) holds no Trap either: a tap selects and a
+ * drag pans the Camera, with no Command (`sandboxFieldExplore.js`). Nor does
+ * the Place_Tool (`place`, task 30.1, Req 37.1–37.3): an empty-space tap
+ * places the Element_Palette's element through addAtom
+ * (`sandboxFieldPlace.js`), anything else is as under Explore. Nor does the
+ * Erase_Tool (`erase`, task 30.2, Req 37.4–37.6): a tap on an atom removes it
+ * through removeAtom, a second tap on its molecule within the Erase_Window
+ * the rest of the molecule (`sandboxFieldErase.js`). Every TOOL_IDS value is
+ * a valid persisted `ui.tool`.
  * @module sim/trapToolRegistry
  */
 import { uiGet } from '#utils/uiPersist.js';
@@ -60,10 +68,37 @@ export const TOOLS = Object.freeze({
 /** The Slingshot Tool id: a drag on an atom aims instead of trapping (Req 8.7, 28.3). */
 export const SLINGSHOT = 'slingshot';
 /** The Slingshot entry: a selectable Tool with no Trap. @type {Readonly<ToolDef>} */
-export const SLINGSHOT_TOOL = Object.freeze({ id: SLINGSHOT, name: 'Slingshot', label: 'Slingshot' });
+export const SLINGSHOT_TOOL = Object.freeze({
+  id: SLINGSHOT,
+  name: 'Slingshot',
+  label: 'Slingshot',
+});
 
-/** Every selectable Tool id, each a valid persisted `ui.tool`. */
-export const TOOL_IDS = Object.freeze([...Object.keys(TOOLS), SLINGSHOT]);
+/** The Explore_Tool id: a tap selects, a one-pointer drag pans (Req 38.12, 38.13). */
+export const EXPLORE = 'explore';
+/** The Explore_Tool entry: a selectable Tool with no Trap. @type {Readonly<ToolDef>} */
+export const EXPLORE_TOOL = Object.freeze({ id: EXPLORE, name: 'Explore_Tool', label: 'Explore' });
+
+/** The Place_Tool id: an empty-space tap places the chosen element (Req 37.1–37.3). */
+export const PLACE = 'place';
+/** The Place_Tool entry: a selectable Tool with no Trap. @type {Readonly<ToolDef>} */
+export const PLACE_TOOL = Object.freeze({ id: PLACE, name: 'Place_Tool', label: 'Place' });
+
+/** The Erase_Tool id: a tap on an atom erases it, a second tap its molecule (Req 37.4–37.6). */
+export const ERASE = 'erase';
+/** The Erase_Tool entry: a selectable Tool with no Trap. @type {Readonly<ToolDef>} */
+export const ERASE_TOOL = Object.freeze({ id: ERASE, name: 'Erase_Tool', label: 'Erase' });
+
+/** The selectable Tools that hold no Trap, by id. @type {Readonly<Record<string, ToolDef>>} */
+const NO_TRAP = Object.freeze({
+  [EXPLORE]: EXPLORE_TOOL,
+  [SLINGSHOT]: SLINGSHOT_TOOL,
+  [PLACE]: PLACE_TOOL,
+  [ERASE]: ERASE_TOOL,
+});
+
+/** Every selectable Tool id in Toolbar order, each a valid persisted `ui.tool`. */
+export const TOOL_IDS = Object.freeze([EXPLORE, ...Object.keys(TOOLS), SLINGSHOT, PLACE, ERASE]);
 
 /**
  * The Tool when no `ui.tool` is persisted and the caller passes no device
@@ -80,8 +115,12 @@ export function toolOf(id) {
     : null;
 }
 
-/** The entry of any selectable Tool (a grab Tool or the Slingshot), or null. @param {unknown} id @returns {ToolDef | null} */
-export const toolDef = (id) => (id === SLINGSHOT ? SLINGSHOT_TOOL : toolOf(id));
+/**
+ * The entry of any selectable Tool (a grab Tool, the Slingshot, Explore, Place, or Erase), or null.
+ * @param {unknown} id @returns {ToolDef | null}
+ */
+export const toolDef = (id) =>
+  typeof id === 'string' && Object.hasOwn(NO_TRAP, id) ? NO_TRAP[id] : toolOf(id);
 
 /**
  * The active Tool id at boot: the persisted `ui.tool` when it is a Tool id

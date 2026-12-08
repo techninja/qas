@@ -69,8 +69,10 @@ app-toolbar {
   }
 
   /* Toolbar_Overflow: a list of the overflowed buttons with their labels,
-     under the bar's right end, over the canvas (the bar keeps its height). */
-  & .tb-more {
+     under the bar's right end, over the canvas (the bar keeps its height).
+     The Panels_Menu (task 29.3) is the same list of the page's panel entries. */
+  & .tb-more,
+  & .tb-panes {
     position: absolute;
     top: calc(100% + 0.25rem);
     right: 0;
@@ -88,7 +90,12 @@ app-toolbar {
     box-shadow: inherit;
   }
 
-  & .tb-more .tb-btn {
+  & .tb-panes > [data-tb-popover] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  & :is(.tb-more, .tb-panes) .tb-btn {
     justify-content: flex-start;
     gap: 0.625rem;
     margin-left: 0;
@@ -99,7 +106,7 @@ app-toolbar {
     display: none;
   }
 
-  & .tb-more .tb-text {
+  & :is(.tb-more, .tb-panes) .tb-text {
     display: inline;
     overflow: hidden;
     font-size: 13px;
@@ -107,7 +114,25 @@ app-toolbar {
     white-space: nowrap;
   }
 
-  & :is(.tb-pop, .tb-more)[hidden] {
+  /* Panels_Menu entries: a plain list (no pressed fill), each with its action
+     hint at the row's end, Close for a shown panel and Reopen for a closed one. */
+  & .tb-panes .tb-btn:not(:hover) {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  & .tb-panes .tb-hint {
+    margin-left: auto;
+    padding-left: 0.75rem;
+    color: rgb(148 163 184);
+    font-size: 11px;
+  }
+
+  & .tb-panes [aria-pressed='false'] .tb-hint {
+    color: rgb(103 232 249);
+  }
+
+  & :is(.tb-pop, .tb-more, .tb-panes)[hidden] {
     display: none;
   }
 }

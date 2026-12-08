@@ -6,19 +6,21 @@
  *
  * The panel root is positioned against its offset parent (`#panelLayer` in
  * the app); with no positioned ancestor it is clamped to the viewport. A
- * docked panel keeps its floating `x`/`y`, so leaving the dock by the state
- * button returns it to where it was.
+ * docked panel keeps its floating `x`/`y`, so leaving the dock by a header
+ * button returns it to where it was. Closing hides the panel and persists
+ * `closed`; reopening shows it as a `window` (Req 40.4, 40.5).
  * @module components/molecules/floating-panel/floatingPanelPlace
  */
 import { dispatch } from 'hybrids';
-import { clampPanelPos, savePanel } from '#utils/panelState.js';
+import { REOPEN_STATE, clampPanelPos, savePanel } from '#utils/panelState.js';
 import { dockSide } from '#utils/panelDock.js';
 import { layoutDock } from './floatingPanelDock.js';
 
 /**
  * @typedef {HTMLElement & { panelId: string, state: import('#utils/panelState.js').PanelState,
  *   x: number, y: number, dock: import('#utils/panelDock.js').DockSide, h: number,
- *   dockTop: number, dockHeight: number, dragging: boolean }} PanelHost
+ *   closed: boolean, edge: import('#utils/panelDock.js').DockSide, dockTop: number,
+ *   dockHeight: number, dragging: boolean }} PanelHost
  */
 
 /** @param {PanelHost} host @returns {HTMLElement | null} */
@@ -55,11 +57,18 @@ export function moveTo(host, x, y) {
 
 /**
  * Re-clamp after a render or a resize (a state change can grow the panel
- * past an edge). A docked panel is placed by the dock layout instead.
+ * past an edge), and keep `edge`, the side docking would pick now (the Dock
+ * button's glyph), current. A docked panel is placed by the dock layout instead.
  * @param {PanelHost} host
  */
 export function keepInBounds(host) {
-  if (host.state !== 'docked') moveTo(host, host.x, host.y);
+  if (host.state === 'docked') return;
+  moveTo(host, host.x, host.y);
+  const root = rootOf(host);
+  const bounds = root && boundsOf(root);
+  const edge =
+    bounds && dockSide(host.x + /** @type {HTMLElement} */ (root).offsetWidth / 2, bounds.width);
+  if (edge && edge !== host.edge) host.edge = edge;
 }
 
 /** Re-clamp the panel and re-lay out its layer's dock columns. @param {PanelHost} host */
@@ -70,8 +79,8 @@ export function relayout(host) {
 
 /** Persist the panel's record when it has a `panel-id`. @param {PanelHost} host */
 export function persist(host) {
-  const { panelId, state, x, y, dock, h } = host;
-  if (panelId) savePanel(panelId, { state, x, y, dock, h });
+  const { panelId, state, x, y, dock, h, closed } = host;
+  if (panelId) savePanel(panelId, { state, x, y, dock, h, closed });
 }
 
 /**
@@ -89,4 +98,23 @@ export function setState(host, state) {
   persist(host);
   layoutDock(host.parentElement);
   dispatch(host, 'statechange', { bubbles: true, detail: { state } });
+}
+
+/**
+ * Close the panel (Req 40.4): hide it, persist `closed`, give its dock slot
+ * to the others, and fire a bubbling `close` (`detail.keyboard` when a key
+ * pressed the button, so the page can move focus on).
+ * @param {PanelHost} host @param {boolean} [keyboard]
+ */
+export function closePanel(host, keyboard = false) {
+  host.closed = true;
+  persist(host);
+  layoutDock(host.parentElement);
+  dispatch(host, 'close', { bubbles: true, detail: { keyboard } });
+}
+
+/** Reopen a closed panel as a shown `window` (Req 40.5). @param {PanelHost} host */
+export function reopenPanel(host) {
+  host.closed = false;
+  setState(host, REOPEN_STATE);
 }

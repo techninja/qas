@@ -1,24 +1,55 @@
 /**
  * Browser tests for the Toolbar_Overflow (task 19.19; Req 2.1, 29): at a
  * 768 px mount the bar stays one row inside the mount with the least-used
- * controls behind a trailing more button; at 390 px (a phone) the Tools,
- * pause, and step stay on the row and every other control is reachable
- * through the overflow; the more button and the overflowed controls keep
- * 44 px targets and accessible names; a wider mount brings the controls back
- * as the same elements. Plus `overflowKeys` on fixed row metrics.
+ * controls behind a trailing more button and the Interaction_Context groups
+ * whole (task 29.1); at 390 px (a phone) pause and the Tools but the
+ * Optical_Tweezer and the AFM_Tip stay on the row, the Place_Tool and the
+ * Erase_Tool included (tasks 30.1, 30.2), and every other control, Undo
+ * included, is reachable through the overflow; the more button
+ * and the overflowed controls keep 44 px targets, accessible names, and
+ * their labels; a wider mount brings the controls back as the same
+ * elements. Plus `overflowKeys` on fixed row metrics.
  */
 import { expect } from '@open-wc/testing';
 import { TOOLBAR_BUTTONS } from '#utils/toolbarItems.js';
 import { MORE_ID, overflowKeys } from './appToolbarOverflow.js';
 import { keysIn, mountAt, record, setWidth, settle, setup, unmount } from './appToolbarTestKit.js';
 
-const ALL = TOOLBAR_BUTTONS.map((b) => b.key);
-const PHONE_ROW = ['tweezer', 'afm', 'hand', 'slingshot', 'pause', 'step'];
+/** The buttons drawn while no panel is closed: all but the Panels_Menu item (task 29.3). */
+const BUTTONS = TOOLBAR_BUTTONS.filter((b) => b.key !== 'panes');
+const ALL = BUTTONS.map((b) => b.key);
+/** The pinned controls: pause and the Tools but the tweezer and the AFM_Tip (design § 22, §30). */
+const PINNED = ['explore', 'hand', 'slingshot', 'place', 'erase', 'pause'];
+/** Every Tool, the context controls (Fit_View, Undo), and pause: a row before any of them moves. */
+const TOOLS_ROW = [
+  ...['explore', 'fit', 'tweezer', 'afm', 'hand', 'slingshot'],
+  ...['place', 'erase', 'undo', 'pause'],
+];
 /**
- * The overflow of a 768 px mount, with the Fullscreen_Toggle on the row (task 19.9) and the
- * Cloud_Mode button in the overflow (task 21.5).
+ * A phone row: Fit_View, a context control, moves after every other control (task 29.1),
+ * then the Optical_Tweezer and the AFM_Tip, then Undo, so the Build group's Place and Erase
+ * Tools stay on the row (tasks 30.1, 30.2).
  */
-const OVER_768 = ['developer', 'clouds', 'panels', 'autohide'];
+const PHONE_ROW = ['explore', 'hand', 'slingshot', 'place', 'erase', 'pause'];
+/**
+ * The overflow of a 768 px mount: the Cloud_Mode button (task 21.5), since the Explore
+ * context and the Labels toggle (task 29.1) audio and the Fullscreen_Toggle too, since
+ * the Brand_Button (task 29.2) Clear, since the Place_Tool (task 30.1) Reset, and since
+ * Erase and Undo (task 30.2) Cool and Spark.
+ */
+const OVER_768 = [
+  'cold',
+  'spark',
+  'reset',
+  'clear',
+  'audio',
+  'developer',
+  'clouds',
+  'panels',
+  'fullscreen',
+  'labels',
+  'autohide',
+];
 const box = (el) => el.getBoundingClientRect();
 /** The row's keys, the popover's keys, the more button, and the popover. @param {Element} root */
 const parts = (root) => ({
@@ -32,18 +63,25 @@ describe('app-toolbar overflow', () => {
   before(setup);
   afterEach(unmount);
 
-  it('overflowKeys moves the fewest least-used controls and never a Tool or pause', () => {
+  it('overflowKeys moves the fewest least-used controls, then Fit_View, then the tweezer and the AFM tip', () => {
     const m = { base: 48, unit: 44, gap: 0, sep: 0 };
-    const at = (avail, items = TOOLBAR_BUTTONS) => overflowKeys(items, { ...m, avail });
+    const at = (avail, items = BUTTONS) => overflowKeys(items, { ...m, avail });
     expect(at(48 + 44 * ALL.length), 'everything fits').to.deep.equal([]);
-    expect(at(760)).to.deep.equal(['developer', 'clouds', 'panels', 'autohide']);
+    expect(at(760)).to.deep.equal(OVER_768);
+    // Room for every Tool, Fit_View, Undo, pause, and the more button: step goes, Fit_View stays.
+    const keys = ['step', 'fit', 'tweezer', 'afm', 'undo'];
+    const moved = (n) => keys.map((k) => at(48 + 44 * n).includes(k)).filter(Boolean).length;
+    const n = TOOLS_ROW.length + 1;
+    expect(moved(n), 'the context groups stay whole').to.equal(1);
+    expect(moved(n - 1), 'then Fit_View goes').to.equal(2);
+    expect(moved(n - 2), 'then the tweezer (task 30.1)').to.equal(3);
+    expect(moved(n - 3), 'then the AFM tip').to.equal(4);
+    expect(moved(n - 4), 'then Undo, the last Build control (task 30.2)').to.equal(5);
     expect(at(382)).to.deep.equal(ALL.filter((k) => !PHONE_ROW.includes(k)));
-    expect(at(100), 'pinned controls stay').to.deep.equal(
-      ALL.filter((k) => !['tweezer', 'afm', 'hand', 'slingshot', 'pause'].includes(k)),
-    );
-    const extra = [...TOOLBAR_BUTTONS, { key: 'newcomer', kind: 'action' }];
+    expect(at(100), 'pinned controls stay').to.deep.equal(ALL.filter((k) => !PINNED.includes(k)));
+    const extra = [...BUTTONS, { key: 'newcomer', kind: 'action' }];
     expect(at(48 + 44 * ALL.length, extra), 'an unranked control moves first').to.deep.equal([
-      'autohide',
+      'labels',
       'newcomer',
     ]);
   });
@@ -59,10 +97,14 @@ describe('app-toolbar overflow', () => {
       true,
     ]);
     expect(over).to.deep.equal(OVER_768);
-    expect(row, 'the Fullscreen_Toggle stays on a tablet row').to.include('fullscreen');
-    expect([...row, ...over].sort(), 'every control is on the row or in the overflow').to.deep.equal(
-      [...ALL].sort(),
-    );
+    expect(row.slice(0, 10), 'the Brand_Button and whole context groups lead').to.deep.equal([
+      'brand',
+      ...TOOLS_ROW.filter((k) => k !== 'pause'),
+    ]);
+    expect(
+      [...row, ...over].sort(),
+      'every control is on the row or in the overflow',
+    ).to.deep.equal([...ALL].sort());
     expect(more.getAttribute('aria-label')).to.equal('More tools');
     expect([more.getAttribute('aria-controls'), pop.id]).to.deep.equal([MORE_ID, MORE_ID]);
     expect([more.getAttribute('aria-expanded'), pop.hidden]).to.deep.equal(['false', true]);
@@ -81,15 +123,22 @@ describe('app-toolbar overflow', () => {
     }
     pop.querySelector('[data-toolbar-item="developer"]').click();
     expect(actions).to.deep.equal([{ action: 'developer' }]);
+    await settle();
+    expect([el.popover, pop.hidden], 'choosing it closed the overflow (Req 38.7)').to.deep.equal([
+      '',
+      true,
+    ]);
   });
 
-  it('keeps the Tools, pause, and step on a phone row and everything else reachable', async () => {
+  it('keeps Place, Erase, the other Tools but the tweezer and AFM tip, and pause on a phone row; the rest reachable', async () => {
     const { el, root } = await mountAt(390, undefined, 844);
     const { row, over, more, pop } = parts(root);
     expect(row).to.deep.equal(PHONE_ROW);
     expect(over).to.deep.equal(ALL.filter((k) => !PHONE_ROW.includes(k)));
     const r = box(root);
-    expect(r.width <= 382 && r.left >= 0 && r.right <= 390, `bar ${r.left}..${r.right}`).to.equal(true);
+    expect(r.width <= 382 && r.left >= 0 && r.right <= 390, `bar ${r.left}..${r.right}`).to.equal(
+      true,
+    );
     more.click();
     await settle();
     const p = box(pop);
@@ -107,14 +156,15 @@ describe('app-toolbar overflow', () => {
     const { el, root } = await mountAt(390, undefined, 844);
     const lab = root.querySelector('[data-toolbar-item="lab"]');
     expect(parts(root).pop.contains(lab)).to.equal(true);
-    await setWidth(el, 1200, 800);
+    // 1440 px: the whole row fits (at 1280 px Labels and Autohide overflow since task 30.1).
+    await setWidth(el, 1440, 900);
     expect([el.overflow, parts(root).more]).to.deep.equal(['', null]);
     expect(parts(root).row).to.deep.equal(ALL);
     expect(root.querySelector('[data-tb-slot="lab"] > [data-toolbar-item="lab"]')).to.equal(lab);
     el.popover = 'more';
     await setWidth(el, 768);
     expect(parts(root).over).to.deep.equal(OVER_768);
-    await setWidth(el, 1200, 800);
+    await setWidth(el, 1440, 900);
     expect(el.popover, 'an emptied overflow closes').to.equal('');
   });
 });

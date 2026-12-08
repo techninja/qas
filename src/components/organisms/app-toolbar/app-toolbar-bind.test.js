@@ -17,8 +17,26 @@ import { pointerTrapTool } from '#pages/sandbox/sandboxFieldPointer.js';
 import '#organisms/lab-gallery/index.js';
 import { item, mount, setWidth, settle, setup, unmount } from './appToolbarTestKit.js';
 
-/** Items the toolbar handles itself (Tools, autohide) or another binding owns (lab, spawn). */
-const OWN = ['tweezer', 'afm', 'hand', 'slingshot', 'lab', 'spawn', 'autohide'];
+/**
+ * Items the toolbar handles itself (the Brand_Button's About_Sheet, Tools, the Place_Tool's
+ * Element_Palette, the Erase_Tool, autohide, labels) or another binding owns (lab, spawn).
+ */
+const OWN = [
+  'brand',
+  'explore',
+  'tweezer',
+  'afm',
+  'hand',
+  'slingshot',
+  'place',
+  'erase',
+  'lab',
+  'spawn',
+  'autohide',
+  'labels',
+];
+/** Actions that are no item: the Tool_Chip tap (task 29.1). */
+const NOT_ITEMS = ['default-tool'];
 
 describe('app-toolbar page binding', () => {
   /** @type {HTMLElement[]} */
@@ -39,7 +57,7 @@ describe('app-toolbar page binding', () => {
 
   it('has a page handler for every other toolbar action', () => {
     const want = TOOLBAR_BUTTONS.map((b) => b.key).filter((k) => !OWN.includes(k));
-    expect(Object.keys(TOOLBAR_ACTIONS).sort()).to.deep.equal(want.sort());
+    expect(Object.keys(TOOLBAR_ACTIONS).sort()).to.deep.equal([...want, ...NOT_ITEMS].sort());
   });
 
   it('toggles audio and the developer drawer and mirrors both into the toolbar', async () => {

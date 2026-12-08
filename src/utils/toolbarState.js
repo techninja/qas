@@ -1,6 +1,7 @@
 /**
- * Toolbar state model (Requirement 2, 17.2): the persisted `ui.toolbar`
- * record `{ x, y, autohide }` (design § Persisted UI state), the autohide
+ * Toolbar state model (Requirement 2, 17.2, 38.2): the persisted `ui.toolbar`
+ * record `{ x, y, autohide, labels? }` (design § Persisted UI state; `labels`
+ * is the Toolbar_Labels setting, absent until the user sets it), the autohide
  * timing, the reveal zone, tap detection, and the roving-focus key map.
  *
  * Pure apart from `loadToolbar` / `saveToolbar`, which go through
@@ -10,7 +11,7 @@
 import { uiGet, uiSet } from '#utils/uiPersist.js';
 import { clampPanelPos } from '#utils/panelState.js';
 
-/** @typedef {{ x: number, y: number, autohide: boolean }} ToolbarRecord */
+/** @typedef {{ x: number, y: number, autohide: boolean, labels?: boolean | null }} ToolbarRecord */
 /** @typedef {{ x: number, y: number }} Point */
 /** @typedef {{ left: number, top: number, right: number, bottom: number }} Box */
 /** @typedef {import('#utils/uiPersist.js').UiStorage} UiStorage */
@@ -58,13 +59,27 @@ export function loadToolbar(defaults = TOOLBAR_DEFAULTS, storage) {
 }
 
 /**
- * Persist the position and the autohide flag (Req 2.6). Never throws.
+ * The stored Toolbar_Labels setting (`ui.toolbar.labels`, Req 38.2): true or
+ * false once the user has set it, else null (the Primary_Pointer default).
+ * @param {UiStorage | null} [storage]
+ * @returns {boolean | null}
+ */
+export function loadLabels(storage) {
+  const rec = uiGet(TOOLBAR_KEY, /** @type {unknown} */ (undefined), storage);
+  const v = rec !== null && typeof rec === 'object' ? /** @type {any} */ (rec).labels : null;
+  return typeof v === 'boolean' ? v : null;
+}
+/**
+ * Persist the position, the autohide flag (Req 2.6), and a set Toolbar_Labels
+ * setting (Req 38.2; a null `labels` is left out). Never throws.
  * @param {ToolbarRecord} rec - Extra fields are ignored.
  * @param {UiStorage | null} [storage]
  * @returns {boolean} True when the record was stored.
  */
 export function saveToolbar(rec, storage) {
-  return uiSet(TOOLBAR_KEY, { x: rec.x, y: rec.y, autohide: Boolean(rec.autohide) }, storage);
+  const out = { x: rec.x, y: rec.y, autohide: Boolean(rec.autohide) };
+  const labels = typeof rec.labels === 'boolean' ? { labels: rec.labels } : {};
+  return uiSet(TOOLBAR_KEY, { ...out, ...labels }, storage);
 }
 
 /**
@@ -88,7 +103,8 @@ export function placeToolbar(x, y, size, bounds) {
 export function inRevealZone(p, bar, mount, margin = REVEAL_PX) {
   const near = (v, lo, hi) => v >= lo - margin && v <= hi + margin;
   const nearBar = near(p.x, bar.left, bar.right) && near(p.y, bar.top, bar.bottom);
-  const nearEdge = p.x >= mount.left && p.x <= mount.right && p.y >= mount.top && p.y <= mount.top + margin;
+  const nearEdge =
+    p.x >= mount.left && p.x <= mount.right && p.y >= mount.top && p.y <= mount.top + margin;
   return nearBar || nearEdge;
 }
 

@@ -1,0 +1,92 @@
+/* floating-panel head — the Panel_Grip on the move handle and the look of
+   the direct-transition and close buttons (canvas-first-ui task 29.3; Req
+   40.1, 40.2, 40.7, 17.1; floatingPanelButtons.js). Each button keeps its
+   44 x 44 CSS px target (.fp-btn, floating-panel.css); the action glyphs
+   draw at 16 px on a 30 px chip inside it, so the header stays neat and one
+   row. */
+floating-panel {
+  /* The move handle: the Panel_Grip, then the panel's 20 px icon. */
+  & .fp-handle {
+    gap: 3px;
+    cursor: grab;
+  }
+
+  /* Panel_Grip: a 2 x 3 dot grip, the usual "drag me" mark. */
+  & .fp-panel-grip {
+    flex: none;
+    width: 8px;
+    height: 15px;
+    margin-left: -2px;
+    background: radial-gradient(circle, currentcolor 1.2px, transparent 1.7px) 0 0 / 4px 5px;
+    color: rgb(148 163 184);
+    transition: color 150ms ease;
+  }
+
+  & :is(.fp-handle:hover, .fp-handle:focus-visible, .fp[data-dragging] .fp-handle) .fp-panel-grip {
+    color: rgb(34 211 238);
+  }
+
+  /* Direct-transition and close buttons: a quiet glyph on a chip that lights on hover. */
+  & .fp-act {
+    color: rgb(148 163 184);
+
+    &:hover {
+      background: transparent;
+      color: rgb(255 255 255);
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+
+    & app-icon {
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 0.5rem;
+      transition: background-color 150ms ease;
+    }
+
+    & app-icon .icon {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    &:hover app-icon {
+      background: rgb(30 41 59 / 90%);
+    }
+
+    &:focus-visible app-icon {
+      outline: 2px solid rgb(34 211 238);
+    }
+  }
+
+  & .fp-close:hover app-icon {
+    background: rgb(127 29 29 / 70%);
+  }
+
+  /* A bar narrower than 21rem (the 20rem Reaction log): the three buttons
+     still fit, so the title gives its room to the summary line; the region
+     and the move handle keep the panel's name. */
+  & .fp {
+    container: fp / inline-size;
+  }
+
+  @container fp (width < 21rem) {
+    & .fp[data-state='bar'] .fp-title {
+      display: none;
+    }
+
+    & .fp[data-state='bar'] .fp-body {
+      padding-left: 0.25rem;
+    }
+  }
+}
+
+/* Reduced_Motion: no transitions (Req 17.3). */
+@media (prefers-reduced-motion: reduce) {
+  floating-panel :is(.fp-panel-grip, .fp-act app-icon) {
+    transition: none;
+  }
+}

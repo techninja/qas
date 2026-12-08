@@ -14,6 +14,7 @@ import {
   inRevealZone,
   isDocked,
   isTap,
+  loadLabels,
   loadToolbar,
   placeToolbar,
   roveIndex,
@@ -206,5 +207,29 @@ test('toolbarFace marks the active Tool and reflects toggle, popover, and pause 
   assert.deepEqual(
     [face('panels', { panelsHidden: true }).pressed, face('panels', { panelsHidden: true }).icon],
     [true, 'panels-hidden'],
+  );
+});
+test('ui.toolbar keeps a set Toolbar_Labels setting and reads it back (task 29.1, Req 38.2)', () => {
+  const s = memoryStorage();
+  assert.equal(loadLabels(s), null, 'unset on first load');
+  saveToolbar({ x: 1, y: 2, autohide: true, labels: null }, s);
+  assert.equal(s.map.get('ui.toolbar'), '{"x":1,"y":2,"autohide":true}', 'null is left out');
+  assert.equal(loadLabels(s), null);
+  saveToolbar({ x: 1, y: 2, autohide: true, labels: false }, s);
+  assert.equal(s.map.get('ui.toolbar'), '{"x":1,"y":2,"autohide":true,"labels":false}');
+  assert.deepEqual(
+    [loadLabels(s), loadToolbar(undefined, s)],
+    [false, { x: 1, y: 2, autohide: true }],
+  );
+  saveToolbar({ x: 1, y: 2, autohide: true, labels: true }, s);
+  assert.equal(loadLabels(s), true);
+  s.map.set('ui.toolbar', '{"x":1,"y":2,"autohide":true,"labels":"yes"}');
+  assert.equal(loadLabels(s), null, 'a wrong-typed setting counts as unset');
+  s.map.set('ui.toolbar', 'null');
+  assert.equal(loadLabels(s), null);
+  s.map.set('ui.toolbar', 'not json');
+  assert.equal(
+    quiet(() => loadLabels(s)),
+    null,
   );
 });

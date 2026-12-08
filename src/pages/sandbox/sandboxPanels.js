@@ -5,7 +5,8 @@
  * species list and the reaction log when their panel opens and on the
  * page's slow tick, re-places the panels once the shell has its layout and
  * whenever the Toolbar moves (docked panels sit below it), binds the
- * Hide_All_Toggle's `H` key (sandboxPanelsHide.js), and keeps the canvases
+ * Hide_All_Toggle's `H` key (sandboxPanelsHide.js) and the Panels_Menu that
+ * reopens a closed panel (sandboxPanelsMenu.js, task 29.3), and keeps the canvases
  * in the layer and in the Developer_Drawer sized to their boxes when a
  * panel changes state or the drawer opens.
  * @module pages/sandbox/sandboxPanels
@@ -17,6 +18,7 @@ import { relayout } from '#molecules/floating-panel/floatingPanelPlace.js';
 import { layoutDock } from '#molecules/floating-panel/floatingPanelDock.js';
 import { renderActiveMoleculesPanel, renderReactionLog } from '#sim/ui.js';
 import { bindHideAllKey } from '#pages/sandbox/sandboxPanelsHide.js';
+import { bindPanelsMenu } from '#pages/sandbox/sandboxPanelsMenu.js';
 
 export {
   hideAllPanels,
@@ -134,4 +136,5 @@ export function bindPanels(layer = document.getElementById('panelLayer')) {
     });
   }
   bindHideAllKey(layer.ownerDocument);
+  bindPanelsMenu(layer);
 }

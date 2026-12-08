@@ -1,9 +1,10 @@
 /**
  * Floating_Panel state model (Requirement 3): the three Panel_States, the pure
- * `nextPanelState` cycle, the migration of the retired states, position
+ * `nextPanelState` cycle and `directTargets` (the Panel_Header's direct
+ * transitions, Req 40.2, 40.3), the migration of the retired states, position
  * clamping, and the persisted `ui.panel.<id>` record (`{ state, x, y, dock,
- * h }`, design § 6 Panel model rework). The dock side and dock slots are
- * re-exported from `utils/panelDock.js`.
+ * h, closed? }`, design § 6, § 33; `closed` is written only while set, Req
+ * 40.4). The dock side and dock slots are re-exported from `utils/panelDock.js`.
  *
  * Pure apart from `loadPanel` / `savePanel`, which go through
  * `utils/uiPersist.js` and so never throw.
@@ -18,8 +19,9 @@ export { DOCK_SIDES, dockSide, dockSlots, normalizeDock } from '#utils/panelDock
 /** @typedef {import('#utils/panelDock.js').DockSide} DockSide */
 /**
  * `h` is the window height set with the resize grip, in CSS px; 0 fits the
- * window to its content.
- * @typedef {{ state: PanelState, x: number, y: number, dock: DockSide, h: number }} PanelRecord
+ * window to its content. `closed` hides the panel until the Panels_Menu reopens it.
+ * @typedef {{ state: PanelState, x: number, y: number, dock: DockSide, h: number,
+ *   closed: boolean }} PanelRecord
  */
 /** @typedef {import('#utils/uiPersist.js').UiStorage} UiStorage */
 
@@ -66,6 +68,17 @@ export function nextPanelState(s) {
   return PANEL_STATES[(i + 1) % PANEL_STATES.length];
 }
 
+/** The Panel_State the Panels_Menu reopens a closed panel to (Req 40.5). */
+export const REOPEN_STATE = /** @type {PanelState} */ ('window');
+
+/**
+ * The Panel_States a panel in `s` offers as direct-transition buttons: every
+ * other state, in cycle order (Req 40.2, 40.3). Each sets its state at once.
+ * @param {unknown} s
+ * @returns {PanelState[]}
+ */
+export const directTargets = (s) => PANEL_STATES.filter((t) => t !== migratePanelState(s));
+
 /** @param {number} v @param {number} max */
 const fit = (v, max) =>
   Math.min(Math.max(0, Math.round(Number.isFinite(v) ? v : 0)), Math.max(0, Math.floor(max)));
@@ -91,9 +104,10 @@ const windowHeight = (h) => (typeof h === 'number' && h > 0 ? Math.round(h) : 0)
 export const panelKey = (id) => `panel.${id}`;
 
 /**
- * Read a panel's persisted record (Req 3.6). Missing, corrupt, or
+ * Read a panel's persisted record (Req 3.6, 40.4). Missing, corrupt, or
  * wrong-shaped fields fall back one by one to `defaults`; a retired state is
  * migrated (Req 3.13) and an unknown one falls back to the default state.
+ * Only a stored `closed: true` closes the panel.
  * @param {string} id
  * @param {{ state?: unknown, x: number, y: number, dock?: unknown, h?: unknown }} defaults
  * @param {UiStorage | null} [storage] - Defaults to the page's local storage.
@@ -103,8 +117,8 @@ export function loadPanel(id, defaults, storage) {
   const state = migratePanelState(defaults.state);
   const dock = normalizeDock(defaults.dock);
   const { x, y } = defaults;
-  /** @type {{ state: string, x: number, y: number, dock: string, h: number }} */
-  const fallback = { state, x, y, dock, h: windowHeight(defaults.h) };
+  /** @type {{ state: string, x: number, y: number, dock: string, h: number, closed: boolean }} */
+  const fallback = { state, x, y, dock, h: windowHeight(defaults.h), closed: false };
   const rec = uiGet(panelKey(id), fallback, storage);
   return {
     state: migratePanelState(rec.state, state),
@@ -112,19 +126,22 @@ export function loadPanel(id, defaults, storage) {
     y: rec.y,
     dock: rec.dock === 'left' || rec.dock === 'right' ? rec.dock : dock,
     h: windowHeight(rec.h),
+    closed: rec.closed === true,
   };
 }
 
 /**
- * Persist a panel's state, position, dock side, and window height (Req 3.6).
- * Never throws.
+ * Persist a panel's state, position, dock side, window height, and, while
+ * set, its `closed` flag (Req 3.6, 40.4), so an open panel's record is
+ * unchanged from before task 29.3. Never throws.
  * @param {string} id
- * @param {{ state: unknown, x: number, y: number, dock?: unknown, h?: unknown }} rec - Extra fields are ignored.
+ * @param {{ state: unknown, x: number, y: number, dock?: unknown, h?: unknown, closed?: unknown }} rec - Extra fields are ignored.
  * @param {UiStorage | null} [storage] - Defaults to the page's local storage.
  * @returns {boolean} True when the record was stored.
  */
 export function savePanel(id, rec, storage) {
   const { x, y } = rec;
-  const state = migratePanelState(rec.state);
-  return uiSet(panelKey(id), { state, x, y, dock: normalizeDock(rec.dock), h: windowHeight(rec.h) }, storage);
+  const out = { state: migratePanelState(rec.state), x, y, dock: normalizeDock(rec.dock) };
+  const closed = rec.closed === true ? { closed: true } : {};
+  return uiSet(panelKey(id), { ...out, h: windowHeight(rec.h), ...closed }, storage);
 }

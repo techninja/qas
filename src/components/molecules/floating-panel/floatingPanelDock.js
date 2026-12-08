@@ -43,15 +43,16 @@ export function dockTop(layer, side, width) {
 }
 
 /**
- * Lay out every shown, docked `<floating-panel>` child of `layer`: set each
- * one's `dockTop` and `dockHeight` (changed values only, so a render that
- * calls this again settles). Before layout (a 0 px layer) nothing changes.
+ * Lay out every shown (neither hidden nor closed), docked `<floating-panel>`
+ * child of `layer`: set each one's `dockTop` and `dockHeight` (changed values
+ * only, so a render that calls this again settles). Before layout (a 0 px
+ * layer) nothing changes.
  * @param {HTMLElement | null | undefined} layer
  */
 export function layoutDock(layer) {
   if (!layer?.clientHeight) return;
   const docked = /** @type {PanelHost[]} */ ([...layer.children]).filter(
-    (p) => p.localName === 'floating-panel' && p.state === 'docked' && !p.hidden,
+    (p) => p.localName === 'floating-panel' && p.state === 'docked' && !p.hidden && !p.closed,
   );
   for (const side of DOCK_SIDES) {
     const col = docked.filter((p) => p.dock === side);

@@ -10,10 +10,18 @@
  * hold it). Hidden is `opacity: 0` with no pointer events, so Tab still
  * reaches the bar and reveals it. The fade is CSS; Reduced_Motion turns it
  * off (app-toolbar.css, Req 2.5).
+ *
+ * While hidden, the Toolbar_Handle (appToolbarChip.js) marks the bar's place
+ * (Req 38.6, task 29.1): a tap on it reveals the bar, except a tap on its
+ * Tool_Chip, which runs the chip's own action (Req 38.17, 38.18).
  * @module components/organisms/app-toolbar/appToolbarHide
  */
 import { inRevealZone, isTap } from '#utils/toolbarState.js';
 import { rootOf } from './appToolbarMove.js';
+
+/** True when `e` lands on the Tool_Chip. @param {Event} e */
+const onChip = (e) =>
+  Boolean(/** @type {Element | null} */ (e.target)?.closest?.('[data-tb-chip]'));
 
 /**
  * @typedef {HTMLElement & { autohide: boolean, idleMs: number, shown: boolean,
@@ -84,7 +92,8 @@ export function bootAutohide(host) {
     pointerup: (e) => {
       const d = s.downs.get(e.pointerId);
       s.downs.delete(e.pointerId);
-      if (host.shown || (d && isTap(d, { x: e.clientX, y: e.clientY }))) reveal(host);
+      const tap = d && isTap(d, { x: e.clientX, y: e.clientY }) && !onChip(e);
+      if (host.shown || tap) reveal(host);
     },
     pointercancel: (e) => s.downs.delete(e.pointerId),
   };
@@ -109,6 +118,22 @@ export function onLeave(host) {
   const s = states.get(host);
   if (s) s.hover = false;
   arm(host);
+}
+
+/**
+ * Reveal the bar from its Toolbar_Handle (Req 38.6, 38.18). The handle hides
+ * as the bar shows, so a handle button holding focus hands it to the bar's
+ * roving tab stop.
+ * @param {HideHost} host
+ */
+export function showBar(host) {
+  const a = host.ownerDocument.activeElement;
+  const tab = host.querySelector(':scope > [data-tb-tab]');
+  const focused = Boolean(a && tab?.contains(a));
+  reveal(host);
+  if (!focused) return;
+  const stop = rootOf(host)?.querySelector('.tb-tools [tabindex="0"]');
+  /** @type {HTMLElement | null | undefined} */ (stop)?.focus();
 }
 
 /** Keyboard focus entering the bar reveals it (Req 17.2). @param {HideHost} host */

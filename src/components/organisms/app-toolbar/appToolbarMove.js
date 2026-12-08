@@ -12,7 +12,7 @@ import { NUDGE_FAST, NUDGE_PX, isDocked, placeToolbar, saveToolbar } from '#util
 
 /**
  * @typedef {HTMLElement & { x: number, y: number, autohide: boolean,
- *   dragging: boolean }} MoveHost
+ *   dragging: boolean, labelsPref?: boolean | null }} MoveHost
  */
 
 /** @type {Record<string, [number, number]>} */
@@ -67,8 +67,9 @@ export function moveTo(host, x, y) {
 /** Re-clamp after a render or a resize. @param {MoveHost} host */
 export const keepInBounds = (host) => moveTo(host, host.x, host.y);
 
-/** Save `ui.toolbar`. @param {MoveHost} host */
-export const persist = (host) => saveToolbar({ x: host.x, y: host.y, autohide: host.autohide });
+/** Save `ui.toolbar`, the Toolbar_Labels setting included once set. @param {MoveHost} host */
+export const persist = (host) =>
+  saveToolbar({ x: host.x, y: host.y, autohide: host.autohide, labels: host.labelsPref });
 
 /** @param {MoveHost} host @param {PointerEvent} e */
 export function onDragStart(host, e) {

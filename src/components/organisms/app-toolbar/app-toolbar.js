@@ -7,19 +7,27 @@
  *     <div data-tb-popover="spawn">…spawn controls…</div>
  *   </app-toolbar>
  *
- * - Tools: the grab Tools (Optical_Tweezer, AFM_Tip) and the Slingshot
- *   select through `trapTool.selectTool(id)` (`#sim/trapTool.js`, persisted
- *   as `ui.tool`), are `aria-pressed`, and fire `toolchange` `{ tool }`.
+ * - Tools: the Explore_Tool, the grab Tools, and the Slingshot select
+ *   through `trapTool.selectTool(id)` (`#sim/trapTool.js`, persisted as
+ *   `ui.tool`), are `aria-pressed`, and fire `toolchange` `{ tool }`. They
+ *   draw in their Interaction_Context groups (task 29.1, Req 38.9–38.11).
  *   `trapTool` defaults to `createTrapTool()`; assign the pointer's instance
  *   to share it (the page's starts on the Device_Default_Tool).
  * - Actions: every other button fires a bubbling `toolbar-action`
  *   `{ action }`; the page binds them (`#pages/sandbox/sandboxEventsToolbar.js`).
  *   `spawn` also toggles the popover, `autohide` toggles autohide.
- * - State the page mirrors in: `paused`, `audio`, `drawerOpen`, `panelsHidden`,
- *   `fullscreen`, `fullscreenSupported` (false omits the Fullscreen_Toggle),
- *   and `cloudMode` (the Cloud_Mode button's face).
- * - Position and autohide persist as `ui.toolbar` `{ x, y, autohide }`;
- *   `x < 0` is docked (centred on the top edge, the first-load default).
+ * - Brand_Button (task 29.2, Req 39): the first item toggles the About_Sheet,
+ *   a popover holding the `data-tb-popover="brand"` child (appToolbarBrand.js).
+ * - State the page mirrors in: `paused`, `audio`, `audioArmed`, `drawerOpen`, `panelsHidden`,
+ *   `panelsClosed`, `fullscreen`, `fullscreenSupported` (false omits the Fullscreen_Toggle),
+ *   `cloudMode` (the Cloud_Mode face), `cloudsWhy` (why it is disabled, 31.2), and `canUndo`.
+ * - Position, autohide, and a set Toolbar_Labels setting persist as
+ *   `ui.toolbar` `{ x, y, autohide, labels? }`; `x < 0` is docked (centred
+ *   on the top edge, the first-load default). The labels show by default
+ *   while `pointerFine` is false, a coarse Primary_Pointer (appToolbarLabels.js).
+ * - Discoverability (task 29.1, Req 38): a long press shows a button's
+ *   tooltip instead of activating it (appToolbarTip.js); while autohidden a
+ *   Toolbar_Handle with the Tool_Chip stays (appToolbarChip.js).
  * - Toolbar_Overflow (Req 29): the row is measured against the mount width
  *   (on render and on mount resizes) and the controls that do not fit move
  *   into a popover behind a trailing "more" button (appToolbarOverflow.js).
@@ -34,10 +42,12 @@ import { define } from 'hybrids';
 import '#atoms/app-icon/app-icon.js';
 import { DEFAULT_TOOL, createTrapTool } from '#sim/trapTool.js';
 import { DEFAULT_CLOUD_MODE } from '#sim/splat/splatCloudMode.js';
-import { AUTOHIDE_MS, TOOLBAR_DEFAULTS, loadToolbar } from '#utils/toolbarState.js';
+import { AUTOHIDE_MS, TOOLBAR_DEFAULTS, loadLabels, loadToolbar } from '#utils/toolbarState.js';
 import { keepInBounds, rootOf } from './appToolbarMove.js';
 import { bootAutohide, reveal } from './appToolbarHide.js';
 import { handlers } from './appToolbarActions.js';
+import { labelsShown } from './appToolbarLabels.js';
+import { bootTip } from './appToolbarTip.js';
 import { adopt, placeOverflow } from './appToolbarSlot.js';
 import { fitOverflow, watchOverflow } from './appToolbarOverflow.js';
 import { toolbarTemplate } from './appToolbarTemplate.js';
@@ -45,15 +55,17 @@ import { toolbarTemplate } from './appToolbarTemplate.js';
 export { selectTool } from './appToolbarActions.js';
 
 /**
- * Restore `ui.toolbar`, take the popover content, and watch pointer input,
- * outside presses (close the popover), and resizes (re-clamp, refit).
+ * Restore `ui.toolbar`, take the popovers' content, and watch pointer input,
+ * long presses, outside presses (close the popover), and resizes (re-clamp,
+ * refit).
  * @param {any} host
  */
 function boot(host) {
   adopt(host);
-  Object.assign(host, loadToolbar(host));
+  Object.assign(host, loadToolbar(host), { labelsPref: loadLabels() });
   const stopHide = bootAutohide(host);
   const stopFit = watchOverflow(host);
+  const stopTip = bootTip(host);
   const win = host.ownerDocument.defaultView ?? globalThis;
   const onResize = () => keepInBounds(host);
   const onPress = (/** @type {PointerEvent} */ e) => {
@@ -64,6 +76,7 @@ function boot(host) {
   return () => {
     stopHide();
     stopFit();
+    stopTip();
     win.removeEventListener('resize', onResize);
     win.removeEventListener('pointerdown', onPress, true);
   };
@@ -80,7 +93,7 @@ export default define({
   /** False while autohidden. */
   shown: true,
   dragging: false,
-  /** Key of the open popover (`spawn`, or `more` for the Toolbar_Overflow), '' when closed. */
+  /** Open popover (`spawn`, `brand`, `panes`, `place`, `more` the overflow), '' when closed. */
   popover: '',
   /** Space-separated keys of the controls in the Toolbar_Overflow ('' = all on the row). */
   overflow: '',
@@ -88,17 +101,30 @@ export default define({
   focusKey: '',
   /** Active Tool id (a TOOL_IDS id), mirrored from `trapTool`. */
   tool: DEFAULT_TOOL,
+  /** The Device_Default_Tool the Tool_Chip returns to; the page sets it (Req 28, 38.17). */
+  defaultTool: DEFAULT_TOOL,
+  /** The Element_Palette's chosen element, on the Tool_Chip with the Place_Tool (task 30). */
+  element: '',
+  canUndo: false, // Edit_Undo has an edit to undo: the Undo button is enabled (task 30.2)
+  /** The Primary_Pointer is fine; the page sets it once (`devicePointer`, Req 28.7). */
+  pointerFine: true,
+  /** The persisted Toolbar_Labels setting (`ui.toolbar.labels`), null while unset (Req 38.2). */
+  labelsPref: null,
+  /** True while the Toolbar_Labels show (Req 38.1, 38.2). */
+  labels: (host) => labelsShown({ fine: host.pointerFine }, host.labelsPref),
   paused: false,
   audio: false,
+  audioArmed: false, // the Audio_Arm waits for the first gesture: the armed face (Req 42.7)
   drawerOpen: false,
-  /** True while the Hide_All_Toggle hides the panels (Req 3.14). */
-  panelsHidden: false,
+  panelsHidden: false, // true while the Hide_All_Toggle hides the panels (Req 3.14)
+  /** True while a panel is closed: shows the Panels_Menu item (toolbarPanes.js, Req 40.5). */
+  panelsClosed: false,
   /** Shows the Fullscreen_Toggle; the page sets it from `fullscreenApi` (Req 25.1, 25.2). */
   fullscreenSupported: false,
   /** True while the page is in fullscreen (the Fullscreen_Toggle face, Req 25.5, 25.6). */
   fullscreen: false,
-  /** The Cloud_Mode drawn (the `clouds` button face, Req 30.24); the page mirrors it in. */
-  cloudMode: DEFAULT_CLOUD_MODE,
+  cloudMode: DEFAULT_CLOUD_MODE, // the Cloud_Mode drawn: the `clouds` button face (Req 30.24)
+  cloudsWhy: '', // why clouds cannot draw, '' while they can: disables `clouds` (Req 41.2)
   /** Id of the drawer the developer button opens (its `aria-controls`). */
   drawer: '',
   /** A `createTrapTool()` instance; one is created on connect when unset. */

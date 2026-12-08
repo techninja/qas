@@ -4,7 +4,8 @@
  * (the Slingshot Tool included, wrapping at the ends), and Enter and Space
  * activate the focused control, including Tool selection (Req 4.3); at
  * 768 px the more button is a roving stop that opens the Toolbar_Overflow
- * with its own arrow-key stop and Escape back to the button (Req 29.5).
+ * with its own arrow-key stop, and choosing an item closes it with focus
+ * back on the button (Req 29.5, 38.7).
  */
 import { expect } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
@@ -26,15 +27,29 @@ describe('app-toolbar keyboard', () => {
   const focused = () => /** @type {HTMLElement} */ (document.activeElement)?.dataset?.toolbarItem;
 
   it('keeps one tab stop and moves it with the arrow keys, Home, and End', async () => {
-    const { root } = await mount();
+    // 1440 px: the whole row fits with no overflow (at 1280 px Labels and Autohide overflow, task 30.1).
+    const { root } = await mountAt(1440, undefined, 900);
     expect(tabStops(root).map((b) => b.dataset.toolbarItem)).to.deep.equal([FIRST]);
+    expect(FIRST, 'the Brand_Button leads (task 29.2)').to.equal('brand');
     item(root, FIRST).focus();
+    await sendKeys({ press: 'ArrowRight' });
+    expect(focused(), 'then the Explore context (task 29.1)').to.equal('explore');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(focused(), 'Fit_View, in the Explore group').to.equal('fit');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(focused(), 'into the Push/pull group').to.equal('tweezer');
     await sendKeys({ press: 'ArrowRight' });
     expect(focused()).to.equal('afm');
     await sendKeys({ press: 'ArrowRight' });
     expect(focused(), 'the Force_Hand is a Tool stop').to.equal('hand');
     await sendKeys({ press: 'ArrowRight' });
     expect(focused(), 'the Slingshot is a Tool stop').to.equal('slingshot');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(focused(), 'into the Build group: the Place_Tool (task 30.1)').to.equal('place');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(focused(), 'the Erase_Tool (task 30.2)').to.equal('erase');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(focused(), 'Undo, a stop while disabled too (aria-disabled)').to.equal('undo');
     await sendKeys({ press: 'ArrowRight' });
     expect(focused()).to.equal('lab');
     await sendKeys({ press: 'End' });
@@ -50,7 +65,7 @@ describe('app-toolbar keyboard', () => {
     expect(
       tabStops(root).map((b) => b.dataset.toolbarItem),
       'tabindex follows focus',
-    ).to.deep.equal(['afm']);
+    ).to.deep.equal(['explore']);
   });
 
   it('selects a Tool with Enter and runs actions with Enter and Space', async () => {
@@ -101,26 +116,40 @@ describe('app-toolbar keyboard', () => {
     expect(document.activeElement, 'End reaches the more button').to.equal(more);
     await sendKeys({ press: 'Enter' });
     await settle();
+    // The Brand_Button (task 29.2), Place (task 30.1), Erase, and Undo (task 30.2) took row
+    // places: Cool leads.
     expect([pop.hidden, more.getAttribute('aria-expanded'), focused()]).to.deep.equal([
       false,
       'true',
-      'developer',
+      'cold',
     ]);
     await sendKeys({ press: 'ArrowDown' });
-    expect(focused(), 'the Cloud_Mode button, after the drawer (task 21.5)').to.equal('clouds');
+    expect(focused()).to.equal('spark');
     await sendKeys({ press: 'ArrowDown' });
-    expect(focused()).to.equal('panels');
+    expect(focused()).to.equal('reset');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(focused()).to.equal('clear');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(focused()).to.equal('audio');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(focused()).to.equal('developer');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(focused(), 'the Cloud_Mode button, after the drawer (task 21.5)').to.equal('clouds');
     await sendKeys({ press: 'End' });
     expect(focused()).to.equal('autohide');
     await sendKeys({ press: 'ArrowDown' });
-    expect(focused(), 'wraps inside the popover').to.equal('developer');
+    expect(focused(), 'wraps inside the popover').to.equal('cold');
+    for (let i = 0; i < 5; i++) await sendKeys({ press: 'ArrowDown' });
     await sendKeys({ press: 'Enter' });
     await settle();
     expect(actions).to.deep.equal([{ action: 'developer' }]);
+    // Choosing it closed the overflow and left focus on the more button (Req 38.7).
+    expect([pop.hidden, more.getAttribute('aria-expanded')]).to.deep.equal([true, 'false']);
+    expect(document.activeElement, 'focus back on the more button').to.equal(more);
     expect(
       tabStops(root).map((b) => b.dataset.toolbarItem ?? 'more'),
-      'the row stop stays on the more button',
-    ).to.deep.equal(['more', 'developer']);
+      'the row stop is the more button',
+    ).to.deep.equal(['more', 'cold']);
     await sendKeys({ press: 'Escape' });
     await settle();
     expect([pop.hidden, document.activeElement]).to.deep.equal([true, more]);

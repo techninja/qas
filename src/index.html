@@ -39,35 +39,17 @@
     </script>
   </head>
   <body class="flex flex-col bg-[#060913] text-slate-100">
-    <!-- Top Telemetry Bar -->
-    <header id="appHeader" class="shrink-0 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-bold text-white mono text-sm">Ψ²</div>
-        <div>
-          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Quantum Atomic Sandbox</h1>
-          <p class="text-[11px] text-slate-400 hidden sm:block">Stochastic Electron Probability Clouds · Morse Potential Bonding · Isotope Inertia · Quark QCD</p>
-        </div>
-      </div>
-      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-        <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center gap-2">
-          <span class="text-[11px] text-slate-400">Solution pH</span>
-          <span id="readoutPh" class="text-xs sm:text-sm font-semibold mono text-emerald-400">7.00</span>
-          <span id="readoutPhLabel" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Neutral</span>
-        </div>
-        <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center gap-2">
-          <span class="text-[11px] text-slate-400">Bond ΣE</span>
-          <span id="readoutEnergy" class="text-xs sm:text-sm font-semibold mono text-cyan-400">0.0 kJ/mol</span>
-        </div>
-        <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center gap-2">
-          <span class="text-[11px] text-slate-400">Last ΔH</span>
-          <span id="readoutDeltaH" class="text-xs sm:text-sm font-semibold mono text-amber-400">0.0 kJ/mol</span>
-        </div>
-        <!-- The Audio toggle moved into the app-toolbar (task 9.2). -->
-      </div>
-    </header>
     <!--
-      Canvas-first shell (Req 1.1, 1.2). #appShell fills the viewport below the
-      header; #canvasContainer fills #appShell. Every control floats over the
+      No page header (task 29.2, Req 39): the former #appHeader collapsed into
+      the toolbar's Brand_Button, whose About_Sheet (#aboutSheet, in the
+      app-toolbar below) holds the branding, the subtitle, and the pH /
+      bond ΣE / last ΔH readouts with their ids. The page heading stays for
+      assistive tech.
+    -->
+    <h1 class="sr-only">Quantum Atomic Sandbox</h1>
+    <!--
+      Canvas-first shell (Req 1.1, 1.2). #appShell fills the whole viewport;
+      #canvasContainer fills #appShell. Every control floats over the
       canvas in one of four full-bounds overlay layers (pointer-events: none on
       the layer, auto on its children), bottom to top:
         #panelLayer   — Floating_Panels: Inspector, reaction log, species, Energy_Readout (task 9.5)
@@ -109,9 +91,12 @@
           the summary (floating-panel-states.css). x="9999" / y="9999" place a
           panel at the right / bottom edge: the panel clamps its position
           inside this layer. The toolbar's eye button and the H key hide and
-          show them all (sandboxPanelsHide.js).
+          show them all (sandboxPanelsHide.js). Each header has a grip, direct
+          collapse / open / dock buttons, and a close button (`closable`); a
+          closed panel stays closed across loads until the toolbar's Panels
+          menu reopens it (task 29.3, sandboxPanelsMenu.js).
         -->
-        <floating-panel id="panelInspector" panel-id="inspector" label="Inspector" icon="panel-inspector" state="bar" x="9999" y="66">
+        <floating-panel id="panelInspector" panel-id="inspector" label="Inspector" icon="panel-inspector" closable state="bar" x="9999" y="66">
           <p id="inspSummary" data-fp-summary class="min-w-0 truncate text-xs text-slate-300">Tap an atom to inspect it</p>
           <div data-fp-detail class="flex flex-col gap-3">
             <p id="inspEmpty" class="text-xs text-slate-400 leading-snug">Tap an atom to select its molecule, then tap it again to inspect just that atom.</p>
@@ -182,7 +167,7 @@
             </div>
           </div>
         </floating-panel>
-        <floating-panel id="panelSpecies" panel-id="species" label="Species" icon="panel-species" state="bar" x="9999" y="120">
+        <floating-panel id="panelSpecies" panel-id="species" label="Species" icon="panel-species" closable state="bar" x="9999" y="120">
           <div class="flex items-center gap-2 min-w-0">
             <span id="activeMolCountBadge" class="shrink-0 text-[10px] mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">0 species</span>
             <span id="activeMolTop" data-fp-summary class="min-w-0 truncate text-[11px] mono text-emerald-300"></span>
@@ -192,7 +177,7 @@
             <div id="activeMoleculesList" class="flex flex-col gap-2"></div>
           </div>
         </floating-panel>
-        <floating-panel id="panelReactionLog" panel-id="reaction-log" label="Reaction log" icon="panel-reactions" state="bar" x="368" y="9999" style="--fp-width: 20rem">
+        <floating-panel id="panelReactionLog" panel-id="reaction-log" label="Reaction log" icon="panel-reactions" closable state="bar" x="368" y="9999" style="--fp-width: 20rem">
           <p id="reactionLogLatest" data-fp-summary class="min-w-0 truncate text-[11px] text-slate-300">No reactions yet</p>
           <div data-fp-detail class="flex flex-col gap-2">
             <div class="flex items-center justify-between gap-2">
@@ -202,7 +187,7 @@
             <div id="reactionLogList" class="flex flex-col gap-2 text-xs mono"></div>
           </div>
         </floating-panel>
-        <floating-panel id="panelEnergy" panel-id="energy" label="Energy" icon="panel-energy" state="bar" x="8" y="9999" style="--fp-width: 22rem">
+        <floating-panel id="panelEnergy" panel-id="energy" label="Energy" icon="panel-energy" closable state="bar" x="8" y="9999" style="--fp-width: 22rem">
           <energy-readout id="energyReadout"></energy-readout>
         </floating-panel>
         <!-- The quark, Morse and molecule JSON developer views are in the Developer_Drawer (#developerDrawer). -->
@@ -224,6 +209,22 @@
           when the drawer or their section opens.
         -->
         <developer-drawer id="developerDrawer">
+          <!-- Renderer_Readout (task 31.1, Req 41.1): which renderer draws the orbital clouds and why: WebGPU available / lost / absent and the reason, the kind drawn, the atom count against the Canvas cloud limit, and crossOriginIsolated (the SharedArrayBuffer Snapshot transport) (pages/sandbox/sandboxRendererReadout.js, sim/splat/splatStatus.js). It refreshes once per frame only while this section and the drawer are open. -->
+          <details class="dd-section" data-dd-section="renderer" open>
+            <summary>Renderer</summary>
+            <div class="dd-section-body">
+              <div id="rendererReadout" class="dd-readout" data-tone="checking">
+                <p class="dd-readout-verdict" data-rr="verdict">Starting the orbital layer</p>
+                <p class="dd-readout-hint" data-rr="hint" hidden></p>
+                <dl class="dd-readout-rows">
+                  <div><dt>WebGPU</dt><dd data-rr="gpu" data-status="checking">checking</dd></div>
+                  <div><dt>Renderer</dt><dd data-rr="kind">–</dd></div>
+                  <div><dt>Atoms</dt><dd data-rr="atoms">–</dd></div>
+                  <div><dt>Isolated</dt><dd data-rr="isolated">–</dd></div>
+                </dl>
+              </div>
+            </div>
+          </details>
           <details class="dd-section" data-dd-section="bath" open>
             <summary>Bath &amp; forces</summary>
             <div class="dd-section-body text-xs">
@@ -272,7 +273,9 @@
             <summary>Render toggles</summary>
             <div id="renderToggles" class="flex flex-wrap items-center gap-x-3 px-3 pb-3 text-xs text-slate-300">
               <!-- Gaussian Splats: the orbital clouds and their renderer choice (sim/splat/splatChoice.js, task 15.2). |Ψ|² Cloud Dots: the Canvas_Renderer's dots, drawn only on atoms added on this page. -->
-              <label class="flex items-center gap-1.5 cursor-pointer" title="Orbital clouds: WebGPU splats where WebGPU works, else canvas splats up to 64 atoms and the canvas glow above that. Off: no clouds."><input type="checkbox" id="chkGaussian" checked class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Gaussian Splats</span></label>
+              <label class="flex items-center gap-1.5 cursor-pointer" title="Orbital clouds: WebGPU splats where WebGPU works, else canvas splats up to 64 atoms and the canvas glow above that. Off: no clouds."><input type="checkbox" id="chkGaussian" checked aria-describedby="gaussianWhy" class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Gaussian Splats</span></label>
+              <!-- Why the clouds cannot draw, shown only then; the toggle still shows or hides the plain glow (pages/sandbox/sandboxCloudGate.js, task 31.2, Req 41.2). -->
+              <p id="gaussianWhy" class="basis-full m-0 text-[11px] leading-snug text-amber-300" hidden></p>
               <!-- Density / Orbitals / Combined: the Cloud_Mode, persisted in ui.view (pages/sandbox/sandboxCloudMode.js, tasks 21.5 and 23.5; Combined is the default). -->
               <span id="cloudModeSwitch" role="radiogroup" aria-label="Cloud mode" class="flex items-center gap-1.5" title="Cloud mode: Density draws the summed electron density; Orbitals draws the textbook orbital lobes, the phase in two colours; Combined draws the lobes over a faint density backdrop. Saved with the view."><span class="text-slate-500">Clouds</span><label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="cloudMode" value="density" class="bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Density</span></label><label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="cloudMode" value="orbitals" class="bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Orbitals</span></label><label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="cloudMode" value="combined" checked class="bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Combined</span></label></span>
               <!-- Faithful / Textbook: the Lobe_Style of the Orbitals and Combined lobes, persisted in ui.view (pages/sandbox/sandboxLobeStyle.js, task 25.1; Faithful is the default). -->
@@ -367,6 +370,37 @@
             <button type="button" id="btnSpawnHydroxide" aria-label="Spawn a hydroxide ion (OH⁻)" class="px-2 rounded text-xs mono bg-blue-950/70 hover:bg-blue-900/70 text-blue-200 border border-blue-700/50">+OH⁻</button>
             <span class="text-[10px] text-slate-500">or Shift+click the canvas</span>
           </div>
+          <!-- About_Sheet content (task 29.2): the Brand_Button opens it; uiReadouts.js writes the readouts by id. -->
+          <div id="aboutSheet" data-tb-popover="brand" class="flex flex-col gap-2.5">
+            <div class="flex items-center gap-2.5 pr-11">
+              <div aria-hidden="true" class="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-bold text-white mono text-sm">Ψ²</div>
+              <div class="min-w-0">
+                <h2 class="text-sm font-bold tracking-tight text-white">Quantum Atomic Sandbox</h2>
+                <p class="text-[11px] leading-snug text-slate-400">Stochastic Electron Probability Clouds · Morse Potential Bonding · Isotope Inertia · Quark QCD</p>
+              </div>
+            </div>
+            <dl class="flex flex-col gap-1 text-[11px]">
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center justify-between gap-2">
+                <dt class="text-slate-400">Solution pH</dt>
+                <dd class="flex items-center gap-1.5 min-w-0">
+                  <span id="readoutPh" class="text-xs sm:text-sm font-semibold mono text-emerald-400">7.00</span>
+                  <span id="readoutPhLabel" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Neutral</span>
+                </dd>
+              </div>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center justify-between gap-2">
+                <dt class="text-slate-400">Bond ΣE</dt>
+                <dd><span id="readoutEnergy" class="text-xs sm:text-sm font-semibold mono text-cyan-400">0.0 kJ/mol</span></dd>
+              </div>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center justify-between gap-2">
+                <dt class="text-slate-400">Last ΔH</dt>
+                <dd><span id="readoutDeltaH" class="text-xs sm:text-sm font-semibold mono text-amber-400">0.0 kJ/mol</span></dd>
+              </div>
+            </dl>
+          </div>
+          <!-- Panels_Menu content (task 29.3): one entry per Floating_Panel, filled by sandboxPanelsMenu.js. -->
+          <div id="panelsMenu" data-tb-popover="panes"></div>
+          <!-- Element_Palette content (task 30.1): the Place_Tool's element and charge buttons, filled by sandboxPalette.js. -->
+          <div id="elementPalette" data-tb-popover="place"></div>
         </app-toolbar>
       </div>
 

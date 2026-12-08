@@ -1,5 +1,5 @@
 /**
- * Shared browser-test helpers for <floating-panel>: the two stylesheets, a
+ * Shared browser-test helpers for <floating-panel>: its stylesheets, a
  * 600 × 400 mount layer at the viewport origin (like #panelLayer), and
  * pointer helpers that press at an element's centre.
  * @module components/molecules/floating-panel/floatingPanelTestKit
@@ -15,10 +15,16 @@ export const stored = () => JSON.parse(localStorage.getItem(KEY) ?? 'null');
 export const $ = (el, sel) => el.querySelector(sel);
 export const root = (el) => $(el, '[data-fp-root]');
 export const box = (el) => el.getBoundingClientRect();
+/** The panel stylesheets, in components.css order. */
+export const PANEL_CSS = [
+  './floating-panel.css',
+  './floating-panel-states.css',
+  './floating-panel-head.css',
+];
 
 /** Load the panel stylesheets (and any extra ones) once. @param {string[]} [extra] */
 export async function loadStyles(extra = []) {
-  for (const href of ['./floating-panel.css', './floating-panel-states.css', ...extra]) {
+  for (const href of [...PANEL_CSS, ...extra]) {
     const link = Object.assign(document.createElement('link'), { rel: 'stylesheet' });
     link.href = new URL(href, import.meta.url).href;
     document.head.append(link);

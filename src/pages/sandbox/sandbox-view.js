@@ -7,7 +7,10 @@
  * snapshot tick. Each frame draws the Canvas_Renderer and the orbital clouds
  * layer behind it (`sandboxOrbitals.js`: WebGPU splats, the splat Canvas
  * fallback, or the canvas glow, task 15.2). HUDs over the canvas mount in
- * `sandboxCanvas.js` (`mountHud`).
+ * `sandboxCanvas.js` (`mountHud`). The sandbox has no page header (task
+ * 29.2, Req 39): it collapsed into the toolbar's Brand_Button and About_Sheet
+ * (`#organisms/app-toolbar/appToolbarBrand.js`), so #appShell and the canvas
+ * take the full viewport height from the first resize and Zoom_Fit on.
  * @module pages/sandbox/sandbox-view
  */
 

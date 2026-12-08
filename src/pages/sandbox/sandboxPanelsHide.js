@@ -9,6 +9,10 @@
  * positions are untouched while hidden) and closing or reopening the drawer.
  * The hidden flag lives for the session only, so a reload shows the panels
  * (design § 6). Re-exported by sandboxPanels.js.
+ *
+ * A closed panel (task 29.3, Req 40.4, 40.6) is no part of the hide: it
+ * stays closed when the panels show again, and the Panels_Menu reopens it
+ * at once even while the rest are hidden (`releasePanel`).
  * @module pages/sandbox/sandboxPanelsHide
  */
 import { relayout } from '#molecules/floating-panel/floatingPanelPlace.js';
@@ -37,7 +41,11 @@ export function hideAllPanels(records, drawerOpen) {
  * @returns {{ hidden: false, records: PanelSnap[], drawerOpen: boolean }}
  */
 export function showAllPanels(saved) {
-  return { hidden: false, records: saved.records.map((r) => ({ ...r })), drawerOpen: saved.drawerOpen };
+  return {
+    hidden: false,
+    records: saved.records.map((r) => ({ ...r })),
+    drawerOpen: saved.drawerOpen,
+  };
 }
 
 /** @typedef {import('#molecules/floating-panel/floatingPanelPlace.js').PanelHost} PanelHost */
@@ -62,8 +70,10 @@ export function toggleAllPanels(doc = document) {
     doc.getElementById('developerDrawer')
   );
   if (!hiddenSet) {
-    const all = /** @type {PanelHost[]} */ ([...doc.querySelectorAll('#panelLayer > floating-panel')]);
-    const panels = all.filter((p) => !p.hidden);
+    const all = /** @type {PanelHost[]} */ ([
+      ...doc.querySelectorAll('#panelLayer > floating-panel'),
+    ]);
+    const panels = all.filter((p) => !p.hidden && !p.closed);
     hiddenSet = { panels, saved: hideAllPanels(panels.map(snap), Boolean(drawer?.open)).saved };
     panels.forEach((p) => (p.hidden = true));
     if (drawer?.open) drawer.open = false;
@@ -84,6 +94,20 @@ export function toggleAllPanels(doc = document) {
   return panelsHidden();
 }
 
+/**
+ * Take `panel` out of the current hide and show it (the Panels_Menu reopens
+ * a panel closed while the rest were hidden); the others stay hidden.
+ * @param {PanelHost} panel
+ */
+export function releasePanel(panel) {
+  const i = hiddenSet?.panels.indexOf(panel) ?? -1;
+  if (hiddenSet && i >= 0) {
+    hiddenSet.panels.splice(i, 1);
+    hiddenSet.saved.records.splice(i, 1);
+  }
+  panel.hidden = false;
+}
+
 /** Elements whose typing must not toggle: text fields and editable content. */
 const TEXT_FIELDS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 
@@ -94,7 +118,8 @@ const TEXT_FIELDS = 'input, textarea, select, [contenteditable]:not([contentedit
  */
 export function isHideAllKey(e) {
   if (e.key !== 'h' && e.key !== 'H') return false;
-  if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented) return false;
+  if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented)
+    return false;
   const t = /** @type {Element | null} */ (e.target);
   return !(typeof t?.closest === 'function' && t.closest(TEXT_FIELDS));
 }

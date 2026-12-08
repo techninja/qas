@@ -33,7 +33,7 @@ floating-panel {
     white-space: nowrap;
   }
 
-  & .fp[data-state='bar'] :is([data-fp-state], [data-fp-close]) {
+  & .fp[data-state='bar'] :is([data-fp-to], [data-fp-close]) {
     order: 2;
   }
 

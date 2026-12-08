@@ -1,6 +1,7 @@
 /**
  * Shared setup for the `<app-toolbar>` browser tests: the component CSS, a
- * 1200 × 700 mount layer at the viewport origin (like #toolbarMount), a
+ * 1280 × 700 mount layer at the viewport origin (like #toolbarMount on the
+ * 1280 px viewport, where the full bar fits with no overflow), a
  * narrower layer and viewport (`mountAt`, `setWidth`), an in-memory
  * `ui.tool` store for the injected Trap tool, and timing helpers.
  * The toolbar's own `ui.toolbar` record uses the real local storage and is
@@ -11,7 +12,7 @@ import { resetMouse, setViewport } from '@web/test-runner-commands';
 import { createTrapTool } from '#sim/trapTool.js';
 import './app-toolbar.js';
 
-export const LAYER = { width: 1200, height: 700 };
+export const LAYER = { width: 1280, height: 700 };
 export const frame = () => new Promise((r) => requestAnimationFrame(() => r(undefined)));
 export const settle = async () => (await frame(), frame());
 /** @param {number} ms */
@@ -21,7 +22,11 @@ export const stored = () => JSON.parse(localStorage.getItem('ui.toolbar') ?? 'nu
 /** In-memory Web Storage for `ui.tool`. */
 export function memoryStorage() {
   const map = new Map();
-  return { map, getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)) };
+  return {
+    map,
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+  };
 }
 
 /** Load the toolbar CSS and size the viewport (call from `before`). */
@@ -29,11 +34,24 @@ export async function setup() {
   await setViewport({ width: 1280, height: 800 });
   const load = (f) =>
     new Promise((ok, fail) => {
-      const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', onload: ok, onerror: fail });
+      const link = Object.assign(document.createElement('link'), {
+        rel: 'stylesheet',
+        onload: ok,
+        onerror: fail,
+      });
       link.href = new URL(`./${f}.css`, import.meta.url).href;
       document.head.append(link);
     });
-  await Promise.all(['app-toolbar', 'app-toolbar-items'].map(load));
+  const sheets = [
+    'app-toolbar',
+    'app-toolbar-items',
+    'app-toolbar-labels',
+    'app-toolbar-tab',
+    'app-toolbar-brand',
+    'app-toolbar-palette',
+    'app-toolbar-audio',
+  ];
+  await Promise.all(sheets.map(load)); // appended in components.css order
 }
 
 /** @type {HTMLElement | null} */
@@ -45,7 +63,12 @@ let layer = null;
  * @param {{ attrs?: string, content?: string, storage?: ReturnType<typeof memoryStorage>,
  *   fullscreen?: boolean }} [opts]
  */
-export async function mount({ attrs = '', content = '', storage = memoryStorage(), fullscreen = true } = {}) {
+export async function mount({
+  attrs = '',
+  content = '',
+  storage = memoryStorage(),
+  fullscreen = true,
+} = {}) {
   layer?.remove();
   layer = document.createElement('div');
   layer.style.cssText = `position:fixed;inset:0 auto auto 0;width:${LAYER.width}px;height:${LAYER.height}px`;
@@ -55,7 +78,12 @@ export async function mount({ attrs = '', content = '', storage = memoryStorage(
   Object.assign(el, { trapTool, fullscreenSupported: fullscreen });
   document.body.append(layer);
   await settle();
-  return { el, trapTool, storage, root: /** @type {HTMLElement} */ (el.querySelector('[data-tb-root]')) };
+  return {
+    el,
+    trapTool,
+    storage,
+    root: /** @type {HTMLElement} */ (el.querySelector('[data-tb-root]')),
+  };
 }
 
 /** True after `setWidth` changed the viewport; `unmount` restores it. */
@@ -98,7 +126,8 @@ export const keysIn = (el) =>
   );
 
 /** @param {Element} root @param {string} key */
-export const item = (root, key) => /** @type {HTMLElement} */ (root.querySelector(`[data-toolbar-item="${key}"]`));
+export const item = (root, key) =>
+  /** @type {HTMLElement} */ (root.querySelector(`[data-toolbar-item="${key}"]`));
 
 /** Record the `type` events the toolbar fires. @param {Element} el @param {string} type */
 export function record(el, type) {

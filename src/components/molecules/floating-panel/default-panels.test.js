@@ -8,8 +8,14 @@ import { sendKeys } from '@web/test-runner-commands';
 import SimState from '#store/SimState.js';
 import { addReactionLog } from '#sim/bondManager.js';
 import { renderSelectionInspector } from '#sim/inspectorPanel.js';
-import { DEFAULT_PANELS, bindPanels, refreshPanels, watchCanvases } from '#pages/sandbox/sandboxPanels.js';
+import {
+  DEFAULT_PANELS,
+  bindPanels,
+  refreshPanels,
+  watchCanvases,
+} from '#pages/sandbox/sandboxPanels.js';
 import { panelsHidden, toggleAllPanels } from '#pages/sandbox/sandboxPanels.js';
+import { PANEL_CSS } from './floatingPanelTestKit.js';
 
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const settle = async () => (await frame(), frame());
@@ -19,7 +25,14 @@ const SHELL_CSS =
 /** Every element id the Inspector modules read or bind. */
 const INSPECTOR_IDS = [
   ...['inspSummary', 'inspEmpty', 'inspDetail', 'inspMolScope', 'inspMolName', 'inspMolFormula'],
-  ...['inspMolAtoms', 'inspMolDesc', 'inspMolWiki', 'inspMolCharge', 'inspMolDipole', 'inspAtomScope'],
+  ...[
+    'inspMolAtoms',
+    'inspMolDesc',
+    'inspMolWiki',
+    'inspMolCharge',
+    'inspMolDipole',
+    'inspAtomScope',
+  ],
   ...['inspMassSup', 'inspSymbol', 'inspName', 'inspChargeBadge', 'inspConfig', 'inspMassVal'],
   ...['inspPartialQ', 'inspFormalQ', 'inspStability', 'inspNeutronCount', 'inspElectronCount'],
   ...['btnAddNeutron', 'btnRemoveNeutron', 'btnIonizeMinus', 'btnIonizePlus'],
@@ -32,9 +45,20 @@ const visible = (id) => $(id).getClientRects().length > 0;
 const panel = (id) => layer.querySelector(`floating-panel[panel-id="${id}"]`);
 /** A water molecule (ids 1–3) as the snapshot mirror holds it. */
 function water() {
-  const atom = (id, symbol, mass, neutrons) => ({ id, symbol, mass, neutrons, charge: 0, x: 0, y: 0 });
+  const atom = (id, symbol, mass, neutrons) => ({
+    id,
+    symbol,
+    mass,
+    neutrons,
+    charge: 0,
+    x: 0,
+    y: 0,
+  });
   SimState.atoms = [atom(1, 'O', 16, 8), atom(2, 'H', 1, 0), atom(3, 'H', 1, 0)];
-  SimState.bonds = [{ a: 1, b: 2 }, { a: 1, b: 3 }];
+  SimState.bonds = [
+    { a: 1, b: 2 },
+    { a: 1, b: 3 },
+  ];
 }
 function select(moleculeIds, atomId) {
   SimState.selectedMoleculeIds = new Set(moleculeIds);
@@ -46,7 +70,7 @@ let layer;
 let saved;
 before(async () => {
   saved = Object.fromEntries(KEYS.map((k) => [k, SimState[k]]));
-  const sheets = ['./floating-panel.css', './floating-panel-states.css', '../energy-readout/energy-readout.css'];
+  const sheets = [...PANEL_CSS, '../energy-readout/energy-readout.css'];
   for (const href of sheets) {
     const url = new URL(href, import.meta.url).href;
     const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: url });
@@ -76,16 +100,22 @@ describe('default-view panels', () => {
     expect(panels.map((p) => p.getAttribute('panel-id'))).to.have.members([...DEFAULT_PANELS]);
     for (const p of panels) {
       const r = p.querySelector('[data-fp-root]').getBoundingClientRect();
-      expect(r.width > 0 && r.right <= 1024 && r.bottom <= 700, `${p.label} in the layer`).to.be.true;
+      expect(r.width > 0 && r.right <= 1024 && r.bottom <= 700, `${p.label} in the layer`).to.be
+        .true;
     }
     const inBody = (id, sel) => panel(id).querySelector(`[data-fp-body] ${sel}`);
     for (const id of INSPECTOR_IDS) expect(inBody('inspector', `#${id}`), id).to.exist;
-    const lists = { '#activeMoleculesList': 'species', '#reactionLogList': 'reaction-log', '#btnClearLog': 'reaction-log' };
+    const lists = {
+      '#activeMoleculesList': 'species',
+      '#reactionLogList': 'reaction-log',
+      '#btnClearLog': 'reaction-log',
+    };
     for (const [sel, id] of Object.entries(lists)) expect(inBody(id, sel), sel).to.exist;
     expect(inBody('energy', 'energy-readout').textContent).to.contain("Energy you've added");
     expect(layer.querySelector('.tab-btn, .tab-pane'), 'the tabs are gone').to.be.null;
     // The developer views moved to the Developer_Drawer (developer-drawer-shell.test.js).
-    expect(layer.querySelector('[data-legacy], #quarkCanvas, #morseCanvas, #moleculeCatalogList')).to.be.null;
+    expect(layer.querySelector('[data-legacy], #quarkCanvas, #morseCanvas, #moleculeCatalogList'))
+      .to.be.null;
   });
 
   it('shows the selected molecule and its marked atom together, then the narrowed atom', async () => {
@@ -96,12 +126,34 @@ describe('default-view panels', () => {
     select([1, 2, 3], 1);
     expect([visible('inspDetail'), visible('inspEmpty')]).to.deep.equal([true, false]);
     const shown = () =>
-      ['inspMolScope', 'inspMolName', 'inspMolFormula', 'inspMolAtoms', 'inspAtomScope', 'inspName'].map(text);
-    expect(shown()).to.deep.equal(['Selected molecule', 'Water', '(H₂O)', '3 atoms', 'Marked atom', 'Oxygen-16']);
-    expect(visible('inspMolName') && visible('inspName'), 'molecule and atom on screen at once').to.be.true;
+      [
+        'inspMolScope',
+        'inspMolName',
+        'inspMolFormula',
+        'inspMolAtoms',
+        'inspAtomScope',
+        'inspName',
+      ].map(text);
+    expect(shown()).to.deep.equal([
+      'Selected molecule',
+      'Water',
+      '(H₂O)',
+      '3 atoms',
+      'Marked atom',
+      'Oxygen-16',
+    ]);
+    expect(visible('inspMolName') && visible('inspName'), 'molecule and atom on screen at once').to
+      .be.true;
     expect(text('inspElectronCount')).to.equal('8 e⁻');
     select([], 2);
-    expect(shown()).to.deep.equal(['In molecule', 'Water', '(H₂O)', '3 atoms', 'Selected atom', 'Protium (¹H)']);
+    expect(shown()).to.deep.equal([
+      'In molecule',
+      'Water',
+      '(H₂O)',
+      '3 atoms',
+      'Selected atom',
+      'Protium (¹H)',
+    ]);
     insp.state = 'bar';
     await settle();
     expect([visible('inspSummary'), visible('inspName')]).to.deep.equal([true, false]);
@@ -116,7 +168,7 @@ describe('default-view panels', () => {
   it('refreshes the species list when its panel opens and the log on the slow tick', async () => {
     water();
     const species = panel('species');
-    species.querySelector('[data-fp-state]').click();
+    species.querySelector('[data-fp-to="window"]').click();
     await settle();
     expect(species.state).to.equal('window');
     expect(text('activeMolCountBadge')).to.equal('1 clusters · 1 species');
@@ -140,23 +192,29 @@ describe('default-view panels', () => {
     await settle();
     const canvas = fp.querySelector('canvas');
     const barWidth = canvas.width;
-    fp.querySelector('[data-fp-state]').click();
+    fp.querySelector('[data-fp-to="window"]').click();
     await settle();
     expect([fp.state, canvas.height]).to.deep.equal(['window', 176]);
-    expect(canvas.width, 'the window body is wider than the bar summary').to.be.greaterThan(barWidth);
+    expect(canvas.width, 'the window body is wider than the bar summary').to.be.greaterThan(
+      barWidth,
+    );
     expect(canvas.width).to.equal(canvas.parentElement.clientWidth);
     fp.remove();
   });
 
   it('hides every panel and the open drawer, then shows them as they were (Hide_All_Toggle)', async () => {
-    const drawer = Object.assign(document.createElement('details'), { id: 'developerDrawer', open: true });
+    const drawer = Object.assign(document.createElement('details'), {
+      id: 'developerDrawer',
+      open: true,
+    });
     document.body.append(drawer);
     const all = [...layer.querySelectorAll(':scope > floating-panel')];
     panel('species').state = 'window';
     panel('energy').state = 'docked';
     await settle();
     const snap = () => all.map((p) => [p.state, p.x, p.y, p.dock]);
-    const drawn = () => all.filter((p) => p.querySelector('[data-fp-root]').getClientRects().length).length;
+    const drawn = () =>
+      all.filter((p) => p.querySelector('[data-fp-root]').getClientRects().length).length;
     const before = snap();
     expect(toggleAllPanels()).to.equal(true);
     await settle();
@@ -176,7 +234,10 @@ describe('default-view panels', () => {
     drawer.open = false;
     toggleAllPanels();
     toggleAllPanels();
-    expect([panelsHidden(), drawer.open], 'a closed drawer stays closed').to.deep.equal([false, false]);
+    expect([panelsHidden(), drawer.open], 'a closed drawer stays closed').to.deep.equal([
+      false,
+      false,
+    ]);
     drawer.remove();
     all.forEach((p) => (p.state = 'bar'));
     await settle();

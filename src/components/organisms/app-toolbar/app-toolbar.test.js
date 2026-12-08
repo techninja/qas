@@ -10,7 +10,16 @@ import { emulateMedia, sendMouse } from '@web/test-runner-commands';
 import { UI_ICONS } from '#utils/uiIcons.js';
 import { TOOLBAR_BUTTONS } from '#utils/toolbarItems.js';
 import { POPOVER_ID } from './appToolbarTemplate.js';
-import { LAYER, item, mount, record, settle, setup, unmount } from './appToolbarTestKit.js';
+import {
+  LAYER,
+  item,
+  mount,
+  mountAt,
+  record,
+  settle,
+  setup,
+  unmount,
+} from './appToolbarTestKit.js';
 
 const POPOVER =
   '<div data-tb-popover="spawn"><button type="button" class="pc">Spawn H</button></div>';
@@ -20,13 +29,17 @@ describe('app-toolbar', () => {
   afterEach(unmount);
 
   it('renders every Default_Tool as a named 44 px Icon_Set button, docked at the top', async () => {
-    const { root } = await mount();
+    // The whole row fits a 1440 px layer; at 1280 px the least-used controls overflow since
+    // Erase and Undo (task 30.2, app-toolbar-compact.test.js).
+    const width = 1440;
+    const { root } = await mountAt(width, undefined, 900);
     const tools = root.querySelector('[role="toolbar"]');
     expect(tools.getAttribute('aria-label')).to.equal('Sandbox tools');
     const keys = [...tools.querySelectorAll('[data-toolbar-item]')].map(
       (b) => b.dataset.toolbarItem,
     );
-    expect(keys).to.deep.equal(TOOLBAR_BUTTONS.map((b) => b.key));
+    // The Panels_Menu item shows only while a panel is closed (task 29.3, app-toolbar-panes.test.js).
+    expect(keys).to.deep.equal(TOOLBAR_BUTTONS.map((b) => b.key).filter((k) => k !== 'panes'));
     for (const b of root.querySelectorAll('button')) {
       const name = b.getAttribute('aria-label');
       expect(name, b.outerHTML).to.match(/\S/);
@@ -40,8 +53,8 @@ describe('app-toolbar', () => {
     expect(sling.querySelector('app-icon').name).to.equal('slingshot');
     const r = root.getBoundingClientRect();
     expect(r.top).to.equal(8);
-    expect(Math.abs(r.left + r.width / 2 - LAYER.width / 2)).to.be.at.most(1);
-    expect(r.right <= LAYER.width && r.left >= 0, 'inside the layer').to.equal(true);
+    expect(Math.abs(r.left + r.width / 2 - width / 2)).to.be.at.most(1);
+    expect(r.right <= width && r.left >= 0, 'inside the layer').to.equal(true);
   });
 
   it('selects Tools through trapTool.selectTool and shows the active Tool', async () => {

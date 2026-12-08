@@ -1,9 +1,13 @@
 /**
- * Floating_Panel molecule (Requirement 3): a movable control surface over the
- * canvas with three Panel_States cycled by its state button — `bar` (the
- * Panel_Header only: title, one-line summary, buttons), `window` (fits its
- * content up to 40 % of the layer height), `docked` (pinned to the nearer
- * left or right edge below the Toolbar) — then back to `bar`.
+ * Floating_Panel molecule (Requirement 3, 40): a movable control surface over
+ * the canvas with three Panel_States — `bar` (the Panel_Header only: title,
+ * one-line summary, buttons), `window` (fits its content up to 40 % of the
+ * layer height), `docked` (pinned to the nearer left or right edge below the
+ * Toolbar). The Panel_Header has a move handle with a Panel_Grip and one
+ * direct-transition button per other state, and, when `closable`, a close
+ * button (task 29.3, floatingPanelButtons.js). A closed panel is hidden
+ * (`closed` reflects, persisted) until reopened (`reopenPanel`, the page's
+ * Panels_Menu).
  *
  * Content slot: light DOM has no `<slot>`, so the host's own children,
  * present at connect or appended later, are moved into the panel body
@@ -16,14 +20,15 @@
  *   </floating-panel>
  *
  * `state`, `x`, `y`, `dock`, `h` are the defaults; with a `panel-id` the
- * persisted `ui.panel.<id>` record overrides them on connect (a retired
- * `collapsed` or `tall` restores as `bar` or `window`), and every user change
- * is saved back (Req 3.6, 3.13). `state` and `dock` reflect for CSS.
+ * persisted `ui.panel.<id>` record overrides them and `closed` on connect (a
+ * retired `collapsed` or `tall` restores as `bar` or `window`), and every
+ * user change is saved back (Req 3.6, 3.13, 40.4). `state`, `dock`, and
+ * `closed` reflect for CSS and the refit (sandboxFieldFit.js `watchDock`).
  * Markup: floatingPanelTemplate.js; the whole Panel_Header but its buttons
  * drags (floatingPanelDrag.js); a grip resizes a window
  * (floatingPanelResize.js); docked panels are laid out by
  * floatingPanelDock.js. Events (bubbling): `statechange` `{ state }`, and
- * `close` when `closable`.
+ * `close` `{ keyboard }`.
  * @module components/molecules/floating-panel
  */
 import { define } from 'hybrids';
@@ -71,8 +76,10 @@ export default define({
   label: 'Panel',
   /** Icon_Set name on the move handle at the start of the Panel_Header (default `handle`). */
   icon: '',
-  /** Show a close button in `window` and `docked` that returns to `bar` and fires `close`. */
+  /** Show the close button in every state: it closes the panel (Req 40.2, 40.4). */
   closable: false,
+  /** Closed: hidden until reopened; persisted, and its dock slot freed (Req 40.4). */
+  closed: { value: false, reflect: true, observe: redock },
   state: { value: (_host, v) => normalizePanelState(v), reflect: true, observe: redock },
   /** Dock side, chosen when the panel docks (Req 3.9). */
   dock: { value: (_host, v) => normalizeDock(v), reflect: true, observe: redock },
@@ -80,6 +87,8 @@ export default define({
   h: 0,
   x: 8,
   y: 8,
+  /** The edge docking would pick now (the Dock button's glyph, keepInBounds); not persisted. */
+  edge: 'right',
   /** Dock slot from the dock layout (floatingPanelDock.js); not persisted. */
   dockTop: 0,
   dockHeight: 0,

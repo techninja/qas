@@ -15,15 +15,22 @@
  * (`COMPOSITE_ICONS`, task 19.18): a small SVG built from Lucide glyphs where
  * no single glyph says what a Default_Tool does (Requirement 16.4).
  *
- * Gallery categories use `category-<slug>`, where the slug is the
- * Experiment_Catalog `category` label lower-cased with every run of
- * non-alphanumerics replaced by `-` (`Acids & bases` → `acids-bases`).
- * `category-other` is the fallback for a label without its own glyph.
+ * Gallery categories use `category-<slug>` (`uiIconsGallery.js`, merged in
+ * last). `category-other` is the fallback for a label without its own glyph.
  *
  * @module utils/uiIcons
  */
+import { GALLERY_ICONS } from './uiIconsGallery.js';
 
 export const UI_ICONS = Object.freeze({
+  /** Brand_Button (task 29.2): the caret beside the Ψ² mark; the About_Sheet opens under it. */
+  brand: 'chevron-down',
+  // ── Default_Tools: the Explore context (task 29.1) ───────────────────
+  /** Explore_Tool: tap to select, drag to pan; a pointer clicking. */
+  explore: 'mouse-pointer-click',
+  /** Fit_View: frame the whole stage at the Zoom_Fit; a viewfinder. */
+  fit: 'scan',
+
   // ── Default_Tools: pointer Tools ─────────────────────────────────────
   /** Optical_Tweezer: a bead held in the waist of a focused laser beam (composite). */
   tweezer: 'optical-tweezer',
@@ -33,6 +40,13 @@ export const UI_ICONS = Object.freeze({
   hand: 'force-hand',
   /** Slingshot: a fork with its band pulled back on a stone (composite). */
   slingshot: 'slingshot',
+  // ── Default_Tools: the Build context (task 30) ───────────────────────
+  /** Place_Tool and its Mode_Chip: a map pin with a plus, put an atom here. */
+  place: 'map-pin-plus',
+  /** Erase_Tool and its Mode_Chip (task 30.2): an eraser, take atoms away. */
+  erase: 'eraser',
+  /** Edit_Undo (task 30.2): an arrow turning back, undo the last add or erase. */
+  undo: 'undo-2',
 
   // ── Default_Tools: controls ──────────────────────────────────────────
   /** Lab_Gallery opener (was the 🧪 Lab button). */
@@ -69,15 +83,21 @@ export const UI_ICONS = Object.freeze({
   // ── Chrome: drawer, panels, toolbar ──────────────────────────────────
   /** Developer_Drawer opener: the raw physics sliders live there. */
   developer: 'sliders-horizontal',
-  /** Panel_State control: `bar` → `window`, open the panel downwards. */
+  /** Panel_Header direct transition (task 29.3): `bar` → `window`, open the panel downwards. */
   'panel-open': 'chevron-down',
-  /** Panel_State control: `window` → `docked`, pin it to a side. */
+  /** Direct transition: dock to the right edge. */
   'panel-dock': 'panel-right',
-  /** Panel_State control: `docked` → `bar`, shrink it to its header. */
-  'panel-minimize': 'minimize-2',
-  /** Hide_All_Toggle while the panels show. */
+  /** Direct transition: dock to the left edge (task 29.3). */
+  'panel-dock-left': 'panel-left',
+  /** Direct transition (task 29.3): `window` or `docked` → `bar`, fold it up to its header. */
+  'panel-collapse': 'chevron-up',
+  /** Direct transition (task 29.3): `docked` → `window`, float it off the edge. */
+  'panel-float': 'picture-in-picture-2',
+  /** Panels_Menu (task 29.3): the Toolbar item that reopens a closed panel. */
+  'panels-menu': 'app-window',
+  /** Hide_All_Toggle while the panels show; a Panels_Menu entry while its panel shows. */
   'panels-shown': 'eye',
-  /** Hide_All_Toggle while the panels are hidden. */
+  /** Hide_All_Toggle while the panels are hidden; a Panels_Menu entry while its panel is closed. */
   'panels-hidden': 'eye-off',
   /** Inspector Floating_Panel (its move-handle glyph): look closely at the Selection. */
   'panel-inspector': 'scan-search',
@@ -107,6 +127,10 @@ export const UI_ICONS = Object.freeze({
   'clouds-combined': 'layers-2',
   /** Toolbar_Overflow "more" button: the controls that do not fit the row. */
   more: 'ellipsis',
+  /** Toolbar_Labels toggle (task 29.1): the text labels under the icons. */
+  labels: 'tag',
+  /** Toolbar_Handle grip (task 29.1): pull the autohidden Toolbar back down. */
+  'toolbar-show': 'chevron-down',
   /** Search field (Lab_Gallery). */
   search: 'search',
   /** Close an overlay or panel (was ✕). */
@@ -120,27 +144,6 @@ export const UI_ICONS = Object.freeze({
   /** Zoom out. */
   'zoom-out': 'zoom-out',
 
-  // ── Lab_Gallery categories ───────────────────────────────────────────
-  /** `Combustion`. */
-  'category-combustion': 'flame',
-  /** `Reactions`: reactants turn into products. */
-  'category-reactions': 'arrow-right-left',
-  /** `Acids & bases`. */
-  'category-acids-bases': 'test-tube',
-  /** `Dissolving`. */
-  'category-dissolving': 'droplets',
-  /** `Water`. */
-  'category-water': 'waves',
-  /** `Gases & phases`. */
-  'category-gases-phases': 'wind',
-  /** `Molecules`: a ring, as in a structural formula. */
-  'category-molecules': 'hexagon',
-  /** `Validation`: Target_Test controls and checks. */
-  'category-validation': 'clipboard-check',
-  /** `Gases`. */
-  'category-gases': 'wind',
-  /** `Reference`. */
-  'category-reference': 'book-open',
-  /** Any category without its own glyph. */
-  'category-other': 'flask-conical',
+  // ── Lab_Gallery categories (uiIconsGallery.js) ───────────────────────
+  ...GALLERY_ICONS,
 });

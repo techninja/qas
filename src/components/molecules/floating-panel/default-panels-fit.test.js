@@ -1,8 +1,9 @@
 /**
  * Browser tests: the shipped default-view Floating_Panels (src/index.html
  * #panelLayer) render sized Icon_Set glyphs in their Panel_Headers with only
- * the component stylesheets the page loads (shared.css is not loaded), each
- * header glyph is a UI_ICONS name, every panel starts as a one-row bar and
+ * the component stylesheets the page loads (shared.css is not loaded): the
+ * handle's 20 px panel glyph and the 16 px direct-transition and close
+ * glyphs (task 29.3), each header glyph is a UI_ICONS name, every panel starts as a one-row bar and
  * opens to a window of at most 40 % of the layer height, and the panels
  * re-clamp inside the layer when the layer itself shrinks (Req 3.3, 3.5,
  * 3.7, 16.1, 16.2).
@@ -53,15 +54,20 @@ describe('default panels: icons and fit', () => {
     await settle();
   };
 
-  it('renders 20 px head glyphs in every Panel_State', async () => {
+  it('renders the 20 px handle glyph and 16 px button glyphs in every Panel_State (task 29.3)', async () => {
     for (const p of panels()) {
       const at = { x: p.x, y: p.y };
-      for (const [state, action] of [['bar', 'panel-open'], ['window', 'panel-dock'], ['docked', 'panel-minimize']]) {
+      const dock = p.panelId === 'energy' ? 'panel-dock-left' : 'panel-dock';
+      for (const [state, actions] of [
+        ['bar', ['panel-open', dock]],
+        ['window', ['panel-collapse', dock]],
+        ['docked', ['panel-collapse', 'panel-float']],
+      ]) {
         p.state = state;
         await settle();
         expect(glyphs(p), `${p.label} in ${state}`).to.deep.equal([
           [p.icon, 20, 20],
-          [action, 20, 20],
+          ...[...actions, 'close'].map((a) => [a, 16, 16]),
         ]);
       }
       await restore(p, at);
