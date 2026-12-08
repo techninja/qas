@@ -13,7 +13,10 @@
  *
  * Projection, unprojection and the Camera are the shared transform of
  * `renderTransform.js`, so drawing, picking (`renderPick.js`) and trap
- * targets agree; `scale` = ppm·zoom is the drawn px per pm.
+ * targets agree; `scale` = ppm·zoom is the drawn px per pm. The projection
+ * centre is the Fit_Rect centre (`SimState.fitRect`, task 28.4), where pan 0
+ * centres the box; `view.fitRect` carries it, so `viewTransform(canvas, view)`
+ * rebuilds `view.xf`.
  *
  * SimState.view: { mode: 'ortho'|'persp', locality: number (fraction of the
  * box half-diagonal; ≥ 1 = whole box, no culling), zoom?, panX?, panY? (pm),
@@ -62,15 +65,17 @@ export function buildView(canvas) {
   const sel = local ? SimState.atoms.find((a) => a.id === SimState.selectedAtomId) : null;
   const focus = sel ? [sel.x, sel.y, sel.z ?? 0] : [W / 2, H / 2, 0];
   const persp = vs.mode === 'persp';
-  const xf = viewTransform(canvas, { ppm, box: [W, H, D], focus, persp }, vs);
+  const fitRect = SimState.fitRect ?? null;
+  const xf = viewTransform(canvas, { ppm, box: [W, H, D], focus, persp, fitRect }, vs);
   const slab = focalSlab(vs, D);
   // The locality region around the Camera focus (renderLocality.js), or the whole box.
   const { center, radius } = localityRegion(vs, focus, slab, halfDiag);
   /** Drawn px per pm at the focal plane. */
   const scale = ppm * xf.zoom;
-  // The box-centred origin of the "screen pm" frame, moved by the pan.
-  const offX = (cw - (W + 2 * xf.panX) * scale) * 0.5,
-    offY = (ch - (H + 2 * xf.panY) * scale) * 0.5;
+  // The origin of the "screen pm" frame: the box centred on the projection
+  // centre (the Fit_Rect's; 2·cx is the canvas width with none), moved by the pan.
+  const offX = (2 * xf.cx - (W + 2 * xf.panX) * scale) * 0.5,
+    offY = (2 * xf.cy - (H + 2 * xf.panY) * scale) * 0.5;
   const zCueScale = D > 600 ? 300 / (D / 2) : 1;
 
   /** World (wrapped) → screen px and the perspective scale. */
@@ -135,7 +140,8 @@ export function buildView(canvas) {
   };
   const view = {
     ...{ mode: vs.mode, persp, local, full: !local && !persp, focus, center, radius },
-    ...{ box: [W, H, D], ppm, zoom: xf.zoom, scale, xf, offX, offY, slab, atoms: viewAtoms, byId },
+    ...{ box: [W, H, D], ppm, zoom: xf.zoom, scale, xf, offX, offY, fitRect, slab },
+    ...{ atoms: viewAtoms, byId },
     ...{ counts: cull.counts, project, unproject, partnerPm },
   };
   setLastView(view);

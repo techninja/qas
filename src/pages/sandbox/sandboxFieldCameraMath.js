@@ -3,8 +3,9 @@
  * 14.2; Req 9.1, 9.2, 22.1), pure: the Camera of view settings, pan, zoom
  * about a screen point, wheel zoom, and the two-finger pinch.
  * Model, `buildView` (renderView.js) at the plane a gesture holds, canvas px:
- *   screen = canvasCentre + (world − (defaultFocus + pan)) · ppm · zoom
- * with `ppm` the Frame's px per pm at that plane (the fit-to-scene scale,
+ *   screen = centre + (world − (defaultFocus + pan)) · ppm · zoom
+ * with `centre` the projection centre (the Fit_Rect centre, task 28.4) and
+ * `ppm` the Frame's px per pm at that plane (the Zoom_Fit scale,
  * times the perspective scale of the Focal_Slab plane in the 3D view; see
  * `cameraFrame`). Pan is in pm, so a zoom never shifts the world.
  * @module pages/sandbox/sandboxFieldCameraMath
@@ -12,7 +13,7 @@
 import { wheelPx } from '#sim/focalDepth.js';
 
 /** @typedef {{ zoom: number, panX: number, panY: number }} Camera */
-/** @typedef {{ cx: number, cy: number, ppm: number }} Frame canvas centre (px), px/pm at the held plane */
+/** @typedef {{ cx: number, cy: number, ppm: number }} Frame projection centre (px), px/pm at the held plane */
 
 export const ZOOM_MIN = 0.25;
 export const ZOOM_MAX = 8;

@@ -5,26 +5,31 @@
  *
  *   screen = c + (world − (focus + pan)) · ppm · zoom · s(z)
  *
- * - c: the canvas centre (px);
+ * - c: the projection centre (px), the Fit_Rect centre (`SimState.fitRect`,
+ *   task 28.4; `projectionCentre`), the canvas centre when none is set;
  * - focus: the view focus of `buildView` (the box centre, or the selected
  *   atom in locality mode), pm;
  * - pan (pm) and zoom: the Camera, `SimState.view.panX/panY/zoom`;
- * - ppm: the fit-to-scene scale `SimState.pxPerPm`;
+ * - ppm: the Zoom_Fit scale `SimState.pxPerPm` (`renderFit.js`);
  * - s(z): the perspective scale at depth z (`perspScale`), 1 in the
  *   orthographic view.
  *
  * World x and y are wrapped into the periodic box, as `buildView`'s
  * `unproject` does; the kernel measures trap springs by minimum image.
  * The operations run in the order of the pre-Camera `buildView` formula, so
- * at zoom 1 and pan 0 every drawn coordinate is bit-for-bit the same.
+ * at zoom 1 and pan 0 every drawn coordinate is bit-for-bit the same, and
+ * with no Fit_Rect (or the whole canvas) the centre is the canvas centre.
  * @module sim/renderTransform
  */
 
 /** @typedef {{ zoom?: number, panX?: number, panY?: number }} CameraLike */
+/** @typedef {{ x: number, y: number, w: number, h: number }} FitRect canvas px */
 /**
  * @typedef {object} ViewTransform
- * @property {number} cx  canvas centre x, px
- * @property {number} cy  canvas centre y, px
+ * @property {number} cx  projection centre x (the Fit_Rect centre), px
+ * @property {number} cy  projection centre y, px
+ * @property {number} w  canvas width, px
+ * @property {number} h  canvas height, px
  * @property {number} ppm  base px per pm
  * @property {number} zoom
  * @property {number} panX  pm
@@ -49,19 +54,44 @@ export const perspScale = (z, focusZ, camDist) =>
 const finite = (v, d) => (Number.isFinite(v) ? v : d);
 
 /**
+ * The Fit_Rect in effect on a canvas: `rect` when it is a non-empty rect
+ * inside the canvas (a rect reaching outside it, such as one set for a
+ * larger canvas, is not), else the whole canvas.
+ * @param {{ width: number, height: number }} canvas @param {FitRect | null} [rect]
+ * @returns {FitRect}
+ */
+export function fitRectIn(canvas, rect) {
+  const { width: W, height: H } = canvas;
+  const ok = rect && rect.w > 0 && rect.h > 0 && rect.x >= 0 && rect.y >= 0;
+  return ok && rect.x + rect.w <= W && rect.y + rect.h <= H ? rect : { x: 0, y: 0, w: W, h: H };
+}
+
+/**
+ * Projection centre of a canvas: the centre of its Fit_Rect (`fitRectIn`),
+ * the canvas centre with none.
+ * @param {{ width: number, height: number }} canvas @param {FitRect | null} [rect]
+ * @returns {[number, number]}
+ */
+export function projectionCentre(canvas, rect) {
+  const r = fitRectIn(canvas, rect);
+  return [r.x + r.w / 2, r.y + r.h / 2];
+}
+
+/**
  * The transform of a canvas, a view and a Camera.
  * @param {{ width: number, height: number }} canvas
- * @param {{ ppm: number, box: number[], focus: number[], persp?: boolean }} view  the
- *   `buildView` result (or the same fields before the first frame)
+ * @param {{ ppm: number, box: number[], focus: number[], persp?: boolean,
+ *   fitRect?: FitRect | null }} view  the `buildView` result (or the same
+ *   fields before the first frame); `fitRect` places the projection centre
  * @param {CameraLike} [cam]  absent fields: zoom 1, pan 0
  * @returns {ViewTransform}
  */
 export function viewTransform(canvas, view, cam = {}) {
   const box = [view.box[0], view.box[1], view.box[2] ?? 0];
   const zoom = finite(cam.zoom, 1) > 0 ? finite(cam.zoom, 1) : 1;
+  const [cx, cy] = projectionCentre(canvas, view.fitRect);
   return {
-    cx: canvas.width / 2,
-    cy: canvas.height / 2,
+    ...{ cx, cy, w: canvas.width, h: canvas.height },
     ppm: view.ppm,
     zoom,
     panX: finite(cam.panX, 0),

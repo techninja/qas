@@ -5,6 +5,7 @@
  */
 import SimState from '#store/SimState.js';
 import { wasmControls } from '#sim/wasmBridgeControls.js';
+import { refit } from '#pages/sandbox/sandboxFieldFit.js';
 import {
   applyBath,
   applyGamma,
@@ -79,10 +80,15 @@ export function view() {
   return SimState.view;
 }
 
-/** @param {PhysicsControlsHost & HTMLElement} host @param {Event & { target: HTMLSelectElement }} e */
+/**
+ * The 2D/3D switch; the 3D footprint differs, so the Zoom_Fit is recomputed
+ * (`refit`, Req 36.12) before the next frame.
+ * @param {PhysicsControlsHost & HTMLElement} host @param {Event & { target: HTMLSelectElement }} e
+ */
 export function onViewMode(host, e) {
   view().mode = e.target.value === 'persp' ? 'persp' : 'ortho';
   host.viewMode = view().mode;
+  refit();
 }
 
 /** @param {PhysicsControlsHost & HTMLElement} host @param {Event & { target: HTMLInputElement }} e */

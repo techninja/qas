@@ -1,9 +1,13 @@
 /**
  * Gesture model of the pointer router (`sandboxFieldRoute.js`, canvas-first-ui
- * tasks 8.6, 19.5): the thresholds, the per-pointer gesture record, and the
- * choice between a single and a group Trap.
+ * tasks 8.6, 19.5, 28.1): the thresholds, the per-pointer gesture record, and
+ * the choice between a single and a group Trap.
  *
  * Thresholds (CSS px, ms):
+ * - GESTURE_WINDOW_MS (200 ms, band 150–250 ms, Req 34.9): a second pointer
+ *   down within it of the first makes the gesture the Camera
+ *   (`sandboxFieldArbiter.js`). A two-finger touch lands its second finger
+ *   well inside it; a deliberate grab-then-second-grab crosses it.
  * - DRAG_THRESHOLD_PX (8 px): a press that moves farther is a drag.
  * - LONG_PRESS_MS (500 ms, the usual touch long press): a press held that
  *   long without resolving is a long press.
@@ -23,6 +27,8 @@
  */
 import { selectionKind } from '#pages/sandbox/sandboxFieldSelect.js';
 
+/** ms after a first pointer down in which a second pointer makes the gesture the Camera (Gesture_Window). */
+export const GESTURE_WINDOW_MS = 200;
 /** px a press may move before it is a drag. */
 export const DRAG_THRESHOLD_PX = 8;
 /** ms a still press on an atom takes to become a long press. */
@@ -44,6 +50,7 @@ export const SECONDARY_BUTTON = 2;
  * @property {number} atomId  the pressed atom, -1 on empty space
  * @property {Pt} p0  down point
  * @property {Pt} p  latest point
+ * @property {number} t0  down time, ms
  * @property {boolean} tap  still a tap
  * @property {unknown} timer  long-press timer handle, or null
  * @property {Set<number> | null} ids  the atom ids of a group Trap
@@ -51,17 +58,19 @@ export const SECONDARY_BUTTON = 2;
  */
 
 /**
- * A new gesture at `p`: a press on atom `atomId`, or a Camera gesture (-1).
- * @param {number} atomId @param {Pt} p @param {Intent} [intent]
+ * A new gesture down at `p` at time `t0` (ms): a press on atom `atomId`, or a
+ * Camera gesture (-1).
+ * @param {number} atomId @param {Pt} p @param {Intent} [intent] @param {number} [t0]
  * @returns {Gesture}
  */
-export function newGesture(atomId, p, intent = 'grab') {
+export function newGesture(atomId, p, intent = 'grab', t0 = 0) {
   return {
     mode: atomId >= 0 ? 'press' : 'camera',
     intent,
     atomId,
     p0: { x: p.x, y: p.y },
     p: { x: p.x, y: p.y },
+    t0,
     tap: true,
     timer: null,
     ids: null,

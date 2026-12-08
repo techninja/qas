@@ -22,8 +22,14 @@ import * as G from '#pages/sandbox/sandboxFieldGesture.js';
  * @property {{ get(): Selection, set(sel: Selection): void }} selection
  * @property {(id: number) => Iterable<number>} moleculeOf  e.g. `clusterIds`
  * @property {Timer} [timer]
+ * @property {() => number} [now]  ms clock for a down with no event time (default
+ *   `performance.now`, the clock of `Event.timeStamp`)
  * @property {boolean} [longPressAim]  a long press under a grab Tool aims (a coarse
  *   Primary_Pointer, read once at boot, Req 28.5); default false
+ * @property {(p: Pt) => unknown} [place]  place the armed element at canvas point p: an
+ *   empty-space tap under the Place_Tool (`sandboxFieldPlace.js`, task 30.1); none: no placing
+ * @property {(atomId: number, t: number) => unknown} [erase]  erase for a tap on the atom at
+ *   down time t ms under the Erase_Tool (`sandboxFieldErase.js`, task 30.2); none: no erasing
  */
 
 /**

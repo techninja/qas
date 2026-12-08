@@ -16,12 +16,20 @@
  * record, so camera gestures, the wheel, and the Developer_Drawer's view
  * controls are all saved without hooks in each. View settings are render-only
  * (design Property 10): nothing here sends a Command.
+ *
+ * The stored zoom is "times the Zoom_Fit" (task 28.4, design §29), so it
+ * carries across devices and orientations. A restored Camera is settled
+ * (Req 36.16): its zoom is at least 1, the Zoom_Fit, and on the page its pan
+ * is clamped to the soft pan limit of the scene's box framed in #simCanvas
+ * (`fitScene`); with no record it is the default, the Zoom_Fit centred.
  * @module pages/sandbox/sandboxViewPersist
  */
 import { uiGet, uiSet } from '#utils/uiPersist.js';
 import { viewSettings } from '#sim/renderView.js';
 import { clampSlabDepth, clampSlabThickness, SLAB_DEFAULT_PM } from '#sim/renderSlab.js';
 import { cameraOf } from '#pages/sandbox/sandboxFieldCamera.js';
+import { settleView } from '#pages/sandbox/sandboxFieldCameraRubber.js';
+import { fitScene } from '#pages/sandbox/sandboxFieldFit.js';
 import { DEFAULT_CLOUD_MODE, cloudModeOf } from '#sim/splat/splatCloudMode.js';
 import { DEFAULT_LOBE_STYLE, lobeStyleOf } from '#sim/splat/splatLobeStyle.js';
 
@@ -75,15 +83,19 @@ let lastJson = '';
 
 /**
  * Restore `ui.view` into `SimState.view` (a corrupt or absent record gives
- * the defaults) and mirror mode and locality into the drawer's
- * `<physics-controls>`, whose view select and slider start at the defaults.
+ * the defaults), settle its Camera (zoom at least the Zoom_Fit; with a
+ * #simCanvas in `doc`, the pan inside the soft pan limit), and mirror mode
+ * and locality into the drawer's `<physics-controls>`, whose view select and
+ * slider start at the defaults.
  * @param {{ storage?: UiStorage | null, doc?: Document | null }} [opts]  storage
  *   defaults to the page's local storage
- * @returns {ViewRecord}
+ * @returns {ViewRecord} the record in effect
  */
 export function restoreView({ storage, doc = globalThis.document ?? null } = {}) {
-  const rec = viewRecord(uiGet(VIEW_KEY, VIEW_DEFAULTS, storage));
-  Object.assign(viewSettings(), rec);
+  Object.assign(viewSettings(), viewRecord(uiGet(VIEW_KEY, VIEW_DEFAULTS, storage)));
+  const canvas = /** @type {any} */ (doc?.getElementById?.('simCanvas') ?? null);
+  if (!(canvas && fitScene(canvas))) settleView(null, { animate: false });
+  const rec = viewRecord(viewSettings());
   lastJson = JSON.stringify(rec);
   doc?.querySelectorAll('physics-controls').forEach((pc) => {
     Object.assign(pc, { viewMode: rec.mode, locality: rec.locality });

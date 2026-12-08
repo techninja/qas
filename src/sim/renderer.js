@@ -1,13 +1,16 @@
 /**
  * Main simulation canvas renderer — grid, bonds, atoms, labels.
  *
- * Passes live in their own modules: frame and grid (`rendererFrame.js`),
- * bonds (`rendererBonds.js`), atoms (`rendererAtomPass.js`), the optional
+ * Passes live in their own modules: the box boundary and grid
+ * (`rendererFrame.js`), bonds (`rendererBonds.js`, their wrap-edge ghost
+ * copies `rendererBondWrap.js`), atoms and their Periodic_Ghosts
+ * (`rendererAtomPass.js`, faded and culled by `renderGhost.js`), the optional
  * Size_Reference rings (`rendererSizeRing.js`), over the clouds the
  * Nucleus_Markers, axis hints and laid-out labels (`rendererCloudLabels.js`),
  * the Selection hull and rings (`rendererSelection.js`), molecule labels
- * (`rendererLabels.js`), the 3D Orientation_Gizmo (`rendererGizmo.js`), Trap
- * Tethers (`rendererTrap.js`) and the aim overlay (`rendererAim.js`).
+ * (`rendererLabels.js`), the 3D Orientation_Gizmo (`rendererGizmo.js`), the
+ * Scale_Bar (`renderScaleBar.js`), Trap Tethers (`rendererTrap.js`) and the
+ * aim overlay (`rendererAim.js`).
  * @module sim/renderer
  */
 
@@ -17,8 +20,10 @@ import { drawSelection } from '#sim/rendererSelection.js';
 import { drawTransitions } from '#sim/rendererTransition.js';
 import { wasmTransitionFrame, wasmSlotToId } from '#sim/wasmBridge.js';
 import { buildView, LOD } from '#sim/renderView.js';
-import { drawFrame, drawGrid } from '#sim/rendererFrame.js';
-import { bondGeometry, drawBonds, strokeLine } from '#sim/rendererBonds.js';
+import { drawAdaptiveGrid, drawBoxBoundary } from '#sim/rendererFrame.js';
+import { drawScaleBar } from '#sim/renderScaleBar.js';
+import { drawBonds } from '#sim/rendererBonds.js';
+import { bondGeometry, strokeLine } from '#sim/rendererBondWrap.js';
 import { drawAtomPass } from '#sim/rendererAtomPass.js';
 import { drawSizeRings } from '#sim/rendererSizeRing.js';
 import { drawMoleculeLabels, moleculePills } from '#sim/rendererLabels.js';
@@ -76,16 +81,17 @@ function frameGeometry(canvas, view, worldById) {
 function drawScene(canvas, view, worldById) {
   const ctx = canvas.getContext('2d');
   const g = frameGeometry(canvas, view, worldById);
-  const { w, h, dw, dh, ppm, offX, offY, sxd, syd, full, k } = g;
+  const { w, h, sxd, syd } = g;
   const clouds = splatClouds();
   ctx.clearRect(0, 0, w, h);
   refreshMoleculeSelection();
-  if (!full) drawFrame(ctx, view);
-  drawGrid(ctx, full, offX, offY, dw * ppm, dh * ppm);
+  drawAdaptiveGrid(ctx, view, w, h); // world-anchored, at the Focal_Slab depth in 3D (Req 35)
+  drawBoxBoundary(ctx, view, 'back'); // the 3D far edges, the locality circle (Req 36.1)
 
   const geo = bondGeometry(g);
   drawBonds(ctx, g, geo);
   drawAtomPass(ctx, g);
+  drawBoxBoundary(ctx, view, 'front'); // the box outline (the near face in 3D), over the atoms
   if (SimState.showSizeRings) drawSizeRings(ctx, g); // the Size_Reference, off by default (Req 31.10)
 
   // Transition_Pairs: dashed, opacity by BO between OFF and ON (Req 16.1).
@@ -117,6 +123,7 @@ function drawScene(canvas, view, worldById) {
   // The Orientation_Gizmo, in the 3D view only (Req 31.18).
   if (view.persp) drawGizmo(ctx, g);
   else clearGizmo();
+  drawScaleBar(ctx, view, w, h); // bottom-left corner ruler, right of the 3D gizmo (Req 35.4)
   drawTraps(ctx, g); // Tethers, field hints, readouts: over the atoms and labels, under the aim
   drawAimArrow(ctx);
 }

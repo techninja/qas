@@ -39,10 +39,13 @@ let _loadToken = 0;
  * Load an experiment by id. Calls wasm_load_scene (Rust catalog owns all geometry).
  * Reads back scene meta for SimState sync and viewport fitting.
  * @param {string} id
- * @param {{ autoTrigger?: boolean, seed?: number }} [opts]  `autoTrigger` arms
- *   the scene's ignition; `seed` replaces the catalog layout seed.
+ * @param {{ autoTrigger?: boolean, seed?: number, frame?: boolean }} [opts]
+ *   `autoTrigger` arms the scene's ignition; `seed` replaces the catalog
+ *   layout seed; `frame` (a user load: a Lab_Gallery pick or a reset) frames
+ *   the new scene at the Zoom_Fit, centred (Req 36.8), where the boot load
+ *   keeps the restored Camera.
  */
-export async function loadClassicExperiment(id, { autoTrigger = false, seed } = {}) {
+export async function loadClassicExperiment(id, { autoTrigger = false, seed, frame = false } = {}) {
   const meta = getExperiment(id);
   if (!meta) {
     console.warn('[experiments] unknown id:', id);
@@ -78,7 +81,7 @@ export async function loadClassicExperiment(id, { autoTrigger = false, seed } = 
     expected_products: scene.expected_products ?? meta.expected_products ?? [],
   };
 
-  syncSceneState(scene, autoTrigger);
+  syncSceneState(scene, autoTrigger, { frame });
 
   updateExperimentHud(false);
   _lastLoad = { id, autoTrigger, seed };
@@ -99,7 +102,8 @@ export const loadedSceneId = () => _lastLoad?.id ?? null;
 export function resetExperiment() {
   if (!_lastLoad) return false;
   const staged = SimState.activeExperiment !== null;
-  loadClassicExperiment(_lastLoad.id, { autoTrigger: _lastLoad.autoTrigger, seed: _lastLoad.seed });
+  const { id, autoTrigger, seed } = _lastLoad;
+  loadClassicExperiment(id, { autoTrigger, seed, frame: true }); // a reset frames the scene (Req 36.8)
   if (!staged) {
     SimState.activeExperiment = null;
     document.getElementById('expGuideHud')?.classList.add('hidden');

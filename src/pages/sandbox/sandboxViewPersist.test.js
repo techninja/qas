@@ -131,7 +131,8 @@ test('Property 22: a Cloud_Mode persists, and any other stored value falls back 
     fc.array(fc.constantFrom(...CLOUD_MODES)),
     fc.dictionary(fc.string(), fc.constantFrom(...CLOUD_MODES)),
   );
-  const zoom = fc.double({ min: 0.5, max: 4, noNaN: true });
+  // From the Zoom_Fit inward: a restored zoom is at least 1 (task 28.4, Req 36.16).
+  const zoom = fc.double({ min: 1, max: 4, noNaN: true });
   fc.assert(
     fc.property(fc.constantFrom(...CLOUD_MODES), zoom, (m, z) => {
       const s = memStorage();
@@ -181,7 +182,7 @@ test('Property 25: a Lobe_Style persists, and any other stored value falls back 
     fc.dictionary(fc.string(), fc.constantFrom(...LOBE_STYLES)),
   );
   const rest = fc.record({
-    zoom: fc.double({ min: 0.5, max: 4, noNaN: true }),
+    zoom: fc.double({ min: 1, max: 4, noNaN: true }), // a restored zoom is at least the Zoom_Fit
     cloudMode: fc.constantFrom(...CLOUD_MODES),
   });
   fc.assert(
@@ -215,4 +216,35 @@ test('Property 25: a Lobe_Style persists, and any other stored value falls back 
   assert.equal(viewRecord({ lobeStyle: 'textbook' }).lobeStyle, 'textbook');
   for (const v of ['Textbook', 'teardrop', '', 0, null, ['textbook']])
     assert.equal(lobeStyleOf(v), 'faithful', JSON.stringify(v));
+});
+
+test('a restored zoom further out than the Zoom_Fit comes back as the fit (task 28.4, Req 36.16)', () => {
+  for (const zoom of [0.5, 0.25, 0.99]) {
+    const raw = JSON.stringify({ ...VIEW_DEFAULTS, zoom, panX: 12 });
+    const rec = restoreView({ storage: memStorage({ [KEY]: raw }), doc: null });
+    assert.equal(rec.zoom, 1, `${zoom}`);
+    assert.equal(SimState.view.zoom, 1);
+  }
+  assert.equal(persistView(memStorage()), false, 'the settled record is the one tracked');
+});
+
+test('on the page a restored pan is clamped to the soft pan limit of the box framed in #simCanvas', () => {
+  Object.assign(SimState, { domainW: 2000, domainH: 1200, domainDepth: 400, fitRect: null });
+  const canvas = { width: 1000, height: 800 };
+  const doc = /** @type {any} */ ({ getElementById: (id) => (id === 'simCanvas' ? canvas : null), querySelectorAll: () => [] }); // prettier-ignore
+  const raw = JSON.stringify({
+    ...VIEW_DEFAULTS,
+    zoom: 2,
+    panX: 5000,
+    panY: -30,
+    cloudMode: 'density',
+  });
+  const rec = restoreView({ storage: memStorage({ [KEY]: raw }), doc });
+  const ppm = 0.5 / 1.24; // the Zoom_Fit of the box on the canvas, written by the restore
+  assert.ok(Math.abs(SimState.pxPerPm - ppm) < 1e-12);
+  // At zoom 2 the box plus margin is 2000 × 1200 px over the 1000 × 800 canvas: ±500 px, ±200 px.
+  assert.ok(Math.abs(rec.panX - 500 / (ppm * 2)) < 1e-9, `${rec.panX}`);
+  assert.deepEqual([rec.zoom, rec.panY, rec.cloudMode], [2, -30, 'density']);
+  const none = restoreView({ storage: memStorage(), doc }); // no record: the Zoom_Fit centred
+  assert.deepEqual([none.zoom, none.panX, none.panY], [1, 0, 0]);
 });

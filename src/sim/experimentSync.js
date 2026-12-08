@@ -8,14 +8,21 @@ import SimState from '#store/SimState.js';
 import { updateThermalBathUI } from '#sim/uiReadouts.js';
 import { kToSlider } from '#utils/thermalDomain.js';
 import { EL_SYMBOLS } from '#sim/elementTable.js';
+import { fitScene } from '#pages/sandbox/sandboxFieldFit.js';
 
 /**
  * Copy scene physics scalars into SimState, fit the viewport, sync the bath
- * slider, and set the pending-ignition display state.
+ * slider, and set the pending-ignition display state. The viewport fit is
+ * the Zoom_Fit (`renderFit.js` `fitScale`, task 28.4): `SimState.pxPerPm`
+ * frames the box plus the Ghost_Margin in the Fit_Rect. A user load (a
+ * Lab_Gallery pick or a reset, `frame`) also sets zoom 1 and pan 0 (Req
+ * 36.8); any other load (the boot preset) keeps the Camera, settled into the
+ * new box's soft limits (Req 36.16).
  * @param {any} scene  Scene meta from the worker.
  * @param {boolean} autoTrigger
+ * @param {{ frame?: boolean }} [opts]
  */
-export function syncSceneState(scene, autoTrigger) {
+export function syncSceneState(scene, autoTrigger, { frame = false } = {}) {
   // Sync physics scalars from scene meta
   SimState.bathTemp = scene.bath_temp;
   SimState.targetBathTemp = scene.bath_temp;
@@ -28,12 +35,9 @@ export function syncSceneState(scene, autoTrigger) {
   SimState.k_iso = scene.k_iso;
   SimState.currentIgnition = scene.ignition ?? null;
 
-  // Fit canvas viewport to scene domain
-  const canvas = document.getElementById('simCanvas');
-  if (canvas) {
-    SimState.pxPerPm =
-      Math.min(canvas.width / scene.width_pm, canvas.height / scene.height_pm) * 0.92;
-  }
+  // Frame the scene's box at the Zoom_Fit in the Fit_Rect (view-only).
+  const canvas = /** @type {HTMLCanvasElement | null} */ (document.getElementById('simCanvas'));
+  if (canvas) fitScene(canvas, frame);
 
   const sl = document.getElementById('sliderTemp');
   if (sl) sl.value = kToSlider(scene.bath_temp);
