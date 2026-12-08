@@ -2,8 +2,8 @@
  * Per-atom Gaussian orbital splat and Monte Carlo |Ψ|² dot renderer. An atom
  * outside the Focal_Slab (its view-atom `_blur` > 0) is drawn out of focus
  * by `rendererDefocus.js` instead; `rendererSelection.js` draws the rings.
- * While the Splat_Renderer draws the clouds behind the canvas (`splatClouds`,
- * tasks 15.2 and 21.5, Req 30.25): the cloud is the atom body, so no glow,
+ * While the Splat_Renderer draws an atom's cloud behind the canvas (`cloudAtom`;
+ * tasks 15.2, 21.5, 31.3; Req 30.25): the cloud is the atom body, so no glow,
  * dots, shadow, core disc or outline, and no out-of-focus disc; since task
  * 23.4 the atom draws nothing here, and the cloud pass draws its
  * Nucleus_Marker and its laid-out label (rendererCloudLabels.js). The thin
@@ -15,7 +15,7 @@ import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { drawDefocused } from '#sim/rendererDefocus.js';
 import { drawAtomLabels } from '#sim/rendererAtomLabels.js';
-import { splatClouds } from '#sim/splat/splatChoice.js';
+import { cloudAtom } from '#sim/splat/splatChoice.js';
 
 /** @typedef {'body' | 'symbol' | 'defocused' | 'none'} AtomDrawn */
 
@@ -33,17 +33,18 @@ export const parallax = (z) => [z * 0.012, z * 0.008];
  * @param {number} screenY
  * @param {number} [z]
  * @param {number} [k]  size factor of the Camera zoom (`atomScale`, renderer.js); 1 at zoom 1
+ * @param {number} [alpha]  opacity factor of every part (a Periodic_Ghost's fade, renderGhost.js)
  * @returns {AtomDrawn} what it drew: the full body, nothing with its text left to the cloud
  *   pass (`symbol`, over a cloud), the out-of-focus disc, or nothing (out of focus over a cloud)
  */
-export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
+export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1, alpha = 1) {
   const el = ELEMENTS[atom.symbol];
 
   // 3D depth cues — z in pm, domain depth ~600pm so ±300pm is full range
   // Size: atoms closer to viewer (z>0) appear larger
   const depthScale = Math.max(0.45, Math.min(1.85, 1 + z * 0.0028));
   // Opacity: atoms behind the plane (z<0) fade; atoms in front stay vivid
-  const depthAlpha = Math.max(0.35, Math.min(1.0, 1 + z * 0.0018));
+  const depthAlpha = alpha * Math.max(0.35, Math.min(1.0, 1 + z * 0.0018));
   const [parallaxX, parallaxY] = parallax(z);
   const sx = screenX + parallaxX;
   const sy = screenY + parallaxY;
@@ -63,7 +64,7 @@ export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1) {
     depthScale *
     k;
   const coreR = Math.max(11, Math.min(20, 9 + Math.cbrt(atom.mass) * 2.6)) * depthScale * k;
-  const clouds = splatClouds();
+  const clouds = cloudAtom(atom.id); // on the Canvas_LOD path, the cloud set's atoms only
   // Outside the Focal_Slab (3D view, renderSlab.js): blurred and dimmed, no labels; the
   // Splat_Renderer defocuses its own cloud.
   if (atom._blur > 0) {

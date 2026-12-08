@@ -10,8 +10,10 @@ import assert from 'node:assert/strict';
 import {
   CANVAS_SPLAT_MAX_ATOMS,
   chooseRenderer,
+  cloudAtom,
   drawsClouds,
   setSplatClouds,
+  splatCloudSet,
   splatClouds,
 } from '#sim/splat/splatChoice.js';
 
@@ -55,4 +57,34 @@ test('the step-aside flag the Canvas_Renderer reads', () => {
   assert.equal(splatClouds(), true);
   setSplatClouds(false);
   assert.equal(splatClouds(), false);
+});
+
+test('the Canvas_LOD (task 31.3): the splat Canvas over the limit only while its budget holds', () => {
+  const lod = (gpuSupported, atomCount, lodOk, userToggle = true) =>
+    chooseRenderer({ gpuSupported, atomCount, userToggle, lod: lodOk });
+  for (const n of [CANVAS_SPLAT_MAX_ATOMS + 1, 192, 384]) {
+    assert.equal(lod(false, n, true), 'splat-canvas', `${n} atoms, the budget holds`);
+    assert.equal(lod(false, n, false), 'canvas', `${n} atoms, over the budget: the plain glow`);
+    assert.equal(lod(true, n, true), 'webgpu', 'WebGPU draws every cloud');
+    assert.equal(lod(false, n, true, false), 'canvas', 'the toggle off draws no clouds');
+  }
+  assert.equal(lod(false, 3, false), 'splat-canvas', 'within the limit the budget does not enter');
+});
+
+test('per atom: every atom is a cloud, or only the Canvas_LOD cloud set', () => {
+  setSplatClouds(true);
+  assert.deepEqual([cloudAtom(1), cloudAtom(99), splatCloudSet()], [true, true, null]);
+  const set = new Set([1, 2]);
+  setSplatClouds(true, set);
+  assert.deepEqual(
+    [cloudAtom(1), cloudAtom(2), cloudAtom(3), cloudAtom(null)],
+    [true, true, false, false],
+  );
+  assert.equal(splatCloudSet(), set);
+  setSplatClouds(false, set);
+  assert.deepEqual(
+    [splatClouds(), cloudAtom(1), splatCloudSet()],
+    [false, false, null],
+    'no clouds',
+  );
 });

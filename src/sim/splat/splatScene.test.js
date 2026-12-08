@@ -3,16 +3,21 @@
  * checkpoint 16): with a locality region the clouds are wrapped and culled
  * about `view.center` (renderLocality.js, the Camera focus moved by the pan
  * and, in 3D, at the Focal_Slab depth), as the Canvas_Renderer's
- * `cullAtoms` is, and not about the unpanned view anchor `xf.focus`.
+ * `cullAtoms` is, and not about the unpanned view anchor `xf.focus`. On the
+ * Canvas_LOD path (task 31.3, `view.only`) only the cloud set's atoms draw,
+ * each as it would in the whole scene, since the bond graph stays whole.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ATOM_STRIDE } from '#sim/simProtocolLayout.js';
+import { ATOM_STRIDE, BOND_STRIDE } from '#sim/simProtocolLayout.js';
 import { viewTransform } from '#sim/renderTransform.js';
 import { focalSlab } from '#sim/renderSlab.js';
 import { localityRegion } from '#sim/renderLocality.js';
 import { EL_SYMBOLS } from '#sim/elementTable.js';
 import { sceneOf } from '#sim/splat/splatScene.js';
+import { LOBE_FLOATS, buildLobeInstances } from '#sim/splat/splatLobes.js';
+import { LOBE_ENTRY_FLOATS } from '#sim/splat/splatLobeList.js';
+import { buildInstances } from '#sim/splat/splatInstances.js';
 
 const BOX = [2000, 1200, 600];
 const CANVAS = { width: 1000, height: 600 };
@@ -67,4 +72,48 @@ test('with no region (locality 1) the centre is the anchor and nothing is culled
   assert.ok(placed(sc, 0) && placed(sc, 1));
   const bare = sceneOf(snapshot([ANCHOR]), { xf: v.xf, radius: 100 });
   assert.ok(placed(bare, 0), 'a view without `center` falls back to xf.focus');
+});
+
+/** A water at the box centre (O id 1, H ids 2 and 3), bonded. */
+function water() {
+  const at = [
+    ['O', 1000, 600, -0.8],
+    ['H', 1096, 600, 0.4],
+    ['H', 975, 693, 0.4],
+  ];
+  const a = new Float64Array(3 * ATOM_STRIDE);
+  at.forEach(([s, x, y, q], k) =>
+    a.set([k + 1, EL_SYMBOLS.indexOf(String(s)), 1, +q, +x, +y, 0, 0, 0, 0, NaN], k * ATOM_STRIDE),
+  );
+  const b = new Float64Array(2 * BOND_STRIDE);
+  b.set([1, 2, 459, 96, 2.2, 1, 3, 459, 96, 2.2]);
+  return { nAtoms: 3, atoms: a, nBonds: 2, bonds: b };
+}
+
+test('the Canvas_LOD (task 31.3): only the cloud set draws, over the whole bond graph', () => {
+  const v = view({ mode: 'ortho', locality: 1 });
+  const sc = sceneOf(water(), { ...v, only: new Set([1, 3]) });
+  assert.deepEqual([0, 1, 2].map(sc.drawn), [true, false, true]);
+  assert.deepEqual(sc.nb, [[1, 2], [0], [0]], 'the bonds to an undrawn atom stay');
+  assert.deepEqual([0, 1, 2].map(sceneOf(water(), v).drawn), [true, true, true], 'no set: all');
+
+  const full = buildLobeInstances(water(), v, { shapes: true });
+  const fullO = { count: full.count, data: full.data.slice(), list: full.lobeList.n };
+  const o = buildLobeInstances(water(), { ...v, only: new Set([1]) }, { shapes: true });
+  const ids = Array.from({ length: o.lobeList.n }, (_, e) => o.lobeList.f[e * LOBE_ENTRY_FLOATS]);
+  assert.ok(o.count > 0 && o.count < fullO.count && ids.every((id) => id === 1), 'the O only');
+  assert.deepEqual(
+    o.data.slice(0, o.count * LOBE_FLOATS),
+    fullO.data.slice(0, o.count * LOBE_FLOATS),
+    'the O draws its lobes as in the whole scene: hybrids from both its bonds',
+  );
+  assert.equal(buildLobeInstances(water(), { ...v, only: new Set() }).count, 0);
+
+  const dens = (/** @type {Set<number> | undefined} */ only) =>
+    buildInstances(water(), { ...v, only }, { mode: 'density', compact: true, display: true })
+      .count;
+  const all = dens(undefined);
+  assert.equal(dens(new Set([1, 2, 3])), all);
+  assert.ok(dens(new Set([1])) > 0 && dens(new Set([1])) < all);
+  assert.equal(dens(new Set()), 0, 'no atom, and no bond term with no drawn atom');
 });

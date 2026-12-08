@@ -3,13 +3,28 @@
  * 15.2): one canvas per splat renderer, just behind #simCanvas at its size,
  * with z-index −1 inside the isolated #appShell (so it paints over the page
  * background and under #simCanvas) and no pointer events (so presses and
- * `pickAtom` stay on #simCanvas).
+ * `pickAtom` stay on #simCanvas), and the illustrative label's mount.
  * @module pages/sandbox/sandboxOrbitalsCanvas
  */
-import { labelMode } from '#sim/splat/splatLabel.js';
+import { labelMode, mountLabel } from '#sim/splat/splatLabel.js';
 
 /** @typedef {Awaited<ReturnType<typeof import('#sim/splat/splatRenderer.js').createSplatRenderer>>} SplatRenderer */
 /** A splat renderer and its canvas. @typedef {{ r: SplatRenderer, c: HTMLCanvasElement }} Layer */
+/**
+ * The options of `createOrbitalLayer` (sandboxOrbitals.js).
+ * @typedef {object} OrbitalLayerOptions
+ * @property {HTMLCanvasElement} sim  the Canvas_Renderer's canvas (#simCanvas)
+ * @property {typeof import('#sim/splat/splatRenderer.js').createSplatRenderer} [create]
+ * @property {() => void} [render]  the Canvas_Renderer frame (default `renderSimulation`)
+ * @property {() => any} [snapshot]  the newest decoded Snapshot (default the Sim_Worker's)
+ * @property {() => any} [view]  the view the frame drew (default `lastView`)
+ * @property {() => string | undefined} [cloudMode]  the Cloud_Mode (default `SimState.view.cloudMode`)
+ * @property {() => string | undefined} [lobeStyle]  the Lobe_Style (default `SimState.view.lobeStyle`)
+ * @property {any} [gpu]  inject or, with undefined, hide `navigator.gpu`
+ * @property {(msg: string) => void} [log]  the device-loss and glow notes (default console.warn)
+ * @property {import('#sim/splat/splatLodBudget.js').LodBudgetConfig} [lodBudget]  the
+ *   Canvas_LOD budget (default `LOD_BUDGET`, splatLodBudget.js; task 31.3)
+ */
 
 /** No atoms: clears the clouds while there is no current Snapshot (a scene load). */
 export const EMPTY_SNAPSHOT = {
@@ -31,12 +46,29 @@ export function layerCanvas(sim) {
   return c;
 }
 
+/** Destroy a layer's renderer and remove its canvas. @param {Layer | null} l */
+export function dropLayer(l) {
+  l?.r.destroy();
+  l?.c.remove();
+}
+
 /**
  * Show `on` and hide the other layers.
  * @param {(Layer | null)[]} layers @param {Layer | null} on
  */
 export function showLayer(layers, on) {
   for (const l of layers) if (l) l.c.style.visibility = l === on ? '' : 'hidden';
+}
+
+/**
+ * Mount the illustrative label over `sim` while clouds draw (Req 21.5), or remove it; returns
+ * the unmount of the shown label, or null.
+ * @param {HTMLCanvasElement} sim @param {boolean} on @param {(() => void) | null} unmount
+ */
+export function toggleLabel(sim, on, unmount) {
+  if (on) return unmount ?? mountLabel(sim);
+  unmount?.();
+  return null;
 }
 
 /**

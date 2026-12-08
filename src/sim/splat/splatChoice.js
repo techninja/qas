@@ -8,7 +8,10 @@
  *   the WebGPU Splat_Renderer at any scene size (60 fps at 384 atoms).
  * - Otherwise the splat Canvas fallback up to `CANVAS_SPLAT_MAX_ATOMS`, and
  *   above it the Canvas_Renderer's own glow, so the Req 18 budgets hold on
- *   the ~200- and ~400-atom reference scenes (Req 18.2, 18.3, 18.5, 21.7).
+ *   the ~200- and ~400-atom reference scenes (Req 18.2, 18.3, 18.5, 21.7);
+ *   or, above it while the Canvas_LOD budget holds (`lod`, task 31.3, Req
+ *   41.4), the splat Canvas fallback for the Canvas_LOD cloud set
+ *   (splatLod.js) and the Canvas_Renderer's glow for the rest.
  * @module sim/splat/splatChoice
  */
 
@@ -50,9 +53,11 @@ export const CANVAS_SPLAT_MAX_ATOMS = 64;
 /** @typedef {'webgpu' | 'splat-canvas' | 'canvas'} RendererKind */
 
 /**
- * The renderer of the orbital clouds for one frame.
+ * The renderer of the orbital clouds for one frame. `lod`: the Canvas_LOD budget holds (task
+ * 31.3), so above `maxCanvasAtoms` without WebGPU the splat Canvas fallback still draws, for the
+ * Canvas_LOD cloud set only.
  * @param {{ gpuSupported: boolean, atomCount: number, userToggle: boolean,
- *   maxCanvasAtoms?: number }} o
+ *   maxCanvasAtoms?: number, lod?: boolean }} o
  * @returns {RendererKind}
  */
 export function chooseRenderer({
@@ -60,25 +65,40 @@ export function chooseRenderer({
   atomCount,
   userToggle,
   maxCanvasAtoms = CANVAS_SPLAT_MAX_ATOMS,
+  lod = false,
 }) {
   if (!userToggle) return 'canvas';
   if (gpuSupported) return 'webgpu';
-  return atomCount <= maxCanvasAtoms ? 'splat-canvas' : 'canvas';
+  return atomCount <= maxCanvasAtoms || lod ? 'splat-canvas' : 'canvas';
 }
 
 /** Whether a renderer kind draws the orbital clouds (and so shows the illustrative label). */
 export const drawsClouds = (/** @type {RendererKind} */ kind) => kind !== 'canvas';
 
 let clouds = false;
+/** @type {ReadonlySet<number> | null} */
+let only = null;
 /**
- * Whether the Splat_Renderer draws the clouds this frame, behind #simCanvas.
- * While it does, the Canvas_Renderer draws no orbital glow or |Ψ|² dots and
- * no atom body: the symbols and charges only, with the Selection rings as
- * the selected atom's outline (rendererAtoms.js, rendererAtomPass.js,
- * rendererSelection.js, rendererBonds.js; task 21.5).
+ * Whether the Splat_Renderer draws clouds this frame, behind #simCanvas.
+ * For each atom it draws (`cloudAtom`) the Canvas_Renderer draws no orbital
+ * glow or |Ψ|² dots and no atom body: the symbols and charges only, with
+ * the Selection rings as the selected atom's outline (rendererAtoms.js,
+ * rendererAtomPass.js, rendererSelection.js, rendererBonds.js; task 21.5).
  */
 export const splatClouds = () => clouds;
-/** @param {boolean} on */
-export const setSplatClouds = (on) => {
+/**
+ * Whether the Splat_Renderer draws atom `id`'s cloud this frame: every atom while clouds draw,
+ * or, on the Canvas_LOD path (task 31.3), the cloud set's atoms only; the rest draw the glow.
+ * @param {number | null | undefined} id
+ */
+export const cloudAtom = (id) => clouds && (only === null || only.has(/** @type {number} */ (id)));
+/** The Canvas_LOD cloud set this frame; null while clouds draw for every atom, or for none. */
+export const splatCloudSet = () => only;
+/**
+ * @param {boolean} on  clouds draw this frame
+ * @param {ReadonlySet<number> | null} [ids]  the Canvas_LOD cloud set (null: every atom)
+ */
+export const setSplatClouds = (on, ids = null) => {
   clouds = Boolean(on);
+  only = clouds ? ids : null;
 };

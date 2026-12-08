@@ -3,8 +3,8 @@
  * 15.2, Req 21.2, 21.5, 21.6; design §11 "Renderer selection",
  * `sandboxOrbitals.js`):
  * - without WebGPU it draws the splat Canvas fallback up to the atom
- *   threshold, and the Canvas_Renderer glow above it or with the "Gaussian
- *   Splats" toggle off; the illustrative label shows only while clouds draw;
+ *   threshold, the Canvas_LOD above it (orbital-layer-lod.test.js), and the
+ *   glow with the "Gaussian Splats" toggle off; the label only with clouds;
  * - a lost WebGPU device hands the very next frame to the Canvas path,
  *   without a reload, and is logged once. The headless test browser has no
  *   WebGPU that can present, so a stand-in renderer reports the loss through
@@ -133,10 +133,10 @@ describe('orbital clouds layer: renderer selection and fallback', () => {
     expect(label(), 'illustrative label while clouds draw').to.not.equal(null);
     expect(painted(shown()[0])).to.be.greaterThan(500);
 
-    atoms(CANVAS_SPLAT_MAX_ATOMS + 1);
-    expect(layer.frame()).to.equal('canvas');
-    expect([layer.state().drawn, splatClouds(), shown().length]).to.deep.equal([0, false, 0]);
-    expect(label()).to.equal(null);
+    atoms(CANVAS_SPLAT_MAX_ATOMS + 1); // the Canvas_LOD while its budget holds (orbital-layer-lod)
+    expect(layer.frame()).to.equal('splat-canvas');
+    expect([layer.state().drawn, splatClouds(), shown().length]).to.deep.equal([n, true, 1]);
+    expect(label()).to.not.equal(null);
     atoms(CANVAS_SPLAT_MAX_ATOMS);
     expect(layer.frame()).to.equal('splat-canvas');
     expect(label()).to.not.equal(null);

@@ -8,7 +8,7 @@
 import { expect } from '@open-wc/testing';
 import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import { bindToolbar } from '#pages/sandbox/sandboxEventsToolbar.js';
-import { item, mount, settle, setup, unmount } from '../app-toolbar/appToolbarTestKit.js';
+import { item, mountAt, settle, setup, unmount } from '../app-toolbar/appToolbarTestKit.js';
 import './developer-drawer.js';
 
 const ID = 'ddTest';
@@ -22,7 +22,9 @@ async function mountBoth() {
   layer.style.cssText = 'position:fixed;inset:0 auto auto 0;width:1200px;height:700px';
   layer.innerHTML = `<developer-drawer id="${ID}"></developer-drawer>`;
   document.body.append(layer);
-  const { el, root } = await mount({ attrs: `drawer="${ID}"` });
+  // 1440 px: the developer button is on the row (at 1280 px it moves into the Toolbar_Overflow
+  // since Erase and Undo, task 30.2, where a closing drawer cannot focus it).
+  const { el, root } = await mountAt(1440, { attrs: `drawer="${ID}"` }, 900);
   expect(bindToolbar()).to.equal(true);
   await settle();
   const drawer = /** @type {any} */ (layer.firstElementChild);

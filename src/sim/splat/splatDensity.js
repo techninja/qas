@@ -108,7 +108,9 @@ export function sceneDensity(sc) {
       sc.nb,
     ),
   );
-  const bonds = t.bonds.map(({ a, b, w, fa }) => {
+  // On the Canvas_LOD path (task 31.3) a bond draws while either of its atoms draws.
+  const drawn = t.bonds.filter(({ a, b }) => sc.drawn(a) || sc.drawn(b));
+  const bonds = drawn.map(({ a, b, w, fa }) => {
     const d = sc.delta(a, b),
       Pa = sc.pos(a);
     const r = Math.hypot(d[0], d[1], d[2]);

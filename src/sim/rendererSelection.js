@@ -26,7 +26,7 @@ import SimState from '#store/SimState.js';
 import { selectionKind } from '#pages/sandbox/sandboxFieldSelect.js';
 import { drawMoleculeSelection, hullRadius } from '#sim/rendererOverlay.js';
 import { parallax } from '#sim/rendererAtoms.js';
-import { splatClouds } from '#sim/splat/splatChoice.js';
+import { cloudAtom } from '#sim/splat/splatChoice.js';
 
 /** Colour of the single-atom ring and the marked-atom ring. */
 export const RING_COLOUR = '#22d3ee';
@@ -95,7 +95,7 @@ export function drawSelection(ctx, g) {
   const { view, sxd, syd, dw, dh, k = 1 } = g;
   const sel = { moleculeIds: SimState.selectedMoleculeIds, atomId: SimState.selectedAtomId };
   const hull = drawMoleculeSelection(ctx, sxd, syd, dw, dh, k);
-  const rings = selectionRings(sel, view.byId, k, splatClouds());
+  const rings = selectionRings(sel, view.byId, k, cloudAtom(sel.atomId));
   if (rings.length) {
     ctx.save();
     ctx.strokeStyle = RING_COLOUR;
@@ -105,7 +105,7 @@ export function drawSelection(ctx, g) {
       ctx.setLineDash(ring.kind === 'atom' ? [4, 4] : []);
       // Over a cloud the ring is the atom's only outline (Req 30.25): a dark casing keeps the
       // thin cyan line readable on the blue − phase and the bright cores.
-      if (splatClouds()) {
+      if (cloudAtom(ring.id)) {
         ctx.strokeStyle = RING_CASING;
         ctx.lineWidth = lw + RING_CASING_PX;
         ctx.beginPath();

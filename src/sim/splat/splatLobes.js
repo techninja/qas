@@ -82,7 +82,7 @@ export function buildLobeInstances(snap, view, opts = {}, scratch = {}) {
     shp = new Float32Array(5);
   for (let k = 0; k < sc.n; k++) {
     const e = sc.el(k);
-    if (!e) continue;
+    if (!e || !sc.drawn(k)) continue;
     const [first = null, second = null] = sc.nb[k].slice(0, 2).map((n) => sc.delta(k, n));
     const q = sc.q(k);
     const atom = { Z: e.Z, symbol: e.symbol, q };

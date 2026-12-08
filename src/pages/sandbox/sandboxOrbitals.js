@@ -1,17 +1,17 @@
 /**
- * Orbital cloud layer of the sandbox page (canvas-first-ui task 15.2,
- * Req 21.2, 21.6; design §11 "Renderer selection"). Each frame picks the
- * renderer of the orbital clouds with `chooseRenderer` (splatChoice.js): the
- * WebGPU Splat_Renderer where WebGPU works, else the splat Canvas fallback up
- * to `CANVAS_SPLAT_MAX_ATOMS` atoms, else the Canvas_Renderer's own glow.
- *
- * The clouds draw on their own canvas just behind #simCanvas
- * (sandboxOrbitalsCanvas.js), so the Canvas_Renderer still draws the grid,
- * bonds, atom cores and symbols, labels, Selection, Tethers and aim over
- * them, and picking (`pickAtom`) still runs on #simCanvas. A lost WebGPU
- * device hands the next frame to the Canvas path without a reload, and is
- * logged once. The illustrative label (Req 21.5) shows only while clouds are
- * drawn. Reads Snapshots, the drawn view and its Cloud_Mode and Lobe_Style.
+ * Orbital cloud layer of the sandbox page (canvas-first-ui task 15.2, Req 21.2, 21.6; design §11
+ * "Renderer selection"). Each frame picks the renderer of the orbital clouds with `chooseRenderer`
+ * (splatChoice.js): the WebGPU Splat_Renderer where WebGPU works, else the splat Canvas fallback
+ * up to `CANVAS_SPLAT_MAX_ATOMS` atoms, and above it, while its budget holds, the Canvas_LOD:
+ * clouds for the nearest atoms and the plain glow for the rest (task 31.3, sandboxOrbitalsLod.js);
+ * else the Canvas_Renderer's own glow. The clouds draw on their own canvas just behind #simCanvas
+ * (sandboxOrbitalsCanvas.js), so the Canvas_Renderer still draws the grid, bonds, atom cores and
+ * symbols, labels, Selection, Tethers and aim over them, and picking (`pickAtom`) still runs on
+ * #simCanvas. A lost WebGPU device hands the next frame to the Canvas path without a reload. The
+ * loss, the first fall to the plain glow by atom count, and the Canvas_LOD going over its budget
+ * are each logged (Req 41.6, splatGlowNote.js); `state()` feeds the Renderer_Readout (task 31.1,
+ * splatStatus.js), and `canDrawClouds()` the Cloud_Mode controls (task 31.2, splatCloudGate.js).
+ * The illustrative label (Req 21.5) shows only with clouds.
  * @module pages/sandbox/sandboxOrbitals
  */
 import SimState from '#store/SimState.js';
@@ -19,30 +19,16 @@ import { bridge } from '#sim/wasmBridgeState.js';
 import { lastView } from '#sim/renderPick.js';
 import { renderSimulation } from '#sim/renderer.js';
 import { createSplatRenderer } from '#sim/splat/splatRenderer.js';
-import { mountLabel } from '#sim/splat/splatLabel.js';
-import { chooseRenderer, drawsClouds, setSplatClouds } from '#sim/splat/splatChoice.js';
+import { glowNoteOnce, lodGlowNote } from '#sim/splat/splatGlowNote.js';
+import { canDrawClouds } from '#sim/splat/splatCloudGate.js';
+import { CANVAS_SPLAT_MAX_ATOMS, chooseRenderer, drawsClouds } from '#sim/splat/splatChoice.js';
+import { setSplatClouds } from '#sim/splat/splatChoice.js';
 import { EMPTY_SNAPSHOT, drawLayer, layerCanvas } from '#pages/sandbox/sandboxOrbitalsCanvas.js';
-import { showLayer } from '#pages/sandbox/sandboxOrbitalsCanvas.js';
+import { dropLayer as drop, showLayer, toggleLabel } from '#pages/sandbox/sandboxOrbitalsCanvas.js';
+import { createCanvasLod } from '#pages/sandbox/sandboxOrbitalsLod.js';
 
 /** @typedef {import('#pages/sandbox/sandboxOrbitalsCanvas.js').Layer} Layer */
-/**
- * @typedef {object} OrbitalLayerOptions
- * @property {HTMLCanvasElement} sim  the Canvas_Renderer's canvas (#simCanvas)
- * @property {typeof createSplatRenderer} [create]
- * @property {() => void} [render]  the Canvas_Renderer frame (default `renderSimulation`)
- * @property {() => any} [snapshot]  the newest decoded Snapshot (default the Sim_Worker's)
- * @property {() => any} [view]  the view the frame drew (default `lastView`)
- * @property {() => string | undefined} [cloudMode]  the Cloud_Mode (default `SimState.view.cloudMode`)
- * @property {() => string | undefined} [lobeStyle]  the Lobe_Style (default `SimState.view.lobeStyle`)
- * @property {any} [gpu]  inject or, with undefined, hide `navigator.gpu`
- * @property {(msg: string) => void} [log]  the one device-loss message (default console.warn)
- */
-
-/** Destroy a layer's renderer and remove its canvas. @param {Layer | null} l */
-const drop = (l) => {
-  l?.r.destroy();
-  l?.c.remove();
-};
+/** @typedef {import('#pages/sandbox/sandboxOrbitalsCanvas.js').OrbitalLayerOptions} OrbitalLayerOptions */
 
 /** @param {OrbitalLayerOptions} o */
 export function createOrbitalLayer(o) {
@@ -53,6 +39,13 @@ export function createOrbitalLayer(o) {
   const mode = o.cloudMode ?? (() => /** @type {any} */ (SimState.view)?.cloudMode);
   const style = o.lobeStyle ?? (() => /** @type {any} */ (SimState.view)?.lobeStyle);
   const base = { label: false, ...('gpu' in o ? { gpu: o.gpu } : {}) };
+  const api = Boolean('gpu' in base ? base.gpu : globalThis.navigator?.gpu);
+  const secure = globalThis.isSecureContext !== false;
+  const isolated = globalThis.crossOriginIsolated === true; // the SharedArrayBuffer Snapshots
+  const seen = { atoms: 0, splats: true, max: CANVAS_SPLAT_MAX_ATOMS, api, secure, isolated };
+  const note = glowNoteOnce(log);
+  const onOver = () => log(lodGlowNote(state()));
+  const lod = createCanvasLod({ mode, view, budget: o.lodBudget, onOver });
   /** @type {Layer | null} */ let gpu = null;
   /** @type {Layer | null} */ let cpu = null;
   /** @type {import('#sim/splat/splatChoice.js').RendererKind} */ let kind = 'canvas';
@@ -82,27 +75,37 @@ export function createOrbitalLayer(o) {
   });
   const layerOf = (/** @type {string} */ k) =>
     k === 'webgpu' ? gpu : k === 'splat-canvas' ? cpu : null;
+  /** The Renderer_Readout's `OrbitalState` (splatStatus.js): kind, WebGPU, atoms, and the LOD. */
+  const state = () => ({
+    kind,
+    gpu: gpu ? { adapter: gpu.r.adapter } : null,
+    fallback: cpu ? { reason: lost || cpu.r.reason } : null,
+    lost,
+    drawn,
+    ...seen,
+    ...lod.state(),
+  });
 
   /** This frame's renderer: `chooseRenderer`, with the splat Canvas fallback once it exists. */
   function select() {
     const why = gpu?.r.lost();
     if (why) onLost(why);
+    Object.assign(seen, { atoms: SimState.atoms.length, splats: Boolean(SimState.showGaussian) });
     let k = chooseRenderer({
       gpuSupported: Boolean(gpu),
-      atomCount: SimState.atoms.length,
-      userToggle: SimState.showGaussian,
+      atomCount: seen.atoms,
+      userToggle: seen.splats,
+      lod: lod.allowed(),
     });
     if (k === 'splat-canvas' && !cpu) k = 'canvas';
     if (k !== kind) {
       showLayer([gpu, cpu], layerOf(k));
-      if (drawsClouds(k)) unlabel ??= mountLabel(sim);
-      else {
-        unlabel?.();
-        unlabel = null;
-      }
+      unlabel = toggleLabel(sim, drawsClouds(k), unlabel);
       kind = k;
     }
-    setSplatClouds(drawsClouds(k));
+    const over = k === 'splat-canvas' && seen.atoms > seen.max; // the Canvas_LOD: its set only
+    setSplatClouds(drawsClouds(k), lod.pick(over, seen.max));
+    if (k === 'canvas') note(state); // once, on the first fall to the glow by atom count
     return k;
   }
 
@@ -116,23 +119,18 @@ export function createOrbitalLayer(o) {
       const l = layerOf(k);
       const snap = l ? (snapshot() ?? EMPTY_SNAPSHOT) : null;
       render();
-      drawn = l ? drawLayer(l, sim, snap, view(), mode(), style()) : 0;
+      const v = lod.view(view());
+      drawn = l ? lod.time(() => drawLayer(l, sim, snap, v, mode(), style())) : 0;
       return k;
     },
-    /** What draws the clouds, why, and the instances of the last frame. */
-    state: () => ({
-      kind,
-      gpu: gpu ? { adapter: gpu.r.adapter } : null,
-      fallback: cpu ? { reason: lost || cpu.r.reason } : null,
-      lost,
-      drawn,
-    }),
+    state,
+    /** Whether the active renderer can draw clouds, the toggle aside (Req 41.2, 41.3). */
+    canDrawClouds: () => canDrawClouds(state()),
     destroy() {
       gone = true;
       [gpu, cpu].forEach(drop);
       [gpu, cpu, kind] = [null, null, 'canvas'];
-      unlabel?.();
-      unlabel = null;
+      unlabel = toggleLabel(sim, false, unlabel);
       setSplatClouds(false);
     },
   };

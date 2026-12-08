@@ -34,6 +34,7 @@ import { drawnLobes, shownLobes } from '#sim/splat/splatLobeList.js';
 import { cloudModeOf } from '#sim/splat/splatCloudMode.js';
 import { drawLabelTexts } from '#sim/rendererCloudLabelDraw.js';
 import { lastDipoleLabels } from '#sim/rendererBonds.js';
+import { cloudAtom } from '#sim/splat/splatChoice.js';
 
 /** Font size (px) of an element symbol at atom size factor `k` (renderer.js `atomScale`). @param {number} k */
 export const symbolPx = (k) => Math.min(16, Math.max(11, Math.round(12 * k ** 0.3)));
@@ -108,14 +109,15 @@ export function drawCloudOverlay(ctx, g, pills = []) {
   const lobes = sel && orbitals ? lobe.reanchor(drawnLobes(sel.id), sel, kSel) : [];
   const hints = lobe.lobeHints(lobes);
   lobe.drawLobeHints(ctx, hints);
-  const marks = markerPoints(SimState.atoms, w, h);
+  const cloudy = SimState.atoms.filter((v) => cloudAtom(v.id)); // the Canvas_LOD: its cloud set
+  const marks = markerPoints(cloudy, w, h);
   drawMarkers(ctx, marks);
 
   const masks = sideMasks(SimState.bonds ?? [], view.byId, ppm, orbitals ? shownLobes() : null);
   const px = symbolPx(k);
   /** @type {any[]} */
   const atoms = [];
-  for (const v of SimState.atoms) {
+  for (const v of cloudy) {
     const it = atomItem(v, px, sideAngle(masks.get(v.id) ?? 0), w, h);
     if (it) atoms.push(it);
   }

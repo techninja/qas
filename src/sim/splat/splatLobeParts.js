@@ -49,11 +49,11 @@ export function projectPhase(items, ph, P, xf, blurPm, minVarPx, s) {
 
 /**
  * Whether the quad at `q[o…o + 5]` (centre, half-axes a, b; px) lies wholly off the canvas.
- * @param {Float32Array} q @param {number} o @param {{ cx: number, cy: number }} xf
+ * @param {Float32Array} q @param {number} o @param {{ w: number, h: number }} xf  the canvas size
  */
 export function offScreen(q, o, xf) {
   const r = Math.hypot(q[o + 2], q[o + 3]) + Math.hypot(q[o + 4], q[o + 5]);
-  return q[o] < -r || q[o] > 2 * xf.cx + r || q[o + 1] < -r || q[o + 1] > 2 * xf.cy + r;
+  return q[o] < -r || q[o] > xf.w + r || q[o + 1] < -r || q[o + 1] > xf.h + r;
 }
 
 /**

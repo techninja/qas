@@ -5,7 +5,10 @@
  * `cullAtoms` does; the element and the partial charge; the bond neighbour
  * lists; and the Camera placement of a point (renderTransform.js
  * `worldToScreen`), culled by the locality radius about that centre and by
- * the canvas.
+ * the canvas; and whether an atom draws (`drawn`): every atom, or on the
+ * Canvas_LOD path (task 31.3) the cloud set's atoms only (`view.only`).
+ * The others stay in the scene, so the bond graph, and with it every drawn
+ * atom's frame, hybrids and bond orders, is that of the whole Snapshot.
  * @module sim/splat/splatScene
  */
 import { mic } from '#sim/renderCull.js';
@@ -17,10 +20,12 @@ import { splatElement } from '#sim/splat/splatElements.js';
 
 /**
  * @param {Pick<import('#sim/simProtocolDecode.js').Snapshot, 'nAtoms' | 'atoms' | 'nBonds' | 'bonds'>} snap
- * @param {{ xf: import('#sim/renderTransform.js').ViewTransform, center?: number[], radius?: number }} view
+ * @param {{ xf: import('#sim/renderTransform.js').ViewTransform, center?: number[], radius?: number,
+ *   only?: ReadonlySet<number> | null }} view  `only`: the atom ids that draw (all without it)
  */
 export function sceneOf(snap, view) {
   const { xf } = view;
+  const only = view.only ?? null;
   const box = xf.box;
   const F = view.center ?? xf.focus;
   const { nAtoms: n, atoms: A, bonds: B } = snap;
@@ -47,6 +52,8 @@ export function sceneOf(snap, view) {
     nb,
     /** Snapshot id of atom k. @param {number} k */
     id: (k) => A[k * ATOM_STRIDE + ATOM_F.ID],
+    /** Whether atom k draws: in `view.only`, or every atom without it. @param {number} k */
+    drawn: (k) => !only || only.has(A[k * ATOM_STRIDE + ATOM_F.ID]),
     /** Element of atom k. @param {number} k */
     el: (k) => splatElement(A[k * ATOM_STRIDE + ATOM_F.EL]),
     /** Partial charge of atom k. @param {number} k */
@@ -66,7 +73,7 @@ export function sceneOf(snap, view) {
       const [sx, sy, s] = worldToScreen(xf, p[0], p[1], p[2]);
       const k = xf.ppm * xf.zoom * s,
         m = extent * k;
-      return sx < -m || sx > 2 * xf.cx + m || sy < -m || sy > 2 * xf.cy + m ? null : { sx, sy, k };
+      return sx < -m || sx > xf.w + m || sy < -m || sy > xf.h + m ? null : { sx, sy, k };
     },
   };
 }

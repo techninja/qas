@@ -18,7 +18,9 @@
  *   Opening and closing only shows and hides it (Req 15.4).
  * - Keyboard: opening moves focus to the drawer; Escape inside it, or the
  *   close button, closes it and returns focus to its opener, the element
- *   whose `aria-controls` names this drawer (the toolbar's developer button).
+ *   whose `aria-controls` names this drawer (the toolbar's developer button),
+ *   or, while that sits hidden in the Toolbar_Overflow, to the More button
+ *   (developerDrawerFocus.js, task 31.1).
  * - Fires `toggle` `{ open }` on every change, as a `<details>` does, so the
  *   toolbar binding (sandboxEventsToolbar.js) mirrors either.
  * Light DOM, styled by developer-drawer.css.
@@ -28,6 +30,7 @@ import { define, dispatch } from 'hybrids';
 import { uiGet, uiSet } from '#utils/uiPersist.js';
 import { adopt } from './developerDrawerSlot.js';
 import { drawerTemplate } from './developerDrawerTemplate.js';
+import { focusTarget } from './developerDrawerFocus.js';
 
 /** uiPersist record name: `ui.drawer`. */
 export const DRAWER_KEY = 'drawer';
@@ -52,13 +55,16 @@ export function openerOf(host) {
   return host.ownerDocument.querySelector(`[aria-controls="${CSS.escape(host.id)}"]`);
 }
 
+/** Focus the opener, or the More button while the opener is hidden in it. @param {DrawerHost} host */
+const refocus = (host) => focusTarget(openerOf(host))?.focus();
+
 /**
  * Close the drawer and return focus to its opener.
  * @param {DrawerHost} host
  */
 export function closeDrawer(host) {
   host.open = false;
-  openerOf(host)?.focus();
+  refocus(host);
 }
 
 /** @type {import('./developerDrawerTemplate.js').Handlers} */
@@ -85,7 +91,7 @@ function onOpenChange(host, open, last) {
     // After this flush has rendered the panel visible.
     queueMicrotask(() => host.querySelector('[data-dd-root]')?.focus({ preventScroll: true }));
   } else if (host.contains(host.ownerDocument.activeElement)) {
-    openerOf(host)?.focus();
+    refocus(host);
   }
   dispatch(host, 'toggle', { detail: { open } });
 }

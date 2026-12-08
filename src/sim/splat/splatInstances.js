@@ -95,7 +95,7 @@ export function buildInstances(snap, view, opts = {}, scratch = {}) {
   /** Atom k as a source (Density_Mode: × the share it keeps), or null without an element. @param {number} k */
   const atomSource = (k) => {
     const e = sc.el(k);
-    if (!e) return null;
+    if (!e || !sc.drawn(k)) return null;
     const [first = null, second = null] = sc.nb[k].slice(0, 2).map((n) => sc.delta(k, n));
     const frame = atomFrame(first, second);
     const q = sc.q(k);
@@ -123,7 +123,7 @@ export function buildInstances(snap, view, opts = {}, scratch = {}) {
           projectCov(c, jacobianAt(xf, m[0], m[1], m[2], j), (j.k * blurPm) ** 2 + minVarPx, p);
           const rx = KERNEL_R * Math.sqrt(p.xx),
             ry = KERNEL_R * Math.sqrt(p.yy);
-          if (p.sx < -rx || p.sx > 2 * xf.cx + rx || p.sy < -ry || p.sy > 2 * xf.cy + ry) continue;
+          if (p.sx < -rx || p.sx > xf.w + rx || p.sy < -ry || p.sy > xf.h + ry) continue;
           if (count >= maxGaussians) {
             over++;
             continue;

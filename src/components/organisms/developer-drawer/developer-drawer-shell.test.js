@@ -14,13 +14,18 @@ const settle = async () => (await frame(), frame());
 const SHELL_CSS =
   '.relative{position:relative}.h-44{height:11rem}.h-48{height:12rem}.w-full{width:100%}.h-full{height:100%}.block{display:block}.hidden{display:none}';
 /** Sections in order: the two the drawer renders, then the shipped ones. */
-const SECTIONS = ['kernel', 'thermo', 'bath', 'render', 'audio', 'quark', 'morse', 'molecules'];
+const SECTIONS = [
+  ...['kernel', 'thermo', 'renderer', 'bath', 'render'],
+  ...['audio', 'quark', 'morse', 'molecules'],
+];
 /** Every id inside the drawer: the drawer set (Req 15.1) with the ids the page binds. */
 const DRAWER_IDS = [
+  'rendererReadout', // the Renderer_Readout (task 31.1)
   ...['physicsPanel', 'sliderTemp', 'labelTemp', 'sliderMorseScale', 'labelMorseScale'],
   ...['sliderGamma', 'labelGamma', 'sliderLaunchEnergy', 'labelLaunchEnergy', 'btnProtonTransfer'],
   ...['thermalDomainBadge', 'thermalDomainDesc', 'thermalDomainWiki'],
   ...['renderToggles', 'chkGaussian', 'chkMonteCarlo', 'chkDipoles', 'chkMolLabels'],
+  'gaussianWhy', // the Gaussian Splats toggle's note while no clouds can draw (task 31.2)
   'cloudModeSwitch', // the Density / Orbitals switch (task 21.5)
   'lobeStyleSwitch', // the Faithful / Textbook Lobe_Style switch beside it (task 25.1)
   'chkSizeRings', // the Size_Reference rings, off by default (task 23.2)

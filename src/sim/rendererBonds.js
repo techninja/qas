@@ -1,67 +1,15 @@
 /**
- * Bond pass of the canvas renderer: minimum-image segments, wrap-edge ghost
- * copies, Gaussian bond glow, strain colouring and dipole labels (split from
- * renderer.js).
+ * Bond pass of the canvas renderer: Gaussian bond glow, strain colouring and
+ * dipole labels (split from renderer.js); the minimum-image segments and the
+ * faded wrap-edge ghost copies are `rendererBondWrap.js`'s.
  * @module sim/rendererBonds
  */
 
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { LOD } from '#sim/renderView.js';
-import { splatClouds } from '#sim/splat/splatChoice.js';
-
-/** MIC displacement in pm — mirrors physics.rs mic() */
-const micD = (d, domain) => d - domain * Math.round(d / domain);
-
-/** Stroke a straight segment. */
-export const strokeLine = (ctx) => (x1, y1, x2, y2) => {
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.stroke();
-};
-
-/**
- * Bond geometry helpers for one frame.
- * @param {{ view: any, worldById: Map<number, any>, full: boolean, dw: number, dh: number,
- *           ppm: number, offX: number, offY: number }} g
- */
-export function bondGeometry(g) {
-  const { view, full, dw, dh, ppm, offX, offY } = g;
-  const domPxW = dw * ppm,
-    domPxH = dh * ppm;
-
-  // Draw one bond segment given screen start point and MIC delta in px.
-  // Also draws a ghost copy on the opposite side when the bond crosses a wrap edge.
-  function drawWrapped(ctx, ax, ay, dxPx, dyPx, strokeFn) {
-    strokeFn(ax, ay, ax + dxPx, ay + dyPx);
-    // Ghost copies: if the bond endpoint lands outside the domain rect, mirror it
-    const bx = ax + dxPx,
-      by = ay + dyPx;
-    const crossX = bx < offX || bx > offX + domPxW;
-    const crossY = by < offY || by > offY + domPxH;
-    const shiftX = crossX ? (bx < offX ? domPxW : -domPxW) : 0;
-    const shiftY = crossY ? (by < offY ? domPxH : -domPxH) : 0;
-    if (crossX || crossY) {
-      ctx.globalAlpha = 0.28;
-      strokeFn(ax + shiftX, ay + shiftY, bx + shiftX, by + shiftY);
-      if (crossX && crossY) strokeFn(ax + shiftX, ay, bx + shiftX, by);
-      ctx.globalAlpha = 1.0;
-    }
-  }
-
-  /** Screen-px delta from view atom a to its bond partner (world atom bw), minimum image. */
-  const partnerDelta = (a, bv, bw) => {
-    if (full && bv) return [micD(bv.x - a.x, dw) * ppm, micD(bv.y - a.y, dh) * ppm];
-    const [px, py] = view.partnerPm(a, bw);
-    return [(px - a.x) * ppm, (py - a.y) * ppm];
-  };
-  // Ghost copies across the wrap edge only in the plain whole-box ortho view.
-  const bondSeg = full
-    ? drawWrapped
-    : (c, ax, ay, dxPx, dyPx, strokeFn) => strokeFn(ax, ay, ax + dxPx, ay + dyPx);
-  return { partnerDelta, bondSeg };
-}
+import { cloudAtom, splatClouds } from '#sim/splat/splatChoice.js';
+import { strokeLine } from '#sim/rendererBondWrap.js';
 
 /** Gaussian bond-order glow around the bond's charge centroid. */
 function drawGlow(ctx, bond, a, b, cx, cy) {
@@ -109,8 +57,9 @@ export function drawBonds(ctx, g, geo) {
     // Focal_Slab: a bond fades by the mean dim of its ends (0 in the 2D view, nothing written).
     const fade = ((a._dim || 0) + (bv ? bv._dim || 0 : a._dim || 0)) / 2;
     if (fade > 0) ctx.globalAlpha = 1 - fade;
-    // No glow while the Splat_Renderer draws the bonded clouds behind the canvas (task 15.2).
-    if (SimState.showGaussian && !splatClouds() && a._lod === LOD.FULL) {
+    // No glow while the Splat_Renderer draws the bonded clouds behind the canvas (task 15.2):
+    // on the Canvas_LOD path a bond glows while neither of its atoms is a cloud (task 31.3).
+    if (SimState.showGaussian && !cloudAtom(a.id) && !cloudAtom(b.id) && a._lod === LOD.FULL) {
       drawGlow(ctx, bond, a, b, cx, cy);
     }
     const distPx = Math.hypot(dxPx, dyPx);

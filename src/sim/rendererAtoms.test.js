@@ -7,8 +7,11 @@
  * with the clouds off it draws its body as before; the selected and the
  * marked atom keep a thin outline (the Selection ring, with a dark casing
  * over a cloud, centred on the Nucleus_Marker), drawn after the atoms and
- * their labels. Recorded 2D-context calls, as rendererSelection.test.js.
- * **Validates: Requirements 30.25, 30.26**
+ * their labels. On the Canvas_LOD path (task 31.3) only the cloud set's atoms
+ * draw as clouds and the rest draw their glowing bodies, each atom once, and a
+ * bond glows only where neither atom is a cloud. Recorded 2D-context calls, as
+ * rendererSelection.test.js.
+ * **Validates: Requirements 30.25, 30.26, 41.4**
  */
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,6 +21,8 @@ import { drawAtom, parallax } from '#sim/rendererAtoms.js';
 import { drawAtomPass, lastAtomPass } from '#sim/rendererAtomPass.js';
 import { drawCloudOverlay } from '#sim/rendererCloudLabels.js';
 import { RING_CASING, RING_COLOUR, drawSelection } from '#sim/rendererSelection.js';
+import { drawBonds } from '#sim/rendererBonds.js';
+import { bondGeometry } from '#sim/rendererBondWrap.js';
 import { setSplatClouds } from '#sim/splat/splatChoice.js';
 
 const CANVAS = { width: 900, height: 520 };
@@ -194,4 +199,52 @@ test('the selected and the marked atom keep a thin, cased ring over the clouds, 
       'the same ring on the drawn disc, parallax and all, with the clouds off',
     );
   }
+});
+
+test('the Canvas_LOD (task 31.3): the cloud set draws as clouds, the rest as glow, none twice', () => {
+  const view = buildView(CANVAS);
+  setSplatClouds(true, new Set([1, 2])); // the O and one H of the water
+  let overlay = null;
+  const ops = frame(view, (ctx, g) => {
+    drawAtomPass(ctx, g);
+    overlay = drawCloudOverlay(ctx, { ...g, ppm: view.scale });
+  });
+  const a = lastAtomPass();
+  assert.deepEqual([a.clouds, a.symbol, a.body], [true, 2, 2], 'two clouds, two glowing bodies');
+  assert.equal(a.symbol + a.body + a.defocused + a.point + a.none, view.atoms.length, 'each once');
+  assert.equal(a.fog, 1, 'the fog disc of the glowing H behind the plane only');
+  for (const id of [3, 4]) {
+    const v = view.byId.get(id);
+    const [px, py] = parallax(v.z ?? 0);
+    const near = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(a - b) < 1e-6;
+    const disc = (op) => op[0] === 'arc' && near(op[1], v._sx + px) && near(op[2], v._sy + py);
+    assert.ok(ops.some(disc), `atom ${id} draws its core disc`);
+  }
+  const ids = overlay.boxes.filter((b) => b.kind === 'atom').map((b) => b.id);
+  assert.deepEqual(
+    [overlay.markers, [...new Set(ids)].sort()],
+    [2, [1, 2]],
+    'markers, labels: clouds',
+  );
+  const texts = calls(ops, 'fillText').map((op) => op[1]);
+  assert.equal(texts.filter((t) => t === 'O').length, 1, 'the O labelled once, by the cloud pass');
+  assert.equal(texts.filter((t) => t === 'Ar').length, 1, 'the Ar labelled once, by its body');
+});
+
+test('the Canvas_LOD bond glow: only where neither atom is a cloud', () => {
+  const view = buildView(CANVAS);
+  const worldById = new Map(SimState.atoms.map((a) => [a.id, a]));
+  const bondGlows = (/** @type {Set<number> | null} */ set, on = true) => {
+    setSplatClouds(on, set);
+    const ops = frame(view, (ctx, g) => {
+      const gg = { ...g, worldById, ppm: view.scale, offX: view.offX, offY: view.offY };
+      drawBonds(ctx, gg, bondGeometry(gg));
+    });
+    return calls(ops, 'createRadialGradient').filter((op) => op[6] === 54).length;
+  };
+  assert.equal(bondGlows(null, false), 2, 'the plain glow: both O–H bonds');
+  assert.equal(bondGlows(null), 0, 'every atom a cloud: none');
+  assert.equal(bondGlows(new Set([2])), 1, 'the O–H with no cloud end');
+  assert.equal(bondGlows(new Set([1])), 0, 'the O is a cloud: its bonds are in the clouds');
+  assert.equal(bondGlows(new Set([4])), 2);
 });
