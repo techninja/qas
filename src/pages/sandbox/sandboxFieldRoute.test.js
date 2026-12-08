@@ -59,7 +59,7 @@ test('taps select the molecule, narrow to the atom, and clear on empty space (5.
 });
 
 test('a long-press aims the Slingshot at the atom, or the Selection holding it (8.1)', () => {
-  const { router, posted, calls, state, hold } = harness();
+  const { router, posted, calls, state, hold, tick } = harness();
   router.down(1, at(3));
   hold();
   assert.equal(router.modeOf(1), 'aim');
@@ -75,6 +75,7 @@ test('a long-press aims the Slingshot at the atom, or the Selection holding it (
   state.sel = MOL();
   calls.length = 0;
   router.down(2, at(2));
+  tick(); // the second finger past the Gesture_Window: the deliberate split (Req 34.5)
   router.down(3, at(3));
   hold();
   assert.deepEqual([router.modeOf(2), router.modeOf(3)], ['aim', 'press']);
@@ -83,8 +84,9 @@ test('a long-press aims the Slingshot at the atom, or the Selection holding it (
 });
 
 test('two pointers on two atoms hold two Traps with distinct trap ids (6.5)', () => {
-  const { router, posted, drag } = harness();
+  const { router, posted, drag, tick } = harness();
   drag('a', at(1));
+  tick(); // past the Gesture_Window (Req 34.5)
   drag('b', at(3), at(3, 0, -30));
   router.move('a', at(1, 0, 30));
   router.move('a', at(1, 0, 50));
@@ -105,25 +107,31 @@ test('two pointers on two atoms hold two Traps with distinct trap ids (6.5)', ()
 
 test('pointercancel releases the Trap, cancels the aim, ends the Camera, and never taps', () => {
   const { router, posted, calls, state, hold, timers, drag } = harness();
+  // One pointer at a time: two or more down would be the Camera (Req 34.1).
+  const cancelled = (pid) => (router.cancel(pid), router.up(pid)); // the up has nothing left to end
   drag(1, at(1), at(1, 30, 0)); // trap
+  cancelled(1);
   router.down(2, at(3));
   hold(); // aim
+  cancelled(2);
   router.down(3, EMPTY); // camera
+  cancelled(3);
   router.down(4, at(2)); // press
-  for (const pid of [1, 2, 3, 4]) router.cancel(pid);
-  assert.deepEqual(posted.at(-1), clear(0));
-  assert.deepEqual(calls.slice(-2), [
+  cancelled(4);
+  assert.deepEqual(posted, [trap(0, 1, 260, 200), clear(0)]);
+  assert.deepEqual(calls, [
+    ['aim.begin', 2, [3], at(3)],
     ['aim.cancel', 2],
+    ['camera.begin', 3, EMPTY],
     ['camera.end', 3],
   ]);
-  assert.equal(timers.size, 0);
-  for (const pid of [1, 2, 3, 4]) router.up(pid); // nothing left to end
-  assert.deepEqual([posted.length, calls.length, state.sel], [2, 4, emptySelection()]);
+  assert.deepEqual([timers.size, state.sel], [0, emptySelection()]);
 });
 
 test('a drag on the selected molecule is a group Trap; a second finger on it splits it', () => {
-  const { router, posted, drag } = harness(MOL());
+  const { router, posted, drag, tick } = harness(MOL());
   drag(1, at(2), at(2, 20, 0));
+  tick(); // the deliberate split: past the Gesture_Window (Req 34.5)
   drag(2, at(1), at(1, -20, 0)); // two fingers on one molecule: two single Traps (Req 6.6)
   router.up(1);
   router.up(2);

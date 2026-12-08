@@ -5,8 +5,9 @@
  * Primary_Pointer a long press within the Long_Press_Slop aims and a press past
  * it traps and is never promoted; on a fine one a press held past the
  * long-press time and then dragged is a Trap, not an aim (the task 19.3
- * accident). Harness: `sandboxFieldRouteTestKit.js`.
- * **Validates: Requirements 8.1, 8.7, 8.8, 8.9, 28.3, 28.4, 28.5, 28.7**
+ * accident); under the Slingshot a second finger is the Camera (Req 34.1).
+ * Harness: `sandboxFieldRouteTestKit.js`.
+ * **Validates: Requirements 8.1, 8.7, 8.8, 8.9, 28.3, 28.4, 28.5, 28.7, 34.1**
  */
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,10 +27,11 @@ import {
 } from '#pages/sandbox/sandboxFieldRouteTestKit.js';
 
 const FINE = { longPressAim: false };
+const SLING = { ...FINE, tool: 'slingshot' };
 afterEach(detach);
 
 test('Slingshot active: a drag on an atom aims at once from the press, release fires, no Trap (8.7, 28.3)', () => {
-  const { router, posted, calls, state, drag } = harness(emptySelection(), { ...FINE, tool: 'slingshot' });
+  const { router, posted, calls, state, drag } = harness(emptySelection(), SLING);
   drag(1, at(3), at(3, route.DRAG_THRESHOLD_PX, 0)); // not past the drag threshold yet
   assert.deepEqual([router.modeOf(1), calls], ['press', []]);
   router.move(1, at(3, -20, 0));
@@ -81,8 +83,12 @@ test('the secondary button aims under a grab Tool; on empty space it is still th
   calls.length = 0;
   router.down(2, EMPTY, route.SECONDARY_BUTTON);
   assert.deepEqual([router.modeOf(2), calls[0]], ['camera', ['camera.begin', 2, EMPTY]]);
+  router.up(2); // a mouse is one pointer
   drag(3, at(1), at(1, 20, 0)); // the primary button still traps
-  assert.deepEqual(posted.map((m) => m.id), [1]);
+  assert.deepEqual(
+    posted.map((m) => m.id),
+    [1],
+  );
 });
 
 test('coarse pointer: a long press within the slop aims; a press past it traps and is never promoted (8.9, 28.5)', () => {
@@ -118,11 +124,16 @@ test('fine pointer: a press held past the long-press time, then dragged, is a Tr
   assert.deepEqual(state.sel, MOL());
 });
 
-test('one Slingshot at a time: a second drag under the Slingshot sets no Trap and is no tap', () => {
-  const { router, posted, calls, state, drag } = harness(emptySelection(), { ...FINE, tool: 'slingshot' });
+test('Slingshot active: a second finger cancels the aim with no fire and is the Camera, no tap (34.1)', () => {
+  const { router, posted, calls, state, drag, tick } = harness(emptySelection(), SLING);
   drag(1, at(3), at(3, 20, 0));
+  tick(); // even past the Gesture_Window: an aim holds no atom to split
   drag(2, at(1), at(1, 20, 0), at(1, 40, 0));
+  assert.deepEqual([router.modeOf(1), router.modeOf(2)], ['camera', 'camera']);
   router.up(2);
-  assert.deepEqual([router.modeOf(1), posted, state.sel], ['aim', [], emptySelection()]);
-  assert.deepEqual(calls.map((c) => c[0]), ['aim.begin', 'aim.move']);
+  router.up(1);
+  assert.deepEqual([posted, state.sel], [[], emptySelection()]);
+  const names = calls.map((c) => c[0]).slice(0, 4);
+  assert.deepEqual(names, ['aim.begin', 'aim.move', 'aim.cancel', 'camera.begin']);
+  assert.deepEqual(calls[3], ['camera.begin', 1, at(3, 20, 0)], 'joins where it is');
 });

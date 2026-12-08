@@ -1,7 +1,7 @@
 /**
  * Shared harness for the pointer-router node tests (`sandboxFieldRoute*.test.js`):
- * a router over stubbed picking, Camera, Slingshot, and long-press timer, with
- * the real Trap tool over a stubbed bridge that records every Command.
+ * a router over stubbed picking, Camera, Slingshot, long-press timer, and
+ * clock, with the real Trap tool over a stubbed bridge that records every Command.
  * Atom n is drawn at (100·n, 100); atoms 1–2 are one molecule, 3 is alone.
  * @module pages/sandbox/sandboxFieldRouteTestKit
  */
@@ -19,7 +19,15 @@ export const EMPTY = { x: 50, y: 400 };
 export const MOL = () => ({ moleculeIds: new Set([1, 2]), atomId: 1 });
 export const ATOM = (atomId) => ({ moleculeIds: new Set(), atomId });
 /** A single trap Command with the Tool `t` (toWorld doubles canvas px), and a clear. */
-export const trap = (trapId, id, x, y, t = TOOLS.tweezer) => ({ type: 'trap', trapId, id, k: t.k, cap: t.cap, x, y });
+export const trap = (trapId, id, x, y, t = TOOLS.tweezer) => ({
+  type: 'trap',
+  trapId,
+  id,
+  k: t.k,
+  cap: t.cap,
+  x,
+  y,
+});
 export const clear = (trapId) => ({ type: 'trap', trapId, id: -1 });
 /**
  * The Force_Hand's clock, settle timer, speed, and masses: a still clock (every
@@ -34,17 +42,23 @@ export const HAND = {
 const near = (p, n) => Math.hypot(p.x - 100 * n, p.y - 100) < 20;
 const pickAt = (p) => [1, 2, 3].map((id) => ({ id })).find((a) => near(p, a.id)) ?? null;
 
+/** ms past the Gesture_Window: a second finger after it on an atom is the deliberate split. */
+export const PAST_WINDOW = route.GESTURE_WINDOW_MS + 1;
+
 /**
- * A router over stubs; `hold()` fires the pending long-press timers.
+ * A router over stubs; `hold()` fires the pending long-press timers, `tick(ms)`
+ * advances the router's clock (it starts at 1000 ms and stands still).
  * @param {any} [sel] the starting Selection
- * @param {{ longPressAim?: boolean, tool?: string }} [opts]  a coarse Primary_Pointer
- *   (long press aims under a grab Tool) by default; `tool` the active Tool (default tweezer)
+ * @param {{ longPressAim?: boolean, tool?: string, place?: (p: any) => unknown,
+ *   erase?: (id: number, t: number) => unknown }} [opts]
+ *   a coarse Primary_Pointer (long press aims under a grab Tool) by default; `tool` the
+ *   active Tool (default tweezer); `place` the Place_Tool's placer, `erase` the eraser (none)
  */
-export function harness(sel = emptySelection(), { longPressAim = true, tool } = {}) {
+export function harness(sel = emptySelection(), { longPressAim = true, tool, place, erase } = {}) {
   const posted = [];
   const port = { post: ({ seq, ...m }) => posted.push(structuredClone(m)), on: () => {} };
   bridge.client = createSimClient(port, { shared: false });
-  const [calls, timers, state] = [[], new Map(), { sel }];
+  const [calls, timers, state] = [[], new Map(), { sel, t: 1000 }];
   const plain = (x) => (x instanceof Set ? [...x] : x);
   const rec =
     (name) =>
@@ -63,6 +77,9 @@ export function harness(sel = emptySelection(), { longPressAim = true, tool } = 
     selection: { get: () => state.sel, set: (s) => (state.sel = s) },
     moleculeOf: (id) => (id <= 2 ? [1, 2] : [id]),
     longPressAim,
+    place,
+    erase,
+    now: () => state.t,
     timer: {
       set: (fn, ms) => (assert.equal(ms, route.LONG_PRESS_MS), timers.set(next, fn), next++),
       clear: (h) => timers.delete(h),
@@ -71,7 +88,8 @@ export function harness(sel = emptySelection(), { longPressAim = true, tool } = 
   /** Pointer `id` down at `p0`, then moved through `ps`. */
   const drag = (id, p0, ...ps) => (router.down(id, p0), ps.forEach((p) => router.move(id, p)));
   const hold = () => [...timers.keys()].forEach((h) => (timers.get(h)(), timers.delete(h)));
-  return { router, traps, posted, calls, state, hold, timers, drag };
+  const tick = (ms = PAST_WINDOW) => (state.t += ms);
+  return { router, traps, posted, calls, state, hold, timers, drag, tick };
 }
 
 /** Clear the stubbed bridge (afterEach). */

@@ -14,6 +14,8 @@ import { wasmAddAtom, wasmRemoveAtom } from '#sim/wasmBridge.js';
  */
 
 /**
+ * Create an atom at canvas px (`x_px / pxPerPm` pm, the midplane) and send it
+ * to the worker through the addAtom Command.
  * @param {string} symbol
  * @param {number} x_px @param {number} y_px
  * @param {number} [vx] @param {number} [vy]
@@ -30,6 +32,31 @@ export function createAtom(
   customMass = null,
   customCharge = 0,
 ) {
+  const at = { x: pxToPm(x_px), y: pxToPm(y_px), z: 0 };
+  return createAtomPm(symbol, at, vx, vy, customMass, customCharge);
+}
+
+/**
+ * Create an atom at the world point `at` (pm; `z` in the box frame, default
+ * the midplane), as `createAtom` does (the Place_Tool, task 30.1), with the
+ * velocity (vx, vy, vz) pm/fs (`vz` for Edit_Undo's re-add, task 30.2).
+ * @param {string} symbol
+ * @param {{ x: number, y: number, z?: number }} at
+ * @param {number} [vx] @param {number} [vy]
+ * @param {number|null} [customMass]
+ * @param {number} [customCharge]
+ * @param {number} [vz]
+ * @returns {Atom}
+ */
+export function createAtomPm(
+  symbol,
+  at,
+  vx = 0,
+  vy = 0,
+  customMass = null,
+  customCharge = 0,
+  vz = 0,
+) {
   const el = ELEMENTS[symbol];
   const mass = customMass ?? el.defaultMass;
   const atom = {
@@ -39,12 +66,12 @@ export function createAtom(
     neutrons: Math.max(0, Math.round(mass - el.Z)),
     electrons: Math.max(0, el.Z - customCharge),
     charge: customCharge,
-    x: pxToPm(x_px),
-    y: pxToPm(y_px),
-    z: 0,
+    x: at.x,
+    y: at.y,
+    z: at.z ?? 0,
     vx,
     vy,
-    vz: 0,
+    vz,
     phase: Math.random() * Math.PI * 2,
     cooldown: 0,
   };

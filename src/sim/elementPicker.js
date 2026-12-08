@@ -5,26 +5,31 @@
  */
 
 import { ELEMENTS } from '#data/elements.js';
-import { createAtom } from '#sim/atomManager.js';
+import { createAtomPm } from '#sim/atomManager.js';
 import SimState from '#store/SimState.js';
+import { pxToPm } from '#utils/coords.js';
 import { buildGrid, el } from '#sim/elementPickerGrid.js';
 
 /** Rebuild the picker grid; clicking an element spawns it. */
 const showGrid = (filter = '') => buildGrid(filter, spawnElement);
 
-/** Spawn at explicit canvas coords — used by toolbar and shift+click. */
+/** Spawn at explicit canvas coords (px / pxPerPm, the midplane) — used by the + Spawn button. */
 export function spawnAt(symbol, x, y, charge = 0) {
+  return spawnAtWorld(symbol, { x: pxToPm(x), y: pxToPm(y), z: 0 }, charge);
+}
+
+/**
+ * Spawn `symbol` (its default isotope) at the world point `at` (pm) with the
+ * spawn velocity, a small random in-plane jitter of up to ±0.2 pm/fs per axis,
+ * and select it — the Place_Tool and Shift+click (task 30.1) and `spawnAt`.
+ * @param {string} symbol @param {{ x: number, y: number, z?: number }} at @param {number} [charge]
+ * @returns {import('#sim/atomManager.js').Atom | null} null for an unknown element
+ */
+export function spawnAtWorld(symbol, at, charge = 0) {
   const elem = ELEMENTS[symbol];
   if (!elem) return null;
-  const atom = createAtom(
-    symbol,
-    x,
-    y,
-    (Math.random() - 0.5) * 0.4,
-    (Math.random() - 0.5) * 0.4,
-    elem.defaultMass,
-    charge,
-  );
+  const v = () => (Math.random() - 0.5) * 0.4;
+  const atom = createAtomPm(symbol, at, v(), v(), elem.defaultMass, charge);
   SimState.selectedAtomId = atom.id;
   return atom;
 }
