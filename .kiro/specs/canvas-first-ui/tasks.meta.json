@@ -1564,6 +1564,11 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593728821
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796594885889
       }
     ],
     "28.2 Adaptive grid and scale ruler": [
@@ -1571,6 +1576,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593709508
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796594894831
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796612368112
       }
     ],
     "28.3 Periodic stage clarity: box boundary and ghost fade/cull": [
@@ -1578,6 +1593,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593709724
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796612372142
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796613925432
       }
     ],
     "28.4 Aspect-ratio-aware Zoom_Fit, refit on every canvas change, zoom-out rubber-band, and soft pan limits": [
@@ -1585,6 +1610,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593709805
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796594895174
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796612368844
       }
     ],
     "29.1 Toolbar labels, long-press tooltips, Interaction_Contexts, the Explore_Tool, the handle and Tool_Chip, and the overflow-close fix": [
@@ -1592,6 +1627,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593709873
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796613929148
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796616383559
       }
     ],
     "29.2 Collapse the header into a Brand_Button and About_Sheet": [
@@ -1599,6 +1644,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593709935
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796616388733
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796617788306
       }
     ],
     "29.3 Floating panel grip, direct-transition buttons, closed-state persistence, and the Panels_Menu": [
@@ -1606,6 +1661,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593710005
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796617791828
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796652789673
       }
     ],
     "30.1 Place_Tool and Element_Palette": [
@@ -1613,6 +1678,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593710083
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796652793222
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796655488094
       }
     ],
     "30.2 Erase_Tool with atom/molecule second-tap and Edit_Undo": [
@@ -1620,6 +1695,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593710185
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796655491540
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796657601501
       }
     ],
     "31.1 Renderer_Readout and the fallback console note": [
@@ -1627,6 +1712,21 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593710253
+      },
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796657605278
+      },
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796695975872
+      },
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796698412992
       }
     ],
     "31.2 Disabled / explanatory Cloud_Mode toggle": [
@@ -1634,6 +1734,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593710406
+      },
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796698416366
+      },
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796703821459
       }
     ],
     "31.3 Canvas_LOD: nearest-N clouds plus glow for the rest": [
@@ -1641,6 +1751,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593710502
+      },
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796703825125
+      },
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796745960822
       }
     ],
     "32.1 Audio_Arm: remember the enable preference": [
@@ -1648,6 +1768,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593710570
+      },
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796745968128
+      },
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796747478559
       }
     ],
     "32.2 Tool_Channel and interaction sounds": [
@@ -1655,6 +1785,16 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593710661
+      },
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796747483324
+      },
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796749496577
       }
     ],
     "33. Checkpoint - Tablet round 2": [
@@ -1662,6 +1802,46 @@
         "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796593710732
+      },
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796749501688
+      }
+    ],
+    "28. Gestures and camera (tablet round 1 feedback, items 1–3)": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796613925557
+      }
+    ],
+    "29. Shell: toolbar labels, header, and panel affordances (tablet round 1 feedback, items 5–7)": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796652790018
+      }
+    ],
+    "30. Scene editing on touch: Add and Erase tools (tablet round 1 feedback, item 4)": [
+      {
+        "executionId": "4e96fd2f-37f6-4d04-8025-2a36791683bc",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796657601697
+      }
+    ],
+    "31. Renderer consistency: readout, toggle state, and Canvas_LOD (tablet round 1 feedback, item 8)": [
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796745961129
+      }
+    ],
+    "32. Audio follow-ups: remembered enable and the Tool_Channel (tablet round 1 feedback, item 9)": [
+      {
+        "executionId": "464b95d2-0cda-4e9a-8d70-d959c0e5da1f",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796749496782
       }
     ]
   }

@@ -563,27 +563,27 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
   - Commit and push to `physics-platform-buildout` in logical commits that stage explicit paths, without force
   - Stop for the maintainer to listen to the reworked tone and the per-source mix and to begin the larger tablet testing. Ask the user if questions arise.
 
-- [ ] 28. Gestures and camera (tablet round 1 feedback, items 1–3)
-  - [-] 28.1 Touch gesture arbitration
+- [x] 28. Gestures and camera (tablet round 1 feedback, items 1–3)
+  - [x] 28.1 Touch gesture arbitration
     - Add `src/pages/sandbox/sandboxFieldArbiter.js` (pure): `classifyGesture({ pointerCount, firstDownAt, firstHeldAtom, now })` → `'tool'`/`'pan'`/`'camera'` and `withinWindow(firstDownAt, now)`; two or more pointers are the Camera (except the deliberate two-atom split, where the first finger held an atom past the window and the second lands on an atom); a second pointer within the Gesture_Window releases the first pointer's Trap with no Impulse and makes the gesture the Camera; three or more fingers are the Camera
     - Add `GESTURE_WINDOW_MS` (default 200 ms, band 150–250) to `src/pages/sandbox/sandboxFieldGesture.js`; revise `src/pages/sandbox/sandboxFieldRoute.js` to record the first pointer's down time and held-atom state, consult the arbiter on a second/third pointer-down, release a within-window Trap with the existing clearing `trap` Command (no Impulse), and promote to the Camera; send no Command for a camera gesture; keep the empty-space and single-atom paths and the desktop mouse interactions of Req 6, 8, 9 unchanged; never branch on `pointerType` (Req 28.7)
     - Sibling modules under the 150-line rule
     - _Requirements: 34.1, 34.2, 34.3, 34.4, 34.5, 34.6, 34.7, 34.8, 34.9_
 
-  - [~] 28.2 Adaptive grid and scale ruler
+  - [x] 28.2 Adaptive grid and scale ruler
     - Add `src/sim/renderGrid.js` (pure): the 1-2-5 `gridLevels(worldPerPx, band)` with a cross-fade weight and `gridLines(view, level)` projecting world-pm lines through `view.project`, major every fifth minor line; add `src/sim/renderScaleBar.js` (pure + a small draw): `scaleBarSpan(worldPerPx, maxPx)`, `scaleBarLabel(pm)` in pm/Å/nm, and the corner draw
     - Revise `src/sim/rendererFrame.js` and `src/sim/renderer.js` so `drawScene` draws the Adaptive_Grid and the Scale_Bar through `view` in both the 2D and the 3D view (at the Focal_Slab depth in 3D), replacing the fixed 48-px `drawGrid` step loop; move the dashed box-boundary rect out to the §29 box-boundary pass; grid and scale bar are view-only and send no Command
     - Readable_Band default 40–120 CSS px; unit thresholds pm < 100, Å 100–1000, nm > 1000
     - Sibling modules under the 150-line rule
     - _Requirements: 35.1, 35.2, 35.3, 35.4, 35.5, 35.6, 35.7, 35.8_
 
-  - [~] 28.3 Periodic stage clarity: box boundary and ghost fade/cull
+  - [x] 28.3 Periodic stage clarity: box boundary and ghost fade/cull
     - Add `src/sim/renderGhost.js` (pure): `ghostAlpha(distOutsidePx, marginPx)` (a smooth fall from the base 0.28 at the box edge to 0 at the Ghost_Margin) and `ghostVisible(tileRect, canvasRect, marginPx)`; import `GHOST_MARGIN_FRAC` (0.12) from `src/sim/renderFit.js` (task 28.4, which runs first) so the ghost fade and the Zoom_Fit share one margin
     - Add a `drawBoxBoundary` pass to `src/sim/rendererFrame.js` (a clear dashed box outline in both views); revise `src/sim/rendererAtomPass.js` so the eight-tile ghost loop consults `ghostVisible` to skip off-margin tiles and `ghostAlpha` to fade the drawn ones, and `src/sim/rendererBonds.js` so the wrap-edge ghost bonds fade by the same alpha; keep ghosts unpickable (picking already reads primary atoms only)
     - Sibling modules under the 150-line rule
     - _Requirements: 36.1, 36.2, 36.3, 36.4, 36.7, 36.9, 41.7_
 
-  - [~] 28.4 Aspect-ratio-aware Zoom_Fit, refit on every canvas change, zoom-out rubber-band, and soft pan limits
+  - [x] 28.4 Aspect-ratio-aware Zoom_Fit, refit on every canvas change, zoom-out rubber-band, and soft pan limits
     - Add `src/sim/renderFit.js` (pure): `GHOST_MARGIN_FRAC` = 0.12; `fitRect(canvas, docked)` (the canvas minus the columns of the shown docked Floating_Panels; the whole canvas when none is docked or the columns would leave under `FIT_MIN_FRAC` = 0.4 of its width); `footprintScale(box, persp)` (`perspScale(D / 2, 0, camDistOf(box))` in 3D, 1 in 2D); `fitScale(box, marginFrac, rect, persp)` = `min(w / W, h / H) / ((1 + 2·m) · footprintScale)`, the limiting axis from both aspect ratios; and `refitCamera(cam, oldScale, newScale)` (zoom ≤ 1 → the fitted `{ zoom: 1, panX: 0, panY: 0 }`; otherwise keep the drawn scale and the pan, or the fitted camera if that scale is at or beyond the new fit; an unchanged scale changes nothing)
     - Add `src/pages/sandbox/sandboxFieldCameraLimit.js` (pure): `resistZoom`/`settleZoom` about zoom 1, the Zoom_Fit (`ZOOM_MIN` stays the hard floor), and `panBounds`/`clampPan`/`resistPan`/`settlePan` (per axis, on the projected box-plus-margin footprint: the Fit_Rect stays inside the footprint where the footprint is wider, and the pan is 0 where it is narrower, so part of the box always stays in the Fit_Rect)
     - Add `src/pages/sandbox/sandboxFieldFit.js`: `refit()` reads the canvas size and the docked panels' rects, writes `SimState.pxPerPm` (the fit scale) and `SimState.fitRect`, and applies `refitCamera` to the view settings before the redraw; `fitView()` sets zoom 1 and pan 0. Call `refit()` from the `#canvasContainer` ResizeObserver in `src/pages/sandbox/sandboxCanvas.js` `watchResize` (window resize, orientation change, fullscreen, header collapse), from a MutationObserver on the `#panelLayer` panels' reflected `state`/`dock`/`hidden` attributes (dock, undock, close), and after the 2D/3D switch in `src/components/molecules/physics-controls/physicsControlsHandlers.js`
@@ -604,8 +604,8 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Plus example checks: a quick two-finger touch over an atom posts no `trap` then a camera gesture, a mouse drag on an atom still traps (desktop unchanged), the grid and scale bar draw in both views and send no Command, the box boundary draws and a pick never hits a Periodic_Ghost, and a zoom-out springs back; a wide box on a portrait canvas shows whole with the margin on every side; a Lab_Gallery load and a reset frame at zoom 1 and pan 0; a stored zoom of 0.5 restores as 1; resizing `#canvasContainer`, docking a panel, and switching 2D/3D each refit before the next drawn frame; re-run the `pointerType`-invariance regression (Property 13)
     - **Validates: Requirements 34.1, 34.4, 34.5, 34.7, 35.1, 35.2, 35.4, 35.5, 35.6, 35.7, 36.2, 36.3, 36.4, 36.5, 36.6, 36.7, 36.8, 36.10, 36.11, 36.12, 36.13, 36.14, 36.15, 36.16**
 
-- [ ] 29. Shell: toolbar labels, header, and panel affordances (tablet round 1 feedback, items 5–7)
-  - [~] 29.1 Toolbar labels, long-press tooltips, Interaction_Contexts, the Explore_Tool, the handle and Tool_Chip, and the overflow-close fix
+- [x] 29. Shell: toolbar labels, header, and panel affordances (tablet round 1 feedback, items 5–7)
+  - [x] 29.1 Toolbar labels, long-press tooltips, Interaction_Contexts, the Explore_Tool, the handle and Tool_Chip, and the overflow-close fix
     - Add `src/components/organisms/app-toolbar/appToolbarLabels.js`: `labelsShown(profile, stored)` (on by default on a coarse Primary_Pointer, off on fine, overridden by a persisted `ui.toolbar.labels`); render the item `label` text under each `app-icon` when shown
     - Add a long-press tooltip (a small `appToolbarTip.js`): a 500 ms press shows the button's tooltip and suppresses the release activation; a tap activates; list the label beside each icon in the `more` menu (`appToolbarButtons.js`); add a persistent Toolbar_Handle while autohidden (`appToolbarHide.js`, `app-toolbar.css`)
     - Fix `src/components/organisms/app-toolbar/appToolbarActions.js` `activate` so choosing any item kind from the overflow closes the `more` menu and refocuses the more button (not only `popover` items); persist the labels flag in `ui.toolbar`
@@ -615,13 +615,13 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Keep the 44 px targets, keyboard operation, and accessible names of Req 17 (the Tool_Chip and the handle grip are separate 44 px targets, and the tint is never the only cue); sibling modules under the 150-line rule; `app-toolbar.js` and `toolbarItems.js` must not grow past 150 lines
     - _Requirements: 37.13, 38.1, 38.2, 38.3, 38.4, 38.5, 38.6, 38.7, 38.8, 38.9, 38.10, 38.11, 38.12, 38.13, 38.14, 38.15, 38.17, 38.18, 38.19_
 
-  - [~] 29.2 Collapse the header into a Brand_Button and About_Sheet
+  - [x] 29.2 Collapse the header into a Brand_Button and About_Sheet
     - Revise `src/index.html` and `src/pages/sandbox/sandbox-view.js`: hide `#appHeader` in the sandbox and give `#appShell` the full viewport height; add a `brand` item at the start of `src/utils/toolbarItems.js` and a `src/components/organisms/app-toolbar/appToolbarBrand.js` Brand_Button that opens the About_Sheet
     - Add an About_Sheet (a `floating-panel` or a small sheet) holding the branding, subtitle, and the pH / bond ΣE / last ΔH readouts moved from the header, keeping the `#readoutPh`/`#readoutEnergy`/`#readoutDeltaH` ids so `src/sim/uiReadouts.js` keeps writing them; record the auto-hide alternative in the design (done)
     - Brand_Button keeps the 44 px target, keyboard, and accessible name; sibling modules under the 150-line rule
     - _Requirements: 39.1, 39.2, 39.3, 39.4, 39.5, 39.6_
 
-  - [~] 29.3 Floating panel grip, direct-transition buttons, closed-state persistence, and the Panels_Menu
+  - [x] 29.3 Floating panel grip, direct-transition buttons, closed-state persistence, and the Panels_Menu
     - Revise `src/components/molecules/floating-panel/floatingPanelTemplate.js` and `floating-panel.css` to draw a Panel_Grip on the move handle; add `src/components/molecules/floating-panel/floatingPanelButtons.js` with explicit collapse-to-`bar`, float-to-`window`, dock-to-`docked`, and close buttons calling `setState`/`close` directly
     - Add a `closed` flag to the panel record in `src/utils/panelState.js` (`loadPanel`/`savePanel`) and `floating-panel.js` so close hides the panel and persists `closed`; add a Panels_Menu (a Toolbar item or a More entry, `src/pages/sandbox/sandboxPanels.js`) that reopens a closed panel to a shown `window` state
     - Keep the Hide_All_Toggle, the `H` key (Req 3.14–3.16), and the Toolbar hide mode working; keep the 44 px targets, keyboard, and accessible names; sibling modules under the 150-line rule
@@ -633,8 +633,8 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Plus component/example checks: `labelsShown` over coarse/fine profiles and the stored flag; labels render under the icons on a coarse toolbar and not a fine one; a long-press shows a tooltip without activating and a tap activates; the `more` menu lists labels; the Toolbar_Handle reveals an autohidden bar on a tap outside the Tool_Chip; choosing any item kind from the overflow closes the menu; the Explore, Push/pull, and Build groups render in order as named groups with their tints and, while labels show, their captions; the Tool_Chip shows on the autohidden handle and a chip tap returns to the default Tool; Fit_View frames at the fit; with the Explore_Tool active a tap on an atom selects and a drag that starts on an atom pans, each sending no Command, and a two-finger pinch is the Camera; the sandbox header is collapsed, the Brand_Button opens the About_Sheet, the canvas takes the full height, and the readouts keep their ids; the Panel_Grip renders, each direct-transition button sets its state or closes, a closed panel stays hidden on reload, the Panels_Menu reopens it, and `H` still hides all; the 44 px / keyboard / name checks for the new controls
     - **Validates: Requirements 37.13, 38.1, 38.2, 38.3, 38.4, 38.5, 38.6, 38.7, 38.8, 38.9, 38.10, 38.11, 38.12, 38.13, 38.14, 38.15, 38.17, 38.18, 38.19, 39.1, 39.2, 39.3, 39.4, 39.5, 40.1, 40.2, 40.3, 40.4, 40.5, 40.6, 40.7**
 
-- [ ] 30. Scene editing on touch: Add and Erase tools (tablet round 1 feedback, item 4)
-  - [~] 30.1 Place_Tool and Element_Palette
+- [x] 30. Scene editing on touch: Add and Erase tools (tablet round 1 feedback, item 4)
+  - [x] 30.1 Place_Tool and Element_Palette
     - Register a `place` Tool (no Trap) in `src/sim/trapToolRegistry.js` and its toolbar item in `src/utils/toolbarItems.js`; add `src/sim/sceneEditMru.js` (pure): `pushRecent(list, sym)` and `paletteOrder(recent, all)` (recent first, deduped, then the Element_Table order), persisted in `ui.palette`
     - Add the Element_Palette popover (reuse the Toolbar popover slot or a small component) listing the Element_Table in `paletteOrder`; add a placement path (`src/pages/sandbox/sandboxFieldPlace.js` + `sandboxFieldRoute.js`) so a Place_Tool empty-space tap calls `spawnAt(sym, p.x, p.y, charge)` at the tapped point (the Focal_Slab depth in 3D) through the existing addAtom channel, with the scene's spawn velocity; keep Shift+click placement on a fine pointer; record Molecule_Stamps as deferred
     - Put the `place` item in the Build context (`src/utils/toolbarContexts.js`); start the palette on the first `paletteOrder` element and pass the chosen element to the Toolbar as the ToolbarView `element`, so the Tool_Chip shows it while the bar is autohidden
@@ -642,7 +642,7 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Sibling modules under the 150-line rule
     - _Requirements: 37.1, 37.2, 37.3, 37.7, 37.8, 37.10, 37.11, 37.12, 37.13, 37.14, 37.15, 38.11, 38.16_
 
-  - [~] 30.2 Erase_Tool with atom/molecule second-tap and Edit_Undo
+  - [x] 30.2 Erase_Tool with atom/molecule second-tap and Edit_Undo
     - Register an `erase` Tool in `src/sim/trapToolRegistry.js` and its toolbar item; add `src/pages/sandbox/sandboxFieldErase.js` (pure): `eraseTarget(prev, hitAtomId, moleculeOf, now)` — first tap an atom, a second tap within the Erase_Window (`ERASE_WINDOW_MS` = 500) on the same molecule the whole molecule; the router applies it through `removeAtom(id)` per the existing removeAtom channel
     - Add `src/sim/sceneEditUndo.js`: a one-level Edit_Undo of the last add (remove the added id) or erase (re-add the atom(s) from the pre-erase Snapshot through `createAtom`); if re-add cannot reproduce the atom id deterministically for parity, defer Edit_Undo and record the reason in the design (done)
     - Put the `erase` item and, where built, the Edit_Undo `undo` action in the Build context (`src/utils/toolbarContexts.js`); extend `src/utils/modeChip.js` `modeChipFace` with the "Erasing" face (warning red `#f87171`) so `src/pages/sandbox/sandboxModeChip.js` shows it while the Erase_Tool is active; confirm a two-finger gesture with the Erase_Tool active is the Camera and sends no `removeAtom`
@@ -656,19 +656,19 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Plus example checks: a Place_Tool empty-space tap sends one `addAtom` at the tapped world point (at the slab depth in 3D), an Erase_Tool tap sends `removeAtom`, Shift+click still places on a fine pointer, and Edit_Undo of the last add removes the added id and of the last erase re-adds the atom (or, where deferred, the deferral is recorded); a two-finger pinch with the Place_Tool or the Erase_Tool active sends no `addAtom` or `removeAtom` and moves the Camera; the Mode_Chip shows while the Toolbar is autohidden, is a `role="status"` element, and a tap at its position still places; the Place, Erase, and Undo items draw in the Build group; the Tool_Chip shows the chosen element with the Place_Tool active
     - **Validates: Requirements 37.2, 37.3, 37.5, 37.6, 37.8, 37.9, 37.11, 37.12, 37.13, 37.14, 37.15, 38.11, 38.16**
 
-- [ ] 31. Renderer consistency: readout, toggle state, and Canvas_LOD (tablet round 1 feedback, item 8)
-  - [~] 31.1 Renderer_Readout and the fallback console note
+- [x] 31. Renderer consistency: readout, toggle state, and Canvas_LOD (tablet round 1 feedback, item 8)
+  - [x] 31.1 Renderer_Readout and the fallback console note
     - Add a Renderer_Readout section to the Developer_Drawer (`src/index.html`, a small component or drawer block) reading `pageOrbitals()?.state()` (`src/pages/sandbox/sandboxOrbitals.js`): WebGPU available / lost / absent (from the adapter, the loss reason, and whether `navigator.gpu` exists), the renderer kind drawn, and the atom count against `CANVAS_SPLAT_MAX_ATOMS` and the WebGPU path
     - Add a console note when the renderer first falls to the plain glow because the atom count is over the threshold without WebGPU (the device-loss note already logs); refresh the readout at most once per render frame while the drawer section is open
     - Sibling modules under the 150-line rule
     - _Requirements: 41.1, 41.6_
 
-  - [~] 31.2 Disabled / explanatory Cloud_Mode toggle
+  - [x] 31.2 Disabled / explanatory Cloud_Mode toggle
     - Surface a `canDrawClouds` flag from the orbital layer (`src/pages/sandbox/sandboxOrbitals.js`); revise `src/utils/toolbarItems.js` `toolbarFace` for `clouds` and the "Gaussian Splats" render toggle so that when the active renderer cannot draw clouds they show a disabled or explanatory face with a reason, and stay active while clouds can draw
     - Sibling modules under the 150-line rule
     - _Requirements: 41.2, 41.3_
 
-  - [~] 31.3 Canvas_LOD: nearest-N clouds plus glow for the rest
+  - [x] 31.3 Canvas_LOD: nearest-N clouds plus glow for the rest
     - Add `src/sim/splat/splatLod.js` (pure): `nearestForClouds(atoms, focus, selection, max)` partitioning the `max` (= `CANVAS_SPLAT_MAX_ATOMS`) atoms nearest the Selection then the Camera focus into the cloud set and the rest into the glow set (disjoint, covering, cloud set ≤ max)
     - Wire it into `src/sim/splat/splatChoice.js` / `src/pages/sandbox/sandboxOrbitals.js` / `src/sim/splat/splatCanvas.js` so that above the threshold on the splat-canvas path the cloud set draws clouds and the Canvas_Renderer draws the plain glow for the rest, used only when the measured per-frame budget holds (measure on knallgas_3d against the Req 18 budgets); otherwise keep the plain glow and the §31.2 explanatory toggle; the §28.3 ghost fade and cull apply on both paths
     - Sibling modules under the 150-line rule
@@ -679,14 +679,14 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Plus example/component checks: the Renderer_Readout over injected states (available / lost / absent, the kind, the counts); the Cloud_Mode toggle disabled with a reason on the plain-glow path and active otherwise; and the Canvas_LOD on/off selection against a budget flag; the perf harness re-measures the Canvas_LOD cost on knallgas_3d
     - **Validates: Requirements 41.1, 41.2, 41.3, 41.4, 41.5**
 
-- [ ] 32. Audio follow-ups: remembered enable and the Tool_Channel (tablet round 1 feedback, item 9)
-  - [~] 32.1 Audio_Arm: remember the enable preference
+- [x] 32. Audio follow-ups: remembered enable and the Tool_Channel (tablet round 1 feedback, item 9)
+  - [x] 32.1 Audio_Arm: remember the enable preference
     - Add an `arm` boolean to `ui.audio` in `src/utils/audioPrefs.js` (default off; `sanitizeAudioPrefs` keeps it, migration leaves older records off); revise `src/pages/sandbox/sandboxEventsControls.js` and `src/utils/audioSynth.js` so enabling sets `arm` and disabling clears it, and on a load with `arm` true the page registers a one-shot first-gesture listener (pointerdown/pointerup/keydown) that calls `initAudioIfNeeded()` with the Soft_Start and then removes itself, creating no AudioContext before the gesture
     - Keep the live master enable and the master mute unpersisted (Req 42.6, justified in the design); the Toolbar Audio toggle shows the armed/sounding state on load (`src/pages/sandbox/sandboxEventsToolbar.js`)
     - `audioEngine.js` / `audioSynth.js` must not grow past 150 lines; sibling helper if needed
     - _Requirements: 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 42.7_
 
-  - [~] 32.2 Tool_Channel and interaction sounds
+  - [x] 32.2 Tool_Channel and interaction sounds
     - Add a `tool` Mixer_Channel (events submix, default 0.5, Calm cap `CALM_SCALE`, +6 dB top) to `src/utils/audioChannels.js` (`CHANNELS`, `CHANNEL_NAMES`, `MIX_DEFAULTS`, `CALM_CAPS`), leaving it at its default when migrated from an older record (extending the Req 33.39 migration); add the Tool_Channel fader, mute, and meter row to `src/components/molecules/audio-mixer/*`
     - Add `src/utils/audioTool.js` (reads Snapshots and UI events only, no Command): `grabTick`/`releaseTick` soft ticks, `tetherHum(f)` a quiet sine whose pitch rises with the Trap force fraction |F|/cap, `launchSwoop(energy)` on a Slingshot release, and `placeBlip(el)`/`eraseBlip(el)` pitched from `elementNote` (`audioElement.js`), all played on the `tool` channel; fire the grab/release/launch hooks from the Tool and Slingshot paths (`trapTool.js`, `sandboxFieldAim.js`), the place/erase hooks from task 30, and read the held Trap each frame for the tether hum
     - `audioEngine.js` must not grow past 150 lines; sibling modules under the 150-line rule
@@ -698,7 +698,7 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Plus example checks: the four-fader migration leaves `tool` at its default; the Toolbar Audio toggle shows the armed state on load; and the mixer's Tool_Channel row has a fader, mute, and meter at the 1024×768 and 768×1024 reference viewports
     - **Validates: Requirements 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 42.7, 42.8, 42.10, 42.12, 42.14**
 
-- [~] 33. Checkpoint - Tablet round 2
+- [-] 33. Checkpoint - Tablet round 2
   - Ensure all node and browser tests pass; the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical (no kernel change in tasks 28–32); the check-only spec.js scopes (`code lines`, `tests`, `imports`) are clean for the changed files (every changed JS file ≤ 150 lines after formatting; `audioEngine.js` and `app-toolbar.js` not grown past 150)
   - Confirm the perf budgets hold (the accepted Trap-drawn tail aside) and measure the ghost-tile culling (that off-margin tiles are not drawn) and the Canvas_LOD cost on knallgas_3d
   - Run a Playwright touch check at 1024×768 and 768×1024 (and a Pixel-Tablet-like 1600×2560 at DPR 2 if useful) for two-finger camera over atoms, Add/Erase, toolbar labels and long-press tooltips, panel close/reopen, the remembered audio pref, the framing across a landscape-to-portrait rotation and a panel dock (the whole box with a margin on every side), the Interaction_Context groups, the Tool_Chip on the autohidden handle, and the Mode_Chip; capture screenshots into `.check/`
