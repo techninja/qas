@@ -4,9 +4,11 @@
  * [0, their fader top], wrong kinds back to the defaults, the master enable
  * and every mute never stored or restored, and the four-fader migration
  * (Property 38): the old defaults land on the new defaults, every other
- * level keeps its share of its default, and it is idempotent.
+ * level keeps its share of its default, and it is idempotent. The Audio_Arm
+ * (task 32.1): off on a first visit, stored and cleared beside the levels,
+ * and off for an older record or a wrong kind.
  *
- * **Validates: Requirements 17.4, 23.1, 23.5, 23.12, 33.31, 33.32, 33.38, 33.39**
+ * **Validates: Requirements 17.4, 23.1, 23.5, 23.12, 33.31, 33.32, 33.38, 33.39, 42.1, 42.2, 42.5, 42.6**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,7 +34,7 @@ function memoryStorage() {
 const FOUR = { master: 0.8, ambience: 0.5, events: 0.7, collisions: 0.5 };
 const CHOICES = { scale: 'pentatonic', key: 'C', tempCoupling: true, preset: false };
 
-test('the defaults: master and seven channels, a pentatonic scale, coupling on, no preset or enable flag', () => {
+test('the defaults: master and eight channels, a pentatonic scale, coupling on, no preset, arm off, no enable flag', () => {
   assert.deepEqual(Object.keys(AUDIO_DEFAULTS), [
     'master',
     'pad',
@@ -42,12 +44,15 @@ test('the defaults: master and seven channels, a pentatonic scale, coupling on, 
     'strum',
     'cue',
     'noise',
+    'tool',
     'scale',
     'key',
     'tempCoupling',
     'preset',
+    'arm',
   ]);
   assert.ok(Object.isFrozen(AUDIO_DEFAULTS));
+  assert.equal(AUDIO_DEFAULTS.arm, false, 'a first visit is not armed (Req 42.1)');
   assert.equal(AUDIO_DEFAULTS.noise, 0, 'the noise texture is off by default (Req 33.31)');
   assert.deepEqual(loadAudioPrefs(memoryStorage()), { ...AUDIO_DEFAULTS });
 });
@@ -70,6 +75,27 @@ test('the record round-trips through ui.audio without any enable flag or mute', 
     ['enabled', 'mute', 'mutes'].filter((k) => k in loadAudioPrefs(s)),
     [],
   );
+});
+
+test('the Audio_Arm is stored and cleared beside the levels; older records load unarmed (task 32.1)', () => {
+  const s = memoryStorage();
+  assert.equal(loadAudioPrefs(s).arm, false, 'a first visit: no record, not armed');
+  saveAudioPrefs({ ...AUDIO_DEFAULTS, master: 0.6, arm: true, enabled: true, mute: true }, s);
+  const stored = JSON.parse(s.map.get('ui.audio'));
+  assert.deepEqual(
+    [stored.arm, stored.master, 'enabled' in stored, 'mute' in stored],
+    [true, 0.6, false, false],
+    'the arm is stored; the live enable and the master mute are not (Req 42.6)',
+  );
+  assert.equal(loadAudioPrefs(s).arm, true);
+  saveAudioPrefs({ ...loadAudioPrefs(s), arm: false }, s);
+  assert.equal(loadAudioPrefs(s).arm, false, 'a disable clears it');
+  const { arm, ...older } = AUDIO_DEFAULTS; // the seven-channel record from before the arm
+  for (const rec of [older, { ...FOUR, ...CHOICES }]) {
+    s.setItem('ui.audio', JSON.stringify(rec));
+    assert.deepEqual([arm, loadAudioPrefs(s).arm], [false, false], 'an older record: unarmed');
+  }
+  for (const bad of ['yes', 1, null]) assert.equal(sanitizeAudioPrefs({ arm: bad }).arm, false);
 });
 
 test('levels clamp to [0, their fader top] and wrong kinds fall back to the defaults', () => {

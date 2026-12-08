@@ -9,15 +9,28 @@
  * Tool (the Force_Hand) also sends c for the trapped mass and, per move,
  * the pointer velocity (`trapToolHand.js`). Every set, move, and clear is a
  * `trap` Command through the page bridge; only the kernel moves atoms
- * (Req 6.8).
+ * (Req 6.8). A new grab (not a re-target) and a release are told to the
+ * `onTrapGrab` and `onTrapRelease` listeners (task 32.2: the Tool_Channel's
+ * ticks and tether hum), with the pointer and a copy of the Trap.
  * @module sim/trapToolPointers
  */
 import { MAX_TRAPS, wasmClearTrap } from '#sim/wasmBridge.js';
 import { createHandMotion } from '#sim/trapToolHand.js';
 import { freeTrapId, heldRecord, sendHeld as send, trapView } from '#sim/trapToolHeld.js';
+import { createHook } from '#utils/eventHook.js';
 
 /** @typedef {{ x: number, y: number }} PointPm  simulation coordinates, pm */
 /** @typedef {import('#sim/trapToolHeld.js').HeldRecord} HeldTrap */
+/** @typedef {import('#sim/trapToolHeld.js').TrapView & { pointerId: unknown }} TrapEvent */
+
+/** @type {ReturnType<typeof createHook<TrapEvent>>} */
+const grabbed = createHook('[trapTool] an onTrapGrab listener failed:');
+/** @type {ReturnType<typeof createHook<TrapEvent>>} */
+const released = createHook('[trapTool] an onTrapRelease listener failed:');
+/** Call `fn` after every new grab (a pointer that held no Trap), with a copy of it. */
+export const onTrapGrab = grabbed.on;
+/** Call `fn` after every release (the Trap cleared), with a copy of it as held. */
+export const onTrapRelease = released.on;
 
 /**
  * The Traps held by each pointer.
@@ -45,10 +58,12 @@ export function createPointerTraps(hand) {
         );
         return null;
       }
+      const fresh = !held.has(pointerId);
       const damp = motion.grab(pointerId, grabTool, target, at);
       const h = heldRecord(trapId, grabTool, target, damp);
       if (send(h, at, damp)) {
         held.set(pointerId, h);
+        if (fresh) grabbed.emit({ ...trapView(h), pointerId });
         return trapId;
       }
       motion.drop(pointerId);
@@ -78,6 +93,7 @@ export function createPointerTraps(hand) {
       if (!h) return false;
       held.delete(pointerId);
       wasmClearTrap(h.trapId);
+      released.emit({ ...trapView(h), pointerId });
       return true;
     },
 

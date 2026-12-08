@@ -87,6 +87,7 @@ test('ui.audio round-trips without the mute; on reload audio is off and unmuted'
     key: 'A',
     tempCoupling: false,
     preset: true,
+    arm: false,
     mute: false,
     mutes: {},
   });

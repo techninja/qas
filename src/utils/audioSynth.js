@@ -5,15 +5,18 @@
  * the Toolbar Audio toggle keep working.
  *
  * Off by default (Req 17.4, 23.1). Only `initAudioIfNeeded()`, which the
- * Toolbar toggle calls from its click, creates or resumes the AudioContext;
- * `playQuantumSound` and the mixer never do, so nothing is created before a
- * gesture. `stopAudio()`, the toggle's off, fades the engine to silence and
- * then suspends the context.
+ * Toolbar toggle's click and the armed first gesture call, creates or resumes
+ * the AudioContext; `playQuantumSound` and the mixer never do, so nothing is
+ * created before a gesture. `stopAudio()`, the toggle's off, fades the engine
+ * to silence and then suspends the context.
  *
- * Soft_Start (design §26, Req 33.22–33.25): audio is off and unmuted on every
- * load (`SimState.audioEnabled` starts false, and neither it nor the mute is
- * in `ui.audio`); each enable fades the output in over SOFT_START_S and
- * starts the Snapshot reader afresh, so its first Snapshot sounds no event.
+ * Soft_Start (design §26, Req 33.23–33.25): audio is silent and unmuted on
+ * every load (`SimState.audioEnabled` starts false, and neither it nor the
+ * mute is in `ui.audio`); each enable fades the output in over SOFT_START_S
+ * and starts the Snapshot reader afresh, so its first Snapshot sounds no event.
+ * Audio_Arm (design §35, Req 42.2, 42.5): an enable stores `ui.audio.arm`
+ * and `stopAudio` clears it, through the mixer, which writes the record; an
+ * armed load waits for the first gesture (`sandboxAudio.js`).
  * @module utils/audioSynth
  */
 
@@ -73,7 +76,8 @@ export function audioMixer() {
  * the AudioContext, later calls resume it if it was suspended. Once there is
  * a context, each new Snapshot is sounded while audio is on; while it is off
  * the reader forgets its last Snapshot and the Element_Chord pad fades. Each
- * call is a Soft_Start: the output fades in and the reader starts afresh.
+ * call is a Soft_Start: the output fades in and the reader starts afresh. An
+ * enable that sounds stores the Audio_Arm.
  * @returns {boolean} false, with a warning, when there is no Web Audio or the context fails
  */
 export function initAudioIfNeeded() {
@@ -87,6 +91,7 @@ export function initAudioIfNeeded() {
     return false;
   }
   if (!on) console.warn('[qas] audio: no Web Audio in this browser; audio stays off');
+  else if (!m.state().arm) m.set({ arm: true }); // a later load arms audio (Req 42.2)
   SimState.audioCtx = /** @type {AudioContext | null} */ (e.context);
   reader?.reset(); // a fresh start: the first Snapshot after an enable sounds nothing (Req 33.25)
   if (!on || reader) return on;
@@ -102,13 +107,15 @@ export function initAudioIfNeeded() {
 
 /**
  * Turn audio off (the Toolbar toggle): fade every voice, glide the master to
- * 0, fade the Element_Chord pad and any noise texture, then, SUSPEND_AFTER_MS
- * later, suspend the AudioContext unless audio was turned on again.
+ * 0, fade the Element_Chord pad and any noise texture, and clear the
+ * Audio_Arm; then, SUSPEND_AFTER_MS later, suspend the AudioContext unless
+ * audio was turned on again.
  * @returns {Promise<void>} settles once the context is suspended or left running
  */
 export function stopAudio() {
   engine?.disable();
   reader?.reset();
+  if (mixer?.state().arm) mixer.set({ arm: false }); // the next load stays off (Req 42.5)
   const ctx = /** @type {AudioContext | null} */ (engine?.context ?? null);
   if (!ctx || typeof ctx.suspend !== 'function') return Promise.resolve();
   return new Promise((done) => setTimeout(done, SUSPEND_AFTER_MS)).then(() => {

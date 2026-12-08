@@ -4,9 +4,9 @@
  * section, opened with the Toolbar's developer button. It shows and sets the
  * mixer state of `#utils/audioMixer.js`:
  * - one row for the master and one per Mixer_Channel (pad, formed, broken,
- *   clicks, strum, cue, noise): a fader, a mute (for the session) and an
- *   activity meter, refreshed once per render frame while the section is
- *   open (audioMixerMeters.js);
+ *   clicks, strum, cue, noise, and the Tool_Channel `tool`, task 32.2): a
+ *   fader, a mute (for the session) and an activity meter, refreshed once
+ *   per render frame while the section is open (audioMixerMeters.js);
  * - the Calm_Preset and Reset mix buttons;
  * - the Consonance_Scale and its key (the event-pitch quantiser), and
  * - the Temperature_Coupling on/off ("Volume follows temperature").

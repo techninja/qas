@@ -28,7 +28,7 @@ describe('audio-mixer at the tablet viewports', () => {
       await setViewport(vp);
       await mountMixer(undefined, { section: 'open' });
       const controls = [...kit.el.querySelectorAll('input, select, button')];
-      expect(controls.length).to.equal(21);
+      expect(controls.length).to.equal(23, 'nine rows of fader and mute, then five');
       for (const c of controls) {
         const target = c.type === 'checkbox' ? c.closest('label') : c;
         target.scrollIntoView({ block: 'center' });

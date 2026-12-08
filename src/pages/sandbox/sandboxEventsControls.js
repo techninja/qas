@@ -1,6 +1,8 @@
 /**
- * Sandbox control events — bath, inspector, log; the hot, cold,
- * pause, and audio toolbar handlers.
+ * Sandbox control events — bath, inspector, log; the hot, cold, and pause
+ * toolbar handlers. The Audio toggle and the Audio_Arm, which this binding
+ * arms on load (task 32.1), are sandboxAudio.js; the Tool_Channel's hooks,
+ * which it binds (task 32.2), are sandboxAudioTool.js.
  * @module pages/sandbox/sandboxEventsControls
  */
 
@@ -11,7 +13,8 @@ import { addReactionLog } from '#sim/bondManager.js';
 import { triggerProtonTunneling } from '#sim/reactions.js';
 import { updateInspectorUI, renderReactionLog } from '#sim/ui.js';
 import { updateThermalBathUI, updateMacroscopicReadouts } from '#sim/uiReadouts.js';
-import { initAudioIfNeeded, stopAudio } from '#utils/audioSynth.js';
+import { bindAudioArm } from '#pages/sandbox/sandboxAudio.js';
+import { bindToolAudio } from '#pages/sandbox/sandboxAudioTool.js';
 import '#molecules/audio-mixer/index.js';
 import { formatTempUnits, sliderToK, kToSlider } from '#utils/thermalDomain.js';
 import { wasmSetBath, wasmSetPaused } from '#sim/wasmBridge.js';
@@ -45,29 +48,9 @@ export function togglePause() {
   wasmSetPaused(!SimState.paused);
 }
 
-/**
- * The Toolbar Audio toggle, the master enable (Req 17.4, 23.1): off by
- * default and on every load. On runs inside the click (the user gesture) and
- * creates or resumes the AudioContext; without Web Audio audio stays off. Off
- * fades the engine to silence, then suspends the context (`stopAudio`). The
- * Developer_Drawer's Audio_Mixer (`<audio-mixer>`) sets the levels only.
- *
- * Soft_Start (Req 33.22–33.26): `SimState.audioEnabled` starts false and is
- * never stored, nor is the master mute, so every load starts off and
- * unmuted and the toggle shows its off face (`syncToolbar` mirrors the
- * flag). On fades the output in from silence over about 1.5 s, and the first
- * Snapshot after it sounds no event (`initAudioIfNeeded`).
- */
-export function toggleAudio() {
-  if (SimState.audioEnabled) {
-    SimState.audioEnabled = false;
-    void stopAudio();
-  } else {
-    SimState.audioEnabled = initAudioIfNeeded();
-  }
-}
-
 export function bindControlEvents() {
+  bindAudioArm(); // an armed load: the first gesture on the page starts audio (Req 42.3)
+  bindToolAudio(); // the Tool_Channel: grab, hum, release, launch, place, erase (Req 42.9)
   document.getElementById('sliderTemp').addEventListener('input', (e) => {
     SimState.targetBathTemp = sliderToK(parseInt(e.target.value, 10));
     SimState.bathTemp = SimState.targetBathTemp;

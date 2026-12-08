@@ -4,9 +4,10 @@
  * raised), the headroom tops (≈ +6 dB, 1 for noise), the uniform Calm caps
  * (CALM_SCALE of each default, never above it), a muted or zero channel's
  * gain at 0, and the noise texture off by default: the default graph and a
- * Snapshot run build no noise source until the noise channel is raised.
+ * Snapshot run build no noise source until the noise channel is raised. The
+ * Tool_Channel (task 32.2): on the events submix at 0.5, Calm 0.3, top 1.
  *
- * **Validates: Requirements 33.29, 33.30, 33.31, 33.32, 33.36**
+ * **Validates: Requirements 33.29, 33.30, 33.31, 33.32, 33.36, 42.8, 42.12**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,14 +28,28 @@ import { nodesOf } from './audioTestKit.js';
 import { mixerRig } from './audioMixerKit.js';
 
 test('one channel per source on its submix; no species channel (folded into the pad)', () => {
-  assert.deepEqual(CHANNEL_NAMES, ['pad', 'formed', 'broken', 'clicks', 'strum', 'cue', 'noise']);
+  const names = ['pad', 'formed', 'broken', 'clicks', 'strum', 'cue', 'noise', 'tool'];
+  assert.deepEqual(CHANNEL_NAMES, names);
   const sub = Object.fromEntries(CHANNEL_NAMES.map((n) => [n, CHANNELS[n].submix]));
   assert.deepEqual(sub, {
     ...{ pad: 'ambience', noise: 'ambience', clicks: 'collisions' },
-    ...{ formed: 'events', broken: 'events', strum: 'events', cue: 'events' },
+    ...{ formed: 'events', broken: 'events', strum: 'events', cue: 'events', tool: 'events' },
   });
   const want = { master: 0.8, pad: 0.25, formed: 0.7, broken: 0.7, clicks: 0.5, strum: 1.3 };
-  assert.deepEqual(MIX_DEFAULTS, { ...want, cue: 0.6, noise: 0 });
+  assert.deepEqual(MIX_DEFAULTS, { ...want, cue: 0.6, noise: 0, tool: 0.5 });
+});
+
+test('the Tool_Channel (task 32.2): events submix, a modest 0.5, Calm at CALM_SCALE, +6 dB top', () => {
+  const { submix, level, calm, ceiling } = CHANNELS.tool;
+  assert.deepEqual([submix, level, calm, ceiling], ['events', 0.5, 0.3, 1]);
+  assert.equal(calm, Math.round(level * CALM_SCALE * 100) / 100, 'Calm caps it like every channel');
+  assert.ok(Math.abs(20 * Math.log10(ceiling / level) - HEADROOM_DB) < 0.1, 'the fader top');
+  assert.equal(level, CHANNELS.clicks.level, 'as modest as the clicks');
+  assert.deepEqual([clampLevel('tool', 2), clampLevel('tool', -1)], [1, 0]);
+  assert.deepEqual(
+    [channelGains(MIX_DEFAULTS).tool, channelGains(MIX_DEFAULTS, { tool: true }).tool],
+    [0.5, 0],
+  );
 });
 
 test('each fader tops out about 6 dB above its default (1 for noise); Calm caps every channel at CALM_SCALE of it', () => {
@@ -47,6 +62,7 @@ test('each fader tops out about 6 dB above its default (1 for noise); Calm caps 
     strum: 2.59,
     cue: 1.2,
     noise: 1,
+    tool: 1,
   });
   assert.equal(levelCeiling('master'), 1);
   for (const n of CHANNEL_NAMES) {
@@ -57,7 +73,7 @@ test('each fader tops out about 6 dB above its default (1 for noise); Calm caps 
   }
   assert.ok(CALM_SCALE >= 0.5 && CALM_SCALE <= 0.6);
   const calm = { master: 0.7, pad: 0.15, formed: 0.42, broken: 0.42, clicks: 0.3, strum: 0.78 };
-  assert.deepEqual(CALM_CAPS, { ...calm, cue: 0.36, noise: 0 });
+  assert.deepEqual(CALM_CAPS, { ...calm, cue: 0.36, noise: 0, tool: 0.3 });
   assert.deepEqual([headroom(0), headroom(0.25), headroom(0.9)], [1, 0.5, 1.8]);
   assert.deepEqual(
     [clampLevel('formed', 3), clampLevel('pad', -2), clampLevel('x', 2)],

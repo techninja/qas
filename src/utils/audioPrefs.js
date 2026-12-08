@@ -1,13 +1,17 @@
 /**
- * The `ui.audio` record (design data model, §26, Req 23.19, 33.38, 33.39):
+ * The `ui.audio` record (design data model, §26, §35, Req 23.19, 33.38, 33.39, 42):
  * the Audio_Mixer's master level and one level per Mixer_Channel
  * (`audioChannels.js`), each in [0, its fader top], the Consonance_Scale and
- * its key, the Temperature_Coupling on/off, and the Calm_Preset flag. The
- * master enable, the master mute and the channel mutes are deliberately not
- * part of it: audio is off and unmuted on every load (Req 17.4, 23.1, 33.22,
- * 33.23; a stored `enabled`, `mute` or `mutes` key is dropped). A stored
+ * its key, the Temperature_Coupling on/off, the Calm_Preset flag, and the
+ * Audio_Arm `arm` (Req 42.2, 42.5): set by an enable, cleared by a disable,
+ * so a later load waits for the first gesture to start audio (default off, so
+ * a first visit and an older record stay off, Req 42.1). The live master
+ * enable, the master mute and the channel mutes are deliberately not part of
+ * it: audio is silent and unmuted on every load (Req 17.4, 33.23, 42.6; a
+ * stored `enabled`, `mute` or `mutes` key is dropped). A stored
  * four-fader record (`ambience`, `events`, `collisions`) migrates to the
- * channel levels (`migrateLevels`, Req 33.39). Reads and writes never throw
+ * channel levels (`migrateLevels`, Req 33.39); a channel an older record
+ * lacks, such as `tool` (Req 42.12), takes its default. Reads and writes never throw
  * (`uiPersist.js`).
  * @module utils/audioPrefs
  */
@@ -24,8 +28,8 @@ export const LEVEL_NAMES = Object.freeze(['master', ...CHANNEL_NAMES]);
 
 /**
  * @typedef {{ master: number, pad: number, formed: number, broken: number, clicks: number,
- *   strum: number, cue: number, noise: number,
- *   scale: string, key: string, tempCoupling: boolean, preset: boolean }} AudioPrefs
+ *   strum: number, cue: number, noise: number, tool: number,
+ *   scale: string, key: string, tempCoupling: boolean, preset: boolean, arm: boolean }} AudioPrefs
  */
 
 /** @type {Readonly<AudioPrefs>} */
@@ -35,13 +39,15 @@ export const AUDIO_DEFAULTS = Object.freeze({
   key: DEFAULT_KEY,
   tempCoupling: true,
   preset: false,
+  arm: false,
 });
 
 /**
  * Fit any value to the record: a four-fader record migrated first, then the
  * default keys only (so no `enabled` key survives), each level clamped to
- * [0, its fader top], wrong kinds back to the default, and an unknown
- * Consonance_Scale or key (`audioScale.js`) back to its default.
+ * [0, its fader top], wrong kinds back to the default (an `arm` that is not
+ * a boolean is off), and an unknown Consonance_Scale or key
+ * (`audioScale.js`) back to its default.
  * @param {unknown} rec
  * @returns {AudioPrefs}
  */

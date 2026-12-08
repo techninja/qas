@@ -15,6 +15,7 @@ import { bridge } from '#sim/wasmBridgeState.js';
 import { MAX_TRAPS } from '#sim/wasmBridge.js';
 import {
   DEFAULT_TOOL,
+  EXPLORE_TOOL,
   SLINGSHOT_TOOL,
   TOOLS,
   TOOL_IDS,
@@ -36,13 +37,18 @@ function handDeps() {
   const hand = {
     now: () => clock.t,
     timer: {
-      set: (fn, ms) => (assert.equal(ms, SETTLE_MS), clock.timers.set(clock.next, fn), clock.next++),
+      set: (fn, ms) => (
+        assert.equal(ms, SETTLE_MS),
+        clock.timers.set(clock.next, fn),
+        clock.next++
+      ),
       clear: (h) => clock.timers.delete(h),
     },
     speed: () => ({ timeScale: 1, cap: 62 }),
     massOf: (t) => [t].flat().reduce((m, id) => m + (MASS[id] ?? 1), 0),
   };
-  const settle = () => [...clock.timers.keys()].forEach((h) => (clock.timers.get(h)(), clock.timers.delete(h)));
+  const settle = () =>
+    [...clock.timers.keys()].forEach((h) => (clock.timers.get(h)(), clock.timers.delete(h)));
   return { clock, hand, settle };
 }
 
@@ -96,8 +102,13 @@ test('registry: tweezer cap in piconewtons, AFM cap in the 1–4 nN rupture rang
   assert.ok(Math.sqrt(H.k / 1.008) * DT_FS <= 0.1, `ω·DT ${Math.sqrt(H.k / 1.008) * DT_FS}`);
   assert.equal(H.zeta, 1);
   assert.ok(!('zeta' in T) && !('zeta' in A), 'the tweezer and the AFM_Tip are undamped');
-  assert.deepEqual(TOOL_IDS, ['tweezer', 'afm', 'hand', 'slingshot']);
+  assert.deepEqual(TOOL_IDS, ['explore', 'tweezer', 'afm', 'hand', 'slingshot', 'place', 'erase']);
   assert.equal(toolDef('slingshot'), SLINGSHOT_TOOL);
+  // Explore (task 29.1), Place (task 30.1), and Erase (task 30.2): selectable, with no Trap.
+  assert.deepEqual([toolDef('explore'), toolOf('explore')], [EXPLORE_TOOL, null]);
+  assert.deepEqual([toolDef('place')?.name, toolOf('place')], ['Place_Tool', null]);
+  assert.deepEqual([toolDef('erase')?.name, toolDef('erase')?.label], ['Erase_Tool', 'Erase']);
+  assert.equal(toolOf('erase'), null);
   assert.deepEqual([toolDef('hand'), toolDef('bogus')], [H, null]);
 });
 
@@ -116,11 +127,17 @@ test('active Tool: the fallback on first load, persisted as ui.tool, restored ov
   assert.deepEqual([tt.tool(), s.map.get('ui.tool')], [A, '"afm"']);
   for (const id of ['slingshot', 'hand']) {
     assert.equal(tt.selectTool(id), true);
-    assert.equal(createTrapTool({ storage: s, fallback: 'tweezer' }).tool().id, id, `${id} restored`);
+    assert.equal(
+      createTrapTool({ storage: s, fallback: 'tweezer' }).tool().id,
+      id,
+      `${id} restored`,
+    );
   }
   for (const raw of ['"bogus"', '42', 'not json']) {
     s.map.set('ui.tool', raw);
-    const [tool, warnings] = withWarnings(() => createTrapTool({ storage: s, fallback: 'hand' }).tool());
+    const [tool, warnings] = withWarnings(() =>
+      createTrapTool({ storage: s, fallback: 'hand' }).tool(),
+    );
     assert.deepEqual([tool, warnings.length], [H, 1], raw);
   }
 });
@@ -134,7 +151,9 @@ test('the Slingshot holds no Trap: a grab under it is refused and sends nothing'
   tt.selectTool('hand');
   assert.equal(tt.grabAtom(1, 5, { x: 1, y: 2 }), 0);
   const c = dampingFor(H.k, 1, 1.008);
-  assert.deepEqual(posted, [{ type: 'trap', trapId: 0, id: 5, k: H.k, cap: H.cap, x: 1, y: 2, c, vx: 0, vy: 0 }]);
+  assert.deepEqual(posted, [
+    { type: 'trap', trapId: 0, id: 5, k: H.k, cap: H.cap, x: 1, y: 2, c, vx: 0, vy: 0 },
+  ]);
 });
 
 test('Force_Hand: c for the trapped mass, the pointer velocity on moves, zero once it stops', () => {
@@ -142,7 +161,18 @@ test('Force_Hand: c for the trapped mass, the pointer velocity on moves, zero on
   const { clock, hand, settle } = handDeps();
   const tt = createTrapTool({ storage: memoryStorage(), fallback: 'hand', hand });
   const at = (x, y) => ({ x, y });
-  const msg = (x, y, c, vx, vy) => ({ type: 'trap', trapId: 0, id: 6, k: H.k, cap: H.cap, x, y, c, vx, vy });
+  const msg = (x, y, c, vx, vy) => ({
+    type: 'trap',
+    trapId: 0,
+    id: 6,
+    k: H.k,
+    cap: H.cap,
+    x,
+    y,
+    c,
+    vx,
+    vy,
+  });
   const cO = 2 * Math.sqrt(H.k * 15.999); // critical for an O atom
   assert.equal(tt.grabAtom(1, 6, at(100, 0)), 0);
   clock.t = 20;
@@ -152,10 +182,15 @@ test('Force_Hand: c for the trapped mass, the pointer velocity on moves, zero on
   assert.equal(clock.timers.size, 1, 'one pending settle per pointer');
   settle(); // the pointer stopped: same target, zero velocity
   const v = (d, ms) => d / (ms / 1000) / 90;
-  const expect = [msg(100, 0, cO, 0, 0), msg(118, 0, cO, 10, 0), msg(118, 36, cO, v(18, 40), v(36, 40))];
+  const expect = [
+    msg(100, 0, cO, 0, 0),
+    msg(118, 0, cO, 10, 0),
+    msg(118, 36, cO, v(18, 40), v(36, 40)),
+  ];
   assert.equal(posted.length, 4);
   posted.slice(0, 3).forEach((m, i) => {
-    for (const key of ['vx', 'vy']) assert.ok(Math.abs(m[key] - expect[i][key]) < 1e-9, `${i} ${key}`);
+    for (const key of ['vx', 'vy'])
+      assert.ok(Math.abs(m[key] - expect[i][key]) < 1e-9, `${i} ${key}`);
     assert.deepEqual({ ...m, vx: 0, vy: 0 }, { ...expect[i], vx: 0, vy: 0 });
   });
   assert.deepEqual(posted[3], msg(118, 36, cO, 0, 0));

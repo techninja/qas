@@ -20,11 +20,13 @@
  * `aimReferences` bonds and barriers), read by `rendererAim.js` and the
  * Energy_Readout. The aim moves no atom: the only Command is the `impulse`
  * on release (Req 6.8); the former position-pin drag (`wasm_set_drag`) is
- * retired from the UI.
+ * retired from the UI. Each fire is told to the `onLaunch` listeners (task
+ * 32.2: the Tool_Channel's swoop) with the impulse and its Kick_Energy.
  * @module pages/sandbox/sandboxFieldAim
  */
 
 import SimState from '#store/SimState.js';
+import { createHook } from '#utils/eventHook.js';
 import { wasmAddImpulse } from '#sim/wasmBridge.js';
 import { screenCoM } from '#sim/renderPick.js';
 import { launchSpeed } from '#pages/sandbox/sandboxFieldUnits.js';
@@ -39,6 +41,12 @@ export const DRAG_THRESHOLD = 8;
 
 /** Whether a Slingshot aim is on. */
 export const isAiming = () => Boolean(SimState.aimState);
+
+/** @typedef {{ ids: number[], dvx: number, dvy: number, energy: number, frac: number }} Launch */
+/** @type {ReturnType<typeof createHook<Launch>>} */
+const launched = createHook('[aim] an onLaunch listener failed:');
+/** Call `fn` after every fire, with the impulse, its Kick_Energy (kJ/mol) and pull-back. */
+export const onLaunch = launched.on;
 
 /**
  * Enter aim mode on `target` (atom id, Selection, or ids) and pause the sim
@@ -115,9 +123,11 @@ function endAim() {
  * @returns {{ ids: number[], dvx: number, dvy: number } | null} the impulse sent, or null
  */
 export function aimRelease() {
-  const kick = SimState.aimState ? impulseOf(SimState.aimState, SimState.launchMaxSpeedPmFs) : null;
+  const aim = SimState.aimState;
+  const kick = aim ? impulseOf(aim, SimState.launchMaxSpeedPmFs) : null;
   if (kick) wasmAddImpulse(kick.ids.length === 1 ? kick.ids[0] : kick.ids, kick.dvx, kick.dvy);
   endAim();
+  if (kick) launched.emit({ ...kick, energy: aim.kickKjMol, frac: aim.frac });
   return kick;
 }
 

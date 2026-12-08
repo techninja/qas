@@ -15,6 +15,7 @@ export const LEVEL_LABELS = Object.freeze({
   strum: 'Strum',
   cue: 'Cue',
   noise: 'Noise',
+  tool: 'Tools',
 });
 /** What each row's source is (its tooltip). */
 export const LEVEL_TITLES = Object.freeze({
@@ -26,6 +27,7 @@ export const LEVEL_TITLES = Object.freeze({
   strum: 'Strums of busy regions',
   cue: 'Reaction cue swell',
   noise: 'Filtered-noise texture (off by default)',
+  tool: 'Your tools: grab and release ticks, the tether hum, the slingshot swoop, place and erase',
 });
 /** Consonance_Scale labels, in `SCALES` order. */
 export const SCALE_LABELS = Object.freeze({

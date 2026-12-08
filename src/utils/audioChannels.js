@@ -12,7 +12,7 @@
  * species channel. The master is the master fader, not a channel.
  *
  * Also here: the per-channel gain targets (a muted channel is 0) and the
- * migration of a stored four-fader `ui.audio` record (Req 33.39). Pure: the
+ * migration of a stored four-fader `ui.audio` record (Req 33.39, 42.12). Pure: the
  * Web Audio nodes are in `audioChannelBus.js`.
  * @module utils/audioChannels
  */
@@ -43,7 +43,9 @@ const channel = (/** @type {Channel['submix']} */ submix, /** @type {number} */ 
  * sits 6 dB under the four-fader ambience (0.25), under the notes; the
  * clicks keep 0.5 (their peaks already about 4–6 dB under the notes'); the
  * strum is raised to 1.3, about 5 dB under the notes; the cue is a little
- * under the notes, and the noise texture is off (Req 33.31).
+ * under the notes, and the noise texture is off (Req 33.31). The Tool_Channel
+ * (task 32.2, Req 42.8, 42.12), the user's own grab, hum, release, launch,
+ * place and erase sounds (`audioTool.js`), sits last at a modest 0.5.
  */
 export const CHANNELS = Object.freeze({
   pad: channel('ambience', 0.25),
@@ -53,6 +55,7 @@ export const CHANNELS = Object.freeze({
   strum: channel('events', 1.3),
   cue: channel('events', 0.6),
   noise: channel('ambience', 0),
+  tool: channel('events', 0.5),
 });
 /** @typedef {keyof typeof CHANNELS} ChannelName */
 /** The channel names, in mixer order. */
@@ -101,8 +104,9 @@ export const DEFAULT_CHANNEL = Object.freeze({
 /**
  * The four-fader key each channel's level migrates from (Req 33.39): the
  * ambience to the pad, the events to the bond notes and the strum, and the
- * collisions to the clicks. The master keeps its own key; the cue and the
- * noise take their defaults.
+ * collisions to the clicks. The master keeps its own key; the cue, the
+ * noise and the tool channel take their defaults, so a four-fader or a
+ * seven-channel record (from before task 32.2) loads `tool` at 0.5.
  */
 export const MIGRATE_FROM = Object.freeze({
   pad: 'ambience',

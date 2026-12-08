@@ -13,7 +13,10 @@
  * Soft_Start window from the load, as a live scene load holds it. `soft`
  * renders an enable at the load instead (the default fade-in and hold).
  * The per-channel recorder (`audioClipsTaps.js`) renders each
- * Mixer_Channel's share alongside the output. Returns the output channels,
+ * Mixer_Channel's share alongside the output. A clip with a Force_Hand drag
+ * also sounds the Tool_Channel (`audioTool.js`, task 32.2): the grab tick at
+ * the grab frame, the tether hum from the recorded |F|/cap while it holds,
+ * and the release tick. Returns the output channels,
  * the per-track levels, the limiter's gain reduction (`audioClipsGr.js`,
  * the output against the pre-limiter sum) and per-second counts of what
  * was heard.
@@ -22,8 +25,8 @@
 import { float32FromBase64 } from './audioClipsWav.js';
 
 /** In the page: render clip `name` from its Snapshot bytes. */
-async function inPage({ name, offsets, view, rate, fps, tail, calm, soft }) {
-  const [E, S, P, D, F, K, G] = await Promise.all([
+async function inPage({ name, offsets, view, rate, fps, tail, calm, soft, hand }) {
+  const [E, S, P, D, F, K, G, T] = await Promise.all([
     import('/utils/audioEngine.js'),
     import('/utils/audioSnapshot.js'),
     import('/utils/audioPrefs.js'),
@@ -31,6 +34,7 @@ async function inPage({ name, offsets, view, rate, fps, tail, calm, soft }) {
     import('/utils/audioSoftStart.js'),
     import('/__diag/audioClipsTaps.js'),
     import('/__diag/audioClipsGr.js'),
+    import('/utils/audioTool.js'),
   ]);
   const M = calm ? await import('/utils/audioMixer.js').catch((e) => ({ error: e })) : null;
   if (calm && !M.createAudioMixer) return { missing: `no Audio_Mixer yet (${M.error ?? '?'})` };
@@ -52,6 +56,12 @@ async function inPage({ name, offsets, view, rate, fps, tail, calm, soft }) {
     prefs = M.createAudioMixer({ engine, reader: () => audio, storage }).set({ preset: true });
   }
   const preset = calm ? 'Calm_Preset' : 'defaults';
+  const tool = hand ? T.createToolAudio(engine, { consonance: () => audio }) : null;
+  const toolFrame = (i) => {
+    if (i === hand.grab) tool.grabTick();
+    if (i === hand.release) tool.releaseTick();
+    tool.tetherHum(i >= hand.grab && i < hand.release ? (hand.fracs[i] ?? 0) : null);
+  };
   const [secs, cues, errors] = [[], [], []];
   const span = { T: [Infinity, -Infinity], level: [Infinity, -Infinity] };
   const widen = (k, v) => (span[k] = [Math.min(span[k][0], v), Math.max(span[k][1], v)]);
@@ -59,6 +69,7 @@ async function inPage({ name, offsets, view, rate, fps, tail, calm, soft }) {
   const second = (t) => (secs[t] ??= { ...zero(t), played: 0, muted: 0, voices: 0 });
   const run = (i) => {
     const r = audio.frame(D.decodeSnapshot(data.subarray(offsets[i], offsets[i + 1])));
+    if (tool) toolFrame(i);
     if (!r) return;
     const s = second(Math.floor(i / fps));
     for (const e of r.read.bonds) s[e.kind]++;
@@ -114,7 +125,10 @@ async function inPage({ name, offsets, view, rate, fps, tail, calm, soft }) {
 export async function renderClip(page, rec, { rate = 48000, fps, tail = 0.5, calm, soft }) {
   const { name } = rec.clip;
   const { offsets, view } = rec;
-  const o = { name, offsets, view, rate, fps, tail, calm: !!calm, soft: !!soft };
+  const h = rec.hand;
+  const hand =
+    h?.grabFrame >= 0 ? { grab: h.grabFrame, release: h.releaseFrame, fracs: rec.fracs } : null;
+  const o = { name, offsets, view, rate, fps, tail, calm: !!calm, soft: !!soft, hand };
   const r = await page.evaluate(inPage, o);
   if (r.missing) return r;
   return { ...r, softStart: !!soft, channels: r.channels.map(float32FromBase64) };

@@ -20,6 +20,8 @@ import { createPointerTraps } from '#sim/trapToolPointers.js';
 import { DEFAULT_TOOL, TOOL_KEY, restoreToolId, toolDef, toolOf } from '#sim/trapToolRegistry.js';
 
 export * from '#sim/trapToolRegistry.js';
+/** The grab and release hooks (task 32.2), for the Tool_Channel's sounds. */
+export { onTrapGrab, onTrapRelease } from '#sim/trapToolPointers.js';
 
 /** @typedef {import('#sim/trapToolRegistry.js').ToolDef} ToolDef */
 /** @typedef {import('#sim/trapToolPointers.js').PointPm} PointPm */

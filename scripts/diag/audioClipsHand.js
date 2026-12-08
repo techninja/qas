@@ -11,11 +11,15 @@
  * HCl) where it is drawn, drags away from its partner along the bond at
  * HAND.pxPerS screen px per wall second for HAND.pull s, holds still for
  * HAND.hold s (the hand's settle zeroes the target velocity), and lets go.
+ * While it holds, `fracs[f]` is the Trap's |F|/cap at the Snapshot frame f
+ * sees, from the Tether pass's model, for the Tool_Channel's tether hum
+ * (task 32.2; the clip page plays the grab and release ticks and the hum).
  * @module scripts/diag/audioClipsHand
  */
 import { bridge } from '#sim/wasmBridgeState.js';
 import { createPointerTraps } from '#sim/trapToolPointers.js';
 import { TOOLS } from '#sim/trapToolRegistry.js';
+import { trapAnchor, trapForce } from '#sim/rendererTrapModel.js';
 import { ATOM_STRIDE, ATOM_F, EVENT_STRIDE } from '#sim/simProtocolLayout.js';
 
 /** The drag: scene, grab time (s), pull and hold durations (s), pointer speed (px/s). */
@@ -28,13 +32,14 @@ export const HAND = Object.freeze({
 });
 const POINTER = 1;
 
-/** Atom `id` of `snap`: position (pm) and mass (u), or null. */
+/** Atom `id` of `snap`: position (pm), velocity (pm/fs) and mass (u), or null. */
 function atomOf(snap, id) {
   for (let k = 0; k < snap.nAtoms; k++) {
     const o = k * ATOM_STRIDE;
     if (snap.atoms[o + ATOM_F.ID] !== id) continue;
     const [x, y, z] = snap.atoms.subarray(o + ATOM_F.X, o + ATOM_F.X + 3);
-    return { id, x, y, z, mass: snap.atoms[o + ATOM_F.MASS] };
+    const [vx, vy] = snap.atoms.subarray(o + ATOM_F.VX, o + ATOM_F.VX + 2);
+    return { id, x, y, z, vx, vy, mass: snap.atoms[o + ATOM_F.MASS] };
   }
   return null;
 }
@@ -90,8 +95,11 @@ export function createHandDrag({ fps, ppm }) {
   let u = { x: 0, y: 0 };
   /** What the pointer did and when the bond broke (frames; the Snapshot after frame f is f). */
   const log = /** @type {Record<string, any>} */ ({ tool: TOOLS.hand.name, ...HAND });
+  /** @type {number[]} the held Trap's |F|/cap by frame */
+  const fracs = [];
   return {
     log,
+    fracs,
     /** @param {number} f @param {any} snap @param {(cmd: any) => void} submit */
     before(f, snap, submit) {
       wall = (f * 1000) / fps;
@@ -115,6 +123,9 @@ export function createHandDrag({ fps, ppm }) {
           Object.assign(log, { releaseFrame: f, pulledPm: Math.round(step * pullF) });
         }
         const v = traps.views()[0];
+        const anchor =
+          v && trapAnchor(v.ids, new Map([[v.ids[0], atomOf(snap, v.ids[0])]]), snap.box);
+        if (anchor) fracs[f] = trapForce(v, anchor, snap.box).frac;
         if (v && f === grabF) log.dampingC = v.c;
         if (v)
           log.peakTargetV = Math.max(log.peakTargetV ?? 0, Math.hypot(v.vTarget.vx, v.vTarget.vy));

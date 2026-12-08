@@ -58,7 +58,8 @@ export function panView(box) {
  * Record one clip's Snapshots: the load's, then one per stepped frame.
  * @param {(typeof CLIPS)[number]} clip
  * @returns {{ clip: any, meta: any, view: any, frames: number, offsets: number[],
- *   data: Float64Array, hand: Record<string, any> | null, formed: number, broken: number }}
+ *   data: Float64Array, hand: Record<string, any> | null, fracs: number[] | null,
+ *   formed: number, broken: number }}  `fracs`: the held Trap's |F|/cap by frame
  */
 export function recordClip(clip) {
   const core = createSimCore(kernel, () => memory);
@@ -90,5 +91,17 @@ export function recordClip(clip) {
   const data = new Float64Array(offsets[offsets.length - 1]);
   bufs.forEach((b, i) => data.set(b, offsets[i]));
   const { formed, broken } = last;
-  return { clip, meta, view, frames, offsets, data, hand: drag?.log ?? null, formed, broken };
+  const hand = drag?.log ?? null;
+  return {
+    clip,
+    meta,
+    view,
+    frames,
+    offsets,
+    data,
+    hand,
+    fracs: drag?.fracs ?? null,
+    formed,
+    broken,
+  };
 }
