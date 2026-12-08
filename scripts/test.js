@@ -18,6 +18,7 @@ import { execSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findTests } from './lib/findTests.js';
+import { buildCli } from './lib/cli.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -35,17 +36,29 @@ const SUITES = {
 
   /**
    * Node unit tests — any *.test.js outside src/components/ (pure JS, no DOM).
+   * The `qas_sim` CLI is built once, before any file runs, and QAS_SIM_PREBUILT
+   * tells the files' `buildCli` not to run cargo again: cargo re-copies
+   * `target/release/qas_sim` on every build, even one that compiles nothing,
+   * so a build in one file could make another file's spawn of it miss the
+   * binary. After a failed build the files build for themselves, as before,
+   * and the suite fails.
    */
-  node: () => {
+  node: async () => {
     const files = findTests(ROOT).filter((f) => !f.startsWith(resolve(ROOT, 'src/components')));
     if (!files.length) {
       console.log('\n── node: no *.test.js files found\n');
       return;
     }
+    const built = await buildCli().then(
+      () => true,
+      (e) => (console.error(`qas_sim: ${e.message}`), false),
+    );
     console.log(
       `\n── node (${files.length} file${files.length > 1 ? 's' : ''}) ──────────────────────────────────────────\n`,
     );
-    execSync(`node --test ${files.join(' ')}`, { cwd: ROOT, stdio: 'inherit' });
+    const env = built ? { ...process.env, QAS_SIM_PREBUILT: '1' } : process.env;
+    execSync(`node --test ${files.join(' ')}`, { cwd: ROOT, stdio: 'inherit', env });
+    if (!built) throw new Error('qas_sim build failed');
   },
 
   /**
@@ -84,7 +97,7 @@ if (unknown.length) {
 let failed = false;
 for (const name of requested) {
   try {
-    SUITES[name]();
+    await SUITES[name]();
   } catch {
     failed = true;
     // Continue running remaining suites so all results are visible.

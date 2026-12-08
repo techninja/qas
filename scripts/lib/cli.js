@@ -116,7 +116,13 @@ export function createCli({ spawn = nodeSpawn, which = resolveBin } = {}) {
   return { buildCli, runSim };
 }
 
-const defaultCli = createCli();
+// `scripts/test.js node` builds once before the test files start and sets QAS_SIM_PREBUILT=1 for
+// them: cargo re-copies target/release/qas_sim on every build, even one that compiles nothing, so
+// a build in one file could make another file's spawn of the binary miss it.
+const defaultCli =
+  process.env.QAS_SIM_PREBUILT === '1'
+    ? { ...createCli(), buildCli: () => Promise.resolve(simBin()) }
+    : createCli();
 
 /** Build the release CLI once per process. */
 export const buildCli = defaultCli.buildCli;
