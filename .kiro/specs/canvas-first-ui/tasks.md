@@ -698,7 +698,7 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     - Plus example checks: the four-fader migration leaves `tool` at its default; the Toolbar Audio toggle shows the armed state on load; and the mixer's Tool_Channel row has a fader, mute, and meter at the 1024×768 and 768×1024 reference viewports
     - **Validates: Requirements 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 42.7, 42.8, 42.10, 42.12, 42.14**
 
-- [-] 33. Checkpoint - Tablet round 2
+- [x] 33. Checkpoint - Tablet round 2
   - Ensure all node and browser tests pass; the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical (no kernel change in tasks 28–32); the check-only spec.js scopes (`code lines`, `tests`, `imports`) are clean for the changed files (every changed JS file ≤ 150 lines after formatting; `audioEngine.js` and `app-toolbar.js` not grown past 150)
   - Confirm the perf budgets hold (the accepted Trap-drawn tail aside) and measure the ghost-tile culling (that off-margin tiles are not drawn) and the Canvas_LOD cost on knallgas_3d
   - Run a Playwright touch check at 1024×768 and 768×1024 (and a Pixel-Tablet-like 1600×2560 at DPR 2 if useful) for two-finger camera over atoms, Add/Erase, toolbar labels and long-press tooltips, panel close/reopen, the remembered audio pref, the framing across a landscape-to-portrait rotation and a panel dock (the whole box with a margin on every side), the Interaction_Context groups, the Tool_Chip on the autohidden handle, and the Mode_Chip; capture screenshots into `.check/`
