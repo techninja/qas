@@ -60,6 +60,19 @@ npm test          # Run tests
 npm run spec      # Interactive spec compliance checker
 ```
 
+### Live reload
+
+The dev server streams `/_reload` (server-sent events) to every open page
+(`src/utils/liveReload.js`). It sends a `hello` with its start time on each
+connect, a `reload` when a file under `src/` changes, and a `: ping` every 25 s
+so a proxy never cuts the stream as idle.
+
+- On `localhost`, `127.0.0.1`, or `::1`, a change or a server restart reloads the page.
+- On any other origin (a tablet over the LAN or a proxy), the page shows an
+  "Updated · tap to reload" pill and reloads only when you tap it.
+- A dropped stream never reloads the page; it reconnects with a 1–15 s backoff.
+- `?live=auto` reloads by itself on any origin; `?live=off` opens no stream.
+
 ---
 
 ## Toolchain, Checks & Sweeps

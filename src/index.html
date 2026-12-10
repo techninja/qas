@@ -408,8 +408,12 @@
       <lab-gallery id="labGallery"></lab-gallery>
     </main>
     <script type="module" src="/pages/sandbox/sandbox-view.js"></script>
+    <!-- Dev live reload (utils/liveReload.js): reloads on localhost, asks with a pill elsewhere; ?live=auto|off -->
+    <script type="module">
+      import { startLiveReload } from '#utils/liveReload.js';
+      startLiveReload(window);
+    </script>
     <script>
-      (function(){const es=new EventSource('/_reload');es.addEventListener('reload',()=>location.reload());es.onerror=()=>{es.close();setTimeout(()=>location.reload(),500);};}());
       window.addEventListener('unhandledrejection',e=>console.error('[qas]',e.reason));
       window.addEventListener('error',e=>console.error('[qas]',e.message,e.lineno));
     </script>
