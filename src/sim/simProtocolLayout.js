@@ -1,6 +1,12 @@
 /**
  * Sim_Worker snapshot layout: header offsets, record strides, lengths
  * (split from simProtocol.js). Relative imports only (worker scope).
+ *
+ * Version 2 (subatomic-expansion task 1.11) appends blocks after the bond
+ * events and changes nothing before them, so a version-1 snapshot is the
+ * prefix of a version-2 one with the same counts. Order: header,
+ * Observables, atoms, bonds, Transition_Pairs, events, then (v2)
+ * compositions and Radiation_Particles.
  * @module sim/simProtocolLayout
  */
 
@@ -26,8 +32,19 @@ export const H = Object.freeze({
   ALIGN: 17,
   CMD_SEQ: 18,
   PAD: 19,
+  /** Layout version; 0 (never written by a version-1 writer) reads as 1. */
+  VERSION: 20,
+  /** Radiation_Particle records (v2; 0 until Phase B emits particles). */
+  N_PARTICLES: 21,
+  /**
+   * 1 while the Subatomic_Layer is on (`wasm_get_subatomic`; v2, task 1.13),
+   * else 0, which is also what a writer before task 1.13 leaves.
+   */
+  SUBATOMIC: 22,
 });
 export const HEADER_LEN = 24;
+/** Layout version the worker writes in `H.VERSION`. */
+export const VERSION = 2;
 /**
  * Observables index of External_Work (kJ/mol done by Traps and Impulses since
  * the last scene load or clear), `OBS_EXT_WORK` in wasm-kernel/src/physics/types.rs.
@@ -52,15 +69,53 @@ export const TRANS_STRIDE = 3;
 export const EVENT_STRIDE = 3;
 /** Events kept per snapshot; older ones in the interval are dropped (counters stay exact). */
 export const MAX_EVENTS = 256;
+/**
+ * Atom_Composition record (v2), one per atom record and in the same order
+ * (`get_composition`, `composition::SNAP_COMP_STRIDE`): z, n, ne, net, flags.
+ * `n` is resolved (a Natural_Mode atom's nuclide N), `net` the integer
+ * Z − e (the partial charge stays `ATOM_F.Q`), `flags` the `COMP_FLAG` bits.
+ */
+export const COMP_STRIDE = 5;
+/** Field offsets inside a composition record. */
+export const COMP_F = Object.freeze({ Z: 0, N: 1, NE: 2, NET: 3, FLAGS: 4 });
+/** Composition `flags` bits (`composition::SNAP_*` in the kernel). */
+export const COMP_FLAG = Object.freeze({
+  /** Unsupported_Element: no Element_Table row, inert fallback (Req 4.2). */
+  UNSUPPORTED: 1,
+  /** Natural_Mode: N is the natural nuclide's, from the stored mass. */
+  NATURAL: 2,
+  /** The nuclide is tabulated and not stable. */
+  RADIOACTIVE: 4,
+  /** The nuclide is an isomer (`24mNa`). */
+  ISOMER: 8,
+  /** (Z, N) is not in the Nuclide_Table. */
+  UNTABULATED: 16,
+});
+/** Radiation_Particle record (v2, Phase B): kind, x, y, z, ke. */
+export const PARTICLE_STRIDE = 5;
 
 /**
- * Float64 length of a snapshot with these counts.
+ * Float64 length of a version-1 snapshot, which is also the length of a
+ * version-2 snapshot before its composition block.
  * @param {number} nAtoms @param {number} nBonds @param {number} nTrans @param {number} nEvents
  */
-export const snapshotLen = (nAtoms, nBonds, nTrans, nEvents) =>
+export const snapshotLenV1 = (nAtoms, nBonds, nTrans, nEvents) =>
   HEADER_LEN +
   OBS_LEN +
   nAtoms * ATOM_STRIDE +
   nBonds * BOND_STRIDE +
   nTrans * TRANS_STRIDE +
   nEvents * EVENT_STRIDE;
+
+/**
+ * Float64 length of a (version-2) snapshot with these counts.
+ * @param {number} nAtoms @param {number} nBonds @param {number} nTrans @param {number} nEvents
+ * @param {number} [nParticles]
+ */
+export const snapshotLen = (nAtoms, nBonds, nTrans, nEvents, nParticles = 0) =>
+  snapshotLenV1(nAtoms, nBonds, nTrans, nEvents) +
+  nAtoms * COMP_STRIDE +
+  nParticles * PARTICLE_STRIDE;
+
+/** Layout version of snapshot `buf`: `H.VERSION`, or 1 when unset. @param {Float64Array} buf */
+export const snapshotVersion = (buf) => (buf[H.VERSION] >= 2 ? buf[H.VERSION] : 1);

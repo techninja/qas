@@ -2,9 +2,10 @@
  * Sim_Worker snapshot layout and the triple buffer that carries it.
  *
  * A snapshot is one Float64Array: a fixed header, the Observables, then
- * per-atom, reported-bond, Transition_Pair and bond-event records. Atom ids
- * (not kernel slots) are used everywhere, so the main thread never needs the
- * slot map.
+ * per-atom, reported-bond, Transition_Pair and bond-event records, and from
+ * layout version 2 one composition record per atom and the
+ * Radiation_Particle records. Atom ids (not kernel slots) are used
+ * everywhere, so the main thread never needs the slot map.
  *
  * The triple buffer lives in one SharedArrayBuffer: an Int32 control block
  * `[seq, latest, held, cap]` and three slots of `cap` float64 each. The

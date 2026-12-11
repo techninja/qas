@@ -11,6 +11,9 @@ import {
   BOND_STRIDE,
   TRANS_STRIDE,
   EVENT_STRIDE,
+  COMP_STRIDE,
+  PARTICLE_STRIDE,
+  snapshotVersion,
 } from './simProtocolLayout.js';
 
 /**
@@ -37,11 +40,22 @@ import {
  * @property {Float64Array} trans  stride TRANS_STRIDE
  * @property {number} nEvents
  * @property {Float64Array} events  stride EVENT_STRIDE
+ * @property {number} version  Layout version (1 or 2).
+ * @property {Float64Array | null} comp  stride COMP_STRIDE, one record per atom
+ *   record in the same order; null in a version-1 snapshot.
+ * @property {number} nParticles  0 in a version-1 snapshot.
+ * @property {Float64Array | null} particles  stride PARTICLE_STRIDE; null in a
+ *   version-1 snapshot.
+ * @property {boolean} subatomic  The Subatomic_Layer is on (`H.SUBATOMIC`);
+ *   false in a version-1 snapshot.
  */
 
 /**
- * Decode a snapshot. The typed arrays are subarray views into `buf`: copy
- * them if the buffer can be overwritten before use.
+ * Decode a snapshot of version 1 or 2. The typed arrays are subarray views
+ * into `buf`: copy them if the buffer can be overwritten before use. Every
+ * field of a version-1 snapshot keeps its name and meaning; version 2 adds
+ * `comp` and `particles`, which are null for a version-1 snapshot (Req 5.2).
+ * A later version that appends further blocks decodes as version 2.
  * @param {Float64Array} buf
  * @returns {Snapshot}
  */
@@ -61,6 +75,11 @@ export function decodeSnapshot(buf) {
   const bonds = take(nBonds * BOND_STRIDE);
   const trans = take(nTrans * TRANS_STRIDE);
   const events = take(nEvents * EVENT_STRIDE);
+  const version = snapshotVersion(buf);
+  const v2 = version >= 2;
+  const nParticles = v2 ? buf[H.N_PARTICLES] : 0;
+  const comp = v2 ? take(nAtoms * COMP_STRIDE) : null;
+  const particles = v2 ? take(nParticles * PARTICLE_STRIDE) : null;
   const speed = buf[H.SPEED];
   return {
     epoch: buf[H.EPOCH],
@@ -85,5 +104,10 @@ export function decodeSnapshot(buf) {
     trans,
     nEvents,
     events,
+    version,
+    comp,
+    nParticles,
+    particles,
+    subatomic: v2 && buf[H.SUBATOMIC] === 1,
   };
 }

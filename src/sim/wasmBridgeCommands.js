@@ -58,6 +58,16 @@ export function wasmAddImpulse(target, dvx, dvy) {
 /** Kernel Traps by atom id (`wasmBridgeTrap.js`, Req 12.3, 12.4). */
 export { MAX_TRAPS, wasmSetTrap, wasmClearTrap } from '#sim/wasmBridgeTrap.js';
 
+/**
+ * One Composition_API op (`+e -e +p -p +n -n`) on atom `id`, queued by the
+ * worker for its next frame boundary (subatomic Req 5.4). Resolves `'ok'`
+ * or the reason (`layerOff`, `noNuclide`, …); null without a worker.
+ * @returns {Promise<string|null>}
+ */
+export function wasmTickle(id, op) {
+  return bridge.client ? bridge.client.tickle(id, op) : Promise.resolve(null);
+}
+
 /** Bath temperature (K) and Morse scale. */
 export function wasmSetBath(bathTemp, morseScale) {
   bridge.client?.send('bath', {

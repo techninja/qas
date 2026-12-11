@@ -11,6 +11,7 @@ import {
   BOND_STRIDE,
   TRANS_STRIDE,
   EVENT_STRIDE,
+  VERSION,
   snapshotLen,
 } from './simProtocol.js';
 import { WB } from './simCoreReads.js';
@@ -30,11 +31,14 @@ function gather(wasm, memory) {
     ? new Float64Array(buf, wasm.transitions_ptr(), nTrans * 3).slice()
     : new Float64Array(0);
   const obs = new Float64Array(buf, wasm.obs_ptr(), OBS_LEN).slice();
-  return { kin, props, formal, slots, bonds, trans, nTrans, obs };
+  // [z, n, ne, net, flags] per active slot, every snapshot (~6 µs at 384 atoms, task 1.11).
+  const comp = wasm.get_composition();
+  const layer = wasm.wasm_get_subatomic?.() === true; // the Inspector's buttons (task 1.13)
+  return { kin, props, formal, slots, bonds, trans, nTrans, obs, comp, layer };
 }
 
 /** Write the snapshot header. */
-function fillHeader(f, st, n, nb, nTrans, ne, off, on) {
+function fillHeader(f, st, n, nb, nTrans, ne, off, on, layer) {
   f[H.EPOCH] = st.epoch;
   f[H.FRAME] = st.frame;
   f[H.N_ATOMS] = n;
@@ -53,6 +57,9 @@ function fillHeader(f, st, n, nb, nTrans, ne, off, on) {
   f[H.SPEED] = Number.isFinite(st.speed) ? st.speed : -1;
   f[H.ALIGN] = st.align ? 1 : 0;
   f[H.CMD_SEQ] = st.cmdSeq;
+  f[H.VERSION] = VERSION;
+  f[H.N_PARTICLES] = 0; // Radiation_Particles: Phase B
+  f[H.SUBATOMIC] = layer ? 1 : 0;
 }
 
 /**
@@ -73,7 +80,7 @@ export function snapshot(c) {
   const len = snapshotLen(n, nb, g.nTrans, ne);
   /** @param {Float64Array} f */
   const fill = (f) => {
-    fillHeader(f, st, n, nb, g.nTrans, ne, off, on);
+    fillHeader(f, st, n, nb, g.nTrans, ne, off, on, g.layer);
     let o = HEADER_LEN;
     f.set(g.obs, o);
     o += OBS_LEN;
@@ -98,6 +105,7 @@ export function snapshot(c) {
       f[o + 2] = g.trans[t * 3 + 2];
     }
     for (let k = 0; k < ev.length; k++) f[o + k] = ev[k];
+    f.set(g.comp, o + ev.length); // the composition block, in atom-record order
   };
   return { len, fill };
 }

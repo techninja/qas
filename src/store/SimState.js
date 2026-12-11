@@ -92,6 +92,10 @@ const SimState = {
   orbitalCoeffs: null,
   ehtAtomIds: [],
   ehtStep: 0,
+  /** The Subatomic_Layer is on in the newest Snapshot (subatomic task 1.13). */
+  subatomic: false,
+  /** Sequence number of the last Command the newest Snapshot has applied. */
+  cmdSeq: 0,
   /** 0..1 — 1=realtime, <1=slow-motion when step_frame() exceeds budget */
   timeScale: 1.0,
   /** EMA of step_frame() wall time in ms — updated each physics tick */

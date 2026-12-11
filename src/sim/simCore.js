@@ -9,14 +9,16 @@
  * with the same scene, seed, preset and timestamped commands steps the same
  * sequence as the CLI (`qas_sim --spark-at N` fires before frame N+1).
  *
- * Command handlers live in `simCoreSceneCmds.js` / `simCoreControlCmds.js`,
- * the snapshot builder in `simCoreSnapshot.js`, read-only queries in
- * `simCoreReads.js`; they share the context object `c` built here.
+ * Command handlers live in `simCoreSceneCmds.js` / `simCoreControlCmds.js` /
+ * `simCoreCompCmds.js`, the snapshot builder in `simCoreSnapshot.js`,
+ * read-only queries in `simCoreReads.js`; they share the context object `c`
+ * built here.
  * Relative imports only (worker scope has no import map).
  * @module sim/simCore
  */
 import { SCENE_COMMANDS, stripLarge } from './simCoreSceneCmds.js';
 import { CONTROL_COMMANDS } from './simCoreControlCmds.js';
+import { COMP_COMMANDS } from './simCoreCompCmds.js';
 import { snapshot } from './simCoreSnapshot.js';
 import { products, stateHash, status } from './simCoreReads.js';
 import { initialState, collectEvents } from './simCoreState.js';
@@ -24,8 +26,8 @@ export { EL_SYMBOLS } from './simCoreReads.js';
 
 const MAX_LOG = 20000;
 /** Commands that read state only; they are not recorded in the event log. */
-const READS = new Set(['hash', 'products', 'eventLog', 'listConfigs', 'status']);
-const COMMANDS = { ...SCENE_COMMANDS, ...CONTROL_COMMANDS };
+const READS = new Set(['hash', 'products', 'eventLog', 'listConfigs', 'status', 'compEvents']);
+const COMMANDS = { ...SCENE_COMMANDS, ...CONTROL_COMMANDS, ...COMP_COMMANDS };
 
 /**
  * @typedef {{ type: string, atFrame?: number, [k: string]: any }} Command

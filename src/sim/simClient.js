@@ -117,6 +117,10 @@ export function createSimClient(port, opts = {}) {
     align: () => local.align,
     pause: (on) => send('pause', { on: Boolean(on) }),
     step: (n = 1) => request('step', { n }),
+    /** Queue Composition_API op `op` (`+e -e +p -p +n -n`) on atom `id`; resolves `'ok'` or the reason. */
+    tickle: (id, op) => request('tickle', { id, op }),
+    /** Turn the Subatomic_Layer on or off until the next load; returns the command's seq. */
+    setSubatomic: (on) => send('subatomic', { on: Boolean(on) }),
     /** @param {number} value  Speed multiplier of 60 steps/s; Infinity = unlimited. */
     setSpeed: (value) => send('speed', { value: Number.isFinite(value) ? value : null }),
     terminate: () => port.terminate?.(),

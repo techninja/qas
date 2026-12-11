@@ -1,6 +1,9 @@
 /**
  * Snapshot layout and triple buffer (task 24.7): the reader only ever sees
  * complete snapshots, the newest one, and never the slot being written.
+ * Layout version 2 (subatomic-expansion task 1.11, Req 2.7, 5.2): the
+ * composition and Radiation_Particle blocks follow the events, and a
+ * version-1 snapshot still decodes, with no composition fields.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,11 +12,15 @@ import {
   HEADER_LEN,
   OBS_LEN,
   ATOM_STRIDE,
+  COMP_STRIDE,
+  PARTICLE_STRIDE,
+  VERSION,
   createTripleBuffer,
   tripleWriter,
   tripleReader,
   decodeSnapshot,
   snapshotLen,
+  snapshotLenV1,
 } from './simProtocol.js';
 
 /** Fill a snapshot of n atoms whose every value encodes `tag`. */
@@ -60,7 +67,7 @@ test('a snapshot larger than the capacity is refused', () => {
 });
 
 test('decode splits header, Observables and records', () => {
-  const len = snapshotLen(1, 1, 1, 1);
+  const len = snapshotLenV1(1, 1, 1, 1); // a version-1 snapshot: no version field
   const f = new Float64Array(len);
   f[H.N_ATOMS] = 1;
   f[H.N_BONDS] = 1;
@@ -78,4 +85,41 @@ test('decode splits header, Observables and records', () => {
   assert.equal(s.bonds.length, 5);
   assert.equal(s.trans.length, 3);
   assert.deepEqual([...s.events], [0, 0, -1]);
+});
+
+/** A version-2 snapshot of 2 atoms, 1 bond, 1 event, `np` particles; every value its index. */
+function v2(np) {
+  const f = new Float64Array(snapshotLen(2, 1, 0, 1, np)).map((_, i) => i);
+  Object.assign(f, { [H.N_ATOMS]: 2, [H.N_BONDS]: 1, [H.N_TRANS]: 0, [H.N_EVENTS]: 1 });
+  Object.assign(f, { [H.SPEED]: 1, [H.VERSION]: VERSION, [H.N_PARTICLES]: np });
+  return f;
+}
+
+test('version 2: one composition record per atom, then the particles, after the events', () => {
+  assert.equal(VERSION, 2);
+  assert.equal(snapshotLen(2, 1, 0, 1, 3) - snapshotLenV1(2, 1, 0, 1), 2 * COMP_STRIDE + 15);
+  const f = v2(3);
+  const s = decodeSnapshot(f);
+  const at = snapshotLenV1(2, 1, 0, 1);
+  assert.deepEqual([s.version, s.nAtoms, s.nParticles], [2, 2, 3]);
+  assert.deepEqual([...s.comp], [...f.subarray(at, at + 2 * COMP_STRIDE)]);
+  assert.deepEqual([...s.particles], [...f.subarray(at + 2 * COMP_STRIDE, f.length)]);
+  assert.equal(s.particles.length, 3 * PARTICLE_STRIDE);
+  assert.deepEqual([...s.events], [...f.subarray(at - 3, at)], 'the events end where v1 ends');
+});
+
+test('a version-1 snapshot decodes as before, with no composition or particles (Req 5.2)', () => {
+  const full = decodeSnapshot(v2(0));
+  for (const version of [0, 1]) {
+    const f = v2(0).slice(0, snapshotLenV1(2, 1, 0, 1)); // the v1 prefix, as a v1 writer left it
+    f[H.VERSION] = version;
+    f[H.N_PARTICLES] = 0;
+    const s = decodeSnapshot(f);
+    assert.deepEqual([s.version, s.comp, s.particles, s.nParticles], [1, null, null, 0]);
+    for (const [k, v] of Object.entries(s)) {
+      if (['version', 'comp', 'particles', 'nParticles'].includes(k)) continue;
+      const want = full[k];
+      assert.deepEqual(ArrayBuffer.isView(v) ? [...v] : v, ArrayBuffer.isView(want) ? [...want] : want, k); // prettier-ignore
+    }
+  }
 });

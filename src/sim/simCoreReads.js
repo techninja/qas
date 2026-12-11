@@ -24,6 +24,13 @@ export const EL_SYMBOLS = [
   'Br',
   'I',
 ];
+/**
+ * Every kernel element index → symbol (`layout::EL_SYMS`): the 16 above,
+ * then He, Li, Be, B, Ne (subatomic task 1.4), which only a Composition_API
+ * op can put in a scene. Product_Counts name atoms by it, as `qas_sim
+ * --molecules` does (task 1.14); an Unsupported_Element counts as its Ne host.
+ */
+export const KERNEL_SYMBOLS = [...EL_SYMBOLS, 'He', 'Li', 'Be', 'B', 'Ne'];
 /** get_bonds stride */
 export const WB = 5;
 
@@ -33,7 +40,8 @@ export function products(wasm) {
   const props = wasm.get_atom_props();
   const bonds = wasm.get_bonds();
   const el = new Map();
-  for (let si = 0; si < slots.length; si++) el.set(slots[si], EL_SYMBOLS[props[si * 3 + 2]] ?? '?');
+  for (let si = 0; si < slots.length; si++)
+    el.set(slots[si], KERNEL_SYMBOLS[props[si * 3 + 2]] ?? '?');
   const edges = [];
   for (let b = 0; b < bonds.length / WB; b++) edges.push([bonds[b * WB], bonds[b * WB + 1]]);
   return productsOf(slots, (s) => el.get(s), edges);

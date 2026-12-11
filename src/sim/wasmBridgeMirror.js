@@ -7,10 +7,27 @@
 import SimState from '#store/SimState.js';
 import { physicsDebugFrame, logBondEvent } from '#sim/physicsDebug.js';
 import { ATOM_STRIDE, ATOM_F, BOND_STRIDE, TRANS_STRIDE, EVENT_STRIDE } from '#sim/simProtocol.js';
+import { COMP_STRIDE } from '#sim/simProtocol.js';
 import { OBS_LEN, MAX_TRANSITIONS } from '#sim/wasmBridgeViews.js';
 import { bridge, syncPaused } from '#sim/wasmBridgeState.js';
 import { newAtom, bondFor } from '#sim/wasmBridgeEntities.js';
 import { notifySnapshot } from '#sim/snapshotTick.js';
+
+/**
+ * The atom's Atom_Composition from composition record `k` of a v2 snapshot
+ * (`atom.comp`, updated in place: no allocation per snapshot), or null for
+ * a v1 snapshot. The Inspector reads it (subatomic task 1.13, Req 5.3, 5.5).
+ */
+function mirrorComp(atom, C, k) {
+  if (!C) return void (atom.comp = null);
+  const c = (atom.comp ??= { z: 0, n: 0, ne: 0, net: 0, flags: 0 });
+  const o = k * COMP_STRIDE;
+  c.z = C[o];
+  c.n = C[o + 1];
+  c.ne = C[o + 2];
+  c.net = C[o + 3];
+  c.flags = C[o + 4];
+}
 
 /** Mirror snapshot atoms into SimState.atoms, keeping page atoms the worker has not added yet. */
 function mirrorAtoms(snap, byId) {
@@ -34,6 +51,9 @@ function mirrorAtoms(snap, byId) {
     // Charge_Model partial charge and Formal_Charge for the Inspector (Req 9.3, 9.7).
     atom.qPartial = A[o + ATOM_F.Q];
     atom.formal = A[o + ATOM_F.FORMAL];
+    // A Composition_API op changes the kernel mass (subatomic task 1.13).
+    atom.mass = A[o + ATOM_F.MASS];
+    mirrorComp(atom, snap.comp, k);
     atom._seen = snap.seq;
     atoms.push(atom);
   }
@@ -78,6 +98,8 @@ function mirrorScalars(snap) {
   SimState.simFrame = snap.frame;
   SimState.simStepsPerSec = snap.stepsPerSec;
   SimState.simSpeed = snap.speed;
+  SimState.cmdSeq = snap.cmdSeq;
+  SimState.subatomic = snap.subatomic === true; // Subatomic_Layer (task 1.13)
   if (SimState.pendingIgnition && snap.frame > (SimState.pendingIgnition.frame ?? 10)) {
     SimState.pendingIgnition = null;
   }
