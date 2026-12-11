@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+/**
+ * Nuclide_Table check (subatomic-expansion task 1.4, Req 7.4, 7.5, 7.6,
+ * Property 9). Runs in the Check_Command `spec` stage as the `tables`
+ * extension of clearstack.spec.js (`node scripts/spec.js tables`).
+ *
+ *   1. `validate` the committed JSON: every entry cited, with the
+ *      uncertainty of its mass, half-life and Q-values; every daughter in the
+ *      table; nucleon number and charge conserved; Q-values match the masses.
+ *   2. Regenerate the Rust include in memory from the JSON and compare it
+ *      with `wasm-kernel/src/tables/nuclides.inc`, and the page module
+ *      likewise with `src/data/nuclides.js` (task 1.13).
+ *   3. When the raw sources are cached, rebuild the JSON from them in memory
+ *      and compare it with the committed file (skipped, and said so, when
+ *      they are not: this check never needs the network).
+ *
+ * Exits 1 on any problem, printing each with the entry id.
+ * @module scripts/tables/subatomic/check
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { relative } from 'node:path';
+import { assemble, serialize, sourceFiles } from './assemble.js';
+import { emitJs, JS_PATH } from './emitJs.js';
+import { emitRust } from './emitRust.js';
+import { INC_PATH, JSON_PATH, ROOT, cached, readManifest, readSource } from './sources.js';
+import { validate } from './validate.js';
+/** First differing line of two texts, as `line N: "a" ≠ "b"`. */
+function firstDiff(/** @type {string} */ a, /** @type {string} */ b) {
+  const x = a.split('\n'),
+    y = b.split('\n');
+  const k = x.findIndex((l, i) => l !== y[i]);
+  const i = k < 0 ? Math.min(x.length, y.length) : k;
+  return `line ${i + 1}: ${JSON.stringify(x[i] ?? '<end>')} ≠ ${JSON.stringify(y[i] ?? '<end>')}`;
+}
+const rel = (/** @type {string} */ p) => relative(ROOT, p);
+const errs = [];
+if (!existsSync(JSON_PATH)) errs.push(`${rel(JSON_PATH)} missing`);
+else {
+  const text = readFileSync(JSON_PATH, 'utf8');
+  const doc = JSON.parse(text);
+  errs.push(...validate(doc));
+  const inc = existsSync(INC_PATH) ? readFileSync(INC_PATH, 'utf8') : null;
+  const want = emitRust(doc);
+  if (inc === null) errs.push(`${rel(INC_PATH)} missing`);
+  else if (inc !== want)
+    errs.push(`${rel(INC_PATH)} differs from the JSON source (${firstDiff(inc, want)})`);
+  const js = existsSync(JS_PATH) ? readFileSync(JS_PATH, 'utf8') : null;
+  const wantJs = emitJs(doc);
+  if (js === null) errs.push(`${rel(JS_PATH)} missing`);
+  else if (js !== wantJs)
+    errs.push(`${rel(JS_PATH)} differs from the JSON source (${firstDiff(js, wantJs)})`);
+  const files = sourceFiles().map((f) => f.file);
+  if (cached(files)) {
+    const fresh = serialize(assemble(readSource, readManifest()));
+    if (fresh !== text)
+      errs.push(
+        `${rel(JSON_PATH)} differs from a rebuild from the cached sources (${firstDiff(text, fresh)})`,
+      );
+  } else {
+    console.log(
+      'check: raw sources not cached; JSON-from-sources comparison skipped (build.js fetches them)',
+    );
+  }
+}
+if (errs.length) {
+  for (const e of errs) console.error(`  ✗ ${e}`);
+  console.error(`check: ${errs.length} problem(s) in the Nuclide_Table`);
+  process.exit(1);
+}
+console.log(`check: Nuclide_Table OK (${rel(JSON_PATH)} ↔ ${rel(INC_PATH)}, ${rel(JS_PATH)})`);

@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+/**
+ * Nuclide_Table build (subatomic-expansion task 1.4, design D8, Req 7.1, 7.4).
+ *
+ * Usage:
+ *   node scripts/tables/subatomic/build.js            # fetch missing sources, write JSON + include
+ *   node scripts/tables/subatomic/build.js --offline  # use the cache only (no network)
+ *   node scripts/tables/subatomic/build.js --refresh  # download every source again
+ *
+ * Fetches AME2020 (mass_1.mas20, rct1.mas20), NUBASE2020 (nubase_4.mas20)
+ * and the ENSDF decay radiations of each radioactive Nuclide (IAEA LiveChart
+ * `decay_rads`) with `/usr/bin/curl -sL -o` into
+ * `.check/tables/subatomic/sources/` (git-ignored, not committed; a file
+ * already cached is not fetched again, so with a full cache the build runs
+ * without the network), then writes `reference/nuclides.subatomic.v1.json`,
+ * `wasm-kernel/src/tables/nuclides.inc` and the page module
+ * `src/data/nuclides.js` (task 1.13). Exits 1 when the table fails
+ * `validate` (missing source or uncertainty, missing daughter, broken
+ * conservation), writing nothing.
+ * @module scripts/tables/subatomic/build
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { assemble, serialize, sourceFiles } from './assemble.js';
+import { emitJs, JS_PATH } from './emitJs.js';
+import { emitRust } from './emitRust.js';
+import { INC_PATH, JSON_PATH, cached, fetchSources, readManifest, readSource } from './sources.js';
+import { validate } from './validate.js';
+const offline = process.argv.includes('--offline');
+const refresh = process.argv.includes('--refresh');
+const files = sourceFiles();
+if (offline) {
+  if (!cached(files.map((f) => f.file))) {
+    console.error('build: --offline but sources are not cached; run without --offline once');
+    process.exit(1);
+  }
+} else {
+  fetchSources(files, { refresh });
+}
+const doc = assemble(readSource, readManifest());
+const errs = validate(doc);
+if (errs.length) {
+  for (const e of errs) console.error(`  ✗ ${e}`);
+  console.error(`build: ${errs.length} problem(s); nothing written`);
+  process.exit(1);
+}
+mkdirSync(dirname(INC_PATH), { recursive: true });
+writeFileSync(JSON_PATH, serialize(doc));
+writeFileSync(INC_PATH, emitRust(doc));
+writeFileSync(JS_PATH, emitJs(doc));
+const radioactive = doc.nuclides.filter((e) => !e.stable).length;
+console.log(
+  `build: ${doc.nuclides.length} nuclides (${radioactive} radioactive) → ${JSON_PATH}, ${INC_PATH}, ${JS_PATH}`,
+);
