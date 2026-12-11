@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { YEAR_S, parseBranch, parseNubase, toSeconds } from './parseAmdc.js';
+import { YEAR_S, parseAmeMass, parseBranch, parseNubase, toSeconds } from './parseAmdc.js';
 import { cascade, parseCsv } from './parseLivechart.js';
 import { CDF_POINTS, betaCdf, density } from './betaSpectrum.js';
 import { f64 } from './emitRust.js';
@@ -25,12 +25,36 @@ test('NUBASE branch items keep value and uncertainty as decimal strings', () => 
     ['~', null, '?'],
   );
 });
-test('half-lives convert by decimal shift (SI) or one product (minutes to Py)', () => {
+test('half-lives convert by decimal shift (SI) or one product (minutes to Yy)', () => {
   assert.equal(toSeconds('81.9', 'as'), 8.19e-17);
   assert.equal(toSeconds('20.18', 'ms'), 0.02018);
   assert.equal(toSeconds('12.32', 'y'), 12.32 * YEAR_S);
   assert.equal(toSeconds('5.70', 'ky'), 5700 * YEAR_S);
+  assert.equal(toSeconds('2.25', 'Yy'), 2.25e24 * YEAR_S);
   assert.equal(YEAR_S, 365.24219878 * 86400);
+});
+test('AME2020 rows are read by their fields, so an estimated row of 129 columns counts', () => {
+  // ³Li: every value estimated (`#`), trailing blanks trimmed, so the line ends at column 129.
+  const est =
+    '  -3    0    3    3 Li  -pp   28667#       2000#        -2267#       667#      B-      *                    3 030775#       2147#';
+  const meas =
+    '0  1    2    1    3 H         14949.81090     0.00008    2827.2654     0.0003  B-     18.59202    0.00006   3 016049.28132     0.00008';
+  assert.equal(est.length, 129);
+  const m = parseAmeMass(`${meas}\n${est}\n`);
+  assert.deepEqual([...m.keys()], ['1-3', '3-3']);
+  assert.deepEqual(m.get('3-3'), {
+    massU: '3.030775',
+    massUncUu: '2147.',
+    qBeta: null,
+    qBetaUnc: null,
+    estimated: true,
+  });
+  assert.equal(m.get('1-3').massU, '3.01604928132');
+  assert.equal(m.get('1-3').qBeta.text, '18.59202');
+  // Header and ruler lines are not rows.
+  const ruler =
+    '....+....1....+....2....+....3....+....4....+....5....+....6....+....7....+....8....+....9....+...10....+...11....+...12....+...13';
+  assert.equal(parseAmeMass(ruler).size, 0);
 });
 test('a NUBASE row parses by its column ranges', () => {
   const row =

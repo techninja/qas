@@ -13,6 +13,10 @@
  *   3. When the raw sources are cached, rebuild the JSON from them in memory
  *      and compare it with the committed file (skipped, and said so, when
  *      they are not: this check never needs the network).
+ *   4. The Full_Tier (task 11.1, `fullCheck.js`): the same three steps for
+ *      `reference/nuclides.full.v1.json`, `nuclides_full.{bin,inc}` and
+ *      `src/data/nuclidesFull.json`, plus its agreement with the
+ *      Detailed_Tier and its Q-values against the AME2020 masses.
  *
  * Exits 1 on any problem, printing each with the entry id.
  * @module scripts/tables/subatomic/check
@@ -22,7 +26,9 @@ import { relative } from 'node:path';
 import { assemble, serialize, sourceFiles } from './assemble.js';
 import { emitJs, JS_PATH } from './emitJs.js';
 import { emitRust } from './emitRust.js';
+import { checkFull } from './fullCheck.js';
 import { INC_PATH, JSON_PATH, ROOT, cached, readManifest, readSource } from './sources.js';
+import { FULL_JSON_PATH } from './sourcesFull.js';
 import { validate } from './validate.js';
 /** First differing line of two texts, as `line N: "a" ≠ "b"`. */
 function firstDiff(/** @type {string} */ a, /** @type {string} */ b) {
@@ -61,6 +67,7 @@ else {
       'check: raw sources not cached; JSON-from-sources comparison skipped (build.js fetches them)',
     );
   }
+  errs.push(...checkFull(doc, { rel, firstDiff }));
 }
 if (errs.length) {
   for (const e of errs) console.error(`  ✗ ${e}`);
@@ -68,3 +75,6 @@ if (errs.length) {
   process.exit(1);
 }
 console.log(`check: Nuclide_Table OK (${rel(JSON_PATH)} ↔ ${rel(INC_PATH)}, ${rel(JS_PATH)})`);
+console.log(
+  `check: Full_Tier OK (${rel(FULL_JSON_PATH)} ↔ nuclides_full.{bin,inc}, nuclidesFull.json)`,
+);

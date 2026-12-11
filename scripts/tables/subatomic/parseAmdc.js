@@ -10,6 +10,7 @@ export const YEAR_S = 365.24219878 * 86400;
 const SI = { ys: -24, zs: -21, as: -18, fs: -15, ps: -12, ns: -9, us: -6, ms: -3, s: 0 };
 const SCALE = { m: [60, 0], h: [3600, 0], d: [86400, 0], y: [YEAR_S, 0], ky: [YEAR_S, 3] };
 Object.assign(SCALE, { My: [YEAR_S, 6], Gy: [YEAR_S, 9], Ty: [YEAR_S, 12], Py: [YEAR_S, 15] });
+Object.assign(SCALE, { Ey: [YEAR_S, 18], Zy: [YEAR_S, 21], Yy: [YEAR_S, 24] });
 /**
  * A NUBASE half-life (or its uncertainty) in seconds: decimal shift for the
  * SI units, then one multiplication by the unit's seconds for m … Py.
@@ -24,7 +25,7 @@ export function toSeconds(text, unit) {
 /** A decimal percentage string as a fraction, by decimal shift. @param {string} text */
 export const pct = (text) => Number(`${text}e-2`);
 /** A numeric field: `{ text, value, estimated }`, or null for blank or `*`. @param {string} s */
-function num(s) {
+export function num(s) {
   const t = s.trim();
   if (!t || t === '*') return null;
   return {
@@ -35,13 +36,16 @@ function num(s) {
 }
 /**
  * AME2020 mass.mas20 (`a1,i3,i5,i5,i5,1x,a3,a4,1x,f14.6,f12.6,f13.5,1x,f10.5,1x,a2,f13.5,f11.5,1x,i3,1x,f13.6,f12.6`).
+ * Trailing blanks are trimmed, so a row whose last field is an estimate
+ * (`2147#`, no decimals) ends at column 129: the row is read by its fields,
+ * not by its length (task 11.1; the 1008 estimated rows were skipped before).
  * @param {string} text
  * @returns {Map<string, { massU: string, massUncUu: string, qBeta: ReturnType<typeof num>, qBetaUnc: ReturnType<typeof num>, estimated: boolean }>} key `${z}-${a}`
  */
 export function parseAmeMass(text) {
   const out = new Map();
   for (const l of text.split('\n')) {
-    if (l.length < 130 || !/^[ 0-9]$/.test(l[0])) continue;
+    if (l.length < 124 || !/^[ 0-9]$/.test(l[0]) || !l.slice(123).trim()) continue;
     const z = Number(l.slice(9, 14)),
       a = Number(l.slice(14, 19));
     const whole = l.slice(106, 109).trim(),
@@ -124,6 +128,7 @@ export function parseNubase(text) {
       state: l.slice(16, 17).trim(),
       exc: num(l.slice(42, 54)),
       excUnc: num(l.slice(54, 65)),
+      raw: { t, unit, dt, br: l.slice(119).trim() },
       stable,
       half,
       abundance,

@@ -14,9 +14,12 @@
  * already cached is not fetched again, so with a full cache the build runs
  * without the network), then writes `reference/nuclides.subatomic.v1.json`,
  * `wasm-kernel/src/tables/nuclides.inc` and the page module
- * `src/data/nuclides.js` (task 1.13). Exits 1 when the table fails
- * `validate` (missing source or uncertainty, missing daughter, broken
- * conservation), writing nothing.
+ * `src/data/nuclides.js` (task 1.13), and the Full_Tier (task 11.1, with
+ * AME2020 rct2_1.mas20): `reference/nuclides.full.v1.json`,
+ * `wasm-kernel/src/tables/nuclides_full.{bin,inc}` and
+ * `src/data/nuclidesFull.json`. Exits 1 when either tier fails its checks
+ * (missing source or uncertainty, missing daughter, broken conservation,
+ * tier disagreement), writing nothing.
  * @module scripts/tables/subatomic/build
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -24,11 +27,15 @@ import { dirname } from 'node:path';
 import { assemble, serialize, sourceFiles } from './assemble.js';
 import { emitJs, JS_PATH } from './emitJs.js';
 import { emitRust } from './emitRust.js';
+import { fullJsonFromSources, fullOutputs } from './fullTier.js';
+import { validateFull } from './fullValidate.js';
 import { INC_PATH, JSON_PATH, cached, fetchSources, readManifest, readSource } from './sources.js';
+import * as F from './sourcesFull.js';
 import { validate } from './validate.js';
 const offline = process.argv.includes('--offline');
 const refresh = process.argv.includes('--refresh');
-const files = sourceFiles();
+const names = new Set(sourceFiles().map((f) => f.file));
+const files = [...sourceFiles(), ...F.fullSourceFiles().filter((f) => !names.has(f.file))];
 if (offline) {
   if (!cached(files.map((f) => f.file))) {
     console.error('build: --offline but sources are not cached; run without --offline once');
@@ -38,17 +45,28 @@ if (offline) {
   fetchSources(files, { refresh });
 }
 const doc = assemble(readSource, readManifest());
-const errs = validate(doc);
+const fullText = fullJsonFromSources(readSource, readManifest(), doc);
+const full = JSON.parse(fullText);
+const errs = [...validate(doc), ...validateFull(full, doc)];
 if (errs.length) {
   for (const e of errs) console.error(`  ✗ ${e}`);
   console.error(`build: ${errs.length} problem(s); nothing written`);
   process.exit(1);
 }
+const out = fullOutputs(full, doc);
 mkdirSync(dirname(INC_PATH), { recursive: true });
 writeFileSync(JSON_PATH, serialize(doc));
 writeFileSync(INC_PATH, emitRust(doc));
 writeFileSync(JS_PATH, emitJs(doc));
+writeFileSync(F.FULL_JSON_PATH, fullText);
+writeFileSync(F.FULL_BIN_PATH, out.bin);
+writeFileSync(F.FULL_INC_PATH, out.inc);
+writeFileSync(F.FULL_PAGE_PATH, out.page);
 const radioactive = doc.nuclides.filter((e) => !e.stable).length;
 console.log(
   `build: ${doc.nuclides.length} nuclides (${radioactive} radioactive) → ${JSON_PATH}, ${INC_PATH}, ${JS_PATH}`,
+);
+const c = full.counts;
+console.log(
+  `build: Full_Tier ${c.entries} nuclides (${c.ground_states} ground states, ${c.isomers} isomers, ${c.unbound} unbound, ${c.modes} modes) → ${F.FULL_JSON_PATH}, ${F.FULL_BIN_PATH} (${out.bin.length} B), ${F.FULL_INC_PATH}, ${F.FULL_PAGE_PATH}`,
 );

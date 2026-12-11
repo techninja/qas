@@ -33,14 +33,20 @@ export default [
       }),
   },
   {
-    // Reference_Tables (subatomic-expansion Req 7.4, 7.5, 7.6): the committed
+    // Reference_Tables (subatomic-expansion Req 7.4, 7.5, 7.6, 26.4): the committed
     // JSON is cited and complete, and each generated Rust include and the
-    // page module src/data/nuclides.js (task 1.13) equal it.
-    // Needs no network. Run alone with `node scripts/spec.js tables`.
+    // page module src/data/nuclides.js (task 1.13) equal it; likewise the
+    // Full_Tier blob nuclides_full.bin, its include and src/data/nuclidesFull.json
+    // (task 11.1). Needs no network. Run alone with `node scripts/spec.js tables`.
     key: 'tables',
     name: 'Reference tables (Nuclide_Table JSON ↔ Rust include)',
-    watchExts: ['.json', '.inc', '.js'],
-    watchPaths: ['reference', 'wasm-kernel/src/tables', 'src/data/nuclides.js'],
+    watchExts: ['.json', '.inc', '.bin', '.js'],
+    watchPaths: [
+      'reference',
+      'wasm-kernel/src/tables',
+      'src/data/nuclides.js',
+      'src/data/nuclidesFull.json',
+    ],
     run: (opts) =>
       runExtCmd(
         'Reference tables (Nuclide_Table JSON ↔ Rust include)',
