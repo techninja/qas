@@ -12,7 +12,7 @@
 
 import SimState from '#store/SimState.js';
 import { resetField } from '#sim/presets.js';
-import { updateExperimentHud } from '#sim/experimentHud.js';
+import { updateExperimentHud, updateProductHud } from '#sim/experimentHud.js';
 import { syncSceneState } from '#sim/experimentSync.js';
 import { wasmLoadScene, wasmReady } from '#sim/wasmBridge.js';
 import { EXPERIMENT_CATALOG, getExperiment } from '#data/experimentCatalog.js';
@@ -55,7 +55,12 @@ export async function loadClassicExperiment(id, { autoTrigger = false, seed, fra
   resetField();
 
   SimState.activeExperiment = id;
+  // The reaction watcher polls every frame, also while this load awaits the
+  // kernel: drop the previous scene's spec now, so it cannot write that
+  // scene's product rows under the new id, and clear the rows it showed.
+  SimState.activeExperimentSpec = null;
   SimState.experimentCompleted = false;
+  updateProductHud();
 
   if (!wasmReady()) {
     console.warn('[experiments] Wasm not ready');
