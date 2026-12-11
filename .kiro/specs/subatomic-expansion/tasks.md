@@ -18,17 +18,17 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
 
 ## Tasks
 
-- [ ] 1. Phase A: Composition foundation
-  - [-] 1.1 Add the Subatomic_Layer flag and gate the frame pipeline
+- [x] 1. Phase A: Composition foundation
+  - [x] 1.1 Add the Subatomic_Layer flag and gate the frame pipeline
     - `scenes.rs`: `SceneDef.subatomic: bool` (false for every existing scene); `config.rs`: `KernelConfig.subatomic: bool` built as `{ name, subatomic: true, ..BASELINE }` for new presets only; `types.rs`: `State.subatomic` set at scene load from `scene.subatomic || cfg.subatomic`; `integrator.rs::step_frame_inner` wraps a `subatomic_frame(st)` stub in `if st.subatomic { … }`; `wasm_set_subatomic` export and a `--subatomic` CLI flag
     - Design Component 1, D1. `BASELINE`, `legacy-40a8639`, and every existing scene stay byte-identical
     - _Requirements: 1.1, 1.5, 1.6_
 
-  - [ ] 1.2 Add the new Random_Stream ids and confirm start-of-feature hashes
+  - [x] 1.2 Add the new Random_Stream ids and confirm start-of-feature hashes
     - `rng.rs`: add `Stream::Excite = 6`, `Stream::Xray = 7` with a reference-value test; run `node scripts/golden/capture-start.js` and confirm the manifest and golden files are unchanged with the flag off
     - _Requirements: 1.2, 6.1, 6.4_
 
-  - [ ] 1.3 Write the start-of-feature regression test (required)
+  - [x] 1.3 Write the start-of-feature regression test (required)
     - `wasm-kernel/tests/subatomic_inactive.rs` replays every Start_Hash_Manifest cell and the Golden_Test with the new code present and the flag off; only `allowed_changes` cells may differ; assert the legacy thermostat/plasma draws are unchanged
     - Required: it is the regression net for every later task
     - **Property 1: Existing scenes and presets reproduce their start-of-feature output**
@@ -36,7 +36,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 2: Inactive layer leaves legacy random sequences unchanged**
     - **Validates: Requirements 6.4**
 
-  - [ ] 1.4 Build the Nuclide_Table and expand the element set
+  - [x] 1.4 Build the Nuclide_Table and expand the element set
     - `scripts/tables/subatomic/build.js` fetches NUBASE2020/AME2020/NNDC for the committed Nuclides and daughters, writes `reference/nuclides.subatomic.v1.json` and `wasm-kernel/src/tables/nuclides.inc`; `check.js` regenerates in memory and fails on any difference or missing source/uncertainty, run in the Check_Command `spec` stage; `EL_SYMS` gains at least He, Li, Be, B, Ne; `N_ELEMENTS` bumped; `copy_el_table`/`load_pair_table` remap 16-element inputs; new pairs non-bonding (noble flag) per D4/D23
     - _Requirements: 4.1, 7.1, 7.4, 7.5, 7.6_
 
@@ -45,7 +45,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 9: Generated tables equal their source and are fully cited**
     - **Validates: Requirements 7.4, 7.5, 7.6**
 
-  - [ ] 1.6 Implement the Atom_Composition model
+  - [x] 1.6 Implement the Atom_Composition model
     - `wasm-kernel/src/physics/composition.rs`: `Composition { z, n, ne, nuclide, unsupported }`, `N_NATURAL`, `NO_NUCLIDE`, `derive(st, slot)` rewriting `el_idx`, LJ/reax columns, mass, net charge; load from `el_idx` and SMILES isotope/charge brackets; Natural_Mode keeps the stored mass; Unsupported_Fallback (inert LJ-only, noble flag) with the marker; `--atoms` prints `z n ne q nuclide`
     - Design Components 2, D2, D3, D4
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 4.1, 4.2, 4.4_
@@ -60,7 +60,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 5: Any proton count is representable and stays finite**
     - **Validates: Requirements 4.3**
 
-  - [ ] 1.9 Implement the Composition_API and the pending-ops ring
+  - [x] 1.9 Implement the Composition_API and the pending-ops ring
     - `composition::apply_op` with the six operations, validation and error codes, momentum-preserving mass change booked as external work, Composition_Event (`MAX_COMP_EVENTS = 128`); `st.pending_ops` ring drained at the frame boundary; CLI `--tickle <frame>:<slot>:<op>`; `wasm_tickle`, `wasm_comp_events` exports
     - Design Component 2
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
@@ -70,7 +70,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 4: Composition operations round-trip and invalid ones change nothing**
     - **Validates: Requirements 3.6, 3.8**
 
-  - [ ] 1.11 Extend the Snapshot to v2 with composition
+  - [x] 1.11 Extend the Snapshot to v2 with composition
     - `src/sim/simProtocolLayout.js` bumps a `VERSION` field and adds the per-atom `[z, n, ne, netCharge, flags]` block and a particle-count placeholder; `src/sim/simCoreSnapshot.js` writes it from a new `get_composition` export; `src/sim/simProtocolDecode.js` decodes and keeps a version-1 path; `lib.rs` `get_composition`
     - _Requirements: 2.7, 5.1, 5.2_
 
@@ -79,15 +79,15 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 8: Composition round-trips through the Snapshot**
     - **Validates: Requirements 2.7**
 
-  - [ ] 1.13 Show composition in the Inspector
+  - [x] 1.13 Show composition in the Inspector
     - `src/sim/inspectorAtom.js`, `inspectorPanel.js`: show protons, neutrons, electrons, nuclide symbol, and stability from the Snapshot v2; the add/remove buttons send one `tickle` Command through `simClient.tickle(id, op)`; label an Unsupported_Element; nothing calls the kernel on the main thread
     - _Requirements: 5.3, 5.4, 5.5, 23.4_
 
-  - [ ] 1.14 Extend parity and golden to composition
+  - [x] 1.14 Extend parity and golden to composition
     - `scripts/parity/experiments.js` and `scripts/diag/parity-presets.js` compare the Z/N/e/charge bits and Composition_Events; add a small composition demo scene (`subatomic: true`) with an `experimentCatalogSubatomic.js` entry; `capture-start.js --check --add-new` records its cells, leaving existing cells unchanged
     - _Requirements: 5.6, 6.5, 20.1, 20.4, 20.5_
 
-  - [ ] 1.15 Write the parity and determinism property test (required)
+  - [x] 1.15 Write the parity and determinism property test (required)
     - `wasm-kernel/tests/subatomic_parity.rs` and `scripts/parity/experiments.test.js`: CLI vs Wasm vs Worker final hash, composition, and events; two CLI runs byte-identical
     - Required: every later phase depends on parity holding
     - **Property 6: CLI, Wasm, and Worker give bitwise-equal results**
@@ -95,7 +95,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 7: Runs are reproducible across repeats**
     - **Validates: Requirements 6.3**
 
-- [ ] 2. Checkpoint - Phase A composition
+- [-] 2. Checkpoint - Phase A composition
   - `npm run check` passes; the Golden_Test and Start_Hash_Test pass (Property 1); the 15 Gate_Tests pass; the composition demo scene round-trips CLI/Wasm/Worker; the Inspector shows p/n/e and nuclide. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 3. Phase B: Decay and particles
