@@ -42,6 +42,8 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 
 **Tablet round 1 plan review (2026-12-06).** The maintainer reviewed the tablet round 1 plan and approved it with two refinements and one parked idea. First, the framing must account for the stage's aspect ratio against the display's, so the user always sees the whole simulation box with a little room outside it. The Zoom_Fit now takes both the box's projected aspect ratio and the Fit_Rect's aspect ratio, is the default framing of every scene and the rubber-band zoom-out limit, and is recomputed on every canvas resize, orientation change, fullscreen toggle, header collapse, docked-panel change, and 2D/3D switch (Requirement 36.8 changed; 36.10–36.16 added). The small-cluster framing the plan proposed for 36.8 was not existing behaviour, so it is dropped in favour of the Zoom_Fit with centring. Second, the maintainer agreed to manage tool context with the autohiding Toolbar: the Toolbar groups its Tools into three labelled Interaction_Contexts (Explore, Push/pull, Build); the Toolbar_Handle's Tool_Chip keeps the active Tool and its context visible while the Toolbar is hidden and returns to the Device_Default_Tool on a tap; a Mode_Chip stays on the canvas while an editing Tool is active; and two-finger Camera gestures work in every context (Requirements 37.11–37.15 and 38.9–38.19 added; 38.6 changed; 38.13 refines Requirement 9.4 for the Explore_Tool only). The maintainer's idea of an erase that explodes the atom, once nuclei are modelled, is deferred to the planned physics-expansion spec. No existing requirement is renumbered.
 
+**Tablet round 2 feedback (2026-12-08).** After checkpoint 33 the maintainer found the Place_Tool with its Element_Palette far better than the legacy Spawn_Popover and its Periodic_Picker, which no longer fit the canvas-first design, and asked for both to go. Requirement 43 retires them: the Toolbar loses its `spawn` item, the page loses the Spawn_Popover and the Periodic_Picker with their styles, icon, and tests, the Element_Palette alone holds the armed element and charge that every placement uses (Shift+click on a fine pointer included), and each retired control is either moved (the + Spawn button becomes the palette's Centre_Place, so an atom can still be added from the keyboard alone), covered by an existing control (+H⁺ by placing H at q = +1; +OH⁻ by the Developer_Drawer's Molecule JSON catalog), or recorded as dropped with its reason. The maintainer also set the timing of the file-size rule: line count is a proxy for the complexity that builds up over feature work, so the spec.js line limits (code 150, tests 300, docs 500) become the File_Size_Gate, checked at each checkpoint once the feature's tests pass, and only a flag to note during a task (Requirement 19.9–19.14, amending the timing of 19.1, 19.4, and 19.5). No physics or kernel file changes. No existing requirement is renumbered.
+
 | Phase | Requirements |
 |---|---|
 | Phase 1 (shell, interaction, kernel commands) | 1–19 |
@@ -55,6 +57,7 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 | Phase 3 follow-up (audio tone rework, checkpoint 18 feedback) | 33 (supersedes the pitch source of 23.2 and the noise texture of 23.9; 33.29–33.41 add the per-source Audio_Mixer channels) |
 | Tablet round 1 follow-ups (hands-on tablet testing) | 34 (changes the 6.6 entry condition), 35, 36, 37, 38, 39, 40, 41, 42 (supersedes the off-on-load rule of 23.1 and 33.22 for a returning user) |
 | Tablet round 1 plan review (framing and tool context) | 36.8 and 38.6 (changed), 36.10–36.16, 37.11–37.15, 38.9–38.19 (38.13 refines 9.4 for the Explore_Tool) |
+| Tablet round 2 feedback (legacy Spawn retired, file-size gate timing) | 19.9–19.14 (set the timing of 19.1, 19.4, and 19.5), 43 (the Place_Tool with its Element_Palette becomes the spawn control of 4.1) |
 
 ## Glossary
 
@@ -82,7 +85,7 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 - **Pointer_Events_API**: The W3C Pointer Events interface (`pointerdown`, `pointermove`, `pointerup`, `pointercancel`, and pointer capture), which reports mouse, pen, and touch input through one event model.
 - **Long_Press_Slop**: The distance, in CSS pixels, that a press may move during the long-press time and still count as a long press.
 - **Tool**: A selectable pointer-interaction mode of the Sandbox_UI (for example Optical_Tweezer, AFM_Tip, Force_Hand, Slingshot). Exactly one Tool is active at a time.
-- **Default_Tools**: The Tools and controls shown in the default view: Optical_Tweezer grab, AFM_Tip, Force_Hand, Slingshot, the Lab_Gallery opener, a spawn control, a temperature control, the Spark control, the Audio toggle, pause and step, and reset and clear.
+- **Default_Tools**: The Tools and controls shown in the default view: Optical_Tweezer grab, AFM_Tip, Force_Hand, Slingshot, the Lab_Gallery opener, a spawn control, a temperature control, the Spark control, the Audio toggle, pause and step, and reset and clear. Since tablet round 2 the spawn control is the Place_Tool with its Element_Palette (Requirement 43).
 - **Developer_Drawer**: The advanced panel holding the developer-oriented controls moved out of the default view: the quark and nucleon view, the Morse-well and electronegativity view, the KernelConfig preset selector, the raw physics sliders, single-step, plane alignment, and the temperature and total-energy chart with raw statistics.
 - **Selection**: The current user selection: a selected molecule (a set of atom ids), a marked atom within a selection, or nothing.
 - **Trap**: A kernel-applied external spring force on one atom, F = −k·(x_atom − x_target), optionally with a damping term −c·(v_atom − v_target), limited by a Force_Cap, where x_target is the pointer position in simulation coordinates. A Trap is set, updated, and cleared through the Trap_Command.
@@ -176,6 +179,11 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 - **Canvas_LOD**: The Canvas-fallback level-of-detail that, above `CANVAS_SPLAT_MAX_ATOMS` atoms, draws clouds for the atoms nearest the Camera focus or the Selection and the plain glow for the rest, when the performance budget holds (tablet round 1, Requirement 41).
 - **Audio_Arm**: The persisted audio preference (tablet round 1, Requirement 42): once the user has enabled audio, the next load arms audio so that the first user gesture on the page starts it with the Soft_Start fade; it does not create an AudioContext before that gesture and does not persist the live master enable or the master mute.
 - **Tool_Channel**: The Audio_Mixer Mixer_Channel for the user's tool interactions (tablet round 1, Requirement 42): gentle tonal sounds for grab, tether tension, release, slingshot launch, place, and erase, so interaction sources are audible in the mixer; it reads Snapshots and UI events only and sends no Command.
+- **Spawn_Popover**: The legacy Toolbar popover the `spawn` item ("Spawn atoms") opened, `#spawnPopover` in `src/index.html`: an element select, a charge select, a "+ Spawn" button, a "Browse Table" button that opens the Periodic_Picker, "+H⁺" and "+OH⁻" buttons, and an "or Shift+click the canvas" hint. Retired by Requirement 43 (tablet round 2).
+- **Periodic_Picker**: The legacy full-screen periodic-table overlay titled "Spawn Element" (`src/sim/elementPicker.js`, `src/sim/elementPickerGrid.js`) that the Spawn_Popover's "Browse Table" button opened, with a search by name or symbol, greyed elements the kernel does not support, and a click that spawned an element near the canvas centre. Retired by Requirement 43 (tablet round 2).
+- **Free_Point**: A canvas point inside the Fit_Rect with no drawn atom, and no Centre_Place point placed since the last drawn frame, within the pick radius of the Place_Tool's tap (tablet round 2, Requirement 43).
+- **Centre_Place**: The Element_Palette control that places the armed element with the armed charge at the Free_Point nearest the Fit_Rect centre, through the Place_Tool's placement path, so that an atom can be added from the keyboard alone; it replaces the Spawn_Popover's "+ Spawn" button (tablet round 2, Requirement 43).
+- **File_Size_Gate**: The complexity gate formed by the check-only clearstack line-limit checks over files after formatting: at most 150 lines for each JavaScript or CSS code file (`node scripts/spec.js code lines`, which skips test files), at most 300 lines for each test file (`node scripts/spec.js tests`), and at most 500 lines for each Markdown document outside `.kiro/` (the clearstack `docs` check). It is run at each checkpoint after the feature's tests pass, and is a flag to note during a task (tablet round 2, Requirement 19.9–19.14).
 
 ## Requirements
 
@@ -439,6 +447,12 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 6. THE work SHALL check the file rules from a task through the check-only spec.js scopes only, because `node scripts/spec.js all` rewrites files across the repository.
 7. WHEN the Phase 1 follow-up implementation tasks are complete, THE work SHALL commit Phase 1 and the follow-ups to the branch `physics-platform-buildout` in logical commits that stage explicit paths, and SHALL push the branch without force.
 8. THE work SHALL leave the maintainer's own changes in `src/components/atoms/app-button/` uncommitted unless formatting changed those files, and SHALL report any formatting change to those files.
+9. THE File_Size_Gate SHALL limit each JavaScript or CSS code file to 150 lines (`node scripts/spec.js code lines`), each test file to 300 lines (`node scripts/spec.js tests`), and each Markdown document outside `.kiro/` to 500 lines (the clearstack `docs` check), counted after formatting.
+10. WHILE a task is in progress, WHEN a file the task adds or changes exceeds its File_Size_Gate limit, THE work SHALL record that file and its line count as a flag in the task report and SHALL continue the task.
+11. WHEN a checkpoint runs, THE work SHALL run the File_Size_Gate and the `node scripts/spec.js imports` scope over the files changed since the previous checkpoint after the feature's node and browser tests pass.
+12. IF a file changed since the previous checkpoint exceeds its File_Size_Gate limit at a checkpoint, THEN THE work SHALL decompose that file into files within the limit that keep its exports and behaviour, and SHALL re-run the tests, before the checkpoint commits.
+13. IF the File_Size_Gate reports a file that no change since the previous checkpoint touched, THEN THE work SHALL list that file in the checkpoint report and SHALL leave that file unchanged.
+14. THE work SHALL meet the file limits of criteria 1, 4, and 5 at each checkpoint under criteria 11 and 12, rather than as a condition for finishing each task (tablet round 2 timing amendment).
 
 ### Requirement 20: Focal-Slab 3D View (Phase 2)
 
@@ -889,3 +903,28 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 12. THE Tool_Channel SHALL default to a modest level, SHALL be capped by the Calm_Preset, and SHALL follow the Mixer_Channel migration rule of Requirement 33.39, taking its default level when migrated from an older record.
 13. THE Tool_Channel SHALL read Snapshots and UI events only and SHALL send no Command.
 14. THE Tool_Channel controls SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
+
+### Requirement 43: Retire the Legacy Spawn Popover and Periodic Picker (tablet round 2 feedback)
+
+**User Story:** As a tablet or desktop user, I want one way to add atoms, the Place_Tool with its Element_Palette, so that the Toolbar carries no older spawn popover and periodic-table overlay that duplicate it in a design that no longer fits.
+
+#### Acceptance Criteria
+
+1. THE Toolbar SHALL render its row and its Toolbar_Overflow "more" menu without a `spawn` item.
+2. THE Sandbox_UI SHALL render the sandbox page without the Spawn_Popover and without the Periodic_Picker.
+3. THE Place_Tool with its Element_Palette SHALL be the spawn control of the Default_Tools of Requirement 4.1.
+4. THE Element_Palette SHALL hold the single armed element and armed charge of the Sandbox_UI.
+5. WHEN the Place_Tool places an atom on a tap or a Centre_Place, THE Sandbox_UI SHALL place the Element_Palette's armed element with the armed charge.
+6. WHERE the Primary_Pointer is fine, WHEN the user Shift+clicks the canvas under any Tool, THE Sandbox_UI SHALL place the Element_Palette's armed element with the armed charge at the world point under the cursor, keeping Requirement 37.8.
+7. THE Element_Palette SHALL offer every element and charge the Spawn_Popover offered: the 16 Element_Table elements and the charges q = 0, +1, and −1.
+8. WHEN the user activates the Centre_Place control, THE Sandbox_UI SHALL place the armed element with the armed charge at the Free_Point nearest the Fit_Rect centre, at the Focal_Slab depth in the 3D view, through the existing addAtom input channel.
+9. IF the Fit_Rect holds no Free_Point when the user activates the Centre_Place control, THEN THE Sandbox_UI SHALL place no atom, and THE Element_Palette SHALL state in a polite status message that the view has no free spot.
+10. WHEN a Centre_Place places an atom, THE Sandbox_UI SHALL report the placement to the same placement listeners as a Place_Tool tap, so that the recent list, Edit_Undo, and the Tool_Channel place sound follow the placement.
+11. WHERE the Primary_Pointer is fine, THE Element_Palette SHALL name the Shift+click placement in its hint line.
+12. THE Developer_Drawer SHALL keep the Molecule JSON catalog with its +Spawn control for each catalog molecule, including the hydroxide ion (OH⁻) that takes over from the retired "+OH⁻" button.
+13. THE design document SHALL list every Spawn_Popover and Periodic_Picker control with its replacement or with the reason the control is dropped.
+14. THE Toolbar_Overflow SHALL move the remaining controls in their existing least-used-first order with the `spawn` key removed from that order.
+15. THE Toolbar SHALL keep the Lab_Gallery opener first in its own separated control group after the Interaction_Context groups.
+16. THE Centre_Place control and the other Element_Palette controls SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
+17. THE QAS repository SHALL hold no code, style, icon, Toolbar_Label, or test that refers to the `spawn` Toolbar item, to the Spawn_Popover's element ids, or to the Periodic_Picker.
+18. THE retirement SHALL leave every Physics_Kernel file unchanged, so that the Golden_Test output, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical.

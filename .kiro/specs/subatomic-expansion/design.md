@@ -6,6 +6,21 @@ This design turns a QAS atom into its contents — protons Z, neutrons N, electr
 
 The design follows the requirements. It reuses the kernel, parity, golden, and validation tooling of `.kiro/specs/physics-platform-buildout/` and `.kiro/specs/realism-expansion/`, and the UI of `.kiro/specs/canvas-first-ui/`. It supersedes the never-built composition/decay sketch of realism-expansion (that spec's Requirements 27–34 and design Components 11–15, parked at task 5.41 before its Phase C) and reuses the parts of that sketch that are already in the tree.
 
+**Checkpoint 2 revision.** Phase A is built and pushed (`4f14ad3`). The maintainer's feedback adds four Phase A follow-ups (task group 11, closed by checkpoint 12, run before Phase B):
+
+- **Full tier.** A Full_Tier of the Nuclide_Table with all 3558 NUBASE2020 ground states and 821 isomers, so that any operation that lands on a known nuclide is accepted (Component 14).
+- **Unbound nuclides.** Teaching reasons for unbound nuclides (Component 14).
+- **All elements.** Element_Display_Records for all 118 elements (Component 15).
+- **Clouds.** Composition_Clouds that follow e and Z (Component 16).
+
+It adds three Phase B pieces:
+
+- **Ionization_Table.** The NIST ionization energies and the electron affinities, as the first Phase B task (Component 17).
+- **Capture.** Nucleon particles, neutron and proton capture, the Neutron_Source, and an iodine activation scene (Component 18).
+- **Tracks.** The cloud-chamber Track_Renderer with Photon_Rays and the energy palette (Component 19).
+
+It also moves the file-size limits to a checkpoint gate (Component 20). The teaching note on the maintainer's question, "what would happen if a proton or neutron hit this atom and fused?", is in Component 18.
+
 ### Findings from the code that shape the design
 
 Read before writing; these pin the design to what exists.
@@ -21,6 +36,25 @@ Read before writing; these pin the design to what exists.
 - **Worker commands.** `simCoreSceneCmds.js::SCENE_COMMANDS` (init, clear, loadScene, addAtom, removeAtom, seedBond, setAngles, setBounds) and `simCoreControlCmds.js::CONTROL_COMMANDS` (drag, trap, impulse, bath, gamma, volume, config, spark, inject, pause, step, …) are the Command_Channel. New commands (`tickle`, `emitPhoton`, `emitElectron`, `source`, `irradiate`, `decayScale`) attach here. The CLI mirror is `wasm-kernel/src/bin/qas_sim/commands.rs` (`--commands`, with a `--tickle` sketch in the realism design).
 - **Inspector already fakes nucleons.** `src/sim/inspectorAtom.js::renderQuarkInspector` draws protons/neutrons from `atom.neutrons`, and `atomManager.js`/`wasmBridgeEntities.js` derive `neutrons = round(mass) − Z` and `electrons = Z − charge` on the JS side today. This spec moves that identity into the kernel and feeds the Inspector from the Snapshot instead of deriving it on the main thread.
 - **Toolbar contexts and audio channels.** `src/utils/toolbarContexts.js::CONTEXTS` lists Explore, Push/pull, Build (each with a tint and item list); `src/utils/audioChannels.js::CHANNELS` lists pad, formed, broken, clicks, strum, cue, noise, tool. Adding a Radiation context and a `geiger` channel follows those shapes exactly.
+- **Findings for the checkpoint 2 revision** (read after Phase A was built):
+  - *Why presses fail.* `composition_api` rejects any (Z, N) outside the 57 committed Nuclides with `noNuclide`. Iodine has only ¹²⁷I, so +n and +p on iodine always failed, and only electron ops worked.
+  - *AME parser gap.* `scripts/tables/subatomic/parseAmdc.js::parseAmeMass` skips lines shorter than 130 characters. In the cached `mass_1.mas20.txt` that drops 1008 of the 3558 AME2020 rows. Every dropped row is an estimated (`#`) mass whose line is 129 characters long. None of the 57 committed Nuclides is affected. The Full_Tier needs all 3558 rows.
+  - *⁴H is in NUBASE.* NUBASE2020 lists ⁴H as a resonance (t½ 139 ys, 100 % n). So "no NUBASE entry" does not define "unbound". 108 ground states decay only by direct nucleon emission with t½ < 1 ns, have no measured half-life, or are marked `p-unst`. They are the listed Particle_Unbound_Nuclides. Every (Z, N) outside NUBASE lies past the listed edge of its Z: the listed ground states of each Z form one contiguous run of N with no internal gaps.
+  - *A Natural_Mode trap.* `natural_nuclide(Z, mass)` picks the tabulated ground state with A = round(mass). Br is stored at 79.904 u, so with a Full_Tier lookup every natural Br would become ⁸⁰Br (radioactive, 17.7 min). Natural_Mode must keep resolving against the Detailed_Tier first.
+  - *The cloud with a bare proton.* `splatElementOfZ` returns null for He, Li, Be, B and Ne and for every Unsupported_Element, so their clouds never draw. `splatCharge.js::chargeStates` also clamps the charge state to Q_MAX = +3, so a bare Be⁴⁺ or C⁶⁺ draws a Be³⁺ or C³⁺ cloud. H⁺ already draws nothing, which is correct. The cloud follows e already, because `derive` shifts the partial charge `atoms[b+10]` by every change of Z − e, and the charge state is round(q).
+  - *Orbital fits.* `scripts/orbitals/fitOrbitals.js` fits Slater-type orbitals: nodeless R ∝ r^(n*−1)·e^(−ζr) with ζ = Z_eff/n*, Z_eff from Slater's 1930 rules, and n* = 1, 2, 3, 3.7, 4.0, 4.2 for n = 1…6. Each (n*, form) shape is fitted once in lengths of 1/ζ and scaled at draw time by n*·a₀/Z_eff, so any element or ion whose n* is fitted has a mixture. The Density_Mode fit is per neutral element, because it mixes shells of different ζ. An ion's density is the sum of its subshells' s shapes (`splatMixtures.js::shellDensity`). `requiredShapes()` reads the 16 `EL_SYMBOLS`. So the committed sets are n* 1, 2, 3 (with d), 3.7 and 4. An f subshell is drawn spherically averaged (`orbitalSampling.js::ORBITALS[3] = ['s']`), and the orbital path gives it no mixture.
+  - *Element_Note.* `src/utils/audioPeriodic.js::elementPosition` already derives period, group and block for Z 1–118. But a numeric argument is read as a 16-element `EL_SYMBOLS` index, so a kernel index 16–20 or an Unsupported_Element has no note.
+  - *Naming.* The CLI molecules line (`bin/qas_sim/molecules.rs::sym`) and the worker Product_Counts name an Unsupported_Element by its Ne host row. No existing scene or manifest cell contains one.
+  - *File-size checks.* `scripts/spec.js` delegates to `@techninja/clearstack`, configured by `.env`.
+    - `code lines`: `.js` and `.css` files other than `*.test.js`, at most 150 lines (`SPEC_CODE_MAX_LINES=150`).
+    - `tests`: `*.test.js` files, at most 300 lines (the clearstack default; `SPEC_TEST_MAX_LINES` is unset).
+    - `docs`: `.md` files, at most 500 lines (`SPEC_DOCS_MAX_LINES=500`), excluding every path that contains `.kiro/` (`SPEC_DOCS_IGNORE=.kiro/`). It cannot run through `scripts/spec.js`, because `node scripts/spec.js docs` opens the clearstack docs browser instead. So the docs check runs only inside `spec.js all` (which rewrites files) or from the menu.
+    - Not checked: Rust files and the `.kiro/specs` documents. The `.check/` scratch tree is scanned, because it is not in `SPEC_IGNORE_DIRS`.
+    - Today: 15 code violations (12 in `scripts/`, 3 in `.check/`), 1 test violation (`scripts/validate/fidelity.test.js`, 405 lines) and 9 docs violations (`UPGRADE_TODO.md`, `docs/physics-engine.md`, `docs/physics-gaps.md`, and 6 in `.check/`). All predate this feature.
+  - *Dev server.* `src/server.js` serves `src/` with `express.static('src')` and no compression, plus `/scenes`. `reference/` is not served, so the page cannot fetch the committed JSON. The page already fetches data this way (`/icons.json` in `app-icon.js`).
+  - *Frame time.* DT = 0.25 fs and N_SUB = 6, so one frame is 1.5 fs. At 60 frames per second the sandbox advances 9×10⁻¹⁴ s of simulated time per wall-clock second.
+    - *Distances per frame.* A photon travels 450 nm (4.5×10⁵ pm), a 100 keV electron 246 nm, a 5 MeV α 23 nm and a 4 MeV neutron 42 nm. A thermal (2200 m/s) neutron travels 3.3 pm.
+    - *What that means for tracks.* With the box about 2000 pm wide, every charged particle above a few eV crosses its whole (Range_Scale-shortened) track within the frame it is born. So the whole track appears at once, as it does in a cloud chamber, and the 1–2 s fade is a wall-clock effect of the renderer. Only thermal neutrons and thermal protons drift visibly from frame to frame.
 - **Perf, golden, parity.** `scripts/perf/perfBudgets.js::REFERENCE` sets the Reference_Device (headless Chromium, 1024×768, light = `knallgas_3d`, heavy = `water_liquid`, 60/30 fps with 5% tolerance → 57/28.5). `scripts/golden/capture-start.js` writes and `--check`s the Start_Hash_Manifest and already supports `--add-new` for new scenes/presets. `scripts/diag/parity-presets.js` and `scripts/parity/experiments.js` are the parity harness. `scripts/validate.js --gates-only` runs the 15 Gate_Tests.
 
 ### Research findings
@@ -34,6 +68,32 @@ Constants and sources for the Reference_Tables and the validation targets. Each 
 - **Photoelectric effect.** Emission occurs only above the threshold: K_max = hf − φ, with threshold frequency f₀ = φ/h; below f₀ no electron is emitted regardless of intensity ([OpenStax University Physics III §6.3](https://phys.libretexts.org/Bookshelves/University_Physics/University_Physics_(OpenStax)/University_Physics_III_-_Optics_and_Modern_Physics_(OpenStax)/06:_Photons_and_Matter_Waves/6.03:_Photoelectric_Effect)). Here φ is the atom's inner-shell binding energy. Content was rephrased for compliance with licensing restrictions.
 - **Annihilation.** A stopped positron and an electron annihilate into two photons of 511 keV (the electron rest energy m_e c²) emitted back-to-back, conserving momentum.
 - **Stopping power.** Charged-particle energy deposition uses illustrative ESTAR/ASTAR-style stopping tables (NIST) committed small; the magnitudes are labelled illustrative.
+
+Research for the checkpoint 2 revision. Counts come from the cached AMDC files (`.check/tables/subatomic/sources/`, retrieved 2026-12-10). Other sources were fetched with `/usr/bin/curl` on 2026-12-11. Content was rephrased for compliance with licensing restrictions.
+
+- **NUBASE2020 and AME2020 in full.** [NUBASE2020](https://www-nds.iaea.org/amdc/ame2020/nubase_4.mas20.txt) (Kondev et al., Chin. Phys. C 45, 030001, 2021, doi:10.1088/1674-1137/abddae) has 5820 rows: 3558 ground states (Z 0–118) and 2262 excited states.
+  - *Ground states.* 2832 have a measured half-life, 369 an estimated one (`#`), 17 a limit, 84 none, 3 are `p-unst`, and 253 are stable.
+  - *Isomers.* 821 rows with i = 1–6 and an isomer letter have t½ ≥ 1 ms or are stable (¹⁸⁰ᵐTa). With the 3558 ground states that makes 4379 Full_Tier entries.
+  - *Modes.* Those entries carry 7214 decay-mode items in 47 kinds: IT, β⁻, β⁺ (β⁺ + EC together), α, β⁻n, β⁻2n, β⁺p, SF, p, EC, 2β⁻, cluster emission and others. 2027 of the items have no intensity (`?`).
+  - *Masses and Q.* [AME2020](https://www-nds.iaea.org/amdc/ame2020/mass_1.mas20.txt) (Wang et al., Chin. Phys. C 45, 030003, 2021, doi:10.1088/1674-1137/abddaf) has all 3558 ground-state masses. Its Q_β⁻ is in `mass_1`, Q_α in `rct1`, and S_n and S_p in `rct2_1.mas20.txt`.
+- **Iodine, verified against NUBASE2020.** ¹²⁷I is stable (100 %), and ¹²⁸Xe is stable (1.910 %). ¹²⁸I has t½ = 24.99 ± 0.02 min, with β⁻ 93.1 ± 0.8 % to ¹²⁸Xe and β⁺/EC 6.9 ± 0.8 % to ¹²⁸Te. From the NUBASE2020 mass excesses (¹²⁷I −88983(4) keV, ¹²⁸I −87738(4) keV, ¹²⁸Xe −89860.534(5) keV, n 8071.3181 keV, ¹H 7288.971064 keV), S_n(¹²⁸I) = 6826 keV and S_p(¹²⁸Xe) = 8166.5 keV.
+- **Coulomb barrier.** V_C = 1.44 MeV·fm·Z₁Z₂/R with R = 1.2·(A₁^⅓ + A₂^⅓) fm gives 10.55 MeV for p + ¹²⁷I, 0.60 MeV for p + p, 2.19 MeV for p + ¹²C, and 0.44 MeV for d + t. At 300 K, kT = 0.0259 eV, so the p + ¹²⁷I barrier is 4.1×10⁸ kT.
+- **Ionization energies.** [NIST ASD ionization energies](https://physics.nist.gov/cgi-bin/ASD/ie.pl) (Kramida, Ralchenko, Reader and NIST ASD Team, NIST Atomic Spectra Database ver. 5.12, 2024, doi:10.18434/T4W30F).
+  - *CSV request.* `spectra=H-Og&units=1&format=2&order=0&at_num_out=on&ion_charge_out=on&e_out=0&unc_out=on` returns 6019 rows.
+  - *Coverage.* Z 1–103 have every stage. Z 104–110 have only some stages (blank or missing rows). Z 111–118 are absent.
+  - *Marks.* 5536 rows carry a bracket (semi-empirical) or parenthesis (theoretical) mark, mostly for highly charged ions. ¹²⁷I's first ionization energy is 10.451236(25) eV.
+- **Electron affinities.** C. Ning and Y. Lu, "Electron Affinities of Atoms and Structures of Atomic Negative Ions", J. Phys. Chem. Ref. Data 51, 021502 (2022), doi:10.1063/5.0080243. It is the most recent critical compilation of atomic electron affinities and lists which atomic anions are unbound. It is a paper table, not a machine-readable service. The alternatives are Andersen, Haugen and Hotop (J. Phys. Chem. Ref. Data 28, 1511, 1999) and Rienstra-Kiracofe et al. (Chem. Rev. 102, 231, 2002); see OD10.
+- **Thermal neutron cross sections.** [NIST NCNR, Neutron scattering lengths and cross sections](https://www.ncnr.nist.gov/resources/n-lengths/list.html), from V. F. Sears, Neutron News 3(3), 26–37 (1992). Column 8 is the absorption cross section for 2200 m/s neutrons. The HTML table has 283 isotope rows and an element row for each mono-isotopic element; iodine (100 % ¹²⁷I) has 6.15 b. Absorption equals radiative capture (n,γ) except where a charged-particle channel dominates: ³He (n,p) 5333 b, ⁶Li (n,α) 940 b, ¹⁰B (n,α) 3835 b, and ¹⁴N (n,p) 1.91 b. ENDF/B-VIII.0 has (n,γ) values for every nuclide, but only inside ENDF-6 files (OD11).
+- **Element colours and radii.**
+  - *Colours.* Jmol's CPK colours are `PAL.argbsCpk` in [`src/org/jmol/c/PAL.java`](https://github.com/BobHanson/Jmol-SwingJS/blob/master/src/org/jmol/c/PAL.java) (Jmol-SwingJS commit 709fd54), for Z 1–109; for example I is `#940094`, Xe `#429EB0` and Pb `#575961`. Z 110–118 have none. The PubChem periodic-table JSON copies these but leaves Er blank.
+  - *Radii.* P. Pyykkö and M. Atsumi, "Molecular Single-Bond Covalent Radii for Elements 1–118", Chem. Eur. J. 15, 186–197 (2009), doi:10.1002/chem.200800987.
+  - *Names and symbols.* The IUPAC periodic table, matching `composition::SYMBOLS`.
+- **Screening constants.** J. C. Slater, Phys. Rev. 36, 57 (1930), doi:10.1103/PhysRev.36.57, works for any Z and any ion, and the committed fits use it. E. Clementi and D. L. Raimondi, J. Chem. Phys. 38, 2686 (1963), doi:10.1063/1.1733573, with the Z 37–86 extension by Clementi, Raimondi and Reinhardt, J. Chem. Phys. 47, 1300 (1967), doi:10.1063/1.1712084, covers neutral atoms only (OD13).
+- **Charged-particle transport.** [PDG, Passage of Particles Through Matter](https://pdg.lbl.gov/2024/reviews/rpp2024-rev-passage-particles-matter.pdf) (Groom and Klein, rev. 2023, in S. Navas et al., Phys. Rev. D 110, 030001, 2024) gives the Bethe stopping power (∝ z²/β² at low energy, so ionisation peaks near the end of a heavy particle's range: the Bragg peak) and the Highland multiple-scattering angle θ₀ = (13.6 MeV/βcp)·z·√(x/X₀)·(1 + 0.038·ln(x·z²/(X₀β²))). For the CSDA ranges and stopping powers of electrons, protons and α particles in dry air, the source is [NIST ESTAR/PSTAR/ASTAR](https://physics.nist.gov/PhysRefData/Star/Text/intro.html) (Berger et al., NISTIR 4999). In a cloud chamber, α tracks are short, thick and straight, β tracks are thin and tortuous, and neutral particles show only through the charged particles they set moving.
+- **Photon energy and colour.**
+  - *Energy and wavelength.* hc = 1239.841984 eV·nm. The SI fixes h, c and e exactly, so E [eV] = 1239.841984/λ [nm]. At 511 keV, λ = 2.426 pm, the Compton wavelength, which is about a thousandth of the box width. Visible light (380–750 nm) is 10⁵ times wider than the box.
+  - *Spectral colour.* The CIE 1931 2° colour-matching functions in the analytic form of C. Wyman, P.-P. Sloan and P. Shirley, "Simple Analytic Approximations to the CIE XYZ Color Matching Functions", JCGT 2(2), 1–11 (2013), [jcgt.org/published/0002/02/01](https://jcgt.org/published/0002/02/01/), then XYZ → linear sRGB by IEC 61966-2-1.
+- **Neutron sources.** The ²⁴¹Am-Be(α,n) reference spectrum of [ISO 8529-1:2021](https://www.iso.org/standard/80060.html) is fast, with a mean energy of about 4 MeV. A moderator (paraffin or water) thermalises it toward a Maxwellian at kT (0.0253 eV at 293.6 K, the 2200 m/s point).
 
 ### Design decisions
 
@@ -49,6 +109,23 @@ Constants and sources for the Reference_Tables and the validation targets. Each 
 - **D10. UI follows the canvas-first patterns (Req 17, 18, 19, 5).** A Radiation Interaction_Context is appended to `toolbarContexts.js::CONTEXTS`; its tools (Photon_Source, Electron_Gun, Radioactive_Source, Geiger_Counter, Spectrometer) and the Irradiate action send frame-stamped Commands. Particles render on the Canvas_Renderer from the Snapshot; a `geiger` Mixer_Channel joins `audioChannels.js::CHANNELS`; the Inspector reads composition and stability from the Snapshot v2. Nothing calls the kernel on the main thread.
 - **D11. Decay_Clock is a rate multiplier only (Req 9).** `st.decay_scale: f64` multiplies λ in the decay probability and nothing else, so a scene with no decaying atom is unchanged by it (Property 23). The UI and CLI show the factor next to every half-life and count.
 - **D12. Coexistence with the parked realism-expansion physics.** Realism is frozen at its current `BASELINE`, parked before its Phase C (open gates G49, G50). This spec adds presets built on the current `BASELINE` (never editing it) with `subatomic: true`, and adds scenes with the flag on. It does not touch `leps_cons.rs`, the `leps`/`so-quench` items, or the parked gates, and it does not depend on folding any parked preset. The realism Random_Stream (`rng.rs`) and ledger sketch are reused as-is. If realism later resumes and folds its Phase C composition work, the two converge on the same `Composition` type; until then this spec owns composition behind its flag.
+- **D13. Two tiers, one lookup, Detailed first (Req 26).** The Full_Tier answers "does this nucleus exist, what is its mass and how does it decay". The Detailed_Tier keeps the ENSDF fed levels, γ cascades and β spectra for the curated scene set.
+  - *Lookup.* The kernel looks a (Z, N, isomer) up in the Full_Tier and follows a link to the Detailed_Tier row when one exists. Every value of a Detailed_Tier Nuclide comes from the Detailed_Tier.
+  - *Natural_Mode.* Resolution reads the Detailed_Tier first, as it does today, so every existing atom keeps its Nuclide and mass, natural Br stays ⁷⁹Br, and no Start_Hash_Manifest cell can move.
+  - *Encoding.* The Full_Tier kernel copy is a compact little-endian binary blob read in place (`include_bytes!`). Rust struct literals for 4379 entries would be about 2 MB of include text.
+- **D14. Unbound is a teaching moment, then a process (Req 27).** In Phase A an op that lands on a Particle_Unbound_Nuclide is refused with a reason that names the drip line and the nearest bound isotope. In Phase B the Decay_Engine accepts the composition and sheds the excess nucleons at the same frame boundary (Unbound_Breakup), so the buttons let the user watch a nucleus fall apart. The 108 listed resonances and the unlisted (Z, N) share one rule, and both differ only in where the mass comes from: the table, or the liquid-drop formula marked Illustrative.
+- **D15. Elements past the kernel rows get a face, not physics (Req 28).** The 118 Element_Display_Records are display data: Jmol colours, Pyykkö–Atsumi radii and IUPAC names. Physics stays the inert Unsupported_Fallback and stays labelled. Every reader that names or voices an atom (renderer, Inspector, classifier, Product_Counts, the CLI molecules line, Element_Note) takes the element from the composition Z. Layer-off scenes are unchanged, because only an op can change Z.
+- **D16. Clouds keep Slater's rules (Req 29).** The Composition_Cloud uses the renderer's existing rule: `configuration(Z, q)` sized by Slater's Z_eff.
+  - *Why not Clementi–Raimondi.* Their exponents cover neutral atoms only, up to Z 86, and switching to them would change every committed cloud. Slater's rules work for any Z and any ion, which is what transmutation needs.
+  - *Fixes.* The charge-state clamp rises from +3 to Z, so a bare nucleus draws no cloud. He–Ne get Density_Mode fits. The missing n* = 4.2 shapes and the d shapes at n* = 3.7, 4.0 and 4.2 are fitted into new modules, so no existing module changes.
+  - *Scope.* UI only: no kernel file, no golden or manifest impact.
+- **D17. Electron energies from measured tables (Req 30).** The Ionization_Table is the first Phase B task, because the ledger's ionization column (task 3.1) and the ionisation interaction (Req 12.5) need it. dE for −e is the ionization energy of the current stage. dE for +e is minus the affinity of the species that gains the electron: the ionization energy of the restored stage for a cation, or the electron affinity for a neutral atom. An Unbound_Anion is refused, as an unbound nucleus is.
+- **D18. Capture reuses the decay machinery (Req 31–33).** A captured nucleon merges into the target. Momentum is kept, and the lost kinetic energy plus the Separation_Energy becomes Compound_Nucleus excitation, which the Decay_Engine's γ-emission routine sheds as photons, with exact two-body recoil at each step. The product then decays through the Nuclide_Table. Neutron capture follows 1/v. Proton capture is gated by the Coulomb_Barrier. Both are scaled by one Cross_Section_Scale, shown in the UI. All draws are keyed Random_Stream draws at the frame boundary on a new `Stream::Capture = 8`.
+- **D19. Tracks are kernel data drawn by a UI ring (Req 34, 35).** The kernel already walks charged particles in 25 pm segments.
+  - *Kernel.* In Phase B it slows them by an illustrative stopping power scaled by the Range_Scale, deflects them by a Highland-style angle per segment, and publishes decimated track vertices and Photon_Rays in the Snapshot.
+  - *UI.* The Track_Renderer keeps a preallocated ring of segments, fades them by wall-clock time, styles them by kind, and colours them by kinetic energy. Photons get rays coloured by energy.
+  - *Why the kernel publishes vertices.* Track shape (wiggle, range, the Bragg peak) then comes from the transport that the parity tests check, not from a renderer effect.
+- **D20. The file-size limits are a checkpoint gate (Req 25).** The `spec.js` line limits work as a complexity gate checked at each checkpoint after the feature's tests pass. During a task a file over its limit is recorded as a flag in the task's notes and does not block. Each checkpoint decomposes every changed file that is over its limit before it commits. The import-alias rule stays per task, because a wrong specifier breaks the worker at once.
 
 ## Architecture
 
@@ -68,8 +145,9 @@ Constants and sources for the Reference_Tables and the validation targets. Each 
      … baoab_substeps … compute_bond_list …
      if st.subatomic {  subatomic_frame(st):
         drain pending Composition ops
-        decay::step        (Decay stream)
-        particles::transport + interact   (Particle stream)
+        decay::step        (Decay stream; Unbound_Breakup, free-neutron decay)
+        particles::transport + interact   (Particle stream; slowing-down, scattering)
+        capture::step      (Capture stream; n and p capture, γ de-excitation)
         excitation::step   (Excite stream)
         xray::step         (Xray stream)
         ledger::update
@@ -91,7 +169,7 @@ Constants and sources for the Reference_Tables and the validation targets. Each 
 5. `apply_alignment` (if `st.align`)
 6. `apply_boundary`, `apply_plasma_break`
 7. `compute_bond_list`
-8. **`if st.subatomic { subatomic_frame(st) }`** — pending ops, decay, particles, excitation, xray, ledger; all at this one boundary, all drawing from Random_Streams keyed by `frame_count`
+8. **`if st.subatomic { subatomic_frame(st) }`** — pending ops, decay (with Unbound_Breakup), particles (transport, slowing-down, scattering, interactions), capture, excitation, xray, ledger; all at this one boundary, all drawing from Random_Streams keyed by `frame_count`
 9. `decrement_cooldowns`
 10. `frame_count += 1`
 11. `update_obs` (extended Observables: decay counts, particle count, overflow)
@@ -272,6 +350,13 @@ pub enum Mode { Alpha, BetaMinus, BetaPlus, EC, Gamma }
 - Per slot with `nuclide != NO_NUCLIDE`, in slot order: `u = uniform(seed, Decay, frame, 0, slot, 0)`; if `u < p`, pick the mode by cumulative branch (k = 1), the level (k = 2), then apply.
 - **Apply.** New (Z, N) from the mode; emit the mode's particles into `st.particles`; write a `DecayEvent` into `st.decay_log[MAX_DECAY_LOG = 256]` (overflow counted). α: two-body recoil, isotropic from k = 3,4; the He nucleus becomes a He atom once it captures two electrons (capture interaction). β⁻/β⁺: electron/positron energy from the Nuclide_Table CDF (k = 5), isotropic direction (k = 6,7); the neutrino balance closes energy and momentum (Req 10). EC: n_e − 1, neutrino only. γ: photon of the level energy, recoil on the atom.
 - Conservation (baryon, charge, momentum, energy) holds by construction (Properties 11). `--decay-scale <s>` and `--events` on the CLI; `wasm_set_decay_scale`, `wasm_decay_log` exports.
+- Revision at checkpoint 2 (Req 8.2, 8.10, 8.11, 27, 31.2):
+  - *Modes.* `Mode` gains `Neutron`, `TwoNeutron`, `Proton`, `TwoProton` (direct emission) and `IsomericTransition` keeps its γ. β-delayed nucleon emission (β⁻n, β⁻2n, β⁺p, β⁺2p) is applied as the β step followed by the nucleon emission at the same boundary. Spontaneous fission, cluster emission and double β decay are not modelled. The Decay_Engine keeps λ from the full half-life, chooses among the modelled branches renormalised to 1, and the Inspector lists the unmodelled modes with an Illustrative_Marker (Req 8.10, OD9).
+  - *Unknown intensities.* A branch NUBASE2020 lists as `?` gets weight 0 when the entry has a measured branch. When every branch of an entry is `?`, the branches share equal weights, marked Illustrative.
+  - *Full_Tier-only Nuclides.* A decay with no Detailed_Tier row goes ground state to ground state (Req 8.11). The β endpoint is the mode's Q-value, and its spectrum is the allowed shape with the non-relativistic Fermi function, computed at load into a per-nuclide CDF cache sized to the Nuclides present in the scene. An α carries the two-body share of Q_α. The emitted energies are Illustrative_Marker quantities.
+  - *Unbound_Breakup* (task 3.19): see Component 14.
+  - *Free neutrons* (task 3.21): a neutron Radiation_Particle has λ from the NUBASE2020 neutron half-life (609.8 ± 0.6 s) times the Decay_Clock factor. On decay it becomes a proton particle and an electron particle, and the antineutrino is booked as escaped energy (Q_β⁻ = 782.347 keV).
+  - *Origin record.* As task 1.9 noted, a decay that changes (Z, N) clears `Composition.origin`.
 
 ### 5. Particle system and transport (Req 11, 12, 13)
 
@@ -294,10 +379,24 @@ pub fn interact(st: &mut State);      // frame-boundary cross sections
   - *Electron capture:* a slow electron reaching a binding ion adds one electron through `apply_op(.., Capture)`.
   - *Pair annihilation:* a stopped positron and an electron emit two 511 keV photons with opposite momenta (Property 19).
 - All momentum/energy transfer goes through the Impulse_Channel; the ledger closes (Properties 14, 15); a finiteness check sets an error code if any value is non-finite (Property 16).
+- Revision at checkpoint 2 (Req 31.1, 34.1, 34.2):
+  - *Kinds and ids.* `Kind { Photon, Electron, Positron, Alpha, Neutron, Proton }`. Each live particle has an `id: Vec<u32>` from a per-run counter that only a scene load resets, so ids never repeat within a run and the Track_Renderer can join a particle's vertices across frames. The Snapshot particle record becomes `[id, kind, x, y, z, ke]` (`PARTICLE_STRIDE` 6). That is safe, because the block is empty until task 3.5 fills it.
+  - *Nucleons.* Neutrons are neutral: they take no slowing-down, no scattering and no ionisation, and only capture (Component 18) or free decay ends them. Protons slow and scatter like α particles with z = 1. A proton that slows below the capture threshold of an ion becomes an H⁺ atom by the same path an α takes to become He²⁺: a new atom slot through the existing `addAtom` route at the frame boundary, which then gathers electrons by electron capture.
+  - *Continuous slowing-down* (task 3.27). Each 25 pm segment of a charged particle loses ΔE = S(E)·Δx·R_s. S(E) is the stopping power of dry air from the committed ESTAR/PSTAR/ASTAR table, interpolated in log E. R_s, the Range_Scale, is set per scene so that a 5 MeV α stops within about a quarter of the box, and the same R_s applies to every kind, so the ratios of ranges stay physical. The lost energy goes to the ledger's `medium` column: the implicit chamber gas, which is not modelled as atoms. A particle whose energy falls below its stop threshold stops: a positron annihilates, an α or proton becomes an atom, and an electron joins the nearest ion by electron capture or else is booked to `medium`.
+  - *Multiple scattering* (task 3.27). Each segment deflects a charged particle by a small angle drawn from a Gaussian of width θ₀ (Highland, with X₀ of air and the same R_s), plus a uniform azimuth, from the `Particle` stream with draw indices k = 8…9 per segment. Electrons scatter visibly and α particles barely, which gives the thin wiggly β track and the straight α track. Both magnitudes are Illustrative_Marker quantities.
+  - *Track vertices* (task 3.27). An MeV charged particle walks its whole shortened track within the frame it is born (see the frame-time finding), so a track's vertices usually arrive in one Snapshot. The transport records every 4th segment end of each charged particle, plus its first and last point and any wrap, as `[id, x, y, z, ke, flags]`. Flags mark start, end, wrap break, annihilation and capture. They go into `st.track_verts[MAX_TRACK_VERTS = 1024]` per frame, with an overflow counter.
+  - *Photon rays* (task 3.27). A photon is resolved within the frame it is born, so the transport records its straight path `[x0, y0, z0, x1, y1, z1, e_ev, flags]` into `st.photon_rays[MAX_PHOTON_RAYS = 256]` per frame, with an overflow counter. Flags give the end: absorbed, scattered, escaped or annihilation pair.
+  - *Determinism.* The vertices and rays are a deterministic function of the transport. They are not in `state_hash`, as the Decay_Log and Composition_Events are not, and the parity legs compare them bit for bit as part of the particle buffer (Property 6).
 
 ### 6. Energy ledger (Req 13)
 
-`wasm-kernel/src/physics/ledger.rs`: `[atom_ke, pe, particle_ke, rest_mass, ionization, escaped, thermostat, external]` kJ/mol per frame (extends realism D16). `rest_mass` tracks Σ atom masses·c² relative to frame 0 plus particle rest masses. The Observables gain `ledger_sum` and `ledger_drift_max`.
+`wasm-kernel/src/physics/ledger.rs`: `[atom_ke, pe, particle_ke, rest_mass, ionization, escaped, medium, thermostat, external]` kJ/mol per frame (extends realism D16). `rest_mass` tracks Σ atom masses·c² relative to frame 0 plus particle rest masses. `medium` (added at checkpoint 2) holds the energy charged particles deposit in the implicit chamber medium by continuous slowing-down (Component 5). The Observables gain `ledger_sum` and `ledger_drift_max`.
+
+- *Booking of Composition_API ops* (checkpoint 2, Req 30.9).
+  - *Nucleon op.* `rest_mass` += (M_after − M_before)·c², and `external` gets the same amount, because the user supplied the nucleon's mass-energy and took away the binding energy released. The Composition_Event's dE = (M_after − M_before ∓ m_nucleon)·c² is that binding energy.
+  - *Electron op.* `ionization` += dE and `external` += dE, with dE from the Ionization_Table (Component 17).
+  - *Mass change.* The momentum-keeping kinetic-energy change stays in `external`, as task 1.9 built it.
+  - *Result.* The ledger sum is unchanged by every op.
 
 ### 7. Excitation engine and spectra (Req 14, 15)
 
@@ -327,6 +426,11 @@ pub fn step(st: &mut State);   // characteristic + bremsstrahlung emission
 
 - `simProtocolLayout.js`: bump a header version field; add a per-atom composition block `[z, n, ne, netCharge, flags]` (flags bit 0 = unsupported, bit 1 = radioactive) and a Radiation_Particle block `[kind, x, y, z, ke]`; extend `snapshotLen`. `simCoreSnapshot.js` writes them from new exports (`get_composition`, `get_particles`); `simProtocolDecode.js` decodes; a version-1 Snapshot still decodes with no composition/particle fields (Req 5.2).
 - Worker commands (`simCoreControlCmds.js`): `tickle` (`simClient.tickle(id, op)`), `decayScale`, `emitPhoton`, `emitElectron`, `source` (place/mark a Nuclide), `irradiate`. CLI mirror in `commands.rs` with `--tickle`, `--decay-scale`, and a `--beam`/`--source` scene input, applied at frame start (parity Req 6).
+- Revision at checkpoint 2 (Req 33.3, 34.1, 35.1):
+  - *Particle block.* The record is `[id, kind, x, y, z, ke]` (`PARTICLE_STRIDE` 6, set by task 3.5 before any reader exists).
+  - *Track and ray blocks.* After the particle block come `H.N_TRACK_VERTS = 19` (the former `PAD`) records of `[id, x, y, z, ke, flags]` (stride 6), then `H.N_PHOTON_RAYS = 23` records of `[x0, y0, z0, x1, y1, z1, e_ev, flags]` (stride 8). `VERSION` stays 2, because both blocks are appended after the v2 blocks and a v2 reader that knows neither still decodes everything it knows.
+  - *Size.* At the caps (512 particles, 1024 vertices, 256 rays) a snapshot grows by 3072 + 6144 + 2048 f64, about 88 KiB per triple-buffer slot. A typical frame carries far fewer.
+  - *Commands.* `emitNucleon { kind: 'n' | 'p', x, y, z, dir, spectrum | ke, count }` and `crossSectionScale { k }` join the Command_Channel. The CLI mirrors them with `--beam <frame>:<n|p>:<spectrum|keV>:<x,y,z>:<dir>:<count>` and `--cross-section-scale <k>`, applied at the frame boundary as the other Commands are.
 - As built (task 1.11):
   - *Files.* Kernel: `wasm-kernel/src/physics/composition.rs` gains `snapshot_rows`, `snapshot_row`, `snapshot_flags`, `SNAP_COMP_STRIDE` and the `SNAP_*` flag bits. `lib.rs::get_composition()` returns `snapshot_rows`. JS: `src/sim/simProtocolLayout.js` (layout), `simCoreSnapshot.js` (writer), `simProtocolDecode.js` (decoder), with the `simProtocol.js` header comment updated.
   - *Layout v2.* All values are float64, and `HEADER_LEN` stays 24.
@@ -499,7 +603,8 @@ pub fn step(st: &mut State);   // characteristic + bremsstrahlung emission
 
 - `toolbarContexts.js::CONTEXTS` appends `{ key: 'radiation', label: 'Radiation', tint: <checked ≥3:1>, items: ['photon','electron','source','geiger','spectrometer'] }`; each Tool belongs to the Radiation context. The Irradiate action is a control in that context acting on the Selection.
 - Tool modules under `src/pages/sandbox/` in the field-router style (`sandboxFieldRadiation*.js`): Photon_Source (wavelength picker → `emitPhoton`), Electron_Gun (energy → `emitElectron`), Radioactive_Source (Nuclide picker → `source`/`tickle`), Geiger_Counter (region count), Spectrometer (opens Spectrum_Readout). Two-finger Camera gestures, Tool_Chip, and Mode_Chip rules inherited from canvas-first-ui.
-- Rendering: a Radiation_Particle pass (`src/sim/rendererParticles.js`, ≤150 lines) draws particles from the Snapshot; `src/sim/particlePalette.js` maps wavelength → colour (visible) and a labelled non-visible palette (UV/X/γ); electrons and alphas are distinct sprites with short trails. No main-thread kernel calls.
+- Rendering: a Radiation_Particle pass (`src/sim/rendererParticles.js`) draws particle sprites from the Snapshot. The Track_Renderer (Component 19) draws the fading Ionisation_Tracks behind them and the Photon_Rays, and `src/sim/particlePalette.js` maps photon energy to colour (Component 19). No main-thread kernel calls.
+- Revision at checkpoint 2: the Neutron_Source (Component 18) joins the Radiation context's items as `neutron`, and the Cloud_Chamber_View toggle (Component 19) is a control in the same context.
 
 ### 11. Audio (Req 19)
 
@@ -644,7 +749,255 @@ pub fn step(st: &mut State);   // characteristic + bremsstrahlung emission
 
 ### 13. Validation registration (Req 22)
 
-New registry files `scripts/validate/tests/subA.js`…`subD.js` (each ≤150 lines) registered in `scripts/validate/registry.js`, reporting per-seed metric, reference, band, and pass. Targets: half-life fit, Moseley Kα trend, hydrogen Balmer lines, photoelectric threshold, Compton shift, 511 keV annihilation. The 15 Gate_Tests stay green.
+New registry files `scripts/validate/tests/subA.js`…`subD.js` (split into modules when one passes the File_Size_Gate at a checkpoint) registered in `scripts/validate/registry.js`, reporting per-seed metric, reference, band, and pass. Targets: half-life fit, the iodine-128 activation half-life (Req 33.6), Moseley Kα trend, hydrogen Balmer lines, photoelectric threshold, Compton shift, 511 keV annihilation. The 15 Gate_Tests stay green.
+
+### 14. Two-tier Nuclide_Table and unbound nuclides (Req 26, 27)
+
+**Full_Tier contents.** Every NUBASE2020 ground state (Z 0–118, 3558 rows) and every NUBASE2020 isomer row (i = 1–6 with an isomer letter) whose half-life is at least 1 ms or that is stable (821 rows): 4379 entries. Each entry has:
+
+- *Mass.* The AME2020 atomic mass in u with its uncertainty (an isomer adds E_exc/(u c²)).
+- *Half-life.* The NUBASE2020 half-life as the source's decimal string, its unit and uncertainty, and the value in seconds. It is flagged `estimated` (`#`), `limit` (`<`, `>`, `~`) or `none`.
+- *Abundance.* The isotopic abundance.
+- *Modes.* Each mode has its kind, its branch (a decimal string with uncertainty, flagged `unknown` for `?` and `approx` for `~`), its daughter's (Z, N), and its Q-value with uncertainty. Q_β⁻ and Q_EC come from AME2020 `mass_1`, Q_α from `rct1`, and S_n and S_p from `rct2_1`, a new cached file. Every other mode's Q is computed from the AME2020 masses, the same way the kernel computes it.
+- *Flags.* `unbound` for the Particle_Unbound_Nuclides (below), `estimated_mass`, and the index of the Detailed_Tier row when there is one.
+- *Sources.* One top-level `sources` block (the five AMDC files with URL, retrieval date and SHA-256, as task 1.4's manifest has) and no per-entry provenance object, which would multiply the file size by about ten.
+
+**Particle_Unbound_Nuclides.** The build flags a ground state `unbound` when its half-life field is `p-unst`, or when it has no measured half-life or one below 1 ns and every listed mode (measured or `?`) is direct n, 2n, 3n, 4n, p, 2p or 3p emission. NUBASE2020 gives 108 such ground states: ³Li, ⁴H, ⁴Li, ⁵H, ⁵He, ⁵Li, ⁵Be, ⁶H, ⁶Be, … ¹⁶⁸Au. Their list is part of the JSON, so `check.js` reports any change to it.
+
+- *Not unbound.* The long-lived proton emitters (¹⁰⁵Sb at 1.12 s, ¹⁴⁷Tm at 580 ms, and the like) are not flagged. They are ordinary radioactive entries whose modes include p.
+- *Outside the listed range.* A (Z, N) outside the listed range of Z is also unbound (Req 27.1). The kernel tests this with the per-Z N range of the Full_Tier. The range has no gaps: the listed ground states of each Z form one contiguous run of N.
+
+**Committed files and sizes** (measured on a prototype encoding of the cached sources; tasks 11.1 and 11.3 re-measure and record them):
+
+| File | Contents | Measured | Budget |
+| --- | --- | --- | --- |
+| `reference/nuclides.full.v1.json` | Full_Tier source, one entry per line for reviewable diffs | 0.47–0.66 MB (by Q-value text length) | ≤ 700 KB |
+| `wasm-kernel/src/tables/nuclides_full.bin` | Kernel copy, little-endian | 163,046 B | ≤ 176 KiB |
+| `wasm-kernel/src/tables/nuclides_full.inc` | Generated header: counts, record layout version, per-Z offsets and N ranges, citation, blob SHA-256 | about 3 KB | |
+| `src/data/nuclidesFull.json` | Nuclide_Page_Data | 158 KB, 33 KB gzip | ≤ 192 KB, ≤ 48 KB gzip |
+| Wasm_Build growth | 432,795 B → about 598 KB (+38 %); gzip 164,895 B → about 228 KB | +163 KB, +63 KB gzip | ≤ 192 KiB, ≤ 72 KiB gzip |
+
+**Kernel encoding.**
+
+- *Nuclide record (24 B).* `z u8, n u8, isomer u8, n_modes u8, flags u16, first_mode u16, half_life_s f32, abundance f32, mass_u f64`. `f32` keeps the half-life well inside its stated uncertainty, since NUBASE2020 gives at most 6 significant digits. The mass stays `f64`, so the kernel's Q-values and separation energies equal the JSON's to the last bit.
+- *Mode record (8 B).* `kind u8, flags u8, cluster_z u8, cluster_a u8, branch f32`. The daughter follows from the kind, so it is not stored.
+- *Layout.* Records are sorted by (Z, N, isomer), with a per-Z offset table for a binary search.
+- *Accessors.* `physics::nuclides::full` reads fields with `from_le_bytes` on the `include_bytes!` slice. It allocates nothing and copies nothing, and CLI and Wasm read the same bytes.
+- *Q-values.* The kernel computes each mode's Q from the record masses, so energy closure is exact by construction. `check.js` asserts that these Q-values equal the JSON's AME2020 Q-values within 1 eV plus the tabulated uncertainty.
+
+**Lookup and precedence (D13).**
+
+- *One index space.* `Composition.nuclide` becomes a Full_Tier row index (u16; 4379 rows). `nuclides::detailed(k)` returns the Detailed_Tier row of Full_Tier row k when one exists, and every value of such a Nuclide comes from it.
+- *Natural_Mode.* `natural_nuclide(Z, mass)` searches the Detailed_Tier first, exactly as built in task 1.6, and falls back to the Full_Tier only for a Z with no Detailed_Tier entry.
+  - *What stays the same.* Every catalog atom resolves as before, including natural Br (⁷⁹Br, not ⁸⁰Br) and atom_builder's ³H.
+  - *What changes.* Unsupported_Elements now find their most abundant isotope, so natural Pb becomes ²⁰⁸Pb (was ²⁰⁶Pb) and Po's longest-lived isotope ²⁰⁹Po (was ²¹⁰Po). No catalog scene has such an atom (`tests/catalog_smiles.rs`), so only `composition_model.rs` pins change.
+- *Validation.* `apply_op` and `tickle` accept a nucleon op whose (Z, N) has a Full_Tier ground state that is not `unbound` (Req 26.10). `max_z()` becomes 118.
+- *Snapshot flags.* `RADIOACTIVE` follows the Full_Tier. `UNTABULATED` is set only for a (Z, N) that is in neither tier, which from Phase B on lasts no longer than one frame boundary. A new bit, 32 `ESTIMATED`, marks an estimated mass or half-life, and the Inspector shows it with an Illustrative_Marker.
+
+**Error codes (Phase A, Req 27.2–27.4).** `CompError` gains code 11 `unbound`, for a listed unbound resonance. Code 8 `noNuclide` now means "outside the listed range of Z", and code 4 `zAboveMax` means Z > 118. The Inspector's reasons (`inspectorComp.js`):
+
+- `unbound`: "⁴H is unbound: beyond the neutron drip line it sheds a neutron within about 10⁻²² s (NUBASE2020: 139 ys). ³H is the heaviest bound hydrogen." The time is the entry's half-life, and the nearest bound isotope comes from the Nuclide_Page_Data or `nuclides.js`.
+- `noNuclide` on the neutron-rich side: "¹⁴⁸I is not known: NUBASE2020 lists iodine from ¹⁰⁶I to ¹⁴⁷I. A nucleus this far past stability is expected to shed neutrons at once." On the proton-rich side it is the same with "protons". ²He, with no neutron, reads: "²He is unbound: two protons with no neutron fly apart. ³He is the lightest bound helium."
+- `zAboveMax`: "No element beyond oganesson (Z = 118) is known."
+
+**Unbound_Breakup (Phase B, task 3.19, Req 27.5–27.7).** With the Decay_Engine and the nucleon particle kinds in place, `apply_op`, the Decay_Engine and capture accept an unbound (Z, N). `decay::step` then runs a breakup loop first, at the same frame boundary:
+
+- *Each step.* While the slot's nuclide is unbound, emit one nucleon: n when N is past the neutron edge or the entry's mode is n or 2n, and p otherwise.
+- *Kinematics.* Two-body kinematics with Q = (M_parent − M_daughter − m_nucleon)·c². M comes from the Nuclide_Table, or for a (Z, N) outside the listed range from the Bethe–Weizsäcker liquid-drop formula with a fixed textbook coefficient set (OD12), marked Illustrative. If an unlisted parent's estimated Q is negative, Q is clamped to 0 and the deficit is booked to `external`, so the ledger still closes.
+- *Draws.* Directions come from the `Decay` stream with draw indices 32 + 2·step.
+- *Bound.* The loop is bounded by the slot's excess nucleon count.
+- *Logging.* Each step writes a Decay_Event with mode `n` or `p`.
+
+**Page side (Req 26.7, 26.8).**
+
+- *Loader.* `src/sim/nuclideFull.js` exports `loadFullTier()`, a memoised `fetch('/data/nuclidesFull.json')` that parses into a `Map` keyed `z-n-isomer`, and `fullTierEntry(z, n, iso)`, which returns the entry or `undefined` while loading.
+- *When it loads.* `inspectorComp.js` calls `loadFullTier()` the first time it renders a composition with no `src/data/nuclides.js` row, and re-renders when the promise settles.
+- *While it loads.* The stability line shows the Snapshot flags ("radioactive" or "stable") with "decay data loading…", or "decay data unavailable" after a failed fetch.
+- *Layout.* The page data has `{ v, cols, rows }`. Each row is `[z, n, iso, flags, halfLifeText, halfLifeUncText, modes]`, with `modes` a flat `[kind, branchText, …]` list and branches kept as the source text.
+- *Not used elsewhere.* The worker never loads it, because the kernel has the blob, and node tests read it from disk.
+
+- As built (task 11.1):
+  - *Parser fix.* `parseAmdc.js::parseAmeMass` skipped every line shorter than 130 columns. AME2020 trims trailing blanks, so a row whose last field is an estimate (`2147#`, no decimals) ends at column 129, and the 1008 estimated rows were dropped. It now reads a row by its fields (the A column, the whole and fractional mass, a non-blank uncertainty) and returns all 3558 rows. `parse.test.js` covers ³Li's 129-column row and the ruler line. `toSeconds` gains the units Ey, Zy and Yy (¹²⁸Te has 2.25 Yy). The 57 Detailed_Tier entries read no estimated row, so `reference/nuclides.subatomic.v1.json`, `nuclides.inc` and `src/data/nuclides.js` are byte-identical (SHA-256 checked before and after).
+  - *Sources.* `sourcesFull.js` adds `ame2020_rct2` (`rct2_1.mas20.txt`, retrieved 2026-12-11, SHA-256 `78765c7b…`) to the same cache and manifest. `sources.js::SOURCES` is unchanged, because the Detailed JSON and include copy every entry of it. The Full_Tier `sources` block has the four AMDC files (mass_1, rct1, rct2_1, nubase_4; the design said five) with URL, retrieval date and SHA-256, plus CODATA 2018 and the IAEA year.
+  - *Selection (deviation: 4378 entries, not 4379).* All 3558 ground states and 820 isomers. The prototype's 821 came from task 1.4's `half` field, which needs a numeric dT. That kept 7 isomers NUBASE2020 marks `non-exist` (refuted states, origin RN: ⁷⁶ᵐCu, ⁸⁴ᵐAs, ⁸⁵ⁿNb, ⁸⁶ⁿNb, ¹¹⁷ᵐLa, ¹³⁸ᵐPm, ¹⁵²ⁿPm), which have no excitation energy and so no mass. It also dropped 6 isomers with a measured half-life of at least 1 ms and no stated uncertainty (¹⁵⁷ᵐTm 1.6 s, ¹⁶²ᵐLu 1.5 min, ¹⁶²ⁿLu 1.9 min, ¹⁹²ᵐAu 29 ms, ²⁵⁵ᵐDb 2.8 ms, ²⁷³ᵐDs 120 ms). The rule in `fullAssemble.js::selected` is: i = 1–6, an excitation energy, and stable or a measured half-life of at least 1 ms. Left out are 48 isomers whose half-life of at least 1 ms is only estimated (`#`) and 21 given as a lower limit or `~`; widening the rule is a one-line change. ¹⁸⁰ᵐTa is the one stable isomer.
+  - *Half-lives.* Of the ground states, 253 are stable, 369 estimated and 57 limits: 17 in T (2 of them also estimated) and 38 given only as a dT limit, such as ¹⁸B's `<26 ns`, which the JSON moves into the text. 49 have none (3 of them `p-unst`), and 3 are measured with no dT. Seconds are kept to 10 significant digits.
+  - *Modes.* 7216 items with 45 keys. The research counted 47 kinds; two are aliases here: `B` (¹²⁶ᵖPd's `B=72 8`, read as β⁻, since the nuclide is neutron-rich) and `EC+B+` (read as B+). 2171 items are unknown (`?`); the research's 2027 missed the `=?` and `= ?` forms. 530 are approximate, 208 limits and 10 estimated. The reader also handles `5.5e-5 2`, a decimal uncertainty (`72.2 9.3`), ⁴³Cr's asymmetric `+18-8`, daughter annotations (`[gs=0,m=100]`) and ⁹⁰Pd's missing separator (`B+p ? 2p ?`).
+  - *Branch meaning.* Branches stay as NUBASE2020 lists them, in % of all decays, and are not renormalised (task 3.2 does that, per OD9). A β item includes its β-delayed items, so ⁷⁶Cu reads `B-=100;B-n=7.2`. In 26 entries, B+ is the total of the e+ and EC items listed with it (²²Na: `B+=100;e+=90.57;EC=9.43`), and the blob flags it `TOTAL`. Source oddities are kept as given: ¹⁶⁴Ho's `EC=61;B+=39` (its Q_EC is 987 keV, below 2 m_e c², and ENSDF has β⁻ 40 %), and ¹⁵¹Ho and ¹⁵⁷Hf, whose branches sum to 110 % and 108 %.
+  - *Q-values.* Taken from AME2020 where it tabulates them: 3496 Q_β⁻ or Q_EC from mass_1; 2189 Q_α, −S_2n, −S_2p, Q_2β⁻, Q_εp or Q_β⁻n from rct1; 169 −S_n or −S_p from rct2_1. The 558 IT items take E_exc. 490 are computed from the masses (to 0.1 eV). β⁺ and EC both carry Q_EC, since the masses are atomic. 314 have no Q: 305 fission items and 9 whose daughter is outside the table (³Li p → ²He; the `?` items ²¹⁷U β⁻, ²⁵²Cm α and six Bh and Hs α).
+  - *Unbound.* The Component 14 rule gives 108 ground states, from ⁴H to ¹⁶⁸Au, listed in the JSON header's `unbound`. ⁸Be and ¹⁰⁵Sb are not flagged. ⁴H is listed with t½ 139 ys and `n=100` (Q_n = −S_n = 1600 ± 100 keV).
+  - *JSON.* `reference/nuclides.full.v1.json` (667,258 B): the header (column legend, constants, sources, kinds, counts, unbound list), then one positional array per line, `[Z, N, i, name, flags, mass_u, mass_unc_uu, [T, unit, dT, seconds], abundance, modes, detailed]`. A mode is `[kind, branch, branch_unc, Z_d, N_d, q_kev, q_unc_kev, q_src]`. The flags are letters (S stable, U unbound, m mass estimated, e and l half-life estimated or a limit, n none). A branch keeps the NUBASE operator (`?`, `~100`, `<1.5`, `8.3#`). The mass uncertainty is in µu, as AME2020 gives it. Positional arrays keep the file under 700 KB; with 4-space row indentation and the uncertainty in u it was 706 KB.
+  - *Blob (deviation: column layout).* Each nuclide still takes 24 B and each mode 8 B, but the blob stores one column per field, widest first, so each column is aligned to its width. Interleaved records gzip to 83.8 KB, over the 72 KiB budget, and the columns to 67.3 KB. The mass is an i64 count of 10⁻¹² u (`MASS_PU`): `mass_pu as f64 / 1e12` equals the JSON's f64 bit for bit (asserted when encoding), and it compresses about 5 KB better than the f64. The blob starts with the per-Z first row (u16 × 120) and ground-state N range (u8 × 2 × 119). The half-life f32 is +∞ for stable, NaN for none, and otherwise the value (a limit or an estimate is flagged). 163,280 B.
+  - *Include.* `nuclides_full.inc` (7,436 B) has the counts, the layout version, the column offsets, `FULL_SHA256`, and `FULL_BLOB` (an `include_bytes!` of the blob, resolved next to the `.inc`). It also has the flag bits (`FULL_FLAG_*`, `FULL_MODE_*`), `FULL_KIND_*` and `FULL_KINDS` `(code, key, ΔZ, ΔA, fission)`, and `FULL_TO_DETAILED`, 57 (Full row, Detailed row) pairs. Nothing includes it yet. A scratch rustc 1.100.0 program that includes it from another directory compiled, and it decoded ¹²⁷I, ¹²⁸I, ¹²⁸Xe and ⁴H and the iodine range ¹⁰⁶I–¹⁴⁷I.
+  - *Page data (deviation: no half-life uncertainty).* `src/data/nuclidesFull.json` is `{ v, source, cols, flags, rows }` with one row per line, `[z, n, iso, flags, halfLife, modes]`, where the flags are the blob's bits. With the designed `halfLifeUncText` column the file is 210 KB, over the 192 KB budget. Without it, it is 183,757 B (36,759 B gzip). The uncertainty stays in the reference JSON, and task 11.6 does not show it.
+  - *Check.* `check.js` calls `fullCheck.js`. That runs `fullValidate.js` and `fullAgree.js`, compares the blob, include and page data byte for byte with their regeneration from the committed JSON, and compares the JSON with a rebuild from the cache, which is skipped when rct2_1 is not cached. The validation checks that every source has its SHA-256 and every entry a mass and uncertainty with a consistent half-life. It checks that each daughter conserves Z and A with the kind's particles and is listed or outside its Z's range (Req 7.6). It also checks that each Q has an uncertainty and equals the mass difference within 1 eV plus it, that each Z's N range is contiguous, and that the counts and unbound list match. Against the Detailed_Tier it checks the same mass, half-life (text, unit, dT, seconds within 10⁻⁹) and branch per daughter, skipping `?`, `~` and a TOTAL B+. Flipping one blob byte makes `check.js` exit 1. `clearstack.spec.js` adds `.bin` and `src/data/nuclidesFull.json` to the `tables` watch.
+  - *Files.* `scripts/tables/subatomic/`: `parseRct.js`, `fullHalfLife.js`, `fullBranch.js`, `fullKinds.js`, `fullQ.js`, `fullEntry.js`, `fullAssemble.js`, `fullHeader.js`, `fullJson.js`, `fullLayout.js`, `emitFullBin.js`, `emitFullInc.js`, `emitFullPage.js`, `fullValidate.js`, `fullAgree.js`, `fullTier.js`, `fullCheck.js` and `sourcesFull.js`, with the tests `fullParse.test.js` and `fullFiles.test.js`. `build.js`, `check.js`, `parseAmdc.js` and `parse.test.js` changed. Every file is within its line limit; `parseAmdc.js` is the largest at 139.
+  - *Sizes against the budgets (Req 26.5, 26.6).*
+
+    | Item | Measured | Budget |
+    | --- | --- | --- |
+    | `reference/nuclides.full.v1.json` | 667,258 B | ≤ 700 KB |
+    | `nuclides_full.bin` | 163,280 B (67,276 B gzip) | ≤ 176 KiB (180,224 B) |
+    | Wasm_Build growth (estimate: blob appended to the vendored 432,795 B build) | +163,280 B, +67,467 B gzip | ≤ 192 KiB, ≤ 72 KiB (73,728 B) gzip |
+    | `src/data/nuclidesFull.json` | 183,757 B, 36,759 B gzip | ≤ 192 KB, ≤ 48 KB gzip |
+
+    Task 11.3 measures the real Wasm growth once the kernel reads the blob.
+  - *Kernel.* No kernel file changed and nothing includes the new files, so the Wasm_Build, the Golden_Test and the Start_Hash_Manifest cannot move. Natural_Mode resolution against the Detailed_Tier first is task 11.3.
+  - *Verification* (logs in `.check/subatomic-11.1/`). `build.js --offline` and `check.js` pass, and so does `node scripts/spec.js tables`. `capture-start.js --check` gives 5078 cells identical, 62 within `allowed_changes` and 8 load rejections unchanged. `parity-presets.js baseline` gives 39 scenes with 0 mismatched, and the Gate_Tests pass 15/15. `scripts/test.js node` passes 1197 tests and `scripts/test.js browser` passes 224. The Wasm was not rebuilt, and `cargo test` was not run, because the kernel did not change.
+
+### 15. Element display records (Req 28)
+
+- *Generator.* `scripts/tables/elements/build.js` writes `src/data/elementsAll.js`, 118 frozen rows `[Z, symbol, name, color, radiusPm]`, plus a `SOURCES` block. `check.js`, in the same directory, regenerates it and fails on any difference; it is a second `tables` check in `clearstack.spec.js`.
+  - *Colours.* From Jmol `PAL.argbsCpk`, cached from Jmol-SwingJS commit 709fd54.
+  - *Radii.* From Pyykkö–Atsumi 2009, Table 2 single-bond radii, transcribed once into a committed CSV with the paper's citation, because the paper has no machine-readable form.
+  - *Names.* The IUPAC names.
+  - *Z 110–118.* Jmol has no colour, so they take the Unsupported_Fallback grey `#94a3b8` with the note "no standard colour".
+  - *Size.* If the module would pass the File_Size_Gate, it splits into two halves at the next checkpoint.
+- *Draw and name by Z.* `src/sim/atomDraw.js` takes the record of the composition Z for any Z, in place of `fallbackElement`, and keeps the `unsupported` marker and the Inspector's "Unsupported element (shown as inert)" tag. `DISPLAY_ELEMENTS` (He–Ne) keeps its records, and `elementsAll.js` fills the rest. The 16 `ELEMENTS` records and every layer-off draw call stay the same.
+- *Audio.* `audioPeriodic.js::symbolOf` already handles a symbol. The callers that voice a Snapshot atom pass the composition Z's symbol when Z differs from the page element: `sandboxAudioTool.js::onCompositionChange` and `audioSpecies.js`. Layer-off scenes keep every call.
+- *Naming parity (Req 28.6).* `bin/qas_sim/molecules.rs::sym`, `simCoreReads.js::products` and `compareComp.js::mirrorSymbol` name an Unsupported_Element atom by `composition::SYMBOLS[z − 1]`, not by its Ne host.
+  - *Why no cell moves.* Only an op can make such an atom, and the Start_Hash_Manifest cells carry no ops, so every cell's stdout is unchanged.
+  - *Bonds.* The pair key in `molecules.rs` keeps the element index, because bonds follow the force field.
+- *Lab_Gallery.* Cards name scenes, not elements. The product rows of the experiment HUD and the molecule classifier go through `asDrawn`, which now covers every Z.
+
+### 16. Composition clouds (Req 29)
+
+- *Charge state (Req 29.1, 29.2).* `splatCharge.js::chargeStates(q, Z)` clamps to [minState(Z), Z] instead of [minState(Z), min(3, Z)]. Since `derive` keeps q = (Z − e) + polarisation, the drawn states centre on the composition's e. A bare nucleus (e = 0, q = Z) gives state Z, which `configuration` turns into no subshells, so no cloud is drawn. The Nucleus_Marker label then shows the charge, for example "He²⁺". Only atoms with q > 3 change, and no layer-off atom reaches that, so the 16 elements draw as before (Req 29.8).
+- *Configuration.* The renderer keeps `slaterRules.js::configuration(Z, q)`: a cation loses its highest-n electrons first (Fe²⁺ is [Ar] 3d⁶), and an anion continues the Madelung order. For every e ≤ 18 this equals the isoelectronic Madelung filling of e electrons. For d- and f-block cations it is the more physical rule, and it differs from the kernel's `subshell_occupancy(ne)`, which the Inspector shows with an Illustrative tag (OD14).
+- *Elements (Req 29.3).*
+  - *Lookup.* `splatElements.js::splatElementOfZ(z)` returns a splat element for every Z 1–118 from `elementsAll.js` (colour, radius) and `DISPLAY_ELEMENTS`.
+  - *f electrons.* `orbitalFitLookup.js::atomOrbitals` gives an f subshell the s shape of its n*, spherically averaged, as `orbitalSampling.js::ORBITALS[3]` already does for sampling, instead of `null`.
+  - *Density_Mode.* `densityMixture` uses `DENSITY_FITS` and then `DENSITY_FITS_EXT` for a neutral atom, and `shellDensity` otherwise. `shellDensity` sums the subshells' s shapes, which needs no per-element fit.
+- *Extension fits (Req 29.5–29.7).* `scripts/orbitals/fitOrbitalsExt.js` reuses `build.js`, `modules.js` and `emit.js` unchanged, with its own element and shape lists.
+  - *What it fits.* Density_Mode fits for He, Li, Be, B and Ne, using Z from `DISPLAY_ELEMENTS`. Their orbitals need no new shape, because n* 1 and 2 are committed. It also fits the n* sets that Z ≤ 118 needs beyond the committed ones: n* = 4.2 (s, p, sp, sp², sp³, d) for n = 6 and 7, and the d sets at n* = 3.7 and 4.0 for the 4d and 5d.
+  - *What it writes.* `src/sim/splat/orbitalShapes3_7d.js`, `orbitalShapes4d.js`, `orbitalShapes4_2.js`, `orbitalShapes4_2h.js`, `orbitalShapes4_2d.js`, `orbitalDensityExt.js`, and the index `orbitalFitsExt.js` (`ORBITAL_SHAPES_EXT`, `DENSITY_FITS_EXT`, `ORBITAL_FIT_WORST_EXT`).
+  - *Lookup.* `shapeOf` reads `ORBITAL_SHAPES` and then `ORBITAL_SHAPES_EXT`.
+  - *What it never writes.* `fitOrbitals.js`, `orbitalFits.js`, `orbitalDensity.js` and the committed shape modules. So `node scripts/orbitals/fitOrbitals.js --check` stays byte-identical (Req 29.6), and `fitOrbitalsExt.js --check` guards the new modules (Req 29.7).
+  - *Bound and cost.* Every fit keeps the ORBITAL_FIT_BOUND of 0.1. The d set at one n* takes a few minutes on one core, the same as the committed sets.
+- *Illustrative_Marker (Req 29.4).* The cloud label (`rendererCloudLabels`) adds the tag when the element is a Madelung exception (the `inspectorComp.js` list, extended to Z 118: Cr, Cu, Nb, Mo, Ru, Rh, Pd, Ag, La, Ce, Gd, Pt, Au, Ac, Th, Pa, U, Np, Cm, Lr), when the atom is a d- or f-block ion, when the cloud has an f subshell, or when Z ≥ 87, where relativistic effects break Slater's rules.
+- *Scope.* No kernel file changes. The Snapshot already carries Z and e, so the Golden_Test and the Start_Hash_Manifest cannot move.
+
+### 17. Ionization_Table and electron-op energies (Req 30)
+
+- *Sources.*
+  - *NIST ASD.* The ionization-energy CSV for H–Og (research above), cached like the AMDC files. It gives 6019 stages for Z 1–110: Z 1–103 complete, Z 104–110 partial, Z 111–118 none.
+  - *Ning and Lu 2022.* Their Table, transcribed once into the committed `scripts/tables/subatomic/data/ea-ning-lu-2022.csv` (Z, EA in eV, uncertainty, bound or unbound, and the paper's reference key), because the paper has no machine-readable form. The transcription is read twice by separate passes, and `check.js` checks that every bound EA is positive and every unbound element has no value.
+- *Files.* `reference/ionization.subatomic.v1.json` holds `ie[z][q] = { ev, unc, mark }`, where mark is `''`, `[]` (semi-empirical) or `()` (theoretical), and `ea[z] = { ev, unc, bound }`. `wasm-kernel/src/tables/ionization.inc` holds `IE_EV: [f64; 7021]`, indexed by z(z − 1)/2 + q for Z 1–118 with NaN for a stage NIST does not list, `IE_FLAGS: [u8; 7021]`, `EA_EV: [f64; 119]` and `EA_BOUND: [u8; 119]`. That is about 63 KB of data in the Wasm_Build. The build, the cache and `check.js` follow the Nuclide_Table pattern.
+- *Semantics (Req 30.4–30.6).* For an atom of net charge q = Z − e:
+  - −e books dE = +IE(Z, q), the ionization energy of the ion with charge q.
+  - +e with q ≥ 1 books dE = −IE(Z, q − 1), because recombination releases the energy of the stage it restores.
+  - +e with q = 0 books dE = −EA(Z) when the anion is bound.
+  - +e with q = 0 and an unbound anion, or with q ≤ −1, is refused with code 12 `unboundAnion` (Req 30.7). The Inspector says "N⁻ is not stable: nitrogen does not bind an extra electron" or "No atom binds a second extra electron: O²⁻ exists only inside crystals and solutions".
+- *Missing stages (Req 30.8).* A stage with no NIST value gets IE ≈ 13.605693 eV·(Z_eff/n*)² for the outermost electron of the q-ion, with Z_eff and n* from Slater's rules: the formula `slaterRules.js` and `composition.rs` already share, ported to Rust. It is flagged so the Inspector can mark it.
+- *Round trip (Req 30.10).* −e followed by +e uses IE(Z, q) twice with opposite signs, so the two dE values cancel exactly in f64. This replaces task 1.9's NaN.
+- *Booking (Req 30.9).* As in Component 6: `ionization` += dE and `external` += dE. The `CE` line and `wasm_comp_events` carry the dE.
+- *Inspector.* The composition section adds "next ionization: 10.45 eV", or "electron affinity: 3.06 eV" for a neutral atom, from a small generated page module `src/data/ionization.js`, about 7000 values, split if it passes the File_Size_Gate. The `[]` and `()` marks show as an Illustrative_Marker.
+
+### 18. Nucleon particles and capture (Req 31, 32, 33)
+
+**Teaching note: what if a proton or a neutron hit the iodine atom and fused?**
+
+- *A neutron.* It has no charge, so nothing pushes it away. A slow neutron that reaches ¹²⁷I is captured with a thermal cross section of 6.15 b (NIST NCNR) and forms ¹²⁸I in an excited state. The excitation is the neutron Separation_Energy, 6.83 MeV, which the nucleus sheds as γ rays within about 10⁻¹⁴ s. The γ recoil kicks the atom with about 0.2 keV, far more than any chemical bond holds. This is the Szilard–Chalmers effect: the iodine atom is knocked out of its molecule. ¹²⁸I is radioactive (t½ = 24.99 min). In 93.1 % of decays it emits an electron and becomes xenon-128, a noble gas that bonds to nothing. In 6.9 % it captures an electron or emits a positron and becomes tellurium-128. This is neutron activation, used in reactors and in neutron activation analysis.
+- *A proton.* It carries charge +1, and the iodine nucleus carries +53. To touch the nucleus the proton must climb the Coulomb_Barrier of about 10.6 MeV. At room temperature a particle has about 0.026 eV, roughly 400 million times too little, so thermal protons never fuse in the sandbox. Only a beam from an accelerator above the barrier can get in. ¹²⁷I + p → ¹²⁸Xe then releases S_p = 8.17 MeV as γ rays. Real accelerator beams at these energies more often knock a neutron out, (p,n), than stay in, so the sandbox's (p,γ) cross section is an illustrative share.
+- *The Phase A buttons.* The +n and +p buttons place the nucleon directly. They skip the approach and book the Separation_Energy as dE: −6826 keV for ¹²⁷I + n. The Inspector says so (Req 32.4). Phase B makes the real path visible: the Neutron_Source, capture, γ de-excitation and decay, with the tracks drawn as in a cloud chamber.
+
+**Capture_Table (task 3.22, Req 31.3).** `scripts/tables/subatomic/capture.js` parses the cached NCNR HTML into `reference/capture.subatomic.v1.json` and `wasm-kernel/src/tables/capture.inc`, about 380 rows.
+
+- *Rows.* Each row has (Z, A, or the element for a mono-isotopic element), σ_abs in barns with uncertainty, a `limit` flag for `<` values, and a `channel` flag: `ng`, or `np`/`na` for ³He, ⁶Li, ¹⁰B and ¹⁴N.
+- *The `np`/`na` rows.* They are not captured as (n,γ) in v1 (OD11); the Inspector says "absorbs neutrons by (n,α), not simulated yet".
+- *Missing rows.* A nuclide without a row has no capture.
+- *Checks.* `check.js` covers the table, which is a Reference_Table under Property 9.
+
+**Neutron capture (task 3.23, Req 31.4–31.6).** `wasm-kernel/src/physics/capture.rs::step(st)` runs after `particles::interact`. For each live neutron, in particle-slot order:
+
+- *Candidates.* Atoms within r_int = 100 pm of the neutron's segment this frame, from `st.cell_list`.
+- *Probability.* For each candidate in slot order, p = 1 − exp(−σ(E_rel)·k/(π r_int²)), with σ(E) = σ_th·√(0.0253 eV/E). The draw is `uniform(seed, Capture, frame, 0, particle_slot, 4 + candidate_index)`. The first hit captures (Property 26).
+- *Merge.* The atom's composition becomes (Z, N + 1) through `apply_op(.., Cause::NucleonCapture)` (cause 5) with the user-op validation. Its velocity becomes the momentum-weighted merge (p_atom + p_n)/M′. The kinetic energy lost in the inelastic merge plus S_n = (M(Z,N) + m_n − M(Z,N+1))·c² is the Compound_Nucleus excitation E*.
+- *De-excitation.* E* is shed by `decay::gamma_cascade(st, slot, E*, n_γ)`, the routine the γ decay uses: each photon is a two-body emission from the recoiling nucleus with exact energy and momentum balance. The count n_γ is 1–3 from draw k = 1, and each photon's share comes from draws k = 2…3. Both are illustrative (OD15).
+- *After capture.* The product decays through the Nuclide_Table from the next frame boundary.
+- *A note for later tasks.* The γ recoil after an MeV capture is about 10² eV, enough to break the atom's bonds. That is physical (Szilard–Chalmers), and the finiteness guard and Property 14 watch it.
+
+**Proton capture (task 3.24, Req 32).** The same loop runs for proton particles, with σ_pγ(E_cm) = f_γ·πR²·(1 − V_C/E_cm)·k for E_cm > V_C and 0 otherwise.
+
+- *Terms.* R = 1.2·(A₁^⅓ + A₂^⅓) fm, V_C = 1.44 MeV·fm·Z₁Z₂/R, and f_γ = 10⁻², the illustrative radiative share (OD15). This is the sharp-cutoff classical fusion cross section.
+- *Tunnelling.* Below the barrier no capture is made; tunnelling stays with the deferred roadmap (Future Work 5).
+- *Product.* A capture forms (Z + 1, N) and sheds S_p plus the kinetic energy lost in the merge through the same cascade.
+- *Inspector.* It shows "Coulomb barrier for a proton: 10.6 MeV (4×10⁸ × the scene's kT)" for a selected atom while the layer is on (Req 32.3), and the +p/+n tooltip of Req 32.4.
+
+**Neutron_Source (task 3.32, Req 33.1–33.3).** `src/pages/sandbox/sandboxFieldRadiationNeutron.js` is a Radiation-context Tool. A tap sets the source point and a drag sets the beam direction. The Tool_Chip and Mode_Chip follow canvas-first-ui.
+
+- *Spectra.*
+  - *Am-Be.* Fast neutrons sampled from a coarse illustrative shape with a mean of about 4 MeV, after ISO 8529-1.
+  - *Moderated.* A thermal Maxwellian at the scene temperature (the default, because fast neutrons are rarely captured: σ falls as 1/v).
+  - *Proton.* A mono-energetic proton beam, 0.1–20 MeV.
+- *Rate.* Particles per second, capped by the particle buffer.
+- *Command and CLI.* The tool sends `emitNucleon` Commands; the CLI mirror is `--beam` (Component 9).
+- *Cross_Section_Scale.* The scene default is set so that the activation scene shows a capture every few seconds. It shows as "cross sections ×5×10⁶ (illustrative)" next to the capture count (Req 31.7).
+
+**Neutron-activation scene (task 3.33, Req 33.4–33.6).** `neutron_activation`: about 24 I₂ molecules in the nacl_water box at 298 K, `subatomic: true`, with a moderated beam as a scene input (`Ignition::Beam`).
+
+- *Clocks.* The Decay_Clock factor makes ¹²⁸I's apparent half-life about 5 s: s ≈ 1499 s/(5 s × 9×10⁻¹⁴ s per wall-clock second) ≈ 3×10¹⁵ (OD3). The Cross_Section_Scale is chosen so that about half the iodine is activated within the stated run.
+- *Detailed_Tier.* ¹²⁸I, ¹²⁸Te and ¹²⁸Xe join it with their ENSDF levels through `nuclideList.js` (`used_by: neutron_activation`). Appending them leaves the 57 existing rows' values unchanged.
+- *What the user sees.* Iodine atoms flash γ rays, get kicked out of their molecules, turn radioactive, and then turn into xenon, which drifts free.
+- *Catalog.* It gets an entry in `experimentCatalogSubatomic.js` under "Atoms & nuclei", a Lab_Gallery card, and `capture-start.js --check --add-new` cells.
+- *Validation.* A Target_Test in `subB.js` fits the ¹²⁸I half-life from the Decay_Log.
+
+**Determinism and conservation (Req 31.8, 31.9, 32.5).** Every capture draw is keyed (seed, `Stream::Capture` = 8, frame, 0, particle slot, k) at the frame boundary. No shared counter is used, so CLI, Wasm and Worker agree (Property 6). Property 25 checks baryon number, charge, momentum and energy per capture, Property 26 the capture decisions and the barrier, and the ledger closure is Property 14.
+
+**Roadmap link (Req 24.5).** The capture machinery is the foundation for the deferred fusion item. D + T fusion is a light-ion capture over a 0.44 MeV Coulomb_Barrier, or through it by tunnelling. Its Compound_Nucleus ⁵He* breaks up into α + n (17.6 MeV) instead of emitting γ. So fusion needs only three additions: deuteron and triton particles (the proton kind with Z = 1 and A = 2 or 3), a two-body breakup channel in place of `gamma_cascade`, and the Gamow tunnelling factor in place of the sharp barrier.
+
+### 19. Track_Renderer, Photon_Rays and the photon palette (Req 34, 35)
+
+- *Files.*
+  - `src/sim/trackBuffer.js` (pure): the ring.
+  - `src/sim/trackStyle.js` (pure): per-kind width, the energy colour map, and the Bragg brightness.
+  - `src/sim/rendererTracks.js`: draws tracks and rays on the Canvas_Renderer's overlay.
+  - `src/sim/particlePalette.js` (pure): photon energy → colour.
+  - `src/pages/sandbox/sandboxCloudChamber.js`: the toggle and its persistence in `ui.view`.
+- *Track_Buffer (Req 34.10).* One `Float32Array` ring of 16 384 segments × 10 floats (x0, y0, z0, x1, y1, z1, ke, birth, kind, flags), 640 KiB. It is allocated on the first snapshot that carries a track vertex and never resized. Each snapshot appends one segment per consecutive vertex pair of the same id, using the previous frame's last vertex of that id and breaking at a wrap flag; the oldest segment is overwritten first.
+  - *When it costs nothing.* While the layer is off, or no segment is younger than the maximum age, `rendererTracks` returns at once: no loop and no allocation.
+  - *At the vertex cap.* If the 1024-vertex Snapshot cap overflows, the trail shortens, and the kernel's overflow counter shows in the Developer_Drawer.
+- *Fade (Req 34.3).* Opacity a(t) = exp(−t/τ) with τ = 0.5 s of wall-clock time, and 0 at t ≥ t_max = 2 s (where exp(−4) ≈ 0.018 would be the last visible step). So a segment is clearly visible for about 1–2 s. While the simulation is paused the clock holds, so a paused frame keeps its tracks for inspection (OD16).
+- *Styles (Req 34.4–34.8).*
+
+  | Kind | Width | Shape (from the kernel transport) | Brightness |
+  | --- | --- | --- | --- |
+  | α | 3 px | short, straight (θ₀ small for z = 2, high mass) | ∝ S(E)/S(E₀): rises toward the end (Bragg peak) |
+  | p | 2 px | medium range, nearly straight | ∝ S(E)/S(E₀) |
+  | e⁻ (β⁻, photo-, Compton, δ electrons) | 1 px | long, wiggly (θ₀ large) | constant |
+  | e⁺ (β⁺) | 1 px | long, wiggly, ends in an annihilation flash (radial glow, 0.3 s) with the two 511 keV Photon_Rays | constant |
+  | photon, neutron, neutrino | none | no Ionisation_Track; seen only through the charged particles they set moving | |
+
+  - *Colour.* Every charged track is coloured by the kinetic energy at each vertex: log₁₀ E from 1 keV to 10 MeV on the viridis map (N. Smith and S. van der Walt, "A Better Default Colormap for Matplotlib", SciPy 2015). The map is perceptually uniform and readable with colour-vision deficiency.
+  - *Brightness.* S(E) comes from the same dry-air stopping table as the kernel, copied into the generated page module `src/data/stopping.js`.
+- *Drawing cost (Req 34.11).* Segments are bucketed by (kind, 8 opacity steps, 16 colour bins), so a full ring is at most 4·8·16 = 512 `stroke()` calls, each a path of many `moveTo`/`lineTo`. Budget: ≤ 2 ms per frame at a full ring on the Reference_Device, with `knallgas_3d` still ≥ 57 fps. The perf harness measures both with a synthetic full ring.
+- *Cloud_Chamber_View (Req 34.9).* A toggle in the Radiation context, persisted as `ui.view.cloudChamber`. While it is on, the Canvas_Renderer skips atoms, bonds, clouds, labels and Photon_Rays, and draws the box outline and the tracks over a near-black background. Off is the default.
+- *Photon_Rays (Req 35.1–35.5).*
+  - *Drawing.* Each ray appears in the frame its photon was born and fades with τ = 0.1 s and t_max = 0.4 s, a flash. Rays are drawn additively, so N photons along one path are N times brighter up to saturation, which shows intensity (photons per second) (Req 35.4).
+  - *Ray options.* A toggle in the same context, on by default.
+  - *Squiggle (Req 35.5).* Optional, off by default: a sine drawn along the ray whose screen period is 4 px at 10 MeV rising to 24 px at 1 eV, log-linear in λ, labelled "wavelength not to scale". At 511 keV, λ = 2.43 pm is in fact smaller than an atom. Visible light is 10⁵ times wider than the box.
+- *Particle_Palette (Req 35.3).*
+  - *Visible (1.65–3.26 eV, 380–750 nm).* λ = 1239.841984/E, then the Wyman–Sloan–Shirley CIE 1931 fit → XYZ → linear sRGB → clip by desaturating toward white → sRGB gamma.
+  - *Infrared (< 1.65 eV).* Deep red to dark maroon, dashed.
+  - *Ultraviolet (3.26–124 eV).* Violet to magenta, dashed.
+  - *X-ray (124 eV–100 keV).* Teal to cyan, double line.
+  - *γ (≥ 100 keV).* Pale gold to white, double line.
+  - *Labels.* The legend and the Spectrometer label each non-visible band. All hues are chosen apart from the viridis track map.
+  - *Band edges.* Physicists name a photon X-ray or γ by its origin (atomic shell or nucleus), not by its energy. The palette bands by energy and says so in its legend.
+- *Help text (Req 35.6).* The Radiation context's help says, gently: "A photon's colour, energy and wavelength are one property: E = hc/λ ≈ 1239.84 eV·nm ÷ λ. A brighter ray means more photons per second, not more energy per photon. Charged particles leave tracks; light and neutrons show only through the electrons and protons they knock loose."
+
+### 20. File-size gate (Req 25.6–25.9)
+
+What `scripts/spec.js` enforces (through `@techninja/clearstack` 0.4.x and `.env`), as checked on 2026-12-11:
+
+| Gate | Command (check-only) | Files | Limit |
+| --- | --- | --- | --- |
+| code | `node scripts/spec.js code lines` | `.js`, `.css` except `*.test.js` | 150 (`SPEC_CODE_MAX_LINES`) |
+| tests | `node scripts/spec.js tests` | `*.test.js` | 300 (clearstack default) |
+| docs | `node --input-type=module -e "import('@techninja/clearstack/lib/check.js').then((m) => m.check(process.cwd(), 'docs'))"` | `.md` except paths containing `.kiro/` (`SPEC_DOCS_IGNORE`) | 500 (`SPEC_DOCS_MAX_LINES`) |
+
+- *Not covered.* Rust files (`wasm-kernel/`), the `.kiro/specs` documents (the docs check skips `.kiro/`), and `.mjs` scratch files. The `.check/` scratch tree is scanned (it is not in `SPEC_IGNORE_DIRS`), and its violations are ignored by the gate (OD17). `node scripts/spec.js docs` opens the clearstack docs browser, so the docs gate uses the one-liner above. `node scripts/spec.js all` is never run, because it rewrites files.
+- *When.* At each checkpoint, after the feature's tests pass, over the files added or changed since the previous checkpoint (`git diff --name-only <last checkpoint commit>`). During a task, a file over its limit is recorded in the task's as-built notes as a flag ("`rendererTracks.js` 171 lines: split at checkpoint"), and the task goes on.
+- *Decomposition.* The checkpoint splits each flagged file into modules within the limit, along a real seam (pure logic from DOM, one concern per module, as the existing `*Panel.js`/`*Buttons.js` splits do), reruns the tests, and then commits. Files that predate the feature and that the feature did not change stay as they are: the 12 `scripts/` code files, the 405-line `fidelity.test.js`, and the 3 in-tree docs.
 
 ## Data Models
 
@@ -666,14 +1019,22 @@ pub n_decay:     usize,
 pub comp_events: Vec<f64>,                      // MAX_COMP_EVENTS
 pub n_comp:      usize,
 pub pending_ops: [ (u64, u32, u8); 64 ],        // frame, slot, op ring
-pub ledger:      ledger::Ledger,                // 8 energy columns
+pub ledger:      ledger::Ledger,                // 9 energy columns (medium added at checkpoint 2)
+// checkpoint 2 revision
+pub xs_scale:    f64,                           // Cross_Section_Scale k
+pub range_scale: f64,                           // Range_Scale R_s
+pub track_verts: Vec<f64>,                      // MAX_TRACK_VERTS × 6 per frame
+pub n_verts:     usize,
+pub photon_rays: Vec<f64>,                      // MAX_PHOTON_RAYS × 8 per frame
+pub n_rays:      usize,
+pub beta_cdf:    Vec<f64>,                      // load-time CDFs of Full_Tier-only β emitters
 ```
 
 Atom_Capacity for the new per-atom buffers follows the current `MAX_ATOMS` sizing by default (Open Decision 7); the realism design's scene-load Atom_Capacity (up to 4096) is inherited if present.
 
 ### Observables extension
 
-`OBS_LEN` grows past 12 to add: cumulative decay count by mode, live particle count, decay/particle/comp overflow, `ledger_sum`, `ledger_drift_max`. `simProtocolLayout.js::OBS_LEN` tracks it. No `state_hash` reads `st.obs`.
+`OBS_LEN` grows past 12 to add: cumulative decay count by mode, live particle count, decay/particle/comp overflow, `ledger_sum`, `ledger_drift_max`, and (checkpoint 2) cumulative neutron and proton captures, track-vertex and photon-ray overflow. `simProtocolLayout.js::OBS_LEN` tracks it. No `state_hash` reads `st.obs`.
 
 ### Snapshot v2 (float64)
 
@@ -681,13 +1042,21 @@ Atom_Capacity for the new per-atom buffers follows the current `MAX_ATOMS` sizin
 - Per-atom composition block appended to the atom record: `z, n, ne, netCharge, flags`.
 - Radiation_Particle block: `nParticles` in the header, then `[kind, x, y, z, ke]` per particle.
 - `snapshotLen(nAtoms, nBonds, nTrans, nEvents, nParticles)` extended. Version-1 decode path kept.
+- Checkpoint 2: the particle record is `[id, kind, x, y, z, ke]`, followed by the track-vertex block (`H.N_TRACK_VERTS`, stride 6) and the Photon_Ray block (`H.N_PHOTON_RAYS`, stride 8), as Component 9 describes; the composition flags gain bit 32 `ESTIMATED`.
 
 ### Reference tables (JSON → Rust include; Req 7)
 
 - `reference/nuclides.subatomic.v1.json` — per Nuclide: `z, n, symbol, mass_u, mass_unc_u, half_life_s, half_life_unc_s, abundance, modes[{mode, branch, q_kev, q_unc_kev, spectrum_cdf}], source{mass, decay, url}`.
 - `reference/spectra.subatomic.v1.json` — per element: strong lines `{wavelength_nm, rel_intensity, source}`; hydrogen marked `rydberg: true`.
 - `reference/xray.subatomic.v1.json` — per element: `{k_alpha_ev, k_beta_ev, source}`.
-- `reference/stopping.subatomic.v1.json` — ESTAR/ASTAR stopping power vs energy for water and argon, labelled illustrative.
+- `reference/stopping.subatomic.v1.json` — ESTAR/PSTAR/ASTAR stopping power vs energy, labelled illustrative: dry air from task 3.27 (the Track_Renderer's slowing-down), extended with water and argon by task 7.2.
+- Checkpoint 2 additions:
+  - `reference/nuclides.full.v1.json` → `wasm-kernel/src/tables/nuclides_full.bin` + `nuclides_full.inc` and `src/data/nuclidesFull.json` (the Full_Tier, Component 14).
+  - `reference/ionization.subatomic.v1.json` → `wasm-kernel/src/tables/ionization.inc` and `src/data/ionization.js` (Component 17).
+  - `reference/capture.subatomic.v1.json` → `wasm-kernel/src/tables/capture.inc` (Component 18).
+  - `src/data/elementsAll.js` from `scripts/tables/elements/` (Component 15).
+  - `src/data/stopping.js` (a page copy of the dry-air stopping table for the Bragg brightness).
+  - Each has a `check.js` that regenerates it from the cached or committed sources and fails on any difference. Each runs in the Check_Command `spec` stage as a `tables` extension, with its paths in the `clearstack.spec.js` watch list.
 - Generators `scripts/tables/subatomic/build.js` and `check.js`; the check runs in the Check_Command `spec` stage and fails on any JSON↔include mismatch or any missing source/uncertainty (Property 9).
 - As built (task 1.4):
   - *Sources and cache.* `build.js` downloads with `/usr/bin/curl -sL -o` the AME2020 `mass_1.mas20.txt` (masses, Q_β) and `rct1.mas20.txt` (Q_α) and the NUBASE2020 `nubase_4.mas20.txt` (half-lives, branches, abundances, isomers) from `https://www-nds.iaea.org/amdc/ame2020/`, and the ENSDF decay radiations of each radioactive Nuclide from the IAEA LiveChart API (`https://nds.iaea.org/relnsd/v1/data?fields=decay_rads&nuclides=<A><sym>&rad_types=<bm|bp|a|g>`, 28 files for 7 parent keys; ²⁴Na and ²⁴ᵐNa share `24na`). All were retrieved 2026-12-10. They are cached, not committed, in `.check/tables/subatomic/sources/` (git-ignored, as the EEQBC Fortran inputs of realism task 5.34 are kept out of the tree), with a `manifest.json` of URL, retrieval date and SHA-256. The committed JSON repeats that metadata per file. A file already cached is not fetched again, `--offline` refuses the network, and `--refresh` downloads everything again. The LiveChart API returns the same rows in a varying order, so the cache stores each CSV with its data rows sorted and the build orders fed levels by energy; two `--refresh` runs give byte-identical outputs.
@@ -705,7 +1074,7 @@ Atom_Capacity for the new per-atom buffers follows the current `MAX_ATOMS` sizin
 
 ### New wasm exports
 
-`wasm_set_subatomic(on)`, `wasm_tickle(slot, op)`, `wasm_comp_events()`, `wasm_set_decay_scale(s)`, `wasm_decay_log()`, `get_composition()`, `get_particles()`, `wasm_emit_photon(x, y, dir, wl_nm)`, `wasm_emit_electron(x, y, dir, ke)`, `wasm_source(slot, z, n)`, `wasm_irradiate(slot, kind)`.
+`wasm_set_subatomic(on)`, `wasm_tickle(slot, op)`, `wasm_comp_events()`, `wasm_set_decay_scale(s)`, `wasm_decay_log()`, `get_composition()`, `get_particles()`, `wasm_emit_photon(x, y, dir, wl_nm)`, `wasm_emit_electron(x, y, dir, ke)`, `wasm_source(slot, z, n)`, `wasm_irradiate(slot, kind)`. Checkpoint 2: `wasm_emit_nucleon(kind, x, y, z, dx, dy, dz, spectrum, ke, count)`, `wasm_set_cross_section_scale(k)`, `get_track_verts()`, `get_photon_rays()`.
 
 ## Correctness Properties
 
@@ -849,6 +1218,58 @@ Numbering is for this spec and restarts at 1. Each property below is implemented
 
 **Validates: Requirements 16.6**
 
+### Checkpoint 2 revision
+
+The prework for Requirements 26–35 and the amended criteria found that the table criteria (7.6, 26.1–26.4, 30.1–30.3, 31.3) are all "the generated table equals its source, is cited and flagged, and the tiers agree". Property 9 already states that for every Reference_Table, and the glossary now names the Full_Tier, the Ionization_Table and the Capture_Table as Reference_Tables, so they extend Property 9 rather than adding a property. Free-neutron decay (31.2) extends Property 10, the medium column (13.3) extends Property 14, the any-Z fallback (28.7) extends Property 5 to Z 118, and beam Commands (33.3) extend Property 6. The remaining universal criteria reduce to the eight properties below.
+
+### Property 22: Composition operations follow the two-tier Nuclide_Table
+
+*For all* atoms (Z, N, e) the kernel accepts and all nucleon operations, the operation is accepted exactly when the target (Z′, N′) has a Full_Tier ground state that is not a Particle_Unbound_Nuclide and Z′ ≤ 118. An accepted operation takes the target's mass and stability from the Detailed_Tier when it has a row there and from the Full_Tier otherwise. A refused operation returns `unbound` for a listed resonance, `noNuclide` for a (Z′, N′) outside the listed range, or `zAboveMax`, and leaves every atom column, the composition, External_Work, the event log, and the queue unchanged.
+
+**Validates: Requirements 26.9, 26.10, 27.1, 27.2, 27.4**
+
+### Property 23: The cloud draws the composition's electrons and a bare nucleus draws none
+
+*For all* Z from 1 to 118 and e from 0 to Z plus the bound-anion limit, with the partial charge equal to Z − e, every occupied valence subshell of the drawn cloud has a mixture, the cloud's total electron weight equals the valence electron count of the e-electron configuration (zero exactly when e = 0), and for each fixed e ≤ 18 the electron-weighted mean cloud radius is non-increasing in Z. *For all* atoms of the 16 page elements with a partial charge between −2 and +3, the drawn mixture equals the mixture drawn before the revision.
+
+**Validates: Requirements 29.1, 29.2, 29.3, 29.8, 29.10**
+
+### Property 24: Electron operations book the Ionization_Table energies and round-trip to zero
+
+*For all* atoms of net charge q and all electron operations: a remove-electron operation books dE = +IE(Z, q); an add-electron operation books dE = −IE(Z, q − 1) when q ≥ 1 and dE = −EA(Z) when q = 0 and the anion is bound; an add-electron operation that would make an Unbound_Anion is refused and changes nothing. Every accepted operation leaves the energy-ledger sum unchanged, and a remove-electron operation followed by an add-electron operation books dE values that sum to exactly zero.
+
+**Validates: Requirements 30.4, 30.5, 30.6, 30.7, 30.9, 30.10**
+
+### Property 25: Captures conserve baryon number, charge, momentum, and energy
+
+*For all* neutron and proton captures on any target the Nuclide_Table holds, the nucleon count and the charge of the incoming nucleon plus the target equal those of the product atom plus the emitted photons exactly, the momentum agrees within 1e-9 relative, and the total energy (rest masses, kinetic energies, and photon energies) agrees within 1e-6 relative.
+
+**Validates: Requirements 31.5, 31.8, 32.2**
+
+### Property 26: Capture decisions follow the cross-section model and the Coulomb barrier
+
+*For all* nucleon kinetic energies, targets, Cross_Section_Scales, and keyed draws, a neutron is captured exactly when the draw is below p = 1 − exp(−σ_th·√(0.0253 eV/E)·k/(π r²)), and a proton is captured exactly when its centre-of-mass energy exceeds the Coulomb_Barrier and the draw is below the probability from the stated proton cross section; in particular no proton below the barrier, and therefore no thermal proton, is ever captured.
+
+**Validates: Requirements 31.4, 31.9, 32.2, 32.5**
+
+### Property 27: Unbound nuclei fall apart at once and conserve nucleons and charge
+
+*For all* compositions that reach a Particle_Unbound_Nuclide through an operation, a decay, or a capture while Unbound_Breakup is provided, after the same frame boundary the atom holds a bound Nuclide, every emitted nucleon is a Radiation_Particle, the nucleon count and the charge of the final atom plus the emitted nucleons equal those of the unbound composition, and each emission step balances momentum within 1e-9 relative.
+
+**Validates: Requirements 27.5, 27.6, 27.7**
+
+### Property 28: Track opacity decays monotonically and neutral particles leave no track
+
+*For all* sequences of Snapshot track vertices and wall-clock times, the drawn opacity of every segment is non-increasing in its age and zero at and after the maximum age, the Track_Buffer never holds more than its capacity, no segment belongs to a photon, neutron, or neutrino, and the kinetic energy along the vertices of one charged particle never increases.
+
+**Validates: Requirements 34.2, 34.3, 34.8, 34.10, 34.12**
+
+### Property 29: Photon energy and wavelength round-trip and the palette is monotone in energy
+
+*For all* photon energies from 10⁻³ eV to 10⁸ eV, converting the energy to a wavelength with λ = hc/E and back returns the energy within 1e-12 relative, the palette position is non-decreasing in energy, and every energy in the visible band maps to the spectral colour of its wavelength.
+
+**Validates: Requirements 35.3, 35.7**
+
 ## Error Handling
 
 - **Invalid composition operation.** `apply_op` validates before mutating; on `ZBelowOne`, `NNegative`, `NeNegative`, `NoNuclide`, or `BadSlot` it returns the error and leaves the atom unchanged (Property 4). `wasm_tickle` returns the code; the Inspector disables a button that would be invalid for the selected atom.
@@ -858,18 +1279,26 @@ Numbering is for this spec and restarts at 1. Each property below is implemented
 - **Scene rejection.** A scene whose Subatomic_Layer preset is incompatible with the box (for example a long-range electrostatics preset on a small box, inherited from realism) is rejected at load with a message naming the box, leaving the state empty, as `load_scene_checked` already does.
 - **Reference-table failure.** `scripts/tables/subatomic/check.js` exits non-zero naming the entry when a generated include differs from its JSON source or an entry lacks a source or uncertainty (Property 9); it runs in the Check_Command `spec` stage.
 - **Snapshot version mismatch.** `simProtocolDecode.js` reads the header version and decodes a version-1 Snapshot (no composition or particle blocks) without error, so an older worker build still renders.
+- **Checkpoint 2 additions.**
+  - *Unbound nuclides and anions.* `unbound` (11) and `unboundAnion` (12) join the `CompError` codes. Both validate before any write, so a refusal changes nothing (Properties 22, 24). The Inspector turns each code into a teaching reason (Components 14 and 17). From task 3.19 on, `unbound` is no longer returned, because Unbound_Breakup accepts the composition.
+  - *Nuclide_Page_Data fetch failure.* `loadFullTier()` resolves to an empty map after a failed fetch, logs one warning, and never retries within the page load. The Inspector shows the Snapshot flags with "decay data unavailable" (Req 26.8).
+  - *Missing table values.* An ionization stage with no NIST value uses the Slater estimate with its flag. An unlisted (Z, N) uses the liquid-drop mass with its flag. A nuclide with no Capture_Table row has no capture. None of these can produce a NaN or an error.
+  - *Track and ray caps.* The Snapshot vertex and ray blocks drop new entries past `MAX_TRACK_VERTS` and `MAX_PHOTON_RAYS` and count them in the Observables. The Track_Buffer overwrites its oldest segment. Neither stops the run or allocates.
+  - *Recoil kicks.* An MeV capture γ or an α decay can give an atom 10²–10⁵ eV of recoil. The kick is applied in full, so momentum closes; the finiteness guard stops the step with a fault code if the integrator ever produces a non-finite value (Property 14).
 
 ## Testing Strategy
 
 ### Libraries and placement
 
 - **Rust kernel:** `proptest` for properties (256 cases for pure functions, 100 for kernel-state properties, 32 for binary-spawning parity), example/edge tests with `#[test]`, and an `alloc.rs`-style no-allocation test extended to the new engines. Files under `wasm-kernel/tests/` (for example `subatomic_inactive.rs`, `composition_ops.rs`, `decay_conservation.rs`, `particles_closure.rs`, `excitation_lines.rs`, `xray_moseley.rs`, `start_hashes.rs` extension).
-- **JavaScript:** `node --test` with `fast-check` for snapshot round-trip and worker parity; web-test-runner for the Inspector, the Radiation toolbar, particle rendering, and the Geiger channel. Every JS/CSS file added or changed passes `node scripts/spec.js code lines|tests|imports` (≤150 lines, `#` aliases; worker-scope relative imports). Never run `node scripts/spec.js all`.
+- **JavaScript:** `node --test` with `fast-check` for snapshot round-trip and worker parity; web-test-runner for the Inspector, the Radiation toolbar, particle rendering, the Track_Renderer, and the Geiger channel. Every JS/CSS file added or changed passes `node scripts/spec.js imports` when its task completes (`#` aliases; worker-scope relative imports). The line limits (code 150, tests 300, docs 500) are the File_Size_Gate, applied at each checkpoint after the tests pass (Component 20). Never run `node scripts/spec.js all`.
+- **Checkpoint 2 property tests.** Property 22 in `wasm-kernel/tests/composition_tiers.rs` (proptest, 256 cases; the reference set is built from `reference/nuclides.full.v1.json`). Property 23 in `src/sim/splat/compositionCloud.test.js` (fast-check, 200 runs). Property 24 in `wasm-kernel/tests/electron_energy.rs` (256 cases). Properties 25 and 26 in `wasm-kernel/tests/capture_conservation.rs` and `capture_decisions.rs` (100 cases each, kernel state). Property 27 in `wasm-kernel/tests/unbound_breakup.rs` (100 cases). Properties 28 and 29 in `src/sim/trackBuffer.test.js` and `src/sim/particlePalette.test.js` (fast-check, 200 runs). The Property 9 extension for the Full_Tier, the Ionization_Table and the Capture_Table goes in `scripts/tables/subatomic/fullTier.test.js` and `wasm-kernel/tests/nuclide_full.rs`.
 - **Validation and parity:** `scripts/validate/tests/subA.js`…`subD.js` register the Target_Tests; `scripts/diag/parity-presets.js` and `scripts/parity/experiments.js` extend to the new scenes and presets; `scripts/golden/capture-start.js --check --add-new` guards the manifest.
 
 ### Dual approach
 
-- **Property tests** (the 21 properties) verify the universal guarantees: backward-compat regression, derived identity, round-trips, parity, determinism, conservation, closure, thresholds, and the Rydberg/Moseley relations.
+- **Property tests** (the 29 properties) verify the universal guarantees: backward-compat regression, derived identity, round-trips, parity, determinism, conservation, closure, thresholds, the Rydberg/Moseley relations, and from checkpoint 2 the two-tier op acceptance, the composition clouds, electron energies, capture, unbound breakup, track fading, and the photon palette.
+- **Not property-tested (checkpoint 2).** The table and blob sizes (Req 26.5, 26.6) and the fit `--check` runs are smoke checks. The Inspector texts, the 118 Element_Display_Records (exhaustive examples over all Z), the Neutron_Source, the Cloud_Chamber_View and the track styles are example or browser tests. The track draw budget is a perf harness Target_Test. The iodine-128 half-life is a Validation_Suite Target_Test.
 - **Unit and example tests** cover the concrete mechanisms the properties do not: the flag plumbing, CLI print columns, each decay mode with a fixed key, each interaction path, the version-1 decode fallback, the Illustrative_Marker presence, and the toolbar/audio wiring.
 - **Integration tests** (Validation_Suite Target_Tests) compare measured quantities with the sourced Reference_Tables: half-life fit, Moseley Kα trend, hydrogen Balmer lines, photoelectric threshold, Compton shift, and 511 keV annihilation.
 - **Performance tests** (perf harness Target_Tests) measure the Reference_Device frame rate for `knallgas_3d` (≥57 fps) and `water_liquid` (≥28.5 fps) with the flag on, and the CLI mean frame time for `water_cluster` and `knallgas_3d` (≤1.05× start-of-feature). A single measurement each; running them 100× adds no value.
@@ -885,6 +1314,11 @@ UI wiring (Inspector fields, toolbar context, particle sprites, audio routing), 
 - **R3. Energy closure with illustrative cross sections.** Illustrative magnitudes must still conserve energy and momentum per event. Mitigation: the ledger and the per-event momentum balance are enforced in code and checked by Property 14, independent of the cross-section magnitude.
 - **R4. Scope creep from "as much as we can".** Mitigation: Phase E items are documentation only (Req 24); each phase has a checkpoint, and the open decisions below bound the first build.
 - **R5. Coexistence with parked realism physics.** The composition type overlaps the realism Phase C sketch. Mitigation: this spec owns composition behind its flag, builds presets on the current `BASELINE` without editing it, and does not touch the parked gates; a later realism resume converges on the same type.
+- **R6. Wasm and repository growth (checkpoint 2).** The Full_Tier adds about 160 KB to the Wasm_Build and about 0.5–0.7 MB of committed JSON. Mitigation: the budgets of Req 26.5 and 26.6, measured by tasks 11.1 and 11.3, with OD8 options if they fail. The binary blob is opaque in diffs, but the JSON next to it is reviewable, and `check.js` proves that the two agree.
+- **R7. Silent change of existing resolutions.** A Full_Tier lookup could re-resolve existing atoms (natural Br would become ⁸⁰Br). Mitigation: D13's Detailed-first rule, Property 1 (the start hashes) and `composition_model.rs`'s every-catalog-atom resolution test.
+- **R8. Estimated data shown as fact.** 369 ground-state half-lives and 1008 masses are estimated from systematics. Mitigation: the `estimated` flags, the `ESTIMATED` Snapshot bit, and the Illustrative_Marker in the Inspector.
+- **R9. Electron-affinity transcription.** Ning and Lu 2022 has no machine-readable form. Mitigation: a committed CSV with the paper's reference keys, read twice by separate passes, plus `check.js` sanity rules; OD10 lists the alternatives.
+- **R10. Large recoils in the MD.** Capture γ recoils and α recoils are 10²–10⁵ eV, while the force field is tuned for eV-scale chemistry. Mitigation: they are physical (the Szilard–Chalmers effect) and kept in full for momentum closure. The finiteness guard and Property 14 watch the integrator, and the activation scene's Target_Test runs over many seeds.
 
 ## Open Decisions
 
@@ -899,17 +1333,32 @@ Recorded with a recommended default and the alternatives, per the maintainer's s
 - **OD7. X-ray inner-shell model.** *Default:* a single K-shell vacancy per atom with Kα/Kβ fill, Moseley or tabulated energies. *Alternatives:* L-shell lines and multi-vacancy cascades. *Reason:* Kα/Kβ is the classic X-ray-tube result; higher shells are a later addition.
 - **OD8. First build order of Phase B scenes.** *Default:* tritium decay first (simplest, one mode, clean β⁻ spectrum and the ³He product), then the decay chain. *Alternatives:* start with an α emitter for the visible recoil. *Reason:* tritium is the maintainer's named demo and the smallest conservation test.
 
+Open decisions added at checkpoint 2:
+
+- **OD9. Unmodelled decay modes.** *Default:* model α, β⁻, β⁺, EC, IT, direct n/2n/p/2p, and β-delayed n/p as two steps. Spontaneous fission, cluster emission and double β decay are listed in the Inspector, and the modelled branches are renormalised with an Illustrative_Marker. *Alternatives:* treat an unmodelled branch as "no decay" (the atom stays, which understates the rate); or add fission fragments now (that is Phase E item 3). *Reason:* it keeps the half-life honest and affects very few nuclides a sandbox reaches.
+- **OD10. Electron-affinity source.** *Default:* Ning and Lu, J. Phys. Chem. Ref. Data 51, 021502 (2022), transcribed into a committed CSV. *Alternatives:* Andersen, Haugen and Hotop (1999), which is older and also needs transcription; Rienstra-Kiracofe et al. (2002), which is broader and includes molecules; or the PubChem periodic-table JSON, which is machine-readable but has weaker per-value provenance. *Reason:* the newest critical compilation, and it marks the unbound anions that Req 30.7 needs.
+- **OD11. Capture cross-section source and channels.** *Default:* NIST NCNR (Sears 1992) thermal absorption, used as (n,γ) except for the four nuclides whose absorption is a charged-particle reaction (³He, ⁶Li, ¹⁰B, ¹⁴N), which are marked and not captured in v1. *Alternatives:* ENDF/B-VIII.0 MT102 at 0.0253 eV, which is exact (n,γ) for every nuclide but needs an ENDF-6 parser and about 557 files; or modelling ¹⁰B(n,α)⁷Li and ¹⁴N(n,p)¹⁴C now, which are good teaching reactions and are how ¹⁴C is made. *Reason:* one small, citable, fetchable table; the charged-particle channels can follow on the same machinery.
+- **OD12. Mass of an unlisted (Z, N).** *Default:* the Bethe–Weizsäcker liquid-drop formula with one fixed textbook coefficient set, marked Illustrative, used only for Unbound_Breakup and the op dE. *Alternatives:* refuse such ops even in Phase B; or use a modern mass model (FRDM). *Reason:* it keeps every op finite and conserving, and these nuclei last less than a frame.
+- **OD13. Cloud screening constants.** *Default:* keep Slater's rules (Component 16). *Alternatives:* Clementi–Raimondi exponents for neutral atoms up to Z 86, with Slater's rules for ions and heavier elements. *Reason:* Clementi–Raimondi would change every committed cloud and cover only neutral atoms; Slater's rules already size the committed fits.
+- **OD14. Configuration rule for d- and f-block cations.** *Default:* the clouds keep the renderer's rule (lose the highest n first, so Fe²⁺ is [Ar] 3d⁶), and the Inspector keeps the kernel's isoelectronic Madelung occupancy with its Illustrative tag. *Alternatives:* make both use one rule; changing the kernel's `subshell_occupancy` would also change what the Excitation_Engine reads later. *Reason:* both are approximations for these ions, the two agree for every e ≤ 18, and neither change is needed for the feedback.
+- **OD15. Capture γ cascade and the proton radiative share.** *Default:* 1–3 photons with randomly split energies, and f_γ = 10⁻² of the sharp-cutoff fusion cross section for (p,γ), both illustrative. *Alternatives:* the measured prompt-γ lines of the EGAF database for a few targets; a Gamow tunnelling factor below the barrier. *Reason:* the teaching points are the energy scale and the barrier, not the line list; tunnelling is roadmap item 5.
+- **OD16. Track fade clock.** *Default:* wall-clock time with the clock held while the simulation is paused, τ = 0.5 s, t_max = 2 s, 16 384 segments. *Alternatives:* simulated time (tracks would fade within femtoseconds of simulated time and never be seen); a user-set persistence. *Reason:* a cloud-chamber trail is a visual memory, and holding it while paused lets a user inspect a frame.
+- **OD17. `.check/` and the File_Size_Gate.** *Default:* the gate looks only at files the feature added or changed outside `.check/`, and `.env` is left as it is. *Alternatives:* add `.check` to `SPEC_IGNORE_DIRS` in `.env`, so `spec.js` stops reporting scratch files (a one-line config change for the maintainer). *Reason:* it is a project setting, and this spec does not change project settings.
+
 ## Future Work (deferred roadmap, out of scope for this spec — Req 24)
 
 Recorded, not built. No task in this spec implements any of these.
 
 1. **Nucleon and quark structure inside the nucleus.** Give the nucleus explicit protons and neutrons (and illustrative quark triplets, as the Inspector already draws) with a binding model, so the mass defect and the exploding erase have a physical basis. First, because the exploding erase and fission/fusion depend on a binding-energy model.
 2. **The exploding erase.** The canvas-first-ui spec deferred an erase that, once nuclei are modelled, releases the nuclear Binding_Energy_Release (the mass defect from the Nuclide_Table) as particles that affect neighbours. Built on item 1; it is the maintainer's named "sounds like fun" feature. It reuses the Particle_System and the Impulse_Channel; the energy is the mass defect, so it needs the binding model to be honest rather than a fixed number.
-3. **Fission and fusion.** Neutron-induced fission and light-nucleus fusion, with the Q-values from the Nuclide_Table. After item 1; shares the decay and particle machinery.
+3. **Fission and fusion.** Neutron-induced fission and light-nucleus fusion, with the Q-values from the Nuclide_Table. After item 1; shares the decay and particle machinery. The checkpoint 2 capture machinery (Component 18) is its foundation (Req 24.5).
+   - *What exists after Phase B.* Nucleon particles, the Coulomb_Barrier gate, Compound_Nucleus formation with exact momentum merge, γ de-excitation with exact two-body recoil, the Cross_Section_Scale, and per-capture conservation checks (Property 25).
+   - *D + T needs three additions.* Deuteron and triton particles (the proton kind with A = 2 or 3), a two-body breakup channel in place of `gamma_cascade` (⁵He* → α + n, Q = 17.6 MeV), and a Gamow tunnelling factor in place of the sharp 0.44 MeV barrier.
+   - *Fission needs more.* A fragment-yield table and a multi-body breakup.
 4. **Pair production.** A high-energy photon near a nucleus producing an electron-positron pair — the inverse of the annihilation this spec builds. After the X-ray/γ work of Phase D, since it needs γ photons above 1.022 MeV.
 5. **Tunnelling.** The realism-expansion spec already designs and plans hydrogen tunnelling (its Requirement 36, the Feynman–Hibbs `fh-tunnel` preset, parked before its Phase D). This roadmap does not duplicate it; if a subatomic tunnelling demo is wanted (for example α-decay tunnelling through the Coulomb barrier), it builds on item 1 and cites the realism tunnelling model. Noted per Req 24.2.
 6. **Spin and Stern–Gerlach.** Give particles a spin label and a Stern–Gerlach scene that splits a beam in an inhomogeneous field. After the charged-particle field option (OD2); mostly a rendering and a field addition.
-7. **Pauli shell-filling visualisation.** Show the electron configuration filling shells by the Pauli principle, tied to the existing orbital-cloud renderer. A UI addition on the composition model; low physics risk.
+7. **Pauli shell-filling visualisation.** Show the electron configuration filling shells by the Pauli principle, tied to the existing orbital-cloud renderer. A UI addition on the composition model; low physics risk. The checkpoint 2 Composition_Clouds (Component 16) already draw the e-electron configuration for any Z; this item adds the step-by-step filling view on top.
 8. **The double slit.** An interference demo for photons or electrons. Last, because it needs a wave treatment the classical kernel does not have and is the furthest from the current model.
 
 **Ordering reason:** items 1–4 form a dependency chain rooted in a nuclear binding model (nucleons → erase/fission/fusion → pair production), which is the maintainer's main excitement and unlocks the most confirmed behaviours; items 5–7 are smaller additions on the models this spec and realism build; the double slit (8) is last because it needs physics outside the classical kernel.

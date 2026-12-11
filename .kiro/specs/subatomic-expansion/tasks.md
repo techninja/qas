@@ -10,7 +10,12 @@ The work runs in five phases, each ending with a checkpoint that stops for the m
 4. **Phase D — Electrons and X-rays.** The Xray_Table and stopping-power table, the Electron_Gun, the Xray_Engine (characteristic Kα/Kβ and bremsstrahlung), the X-ray-tube scene, the Moseley target, and the performance verification.
 5. **Phase E — Deferred roadmap only.** Record the later phases without building them.
 
-Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and JavaScript ES modules in `scripts/` and `src/` (tests with `node --test` + `fast-check`, browser tests with web-test-runner). Every JS/CSS file added or changed passes `node scripts/spec.js code lines|tests|imports` (≤ 150 lines, `#` import aliases; worker-scope files use relative imports); no task runs `node scripts/spec.js all`. Rust kernel files stay modular in the `physics::` layout.
+**Checkpoint 2 revision.** Two additions come from the maintainer's feedback on Phase A:
+
+- **Phase A follow-ups** (tasks 11–12, numbered 11 onward because 1–10 are used, run after checkpoint 2 and before Phase B). They add the Full_Tier of the Nuclide_Table, so every known nuclide is reachable; teaching reasons for unbound nuclides; Element_Display_Records for all 118 elements; Composition_Clouds that follow e and Z; and the composition docs with the "what if it fused" note. Checkpoint 12 closes them.
+- **Phase B additions** (tasks 3.17–3.34, listed after 3.16; the graph runs 3.17 first in Phase B). They add the Ionization_Table, so electron ops book real energies; Unbound_Breakup; nucleon particles; neutron and proton capture with the Coulomb barrier; charged-particle slowing-down and scattering; the cloud-chamber Track_Renderer, Photon_Rays and the photon energy palette; the Neutron_Source; and the iodine neutron-activation scene.
+
+Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and JavaScript ES modules in `scripts/` and `src/` (tests with `node --test` + `fast-check`, browser tests with web-test-runner). Every JS/CSS file added or changed passes `node scripts/spec.js imports` when its task completes (`#` import aliases; worker-scope files use relative imports). Keep modules small and split along real seams as you go. The line limits are the File_Size_Gate (code 150, tests 300, docs 500 lines; design Component 20): during a task a file over its limit is recorded as a flag in the task's as-built notes and the task continues, and each checkpoint, once the tests pass, decomposes every changed file that is over its limit before it commits. No task runs `node scripts/spec.js all`. Rust kernel files stay modular in the `physics::` layout.
 
 **Opt-in, byte-identical off (every task).** Every new process is gated by `State.subatomic`; while off, `state_hash`, the Golden_Test, and the Start_Hash_Manifest are byte-identical (Property 1). New scenes set the flag on and get their own golden baselines and manifest cells via `capture-start.js --add-new`. No task edits an existing KernelConfig_Preset, scene, or the realism-expansion parked physics.
 
@@ -95,19 +100,97 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 7: Runs are reproducible across repeats**
     - **Validates: Requirements 6.3**
 
-- [-] 2. Checkpoint - Phase A composition
+- [x] 2. Checkpoint - Phase A composition
   - `npm run check` passes; the Golden_Test and Start_Hash_Test pass (Property 1); the 15 Gate_Tests pass; the composition demo scene round-trips CLI/Wasm/Worker; the Inspector shows p/n/e and nuclide. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. Phase B: Decay and particles
-  - [ ] 3.1 Implement the Energy ledger
-    - `wasm-kernel/src/physics/ledger.rs`: the eight columns (atom KE, PE, particle KE, rest-mass, ionization, escaped, thermostat, external); Observables extension with `ledger_sum`, `ledger_drift_max`, and the overflow counters
-    - Design Component 6, D7
-    - _Requirements: 13.3, 13.4_
+- [ ] 11. Phase A follow-ups (checkpoint 2 feedback)
+  - [x] 11.1 Build the Full_Tier of the Nuclide_Table
+    - `scripts/tables/subatomic/`: make `parseAmdc.js::parseAmeMass` read all 3558 AME2020 rows (the 1008 estimated rows are 129 characters long and are skipped today), with a test; add AME2020 `rct2_1.mas20.txt` (S_n, S_p) to `sources.js` and the cache
+    - Select every NUBASE2020 ground state and every isomer (i = 1–6 with an isomer letter) with t½ ≥ 1 ms or stable: 4379 entries expected. Assemble each with mass, half-life (text, unit, uncertainty, seconds; flags estimated, limit, none), abundance, modes (kind, branch text with uncertainty, unknown and approx flags, daughter, Q with uncertainty), the `unbound` flag by design Component 14's rule (108 ground states expected), and the Detailed_Tier link
+    - Write `reference/nuclides.full.v1.json` (one entry per line), `wasm-kernel/src/tables/nuclides_full.bin` (24-byte nuclide and 8-byte mode records, per-Z offsets and N ranges) with `nuclides_full.inc`, and `src/data/nuclidesFull.json`; the Detailed_Tier outputs stay byte-identical
+    - `check.js` regenerates both tiers in memory from the cache and fails on any byte difference; it also checks tier agreement and that the Q-values computed from the masses match AME2020 within 1 eV plus the uncertainty. Add the new files to the `tables` watch paths in `clearstack.spec.js`
+    - Measure and record the sizes against the budgets: JSON ≤ 700 KB, blob ≤ 176 KiB, page data ≤ 192 KB and ≤ 48 KB gzip
+    - _Requirements: 26.1, 26.2, 26.3, 26.4, 26.5, 26.6, 27.1, 7.4, 7.5, 7.6, 7.7_
 
-  - [ ] 3.2 Implement the Decay_Engine and Decay_Clock
-    - `wasm-kernel/src/physics/decay.rs`: per-Nuclide λ and per-frame `p = −expm1(−λ·s·Δt_frame)`; keyed draws on the `Decay` stream; modes α, β⁻, β⁺, EC, γ; `Decay_Log` (`MAX_DECAY_LOG = 256`) with overflow counting; `st.decay_scale`; CLI `--decay-scale` and Decay_Events in `--events`; `wasm_set_decay_scale`, `wasm_decay_log`
+  - [ ]* 11.2 Write the property test for the Full_Tier tables
+    - `scripts/tables/subatomic/fullTier.test.js` and `wasm-kernel/tests/nuclide_full.rs`: sampled source rows equal their entries, every estimated, limit and unknown value is flagged, Detailed and Full rows agree, and the blob decodes to the JSON projection
+    - **Property 9: Generated tables equal their source and are fully cited** (Full_Tier extension)
+    - **Validates: Requirements 7.4, 7.5, 7.6, 26.1, 26.2, 26.3, 26.4**
+
+  - [~] 11.3 Read the Full_Tier in the kernel and accept every bound nuclide
+    - `wasm-kernel/src/physics/nuclides.rs`: zero-copy `full` accessors over `include_bytes!`, a per-Z binary search, `detailed(k)`, `max_z()` = 118, and Q-values from the masses. `Composition.nuclide` becomes a Full_Tier row index
+    - `natural_nuclide` searches the Detailed_Tier first, so natural Br stays ⁷⁹Br and every catalog atom resolves as before; unsupported Pb becomes ²⁰⁸Pb and Po ²⁰⁹Po (update the `composition_model.rs` pins)
+    - `composition_api` validation uses the Full_Tier; add the `ESTIMATED` flag (32) to `composition.rs` and `simProtocolLayout.js::COMP_FLAG`; `--atoms` prints nuclide symbols for any Z
+    - Rebuild the Wasm (`node scripts/build-wasm.js`) and record its growth from the baseline 432,795 B (164,895 B gzip, sha256 `575bcf30…`) against 192 KiB and 72 KiB gzip
+    - Confirm that `capture-start.js --check` (5078 identical, 62 within `allowed_changes`, 8 rejections), `parity-presets.js baseline` and the Gate_Tests are unchanged
+    - _Requirements: 26.9, 26.10, 3.6, 4.1, 4.3_
+
+  - [~] 11.4 Refuse unbound nuclides with teaching reasons
+    - Kernel: `CompError::Unbound` (11) for a listed resonance, `noNuclide` (8) for a (Z, N) outside the listed range, and `zAboveMax` (4) for Z > 118. `wasm_tickle` returns them and the CLI `[tickle]` line names them
+    - `src/sim/inspectorComp.js`: the reasons of design Component 14, with the nearest bound isotope from `src/data/nuclides.js` or the Nuclide_Page_Data, the ²He wording, and the Z > 118 message. Add the +p/+n button tooltip: the button places the nucleon directly, a free proton needs the Coulomb barrier energy, and a slow neutron needs none
+    - `scripts/parity/compareComp.js` reason names follow the new codes
+    - _Requirements: 27.2, 27.3, 27.4, 32.4_
+
+  - [ ]* 11.5 Write the property test for two-tier op acceptance
+    - `wasm-kernel/tests/composition_tiers.rs`
+    - **Property 22: Composition operations follow the two-tier Nuclide_Table**
+    - **Validates: Requirements 26.9, 26.10, 27.1, 27.2, 27.4**
+
+  - [~] 11.6 Lazy-load the Nuclide_Page_Data in the Inspector
+    - `src/sim/nuclideFull.js` (`loadFullTier`, `fullTierEntry`); `inspectorComp.js` fetches the data on the first composition with no `nuclides.js` row and re-renders when the fetch settles, with the loading and unavailable states
+    - The stability line for Full_Tier-only nuclides, for example ¹²⁸I "radioactive · β⁻ / β⁺+EC · t½ 24.99 min"; estimated and limit values carry the Illustrative_Marker
+    - Browser tests with a stubbed fetch: one fetch per page load, the loading and failed states, ¹²⁷I + p → ¹²⁸Xe stable, and ¹²⁷I + n → ¹²⁸I with its branches
+    - _Requirements: 26.7, 26.8, 26.11, 26.12_
+
+  - [~] 11.7 Add the Element_Display_Records and name every atom by Z
+    - `scripts/tables/elements/build.js` and `check.js`: Jmol `PAL.java` colours (cached), Pyykkö–Atsumi radii from a committed CSV, and IUPAC names, written to `src/data/elementsAll.js` with its sources; a `tables` extension in `clearstack.spec.js`
+    - `src/sim/atomDraw.js` uses the record of the composition Z for any Z (grey with "no standard colour" for Z 110–118) and keeps the Unsupported_Element tag; the Inspector card names the element; `sandboxAudioTool.js` and `audioSpecies.js` pass the composition Z's symbol to the Element_Note
+    - Naming parity: `bin/qas_sim/molecules.rs::sym`, `src/sim/simCoreReads.js::products` and `scripts/parity/compareComp.js::mirrorSymbol` name an Unsupported_Element by its Z; confirm that every Start_Hash_Manifest cell is unchanged
+    - _Requirements: 28.1, 28.2, 28.3, 28.4, 28.5, 28.6, 28.7_
+
+  - [ ]* 11.8 Write unit and browser tests for any-Z naming and drawing
+    - Every Z 1–118 has a record and a period, group and block. A transmuted ¹²⁸Xe draws, labels, names and voices as Xe in the canvas, the Inspector, the classifier and the HUD product rows. The CLI molecules line, the worker Product_Counts and the harness mirror agree on Xe. Layer-off scenes keep every draw call
+    - _Requirements: 28.3, 28.4, 28.5, 28.6_
+
+  - [~] 11.9 Extend the orbital fits through the existing pipeline
+    - `scripts/orbitals/fitOrbitalsExt.js` with `--check`, reusing `build.js`, `modules.js` and `emit.js`: Density_Mode fits for He, Li, Be, B and Ne; the n* = 4.2 set (s, p, sp, sp², sp³, d); and the d sets at n* = 3.7 and 4.0. It writes `src/sim/splat/orbitalShapes3_7d.js`, `orbitalShapes4d.js`, `orbitalShapes4_2*.js`, `orbitalDensityExt.js` and `orbitalFitsExt.js`, every fit within the ORBITAL_FIT_BOUND of 0.1
+    - Run `node scripts/orbitals/fitOrbitals.js --check` and confirm every committed module is byte-identical; record the extension's worst errors and run time
+    - _Requirements: 29.5, 29.6, 29.7_
+
+  - [~] 11.10 Draw Composition_Clouds for every Z
+    - `splatCharge.js::chargeStates` clamps to [minState(Z), Z]; `splatElements.js::splatElementOfZ` covers Z 1–118 from `elementsAll.js` and `DISPLAY_ELEMENTS`; `orbitalFitLookup.js` reads `ORBITAL_SHAPES_EXT` and gives an f subshell the spherically averaged s shape; `splatMixtures.js::densityMixture` reads `DENSITY_FITS_EXT`
+    - The Nucleus_Marker label shows the charge of a bare nucleus, and the cloud label shows the Illustrative_Marker in the cases of design Component 16
+    - Browser check: a bare proton draws only its marker; + p gives He²⁺ with no cloud; + e twice gives He⁺ and He with 1s clouds; knallgas_3d and water_liquid draw as before; the perf budgets hold
+    - _Requirements: 29.1, 29.2, 29.3, 29.4, 29.8, 29.9_
+
+  - [ ]* 11.11 Write the property test for composition clouds
+    - `src/sim/splat/compositionCloud.test.js`
+    - **Property 23: The cloud draws the composition's electrons and a bare nucleus draws none**
+    - **Validates: Requirements 29.1, 29.2, 29.3, 29.8, 29.10**
+
+  - [~] 11.12 Document the composition model and the Phase A follow-ups
+    - `docs/physics-subatomic-composition.md`: the Atom_Composition; the two tiers with their sources and budgets; Particle_Unbound_Nuclides and the drip lines; the Unsupported_Fallback and the display records; the Composition_Clouds (Slater's rules, f spherically averaged, the Illustrative cases); and the "what if a proton or neutron hit the atom" teaching note, pointing to the Phase B capture work
+    - Re-run the three File_Size_Gate commands of design Component 20 and update its coverage note and violation counts if they have changed
+    - _Requirements: 25.5, 25.9, 23.1, 23.2_
+
+- [~] 12. Checkpoint - Phase A follow-ups
+  - Run `node scripts/test.js node|browser`, `cargo test --release --features cli`, `capture-start.js --check` (every existing cell unchanged), `parity-presets.js baseline`, `scripts/parity/experiments.js`, the Gate_Tests (15/15), the subatomic and elements table checks, both orbital `--check` runs, and the perf harness. Record the Full_Tier sizes against Requirements 26.5 and 26.6
+  - Apply the File_Size_Gate to the files changed since checkpoint 2 and decompose every file over its limit (Requirements 25.6, 25.8)
+  - Live check on `/sandbox`: in atom_builder, ¹H − e gives a bare proton (marker only), + p gives He²⁺, and + e + e gives He with a cloud; an iodine atom placed with the Place tool, + p, gives ¹²⁸Xe (stable, drawn and named Xe) and + n gives ¹²⁸I (24.99 min); ³H + n is refused with the ⁴H teaching reason
+  - Commit in logical commits that stage explicit paths, and push without force. Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 3. Phase B: Decay and particles
+  - [~] 3.1 Implement the Energy ledger
+    - `wasm-kernel/src/physics/ledger.rs`: the nine columns (atom KE, PE, particle KE, rest-mass, ionization, escaped, medium, thermostat, external); Observables extension with `ledger_sum`, `ledger_drift_max`, and the overflow counters
+    - Book the Composition_API ops as design Component 6 states: a nucleon op moves (M_after − M_before)·c² between rest-mass and external, and an electron op moves its Ionization_Table dE (task 3.17) between ionization and external, so the ledger sum is unchanged by every op
+    - Design Component 6, D7
+    - _Requirements: 13.3, 13.4, 30.9_
+
+  - [~] 3.2 Implement the Decay_Engine and Decay_Clock
+    - `wasm-kernel/src/physics/decay.rs`: per-Nuclide λ (from the Full_Tier, or the Detailed_Tier where it has a row) and per-frame `p = −expm1(−λ·s·Δt_frame)`; keyed draws on the `Decay` stream; modes α, β⁻, β⁺, EC, γ, and β-delayed n/p as two steps; `Decay_Log` (`MAX_DECAY_LOG = 256`) with overflow counting; `st.decay_scale`; CLI `--decay-scale` and Decay_Events in `--events`; `wasm_set_decay_scale`, `wasm_decay_log`
+    - Unmodelled modes (spontaneous fission, cluster emission, double β) renormalised away per OD9, with `?` branches weighted as design Component 4's revision states; a Full_Tier-only Nuclide decays ground state to ground state with a load-time β CDF cache; a decay that changes (Z, N) clears `Composition.origin`
     - Design Component 4, D5, D11
-    - _Requirements: 8.1, 8.2, 8.3, 8.8, 8.9, 9.1, 9.2, 9.3, 9.4_
+    - _Requirements: 8.1, 8.2, 8.3, 8.8, 8.9, 8.10, 8.11, 9.1, 9.2, 9.3, 9.4_
 
   - [ ]* 3.3 Write the property test for decay probability
     - `wasm-kernel/tests/decay_probability.rs`
@@ -119,12 +202,13 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 13: The Decay_Clock does not change a no-decay trajectory**
     - **Validates: Requirements 9.3**
 
-  - [ ] 3.5 Implement the Particle_System and transport
-    - `wasm-kernel/src/physics/particles.rs`: the capped SoA (`MAX_PARTICLES = 512`), `spawn` (drops and counts on overflow), `transport` (ballistic 25 pm segments, periodic wrap, escape to the ledger), field-off default per OD2; no step-loop allocation
+  - [~] 3.5 Implement the Particle_System and transport
+    - `wasm-kernel/src/physics/particles.rs`: the capped SoA (`MAX_PARTICLES = 512`) with the kinds photon, electron, positron, alpha, neutron and proton and a per-run `id`; `spawn` (drops and counts on overflow), `transport` (ballistic 25 pm segments, periodic wrap, escape to the ledger), field-off default per OD2; no step-loop allocation
+    - `get_particles` export; the Snapshot particle block `[id, kind, x, y, z, ke]` (`PARTICLE_STRIDE` 6) written by `simCoreSnapshot.js` with `H.N_PARTICLES` and decoded by `simProtocolDecode.js`
     - Design Component 5, D6
-    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
+    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 31.1, 34.1_
 
-  - [ ] 3.6 Wire decay products to particles and close conservation
+  - [~] 3.6 Wire decay products to particles and close conservation
     - `decay.rs` emits the mode's particles (α → He nucleus, β⁻ electron + escaped antineutrino, β⁺ positron, γ photon, EC); daughter (Z, N) and recoil from exact momentum balance; antineutrino as escaped energy per OD5; ledger updated
     - _Requirements: 8.4, 8.5, 8.6, 8.7, 10.1, 10.2, 10.3, 10.4, 10.5_
 
@@ -138,8 +222,8 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 15: The particle buffer bounds itself without stopping the run**
     - **Validates: Requirements 11.3, 11.6**
 
-  - [ ] 3.9 Couple radiation to molecular dynamics and close the ledger
-    - `particles::interact` at the frame boundary: ionisation by a charged particle (deposit, `apply_op(.., Ionization)`), electron capture (`apply_op(.., Capture)`), momentum and energy through the Impulse_Channel, the per-atom KE cap, the ledger closure, and the non-finite guard
+  - [~] 3.9 Couple radiation to molecular dynamics and close the ledger
+    - `particles::interact` at the frame boundary: ionisation by a charged particle (deposit, `apply_op(.., Ionization)` when the deposit exceeds the atom's current ionization energy from the Ionization_Table of task 3.17), electron capture (`apply_op(.., Capture)`), momentum and energy through the Impulse_Channel, the per-atom KE cap, the ledger closure, and the non-finite guard
     - Design Components 5, 6, D7
     - _Requirements: 12.1, 12.5, 12.6, 13.1, 13.2, 13.3, 13.4, 13.5_
 
@@ -148,7 +232,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 14: Interactions close momentum and energy and stay finite**
     - **Validates: Requirements 13.2, 13.3, 13.5**
 
-  - [ ] 3.11 Add the decay scenes, catalog, and gallery cards
+  - [~] 3.11 Add the decay scenes, catalog, and gallery cards
     - `scenes.rs`: `tritium_decay` (T → ³He + e⁻ + ν̄, `subatomic: true`) and `decay_chain` (α, β⁻, β⁺ emitters), tritium first per OD8; `experimentCatalogSubatomic.js` entries and `labGallery` cards; `capture-start.js --add-new` records the new cells only
     - _Requirements: 20.1, 20.2, 20.3_
 
@@ -157,31 +241,127 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 12: Decay statistics match the half-life**
     - **Validates: Requirements 9.5**
 
-  - [ ] 3.13 Add the Radiation context, the Radioactive_Source tool, and particle rendering
-    - `src/utils/toolbarContexts.js` appends the `radiation` Interaction_Context; `src/pages/sandbox/sandboxFieldRadiation*.js` for the Radioactive_Source and Geiger_Counter; `src/sim/rendererParticles.js` draws particles from the Snapshot; `src/sim/particlePalette.js` maps wavelength → colour and the non-visible palette; electrons/alphas as distinct sprites with trails; two-finger Camera, Tool_Chip, Mode_Chip inherited
-    - _Requirements: 17.1, 17.4, 17.5, 17.8, 18.1, 18.3, 18.4, 18.5_
+  - [~] 3.13 Add the Radiation context, the Radioactive_Source tool, and particle rendering
+    - `src/utils/toolbarContexts.js` appends the `radiation` Interaction_Context; `src/pages/sandbox/sandboxFieldRadiation*.js` for the Radioactive_Source and Geiger_Counter; `src/sim/rendererParticles.js` draws particle sprites from the Snapshot (electron, positron, α and proton distinct, a faint neutron); two-finger Camera, Tool_Chip, Mode_Chip inherited
+    - The fading Ionisation_Tracks behind the sprites are task 3.28, and the photon energy palette (`src/sim/particlePalette.js`) is task 3.29
+    - _Requirements: 17.1, 17.4, 17.5, 17.8, 18.3, 18.4, 18.5_
 
-  - [ ] 3.14 Add the Geiger audio channel
+  - [~] 3.14 Add the Geiger audio channel
     - `src/utils/audioChannels.js` gains the `geiger` Mixer_Channel; `src/utils/audioGeiger.js` plays one voice-budgeted click per detected particle; the Geiger_Counter count feeds it; Soft_Start, master fader, and Calm_Preset apply
     - _Requirements: 19.1, 19.2, 19.4, 19.5_
 
-  - [ ] 3.15 Register the Phase B validation and parity
-    - `scripts/validate/tests/subB.js` registered in `scripts/validate/registry.js`: a half-life fit Target_Test against the Nuclide_Table; parity extended to the decay scenes; the 15 Gate_Tests stay green
-    - _Requirements: 20.4, 20.6, 22.1, 22.7_
+  - [~] 3.15 Register the Phase B validation and parity
+    - `scripts/validate/tests/subB.js` registered in `scripts/validate/registry.js`: a half-life fit Target_Test against the Nuclide_Table and the iodine-128 activation half-life Target_Test; parity extended to the decay and activation scenes, beam Commands, captures, the Decay_Log, the particle buffer, track vertices and Photon_Rays (the Property 6 and 7 deviations of task 1.15); the 15 Gate_Tests stay green
+    - _Requirements: 20.4, 20.6, 22.1, 22.7, 33.6_
 
-  - [ ] 3.16 Document Phase B and mark the illustrative quantities
+  - [~] 3.16 Document Phase B and mark the illustrative quantities
     - `docs/physics-subatomic-decay.md` (decay kinematics, the Decay_Clock, the particle transport, the ledger, the exact-versus-illustrative split); the Decay_Clock factor shown next to half-lives and counts; Illustrative_Markers in the UI
     - _Requirements: 23.1, 23.3, 25.5_
 
-- [ ] 4. Checkpoint - Phase B decay and particles
-  - The tritium and decay-chain scenes run; the half-life Target_Test passes within tolerance; decay conserves nucleons, charge, momentum, and energy (Property 11); the ledger closes (Property 14); the Geiger clicks; Golden_Test, Property 1, and the 15 Gate_Tests pass. Ensure all tests pass, ask the user if questions arise.
+  - [~] 3.17 Build the Ionization_Table and book electron-op energies (first Phase B task)
+    - `scripts/tables/subatomic/`: cache the NIST ASD ionization-energy CSV (`spectra=H-Og`, ver. 5.12) with its URL, date and SHA-256, and commit the Ning–Lu 2022 transcription `data/ea-ning-lu-2022.csv` (read twice). Write `reference/ionization.subatomic.v1.json`, `wasm-kernel/src/tables/ionization.inc` (`IE_EV`, `IE_FLAGS`, `EA_EV`, `EA_BOUND`) and `src/data/ionization.js`; `check.js` regenerates them and checks sources, uncertainties, marks and the EA sanity rules
+    - `wasm-kernel/src/physics/ionization.rs`: `ie(z, q)`, `ea(z)`, and the Slater estimate for missing stages. `composition_api` books dE for ±e per design Component 17, replacing the NaN of task 1.9, and refuses an Unbound_Anion with `unboundAnion` (12). The `CE` line and `wasm_comp_events` carry the dE
+    - The Inspector shows "next ionization" or "electron affinity" and the `unboundAnion` reason. Update the tests that assumed a NaN dE or an accepted +e on an anion (`composition_api.rs`, `simCoreCompCmds.test.js`, the `compArb.js` expectations)
+    - Rebuild the Wasm and confirm that every existing Start_Hash_Manifest cell is unchanged
+    - _Requirements: 30.1, 30.2, 30.3, 30.4, 30.5, 30.6, 30.7, 30.8, 30.10, 3.5, 7.4, 7.5_
+
+  - [ ]* 3.18 Write the property test for electron-op energies
+    - `wasm-kernel/tests/electron_energy.rs`
+    - **Property 24: Electron operations book the Ionization_Table energies and round-trip to zero**
+    - **Validates: Requirements 30.4, 30.5, 30.6, 30.7, 30.9, 30.10**
+
+  - [~] 3.19 Let unbound nuclei fall apart (Unbound_Breakup)
+    - `decay.rs`: the breakup loop of design Component 14 at the start of `decay::step`. Each step emits an n or a p with two-body kinematics; an unlisted (Z, N) takes the liquid-drop mass, marked Illustrative; draws are on the `Decay` stream at k = 32 + 2·step; each step writes one Decay_Event
+    - From this task on, `composition_api` and capture accept unbound compositions (`unbound` is no longer returned), and the Inspector shows the breakup as decay events ("⁴H → ³H + n")
+    - _Requirements: 27.5, 27.6, 27.7, 8.2_
+
+  - [ ]* 3.20 Write the property test for unbound breakup
+    - `wasm-kernel/tests/unbound_breakup.rs`
+    - **Property 27: Unbound nuclei fall apart at once and conserve nucleons and charge**
+    - **Validates: Requirements 27.5, 27.6, 27.7**
+
+  - [~] 3.21 Add nucleon particle behaviour
+    - `particles.rs`: a neutron travels without slowing, scattering or ionisation; a proton is a charged particle with z = 1, and once stopped it becomes an H⁺ atom through the frame-boundary add-atom path, as an α becomes He²⁺
+    - `decay.rs`: free-neutron β⁻ decay with t½ = 609.8 s times the Decay_Clock factor, into a proton and an electron particle with the antineutrino escaped; the Decay_Log names particle decays
+    - _Requirements: 31.1, 31.2, 11.1_
+
+  - [~] 3.22 Build the Capture_Table
+    - `scripts/tables/subatomic/capture.js` parses the cached NIST NCNR table (Sears 1992) into `reference/capture.subatomic.v1.json` and `wasm-kernel/src/tables/capture.inc`, with uncertainties, `limit` flags, and the `np`/`na` channel marks for ³He, ⁶Li, ¹⁰B and ¹⁴N; `check.js` covers it
+    - _Requirements: 31.3, 7.4, 7.5_
+
+  - [~] 3.23 Implement neutron capture
+    - `wasm-kernel/src/physics/capture.rs`, with `Stream::Capture = 8` added to `rng.rs` with reference values. For each neutron, take the candidates within r_int = 100 pm of its segment from `st.cell_list` and capture with p = 1 − exp(−σ(E)·k/(π r_int²)), σ ∝ 1/v
+    - On capture, merge the momentum into (Z, N + 1) through `apply_op(.., NucleonCapture)` (cause 5); shed E* = S_n plus the merge's lost kinetic energy through `decay::gamma_cascade` (extracted from the γ decay) as 1–3 photons
+    - `st.xs_scale` with `wasm_set_cross_section_scale` and `--cross-section-scale`; captures counted in the Observables and printed as `CE` and `EV` lines; the Inspector shows the Cross_Section_Scale with an Illustrative_Marker
+    - _Requirements: 31.4, 31.5, 31.6, 31.7, 6.1, 6.2_
+
+  - [~] 3.24 Implement proton capture and show the Coulomb barrier
+    - `capture.rs`: V_C and the sharp-cutoff σ_pγ = f_γ·πR²·(1 − V_C/E_cm)·k above the barrier, zero below; the same merge and cascade, to (Z + 1, N)
+    - `inspectorComp.js` shows the barrier for the selected atom and its ratio to the scene's kT while the layer is on
+    - _Requirements: 32.1, 32.2, 32.3, 32.5_
+
+  - [ ]* 3.25 Write the property test for capture conservation
+    - `wasm-kernel/tests/capture_conservation.rs`
+    - **Property 25: Captures conserve baryon number, charge, momentum, and energy**
+    - **Validates: Requirements 31.5, 31.8, 32.2**
+
+  - [ ]* 3.26 Write the property test for capture decisions
+    - `wasm-kernel/tests/capture_decisions.rs`
+    - **Property 26: Capture decisions follow the cross-section model and the Coulomb barrier**
+    - **Validates: Requirements 31.4, 31.9, 32.2, 32.5**
+
+  - [~] 3.27 Slow and scatter charged particles, and publish tracks and photon rays
+    - `scripts/tables/subatomic/stopping.js`: the dry-air ESTAR/PSTAR/ASTAR table into `reference/stopping.subatomic.v1.json`, `wasm-kernel/src/tables/stopping.inc` and `src/data/stopping.js`, with `check.js`
+    - `particles.rs`: continuous slowing-down per 25 pm segment with `st.range_scale`; Highland multiple scattering on the `Particle` stream (k = 8…9 per segment); stop handling (positron annihilation, α or proton to an atom, electron capture or `medium`); the ledger's `medium` column
+    - `st.track_verts` and `st.photon_rays` with overflow counters, and the `get_track_verts` and `get_photon_rays` exports. `simProtocolLayout.js` (`H.N_TRACK_VERTS = 19`, `H.N_PHOTON_RAYS = 23`), `simCoreSnapshot.js` and `simProtocolDecode.js` carry the two blocks, and the parity legs compare them
+    - _Requirements: 34.1, 34.2, 35.1, 13.3, 13.4_
+
+  - [~] 3.28 Add the Track_Renderer and the Cloud_Chamber_View
+    - `src/sim/trackBuffer.js` (a 16 384-segment ring allocated on first use), `src/sim/trackStyle.js` (widths, viridis by log kinetic energy, Bragg brightness from `src/data/stopping.js`), and `src/sim/rendererTracks.js` (bucketed strokes, a wall-clock fade with τ = 0.5 s and t_max = 2 s held while paused, the annihilation flash)
+    - `src/pages/sandbox/sandboxCloudChamber.js`: the toggle in the Radiation context, persisted as `ui.view.cloudChamber`; no work while off
+    - Browser tests per particle kind; a perf harness Target_Test with a synthetic full ring (≤ 2 ms per frame, knallgas_3d ≥ 57 fps)
+    - _Requirements: 34.3, 34.4, 34.5, 34.6, 34.7, 34.8, 34.9, 34.10, 34.11, 18.3_
+
+  - [~] 3.29 Draw Photon_Rays coloured by photon energy
+    - `src/sim/particlePalette.js`: energy → colour, with the Wyman–Sloan–Shirley CIE 1931 fit → sRGB in the visible band, labelled IR, UV, X and γ bands, and hc = 1239.841984 eV·nm
+    - `rendererTracks.js` draws the rays additively (τ = 0.1 s, t_max = 0.4 s), the optional wavelength squiggle labelled not to scale, and the ray toggle; the Radiation context help text on E = hc/λ and intensity, and a palette legend
+    - _Requirements: 35.2, 35.3, 35.4, 35.5, 35.6, 18.1, 18.2_
+
+  - [ ]* 3.30 Write the property test for track fading
+    - `src/sim/trackBuffer.test.js`
+    - **Property 28: Track opacity decays monotonically and neutral particles leave no track**
+    - **Validates: Requirements 34.2, 34.3, 34.8, 34.10, 34.12**
+
+  - [ ]* 3.31 Write the property test for the photon palette
+    - `src/sim/particlePalette.test.js`
+    - **Property 29: Photon energy and wavelength round-trip and the palette is monotone in energy**
+    - **Validates: Requirements 35.3, 35.7**
+
+  - [~] 3.32 Add the Neutron_Source tool and the beam input
+    - `src/pages/sandbox/sandboxFieldRadiationNeutron.js` in the Radiation context: Am-Be fast, moderated thermal (the default), and a proton beam of 0.1–20 MeV; a tap sets the point and a drag sets the direction; Tool_Chip, Mode_Chip and two-finger Camera as in canvas-first-ui
+    - The `emitNucleon` worker command and `wasm_emit_nucleon`; the CLI `--beam` and `Ignition::Beam` for scenes; `scripts/parity/caseCommands.js` branches and a generator so parity covers beams
+    - _Requirements: 33.1, 33.2, 33.3, 17.1, 17.8_
+
+  - [~] 3.33 Add the neutron-activation scene
+    - `scenes.rs`: `neutron_activation` (I₂ in the nacl_water box, a moderated beam, `subatomic: true`), with Decay_Clock and Cross_Section_Scale defaults that give ¹²⁸I an apparent half-life of about 5 s. Add the first `{ name, subatomic: true, ..BASELINE }` preset if the scene needs a layer default
+    - `nuclideList.js` adds ¹²⁸I, ¹²⁸Te and ¹²⁸Xe to the Detailed_Tier with `used_by`, leaving the 57 existing rows unchanged
+    - The `experimentCatalogSubatomic.js` entry and the Lab_Gallery card; `capture-start.js --check --add-new` records the scene's cells only
+    - _Requirements: 33.4, 33.5, 20.1, 20.3, 31.6_
+
+  - [~] 3.34 Document capture, the Coulomb barrier and the tracks
+    - `docs/physics-subatomic-capture.md`: the Capture_Table and its channel caveat; 1/v; the Cross_Section_Scale; the Compound_Nucleus and the γ cascade; the Coulomb barrier and why thermal protons never fuse; the Szilard–Chalmers recoil; the slowing-down and scattering models; the Track_Renderer styles and fade; the photon palette and E = hc/λ; the exact-versus-illustrative split; and the roadmap link to D + T fusion
+    - _Requirements: 25.5, 23.1, 23.2, 24.5_
+
+- [~] 4. Checkpoint - Phase B decay and particles
+  - The tritium, decay-chain and neutron-activation scenes run; the half-life and iodine-128 Target_Tests pass within tolerance; decay conserves nucleons, charge, momentum, and energy (Property 11); captures conserve them too (Property 25); the ledger closes (Property 14); electron ops book Ionization_Table energies; tracks fade, neutral particles leave none, and the Cloud_Chamber_View shows only tracks; the perf budgets hold with tracks on; the Geiger clicks; Golden_Test, Property 1, and the 15 Gate_Tests pass
+  - Apply the File_Size_Gate to the files changed since checkpoint 12 and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 5. Phase C: Photons and excitation
-  - [ ] 5.1 Build the Spectral_Table
+  - [~] 5.1 Build the Spectral_Table
     - `scripts/tables/subatomic/build.js` adds the spectral source; `reference/spectra.subatomic.v1.json` (hydrogen marked `rydberg`, strong NIST ASD lines for the others including the sodium D doublet) and `wasm-kernel/src/tables/spectra.inc`; `check.js` covers it
     - _Requirements: 7.2, 7.4, 7.5_
 
-  - [ ] 5.2 Implement the Excitation_Engine
+  - [~] 5.2 Implement the Excitation_Engine
     - `wasm-kernel/src/physics/excitation.rs`: discrete levels per element (hydrogen from the Rydberg formula), `level`/`level_timer` per atom, absorption of a matching photon, spontaneous emission after a sampled lifetime on the `Excite` stream, emitted photons into the Particle_System
     - Design Component 7, D9
     - _Requirements: 14.1, 14.2, 14.3, 14.7_
@@ -196,11 +376,11 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 20: Excitation conserves energy between photon and level change**
     - **Validates: Requirements 14.7**
 
-  - [ ] 5.5 Add flame and thermal excitation and the visible palette
-    - `excitation.rs`: collisional excitation at high temperature on the `Excite` stream, sodium relaxing near 589 nm, the knallgas flash with the flag on without changing its MD trajectory; `src/sim/particlePalette.js` colours a visible photon by wavelength; the rate is an Illustrative_Marker
+  - [~] 5.5 Add flame and thermal excitation and the visible palette
+    - `excitation.rs`: collisional excitation at high temperature on the `Excite` stream, sodium relaxing near 589 nm, the knallgas flash with the flag on without changing its MD trajectory; the emitted photons draw as Photon_Rays coloured by `src/sim/particlePalette.js` (task 3.29), so sodium's 589 nm shows its spectral yellow; the rate is an Illustrative_Marker
     - _Requirements: 14.4, 15.1, 15.2, 15.4, 15.5, 18.1_
 
-  - [ ] 5.6 Add the Photon_Source tool and the photon interactions
+  - [~] 5.6 Add the Photon_Source tool and the photon interactions
     - `particles::interact` adds photoabsorption/photoelectric (threshold behaviour), Compton (Δλ = λ_C(1 − cos θ)), and positron annihilation (two 511 keV photons); `src/pages/sandbox/sandboxFieldRadiation*.js` Photon_Source with a wavelength picker sending `emitPhoton`; `wasm_emit_photon`, `emitPhoton` worker command
     - Design Component 5
     - _Requirements: 12.2, 12.3, 12.4, 12.7, 17.2_
@@ -220,39 +400,40 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 18: Annihilation produces two opposite 511 keV photons**
     - **Validates: Requirements 12.7**
 
-  - [ ] 5.10 Add the Spectrum_Readout, the Spectrometer tool, and the flame scene
+  - [~] 5.10 Add the Spectrum_Readout, the Spectrometer tool, and the flame scene
     - `src/sim/spectrumReadout.js` accumulates emitted wavelengths (intensity vs wavelength) per OD4; the Spectrometer opens it; `scenes.rs` `flame_sodium` scene with its catalog entry and gallery card; `capture-start.js --add-new`
     - _Requirements: 14.5, 15.3, 17.6, 20.1, 20.3_
 
-  - [ ] 5.11 Add emission-line audio tones
+  - [~] 5.11 Add emission-line audio tones
     - a visible emission line plays a tone whose pitch follows the element's Element_Note scale or the line wavelength, voice-budgeted, Soft_Start and Calm_Preset applied
     - _Requirements: 19.3_
 
-  - [ ] 5.12 Register the Phase C validation and parity
+  - [~] 5.12 Register the Phase C validation and parity
     - `scripts/validate/tests/subC.js`: Balmer-line, photoelectric-threshold, Compton-shift, and 511 keV annihilation Target_Tests; parity extended to the Phase C scenes; the 15 Gate_Tests stay green
     - _Requirements: 20.4, 20.6, 22.3, 22.4, 22.5, 22.6_
 
-  - [ ] 5.13 Document Phase C and mark the illustrative quantities
+  - [~] 5.13 Document Phase C and mark the illustrative quantities
     - `docs/physics-subatomic-spectra.md` (level sources, the Rydberg exactness, the collisional-excitation rate as illustrative, the exact-versus-illustrative split); Illustrative_Markers in the UI
     - _Requirements: 23.1, 23.2, 25.5_
 
-- [ ] 6. Checkpoint - Phase C photons and excitation
-  - Flame colours and emission spectra appear; the Balmer, photoelectric-threshold, Compton-shift, and annihilation Target_Tests pass within tolerance; excitation conserves energy (Property 20); the knallgas flash does not change its MD trajectory; Golden_Test, Property 1, and the 15 Gate_Tests pass. Ensure all tests pass, ask the user if questions arise.
+- [~] 6. Checkpoint - Phase C photons and excitation
+  - Flame colours and emission spectra appear; the Balmer, photoelectric-threshold, Compton-shift, and annihilation Target_Tests pass within tolerance; excitation conserves energy (Property 20); the knallgas flash does not change its MD trajectory; Golden_Test, Property 1, and the 15 Gate_Tests pass
+  - Apply the File_Size_Gate to the files changed since checkpoint 4 and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 7. Phase D: Electrons and X-rays
-  - [ ] 7.1 Build the Xray_Table
+  - [~] 7.1 Build the Xray_Table
     - `scripts/tables/subatomic/build.js` adds the Kα/Kβ source (Moseley or X-ray Data Booklet); `reference/xray.subatomic.v1.json` and `wasm-kernel/src/tables/xray.inc`; `check.js` covers it
     - _Requirements: 7.3, 7.4, 7.5_
 
-  - [ ] 7.2 Add the stopping-power table and charged-particle deposition
-    - `reference/stopping.subatomic.v1.json` (illustrative ESTAR/ASTAR for water and argon) and its include; `particles.rs` electron/positron energy deposition along the path with secondary electrons, labelled illustrative
+  - [~] 7.2 Extend the stopping-power table and charged-particle deposition
+    - Extend `reference/stopping.subatomic.v1.json` and its include (dry air from task 3.27) with illustrative ESTAR/ASTAR values for water and argon; `particles.rs` deposits electron and positron energy at nearby atoms along the path and spawns secondary (δ) electrons, which leave their own Ionisation_Tracks; labelled illustrative
     - _Requirements: 7.4, 12.5, 13.4_
 
-  - [ ] 7.3 Add the Electron_Gun tool and beam input
+  - [~] 7.3 Add the Electron_Gun tool and beam input
     - `src/pages/sandbox/sandboxFieldRadiation*.js` Electron_Gun with an energy picker sending `emitElectron`; `wasm_emit_electron`, `emitElectron` worker command; electron particles into the Particle_System
     - _Requirements: 17.3, 18.3_
 
-  - [ ] 7.4 Implement the Xray_Engine
+  - [~] 7.4 Implement the Xray_Engine
     - `wasm-kernel/src/physics/xray.rs`: characteristic Kα/Kβ emission when an inner-shell vacancy is filled (Xray_Table energy) and a bremsstrahlung continuum from a decelerating electron, on the `Xray` stream; single K-shell model per OD7
     - Design Component 8, D9
     - _Requirements: 16.1, 16.2, 16.3_
@@ -262,32 +443,34 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 21: Characteristic Kα rises with Z and follows Moseley**
     - **Validates: Requirements 16.6**
 
-  - [ ] 7.6 Add the X-ray-tube scene and the spectrometer display
+  - [~] 7.6 Add the X-ray-tube scene and the spectrometer display
     - `scenes.rs` `xray_tube` (electron beam onto a target, `subatomic: true`) with its catalog entry and gallery card; the Spectrometer shows the bremsstrahlung continuum and the characteristic lines; the non-visible palette labels X-ray photons; `capture-start.js --add-new`
     - _Requirements: 16.4, 16.5, 18.2, 20.1, 20.3_
 
-  - [ ] 7.7 Register the Phase D validation and parity
+  - [~] 7.7 Register the Phase D validation and parity
     - `scripts/validate/tests/subD.js`: the Moseley Kα-trend Target_Test; parity extended to the X-ray scenes; the 15 Gate_Tests stay green
     - _Requirements: 20.4, 20.6, 22.2_
 
-  - [ ] 7.8 Verify the performance budgets
+  - [~] 7.8 Verify the performance budgets
     - the perf harness Target_Tests measure `knallgas_3d` (≥ 57 fps) and `water_liquid` (≥ 28.5 fps) with the flag on, and the CLI `water_cluster` and `knallgas_3d` mean frame time (≤ 1.05× start-of-feature); the `alloc.rs` test covers `decay`, `particles`, `excitation`, and `xray`; a flag-off scene shows no added per-frame cost
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6_
 
-  - [ ] 7.9 Document Phase D, mark illustrative quantities, and check conventions
-    - `docs/physics-subatomic-xray.md` (Moseley, bremsstrahlung shape and cross sections as illustrative, the exact-versus-illustrative split); Illustrative_Markers; confirm every added JS/CSS file passes `node scripts/spec.js code lines|tests|imports`
-    - _Requirements: 23.1, 23.2, 25.1, 25.2, 25.3, 25.5_
+  - [~] 7.9 Document Phase D, mark illustrative quantities, and check conventions
+    - `docs/physics-subatomic-xray.md` (Moseley, bremsstrahlung shape and cross sections as illustrative, the exact-versus-illustrative split); Illustrative_Markers; confirm every added JS/CSS file passes `node scripts/spec.js imports`, and list any file flagged over the File_Size_Gate for checkpoint 8
+    - _Requirements: 23.1, 23.2, 25.1, 25.2, 25.3, 25.5, 25.7_
 
-- [ ] 8. Checkpoint - Phase D electrons and X-rays
-  - The X-ray-tube scene shows the continuum and the characteristic lines; the Moseley Target_Test passes; the performance budgets hold with the flag on and the flag-off cost is unchanged; Golden_Test, Property 1, and the 15 Gate_Tests pass. Ensure all tests pass, ask the user if questions arise.
+- [~] 8. Checkpoint - Phase D electrons and X-rays
+  - The X-ray-tube scene shows the continuum and the characteristic lines; the Moseley Target_Test passes; the performance budgets hold with the flag on and the flag-off cost is unchanged; Golden_Test, Property 1, and the 15 Gate_Tests pass
+  - Apply the File_Size_Gate to the files changed since checkpoint 6 and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. Phase E: Deferred roadmap only
-  - [ ] 9.1 Record the deferred roadmap
-    - Confirm `design.md` "Future Work" lists the eight deferred items (nucleon/quark structure, the exploding erase with the Binding_Energy_Release, fission/fusion, pair production, tunnelling with the realism-expansion note, spin and Stern–Gerlach, Pauli shell filling, the double slit), their order, and the reason for the order; add a short pointer in `docs/`; no item is implemented
-    - _Requirements: 24.1, 24.2, 24.3, 24.4_
+  - [~] 9.1 Record the deferred roadmap
+    - Confirm `design.md` "Future Work" lists the eight deferred items (nucleon/quark structure, the exploding erase with the Binding_Energy_Release, fission/fusion, pair production, tunnelling with the realism-expansion note, spin and Stern–Gerlach, Pauli shell filling, the double slit), their order, the reason for the order, and how the Phase B capture machinery is the foundation for D + T fusion; add a short pointer in `docs/`; no item is implemented
+    - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5_
 
-- [ ] 10. Final checkpoint - Ensure all tests pass
-  - Run `npm run check`; every stage passes; the Golden_Test, Start_Hash_Test, Property 1, the 15 Gate_Tests, and the parity gates pass; every new scene has its own golden baseline and existing baselines are unchanged. Ensure all tests pass, ask the user if questions arise.
+- [~] 10. Final checkpoint - Ensure all tests pass
+  - Run `npm run check`; every stage passes; the Golden_Test, Start_Hash_Test, Property 1, the 15 Gate_Tests, and the parity gates pass; every new scene has its own golden baseline and existing baselines are unchanged
+  - Apply the File_Size_Gate to the files changed since checkpoint 8 and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
 
@@ -296,8 +479,20 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
 - Every new process is gated by `State.subatomic`; no task edits `BASELINE`, an existing preset, an existing scene, or the parked realism-expansion physics (its gates G49, G50 and its `leps`/`so-quench` items are untouched). New presets are built as `{ name, subatomic: true, ..BASELINE }`.
 - Every new scene needs an Experiment_Catalog entry (parity gate P2) in `src/data/experimentCatalogSubatomic.js` and a Lab_Gallery card; parity and start-hash tooling pick up new scenes from `--list-scenes` and `--add-new`.
 - Reference values come only from the sources named in the design research table and the generated JSON; no value is invented. Each Reference_Table entry carries a source and the required uncertainties, checked by `scripts/tables/subatomic/check.js`.
-- The open decisions OD1–OD8 in the design carry recommended defaults; a checkpoint may revise one without reworking earlier phases.
-- Tasks within a wave of the dependency graph write disjoint files; tasks that share a file (`scenes.rs`, `config.rs`, `types.rs`, `particles.rs`, `composition.rs`, a validation registry file, a catalog split file, the Start_Hash_Manifest) are in different waves.
+- The open decisions OD1–OD17 in the design carry recommended defaults; a checkpoint may revise one without reworking earlier phases.
+- Tasks within a wave of the dependency graph write disjoint files; tasks that share a file (`scenes.rs`, `config.rs`, `types.rs`, `lib.rs`, `particles.rs`, `decay.rs`, `capture.rs`, `composition.rs`, `composition_api.rs`, `inspectorComp.js`, `toolbarContexts.js`, `rendererTracks.js`, `clearstack.spec.js`, a validation registry file, a catalog split file, the Start_Hash_Manifest) are in different waves.
+- **Checkpoint 2 revision.** Tasks 11–12 are the Phase A follow-ups from the maintainer's checkpoint 2 feedback. They are numbered 11–12 because 1–10 are used, and the graph runs them after checkpoint 2 and before Phase B.
+  - *Kernel tasks.* 11.1, 11.3, 11.4 and 11.7 change the kernel's nuclide lookup, error codes and names. With no op applied, every existing trajectory, Golden_Test output and Start_Hash_Manifest cell stays byte-identical, because Natural_Mode resolves against the Detailed_Tier first (design D13). Checkpoint 12 re-proves it.
+  - *UI-only tasks.* 11.9–11.11 change only the renderer and its committed fit data.
+  - *Phase B additions.* Tasks 3.17–3.34 come from the same feedback. They are listed after 3.16 in numeric order, and the graph sets the order: 3.17 (the Ionization_Table) is the first Phase B task, before the ledger (3.1).
+  - *Amended tasks.* The texts of the not-started tasks 3.1, 3.2, 3.5, 3.9, 3.13, 3.15, 5.5, 7.2, 7.9, 9.1 and the checkpoints 4, 6, 8 and 10 were amended for it. No completed task (1.1–1.15, checkpoint 2) changed.
+- Property numbering continues from 21: Properties 22–29 come from the checkpoint 2 revision (design "Correctness Properties", "Checkpoint 2 revision"). The table checks of Requirements 26 and 30–31 extend Property 9 (task 11.2), and free-neutron decay extends Property 10.
+- **File_Size_Gate** (Requirement 25.6–25.9, design Component 20):
+  - *Limits.* Code 150 lines (`.js`/`.css`, not tests; `node scripts/spec.js code lines`), tests 300 (`*.test.js`; `node scripts/spec.js tests`), and docs 500 (`.md` outside `.kiro/`; the clearstack `docs` check through the one-liner in the design, because `node scripts/spec.js docs` opens the docs browser).
+  - *During a task.* A file over its limit is a flag in the task's as-built notes, not a blocker.
+  - *At each checkpoint.* After the tests pass, every file changed since the previous checkpoint that is over its limit is decomposed before the commit.
+  - *Outside the gate.* The `.kiro/specs` documents, Rust files and `.check/` scratch files; files that predate the feature and are unchanged stay as they are.
+  - *Per task.* The import-alias rule (`node scripts/spec.js imports`) stays a check for every task.
 
 ## Task Dependency Graph
 
@@ -318,44 +513,66 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     { "id": 11, "tasks": ["1.14"] },
     { "id": 12, "tasks": ["1.15"] },
     { "id": 13, "tasks": ["2"] },
-    { "id": 14, "tasks": ["3.1"] },
-    { "id": 15, "tasks": ["3.2"] },
-    { "id": 16, "tasks": ["3.3", "3.4"] },
-    { "id": 17, "tasks": ["3.5"] },
-    { "id": 18, "tasks": ["3.6"] },
-    { "id": 19, "tasks": ["3.7", "3.8"] },
-    { "id": 20, "tasks": ["3.9"] },
-    { "id": 21, "tasks": ["3.10"] },
-    { "id": 22, "tasks": ["3.11"] },
-    { "id": 23, "tasks": ["3.12"] },
-    { "id": 24, "tasks": ["3.13"] },
-    { "id": 25, "tasks": ["3.14"] },
-    { "id": 26, "tasks": ["3.15"] },
-    { "id": 27, "tasks": ["3.16"] },
-    { "id": 28, "tasks": ["4"] },
-    { "id": 29, "tasks": ["5.1"] },
-    { "id": 30, "tasks": ["5.2"] },
-    { "id": 31, "tasks": ["5.3", "5.4"] },
-    { "id": 32, "tasks": ["5.5"] },
-    { "id": 33, "tasks": ["5.6"] },
-    { "id": 34, "tasks": ["5.7", "5.8", "5.9"] },
-    { "id": 35, "tasks": ["5.10"] },
-    { "id": 36, "tasks": ["5.11"] },
-    { "id": 37, "tasks": ["5.12"] },
-    { "id": 38, "tasks": ["5.13"] },
-    { "id": 39, "tasks": ["6"] },
-    { "id": 40, "tasks": ["7.1"] },
-    { "id": 41, "tasks": ["7.2"] },
-    { "id": 42, "tasks": ["7.3"] },
-    { "id": 43, "tasks": ["7.4"] },
-    { "id": 44, "tasks": ["7.5"] },
-    { "id": 45, "tasks": ["7.6"] },
-    { "id": 46, "tasks": ["7.7"] },
-    { "id": 47, "tasks": ["7.8"] },
-    { "id": 48, "tasks": ["7.9"] },
-    { "id": 49, "tasks": ["8"] },
-    { "id": 50, "tasks": ["9.1"] },
-    { "id": 51, "tasks": ["10"] }
+    { "id": 14, "tasks": ["11.1"] },
+    { "id": 15, "tasks": ["11.3"] },
+    { "id": 16, "tasks": ["11.2", "11.4"] },
+    { "id": 17, "tasks": ["11.5", "11.6"] },
+    { "id": 18, "tasks": ["11.7"] },
+    { "id": 19, "tasks": ["11.8", "11.9"] },
+    { "id": 20, "tasks": ["11.10"] },
+    { "id": 21, "tasks": ["11.11", "11.12"] },
+    { "id": 22, "tasks": ["12"] },
+    { "id": 23, "tasks": ["3.17"] },
+    { "id": 24, "tasks": ["3.1"] },
+    { "id": 25, "tasks": ["3.18", "3.2"] },
+    { "id": 26, "tasks": ["3.3", "3.4"] },
+    { "id": 27, "tasks": ["3.5"] },
+    { "id": 28, "tasks": ["3.6"] },
+    { "id": 29, "tasks": ["3.7", "3.8"] },
+    { "id": 30, "tasks": ["3.21"] },
+    { "id": 31, "tasks": ["3.19"] },
+    { "id": 32, "tasks": ["3.20", "3.22"] },
+    { "id": 33, "tasks": ["3.9"] },
+    { "id": 34, "tasks": ["3.10"] },
+    { "id": 35, "tasks": ["3.23"] },
+    { "id": 36, "tasks": ["3.24"] },
+    { "id": 37, "tasks": ["3.25", "3.26"] },
+    { "id": 38, "tasks": ["3.27"] },
+    { "id": 39, "tasks": ["3.11"] },
+    { "id": 40, "tasks": ["3.12"] },
+    { "id": 41, "tasks": ["3.13"] },
+    { "id": 42, "tasks": ["3.28"] },
+    { "id": 43, "tasks": ["3.29"] },
+    { "id": 44, "tasks": ["3.30", "3.31"] },
+    { "id": 45, "tasks": ["3.32"] },
+    { "id": 46, "tasks": ["3.33"] },
+    { "id": 47, "tasks": ["3.14"] },
+    { "id": 48, "tasks": ["3.15"] },
+    { "id": 49, "tasks": ["3.16", "3.34"] },
+    { "id": 50, "tasks": ["4"] },
+    { "id": 51, "tasks": ["5.1"] },
+    { "id": 52, "tasks": ["5.2"] },
+    { "id": 53, "tasks": ["5.3", "5.4"] },
+    { "id": 54, "tasks": ["5.5"] },
+    { "id": 55, "tasks": ["5.6"] },
+    { "id": 56, "tasks": ["5.7", "5.8", "5.9"] },
+    { "id": 57, "tasks": ["5.10"] },
+    { "id": 58, "tasks": ["5.11"] },
+    { "id": 59, "tasks": ["5.12"] },
+    { "id": 60, "tasks": ["5.13"] },
+    { "id": 61, "tasks": ["6"] },
+    { "id": 62, "tasks": ["7.1"] },
+    { "id": 63, "tasks": ["7.2"] },
+    { "id": 64, "tasks": ["7.3"] },
+    { "id": 65, "tasks": ["7.4"] },
+    { "id": 66, "tasks": ["7.5"] },
+    { "id": 67, "tasks": ["7.6"] },
+    { "id": 68, "tasks": ["7.7"] },
+    { "id": 69, "tasks": ["7.8"] },
+    { "id": 70, "tasks": ["7.9"] },
+    { "id": 71, "tasks": ["8"] },
+    { "id": 72, "tasks": ["9.1"] },
+    { "id": 73, "tasks": ["10"] }
   ]
 }
 ```

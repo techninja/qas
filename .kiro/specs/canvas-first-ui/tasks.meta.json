@@ -1848,6 +1848,42 @@
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796749496782
       }
+    ],
+    "34.1 Retire the Spawn popover and periodic picker": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114101
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009124749
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797016389644
+      }
+    ],
+    "35. Checkpoint - Tablet round 2: legacy Spawn retired": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114223
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797016394926
+      }
+    ],
+    "34. Retire the legacy Spawn popover and periodic picker (tablet round 2 feedback)": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797016389780
+      }
     ]
   }
 }

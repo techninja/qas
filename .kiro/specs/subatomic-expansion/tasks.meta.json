@@ -195,6 +195,11 @@
         "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796984262286
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796998810348
       }
     ],
     "3.1 Implement the Energy ledger": [
@@ -202,6 +207,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911714998
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114544
       }
     ],
     "3.2 Implement the Decay_Engine and Decay_Clock": [
@@ -209,6 +219,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715027
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114570
       }
     ],
     "3.5 Implement the Particle_System and transport": [
@@ -216,6 +231,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715054
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114599
       }
     ],
     "3.6 Wire decay products to particles and close conservation": [
@@ -223,6 +243,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715093
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114624
       }
     ],
     "3.9 Couple radiation to molecular dynamics and close the ledger": [
@@ -230,6 +255,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715118
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114651
       }
     ],
     "3.11 Add the decay scenes, catalog, and gallery cards": [
@@ -237,6 +267,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715142
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114675
       }
     ],
     "3.13 Add the Radiation context, the Radioactive_Source tool, and particle rendering": [
@@ -244,6 +279,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715167
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114699
       }
     ],
     "3.14 Add the Geiger audio channel": [
@@ -251,6 +291,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715186
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114724
       }
     ],
     "3.15 Register the Phase B validation and parity": [
@@ -258,6 +303,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715210
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114749
       }
     ],
     "3.16 Document Phase B and mark the illustrative quantities": [
@@ -265,6 +315,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715237
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114773
       }
     ],
     "4. Checkpoint - Phase B decay and particles": [
@@ -272,6 +327,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715259
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115173
       }
     ],
     "5.1 Build the Spectral_Table": [
@@ -279,6 +339,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715282
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115207
       }
     ],
     "5.2 Implement the Excitation_Engine": [
@@ -286,6 +351,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715307
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115236
       }
     ],
     "5.5 Add flame and thermal excitation and the visible palette": [
@@ -293,6 +363,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715326
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115270
       }
     ],
     "5.6 Add the Photon_Source tool and the photon interactions": [
@@ -300,6 +375,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715352
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115310
       }
     ],
     "5.10 Add the Spectrum_Readout, the Spectrometer tool, and the flame scene": [
@@ -307,6 +387,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715376
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115345
       }
     ],
     "5.11 Add emission-line audio tones": [
@@ -314,6 +399,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715400
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115387
       }
     ],
     "5.12 Register the Phase C validation and parity": [
@@ -321,6 +411,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715423
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115430
       }
     ],
     "5.13 Document Phase C and mark the illustrative quantities": [
@@ -328,6 +423,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715446
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115467
       }
     ],
     "6. Checkpoint - Phase C photons and excitation": [
@@ -335,6 +435,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715470
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115512
       }
     ],
     "7.1 Build the Xray_Table": [
@@ -342,6 +447,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715499
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115546
       }
     ],
     "7.2 Add the stopping-power table and charged-particle deposition": [
@@ -356,6 +466,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715545
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115613
       }
     ],
     "7.4 Implement the Xray_Engine": [
@@ -363,6 +478,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715568
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115646
       }
     ],
     "7.6 Add the X-ray-tube scene and the spectrometer display": [
@@ -370,6 +490,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715593
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115688
       }
     ],
     "7.7 Register the Phase D validation and parity": [
@@ -377,6 +502,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715615
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115723
       }
     ],
     "7.8 Verify the performance budgets": [
@@ -384,6 +514,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715637
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115750
       }
     ],
     "7.9 Document Phase D, mark illustrative quantities, and check conventions": [
@@ -391,6 +526,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715662
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115775
       }
     ],
     "8. Checkpoint - Phase D electrons and X-rays": [
@@ -398,6 +538,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715684
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115820
       }
     ],
     "9.1 Record the deferred roadmap": [
@@ -405,6 +550,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715707
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115862
       }
     ],
     "10. Final checkpoint - Ensure all tests pass": [
@@ -412,6 +562,11 @@
         "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796911715732
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115912
       }
     ],
     "1. Phase A: Composition foundation": [
@@ -419,6 +574,170 @@
         "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1796984257170
+      }
+    ],
+    "11.1 Build the Full_Tier of the Nuclide_Table": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114096
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009124749
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797016389648
+      }
+    ],
+    "11.3 Read the Full_Tier in the kernel and accept every bound nuclide": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114210
+      }
+    ],
+    "11.4 Refuse unbound nuclides with teaching reasons": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114309
+      }
+    ],
+    "11.6 Lazy-load the Nuclide_Page_Data in the Inspector": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114351
+      }
+    ],
+    "11.7 Add the Element_Display_Records and name every atom by Z": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114375
+      }
+    ],
+    "11.9 Extend the orbital fits through the existing pipeline": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114402
+      }
+    ],
+    "11.10 Draw Composition_Clouds for every Z": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114432
+      }
+    ],
+    "11.12 Document the composition model and the Phase A follow-ups": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114485
+      }
+    ],
+    "12. Checkpoint - Phase A follow-ups": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114517
+      }
+    ],
+    "3.17 Build the Ionization_Table and book electron-op energies (first Phase B task)": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114805
+      }
+    ],
+    "3.19 Let unbound nuclei fall apart (Unbound_Breakup)": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114832
+      }
+    ],
+    "3.21 Add nucleon particle behaviour": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114858
+      }
+    ],
+    "3.22 Build the Capture_Table": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114897
+      }
+    ],
+    "3.23 Implement neutron capture": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114927
+      }
+    ],
+    "3.24 Implement proton capture and show the Coulomb barrier": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114963
+      }
+    ],
+    "3.27 Slow and scatter charged particles, and publish tracks and photon rays": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114992
+      }
+    ],
+    "3.28 Add the Track_Renderer and the Cloud_Chamber_View": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115017
+      }
+    ],
+    "3.29 Draw Photon_Rays coloured by photon energy": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115045
+      }
+    ],
+    "3.32 Add the Neutron_Source tool and the beam input": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115076
+      }
+    ],
+    "3.33 Add the neutron-activation scene": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115106
+      }
+    ],
+    "3.34 Document capture, the Coulomb barrier and the tracks": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115137
+      }
+    ],
+    "7.2 Extend the stopping-power table and charged-particle deposition": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115580
       }
     ]
   }
