@@ -5,17 +5,37 @@
  * simWorker.js in `worker_threads`), driven the way the Lab_Drawer and the
  * controls drive them. Case commands go by atom id (`workerCommand`,
  * caseCommands.js), timestamped at their frame. The browser modules load
- * only when the leg runs, after the hooks are registered.
+ * only when the leg runs, after the hooks are registered. For Property 6
+ * (subatomic task 1.15) it also returns every Composition_Event (a
+ * `compEvents` read stamped at each frame) and the final Snapshot's
+ * composition through the page mirror (`atom.comp`), rows by load index.
  * @module scripts/parity/caseLegWorker
  */
 import { workerCommand } from './caseCommands.js';
+import { mirrorSymbol } from './compareComp.js';
+import { encodeRows, eventRows } from './composition.js';
 
 const root = new URL('../../', import.meta.url);
+/** Composition of an atom the Snapshot carries none for (a v1 snapshot). */
+const NO_COMP = { z: NaN, n: NaN, ne: NaN, net: NaN, flags: NaN };
+
+/**
+ * Mirror the newest snapshot into SimState until it is the one at `frame`
+ * (the worker publishes it after `pauseAt`), at most about a second.
+ */
+async function mirrorFrame(bridge, SimState, frame) {
+  for (let k = 0; k < 40; k++) {
+    await new Promise((r) => setTimeout(r, k ? 25 : 50));
+    bridge.stepPhysicsWasm();
+    if (SimState.simFrame === frame) return;
+  }
+}
 
 /** Child: the Sim_Worker path, driven the way the Lab_Drawer and controls drive it. */
 export async function workerLeg(c, log) {
   const imp = (p) => import(new URL(p, root).href);
   const { productsOf } = await imp('src/sim/productsOf.js');
+  const { drawSymbol } = await imp('src/sim/atomDraw.js');
   const bridge = await imp('src/sim/wasmBridge.js');
   const { loadClassicExperiment } = await imp('src/sim/experiments.js');
   const { default: SimState } = await imp('src/store/SimState.js');
@@ -38,6 +58,12 @@ export async function workerLeg(c, log) {
   if (SimState.atoms.length && SimState.atoms[0].id !== idBase)
     throw new Error(`id base ${SimState.atoms[0].id} ≠ ${idBase}`);
   const ig = SimState.currentIgnition;
+  // The events of the step to frame k, read at k before that frame's
+  // commands (a switch off at k drops them; the CLI printed them after the
+  // step). Sent first: due requests apply in arrival order (subatomic task 1.15).
+  const reads = Array.from({ length: c.frames }, (_, k) =>
+    client.request('compEvents', {}, { atFrame: k + 1 }),
+  );
   // The commands the page sends (wasmSetBath, wasmSetGamma, the preset selector,
   // the Spark button, trap and impulse by atom id), timestamped at their frame.
   const replies = c.commands.map((m) => {
@@ -60,15 +86,22 @@ export async function workerLeg(c, log) {
   const late = (await client.request('eventLog')).filter(
     (e) => Number.isInteger(e.cmd.atFrame) && e.frame !== e.cmd.atFrame,
   );
+  const events = (await Promise.all(reads)).flatMap(eventRows);
   // Mirror the final snapshot into SimState through the page path and count again.
-  await new Promise((r) => setTimeout(r, 50));
-  bridge.stepPhysicsWasm();
-  const sym = new Map(SimState.atoms.map((a) => [a.id, a.symbol]));
+  await mirrorFrame(bridge, SimState, c.frames);
+  // Named as the kernel counts them: a transmuted atom by its Z (subatomic task 1.14).
+  const sym = new Map(SimState.atoms.map((a) => [a.id, mirrorSymbol(a, drawSymbol)]));
   const mirror = productsOf(
     SimState.atoms.map((a) => a.id),
     (x) => sym.get(x),
     SimState.bonds.map((b) => [b.a, b.b]),
   );
+  // Final Snapshot composition (Req 5.6) by load index; the caller maps it to slots.
+  const comp = SimState.atoms.map((a) => {
+    const m = a.comp ?? NO_COMP;
+    return [a.id - idBase, m.z, m.n, m.ne, m.net, m.flags];
+  });
   client.terminate();
-  return { hash, products, mirror, applied, late, ignition: ig ?? null };
+  const snap = { frame: SimState.simFrame, comp: encodeRows(comp), events: encodeRows(events) };
+  return { hash, products, mirror, applied, late, ignition: ig ?? null, ...snap };
 }

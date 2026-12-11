@@ -4,15 +4,20 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 
-/** Run a process (`qas_sim` or a node leg); resolves with its exit code and combined output. */
+/**
+ * Run a process (`qas_sim` or a node leg); resolves with its exit code, the
+ * combined output, and each stream alone. `qas_sim` writes both streams
+ * through 8 KiB buffers, so in `out` a stdout block can land inside a stderr
+ * line; the parity readers parse one stream (subatomic task 1.15).
+ */
 export const run = (cmd, args) =>
   new Promise((resolve, reject) => {
     const p = spawn(cmd, args);
-    let out = '';
-    p.stdout.on('data', (d) => (out += d));
-    p.stderr.on('data', (d) => (out += d));
+    let [out, stdout, err] = ['', '', ''];
+    p.stdout.on('data', (d) => ((out += d), (stdout += d)));
+    p.stderr.on('data', (d) => ((out += d), (err += d)));
     p.on('error', reject);
-    p.on('close', (code) => resolve({ code, out }));
+    p.on('close', (code) => resolve({ code, out, stdout, err }));
   });
 
 /** Kernel state hash of `scene` after `f` frames with the spark at `sparkAt`. */
@@ -50,13 +55,16 @@ export const cliMolecules = (bin, scene, n, sparkAt) =>
   );
 /**
  * One CLI row: final state hash and Product_Counts of `scene` after `n`
- * frames, the ignition at `sparkAt` (null: none), under `config` (null: default).
- * @returns {{ hash: string|null, products: Record<string, number> }}
+ * frames, the ignition at `sparkAt` (null: none), under `config` (null:
+ * default), with `extra` options (the composition script of a layer-on
+ * scene, `composition.js` `cliCompArgs`); `out` is the whole output.
+ * @returns {{ hash: string|null, products: Record<string, number>, out: string }}
  */
-export function cliRow(bin, scene, n, sparkAt, config = null) {
+export function cliRow(bin, scene, n, sparkAt, config = null, extra = []) {
   const args = [scene, String(n), '--state-hash', '--molecules', '--no-timing'];
   if (sparkAt !== null) args.push('--spark-at', String(sparkAt));
   if (config) args.push('--config', config);
-  const out = spawnSync(bin, args, { encoding: 'utf8' }).output.join('');
-  return { hash: out.match(/HASH\t(\w+)/)?.[1] ?? null, products: parseMolecules(out) };
+  args.push(...extra);
+  const out = spawnSync(bin, args, { encoding: 'utf8', maxBuffer: 1 << 28 }).output.join('');
+  return { hash: out.match(/HASH\t(\w+)/)?.[1] ?? null, products: parseMolecules(out), out };
 }

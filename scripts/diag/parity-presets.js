@@ -8,6 +8,14 @@
  * are P4's (`P4_FRAMES`, fewer for the `P4_SLOW` scenes). Prints one line per
  * scene and preset.
  *
+ * A scene that loads with the Subatomic_Layer on (its scene flag or the
+ * preset's; subatomic-expansion task 1.14, Req 5.6, 6.5, 20.4, 20.5) also
+ * runs the composition op script (`parity/composition.js`) by slot in both
+ * builds, and the per-atom Z, N, e, net charge and Unsupported_Element
+ * marker (`--atoms` columns vs `get_composition`), every Composition_Event
+ * (CE lines vs `wasm_comp_events`, dE bit for bit) and the rejected ops
+ * must be equal too. A layer-off scene runs exactly as before.
+ *
  *   node scripts/diag/parity-presets.js so-quench leps-oh diag-g36-no-taper ...
  *   node scripts/diag/parity-presets.js --all            (every --list-configs preset)
  *   node scripts/diag/parity-presets.js so-quench --scenes ozone,h2_cl2
@@ -16,13 +24,9 @@
  * (`node scripts/build-wasm.js`). Exits 1 on any mismatch or unknown preset.
  */
 import { run } from '../validate/harness.js';
-import {
-  loadWasm,
-  wasmRunHash,
-  P4_FRAMES,
-  P4_SLOW,
-  P4_FIRED,
-} from '../validate/tests/parity.js';
+import { loadWasm, P4_FRAMES, P4_SLOW, P4_FIRED } from '../validate/tests/parity.js';
+import { cliCompArgs, wasmCompRun } from '../parity/composition.js';
+import { compMismatch, compSummary } from '../parity/compareComp.js';
 const argv = process.argv.slice(2);
 const si = argv.indexOf('--scenes');
 const only = si >= 0 ? new Set(argv[si + 1]?.split(',').filter(Boolean)) : null;
@@ -51,13 +55,23 @@ for (const p of presets) {
   w.wasm_init();
   w.wasm_set_config(p);
   let mism = 0;
+  let nComp = 0; // scenes run with the Subatomic_Layer on
   const t0 = performance.now();
   for (const id of ids) {
     const frames = P4_SLOW[id] ?? P4_FRAMES;
     const ign = JSON.parse(w.wasm_get_scene_meta(id)).ignition;
     const sparkAt = P4_FIRED.includes(ign?.type) && ign.frame >= 0 ? ign.frame : null;
+    // The Wasm_Build first: a scene that loads with the Subatomic_Layer on
+    // (task 1.14) gets the composition op script, which the CLI then replays.
+    let wasm = null;
+    try {
+      wasm = wasmCompRun(w, id, frames, sparkAt);
+    } catch (e) {
+      if (!/returned false/.test(String(e?.message))) throw e;
+    }
     const args = [id, String(frames), '--state-hash', '--no-timing', '--config', p];
     if (sparkAt !== null) args.push('--spark-at', String(sparkAt));
+    if (wasm?.on) args.push(...cliCompArgs(wasm.script));
     // `run` throws SimError (with code and stderr) on a non-zero exit.
     const cliRun = await run(args).catch((e) => {
       if (e?.name !== 'SimError') throw e;
@@ -68,27 +82,31 @@ for (const p of presets) {
     // its kmax at scene load (CLI exit 1, wasm_load_scene false). Both
     // builds rejecting the scene is agreement.
     const cliRejected = cliRun.code !== 0 && /Ewald kmax buffer too small/.test(cliRun.stderr);
-    let wasm;
-    try {
-      wasm = wasmRunHash(w, id, frames, sparkAt);
-    } catch (e) {
-      if (!cliRejected || !/returned false/.test(String(e?.message))) throw e;
+    if (!wasm) {
+      if (!cliRejected) throw new Error(`${p} ${id}: wasm_load_scene returned false, the CLI ran`);
       w.wasm_init();
       const okCfg = w.wasm_get_config() === p;
       if (!okCfg) mism++;
-      console.log(`${p}  ${id.padEnd(20)} ${String(frames).padStart(4)}  ${okCfg ? 'OK (rejected at load by both)' : 'MISMATCH config'}`);
+      console.log(
+        `${p}  ${id.padEnd(20)} ${String(frames).padStart(4)}  ${okCfg ? 'OK (rejected at load by both)' : 'MISMATCH config'}`,
+      );
       continue;
     }
-    // wasm_init inside wasmRunHash must keep the selected preset.
+    // wasm_init inside wasmCompRun must keep the selected preset.
     const cfg = w.wasm_get_config();
-    const ok = cli !== undefined && cli === wasm && cfg === p;
+    // With the layer on: Z, N, e, net charge and the marker per atom, every
+    // Composition_Event (dE bit for bit) and the rejected ops (Req 5.6, 6.5).
+    const comp = wasm.on ? compMismatch(wasm, cliRun.stderr) : null;
+    if (wasm.on) nComp++;
+    const ok = cli !== undefined && cli === wasm.hash && cfg === p && !comp;
     if (!ok) mism++;
+    const what = wasm.on ? ` ${compSummary(wasm)}` : '';
     console.log(
-      `${p}  ${id.padEnd(20)} ${String(frames).padStart(4)}  ${ok ? 'OK' : `MISMATCH wasm=${wasm} cli=${cli} config=${cfg}`}`,
+      `${p}  ${id.padEnd(20)} ${String(frames).padStart(4)}  ${ok ? `OK${what}` : `MISMATCH wasm=${wasm.hash} cli=${cli} config=${cfg}${comp ? ` ${comp}` : ''}`}`,
     );
   }
   bad += mism;
   const s = ((performance.now() - t0) / 1000).toFixed(1);
-  console.log(`${p}: scenes=${ids.length} mismatched=${mism} (${s} s)`);
+  console.log(`${p}: scenes=${ids.length} mismatched=${mism} layer-on=${nComp} (${s} s)`);
 }
 process.exit(bad ? 1 : 0);

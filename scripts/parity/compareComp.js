@@ -1,0 +1,124 @@
+/**
+ * Composition comparison of one parity leg against the CLI (subatomic-expansion
+ * task 1.14, Req 5.6, 6.5): the final per-atom `[slot, z, n, ne, net,
+ * unsupported]` rows, every Composition_Event (dE bit for bit) and the
+ * rejected ops, read from the `qas_sim --atoms --events --tickle` stderr
+ * (`composition.js`). Property 6 (task 1.15) compares the whole Snapshot
+ * flags instead, from `qas_sim --comp` (`cliCompBlock`), `get_composition`
+ * (`snapRows`) and the mirrored Snapshot (`legsCompMismatch`).
+ * @module scripts/parity/compareComp
+ */
+import { TICKLE_RESULTS } from '../../src/sim/simCoreCompCmds.js';
+import { COMP_STRIDE } from '../../src/sim/simProtocolLayout.js';
+import { cliComposition, cliEvents, cliRejections, sameRows } from './composition.js';
+
+/**
+ * Final `[slot, z, n, ne, net, flags]` rows of the `qas_sim --comp` lines
+ * (the Snapshot v2 composition record, printed with the layer on or off;
+ * subatomic task 1.15). @param {string} err
+ */
+export const cliCompBlock = (err) =>
+  err
+    .split('\n')
+    .filter((l) => l.startsWith('COMP\t'))
+    .map((l) => l.split('\t').slice(1).map(Number));
+
+/**
+ * `[slot, z, n, ne, net, flags]` rows of a `get_composition` block, flags
+ * whole (bit 0 is the Unsupported_Element marker), with the active slots.
+ * @param {ArrayLike<number>} rows @param {ArrayLike<number>} slots
+ */
+export function snapRows(rows, slots) {
+  const r = Array.from(rows);
+  return Array.from(slots, (s, k) => [s, ...r.slice(k * COMP_STRIDE, (k + 1) * COMP_STRIDE)]);
+}
+
+/** A row as text, keeping −0 and NaN visible. @param {number[] | undefined} r */
+const show = (r) => (r ? r.map((x) => (Object.is(x, -0) ? '-0' : String(x))).join(' ') : 'none');
+
+/**
+ * The first difference of Property 6 (task 1.15) between the CLI leg and
+ * each other leg, or null: the final composition rows (flags whole) and
+ * every Composition_Event, bitwise (NaN = NaN, −0 ≠ 0).
+ * @param {{ comp: number[][], events: number[][] }} cli
+ * @param {Record<string, { comp: number[][], events: number[][] }>} legs  plain rows by leg name
+ */
+export function legsCompMismatch(cli, legs) {
+  for (const [name, leg] of Object.entries(legs))
+    for (const part of /** @type {const} */ (['comp', 'events'])) {
+      const [a, b] = [leg[part], cli[part]];
+      if (sameRows(a, b)) continue;
+      const k = a.findIndex((r, i) => !sameRows([r], b[i] ? [b[i]] : []));
+      const i = k < 0 ? Math.min(a.length, b.length) : k;
+      return `${name} ${part} row ${i} (${a.length} vs ${b.length} rows): ${show(a[i])} ≠ CLI ${show(b[i])}`;
+    }
+  return null;
+}
+
+/**
+ * The first difference between a leg and the CLI run, or null.
+ * @param {{ comp: number[][], events: number[][], rejections: any[][] }} leg
+ * @param {string} cliErr  the CLI stderr
+ * @returns {string | null}
+ */
+export function compMismatch(leg, cliErr) {
+  const comp = cliComposition(cliErr);
+  if (!comp.length) return 'composition: the CLI printed no composition columns (layer off?)';
+  if (!sameRows(leg.comp, comp))
+    return `composition: leg=${JSON.stringify(leg.comp)} cli=${JSON.stringify(comp)}`;
+  const events = cliEvents(cliErr);
+  if (!sameRows(leg.events, events))
+    return `events: leg=${JSON.stringify(leg.events)} cli=${JSON.stringify(events)}`;
+  const rej = cliRejections(cliErr);
+  if (JSON.stringify(leg.rejections) !== JSON.stringify(rej))
+    return `rejections: leg=${JSON.stringify(leg.rejections)} cli=${JSON.stringify(rej)}`;
+  return null;
+}
+
+/**
+ * The symbol a mirrored page atom counts as in the Product_Counts, as the
+ * kernel names it: its composition Z's element (`drawSymbol`, atomDraw.js),
+ * or for an Unsupported_Element its Ne host row (design D4). A layer-off
+ * atom is its page symbol.
+ * @param {any} a @param {(a: any) => string} drawSymbol
+ */
+export const mirrorSymbol = (a, drawSymbol) => ((a.comp?.flags ?? 0) & 1 ? 'Ne' : drawSymbol(a));
+
+/** A one-line summary of a matched leg: atoms, events and rejections compared. */
+export const compSummary = (/** @type {{ comp: any[], events: any[], rejections: any[] }} */ leg) =>
+  `comp ${leg.comp.length} atoms, ${leg.events.length} events, ${leg.rejections.length} rejected`;
+
+/**
+ * The reply the Sim_Worker gives to case command `m` when the raw Wasm_Build
+ * answered `wasmReply` (`wasmApply`): a tickle's reason name for its code,
+ * the layer state for a switch; undefined for the other commands.
+ */
+export function workerReplyOf(m, wasmReply) {
+  if (m.type === 'tickle') return TICKLE_RESULTS[wasmReply] ?? 'unknown';
+  if (m.type === 'subatomic') return wasmReply;
+  return undefined;
+}
+
+/**
+ * The first composition-command disagreement of a case, or null: a worker
+ * reply other than `workerReplyOf` the Wasm_Build's, or CLI `[tickle]`
+ * rejections (`[frame, slot, op, reason]`, apply order) other than the ops
+ * the Wasm_Build rejected.
+ * @param {any[]} cmds @param {any[]} wasmReplies @param {any[]} workerReplies @param {any[][]} cliRejections
+ */
+export function compReplyMismatch(cmds, wasmReplies, workerReplies, cliRejections) {
+  for (const [i, m] of cmds.entries()) {
+    const want = workerReplyOf(m, wasmReplies[i]);
+    if (want !== undefined && workerReplies[i] !== want)
+      return `command ${i} (${m.type}): worker ${workerReplies[i]}, Wasm_Build ${want}`;
+  }
+  const rejected = cmds
+    .map((m, i) => [m, i])
+    .sort((a, b) => a[0].atFrame - b[0].atFrame || a[1] - b[1])
+    .filter(([m, i]) => m.type === 'tickle' && wasmReplies[i] !== 0)
+    .map(([m, i]) => [m.atFrame, m.slot, m.op, workerReplyOf(m, wasmReplies[i])]);
+  const same = JSON.stringify(rejected) === JSON.stringify(cliRejections);
+  return same
+    ? null
+    : `rejected ops: CLI ${JSON.stringify(cliRejections)}, Wasm_Build ${JSON.stringify(rejected)}`;
+}

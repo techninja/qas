@@ -1,29 +1,39 @@
 #!/usr/bin/env node
 /**
- * Sim_Worker parity for the Phase A Lab_Experiments (task 3.24, Req 4.3).
- * For every `experimentCatalogPhaseA.js` entry, a child process loads the
- * scene through the REAL browser modules (experiments.js → wasmBridge.js →
- * simClient.js → simWorker.js in `worker_threads`, vendored wasm, stubbed
- * DOM) the way the Lab_Drawer does: `loadClassicExperiment(id, { autoTrigger:
- * entry.trigger })`, so `autoSpark` arms a spark / photolysis / thermal_pulse
- * at its catalog frame. The worker runs free at full speed to `pauseAt N`;
- * the final state hash is a timestamped command (`atFrame: N`) and the
- * Product_Counts come from the worker's `products` request and from the
- * snapshot mirrored into SimState. Both are compared with one CLI row,
- * `qas_sim <id> N --state-hash --molecules [--spark-at f] [--config p]`, at
- * the scene's catalog seed (the worker has no seed override).
+ * Sim_Worker parity for the Lab_Experiments (task 3.24, Req 4.3): every
+ * `experimentCatalogPhaseA.js` entry and, since subatomic-expansion task
+ * 1.14 (Req 5.6, 6.5, 20.4), every `experimentCatalogSubatomic.js` entry.
+ * A child process (`experimentsWorker.js`) loads the scene through the REAL
+ * browser modules the way the Lab_Drawer does: `loadClassicExperiment(id,
+ * { autoTrigger: entry.trigger })`, so `autoSpark` arms a spark /
+ * photolysis / thermal_pulse at its catalog frame. The worker runs free at
+ * full speed to `pauseAt N`; the final state hash is a timestamped command
+ * (`atFrame: N`) and the Product_Counts come from the worker's `products`
+ * request and from the snapshot mirrored into SimState. Both are compared
+ * with one CLI row, `qas_sim <id> N --state-hash --molecules [--spark-at f]
+ * [--config p]`, at the scene's catalog seed (the worker has no seed override).
+ *
+ * A Subatomic_Layer scene also runs the composition op script
+ * (`composition.js`): the worker by atom id, the CLI by slot (`--tickle`,
+ * with `--atoms --events`). Its final per-atom Z, N, e, net charge and
+ * Unsupported_Element marker (the mirrored Snapshot vs the `--atoms`
+ * columns), every Composition_Event (dE bit for bit) and the rejected ops
+ * must be equal too (the `comp` column).
  *
  *   node scripts/parity/experiments.js [ids...] [--frames N] [--config <preset>]
  *
  * Frame windows (bitwise parity, not the experiment outcome): DEFAULT_FRAMES
  * per scene, SHORT_FRAMES for the 120-water and 256-argon scenes; `--frames`
  * overrides both. Every window includes the frame-10 ignitions.
- * Exit code 1 on any hash or product mismatch.
+ * Exit code 1 on any hash, product or composition mismatch.
  */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cliRow } from './cli.js';
+import { cliCompArgs, decodeRows } from './composition.js';
+import { compMismatch } from './compareComp.js';
 import { PHASE_A_EXPERIMENTS } from '../../src/data/experimentCatalogPhaseA.js';
+import { SUBATOMIC_EXPERIMENTS } from '../../src/data/experimentCatalogSubatomic.js';
 export const DEFAULT_FRAMES = 600;
 export const SHORT_FRAMES = 300;
 /** ≥ 3 ms/frame scenes (120 H₂O solvent, 256 Ar). */
@@ -35,10 +45,12 @@ export const SHORT = new Set([
   'argon_liquid',
   'argon_phase',
 ]);
-const TIMED = new Set(['spark', 'photolysis', 'thermal_pulse']);
+/** The Lab_Experiments this script checks. */
+export const LAB_EXPERIMENTS = [...PHASE_A_EXPERIMENTS, ...SUBATOMIC_EXPERIMENTS];
 const root = new URL('../../', import.meta.url);
 const bin =
   process.env.QAS_SIM_BIN ?? fileURLToPath(new URL('wasm-kernel/target/release/qas_sim', root));
+const WORKER = fileURLToPath(new URL('./experimentsWorker.js', import.meta.url));
 const argv = process.argv.slice(2);
 const flag = (name) => {
   const i = argv.indexOf(name);
@@ -48,75 +60,33 @@ const config = flag('--config');
 const framesFlag = flag('--frames');
 /** Same formula → count map with sorted keys (order-free comparison). */
 const canon = (p) => JSON.stringify(Object.fromEntries(Object.entries(p ?? {}).sort()));
+const cell = (ok, w) => (ok === null ? '-' : ok ? 'OK' : 'DIFF').padStart(w);
 
-/** Child: one scene on the Sim_Worker path; prints `RESULT <json>`. */
-async function runOne(id, N) {
-  const { register } = await import('node:module');
-  register('./hooks.js', import.meta.url);
-  const { installDomStubs } = await import('./domStubs.js');
-  const log = installDomStubs();
-  const imp = (p) => import(new URL(p, root).href);
-  const { productsOf } = await imp('src/sim/productsOf.js');
-  const bridge = await imp('src/sim/wasmBridge.js');
-  const { loadClassicExperiment } = await imp('src/sim/experiments.js');
-  const { default: SimState } = await imp('src/store/SimState.js');
-  const entry = PHASE_A_EXPERIMENTS.find((e) => e.id === id);
-  await bridge.initWasm();
-  const client = bridge.simClient();
-  let cfg = null;
-  if (config) {
-    cfg = await client.request('config', { name: config });
-    if (!cfg?.ok) throw new Error(`config ${config}: ${cfg?.error}`);
-  }
-  // Paused before the load, so the timestamped hash is queued before frame N.
-  bridge.wasmSetPaused(true);
-  await loadClassicExperiment(id, { autoTrigger: Boolean(entry?.trigger) });
-  const ig = SimState.currentIgnition;
-  const sparkAt = entry?.trigger && TIMED.has(ig?.type) ? (ig.frame ?? 10) : null;
-  const t0 = performance.now();
-  const hashP = client.request('hash', {}, { atFrame: N });
-  client.send('pauseAt', { frame: N });
-  client.setSpeed(Infinity);
-  bridge.wasmSetPaused(false);
-  const hash = await hashP;
-  const ms = performance.now() - t0;
-  const products = await client.request('products');
-  // Mirror the final snapshot into SimState through the page path and count again.
-  await new Promise((r) => setTimeout(r, 50));
-  bridge.stepPhysicsWasm();
-  const sym = new Map(SimState.atoms.map((a) => [a.id, a.symbol]));
-  const mirror = productsOf(
-    SimState.atoms.map((a) => a.id),
-    (x) => sym.get(x),
-    SimState.bonds.map((b) => [b.a, b.b]),
-  );
-  log(
-    'RESULT ' +
-      JSON.stringify({ id, N, sparkAt, ignition: ig?.type ?? null, hash, products, mirror, ms, config: cfg?.config ?? null }),
-  );
-  client.terminate();
+/** The composition check of a worker result against its CLI row: null when equal. */
+function compCheck(w, cliOut) {
+  if (!w.layer) return null;
+  if (!w.subatomic) return 'the worker Snapshot has the Subatomic_Layer off';
+  return compMismatch({ ...w, events: decodeRows(w.events) }, cliOut);
 }
 
 async function main() {
-  const known = new Set(PHASE_A_EXPERIMENTS.map((e) => e.id));
+  const known = new Set(LAB_EXPERIMENTS.map((e) => e.id));
   const vals = new Set([config, framesFlag].filter(Boolean));
   const picked = argv.filter((a) => !a.startsWith('--') && !vals.has(a));
   const unknown = picked.filter((a) => !known.has(a));
   if (unknown.length) {
-    console.error(`not a Phase A experiment: ${unknown.join(', ')}`);
+    console.error(`not a Phase A or Subatomic_Layer experiment: ${unknown.join(', ')}`);
     process.exit(2);
   }
   const ids = picked.length ? picked : [...known];
-  const self = fileURLToPath(import.meta.url);
   let bad = 0;
   console.log(`Sim_Worker vs qas_sim, config ${config ?? 'default'}`);
-  console.log('scene              frames  ignition        hash  products  worker_s  cli_s');
+  console.log('scene              frames  ignition        hash  products  comp  worker_s  cli_s');
   for (const id of ids) {
     const N = Number(framesFlag ?? (SHORT.has(id) ? SHORT_FRAMES : DEFAULT_FRAMES));
     const t0 = performance.now();
-    const childArgs = [self, '--one', id, '--frames', String(N)];
-    if (config) childArgs.push('--config', config);
-    const r = spawnSync(process.execPath, childArgs, { encoding: 'utf8' });
+    const childArgs = [WORKER, id, String(N), ...(config ? [config] : [])];
+    const r = spawnSync(process.execPath, childArgs, { encoding: 'utf8', maxBuffer: 1 << 28 });
     const line = r.stdout.match(/^RESULT (.*)$/m)?.[1];
     const wall = (performance.now() - t0) / 1000;
     if (!line) {
@@ -126,14 +96,15 @@ async function main() {
     }
     const w = JSON.parse(line);
     const t1 = performance.now();
-    const c = cliRow(bin, id, N, w.sparkAt, config);
+    const c = cliRow(bin, id, N, w.sparkAt, config, w.layer ? cliCompArgs(w.script) : []);
     const cliS = (performance.now() - t1) / 1000;
     const hashOk = c.hash !== null && c.hash === w.hash;
     const prodOk = canon(c.products) === canon(w.products) && canon(w.mirror) === canon(w.products);
-    if (!hashOk || !prodOk) bad++;
+    const comp = compCheck(w, c.out);
+    if (!hashOk || !prodOk || comp) bad++;
     const ign = w.sparkAt === null ? 'none' : `${w.ignition}@${w.sparkAt}`;
     console.log(
-      `${id.padEnd(18)} ${String(N).padStart(6)}  ${ign.padEnd(14)} ${(hashOk ? 'OK' : 'DIFF').padStart(5)}  ${(prodOk ? 'OK' : 'DIFF').padStart(8)}  ${wall.toFixed(1).padStart(8)}  ${cliS.toFixed(1).padStart(5)}`,
+      `${id.padEnd(18)} ${String(N).padStart(6)}  ${ign.padEnd(14)} ${cell(hashOk, 5)}  ${cell(prodOk, 8)}  ${cell(w.layer ? !comp : null, 4)}  ${wall.toFixed(1).padStart(8)}  ${cliS.toFixed(1).padStart(5)}`,
     );
     if (!hashOk) console.log(`  hash   worker=${w.hash} cli=${c.hash}`);
     if (!prodOk)
@@ -141,10 +112,14 @@ async function main() {
         `  products worker=${canon(w.products)} mirror=${canon(w.mirror)} cli=${canon(c.products)}`,
       );
     else console.log(`  products ${canon(w.products)}`);
+    if (comp) console.log(`  ${comp}`);
+    else if (w.layer)
+      console.log(
+        `  comp ${w.comp.length} atoms, ${w.events.length} events, ${w.rejections.length} rejected`,
+      );
   }
   console.log(`${ids.length} experiments, ${bad} mismatched`);
   process.exit(bad ? 1 : 0);
 }
 
-if (argv.includes('--one')) await runOne(flag('--one'), Number(framesFlag));
-else await main();
+if (import.meta.url === `file://${process.argv[1]}`) await main();

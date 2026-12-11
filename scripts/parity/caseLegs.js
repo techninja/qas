@@ -12,10 +12,12 @@
  * A case is `{ scene, seed, preset, frames, autoTrigger, sparkAt, commands }`:
  * `seed` null = catalog seed, `preset` null = default, `sparkAt` the frame
  * the armed ignition fires (null: none), `commands` case commands (`bath`,
- * `gamma`, `config`, `spark`, `trap`, `impulse`) with an `atFrame` <
- * `frames`. `caseCommands.js` writes each one per leg: trap and impulse by
- * kernel slot for the CLI and the Wasm_Build, by atom id for the Sim_Worker.
- * The child legs are `caseLegWasm.js` and `caseLegWorker.js`.
+ * `gamma`, `config`, `spark`, `trap`, `impulse`, `tickle`, `subatomic`)
+ * with an `atFrame` < `frames`. `caseCommands.js` writes each one per leg:
+ * trap, impulse and tickle by kernel slot for the CLI and the Wasm_Build, by
+ * atom id for the Sim_Worker. The child legs are `caseLegWasm.js` and
+ * `caseLegWorker.js`. Every leg also returns the final composition rows and
+ * every Composition_Event (Property 6, subatomic task 1.15).
  *
  *   node scripts/parity/caseLegs.js worker|wasm '<case json>'   → `RESULT <json>`
  * @module scripts/parity/caseLegs
@@ -26,15 +28,24 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseMolecules, run } from './cli.js';
 import { cliCommand } from './caseCommands.js';
+import { cliEvents, cliRejections } from './composition.js';
+import { cliCompBlock } from './compareComp.js';
 import { wasmLeg } from './caseLegWasm.js';
 import { workerLeg } from './caseLegWorker.js';
 const root = new URL('../../', import.meta.url);
 const SELF = fileURLToPath(import.meta.url);
 export const BIN =
   process.env.QAS_SIM_BIN ?? fileURLToPath(new URL('wasm-kernel/target/release/qas_sim', root));
-/** CLI leg. @returns {Promise<{hash: string|null, products: Record<string, number>}>} */
+/**
+ * CLI leg; `rejections` the `[frame, slot, op, reason]` of each rejected
+ * tickle (task 1.14); `comp` the final `[slot, z, n, ne, net, flags]` rows
+ * (`--comp`) and `events` every Composition_Event (`--events` CE lines),
+ * subatomic task 1.15. Everything is read from stderr.
+ * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][]}>}
+ */
 export async function cliLeg(c, bin = BIN) {
   const args = [c.scene, String(c.frames), '--state-hash', '--molecules', '--no-timing'];
+  args.push('--events', '--comp');
   if (c.seed !== null) args.push('--seed', String(c.seed));
   if (c.preset) args.push('--config', c.preset);
   if (c.sparkAt !== null) args.push('--spark-at', String(c.sparkAt));
@@ -45,17 +56,23 @@ export async function cliLeg(c, bin = BIN) {
       writeFileSync(file, JSON.stringify(c.commands.map(cliCommand)));
       args.push('--commands', file);
     }
-    const { code, out } = await run(bin, args);
+    const { code, out, err } = await run(bin, args);
     if (code !== 0) throw new Error(`qas_sim exit ${code}: ${out.slice(-400)}`);
-    return { hash: out.match(/HASH\t(\w+)/)?.[1] ?? null, products: parseMolecules(out) };
+    return {
+      hash: err.match(/HASH\t(\w+)/)?.[1] ?? null,
+      products: parseMolecules(err),
+      rejections: cliRejections(err),
+      comp: cliCompBlock(err),
+      events: cliEvents(err),
+    };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 /** Wasm_Build or Sim_Worker leg in a child process. */
 export async function childLeg(mode, c) {
-  const { code, out } = await run(process.execPath, [SELF, mode, JSON.stringify(c)]);
-  const line = out.match(/^RESULT (.*)$/m)?.[1];
+  const { code, out, stdout } = await run(process.execPath, [SELF, mode, JSON.stringify(c)]);
+  const line = stdout.match(/^RESULT (.*)$/m)?.[1];
   if (code !== 0 || !line) throw new Error(`${mode} leg exit ${code}: ${out.slice(-800)}`);
   return JSON.parse(line);
 }
