@@ -30,6 +30,7 @@ const DRAWER_IDS = [
   'lobeStyleSwitch', // the Faithful / Textbook Lobe_Style switch beside it (task 25.1)
   'chkSizeRings', // the Size_Reference rings, off by default (task 23.2)
   'chkLobeLabels', // the selected atom's per-lobe labels, on by default (task 23.4)
+  'chkSubatomic', // the Subatomic_Layer switch for the loaded scene (subatomic task 1.13)
   ...[
     'quarkCanvas',
     'quarkCountReadout',
@@ -45,7 +46,7 @@ const DRAWER_IDS = [
 const KEEP_IDS = [
   'inspSummary',
   'inspDetail',
-  'btnAddNeutron',
+  'inspCompRow', // the composition buttons (subatomic task 1.13)
   'activeMoleculesList',
   'reactionLogList',
   'btnClearLog',

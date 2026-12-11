@@ -34,8 +34,10 @@ const INSPECTOR_IDS = [
     'inspAtomScope',
   ],
   ...['inspMassSup', 'inspSymbol', 'inspName', 'inspChargeBadge', 'inspConfig', 'inspMassVal'],
-  ...['inspPartialQ', 'inspFormalQ', 'inspStability', 'inspNeutronCount', 'inspElectronCount'],
-  ...['btnAddNeutron', 'btnRemoveNeutron', 'btnIonizeMinus', 'btnIonizePlus'],
+  ...['inspPartialQ', 'inspFormalQ', 'inspConfigTag', 'inspMassTag'],
+  // The composition section (subatomic task 1.13; inspector-composition.test.js).
+  ...['inspComp', 'inspStability', 'inspNuclide', 'inspNetCharge', 'inspUnsupported'],
+  ...['inspCompRow', 'inspProtonCount', 'inspNeutronCount', 'inspElectronCount', 'inspCompWhy'],
 ];
 const KEYS = ['atoms', 'bonds', 'selectedMoleculeIds', 'selectedAtomId', 'reactionLog'];
 
@@ -43,18 +45,18 @@ const $ = (id) => document.getElementById(id);
 const text = (id) => $(id).textContent.trim();
 const visible = (id) => $(id).getClientRects().length > 0;
 const panel = (id) => layer.querySelector(`floating-panel[panel-id="${id}"]`);
-/** A water molecule (ids 1–3) as the snapshot mirror holds it. */
+/** A water molecule (ids 1–3) as the snapshot mirror holds it, Natural_Mode compositions. */
 function water() {
-  const atom = (id, symbol, mass, neutrons) => ({
+  const atom = (id, symbol, mass, z, n) => ({
     id,
     symbol,
     mass,
-    neutrons,
+    comp: { z, n, ne: z, net: 0, flags: 2 },
     charge: 0,
     x: 0,
     y: 0,
   });
-  SimState.atoms = [atom(1, 'O', 16, 8), atom(2, 'H', 1, 0), atom(3, 'H', 1, 0)];
+  SimState.atoms = [atom(1, 'O', 16, 8, 8), atom(2, 'H', 1, 1, 0), atom(3, 'H', 1, 1, 0)];
   SimState.bonds = [
     { a: 1, b: 2 },
     { a: 1, b: 3 },
@@ -144,7 +146,7 @@ describe('default-view panels', () => {
     ]);
     expect(visible('inspMolName') && visible('inspName'), 'molecule and atom on screen at once').to
       .be.true;
-    expect(text('inspElectronCount')).to.equal('8 e⁻');
+    expect([text('inspNuclide'), text('inspElectronCount')]).to.deep.equal(['O (natural)', '8']);
     select([], 2);
     expect(shown()).to.deep.equal([
       'In molecule',

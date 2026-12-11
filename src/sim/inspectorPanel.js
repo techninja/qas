@@ -14,8 +14,10 @@
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { classifyCluster } from '#data/moleculeClassifier.js';
+import { asDrawn } from '#sim/atomDraw.js';
 import { getAtomById } from '#sim/atomManager.js';
 import { setText } from '#sim/inspectorAtom.js';
+import { forgetShownAtom, renderCompCard } from '#sim/inspectorCompPanel.js';
 import { clusterIds } from '#pages/sandbox/sandboxFieldCluster.js';
 import {
   atomScope,
@@ -24,10 +26,6 @@ import {
   summaryText,
   viewKey,
 } from '#sim/inspectorSelection.js';
-
-const BADGE = 'text-[10px] mono px-1.5 py-0.5 rounded';
-const STABLE = `${BADGE} bg-emerald-500/15 text-emerald-300 border border-emerald-500/30`;
-const UNSTABLE = `${BADGE} bg-amber-500/15 text-amber-300 border border-amber-500/30`;
 
 /** Change key of the last render; '' forces the first one. */
 let lastKey = '';
@@ -39,10 +37,14 @@ function show(id, on) {
 }
 
 /**
- * Fill the atom section: element card, isotope and electron counts, stability.
+ * Fill the atom section: the element card and the composition section from
+ * the atom's Snapshot composition (`inspectorCompPanel.js`, subatomic task
+ * 1.13). An atom without one (a page atom the worker has not added yet)
+ * gets the element card from its page fields and an empty composition.
  * @param {import('#sim/atomManager.js').Atom} atom
  */
 export function renderAtomCard(atom) {
+  if (renderCompCard(/** @type {any} */ (atom))) return;
   const el = ELEMENTS[atom.symbol];
   if (!el) return;
   setText('inspMassSup', String(atom.mass));
@@ -51,15 +53,6 @@ export function renderAtomCard(atom) {
   setText('inspChargeBadge', `q = ${atom.charge > 0 ? '+' : ''}${atom.charge}`);
   setText('inspConfig', `${el.config} · χ = ${el.chi > 0 ? el.chi.toFixed(2) : 'Inert'}`);
   setText('inspMassVal', `${atom.mass.toFixed(1)} u`);
-  setText('inspNeutronCount', `${atom.neutrons} n⁰`);
-  // Snapshot atoms carry no `electrons`; derive it from Z and the charge.
-  const electrons = atom.electrons ?? el.Z - Math.round(atom.charge ?? 0);
-  setText('inspElectronCount', `${electrons} e⁻`);
-  const stable =
-    el.isotopes.includes(atom.mass) && atom.mass !== 3 && atom.mass !== 14 && atom.mass !== 18;
-  setText('inspStability', stable ? 'Stable Isotope' : 'Radioisotope / Unstable');
-  const badge = document.getElementById('inspStability');
-  if (badge) badge.className = stable ? STABLE : UNSTABLE;
 }
 
 /**
@@ -78,9 +71,10 @@ export function renderSelectionInspector(force = false) {
   show('inspDetail', view.kind !== 'none');
   if (view.kind === 'none') {
     setText('inspSummary', summaryText(view));
+    forgetShownAtom();
     return view;
   }
-  const info = classifyCluster(view.moleculeIds.map(getAtomById).filter(Boolean));
+  const info = classifyCluster(asDrawn(view.moleculeIds.map(getAtomById).filter(Boolean)));
   const m = moleculeModel(view, info);
   setText('inspMolScope', m.scope);
   setText('inspMolName', m.name);

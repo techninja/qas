@@ -117,3 +117,17 @@ test('the Canvas_LOD (task 31.3): only the cloud set draws, over the whole bond 
   assert.ok(dens(new Set([1])) > 0 && dens(new Set([1])) < all);
   assert.equal(dens(new Set()), 0, 'no atom, and no bond term with no drawn atom');
 });
+
+test('the element follows the composition Z when the Snapshot carries one (subatomic task 1.14)', () => {
+  const v = view({ mode: 'ortho' });
+  const snap = snapshot([ANCHOR, [1200, 600, 0], [800, 600, 0]]);
+  assert.deepEqual(
+    [0, 1, 2].map((k) => sceneOf(snap, v).el(k)?.symbol),
+    ['O', 'O', 'O'],
+    'v1: the index',
+  );
+  // O kept, O transmuted to F, and an Unsupported_Element (Al) on its Ne host index.
+  const comp = Float64Array.from([8, 8, 8, 0, 2, 9, 9, 8, 1, 0, 13, 14, 13, 0, 1]);
+  const els = [0, 1, 2].map((k) => sceneOf({ ...snap, comp }, v).el(k)?.symbol ?? null);
+  assert.deepEqual(els, ['O', 'F', null]);
+});

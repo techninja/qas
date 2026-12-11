@@ -1,18 +1,20 @@
 /**
  * Sandbox control events — bath, inspector, log; the hot, cold, and pause
- * toolbar handlers. The Audio toggle and the Audio_Arm, which this binding
- * arms on load (task 32.1), are sandboxAudio.js; the Tool_Channel's hooks,
- * which it binds (task 32.2), are sandboxAudioTool.js.
+ * toolbar handlers; the Inspector's composition buttons and the drawer's
+ * Subatomic_Layer switch (subatomic task 1.13). The Audio toggle and the
+ * Audio_Arm, which this binding arms on load (task 32.1), are
+ * sandboxAudio.js; the Tool_Channel's hooks, which it binds (task 32.2),
+ * are sandboxAudioTool.js.
  * @module pages/sandbox/sandboxEventsControls
  */
 
 import SimState from '#store/SimState.js';
-import { ELEMENTS } from '#data/elements.js';
-import { getAtomById } from '#sim/atomManager.js';
 import { addReactionLog } from '#sim/bondManager.js';
 import { triggerProtonTunneling } from '#sim/reactions.js';
-import { updateInspectorUI, renderReactionLog } from '#sim/ui.js';
-import { updateThermalBathUI, updateMacroscopicReadouts } from '#sim/uiReadouts.js';
+import { renderReactionLog } from '#sim/ui.js';
+import { updateThermalBathUI } from '#sim/uiReadouts.js';
+import { bindCompButtons } from '#sim/inspectorCompButtons.js';
+import { bindSubatomicToggle } from '#pages/sandbox/sandboxSubatomicToggle.js';
 import { bindAudioArm } from '#pages/sandbox/sandboxAudio.js';
 import { bindToolAudio } from '#pages/sandbox/sandboxAudioTool.js';
 import '#molecules/audio-mixer/index.js';
@@ -91,36 +93,12 @@ export function bindControlEvents() {
     .getElementById('btnProtonTransfer')
     .addEventListener('click', () => triggerProtonTunneling());
 
-  document.getElementById('btnAddNeutron').addEventListener('click', () => {
-    const a = getAtomById(SimState.selectedAtomId);
-    if (!a) return;
-    a.neutrons++;
-    a.mass = ELEMENTS[a.symbol].Z + a.neutrons;
-    updateInspectorUI();
-  });
-  document.getElementById('btnRemoveNeutron').addEventListener('click', () => {
-    const a = getAtomById(SimState.selectedAtomId);
-    if (!a || a.neutrons <= 0) return;
-    a.neutrons--;
-    a.mass = ELEMENTS[a.symbol].Z + a.neutrons;
-    updateInspectorUI();
-  });
-  document.getElementById('btnIonizeMinus').addEventListener('click', () => {
-    const a = getAtomById(SimState.selectedAtomId);
-    if (!a || a.electrons <= 0) return;
-    a.electrons--;
-    a.charge = ELEMENTS[a.symbol].Z - a.electrons;
-    updateInspectorUI();
-    updateMacroscopicReadouts();
-  });
-  document.getElementById('btnIonizePlus').addEventListener('click', () => {
-    const a = getAtomById(SimState.selectedAtomId);
-    if (!a) return;
-    a.electrons++;
-    a.charge = ELEMENTS[a.symbol].Z - a.electrons;
-    updateInspectorUI();
-    updateMacroscopicReadouts();
-  });
+  // The Inspector's p / n / e buttons send one `tickle` Command each and change
+  // nothing on the page (subatomic task 1.13, Req 5.4); the drawer's switch turns
+  // the Subatomic_Layer on for the loaded scene. The former neutron and ionise
+  // buttons edited the page atom only, which the next Snapshot overwrote.
+  bindCompButtons();
+  bindSubatomicToggle();
 
   // The species list refreshes when its Floating_Panel opens (sandboxPanels.js).
   document.getElementById('btnClearLog').addEventListener('click', () => {

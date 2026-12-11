@@ -6,6 +6,7 @@
 import SimState from '#store/SimState.js';
 import { getAtomById, getAtomBonds } from '#sim/atomManager.js';
 import { classifyCluster } from '#data/moleculeClassifier.js';
+import { asDrawn } from '#sim/atomDraw.js';
 
 /** @returns {Array<{ atoms:any[], atomIds:number[], cx:number, bottomY:number, info:any }>} */
 export function detectMolecules() {
@@ -51,7 +52,7 @@ export function detectMolecules() {
         atomIds: comp.map((a) => a.id),
         cx,
         bottomY: maxY,
-        info: classifyCluster(comp),
+        info: classifyCluster(asDrawn(comp)), // named by composition Z once transmuted (task 1.14)
       });
     }
   }

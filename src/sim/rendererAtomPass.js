@@ -12,7 +12,7 @@
  */
 
 import SimState from '#store/SimState.js';
-import { ELEMENTS } from '#data/elements.js';
+import { drawElement } from '#sim/atomDraw.js';
 import { drawAtom } from '#sim/rendererAtoms.js';
 import { LOD } from '#sim/renderView.js';
 import { drawPoint } from '#sim/rendererFrame.js';
@@ -99,7 +99,7 @@ export function drawAtomPass(ctx, g) {
     if (z >= -60 || atom._lod === LOD.FAR || atom._blur > 0) continue; // out of focus: already soft
     if (cloudAtom(atom.id)) continue;
     const fogAlpha = Math.min(0.38, (-z - 60) * 0.0008);
-    const cr = (ELEMENTS[atom.symbol]?.covRadius ?? 40) * 0.56 * Math.max(0.45, 1 + z * 0.0028) * k;
+    const cr = (drawElement(atom)?.covRadius ?? 40) * 0.56 * Math.max(0.45, 1 + z * 0.0028) * k;
     ctx.globalAlpha = fogAlpha;
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();

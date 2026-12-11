@@ -132,37 +132,47 @@
                         <h2 id="inspName" class="text-sm font-bold text-white">Fluorine-19</h2>
                         <span id="inspChargeBadge" class="text-[11px] mono px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300">q = 0</span>
                       </div>
-                      <p id="inspConfig" class="text-xs mono text-slate-400 mt-0.5">1s² 2s² 2p⁵ · χ = 3.98</p>
+                      <p class="text-xs mono text-slate-400 mt-0.5"><span id="inspConfig">1s² 2s² 2p⁵ · χ = 3.98</span> <span id="inspConfigTag" class="illustrative-tag" role="note" hidden>illustrative</span></p>
                     </div>
                   </div>
-                  <div class="text-right mono text-xs"><div class="text-slate-400">Inertia Mass</div><div id="inspMassVal" class="text-sm font-semibold text-emerald-400">19.0 u</div></div>
+                  <div class="text-right mono text-xs"><div class="text-slate-400">Inertia Mass</div><div id="inspMassVal" class="text-sm font-semibold text-emerald-400">19.0 u</div><span id="inspMassTag" class="illustrative-tag" role="note" hidden>illustrative</span></div>
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-xs">
                   <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2" title="Charge_Model partial charge of the selected atom (scene charge under presets without a Charge_Model)"><div class="text-[10px] text-slate-400">Partial charge</div><div id="inspPartialQ" class="mono font-semibold text-cyan-300">—</div></div>
                   <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2" title="Integer Formal_Charge; 'pending' after an atom edit until the next Charge_Model solve"><div class="text-[10px] text-slate-400">Formal charge</div><div id="inspFormalQ" class="mono font-semibold text-slate-200">—</div></div>
                 </div>
-                <div class="bg-slate-900/60 border border-slate-800/90 rounded-xl p-3 flex flex-col gap-2.5">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-slate-300">Isotope Nucleons &amp; Valence Shell</span>
-                    <span id="inspStability" class="text-[10px] mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Stable Isotope</span>
+                <!--
+                  Atom_Composition from the Snapshot v2 (subatomic-expansion task 1.13, Req 5.3–5.5,
+                  23.4; sim/inspectorCompPanel.js, sim/inspectorCompButtons.js, styles/inspector-comp.css).
+                  Each button sends one tickle Command through the Sim_Worker; the next Snapshot shows
+                  the change. While the Subatomic_Layer is off they are aria-disabled and a tap says why.
+                -->
+                <section id="inspComp" aria-labelledby="inspCompTitle" class="bg-slate-900/60 border border-slate-800/90 rounded-xl p-3 flex flex-col gap-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 id="inspCompTitle" class="text-xs font-semibold text-slate-300">Composition</h3>
+                    <span id="inspStability" class="comp-stability" data-tone="unknown">—</span>
                   </div>
-                  <div class="grid grid-cols-2 gap-2 text-xs">
-                    <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 flex items-center justify-between">
-                      <div><div class="text-[10px] text-slate-400">Neutrons (N)</div><div id="inspNeutronCount" class="mono font-semibold text-slate-200">10 n⁰</div></div>
-                      <div class="flex items-center gap-1">
-                        <button type="button" id="btnRemoveNeutron" aria-label="Remove a neutron" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">-</button>
-                        <button type="button" id="btnAddNeutron" aria-label="Add a neutron" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">+</button>
-                      </div>
+                  <div class="flex items-baseline justify-between gap-2 mono">
+                    <span id="inspNuclide" class="text-sm font-bold text-white">—</span>
+                    <span id="inspNetCharge" class="text-xs text-cyan-300">—</span>
+                  </div>
+                  <p id="inspUnsupported" class="illustrative-tag self-start" role="note" hidden>Unsupported element (shown as inert)</p>
+                  <div id="inspCompRow" role="group" aria-label="Protons, neutrons and electrons" class="comp-row">
+                    <div class="comp-cell">
+                      <span class="comp-count"><span class="comp-kind">p⁺</span> <strong id="inspProtonCount">—</strong></span>
+                      <span class="comp-pair"><button type="button" class="comp-btn" data-comp-op="-p" aria-label="Remove a proton" aria-describedby="inspCompWhy">−</button><button type="button" class="comp-btn" data-comp-op="+p" aria-label="Add a proton" aria-describedby="inspCompWhy">+</button></span>
                     </div>
-                    <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 flex items-center justify-between">
-                      <div><div class="text-[10px] text-slate-400">Electrons (e⁻)</div><div id="inspElectronCount" class="mono font-semibold text-cyan-300">9 e⁻</div></div>
-                      <div class="flex items-center gap-1">
-                        <button type="button" id="btnIonizeMinus" aria-label="Remove an electron" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">-</button>
-                        <button type="button" id="btnIonizePlus" aria-label="Add an electron" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">+</button>
-                      </div>
+                    <div class="comp-cell">
+                      <span class="comp-count"><span class="comp-kind">n⁰</span> <strong id="inspNeutronCount">—</strong></span>
+                      <span class="comp-pair"><button type="button" class="comp-btn" data-comp-op="-n" aria-label="Remove a neutron" aria-describedby="inspCompWhy">−</button><button type="button" class="comp-btn" data-comp-op="+n" aria-label="Add a neutron" aria-describedby="inspCompWhy">+</button></span>
+                    </div>
+                    <div class="comp-cell">
+                      <span class="comp-count"><span class="comp-kind">e⁻</span> <strong id="inspElectronCount">—</strong></span>
+                      <span class="comp-pair"><button type="button" class="comp-btn" data-comp-op="-e" aria-label="Remove an electron" aria-describedby="inspCompWhy">−</button><button type="button" class="comp-btn" data-comp-op="+e" aria-label="Add an electron" aria-describedby="inspCompWhy">+</button></span>
                     </div>
                   </div>
-                </div>
+                  <p id="inspCompWhy" class="comp-why" role="status" aria-live="polite"></p>
+                </section>
               </section>
             </div>
           </div>
@@ -298,6 +308,8 @@
           <details class="dd-section" data-dd-section="quark" open>
             <summary>Quark &amp; nucleon view</summary>
             <div class="dd-section-body">
+              <!-- Subatomic_Layer switch for the loaded scene (subatomic-expansion task 1.13; pages/sandbox/sandboxSubatomicToggle.js): one frame-stamped `subatomic` Command, as the CLI Commands_File entry; it lasts until the next scene load. -->
+              <label class="flex items-center gap-1.5 cursor-pointer text-xs text-slate-300" title="Turns on the subatomic layer for this scene until the next scene load, so the Inspector's p, n and e buttons change the selected atom. The scene's own setting returns on reload."><input type="checkbox" id="chkSubatomic" class="rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-0"><span>Subatomic layer (this scene)</span></label>
               <div class="flex items-center justify-between gap-2">
                 <p class="text-[11px] text-slate-400">Proton (uud=+1e) &amp; Neutron (udd=0e) strong-force confinement</p>
                 <span class="text-[10px] mono text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-1.5 py-0.5 rounded">QCD Flux</span>

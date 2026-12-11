@@ -4,7 +4,7 @@
  */
 
 import SimState from '#store/SimState.js';
-import { ELEMENTS } from '#data/elements.js';
+import { drawElement, drawSymbol } from '#sim/atomDraw.js';
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {(pm:number)=>number} sxd
@@ -14,7 +14,7 @@ export function drawPhaseEffects(ctx, sxd, syd) {
   if (SimState.bathTemp <= 5 && SimState.atoms.length > 0) {
     ctx.save();
     for (const atom of SimState.atoms) {
-      const r = ELEMENTS[atom.symbol].covRadius * 2.15;
+      const r = drawElement(atom).covRadius * 2.15;
       const ax = sxd(atom.x),
         ay = syd(atom.y);
       const g = ctx.createRadialGradient(ax, ay, 4, ax, ay, r);
@@ -34,7 +34,7 @@ export function drawPhaseEffects(ctx, sxd, syd) {
     for (let i = 0; i < SimState.atoms.length; i++) {
       const a = SimState.atoms[i],
         b = SimState.atoms[(i + 1) % SimState.atoms.length];
-      if (a.symbol === 'Ar' || b.symbol === 'Ar') continue;
+      if (drawSymbol(a) === 'Ar' || drawSymbol(b) === 'Ar') continue;
       const ax = sxd(a.x),
         ay = syd(a.y),
         bx = sxd(b.x),

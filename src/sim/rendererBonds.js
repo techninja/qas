@@ -6,7 +6,7 @@
  */
 
 import SimState from '#store/SimState.js';
-import { ELEMENTS } from '#data/elements.js';
+import { drawElement } from '#sim/atomDraw.js';
 import { LOD } from '#sim/renderView.js';
 import { cloudAtom, splatClouds } from '#sim/splat/splatChoice.js';
 import { strokeLine } from '#sim/rendererBondWrap.js';
@@ -50,7 +50,7 @@ export function drawBonds(ctx, g, geo) {
     const [dxPx, dyPx] = geo.partnerDelta(a, bv, bw);
     const midX = ax + dxPx * 0.5,
       midY = ay + dyPx * 0.5;
-    const dChi = (ELEMENTS[b.symbol].chi || 2.2) - (ELEMENTS[a.symbol].chi || 2.2);
+    const dChi = (drawElement(b)?.chi || 2.2) - (drawElement(a)?.chi || 2.2);
     const sf = Math.max(-0.32, Math.min(0.32, dChi * 0.14));
     const cx = ax + dxPx * (0.5 + sf),
       cy = ay + dyPx * (0.5 + sf);

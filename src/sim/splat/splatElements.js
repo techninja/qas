@@ -21,6 +21,15 @@ export const SPLAT_ELEMENTS = EL_SYMBOLS.map((symbol) => {
 /** Element of kernel index `el`, or null for an unknown index. @param {number} el */
 export const splatElement = (el) => SPLAT_ELEMENTS[el] ?? null;
 
+const BY_Z = new Map(SPLAT_ELEMENTS.map((e) => [e.Z, e]));
+/**
+ * Element of atomic number `z` (a Snapshot composition Z, subatomic task
+ * 1.14), or null for an element with no splat data: He, Li, Be, B, Ne and
+ * every Unsupported_Element take the unknown-index fallback, no cloud.
+ * @param {number} z
+ */
+export const splatElementOfZ = (z) => BY_Z.get(z) ?? null;
+
 /**
  * Equilibrium bond length of a pair, pm: `BOND_TABLE` r0, else the sum of
  * the covalent radii.

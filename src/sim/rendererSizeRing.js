@@ -13,7 +13,7 @@
  * @module sim/rendererSizeRing
  */
 import SimState from '#store/SimState.js';
-import { ELEMENTS } from '#data/elements.js';
+import { drawElement } from '#sim/atomDraw.js';
 import { LOD } from '#sim/renderCull.js';
 import { TEXT_OUTLINE, TEXT_OUTLINE_PX } from '#sim/rendererAtomLabels.js';
 import { cloudRadius } from '#sim/splat/splatCharge.js';
@@ -34,7 +34,7 @@ export const LABEL_MIN_PX = 28;
  * @param {{ symbol: string, qPartial?: number, charge?: number }} atom
  */
 export function sizeRingPm(atom) {
-  const Z = ELEMENTS[atom.symbol]?.Z;
+  const Z = drawElement(/** @type {any} */ (atom))?.Z;
   if (!Z) return 0;
   return cloudRadius(Z, Number.isFinite(atom.qPartial) ? atom.qPartial : (atom.charge ?? 0));
 }

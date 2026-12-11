@@ -4,7 +4,7 @@
  * @module sim/rendererFrame
  */
 
-import { ELEMENTS } from '#data/elements.js';
+import { drawElement } from '#sim/atomDraw.js';
 import { gridDepth, gridLevels, gridLines, worldPerPxAt } from '#sim/renderGrid.js';
 
 /**
@@ -135,7 +135,7 @@ export function drawAdaptiveGrid(ctx, view, w, h) {
 
 /** Far-LOD atom: a dot in the element colour. */
 export function drawPoint(ctx, atom, x, y) {
-  ctx.fillStyle = ELEMENTS[atom.symbol]?.color ?? '#94a3b8';
+  ctx.fillStyle = drawElement(atom)?.color ?? '#94a3b8';
   ctx.globalAlpha = 0.75;
   ctx.beginPath();
   ctx.arc(x, y, 2.2, 0, Math.PI * 2);

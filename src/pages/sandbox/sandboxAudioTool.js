@@ -8,6 +8,8 @@
  * - A Slingshot fire (`onLaunch`, sandboxFieldAim.js) swoops by its Kick_Energy.
  * - A placement (`onAtomPlaced`, task 30.1) blips the placed element; an
  *   erase (`onAtomErased`, task 30.2) blips its first erased atom, downward.
+ *   A composition change the Sim_Worker queued (`onCompositionChange`,
+ *   subatomic task 1.13) blips the atom's element, upward for an add.
  * - Each Snapshot sets the tether hum from the held Traps (`heldFraction`):
  *   |F|/cap from the Tether pass's own model (`rendererTrapModel.js`) over
  *   the mirrored atoms. Several Traps (the two-atom split) share one hum at
@@ -26,6 +28,8 @@ import { onTrapGrab, onTrapRelease } from '#sim/trapTool.js';
 import { onLaunch } from '#pages/sandbox/sandboxFieldAim.js';
 import { onAtomPlaced } from '#pages/sandbox/sandboxFieldPlace.js';
 import { onAtomErased } from '#pages/sandbox/sandboxFieldErase.js';
+import { onCompositionChange } from '#sim/inspectorCompButtons.js';
+import { symbolOf } from '#sim/nuclideFormat.js';
 import { pointerTrapTool } from '#pages/sandbox/sandboxFieldPointer.js';
 import { audioEngine, snapshotAudio } from '#utils/audioSynth.js';
 import { createToolAudio } from '#utils/audioTool.js';
@@ -81,6 +85,11 @@ export function bindToolAudio(deps = {}) {
     onAtomErased(({ atoms: [a] }) => {
       const { symbol, mass } = /** @type {{ symbol?: string, mass?: number }} */ (a ?? {});
       if (symbol) tool()?.eraseBlip(symbol, mass);
+    }),
+    onCompositionChange(({ op, comp }) => {
+      const el = symbolOf(comp.z);
+      if (op[0] === '+') tool()?.placeBlip(el);
+      else tool()?.eraseBlip(el);
     }),
     onSnapshot((snap) => {
       if (!on()) return void voices?.reset();

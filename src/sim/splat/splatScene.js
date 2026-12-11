@@ -13,8 +13,8 @@
  */
 import { mic } from '#sim/renderCull.js';
 import { worldToScreen } from '#sim/renderTransform.js';
-import { ATOM_F, ATOM_STRIDE, BOND_STRIDE } from '#sim/simProtocolLayout.js';
-import { splatElement } from '#sim/splat/splatElements.js';
+import { ATOM_F, ATOM_STRIDE, BOND_STRIDE, COMP_F, COMP_STRIDE } from '#sim/simProtocolLayout.js';
+import { splatElement, splatElementOfZ } from '#sim/splat/splatElements.js';
 
 /** @typedef {[number, number, number]} Vec3 */
 
@@ -29,6 +29,8 @@ export function sceneOf(snap, view) {
   const box = xf.box;
   const F = view.center ?? xf.focus;
   const { nAtoms: n, atoms: A, bonds: B } = snap;
+  /** The v2 composition block, or null (a v1 Snapshot, a test fixture). */
+  const C = /** @type {any} */ (snap).comp ?? null;
   const radius = view.radius ?? Infinity;
   const P = new Float64Array(3 * n);
   /** @type {Map<number, number>} */
@@ -54,8 +56,17 @@ export function sceneOf(snap, view) {
     id: (k) => A[k * ATOM_STRIDE + ATOM_F.ID],
     /** Whether atom k draws: in `view.only`, or every atom without it. @param {number} k */
     drawn: (k) => !only || only.has(A[k * ATOM_STRIDE + ATOM_F.ID]),
-    /** Element of atom k. @param {number} k */
-    el: (k) => splatElement(A[k * ATOM_STRIDE + ATOM_F.EL]),
+    /**
+     * Element of atom k: by its composition Z when the Snapshot carries one
+     * (subatomic task 1.14), else by the kernel element index. The two agree
+     * for every supported atom (`composition::derive` sets the index from
+     * Z); an Unsupported_Element, whose index is its Ne host's, gets none.
+     * @param {number} k
+     */
+    el: (k) =>
+      C
+        ? splatElementOfZ(C[k * COMP_STRIDE + COMP_F.Z])
+        : splatElement(A[k * ATOM_STRIDE + ATOM_F.EL]),
     /** Partial charge of atom k. @param {number} k */
     q: (k) => A[k * ATOM_STRIDE + ATOM_F.Q],
     /** Position of atom k, pm. @param {number} k @returns {Vec3} */

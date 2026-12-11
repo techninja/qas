@@ -11,13 +11,14 @@ import { detectMolecules } from '#sim/moleculeDetector.js';
 import { LOD } from '#sim/renderView.js';
 import { bridge } from '#sim/wasmBridgeState.js';
 import { clusterLabel, evictLabels } from '#sim/rendererLabelModel.js';
+import { drawSymbol } from '#sim/atomDraw.js';
 
 /** Key of the mirrored Snapshot's frame: the scene epoch and the frame number. */
 export const snapshotFrameKey = () => `${bridge.lastEpoch}:${SimState.simFrame ?? 0}`;
 
 /** Label text of a cluster. */
 function labelText(cl) {
-  return cl.atoms.length === 1 && cl.atoms[0].symbol === 'Ar'
+  return cl.atoms.length === 1 && drawSymbol(cl.atoms[0]) === 'Ar'
     ? SimState.bathTemp > 3800
       ? 'Argon (Still Refuses to Bond)'
       : 'Argon (Inert Monatomic)'

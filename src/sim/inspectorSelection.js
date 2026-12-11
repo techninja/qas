@@ -12,9 +12,13 @@
  * @module sim/inspectorSelection
  */
 import { selectionKind } from '#pages/sandbox/sandboxFieldSelect.js';
+import { symbolOf } from '#sim/nuclideFormat.js';
 
 /** @typedef {import('#pages/sandbox/sandboxFieldSelect.js').Selection} Selection */
-/** @typedef {{ id: number, symbol: string, mass: number, charge: number, electrons?: number }} InspectedAtom */
+/**
+ * @typedef {{ id: number, symbol: string, mass: number, charge: number, electrons?: number,
+ *   comp?: { z: number, n: number, ne: number, net: number, flags: number } | null }} InspectedAtom
+ */
 /**
  * @typedef {{ kind: 'none', atom: null, moleculeIds: readonly number[] }
  *   | { kind: 'molecule' | 'atom', atom: InspectedAtom, moleculeIds: number[] }} InspectorView
@@ -53,7 +57,9 @@ export function inspectorView(sel, atomById, moleculeOf) {
 export function viewKey(view) {
   if (view.kind === 'none') return 'none';
   const a = view.atom;
-  const atom = `${a.id}|${a.symbol}|${a.mass}|${a.charge}|${a.electrons ?? ''}`;
+  const c = a.comp; // the Snapshot v2 composition (subatomic task 1.13)
+  const comp = c ? `${c.z},${c.n},${c.ne},${c.net},${c.flags}` : '';
+  const atom = `${a.id}|${a.symbol}|${a.mass}|${a.charge}|${a.electrons ?? ''}|${comp}`;
   return `${view.kind}|${atom}|${view.moleculeIds.join(',')}`;
 }
 
@@ -92,7 +98,8 @@ export function summaryText(view, info) {
   if (view.kind === 'none') return EMPTY_HINT;
   const n = view.moleculeIds.length;
   const species = info ? `${info.macroName} (${info.formula})` : atomCount(n);
-  const sym = view.atom.symbol;
+  // The element is f(Z) of the Snapshot composition when there is one (task 1.13).
+  const sym = view.atom.comp ? symbolOf(view.atom.comp.z) : view.atom.symbol;
   return view.kind === 'molecule'
     ? `${species} · ${atomCount(n)} · ${sym} marked`
     : `${sym} selected · ${species}`;

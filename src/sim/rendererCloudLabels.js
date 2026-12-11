@@ -23,7 +23,7 @@
  * @module sim/rendererCloudLabels
  */
 import SimState from '#store/SimState.js';
-import { ELEMENTS } from '#data/elements.js';
+import { drawElement, labelCharge, labelSymbol } from '#sim/atomDraw.js';
 import { LOD } from '#sim/renderCull.js';
 import { MARKER_OUTER, drawMarkers, markerPoints } from '#sim/rendererMarkers.js';
 import { LAYOUT, placeLabels } from '#sim/rendererLabelLayout.js';
@@ -71,15 +71,15 @@ const pillBox = (p) => ({ x: p.x, y: p.y + 4.5, w: p.w, h: 27 });
 function atomItem(v, px, angle, w, h) {
   if (v._lod === LOD.FAR || v._blur > 0 || v._sx < 0 || v._sx > w || v._sy < 0 || v._sy > h)
     return null;
-  const text = v.symbol === 'H' && v.mass === 2 ? '²D' : v.symbol;
-  const charge = v.charge ? (v.charge > 0 ? `+${v.charge}` : `${v.charge}`) : '';
+  const [text, q] = [labelSymbol(v), labelCharge(v)]; // by composition Z once transmuted (task 1.14)
+  const charge = q ? (q > 0 ? `+${q}` : `${q}`) : '';
   const cpx = px - 2;
   const wt = text.length * MONO_EM * px;
   const width = wt + (charge ? 1 + charge.length * MONO_EM * cpx : 0) + 2;
   const z = v.z ?? 0;
   const alpha = Math.max(0.6, Math.min(1, 1 + z * 0.0018)); // drawAtom's depth fade, floored for contrast
   const item = { ax: v._sx, ay: v._sy, w: width, h: px + 2, angle, gap: LABEL_GAP, kind: 'atom' };
-  return { ...item, text, charge, px, cpx, wt, alpha, z, Z: ELEMENTS[v.symbol]?.Z ?? 0, id: v.id };
+  return { ...item, text, charge, px, cpx, wt, alpha, z, Z: drawElement(v)?.Z ?? 0, id: v.id };
 }
 
 /**

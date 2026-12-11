@@ -12,7 +12,7 @@
  */
 
 import SimState from '#store/SimState.js';
-import { ELEMENTS } from '#data/elements.js';
+import { drawElement } from '#sim/atomDraw.js';
 import { drawDefocused } from '#sim/rendererDefocus.js';
 import { drawAtomLabels } from '#sim/rendererAtomLabels.js';
 import { cloudAtom } from '#sim/splat/splatChoice.js';
@@ -38,7 +38,7 @@ export const parallax = (z) => [z * 0.012, z * 0.008];
  *   pass (`symbol`, over a cloud), the out-of-focus disc, or nothing (out of focus over a cloud)
  */
 export function drawAtom(ctx, atom, screenX, screenY, z = 0, k = 1, alpha = 1) {
-  const el = ELEMENTS[atom.symbol];
+  const el = drawElement(atom); // by its composition Z once transmuted (task 1.14)
 
   // 3D depth cues — z in pm, domain depth ~600pm so ±300pm is full range
   // Size: atoms closer to viewer (z>0) appear larger

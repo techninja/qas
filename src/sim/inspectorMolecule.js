@@ -20,11 +20,13 @@ import {
   renderQuarkInspector,
 } from '#sim/inspectorAtom.js';
 import { renderSelectionInspector } from '#sim/inspectorPanel.js';
+import { refreshCompButtons } from '#sim/inspectorCompButtons.js';
 
 let _tick = 0;
 /**
  * Per-frame Inspector refresh: both canvases every frame; the Selection's
- * molecule and atom (canvas-first-ui Req 5.4) and the charges at ~10 Hz.
+ * molecule and atom (canvas-first-ui Req 5.4), the charges, and the
+ * composition buttons' state (subatomic task 1.13) at ~10 Hz.
  */
 export function renderInspectors() {
   renderQuarkInspector();
@@ -33,6 +35,7 @@ export function renderInspectors() {
     renderSelectionInspector();
     renderAtomCharges();
     renderMoleculeCharges();
+    refreshCompButtons();
   }
 }
 

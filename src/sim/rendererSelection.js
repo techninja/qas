@@ -27,6 +27,7 @@ import { selectionKind } from '#pages/sandbox/sandboxFieldSelect.js';
 import { drawMoleculeSelection, hullRadius } from '#sim/rendererOverlay.js';
 import { parallax } from '#sim/rendererAtoms.js';
 import { cloudAtom } from '#sim/splat/splatChoice.js';
+import { drawSymbol } from '#sim/atomDraw.js';
 
 /** Colour of the single-atom ring and the marked-atom ring. */
 export const RING_COLOUR = '#22d3ee';
@@ -70,7 +71,7 @@ export function selectionRings(sel, byId, k = 1, flat = false) {
   const v = byId.get(id);
   if (!v) return [];
   const [px, py] = flat ? [0, 0] : parallax(v.z ?? 0);
-  const r = hullRadius(v.symbol, k);
+  const r = hullRadius(drawSymbol(v), k);
   const ring = { id, x: v._sx + px, y: v._sy + py };
   return [
     kind === 'atom' ? { ...ring, kind, r } : { ...ring, kind: 'marked', r: r - MARK_INSET_PX * k },

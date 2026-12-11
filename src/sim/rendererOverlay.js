@@ -5,7 +5,7 @@
  */
 
 import SimState from '#store/SimState.js';
-import { ELEMENTS } from '#data/elements.js';
+import { drawSymbol, recordOf } from '#sim/atomDraw.js';
 import { getAtomById } from '#sim/atomManager.js';
 
 const PAD = 10;
@@ -14,7 +14,7 @@ const PAD = 10;
  * Screen radius (px) of an atom's circle in the selection hull at atom size factor `k`.
  * @param {string} symbol @param {number} [k]
  */
-export const hullRadius = (symbol, k = 1) => ((ELEMENTS[symbol]?.covRadius ?? 40) * 0.38 + PAD) * k;
+export const hullRadius = (symbol, k = 1) => ((recordOf(symbol)?.covRadius ?? 40) * 0.38 + PAD) * k;
 
 function cross(O, A, B) {
   return (A.x - O.x) * (B.y - O.y) - (A.y - O.y) * (B.x - O.x);
@@ -100,7 +100,12 @@ export function drawMoleculeSelection(ctx, sxd, syd, dw, dh, k = 1) {
     const dy = a.y - refAtom.y;
     const mx = dx - dw * Math.round(dx / dw);
     const my = dy - dh * Math.round(dy / dh);
-    circles.push({ id, x: sxd(refAtom.x + mx), y: syd(refAtom.y + my), r: hullRadius(a.symbol, k) });
+    circles.push({
+      id,
+      x: sxd(refAtom.x + mx),
+      y: syd(refAtom.y + my),
+      r: hullRadius(drawSymbol(a), k),
+    });
   }
   if (!circles.length) return [];
   ctx.save();

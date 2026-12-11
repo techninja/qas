@@ -21,6 +21,9 @@
 @import '../components/molecules/focal-depth-gauge/focal-depth-gauge.css';
 @import '../components/molecules/audio-mixer/audio-mixer.css';
 
+/* The Inspector's composition section (light DOM in #panelInspector, task 1.13) */
+@import './inspector-comp.css';
+
 /* Organisms */
 @import '../components/organisms/lab-gallery/lab-gallery.css';
 @import '../components/organisms/lab-gallery/lab-gallery-body.css';

@@ -5,6 +5,7 @@
 
 import { MOLECULE_BY_KEY } from '#data/moleculeCatalog.js';
 import { ELEMENTS } from '#data/elements.js';
+import { DISPLAY_ELEMENTS } from '#data/elementsDisplay.js';
 
 /**
  * @param {{ symbol:string, mass:number, charge:number }[]} atoms
@@ -31,6 +32,16 @@ export function classifyCluster(atoms) {
         'Bare Proton',
         'https://en.wikipedia.org/wiki/Hydronium',
         'Unbound hydrogen nucleus; rapidly protonates water to form H₃O⁺.',
+      );
+    // He, Li, Be, B, Ne (a transmuted atom, subatomic task 1.14) form no bonds here.
+    const shown = DISPLAY_ELEMENTS[a.symbol];
+    if (shown)
+      return stub(
+        a.symbol,
+        a.charge ? `${a.symbol}${a.charge > 0 ? '⁺' : '⁻'}` : a.symbol,
+        `${shown.name} ${a.charge ? 'Ion' : 'Atom'}`,
+        `https://en.wikipedia.org/wiki/${shown.name}`,
+        `Lone ${shown.name.toLowerCase()}; every pair with it is non-bonding in this model.`,
       );
     const el = ELEMENTS[a.symbol]?.name ?? a.symbol;
     return stub(

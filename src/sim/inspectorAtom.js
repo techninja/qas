@@ -38,9 +38,11 @@ export function renderQuarkInspector() {
     h = qc.height;
   ctx.clearRect(0, 0, w, h);
   const atom = inspectedAtom();
-  if (!atom) return;
-  const el = ELEMENTS[atom.symbol],
-    total = el.Z + atom.neutrons,
+  // Z and N from the Snapshot composition when there is one (subatomic task 1.13).
+  const Z = atom?.comp?.z ?? ELEMENTS[atom?.symbol]?.Z;
+  if (!atom || !Z) return;
+  const N = atom.comp?.n ?? atom.neutrons,
+    total = Z + N,
     t = performance.now() * 0.003,
     cx = w * 0.5,
     cy = h * 0.5;
@@ -53,7 +55,7 @@ export function renderQuarkInspector() {
   ctx.fill();
   const vis = Math.min(12, total);
   for (let n = 0; n < vis; n++) {
-    const isP = n < Math.ceil((el.Z / total) * vis),
+    const isP = n < Math.ceil((Z / total) * vis),
       rr = vis === 1 ? 0 : n % 2 === 0 ? 18 : 36;
     const ang = (n / vis) * Math.PI * 2 + t * 0.35,
       nx = cx + Math.cos(ang) * rr + Math.sin(t * 2 + n) * 2.5,
@@ -86,6 +88,5 @@ export function renderQuarkInspector() {
       ctx.fill();
     }
   }
-  document.getElementById('quarkCountReadout').textContent =
-    `${el.Z}p + ${atom.neutrons}n = ${total * 3} quarks`;
+  document.getElementById('quarkCountReadout').textContent = `${Z}p + ${N}n = ${total * 3} quarks`;
 }
