@@ -68,7 +68,7 @@ pub enum ChargeModel {
 }
 
 /// QEq parameters (χ eV, J eV, R pm) per element index, in `layout::EL_SYMS`
-/// order (H C N O F Na Mg P S Cl Ar K Ca Fe Br I).
+/// order (H C N O F Na Mg P S Cl Ar K Ca Fe Br I He Li Be B Ne).
 ///
 /// Source: Open Babel `data/qeq.txt` (columns Eneg V, Hard V/e, Radius Å; R
 /// converted to pm), <https://github.com/openbabel/openbabel/blob/master/data/qeq.txt>,
@@ -96,6 +96,15 @@ pub const QEQ_PARAMS: [(f64, f64, f64); N_ELEMENTS] = [
     ( 3.760,  8.2800, 138.76), // Fe
     ( 7.790,  8.8500, 129.82), // Br
     ( 6.822,  7.5240, 152.70), // I
+    // Appended elements (subatomic task 1.4), same file. Their pairs are
+    // non-bonding (noble flag), so every Charge_Model treats them like Ar:
+    // one-atom fragments with q = formal = 0. He and Ne radii, like Ar's, are
+    // not derived from J.
+    ( 9.66,  29.8400, 176.40), // He
+    ( 3.006,  4.7720, 240.76), // Li
+    ( 4.877,  8.8860, 129.30), // Be
+    ( 5.11,   9.5000, 120.94), // B
+    (11.04,  21.1000, 143.94), // Ne
 ];
 
 /// Gaussian shielding width γᵢⱼ = √(Rᵢ² + Rⱼ²) (pm) of element indices.
@@ -567,18 +576,21 @@ mod tests {
         // table's 4-digit rounding.
         let k_e = K_COUL / KJ_PER_EV;
         assert!((k_e - 1439.9645).abs() < 1e-3, "k_e {k_e}");
-        // Ar is the exception: its table radius is not derived from J (as
-        // for every noble gas in qeq.txt). Ar is noble in the pair table, so
-        // it is always a one-atom fragment with q = formal = 0 and R_Ar
-        // never enters a force or a solve.
+        // The noble gases (Ar, He, Ne: max valency 0) are the exception:
+        // their table radii are not derived from J (as for every noble gas
+        // in qeq.txt). They are noble in the pair table, so each is always a
+        // one-atom fragment with q = formal = 0 and its R never enters a
+        // force or a solve.
+        let noble_gas = |el: usize| crate::scenes::EL_TABLE[el * EL_STRIDE + 5] == 0.0;
+        assert_eq!((0..N_ELEMENTS).filter(|&e| noble_gas(e)).collect::<Vec<_>>(), vec![10, 16, 20]);
         for (el, &(_, j, r)) in QEQ_PARAMS.iter().enumerate() {
-            if el == 10 { continue; }
+            if noble_gas(el) { continue; }
             let want = std::f64::consts::SQRT_2 * k_e / (std::f64::consts::PI.sqrt() * j);
             assert!((want - r).abs() < 0.01, "el {el}: R {r} vs {want}");
         }
         // Shielded self interaction at r → 0 equals the hardness:
         // k_e·erf(r/γ)/r → 2k_e/(√π·γ) with γ = √2·R.
-        for el in (0..N_ELEMENTS).filter(|&e| e != 10) {
+        for el in (0..N_ELEMENTS).filter(|&e| !noble_gas(e)) {
             let g = gamma(el, el);
             let v0 = 2.0 * k_e / (std::f64::consts::PI.sqrt() * g);
             assert!((v0 - QEQ_PARAMS[el].1).abs() < 1e-3 * QEQ_PARAMS[el].1, "el {el}: {v0}");

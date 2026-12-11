@@ -66,6 +66,23 @@ export function get_bonds() {
 }
 
 /**
+ * Atom_Composition per active slot in slot order (the order of
+ * `get_atom_props`), `composition::SNAP_COMP_STRIDE` (5) f64 each:
+ * `[z, n, ne, net, flags]` (subatomic task 1.11, Req 2.7, 5.1). `n` is
+ * resolved (a Natural_Mode atom's nuclide N), `net` = Z − e, `flags` the
+ * `composition::SNAP_*` bits: 1 unsupported, 2 Natural_Mode,
+ * 4 radioactive, 8 isomer, 16 not in the Nuclide_Table. Read-only, with
+ * the layer on or off; feeds the Snapshot v2 composition block.
+ * @returns {Float64Array}
+ */
+export function get_composition() {
+    const ret = wasm.get_composition();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
  * @returns {number}
  */
 export function get_n_atoms() {
@@ -161,6 +178,19 @@ export function wasm_clear_trap(trap_id) {
 }
 
 /**
+ * The last frame's Composition_Events, `COMP_EVENT_STRIDE` (10) f64 each:
+ * `[frame, slot, z0, n0, ne0, z1, n1, ne1, cause, dE_kj]` (N resolved,
+ * cause 0 = user, dE NaN for an electron op). Empty while the layer is off.
+ * @returns {Float64Array}
+ */
+export function wasm_comp_events() {
+    const ret = wasm.wasm_comp_events();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
  * Fire the loaded built-in scene's own ignition through
  * `SceneDef::fire_ignition`, the same call as the CLI `--spark`/
  * `--spark-at` (Spark, Photolysis, or ThermalPulse). Returns false
@@ -227,6 +257,15 @@ export function wasm_get_scene_meta(id) {
     } finally {
         wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
     }
+}
+
+/**
+ * Whether the Subatomic_Layer is on.
+ * @returns {boolean}
+ */
+export function wasm_get_subatomic() {
+    const ret = wasm.wasm_get_subatomic();
+    return ret !== 0;
 }
 
 /**
@@ -457,6 +496,18 @@ export function wasm_set_pair_table(data) {
 }
 
 /**
+ * Turn the Subatomic_Layer on or off for the loaded scene
+ * (subatomic-expansion D1, the CLI `--subatomic`). The next scene load
+ * or `wasm_init` sets it again from the scene and the preset. Turning it
+ * off drops the queued Composition ops and this frame's
+ * Composition_Events (`composition_api::set_layer`).
+ * @param {boolean} on
+ */
+export function wasm_set_subatomic(on) {
+    wasm.wasm_set_subatomic(on);
+}
+
+/**
  * Set or update single Trap `trap_id` (0..MAX_TRAPS) on atom `slot`
  * (canvas-first-ui Req 12.1): spring constant `k` (kJ/mol/pm²),
  * Force_Cap `cap` (kJ/mol/pm), target (tx, ty) in pm. A negative
@@ -510,6 +561,25 @@ export function wasm_set_volume_scale(sx, sy, sz) {
  */
 export function wasm_spark(cx_pm, cy_pm) {
     wasm.wasm_spark(cx_pm, cy_pm);
+}
+
+/**
+ * Queue a Composition_API op on atom `slot` for the next frame boundary
+ * (subatomic task 1.9, Req 3.1, 3.6; the CLI `--tickle`). `op`: 0 = add
+ * electron, 1 = remove electron, 2 = add proton, 3 = remove proton,
+ * 4 = add neutron, 5 = remove neutron (`composition_api::Op`). Returns 0
+ * when queued, else the `CompError` code with nothing queued: 1 bad slot,
+ * 2 bad op, 3 Z < 1, 4 Z above the Nuclide_Table, 5 N < 0, 6 e < 0,
+ * 7 e > 255, 8 (Z, N) not tabulated, 9 Subatomic_Layer off, 10 queue
+ * full. The next `step_frame` applies the queued ops in order at its
+ * frame boundary.
+ * @param {number} slot
+ * @param {number} op
+ * @returns {number}
+ */
+export function wasm_tickle(slot, op) {
+    const ret = wasm.wasm_tickle(slot, op);
+    return ret;
 }
 function __wbg_get_imports() {
     const import0 = {

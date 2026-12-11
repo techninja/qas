@@ -550,3 +550,44 @@ fn traps_step_without_allocating() {
         assert!(st.ext_work.is_finite(), "{}: External_Work {}", def.id, st.ext_work);
     }
 }
+/// Subatomic_Layer on (subatomic-expansion task 1.1, D1): the
+/// `subatomic_frame` block adds no allocation to the step path (every scene,
+/// with a spark and with the plasma path on). Off is every test above.
+#[test]
+fn subatomic_layer_on_steps_without_allocating() {
+    for def in SCENES.iter() {
+        let mut st = loaded(def.id);
+        st.subatomic = true;
+        for _ in 0..5 { step_frame_inner(&mut st); }
+        let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
+        spark(&mut st, cx, cy);
+        assert_no_allocs(&format!("{} (subatomic)", def.id), &mut st);
+        st.bath_temp = 6000.0;
+        assert_no_allocs(&format!("{} plasma (subatomic)", def.id), &mut st);
+    }
+}
+
+/// Composition_API (subatomic-expansion task 1.9): queueing ops with
+/// `tickle` and applying them at the frame boundary (`subatomic_frame` →
+/// `composition_api::drain` → `apply_op` → `derive`), element changes and
+/// the Natural_Mode restore included, allocate nothing.
+#[test]
+fn composition_ops_apply_without_allocating() {
+    use wasm_kernel::physics::composition_api::{self, tickle, Op};
+    for id in ["isotope_ch4", "water_cluster", "nacl_dissolve_3d"] {
+        let mut st = loaded(id);
+        composition_api::set_layer(&mut st, true);
+        let slots = st.slots.clone();
+        let n = count_allocs(|| {
+            for round in 0..4 {
+                for &s in &slots {
+                    let ops = if round % 2 == 0 { [Op::AddN, Op::RemoveE] } else { [Op::RemoveN, Op::AddE] };
+                    for op in ops { let _ = tickle(&mut st, s, op); }
+                }
+                step_frame_inner(&mut st);
+            }
+        });
+        assert_eq!(n, 0, "{id}: {n} allocations");
+        assert!(st.comp_stats.stale == 0 && st.n_pending == 0, "{id}: {:?}", st.comp_stats);
+    }
+}

@@ -39,6 +39,30 @@
 //! kernel, as in the worker. A missing, non-integer, or non-finite field is
 //! an error naming the entry.
 //!
+//! Composition_API ops (subatomic-expansion task 1.9, Req 3.7) are `tickle`
+//! entries, by slot like `impulse`; `op` is `+e`, `-e`, `+p`, `-p`, `+n` or
+//! `-n`:
+//!
+//! ```json
+//! [{"atFrame": 5, "type": "tickle", "slot": 3, "op": "+n"}]
+//! ```
+//!
+//! The `--tickle <frame>:<slot>:<op>` option adds the same entry; after the
+//! file's entries of the same frame, in option order (`add_tickles`). A
+//! tickle queues the op (`composition_api::tickle`, the `wasm_tickle` call)
+//! and the next frame applies it at its frame boundary. A rejected tickle
+//! (the Subatomic_Layer off, a bad slot, an invalid op, a full queue) changes
+//! nothing and prints `[tickle] frame <f> slot <s> <op>: <reason>` to stderr.
+//!
+//! A `subatomic` entry turns the Subatomic_Layer on or off mid-run
+//! (`composition_api::set_layer`, the `wasm_set_subatomic` call behind the
+//! worker `subatomic` command and the page's Developer_Drawer switch,
+//! subatomic-expansion task 1.13); off drops the queued ops:
+//!
+//! ```json
+//! [{"atFrame": 2, "type": "subatomic", "on": true}]
+//! ```
+//!
 //! A command with `atFrame: f` is applied after `f` frames, before frame
 //! f+1 is stepped and before a `--spark-at f` ignition; commands of the same
 //! frame apply in file order. This is the order of `simCore.js` (due
@@ -48,6 +72,7 @@
 //! matching `wasm_*` export.
 use super::single::LoadedScene;
 use serde_json::Value;
+use wasm_kernel::physics::composition_api::{self, Op};
 use wasm_kernel::physics::*;
 
 /// One user command.
@@ -71,6 +96,10 @@ pub enum Command {
     ClearTrap(usize),
     /// `wasm_add_impulse(slot, dvx, dvy)`, Δv in pm/fs.
     Impulse { slot: usize, dvx: f64, dvy: f64 },
+    /// `wasm_tickle(slot, op)`: queue a Composition_API op.
+    Tickle { slot: usize, op: Op },
+    /// `wasm_set_subatomic(on)`: the Subatomic_Layer on or off until the next load.
+    Subatomic(bool),
 }
 
 /// A command and the frame it applies at.
@@ -173,12 +202,27 @@ pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
                 out.extend(impulses(e, i)?.into_iter().map(|cmd| Timed { frame, cmd }));
                 continue;
             }
-            other => return Err(bad(i, &format!("unknown type {other:?} (bath, gamma, config, spark, trap, impulse)"))),
+            Some("tickle") => Command::Tickle {
+                slot: e.get("slot").and_then(slot_u32).ok_or_else(|| bad(i, "'slot' must be an unsigned integer"))? as usize,
+                op: e.get("op").and_then(Value::as_str).and_then(Op::parse)
+                    .ok_or_else(|| bad(i, "'op' must be one of +e, -e, +p, -p, +n, -n"))?,
+            },
+            Some("subatomic") => Command::Subatomic(
+                e.get("on").and_then(Value::as_bool).ok_or_else(|| bad(i, "'on' must be true or false"))?),
+            other => return Err(bad(i, &format!(
+                "unknown type {other:?} (bath, gamma, config, spark, trap, impulse, tickle, subatomic)"))),
         };
         out.push(Timed { frame, cmd });
     }
     out.sort_by_key(|t| t.frame);
     Ok(out)
+}
+
+/// Add the `--tickle` options to a parsed command list: each after the
+/// entries of its frame, in option order (a stable sort by frame).
+pub fn add_tickles(cmds: &mut Vec<Timed>, tickles: &[(u64, usize, Op)]) {
+    cmds.extend(tickles.iter().map(|&(frame, slot, op)| Timed { frame, cmd: Command::Tickle { slot, op } }));
+    cmds.sort_by_key(|t| t.frame);
 }
 
 /// Read and parse a `--commands` file.
@@ -187,8 +231,13 @@ pub fn load(path: &str) -> Result<Vec<Timed>, String> {
     parse(&s)
 }
 
-/// Apply one command to the run state.
-pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) {
+/// Apply one command to the run state. Returns the stderr line of a rejected
+/// tickle, else None.
+pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<String> {
+    if let Command::Tickle { slot, op } = cmd {
+        return composition_api::tickle(st, *slot, *op).err()
+            .map(|e| format!("[tickle] frame {} slot {slot} {}: {}", st.frame_count, op.name(), e.name()));
+    }
     match cmd {
         Command::Bath { t, morse } => set_bath(st, *t, *morse),
         Command::Gamma(g) => set_gamma(st, *g),
@@ -203,7 +252,10 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) {
         }
         Command::ClearTrap(trap_id) => clear_trap(st, *trap_id),
         Command::Impulse { slot, dvx, dvy } => add_impulse(st, *slot, *dvx, *dvy),
+        Command::Subatomic(on) => composition_api::set_layer(st, *on),
+        Command::Tickle { .. } => {}
     }
+    None
 }
 
 #[cfg(test)]
@@ -298,6 +350,88 @@ mod tests {
         // A valid entry after a bad one does not hide the bad one's index.
         let e = parse(&format!(r#"[{{"atFrame":1,"type":"spark"}},{{"atFrame":1,{trap}}}]"#)).unwrap_err();
         assert!(e.contains("entry 1"), "{e}");
+    }
+
+    /// subatomic-expansion task 1.9: `tickle` entries parse by slot and op
+    /// name, malformed ones name their entry, and the `--tickle` options go
+    /// after the file's entries of their frame, in option order.
+    #[test]
+    fn parses_tickle_entries_and_merges_the_options() {
+        let mut c = parse(r#"[{"atFrame":4,"type":"tickle","slot":3,"op":"+p"},{"atFrame":1,"type":"spark"},
+                              {"atFrame":4,"type":"tickle","slot":0,"op":"-e","atom":7}]"#).unwrap();
+        let t = |frame, slot, op| Timed { frame, cmd: Command::Tickle { slot, op } };
+        assert_eq!(c, vec![Timed { frame: 1, cmd: Command::Spark }, t(4, 3, Op::AddP), t(4, 0, Op::RemoveE)]);
+        add_tickles(&mut c, &[(4, 5, Op::AddN), (0, 1, Op::RemoveN), (4, 2, Op::AddE)]);
+        assert_eq!(c, vec![t(0, 1, Op::RemoveN), Timed { frame: 1, cmd: Command::Spark }, t(4, 3, Op::AddP),
+                           t(4, 0, Op::RemoveE), t(4, 5, Op::AddN), t(4, 2, Op::AddE)]);
+        for bad in [r#"[{"atFrame":1,"type":"tickle","op":"+e"}]"#, r#"[{"atFrame":1,"type":"tickle","slot":-1,"op":"+e"}]"#,
+                    r#"[{"atFrame":1,"type":"tickle","slot":1}]"#, r#"[{"atFrame":1,"type":"tickle","slot":1,"op":"e"}]"#,
+                    r#"[{"atFrame":1,"type":"tickle","slot":1,"op":2}]"#] {
+            let e = parse(bad).expect_err(bad);
+            assert!(e.starts_with("--commands: entry 0: "), "{bad}: {e}");
+        }
+    }
+
+    /// A tickle queues the op with the layer on; with it off it changes
+    /// nothing and returns the stderr line naming the reason.
+    #[test]
+    fn applies_a_tickle_through_the_queue() {
+        let (mut st, scene) = knallgas();
+        let s = st.slots[0];
+        let tick = Command::Tickle { slot: s, op: Op::AddN };
+        assert_eq!(apply(&mut st, &scene, &tick), Some(format!("[tickle] frame 0 slot {s} +n: layerOff")));
+        assert_eq!(st.n_pending, 0);
+        composition_api::set_layer(&mut st, true);
+        assert_eq!(apply(&mut st, &scene, &tick), None);
+        assert_eq!(st.n_pending, 1);
+        let bad = Command::Tickle { slot: MAX_ATOMS, op: Op::AddE };
+        assert_eq!(apply(&mut st, &scene, &bad), Some(format!("[tickle] frame 0 slot {MAX_ATOMS} +e: badSlot")));
+        step_frame_inner(&mut st);
+        assert_eq!((st.n_pending, st.n_comp), (0, 1));
+    }
+
+    /// subatomic-expansion task 1.13: a `subatomic` entry parses by `on`,
+    /// turns the layer on or off where it stands in the list, and a run that
+    /// turns it on mid-run then tickles equals the same tickle with the layer
+    /// on from the load (the layer adds nothing else yet); off drops the queue.
+    #[test]
+    fn subatomic_entries_switch_the_layer_mid_run() {
+        let s0 = knallgas().0.slots[0];
+        let c = parse(&format!(r#"[{{"atFrame":3,"type":"subatomic","on":true}},{{"atFrame":1,"type":"tickle","slot":{s0},"op":"+n"}},
+                          {{"atFrame":3,"type":"tickle","slot":{s0},"op":"+n"}},{{"atFrame":7,"type":"subatomic","on":false}}]"#)).unwrap();
+        let tick = Command::Tickle { slot: s0, op: Op::AddN };
+        assert_eq!(c, vec![Timed { frame: 1, cmd: tick.clone() }, Timed { frame: 3, cmd: Command::Subatomic(true) },
+                           Timed { frame: 3, cmd: tick.clone() }, Timed { frame: 7, cmd: Command::Subatomic(false) }]);
+        for bad in [r#"[{"atFrame":1,"type":"subatomic"}]"#, r#"[{"atFrame":1,"type":"subatomic","on":1}]"#,
+                    r#"[{"atFrame":1,"type":"subatomic","on":"true"}]"#] {
+            let e = parse(bad).expect_err(bad);
+            assert!(e.starts_with("--commands: entry 0: "), "{bad}: {e}");
+        }
+        let run = |cmds: &[Timed], on_at_load: bool| {
+            let (mut st, scene) = knallgas();
+            if on_at_load { composition_api::set_layer(&mut st, true); }
+            let (mut next, mut rejected) = (0, Vec::new());
+            for k in 0..10 {
+                while let Some(c) = cmds.get(next).filter(|c| c.frame <= k) {
+                    rejected.extend(apply(&mut st, &scene, &c.cmd));
+                    next += 1;
+                }
+                step_frame_inner(&mut st);
+            }
+            (bits(&st.atoms), st.comp.n[s0], st.subatomic, rejected)
+        };
+        let mid = run(&c, false);
+        assert_eq!(mid.3, vec![format!("[tickle] frame 1 slot {s0} +n: layerOff")], "before the switch");
+        assert!(!mid.2, "switched off at frame 7");
+        let ref_run = run(&[Timed { frame: 3, cmd: tick.clone() }], true);
+        assert_eq!((&mid.0, mid.1), (&ref_run.0, ref_run.1), "mid-run switch = layer on from the load");
+        assert_ne!(mid.0, run(&[], false).0, "the tickle changed the run");
+        // Off drops an op queued in the same frame.
+        let (mut st, scene) = knallgas();
+        apply(&mut st, &scene, &Command::Subatomic(true));
+        assert_eq!(apply(&mut st, &scene, &tick), None);
+        apply(&mut st, &scene, &Command::Subatomic(false));
+        assert_eq!((st.subatomic, st.n_pending), (false, 0));
     }
 
     /// Fresh knallgas and its scene, as `build_state` loads a built-in id.

@@ -7,11 +7,22 @@
 //!
 //! Only integer operations and `libm` are used, so native and wasm builds
 //! return bit-identical values. Nothing here allocates.
+//!
+//! The subatomic layer (subatomic-expansion Req 6.1, design Component 3)
+//! reuses `Decay` and `Particle` and adds `Excite` and `Xray`; its draws are
+//! keyed (seed, stream, frame, 0, slot, k) at the frame boundary.
 
-/// Stream ids. The discriminant is part of the key.
+/// Stream ids. The discriminant is part of the key, so an existing id must
+/// never be renumbered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
-pub enum Stream { Decay = 1, Transfer = 2, Tunnel = 3, Particle = 4, Ignition = 5 }
+pub enum Stream {
+    Decay = 1, Transfer = 2, Tunnel = 3, Particle = 4, Ignition = 5,
+    /// Thermal (collisional) excitation and spontaneous emission (subatomic Req 14, 15).
+    Excite = 6,
+    /// Characteristic and bremsstrahlung X-rays (subatomic Req 16).
+    Xray = 7,
+}
 
 /// SplitMix64 finaliser (Stafford variant 13).
 #[inline]
@@ -101,6 +112,29 @@ mod tests {
     }
 
     #[test]
+    fn stream_ids_are_fixed() {
+        // The id is part of the key: renumbering one changes every draw.
+        let ids = [Stream::Decay, Stream::Transfer, Stream::Tunnel, Stream::Particle,
+                   Stream::Ignition, Stream::Excite, Stream::Xray].map(|s| s as u32);
+        assert_eq!(ids, [1, 2, 3, 4, 5, 6, 7]);
+    }
+
+    #[test]
+    fn subatomic_streams_have_fixed_reference_values() {
+        // subatomic-expansion task 1.2. Frame-boundary keys (substep 0).
+        // Values computed independently with Python integer arithmetic,
+        // the same script that reproduces the Decay and Tunnel pins above.
+        assert_eq!(draw(0, Stream::Excite, 0, 0, 0, 0), 0x2d58_b100_80c2_5796);
+        assert_eq!(draw(42, Stream::Excite, 1000, 0, 17, 5), 0xd07a_cec6_5066_f02f);
+        assert_eq!(draw(42, Stream::Excite, 1000, 0, 17, 6), 0x0545_2ff4_694c_d7cd);
+        assert_eq!(uniform(42, Stream::Excite, 1000, 0, 17, 5), 0.8143738969960415);
+        assert_eq!(draw(0, Stream::Xray, 0, 0, 0, 0), 0xfa31_0bd5_67f3_1a2a);
+        assert_eq!(draw(42, Stream::Xray, 1000, 0, 17, 5), 0x89a3_59f3_0cab_fa25);
+        assert_eq!(draw(42, Stream::Xray, 1000, 0, 17, 6), 0x1fe8_812b_beeb_6cdd);
+        assert_eq!(uniform(42, Stream::Xray, 1000, 0, 17, 5), 0.5376487940199438);
+    }
+
+    #[test]
     fn scene_load_sets_rng_seed() {
         use crate::physics::types::State;
         use crate::scenes::{find_scene, layout_seed, load_scene_by_id_seeded};
@@ -133,7 +167,8 @@ mod tests {
     #[test]
     fn no_collisions_over_a_small_key_grid() {
         let mut v = Vec::new();
-        for s in [Stream::Decay, Stream::Transfer, Stream::Tunnel, Stream::Particle, Stream::Ignition] {
+        for s in [Stream::Decay, Stream::Transfer, Stream::Tunnel, Stream::Particle,
+                  Stream::Ignition, Stream::Excite, Stream::Xray] {
             for frame in 0..8u64 { for sub in 0..4 { for slot in 0..8 { for k in 0..4 {
                 v.push(draw(0, s, frame, sub, slot, k));
             }}}}

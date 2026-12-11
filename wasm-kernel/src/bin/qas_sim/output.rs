@@ -7,10 +7,11 @@ use std::io::{self, Write};
 use wasm_kernel::physics::*;
 use wasm_kernel::scenes::SCENES;
 
-pub const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
+/// Element symbols by kernel element index (the kernel's `layout::EL_SYMS`).
+pub use wasm_kernel::layout::EL_SYMS;
 
 pub fn print_usage() {
-    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align]");
+    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp]");
     eprintln!("Built-in scenes: {}", SCENES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "));
 }
 
@@ -93,10 +94,28 @@ pub fn event_log(st: &State) -> String {
     if ev_log.is_empty() { ev_log.push('-'); }
     ev_log
 }
-/// `--events`: `EV\tframe\ti\tj\tFORMED|BROKEN` per bond event (stderr).
+/// `--events`: `EV\tframe\ti\tj\tFORMED|BROKEN` per bond event (stderr),
+/// then `CE\tframe\tslot\tz0\tn0\tne0\tz1\tn1\tne1\tcause\tdE_kj` per
+/// Composition_Event (subatomic task 1.9). A CE line's frame is the event's
+/// own: the frame counter at the boundary the op applied at, which is the
+/// `atFrame` of its tickle (EV lines print the counter after the step).
+/// `dE_kj` is the shortest exponent form that reads back to the same f64
+/// (`{:e}`, `NaN` for an electron op), so the parity scripts compare it
+/// bit for bit with `wasm_comp_events` (task 1.14). With the
+/// Subatomic_Layer off there is no Composition_Event, so the output is the
+/// start-of-feature one.
 pub fn print_events(w: &mut dyn Write, st: &State) -> io::Result<()> {
     for (i, j, formed) in frame_events(st) {
         writeln!(w, "EV\t{}\t{}\t{}\t{}", st.frame_count, i, j, kind_name(formed))?;
+    }
+    use wasm_kernel::physics::composition_api::{self as api, Cause};
+    for e in api::events(st).chunks_exact(api::COMP_EVENT_STRIDE) {
+        let cause = [Cause::User, Cause::Ionization, Cause::Capture, Cause::Decay, Cause::Deposition]
+            .get(e[api::CE_CAUSE] as usize).map_or("?", |c| c.name());
+        let int = |k: usize| e[k] as u64;
+        writeln!(w, "CE\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:e}", int(api::CE_FRAME), int(api::CE_SLOT),
+                 int(api::CE_Z0), int(api::CE_N0), int(api::CE_NE0), int(api::CE_Z1), int(api::CE_N1),
+                 int(api::CE_NE1), cause, e[api::CE_DE])?;
     }
     Ok(())
 }
@@ -120,6 +139,10 @@ pub fn print_frame_row(w: &mut dyn Write, sep: &str, frame: u64, ke: f64, ke_tar
 }
 
 /// `--atoms`: position + velocity + cooldown for every active atom (stderr).
+/// While the Subatomic_Layer is on, each line also carries the
+/// Atom_Composition columns (`composition_cols`). With the layer off the
+/// line is the start-of-feature one, byte for byte (the Golden_Test
+/// `final_atoms` files compare it).
 pub fn print_atoms(w: &mut dyn Write, st: &State) -> io::Result<()> {
     for &i in &st.slots {
         let sym = EL_SYMS.get(st.el_idx[i]).unwrap_or(&"?");
@@ -127,11 +150,40 @@ pub fn print_atoms(w: &mut dyn Write, st: &State) -> io::Result<()> {
             st.bonds[b*BOND_STRIDE+6] > 0.5 && st.bonds[b*BOND_STRIDE+5] > 0.5 &&
             (st.bonds[b*BOND_STRIDE] as usize == i || st.bonds[b*BOND_STRIDE+1] as usize == i)
         });
-        writeln!(w, "A\t{}\t{}\t{}\t{:.1}\t{:.1}\t{:.1}\t{:.3}\t{:.3}\t{}\t{}",
+        let comp = if st.subatomic { composition_cols(st, i) } else { String::new() };
+        writeln!(w, "A\t{}\t{}\t{}\t{:.1}\t{:.1}\t{:.1}\t{:.3}\t{:.3}\t{}\t{}{}",
             st.frame_count, i, sym,
             st.atoms[i*ATOM_STRIDE], st.atoms[i*ATOM_STRIDE+1], st.atoms[i*ATOM_STRIDE+2],
             st.atoms[i*ATOM_STRIDE+3], st.atoms[i*ATOM_STRIDE+4],
-            st.cooldowns[i], bonded as u8)?;
+            st.cooldowns[i], bonded as u8, comp)?;
+    }
+    Ok(())
+}
+
+/// The `--atoms` Atom_Composition columns of `slot` (Req 2.6): tab, then
+/// `z  n  ne  q  nuclide  unsupported`: protons, neutrons (the Natural_Mode
+/// nuclide's when N is natural), electrons, net charge Z − e, the nuclide
+/// symbol (`2H`, `24mNa`, `206Pb`), and the Unsupported_Element marker (0/1).
+/// The element symbol column before them names the element row in use, so
+/// an Unsupported_Element shows `Ne` there (design D4).
+pub fn composition_cols(st: &State, slot: usize) -> String {
+    use wasm_kernel::physics::composition as comp;
+    format!("\t{}\t{}\t{}\t{}\t{}\t{}", st.comp.z[slot], comp::neutrons(st, slot), st.comp.ne[slot],
+            comp::net_charge(st, slot), comp::nuclide_label(st, slot), st.comp.unsupported[slot] as u8)
+}
+
+/// `--comp` (subatomic-expansion task 1.15, Req 5.6 parity): after the last
+/// frame, one `COMP\tslot\tz\tn\tne\tnet\tflags` line per active atom in slot
+/// order. The values are the Snapshot v2 composition record
+/// (`composition::snapshot_row`, the rows `get_composition` returns), printed
+/// with f64 `Display`, which reads back to the same bits, and whether the
+/// Subatomic_Layer is on or off, so the parity scripts can compare the final
+/// composition, flags included, after a mid-run switch-off.
+pub fn print_comp(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    use wasm_kernel::physics::composition::snapshot_row;
+    for &i in &st.slots {
+        let r = snapshot_row(st, i);
+        writeln!(w, "COMP\t{i}\t{}\t{}\t{}\t{}\t{}", r[0], r[1], r[2], r[3], r[4])?;
     }
     Ok(())
 }

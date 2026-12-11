@@ -1,7 +1,7 @@
 // Spin_Orbit_Stabilizations per element (Req 39.6, design Component 22).
 //
 // `SO_EPS[e]` is indexed like `EL_TABLE` / `EL_SYMS` (H C N O F Na Mg P S Cl
-// Ar K Ca Fe Br I). `so_atom_kj` is ε of the free atom: the J-averaged energy
+// Ar K Ca Fe Br I He Li Be B Ne). `so_atom_kj` is ε of the free atom: the J-averaged energy
 // of the ground term above its lowest fine-structure level,
 // ε = Σ(2J+1)E_J/Σ(2J+1) − E_lowest, from NIST ASD level energies (cm⁻¹ ×
 // 0.011962657). `so_oh_kj` is ε of the OH X ²Π radical, |A|/2 with
@@ -47,13 +47,24 @@ pub const SO_EPS: [SoEps; N_ELEMENTS] = [
     eps(0.0, 0.0),     // Fe ⁵D₄: not a Spin_Orbit_Centre in this spec (no T66 reaction)
     eps(14.6951, 0.0), // Br ²P₃/₂: 3685.24 cm⁻¹ → 1228.4133 cm⁻¹
     eps(30.3173, 0.0), // I  ²P₃/₂: 7602.9762 cm⁻¹ → 2534.3254 cm⁻¹
+    // Appended elements (subatomic task 1.4). He ¹S, Li ²S, Be ¹S, Ne ¹S have
+    // ε = 0 exactly. B (²P₁/₂ ground term) is left 0: its pairs are
+    // non-bonding (D23), so no D_e is rebased and its switch S stays 1, and
+    // the `so-quench` item is parked (subatomic D12). A sourced ε_B comes with
+    // a bonding B row.
+    eps(0.0, 0.0),     // He ¹S
+    eps(0.0, 0.0),     // Li ²S
+    eps(0.0, 0.0),     // Be ¹S
+    eps(0.0, 0.0),     // B  ²P₁/₂ (not a Spin_Orbit_Centre, see above)
+    eps(0.0, 0.0),     // Ne ¹S
 ];
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const SYMS: [&str; N_ELEMENTS] =
+    /// The elements with Reference_Dataset entries (the first 16 indices).
+    const SYMS: [&str; super::super::types::N_ELEMENTS_V1] =
         ["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
     const DATASET: &str = include_str!("../../../reference/realism.v1.json");
 
@@ -80,6 +91,8 @@ mod tests {
         for sym in ["Cl", "O", "F", "S", "C", "Br", "I"] {
             assert!(dataset_value(&format!("so.{sym}.eps")).is_some(), "so.{sym}.eps missing");
         }
+        // The appended elements are not Spin_Orbit_Centres.
+        for e in SYMS.len()..N_ELEMENTS { assert_eq!(SO_EPS[e], eps(0.0, 0.0), "element {e}"); }
     }
 
     #[test]

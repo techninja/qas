@@ -22,6 +22,17 @@ export function get_bond_events(): Int32Array;
 
 export function get_bonds(): Float64Array;
 
+/**
+ * Atom_Composition per active slot in slot order (the order of
+ * `get_atom_props`), `composition::SNAP_COMP_STRIDE` (5) f64 each:
+ * `[z, n, ne, net, flags]` (subatomic task 1.11, Req 2.7, 5.1). `n` is
+ * resolved (a Natural_Mode atom's nuclide N), `net` = Z − e, `flags` the
+ * `composition::SNAP_*` bits: 1 unsupported, 2 Natural_Mode,
+ * 4 radioactive, 8 isomer, 16 not in the Nuclide_Table. Read-only, with
+ * the layer on or off; feeds the Snapshot v2 composition block.
+ */
+export function get_composition(): Float64Array;
+
 export function get_n_atoms(): number;
 
 export function get_positions(): Float64Array;
@@ -62,6 +73,13 @@ export function wasm_add_impulse(slot: number, dvx: number, dvy: number): void;
 export function wasm_clear_trap(trap_id: number): void;
 
 /**
+ * The last frame's Composition_Events, `COMP_EVENT_STRIDE` (10) f64 each:
+ * `[frame, slot, z0, n0, ne0, z1, n1, ne1, cause, dE_kj]` (N resolved,
+ * cause 0 = user, dE NaN for an electron op). Empty while the layer is off.
+ */
+export function wasm_comp_events(): Float64Array;
+
+/**
  * Fire the loaded built-in scene's own ignition through
  * `SceneDef::fire_ignition`, the same call as the CLI `--spark`/
  * `--spark-at` (Spark, Photolysis, or ThermalPulse). Returns false
@@ -88,6 +106,11 @@ export function wasm_get_report_thresholds(): Float64Array;
  * Return scene metadata JSON string (bath_temp, gamma, domain, ignition, n_atoms).
  */
 export function wasm_get_scene_meta(id: string): string;
+
+/**
+ * Whether the Subatomic_Layer is on.
+ */
+export function wasm_get_subatomic(): boolean;
 
 /**
  * Reset the simulation state, including every Trap and External_Work
@@ -179,6 +202,15 @@ export function wasm_set_k_iso(k_iso: number): void;
 export function wasm_set_pair_table(data: Float64Array | number[]): void;
 
 /**
+ * Turn the Subatomic_Layer on or off for the loaded scene
+ * (subatomic-expansion D1, the CLI `--subatomic`). The next scene load
+ * or `wasm_init` sets it again from the scene and the preset. Turning it
+ * off drops the queued Composition ops and this frame's
+ * Composition_Events (`composition_api::set_layer`).
+ */
+export function wasm_set_subatomic(on: boolean): void;
+
+/**
  * Set or update single Trap `trap_id` (0..MAX_TRAPS) on atom `slot`
  * (canvas-first-ui Req 12.1): spring constant `k` (kJ/mol/pm²),
  * Force_Cap `cap` (kJ/mol/pm), target (tx, ty) in pm. A negative
@@ -210,6 +242,19 @@ export function wasm_set_volume_scale(sx: number, sy: number, sz: number): boole
  */
 export function wasm_spark(cx_pm: number, cy_pm: number): void;
 
+/**
+ * Queue a Composition_API op on atom `slot` for the next frame boundary
+ * (subatomic task 1.9, Req 3.1, 3.6; the CLI `--tickle`). `op`: 0 = add
+ * electron, 1 = remove electron, 2 = add proton, 3 = remove proton,
+ * 4 = add neutron, 5 = remove neutron (`composition_api::Op`). Returns 0
+ * when queued, else the `CompError` code with nothing queued: 1 bad slot,
+ * 2 bad op, 3 Z < 1, 4 Z above the Nuclide_Table, 5 N < 0, 6 e < 0,
+ * 7 e > 255, 8 (Z, N) not tabulated, 9 Subatomic_Layer off, 10 queue
+ * full. The next `step_frame` applies the queued ops in order at its
+ * frame boundary.
+ */
+export function wasm_tickle(slot: number, op: number): number;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -220,6 +265,7 @@ export interface InitOutput {
     readonly get_atom_props: () => [number, number];
     readonly get_bond_events: () => [number, number];
     readonly get_bonds: () => [number, number];
+    readonly get_composition: () => [number, number];
     readonly get_n_atoms: () => number;
     readonly get_positions: () => [number, number];
     readonly obs_ptr: () => number;
@@ -229,11 +275,13 @@ export interface InitOutput {
     readonly wasm_add_atom: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly wasm_add_impulse: (a: number, b: number, c: number) => void;
     readonly wasm_clear_trap: (a: number) => void;
+    readonly wasm_comp_events: () => [number, number];
     readonly wasm_fire_ignition: () => number;
     readonly wasm_get_align: () => number;
     readonly wasm_get_config: () => [number, number];
     readonly wasm_get_report_thresholds: () => [number, number];
     readonly wasm_get_scene_meta: (a: number, b: number) => [number, number];
+    readonly wasm_get_subatomic: () => number;
     readonly wasm_init: () => void;
     readonly wasm_inject_energy: (a: number, b: number, c: number, d: number) => void;
     readonly wasm_list_configs: () => [number, number];
@@ -253,9 +301,11 @@ export interface InitOutput {
     readonly wasm_set_group_trap: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => number;
     readonly wasm_set_k_iso: (a: number) => void;
     readonly wasm_set_pair_table: (a: number, b: number) => void;
+    readonly wasm_set_subatomic: (a: number) => void;
     readonly wasm_set_trap: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => number;
     readonly wasm_set_volume_scale: (a: number, b: number, c: number) => number;
     readonly wasm_spark: (a: number, b: number) => void;
+    readonly wasm_tickle: (a: number, b: number) => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

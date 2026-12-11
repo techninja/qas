@@ -16,7 +16,7 @@ fn build(atoms: &[(usize, [f64; 3])], angles: &'static [Ang], cfg: &str) -> Stat
     let a: Vec<A> = atoms.iter().map(|&(el, p)| A { x: C + p[0], y: C + p[1], z: p[2], mass: mass(el), charge: 0.0, el }).collect();
     let def: &'static SceneDef = Box::leak(Box::new(SceneDef {
         id: "gen_angles_test", bath_temp: 0.0, gamma: 0.0, morse_scale: 1.0,
-        width_pm: 2.0 * C, height_pm: 2.0 * C, depth_pm: 2.0 * C, pad_pm: 0.0, k_iso: 0.0,
+        width_pm: 2.0 * C, height_pm: 2.0 * C, depth_pm: 2.0 * C, pad_pm: 0.0, k_iso: 0.0, subatomic: false,
         ignition: Ignition::None,
         geometry: Geometry::Explicit { atoms: Box::leak(a.into_boxed_slice()), bonds: &[], angles },
     }));

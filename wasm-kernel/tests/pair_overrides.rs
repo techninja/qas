@@ -36,11 +36,11 @@ fn set_config_applies_and_restores_overrides() {
     // `baseline` carries the folded `water-fix-3` H–O row (task 24.8) and
     // nothing else.
     st.set_config("baseline").unwrap();
-    assert_eq!(cell(&st, H, O), (487.09, PAIR_TABLE[(H * 16 + O) * 7 + 1], 2.2520));
+    assert_eq!(cell(&st, H, O), (487.09, PAIR_TABLE[(H * N_ELEMENTS + O) * 7 + 1], 2.2520));
     // Overrides write the canonical (lower element first) cell only.
     let mut want = PAIR_TABLE.to_vec();
-    want[(H * 16 + O) * 7] = 487.09;
-    want[(H * 16 + O) * 7 + 2] = 2.2520;
+    want[(H * N_ELEMENTS + O) * 7] = 487.09;
+    want[(H * N_ELEMENTS + O) * 7 + 2] = 2.2520;
     assert_eq!(st.pair_table, want);
 }
 

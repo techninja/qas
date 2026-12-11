@@ -271,6 +271,9 @@ pub fn step_frame_inner(st: &mut State) -> u32 {
     apply_boundary(st);
     apply_plasma_break(st);
     compute_bond_list(st);
+    // Subatomic_Layer (subatomic-expansion D1, D5): off for every existing
+    // scene and preset, so nothing below runs and the frame is unchanged.
+    if st.subatomic { super::subatomic::subatomic_frame(st); }
     decrement_cooldowns(st);
     st.frame_count += 1;
     super::observables::update_obs(st);

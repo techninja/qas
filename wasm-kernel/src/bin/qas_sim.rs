@@ -11,6 +11,7 @@
  *
  *   cargo run --features cli --bin qas_sim -- knallgas 300 --spark-at 10 --photon 400 --morse 1.5 --state-hash
  *   cargo run --features cli --bin qas_sim -- knallgas 300 --seed 7 --commands cmds.json --state-hash
+ *   cargo run --features cli --bin qas_sim -- isotope_ch4 40 --subatomic --tickle 5:3:+p --events
  *   cargo run --features cli --bin qas_sim -- --matrix scene=knallgas seed=+0..+5 frames=40 --matrix-out /tmp/m
  *   cargo run --features cli --bin qas_sim -- mol_h2o --relax --config sqe-dsf
  *
@@ -145,7 +146,7 @@ impl LegacyScene {
 
     /// Fire the ignition event on a loaded State.
     fn fire_ignition(&self, st: &mut State) {
-        const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
+        use wasm_kernel::layout::EL_SYMS;
         let mode_str = self.ignition.mode.as_deref().unwrap_or("discharge");
         let mode: u8 = match mode_str {
             "photon"    => 0,
@@ -194,6 +195,8 @@ struct AngleDef {
 // ── Scene loader ──────────────────────────────────────────────────────────────
 
 fn load_legacy_scene(st: &mut State, scene: &LegacyScene) {
+    // A JSON scene has no Subatomic_Layer flag (Req 1.6): the preset decides.
+    st.subatomic   = st.cfg.subatomic;
     st.bath_temp   = scene.bath_temp;
     st.morse_scale = scene.morse_scale;
     st.width_pm    = scene.width_pm;
@@ -227,6 +230,9 @@ fn load_legacy_scene(st: &mut State, scene: &LegacyScene) {
         st.cooldowns[slot] = 0;
     }
     st.rebuild_slots();
+    // Atom_Composition (subatomic task 1.6): Natural_Mode metadata. A JSON
+    // scene runs no Formal_Charge pass, so e follows an integer partial charge.
+    wasm_kernel::physics::composition::init_from_charges(st);
 
     for bond in &scene.bonds {
         let ei = st.el_idx[bond.i]; let ej = st.el_idx[bond.j];
@@ -495,7 +501,7 @@ fn sweep_photon_row(cfg: &'static KernelConfig, scene: &LegacyScene, n_frames: u
     for _ in 0..spark_f { step_frame_inner(&mut st); }
     let mode_str = scene.ignition.mode.as_deref().unwrap_or("discharge");
     let mode: u8 = match mode_str { "photon" => 0, "collision" => 2, _ => 1 };
-    const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
+    use wasm_kernel::layout::EL_SYMS;
     let el_a = scene.ignition.el_a.as_deref().and_then(|s| EL_SYMS.iter().position(|&e| e == s)).unwrap_or(255);
     let el_b = scene.ignition.el_b.as_deref().and_then(|s| EL_SYMS.iter().position(|&e| e == s)).unwrap_or(255);
     inject_energy(&mut st, mode, el_a, el_b, energy_kj);
@@ -553,6 +559,7 @@ fn main() {
     if let Some(path) = &args.commands {
         params.commands = commands::load(path).unwrap_or_else(|e| { eprintln!("{e}"); process::exit(1); });
     }
+    commands::add_tickles(&mut params.commands, &args.tickle);
     let n_frames = params.frames;
     let sep      = args.sep();
     let cfg      = params.preset;

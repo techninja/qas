@@ -28,7 +28,42 @@ mod wasm_api {
             *st = State::new();
             st.cfg = cfg;
             st.align = align;
+            st.subatomic = cfg.subatomic;
         });
+    }
+    /// Turn the Subatomic_Layer on or off for the loaded scene
+    /// (subatomic-expansion D1, the CLI `--subatomic`). The next scene load
+    /// or `wasm_init` sets it again from the scene and the preset. Turning it
+    /// off drops the queued Composition ops and this frame's
+    /// Composition_Events (`composition_api::set_layer`).
+    #[wasm_bindgen]
+    pub fn wasm_set_subatomic(on: bool) {
+        STATE.with(|s| composition_api::set_layer(&mut s.borrow_mut(), on));
+    }
+    /// Queue a Composition_API op on atom `slot` for the next frame boundary
+    /// (subatomic task 1.9, Req 3.1, 3.6; the CLI `--tickle`). `op`: 0 = add
+    /// electron, 1 = remove electron, 2 = add proton, 3 = remove proton,
+    /// 4 = add neutron, 5 = remove neutron (`composition_api::Op`). Returns 0
+    /// when queued, else the `CompError` code with nothing queued: 1 bad slot,
+    /// 2 bad op, 3 Z < 1, 4 Z above the Nuclide_Table, 5 N < 0, 6 e < 0,
+    /// 7 e > 255, 8 (Z, N) not tabulated, 9 Subatomic_Layer off, 10 queue
+    /// full. The next `step_frame` applies the queued ops in order at its
+    /// frame boundary.
+    #[wasm_bindgen]
+    pub fn wasm_tickle(slot: u32, op: u8) -> u8 {
+        STATE.with(|s| composition_api::tickle_code(&mut s.borrow_mut(), slot as usize, op))
+    }
+    /// The last frame's Composition_Events, `COMP_EVENT_STRIDE` (10) f64 each:
+    /// `[frame, slot, z0, n0, ne0, z1, n1, ne1, cause, dE_kj]` (N resolved,
+    /// cause 0 = user, dE NaN for an electron op). Empty while the layer is off.
+    #[wasm_bindgen]
+    pub fn wasm_comp_events() -> Vec<f64> {
+        STATE.with(|s| composition_api::events(&s.borrow()).to_vec())
+    }
+    /// Whether the Subatomic_Layer is on.
+    #[wasm_bindgen]
+    pub fn wasm_get_subatomic() -> bool {
+        STATE.with(|s| s.borrow().subatomic)
     }
     /// Enable or disable Plane_Alignment (Req 15.5). Kept across scene loads
     /// and `wasm_init`; `wasm_set_config` resets it to the preset's value.
@@ -149,6 +184,10 @@ mod wasm_api {
             st.cooldowns[slot] = 0;
             st.rebuild_slots();
             st.formal_dirty = true;
+            // Natural_Mode Atom_Composition (subatomic task 1.6); e follows an
+            // integer partial charge, as for a legacy JSON scene.
+            let q = composition::ion_charge(charge);
+            composition::init_natural(&mut st, slot, q);
             slot
         })
     }
@@ -160,8 +199,10 @@ mod wasm_api {
             if slot >= MAX_ATOMS { return; }
             st.active[slot] = false;
             report::forget_atom(&mut st, slot);
-            // A reused slot must not inherit the removed atom's Trap.
+            // A reused slot must not inherit the removed atom's Trap or its
+            // queued Composition ops.
             traps::forget_atom(&mut st, slot);
+            composition_api::forget_slot(&mut st, slot);
             st.rebuild_slots();
             st.formal_dirty = true;
             st.angles_dirty = true;
@@ -446,6 +487,18 @@ mod wasm_api {
             }
             out
         })
+    }
+
+    /// Atom_Composition per active slot in slot order (the order of
+    /// `get_atom_props`), `composition::SNAP_COMP_STRIDE` (5) f64 each:
+    /// `[z, n, ne, net, flags]` (subatomic task 1.11, Req 2.7, 5.1). `n` is
+    /// resolved (a Natural_Mode atom's nuclide N), `net` = Z − e, `flags` the
+    /// `composition::SNAP_*` bits: 1 unsupported, 2 Natural_Mode,
+    /// 4 radioactive, 8 isomer, 16 not in the Nuclide_Table. Read-only, with
+    /// the layer on or off; feeds the Snapshot v2 composition block.
+    #[wasm_bindgen]
+    pub fn get_composition() -> Vec<f64> {
+        STATE.with(|s| composition::snapshot_rows(&s.borrow()))
     }
 
     /// Formal_Charge (design D9) per active slot in slot order, as f64.

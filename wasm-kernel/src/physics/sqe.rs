@@ -80,6 +80,7 @@ pub const COV_RADIUS_PM: [f64; N_ELEMENTS] = [
     0.0, 0.0, 0.0, 0.0,           // Ar K Ca Fe
     120.0,                        // Br
     0.0,                          // I
+    0.0, 0.0, 0.0, 0.0, 0.0,      // He Li Be B Ne (no HSTF row)
 ];
 
 /// HSTF atomic electronegativity χ (V) and hardness η (V/e) per element
@@ -101,6 +102,7 @@ pub const HSTF_ATOM: [Option<(f64, f64)>; N_ELEMENTS] = [
     None, None, None, None, // Ar K Ca Fe
     Some((7.23, 10.81)), // Br
     None,                // I
+    None, None, None, None, None, // He Li Be B Ne (non-bonding, noble flag: covered at q = 0)
 ];
 
 /// HSTF bond rows (a, b, κ⁰ V/e, Δχ_ab V) in the table's pair order; Δχ is
@@ -189,6 +191,9 @@ pub fn smoothstep(t: f64) -> (f64, f64) {
     (t2 * t * (10.0 + t * (-15.0 + 6.0 * t)), 30.0 * t2 * (1.0 - t) * (1.0 - t))
 }
 
+/// u64 words of the element-pair bitset `SqeScratch::missing_pair`.
+pub const MISSING_PAIR_WORDS: usize = (N_ELEMENTS * N_ELEMENTS + 63) / 64;
+const _: () = assert!(N_ELEMENTS <= 32, "element bitsets are u32");
 /// Preallocated SQE buffers (structure of arrays, D26): one entry per edge
 /// (capacity `MAX_PAIRS`, an edge is a pair-list pair) plus per-slot
 /// potentials and the scene-load fallback decision.
@@ -221,12 +226,13 @@ pub struct SqeScratch {
     pub phi: Vec<f64>,
     /// Scene-load fallback (Component 9): the scene runs the reference QEq
     /// model under the `sqe-*` preset. `missing_el` bit k = element index k
-    /// without an HSTF row; `missing_pair` bit a·16 + b (a ≤ b) = a load-time
+    /// without an HSTF row; `missing_pair` bit a·N_ELEMENTS + b (a ≤ b) = a load-time
     /// BO_Graph edge pair without one. `noble_el` bit k = noble-gas element
     /// k present in the scene (covered without a row, charge 0).
     pub fallback: bool,
+    /// Element bitsets fit a u32 while `N_ELEMENTS ≤ 32`.
     pub missing_el: u32,
-    pub missing_pair: [u64; 4],
+    pub missing_pair: [u64; MISSING_PAIR_WORDS],
     pub noble_el: u32,
 }
 
@@ -239,7 +245,7 @@ impl SqeScratch {
             p: f(), pt: f(), res: f(), dir: f(), ap: f(), z: f(), diag: f(), kv: f(), kf: f(), n: 0,
             prev_key: vec![0u32; MAX_PAIRS], prev_pt: f(), prev_n: 0,
             phi: vec![0.0; MAX_ATOMS],
-            fallback: false, missing_el: 0, missing_pair: [0; 4], noble_el: 0,
+            fallback: false, missing_el: 0, missing_pair: [0; MISSING_PAIR_WORDS], noble_el: 0,
         }
     }
 }
@@ -252,7 +258,7 @@ impl Default for SqeScratch {
             r: Vec::new(), s: Vec::new(), dsdr: Vec::new(), kappa0: Vec::new(), dchi: Vec::new(),
             kappa: Vec::new(), p: Vec::new(), pt: Vec::new(), res: Vec::new(), dir: Vec::new(),
             ap: Vec::new(), z: Vec::new(), diag: Vec::new(), kv: Vec::new(), kf: Vec::new(), n: 0, prev_key: Vec::new(), prev_pt: Vec::new(),
-            prev_n: 0, phi: Vec::new(), fallback: false, missing_el: 0, missing_pair: [0; 4], noble_el: 0,
+            prev_n: 0, phi: Vec::new(), fallback: false, missing_el: 0, missing_pair: [0; MISSING_PAIR_WORDS], noble_el: 0,
         }
     }
 }
@@ -263,7 +269,7 @@ pub(crate) fn clear_coverage(sq: &mut SqeScratch) {
     sq.fallback = false;
     sq.missing_el = 0;
     sq.noble_el = 0;
-    sq.missing_pair = [0; 4];
+    sq.missing_pair = [0; MISSING_PAIR_WORDS];
 }
 
 /// Record an element of the scene (fallback if it has no HSTF row).

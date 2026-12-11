@@ -15,7 +15,7 @@
 use proptest::prelude::*;
 use wasm_kernel::physics::{
     accumulate_forces, find_config, pair, pair_params, KernelConfig, State, ATOM_STRIDE,
-    EL_STRIDE, F_MAX, N_ELEMENTS, PAIR_STRIDE,
+    EL_STRIDE, F_MAX, N_ELEMENTS, N_ELEMENTS_V1, PAIR_STRIDE,
 };
 use wasm_kernel::scenes::{load_scene_def, Geometry, Ignition, SceneDef, A, EL_TABLE, PAIR_TABLE};
 
@@ -40,7 +40,7 @@ fn build(ea: usize, eb: usize, dir: V3, r: f64, cfg: &'static KernelConfig) -> S
     ];
     let def: &'static SceneDef = Box::leak(Box::new(SceneDef {
         id: "morse_split_test", bath_temp: 0.0, gamma: 0.0, morse_scale: 1.0,
-        width_pm: 2.0 * C, height_pm: 2.0 * C, depth_pm: 0.0, pad_pm: 0.0, k_iso: 0.0,
+        width_pm: 2.0 * C, height_pm: 2.0 * C, depth_pm: 0.0, pad_pm: 0.0, k_iso: 0.0, subatomic: false,
         ignition: Ignition::None,
         geometry: Geometry::Explicit { atoms: Box::leak(atoms.into_boxed_slice()), bonds: &[], angles: &[] },
     }));
@@ -87,9 +87,10 @@ fn bonding_el() -> impl Strategy<Value = usize> {
 }
 
 #[test]
-fn ar_is_the_only_max_valency_zero_element() {
+fn noble_gases_are_the_only_max_valency_zero_elements() {
+    // Ar, and He and Ne appended at 16 and 20 (subatomic task 1.4, D23).
     let zero: Vec<usize> = (0..N_ELEMENTS).filter(|&e| max_valency(e) == 0.0).collect();
-    assert_eq!(zero, vec![EL_AR]);
+    assert_eq!(zero, vec![EL_AR, 16, 20]);
 }
 
 proptest! {
@@ -125,10 +126,12 @@ proptest! {
 
     /// Kernel: an Ar–X pair gets 0 Morse force under `baseline-pre-wf3` and the
     /// clamped Pauli term (repulsive, equal and opposite) under `noble-wall`.
+    /// X ranges over the 16 elements with Ar rows in the pair table; a pair
+    /// with an appended element has D_e = 0 (D23), so it has no wall.
     /// **Validates: Requirements 10.3, 10.11**
     #[test]
     fn noble_wall_is_preset_gated(
-        x in 0usize..N_ELEMENTS,
+        x in 0usize..N_ELEMENTS_V1,
         ar_first in any::<bool>(),
         dir in dir_strategy(),
         r in 40.0f64..400.0,

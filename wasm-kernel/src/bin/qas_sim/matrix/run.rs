@@ -54,6 +54,7 @@ pub fn cell_params(spec: &MatrixSpec, cell: &Cell, no_timing: bool) -> Result<si
         scene: cell.scene.clone(),
         preset,
         align: false, // Matrix_Cells run without display aids (Req 15.6)
+        subatomic: false, // the scene's and preset's flags decide
         seed: if has(Axis::Seed) { cell.seed } else { None },
         bath: has(Axis::Bath).then_some(cell.bath),
         gamma: has(Axis::Gamma).then_some(cell.gamma),
@@ -65,7 +66,7 @@ pub fn cell_params(spec: &MatrixSpec, cell: &Cell, no_timing: bool) -> Result<si
         frames: cell.frames,
         output: single::OutputFlags {
             csv: on("csv"), atoms: on("atoms"), bo: on("bo"), reaction: on("reaction"),
-            bonds: on("bonds"), molecules: on("molecules"), events: on("events"), trans: on("trans"), state_hash: on("state_hash"), obs: on("obs"), no_timing,
+            bonds: on("bonds"), molecules: on("molecules"), events: on("events"), comp: false, trans: on("trans"), state_hash: on("state_hash"), obs: on("obs"), no_timing,
         },
     })
 }

@@ -6,31 +6,120 @@ use crate::scenes::{A, B, Ang, PAIR_TABLE, EL_TABLE};
 use libm::{cos, sin, sqrt};
 
 // ── Element symbol → index ────────────────────────────────────────────────────
-pub const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I"];
+/// Element symbols by kernel element index (`N_ELEMENTS` entries). The 16
+/// elements of the start of subatomic-expansion keep indices 0–15; He, Li, Be,
+/// B, Ne are appended at 16–20 (task 1.4), in the order of realism D23.
+pub const EL_SYMS: &[&str] = &["H","C","N","O","F","Na","Mg","P","S","Cl","Ar","K","Ca","Fe","Br","I",
+                               "He","Li","Be","B","Ne"];
+const _: () = assert!(EL_SYMS.len() == crate::physics::N_ELEMENTS);
 
 fn el_idx(sym: &str) -> usize {
     EL_SYMS.iter().position(|&s| s == sym).unwrap_or(0)
 }
 
 /// Atomic mass (u) of element index `idx` (`EL_SYMS` order); 1.0 if unknown.
+/// He, Li, Be, B, Ne (indices 16–20): IUPAC CIAAW abridged standard atomic
+/// weights, conventional values for the interval elements Li and B
+/// (https://www.ciaaw.org/atomic-weights.htm).
 pub fn el_mass(idx: usize) -> f64 {
     const MASSES: &[f64] = &[1.008,12.011,14.007,15.999,18.998,22.990,24.305,
-                              30.974,32.06,35.45,39.948,39.098,40.078,55.845,79.904,126.904];
+                              30.974,32.06,35.45,39.948,39.098,40.078,55.845,79.904,126.904,
+                              4.0026,6.94,9.0122,10.81,20.180];
     MASSES.get(idx).copied().unwrap_or(1.0)
 }
 
 // ── Minimal SMILES parser ─────────────────────────────────────────────────────
-// Supports: atoms (16 elements), [X]/[2H] brackets, =double bond, #triple
-// bond (task 5.32, G43), branches (...), . separator. No rings.
+// Supports: atoms (`EL_SYMS`), bracket atoms `[<A>?<symbol><charge>?]`,
+// =double bond, #triple bond (task 5.32, G43), branches (...), . separator.
+// No rings.
+//
+// Bracket atoms (subatomic task 1.6, Req 2.2, 4.1): optional isotope digits
+// A, an element symbol (two letters when that is an element, else one; any
+// of the 118 elements), then optional text in which the first `+` or `-`
+// starts the charge: `+`, `-`, `+2`, `-2`, `++`, `--`. Hydrogen counts,
+// chirality and atom classes in a bracket are ignored. The atom gets the
+// symbol's element index, or `composition::UNSUPPORTED_EL` when the element
+// has no Element_Table row, and a `Label` with Z, A and the charge. A
+// bracket whose text starts with no element symbol keeps the old reading:
+// the text after the digits as one symbol, element 0 when unknown. Before
+// this, the digits were skipped and a charged bracket such as `[Na+]` read
+// as the unknown symbol `Na+` (H); no catalog SMILES has an isotope, a
+// charge or a symbol outside `EL_SYMS` in a bracket (tests/catalog_smiles.rs).
+
+use crate::physics::composition;
+
+/// Composition label of one SMILES atom (subatomic task 1.6). An atom outside
+/// brackets, or with an unknown bracket symbol, has the default (z = 0).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Label {
+    /// Z of the bracket symbol.
+    pub z: u8,
+    /// Mass number from the isotope digits; 0 when absent.
+    pub a: u16,
+    /// Charge written in the bracket; None when absent.
+    pub charge: Option<i8>,
+}
+
+impl Label {
+    /// True when the label defines more than the element: an isotope, a
+    /// charge, or a Z without an Element_Table row. Such an atom takes its
+    /// composition from the label (`composition::apply_label`).
+    pub fn applies(&self) -> bool {
+        self.z > 0 && (self.a > 0 || self.charge.is_some() || composition::el_of_z(self.z).is_none())
+    }
+}
 
 pub struct Molecule {
     pub atoms: Vec<usize>,
     pub bonds: Vec<(usize, usize, u8)>,
+    /// One `Label` per atom.
+    pub labels: Vec<Label>,
+}
+
+/// The charge of a bracket's text after its symbol: the first `+` or `-`,
+/// then digits (`+2`) or repeats of the sign (`++`); None without a sign.
+fn bracket_charge(rest: &[char]) -> Option<i8> {
+    let p = rest.iter().position(|&c| c == '+' || c == '-')?;
+    let sign = if rest[p] == '+' { 1i32 } else { -1 };
+    let mut k = p + 1;
+    let mut mag = 0i32;
+    while k < rest.len() && rest[k].is_ascii_digit() {
+        mag = (mag * 10 + rest[k].to_digit(10).unwrap_or(0) as i32).min(i8::MAX as i32);
+        k += 1;
+    }
+    if k == p + 1 {
+        mag = 1;
+        while k < rest.len() && rest[k] == rest[p] { mag = (mag + 1).min(i8::MAX as i32); k += 1; }
+    }
+    Some((sign * mag) as i8)
+}
+
+/// Element index and `Label` of the text between `[` and `]`.
+fn parse_bracket(body: &[char]) -> (usize, Label) {
+    let mut k = 0;
+    let mut a = 0u32;
+    while k < body.len() && body[k].is_ascii_digit() {
+        a = (a * 10 + body[k].to_digit(10).unwrap_or(0)).min(u16::MAX as u32);
+        k += 1;
+    }
+    let sym = |n: usize| -> Option<u8> {
+        let s: String = body.get(k..k + n)?.iter().collect();
+        if !body[k].is_ascii_uppercase() || (n == 2 && !body[k + 1].is_ascii_lowercase()) { return None; }
+        composition::z_of_symbol(&s)
+    };
+    let (z, len) = match sym(2) { Some(z) => (z, 2), None => match sym(1) { Some(z) => (z, 1), None => (0, 0) } };
+    if z == 0 {
+        let s: String = body[k..].iter().collect();
+        return (el_idx(&s), Label::default());
+    }
+    let el = composition::el_of_z(z).unwrap_or(composition::UNSUPPORTED_EL);
+    (el, Label { z, a: a as u16, charge: bracket_charge(&body[k + len..]) })
 }
 
 pub fn parse_smiles(smiles: &str) -> Molecule {
     let mut atoms: Vec<usize> = Vec::new();
     let mut bonds: Vec<(usize, usize, u8)> = Vec::new();
+    let mut labels: Vec<Label> = Vec::new();
     let chars: Vec<char> = smiles.chars().collect();
     let mut i = 0;
     let mut stack: Vec<Option<usize>> = Vec::new();
@@ -45,15 +134,13 @@ pub fn parse_smiles(smiles: &str) -> Molecule {
             '(' => { stack.push(prev); i += 1; }
             ')' => { if let Some(p) = stack.pop() { prev = p; } next_order = 1; i += 1; }
             '[' => {
-                i += 1;
-                while i < chars.len() && chars[i].is_ascii_digit() { i += 1; }
-                let start = i;
-                while i < chars.len() && chars[i] != ']' { i += 1; }
-                let sym: String = chars[start..i].iter().collect();
+                let close = chars[i + 1..].iter().position(|&c| c == ']').map_or(chars.len(), |p| i + 1 + p);
+                let (el, label) = parse_bracket(&chars[i + 1..close]);
                 let slot = atoms.len();
-                atoms.push(el_idx(&sym));
+                atoms.push(el);
+                labels.push(label);
                 if let Some(p) = prev { bonds.push((p, slot, next_order)); }
-                prev = Some(slot); next_order = 1; i += 1;
+                prev = Some(slot); next_order = 1; i = close + 1;
             }
             c if c.is_ascii_uppercase() => {
                 let sym = if i+1 < chars.len() && chars[i+1].is_ascii_lowercase() {
@@ -61,20 +148,21 @@ pub fn parse_smiles(smiles: &str) -> Molecule {
                 } else { i += 1; c.to_string() };
                 let slot = atoms.len();
                 atoms.push(el_idx(&sym));
+                labels.push(Label::default());
                 if let Some(p) = prev { bonds.push((p, slot, next_order)); }
                 prev = Some(slot); next_order = 1;
             }
             _ => { i += 1; }
         }
     }
-    Molecule { atoms, bonds }
+    Molecule { atoms, bonds, labels }
 }
 
 // ── Geometry helpers ──────────────────────────────────────────────────────────
 
 fn pair_r0(ei: usize, ej: usize) -> f64 {
     let (a, b) = if ei <= ej { (ei, ej) } else { (ej, ei) };
-    PAIR_TABLE[(a * 16 + b) * 7 + 1]
+    PAIR_TABLE[(a * crate::physics::N_ELEMENTS + b) * crate::physics::PAIR_STRIDE + 1]
 }
 
 /// Triple-bond Morse rows (De kJ/mol, r0 pm, α 1/Å) by element pair for a
@@ -232,6 +320,10 @@ impl MolTemplate {
     }
 }
 
+/// Place template `t` at (tx, ty, tz) after `rot`: one `A` (and its
+/// `Label`) per atom, its seeded bonds and its angles. An atom's partial
+/// charge is `charges[k]`, else its bracket charge, else 0.
+#[allow(clippy::too_many_arguments)]
 fn place_molecule(
     t: &MolTemplate,
     charges: &[f64],
@@ -241,20 +333,23 @@ fn place_molecule(
     atoms: &mut Vec<A>,
     bonds: &mut Vec<B>,
     angles: &mut Vec<Ang>,
+    labels: &mut Vec<Label>,
 ) {
     let base_slot = atoms.len();
 
     for (k, &el) in t.mol.atoms.iter().enumerate() {
         let lp = [t.local_pos[k][0]-t.cx, t.local_pos[k][1]-t.cy, t.local_pos[k][2]-t.cz];
         let rp = rotate(lp, rot);
-        let charge = charges.get(k).copied().unwrap_or(0.0);
+        let label = t.mol.labels[k];
+        let charge = charges.get(k).copied().unwrap_or_else(|| label.charge.map_or(0.0, f64::from));
         atoms.push(A { x: tx+rp[0], y: ty+rp[1], z: tz+rp[2],
                         mass: el_mass(el), charge, el });
+        labels.push(label);
     }
 
     for (bi, &(i, j, order)) in t.mol.bonds.iter().enumerate() {
         let ei = t.mol.atoms[i]; let ej = t.mol.atoms[j];
-        let base = (ei.min(ej) * 16 + ei.max(ej)) * 7;
+        let base = (ei.min(ej) * crate::physics::N_ELEMENTS + ei.max(ej)) * crate::physics::PAIR_STRIDE;
         let tri = if order == 3 { triple_row(ei, ej) } else { None };
         let r0    = tri.map_or(PAIR_TABLE[base + 1], |t| t.1);
         let alpha = tri.map_or(PAIR_TABLE[base + 2], |t| t.2);
@@ -314,6 +409,12 @@ pub struct PackedScene {
     pub atoms:  Vec<A>,
     pub bonds:  Vec<B>,
     pub angles: Vec<Ang>,
+    /// The SMILES `Label` of each atom (same order as `atoms`).
+    pub labels: Vec<Label>,
+}
+
+impl PackedScene {
+    fn empty() -> Self { PackedScene { atoms: Vec::new(), bonds: Vec::new(), angles: Vec::new(), labels: Vec::new() } }
 }
 
 // ── pack_fill — random placement with rejection sampling ──────────────────────
@@ -327,6 +428,7 @@ pub fn pack_fill(
     let mut atoms: Vec<A> = Vec::new();
     let mut bonds: Vec<B> = Vec::new();
     let mut angles: Vec<Ang> = Vec::new();
+    let mut labels: Vec<Label> = Vec::new();
 
     let xlo = pad; let xhi = width  - pad;
     let ylo = pad; let yhi = height - pad;
@@ -361,11 +463,11 @@ pub fn pack_fill(
             let rot = rand_rotation(&mut rng);
             place_molecule(t, comp.charges, comp.bond_de,
                            tx, ty, tz, &rot,
-                           &mut atoms, &mut bonds, &mut angles);
+                           &mut atoms, &mut bonds, &mut angles, &mut labels);
         }
     }
 
-    PackedScene { atoms, bonds, angles }
+    PackedScene { atoms, bonds, angles, labels }
 }
 
 // ── grid_fill — jittered lattice with seeded species shuffle ─────────────────
@@ -390,6 +492,7 @@ pub fn grid_fill(
     let mut atoms: Vec<A> = Vec::new();
     let mut bonds: Vec<B> = Vec::new();
     let mut angles: Vec<Ang> = Vec::new();
+    let mut labels: Vec<Label> = Vec::new();
 
     let templates: Vec<MolTemplate> = species.iter()
         .map(|s| MolTemplate::new(s.smiles)).collect();
@@ -462,10 +565,10 @@ pub fn grid_fill(
         let rot = rand_rotation(&mut rng);
         place_molecule(t, sp.charges, sp.bond_de,
                        tx, ty, tz, &rot,
-                       &mut atoms, &mut bonds, &mut angles);
+                       &mut atoms, &mut bonds, &mut angles, &mut labels);
     }
 
-    PackedScene { atoms, bonds, angles }
+    PackedScene { atoms, bonds, angles, labels }
 }
 
 // ── Shared helpers for the appended layouts ──────────────────────────────────
@@ -545,7 +648,7 @@ pub fn grid_fill_free(
         let rot = rand_rotation(&mut rng);
         let sp = &species[si];
         place_molecule(&templates[si], sp.charges, sp.bond_de, tx, ty, tz, &rot,
-                       &mut scene.atoms, &mut scene.bonds, &mut scene.angles);
+                       &mut scene.atoms, &mut scene.bonds, &mut scene.angles, &mut scene.labels);
     }
 }
 
@@ -564,7 +667,7 @@ pub fn bcc_fill(
     seed: u64,
 ) -> PackedScene {
     let mut rng = seed;
-    let mut scene = PackedScene { atoms: Vec::new(), bonds: Vec::new(), angles: Vec::new() };
+    let mut scene = PackedScene::empty();
     if species.is_empty() || cells == 0 { return scene; }
     let templates: Vec<MolTemplate> = species.iter().map(|s| MolTemplate::new(s.smiles)).collect();
     let uw = (width  - 2.0*pad).max(1.0);
@@ -588,7 +691,7 @@ pub fn bcc_fill(
         let si = assignment[m];
         let sp = &species[si];
         place_molecule(&templates[si], sp.charges, sp.bond_de, tx, ty, tz, &rot,
-                       &mut scene.atoms, &mut scene.bonds, &mut scene.angles);
+                       &mut scene.atoms, &mut scene.bonds, &mut scene.angles, &mut scene.labels);
         m += 1;
     }}}}
     scene
@@ -631,7 +734,7 @@ pub fn slab_fill(
     seed: u64,
 ) -> PackedScene {
     let mut rng = seed;
-    let mut scene = PackedScene { atoms: Vec::new(), bonds: Vec::new(), angles: Vec::new() };
+    let mut scene = PackedScene::empty();
     const IDENTITY: [f64;9] = [1.0,0.0,0.0, 0.0,1.0,0.0, 0.0,0.0,1.0];
 
     if !ions.is_empty() {
@@ -642,7 +745,7 @@ pub fn slab_fill(
             let si = (ix + iy) % ions.len().min(2);
             place_molecule(&ion_t[si], ions[si].charges, ions[si].bond_de,
                            x0 + ix as f64 * spacing_pm, y0 + iy as f64 * spacing_pm, 0.0, &IDENTITY,
-                           &mut scene.atoms, &mut scene.bonds, &mut scene.angles);
+                           &mut scene.atoms, &mut scene.bonds, &mut scene.angles, &mut scene.labels);
         }}
     }
     let n_ions = scene.atoms.len();
@@ -679,7 +782,7 @@ pub fn slab_fill(
         let (tx, ty, tz, _, rot) = best.expect("SLAB_TRIES > 0");
         let sp = &solvent[si];
         place_molecule(t, sp.charges, sp.bond_de, tx, ty, tz, &rot,
-                       &mut scene.atoms, &mut scene.bonds, &mut scene.angles);
+                       &mut scene.atoms, &mut scene.bonds, &mut scene.angles, &mut scene.labels);
     }
     scene
 }
@@ -697,7 +800,7 @@ pub fn rock_salt_fill(
     cells: usize,
     width: f64, height: f64, depth: f64,
 ) -> PackedScene {
-    let mut scene = PackedScene { atoms: Vec::new(), bonds: Vec::new(), angles: Vec::new() };
+    let mut scene = PackedScene::empty();
     if ions.is_empty() || cells == 0 { return scene; }
     const IDENTITY: [f64;9] = [1.0,0.0,0.0, 0.0,1.0,0.0, 0.0,0.0,1.0];
     let ion_t: Vec<MolTemplate> = ions.iter().map(|s| MolTemplate::new(s.smiles)).collect();
@@ -707,7 +810,7 @@ pub fn rock_salt_fill(
         let si = (ix + iy + iz) % ions.len().min(2);
         place_molecule(&ion_t[si], ions[si].charges, ions[si].bond_de,
                        (ix as f64 + 0.5) * hx, (iy as f64 + 0.5) * hy, -(depth * 0.5) + (iz as f64 + 0.5) * hz,
-                       &IDENTITY, &mut scene.atoms, &mut scene.bonds, &mut scene.angles);
+                       &IDENTITY, &mut scene.atoms, &mut scene.bonds, &mut scene.angles, &mut scene.labels);
     }}}
     scene
 }
@@ -838,16 +941,76 @@ mod triple_bond_tests {
         let r = sqrt((d[1][0]-d[0][0]).powi(2) + (d[1][1]-d[0][1]).powi(2) + (d[1][2]-d[0][2]).powi(2));
         assert!((r - t.1).abs() < 1e-9, "N≡N laid out at {r}");
         let (mut atoms, mut bonds, mut angles) = (Vec::new(), Vec::new(), Vec::new());
-        place_molecule(&tmpl, &[], &[], 0.0, 0.0, 0.0, &IDENTITY, &mut atoms, &mut bonds, &mut angles);
+        place_molecule(&tmpl, &[], &[], 0.0, 0.0, 0.0, &IDENTITY, &mut atoms, &mut bonds, &mut angles, &mut Vec::new());
         assert_eq!((bonds[0].de, bonds[0].r0, bonds[0].alpha), (t.0, t.1, t.2));
         // A `bond_de` entry still replaces De only; no row (C#C) keeps the table row.
         let (mut a2, mut b2, mut g2) = (Vec::new(), Vec::new(), Vec::new());
-        place_molecule(&tmpl, &[], &[941.2], 0.0, 0.0, 0.0, &IDENTITY, &mut a2, &mut b2, &mut g2);
+        place_molecule(&tmpl, &[], &[941.2], 0.0, 0.0, 0.0, &IDENTITY, &mut a2, &mut b2, &mut g2, &mut Vec::new());
         assert_eq!((b2[0].de, b2[0].r0), (941.2, t.1));
         let cc = MolTemplate::new("C#C");
         let (mut a3, mut b3, mut g3) = (Vec::new(), Vec::new(), Vec::new());
-        place_molecule(&cc, &[], &[], 0.0, 0.0, 0.0, &IDENTITY, &mut a3, &mut b3, &mut g3);
-        let base = (16 + 1) * 7;
+        place_molecule(&cc, &[], &[], 0.0, 0.0, 0.0, &IDENTITY, &mut a3, &mut b3, &mut g3, &mut Vec::new());
+        let base = (crate::physics::N_ELEMENTS + 1) * 7;
         assert_eq!((b3[0].de, b3[0].r0, b3[0].alpha), (PAIR_TABLE[base], PAIR_TABLE[base + 1], PAIR_TABLE[base + 2]));
+    }
+}
+
+#[cfg(test)]
+mod bracket_tests {
+    use super::*;
+    use crate::physics::composition::UNSUPPORTED_EL;
+    const IDENTITY: [f64; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+    fn one(s: &str) -> (usize, Label) {
+        let m = parse_smiles(s);
+        assert_eq!((m.atoms.len(), m.labels.len()), (1, 1), "{s}");
+        (m.atoms[0], m.labels[0])
+    }
+    fn label(z: u8, a: u16, charge: Option<i8>) -> Label { Label { z, a, charge } }
+
+    /// Subatomic task 1.6: isotope digits, charges and any element symbol.
+    #[test]
+    fn isotope_charge_and_symbol_brackets_parse() {
+        assert_eq!(one("[13C]"), (1, label(6, 13, None)));
+        assert_eq!(one("[2H]"), (0, label(1, 2, None)));
+        assert_eq!(one("[Na+]"), (5, label(11, 0, Some(1))));
+        assert_eq!(one("[24Na+]"), (5, label(11, 24, Some(1))));
+        assert_eq!(one("[Cl-]"), (9, label(17, 0, Some(-1))));
+        assert_eq!(one("[O-2]"), (3, label(8, 0, Some(-2))));
+        assert_eq!(one("[O--]"), (3, label(8, 0, Some(-2))));
+        assert_eq!(one("[Ca++]"), (12, label(20, 0, Some(2))));
+        assert_eq!(one("[Fe+3]"), (13, label(26, 0, Some(3))));
+        assert_eq!(one("[NH4+]"), (2, label(7, 0, Some(1))), "hydrogen count ignored");
+        assert_eq!(one("[Pb]"), (UNSUPPORTED_EL, label(82, 0, None)));
+        assert_eq!(one("[210Po]"), (UNSUPPORTED_EL, label(84, 210, None)));
+        for s in ["[13C]", "[2H]", "[Na+]", "[O-2]", "[Pb]", "[210Po]"] { assert!(one(s).1.applies(), "{s}"); }
+        // A plain bracket keeps its element and defines no composition.
+        for (s, el) in [("[H]", 0), ("[Na]", 5), ("[Cl]", 9), ("[Ar]", 10), ("[Ca]", 12), ("[F]", 4), ("[He]", 16), ("[Ne]", 20)] {
+            let (e, l) = one(s);
+            assert_eq!(e, el, "{s}");
+            assert!(!l.applies(), "{s}");
+        }
+        // No element symbol: the old reading (element 0, no label).
+        assert_eq!(one("[Xx]"), (0, Label::default()));
+        assert_eq!(one("[c]"), (0, Label::default()));
+        // Bonds and organic-subset atoms are unchanged by labels.
+        let m = parse_smiles("[2H]O[2H]");
+        assert_eq!((m.atoms, m.bonds), (vec![0, 3, 0], vec![(0, 1, 1), (1, 2, 1)]));
+        assert_eq!(m.labels[1], Label::default());
+        assert!(parse_smiles("[H]O[H]").labels.iter().all(|l| !l.applies()));
+        assert_eq!(parse_smiles("[Na+].[Cl-]").atoms, [5, 9]);
+    }
+
+    #[test]
+    fn bracket_charge_is_the_partial_charge_without_a_charges_entry() {
+        let place = |s: &str, charges: &[f64]| {
+            let (mut a, mut b, mut g, mut l) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+            place_molecule(&MolTemplate::new(s), charges, &[], 0.0, 0.0, 0.0, &IDENTITY, &mut a, &mut b, &mut g, &mut l);
+            assert_eq!(l.len(), a.len());
+            a.iter().map(|x| x.charge).collect::<Vec<_>>()
+        };
+        assert_eq!(place("[Na+]", &[]), [1.0]);
+        assert_eq!(place("[Na+]", &[0.5]), [0.5]);
+        assert_eq!(place("[O-2]", &[]), [-2.0]);
+        assert_eq!(place("[H]O[H]", &[]), [0.0, 0.0, 0.0]);
     }
 }

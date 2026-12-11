@@ -29,9 +29,11 @@ export function readTables() {
   const inc = readFileSync(join(KERNEL, 'src', 'pair_table.inc'), 'utf8');
   const pair_table = parseNumbers(inc.replace(/^\s*\[/, '').replace(/\]\s*$/, ''));
   const scenes = readFileSync(join(KERNEL, 'src', 'scenes.rs'), 'utf8');
-  const m = scenes.match(/pub const EL_TABLE: \[f64; 128\] = \[([\s\S]*?)\];/);
+  const m = scenes.match(/pub const EL_TABLE: \[f64; N_ELEMENTS \* EL_STRIDE\] = \[([\s\S]*?)\];/);
   if (!m) throw new Error('EL_TABLE not found in scenes.rs');
-  const full = parseNumbers(m[1]);
+  // The fixtures are 16-element tables: the kernel's first 16 rows (the rows
+  // appended by subatomic task 1.4 are filled from EL_TABLE at load).
+  const full = parseNumbers(m[1]).slice(0, N_EL * EL_STRIDE);
   if (pair_table.length !== N_EL * N_EL * 7)
     throw new Error(`pair_table length ${pair_table.length}`);
   if (full.length !== N_EL * EL_STRIDE) throw new Error(`el_table length ${full.length}`);

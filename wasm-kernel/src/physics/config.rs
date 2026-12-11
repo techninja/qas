@@ -195,6 +195,11 @@ pub struct KernelConfig {
     /// (`leps_cons.rs`). `Legacy` (every preset but `leps-cons`) runs the
     /// unchanged block. No effect under `leps_smooth > 0`.
     pub leps_block: LepsBlock,
+    /// Subatomic_Layer (subatomic-expansion D1, Req 1.1): a scene loaded
+    /// under this preset runs `subatomic::subatomic_frame` every frame
+    /// (`State.subatomic = scene.subatomic || cfg.subatomic`). `false` in
+    /// every existing preset; a new preset is `{ name, subatomic: true, ..BASELINE }`.
+    pub subatomic: bool,
 }
 
 /// Replacement of the old 3D-LEPS block (task 5.35, `leps_cons.rs`).
@@ -280,6 +285,7 @@ const PRE_WF3: KernelConfig = KernelConfig {
     theta0: &[],
     nn_triple: (0.0, 0.0, 0.0, 1.0),
     leps_block: LepsBlock::Legacy,
+    subatomic: false,
 };
 
 /// The `baseline` before the task 5.27 Phase B fold (preset `baseline-pre-b`):
@@ -384,6 +390,7 @@ const LEGACY_40A8639: KernelConfig = KernelConfig {
     theta0: &[],
     nn_triple: (0.0, 0.0, 0.0, 1.0),
     leps_block: LepsBlock::Legacy,
+    subatomic: false,
 };
 /// Pair-table cells of commit `40a8639` replaced by the accepted BOND_TABLE
 /// corrections (task 19.3), so `legacy-40a8639` keeps the old values.
@@ -986,7 +993,7 @@ mod tests {
         let x = override_index(&po("Cl", "Na", PairField::R0, 0.0)).unwrap();
         assert_eq!(x, override_index(&po("Na", "Cl", PairField::R0, 0.0)).unwrap());
         // Na = 5, Cl = 9 in EL_SYMS.
-        assert_eq!(x, (5 * 16 + 9) * 7 + 1);
+        assert_eq!(x, (5 * crate::physics::N_ELEMENTS + 9) * 7 + 1);
         assert!(override_index(&po("Xx", "H", PairField::De, 0.0)).is_none());
     }
     #[test]

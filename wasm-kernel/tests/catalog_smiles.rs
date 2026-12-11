@@ -1,14 +1,17 @@
 //! Scene_Catalog SMILES guard (Req 3.2, 3.4; design finding on `parse_smiles`).
 //!
-//! `layout::parse_smiles` skips isotope digits and reads a charged bracket
-//! such as `[Na+]` as the unknown symbol `Na+`, which maps to element 0 (H).
-//! Extending the bracket grammar (Req 27.6) can therefore change an existing
-//! scene only if a catalog SMILES already has a bracket atom with an isotope
-//! digit or a charge sign. This test asserts that none does, so the grammar
-//! change keeps every start-of-feature hash.
+//! Before subatomic-expansion task 1.6, `layout::parse_smiles` skipped
+//! isotope digits, read a charged bracket such as `[Na+]` as the unknown
+//! symbol `Na+` (element 0, H), and read any symbol outside `EL_SYMS` as H.
+//! Task 1.6 extends the bracket grammar (isotope, charge, any of the 118
+//! symbols, with a composition label). That can change an existing scene
+//! only if a catalog SMILES already has a bracket atom with an isotope digit,
+//! a charge sign, or a symbol outside `EL_SYMS`. This test asserts that none
+//! does and that no catalog atom carries a label that applies, so the
+//! grammar change keeps every start-of-feature hash.
 //!
 //! Run: `cargo test --release --features cli --test catalog_smiles`
-use wasm_kernel::layout::parse_smiles;
+use wasm_kernel::layout::{parse_smiles, EL_SYMS};
 use wasm_kernel::scenes::{Geometry, SCENES};
 
 /// Every SMILES string used by a Scene_Catalog layout, tagged with its scene id.
@@ -86,5 +89,16 @@ fn catalog_smiles_have_no_isotope_or_charge_brackets() {
     // Every catalog SMILES parses to at least one atom.
     for (id, smi) in &all {
         assert!(!parse_smiles(smi).atoms.is_empty(), "{id}: {smi:?} parses to no atoms");
+    }
+    // Task 1.6: every bracket symbol is a kernel element, so the 118-symbol
+    // reading gives the same element index as before, and no atom takes a
+    // composition label.
+    for (id, smi) in &all {
+        for a in brackets(smi) {
+            assert!(EL_SYMS.contains(&a), "{id}: bracket [{a}] in {smi:?} is not an EL_SYMS symbol");
+        }
+        let m = parse_smiles(smi);
+        assert!(m.labels.iter().all(|l| !l.applies()), "{id}: {smi:?} has a composition label");
+        assert_eq!(m.labels.len(), m.atoms.len(), "{id}");
     }
 }

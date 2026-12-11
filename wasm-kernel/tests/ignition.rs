@@ -19,7 +19,7 @@ fn knallgas_def(id: &'static str, ignition: Ignition) -> SceneDef {
     SceneDef {
         id, bath_temp: base.bath_temp, gamma: base.gamma, morse_scale: base.morse_scale,
         width_pm: base.width_pm, height_pm: base.height_pm, depth_pm: base.depth_pm,
-        pad_pm: base.pad_pm, k_iso: base.k_iso, ignition,
+        pad_pm: base.pad_pm, k_iso: base.k_iso, subatomic: base.subatomic, ignition,
         geometry: Geometry::Fill { components, min_sep_pm: *min_sep_pm, seed: *seed },
     }
 }

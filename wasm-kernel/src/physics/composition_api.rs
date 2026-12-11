@@ -1,0 +1,434 @@
+// Composition_API (subatomic-expansion Req 3; design Component 2, D2, D5;
+// task 1.9).
+//
+// Six operations change one atom slot's Atom_Composition by one unit: add or
+// remove an electron, a proton or a neutron (`Op`). `apply_op` validates
+// first and changes nothing on an error (`CompError`, Req 3.6); otherwise it
+// writes the new (Z, N, e), runs `composition::derive` (element, force-field
+// columns, mass, net charge; Req 3.2, 3.3), rescales the velocity so that m·v
+// is unchanged and books the kinetic-energy change as External_Work
+// (`st.ext_work`, `OBS_EXT_WORK`; Req 3.4), and logs one Composition_Event
+// (Req 3.5) in the per-frame buffer `st.comp_events` (`MAX_COMP_EVENTS`;
+// overflow counted, the op still applies).
+//
+// Queue. The CLI (`--tickle`, the Commands_File `tickle`), the Wasm_Build
+// (`wasm_tickle`) and the Sim_Worker (`tickle`) never call `apply_op`: they
+// call `tickle`, which validates the op against the slot's composition after
+// the ops already queued for it and appends `(frame_count, slot, op)` to
+// `st.pending_ops` (`MAX_PENDING_OPS`; a full queue drops the op and counts
+// it). `subatomic_frame` drains the queue at pipeline step 8 (after
+// `compute_bond_list`, before the Observables) in queue order, so the three
+// paths, which enqueue at the same frame boundary, apply the same ops at the
+// same point of the same frame. The next frame's first force evaluation uses
+// the new element.
+//
+// Layer off. `tickle` rejects every op with `LayerOff`, so `pending_ops`
+// stays empty, nothing is drained and no event is written: a layer-off run is
+// unchanged by any tickle. Turning the layer off (`set_layer`) drops the
+// queue.
+//
+// Round trips (Req 3.8). A nucleon op on a Natural_Mode atom first makes N
+// explicit (the nuclide's N), so the atom takes the Nuclide_Table mass. The
+// slot remembers the state it left (`Composition::origin`: its (Z, N),
+// nuclide, Natural_Mode flag and stored mass); a later nucleon op that brings
+// it back to that (Z, N) restores that state, so add-then-remove gives back
+// Natural_Mode with the stored mass (the 2.0 u of isotope_ch4's D, the 1.008
+// of a natural H) or the isomer it held, and the External_Work of the two
+// mass changes cancels to rounding.
+//
+// Energy change of an event (`dE`, kJ/mol per mole of events). Nucleon ops:
+// from the Nuclide_Table neutral-atom masses, dE = (M_after − M_before ∓
+// m_particle)·c² with the atom masses of the explicit-N formula (`derive`);
+// adding a nucleon gives −S (the separation energy released), removing one
+// +S. Electron ops: the binding energy is the ionization energy or electron
+// affinity, which no committed Reference_Table carries yet, so dE is NaN
+// (not tabulated) for them.
+use super::composition::{self, NO_NUCLIDE, N_NATURAL, M_E_U};
+use super::nuclides::{self, NUCLIDES};
+use super::types::*;
+
+/// Composition_Events kept per frame (design D2); more are counted in
+/// `CompStats::overflow`.
+pub const MAX_COMP_EVENTS: usize = 128;
+/// Ops the queue holds between two frame boundaries.
+pub const MAX_PENDING_OPS: usize = 64;
+/// f64 per Composition_Event in `st.comp_events`:
+/// `[frame, slot, z0, n0, ne0, z1, n1, ne1, cause, dE_kj]`.
+pub const COMP_EVENT_STRIDE: usize = 10;
+pub const CE_FRAME: usize = 0;
+pub const CE_SLOT: usize = 1;
+pub const CE_Z0: usize = 2;
+pub const CE_N0: usize = 3;
+pub const CE_NE0: usize = 4;
+pub const CE_Z1: usize = 5;
+pub const CE_N1: usize = 6;
+pub const CE_NE1: usize = 7;
+pub const CE_CAUSE: usize = 8;
+pub const CE_DE: usize = 9;
+
+/// Proton and neutron rest masses in u (CODATA 2018:
+/// 1.007 276 466 621(53) u, 1.008 664 915 95(49) u,
+/// https://physics.nist.gov/cgi-bin/cuu/Value?mpu, …?mnu).
+pub const M_P_U: f64 = 1.007_276_466_621;
+pub const M_N_U: f64 = 1.008_664_915_95;
+/// Atomic mass constant energy equivalent in kJ/mol: u·c² = 931 494.102 42 keV
+/// (CODATA 2018, https://physics.nist.gov/cgi-bin/cuu/Value?muc2mev) times
+/// `qeq::KJ_PER_EV` (F·1 V = 96.485 332 12 kJ/mol).
+pub const U_C2_KJ_MOL: f64 = 931_494.102_42e3 * super::qeq::KJ_PER_EV;
+
+/// One Composition_API operation (Req 3.1). The discriminant is the code of
+/// `wasm_tickle`, the worker's `tickle` and the event log.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Op { AddE = 0, RemoveE = 1, AddP = 2, RemoveP = 3, AddN = 4, RemoveN = 5 }
+
+impl Op {
+    pub const ALL: [Op; 6] = [Op::AddE, Op::RemoveE, Op::AddP, Op::RemoveP, Op::AddN, Op::RemoveN];
+    /// The op of a code (`Op as u8`), or None.
+    pub fn from_code(code: u8) -> Option<Op> { Op::ALL.get(code as usize).copied() }
+    /// `+e -e +p -p +n -n`: the `--tickle` and Commands_File spelling.
+    pub fn name(self) -> &'static str { ["+e", "-e", "+p", "-p", "+n", "-n"][self as usize] }
+    pub fn parse(s: &str) -> Option<Op> { Op::ALL.into_iter().find(|o| o.name() == s) }
+    /// The matching remove for an add, and the reverse.
+    pub fn inverse(self) -> Op { Op::ALL[self as usize ^ 1] }
+    pub fn is_add(self) -> bool { (self as u8) & 1 == 0 }
+    /// (ΔZ, ΔN, Δe).
+    pub fn delta(self) -> (i32, i32, i32) {
+        [(0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)][self as usize]
+    }
+    fn nucleon(self) -> bool { !matches!(self, Op::AddE | Op::RemoveE) }
+}
+
+/// Why an op was rejected (Req 3.6). The discriminant is the code `wasm_tickle`
+/// returns (0 = queued).
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CompError {
+    /// Slot out of range or not an active atom.
+    BadSlot = 1,
+    /// Op code outside 0…5 (`wasm_tickle`, the worker).
+    BadOp = 2,
+    /// Z would fall below 1.
+    ZBelowOne = 3,
+    /// Z would exceed the Nuclide_Table's largest Z (`nuclides::max_z`).
+    ZAboveMax = 4,
+    /// N would fall below 0.
+    NNegative = 5,
+    /// e would fall below 0.
+    NeNegative = 6,
+    /// e would exceed 255 (the `Composition::ne` range).
+    NeOverflow = 7,
+    /// The new (Z, N) is not in the Nuclide_Table (nucleon ops).
+    NoNuclide = 8,
+    /// The Subatomic_Layer is off (`tickle` only).
+    LayerOff = 9,
+    /// `st.pending_ops` is full (`tickle` only; counted).
+    QueueFull = 10,
+}
+
+impl CompError {
+    pub const ALL: [CompError; 10] = [CompError::BadSlot, CompError::BadOp, CompError::ZBelowOne,
+        CompError::ZAboveMax, CompError::NNegative, CompError::NeNegative, CompError::NeOverflow,
+        CompError::NoNuclide, CompError::LayerOff, CompError::QueueFull];
+    pub fn code(self) -> u8 { self as u8 }
+    pub fn from_code(code: u8) -> Option<CompError> { CompError::ALL.into_iter().find(|e| e.code() == code) }
+    /// The name the CLI prints and the worker returns (`badSlot`, `zBelowOne`, …).
+    pub fn name(self) -> &'static str {
+        ["badSlot", "badOp", "zBelowOne", "zAboveMax", "nNegative", "neNegative", "neOverflow",
+         "noNuclide", "layerOff", "queueFull"][self as usize - 1]
+    }
+}
+
+/// What caused a Composition_Event (design Component 2). Only `User` (the
+/// queue) exists in Phase A; the Particle_System adds `Ionization` and
+/// `Capture` through `apply_op` (task 3.9).
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cause { User = 0, Ionization = 1, Capture = 2, Decay = 3, Deposition = 4 }
+
+impl Cause {
+    pub fn name(self) -> &'static str { ["user", "ionization", "capture", "decay", "deposition"][self as usize] }
+}
+
+/// One Composition_Event. N is the resolved neutron count (a Natural_Mode
+/// atom's nuclide N).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CompEvent {
+    pub frame: u64,
+    pub slot: usize,
+    pub before: (u8, u16, u8),
+    pub after: (u8, u16, u8),
+    pub cause: Cause,
+    /// Energy change (kJ/mol); NaN for an electron op (not tabulated).
+    pub de_kj: f64,
+}
+
+/// One queued op: the frame it was queued at, the slot and the `Op` code.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PendingOp { pub frame: u64, pub slot: u32, pub op: u8 }
+
+/// Counters since the last scene load (`State::new`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CompStats {
+    /// Composition_Events not logged because the frame's buffer was full.
+    pub overflow: u64,
+    /// Ops `tickle` dropped because the queue was full.
+    pub queue_full: u64,
+    /// Queued ops that were no longer valid when drained (the atom was
+    /// removed or changed in between), dropped unapplied.
+    pub stale: u64,
+}
+
+/// The state a slot left with its first nucleon op (`Composition::origin`).
+/// `z == 0`: none.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Origin {
+    pub z: u8,
+    /// Resolved neutron count.
+    pub n: u16,
+    /// The slot was in Natural_Mode (`n == N_NATURAL`).
+    pub natural: bool,
+    pub nuclide: u16,
+    /// Stored mass (u) then.
+    pub mass: f64,
+}
+
+// ── Validation ────────────────────────────────────────────────────────────────
+
+/// (Z, N, e) of `slot`, N resolved.
+fn current(st: &State, slot: usize) -> (u8, u16, u8) {
+    (st.comp.z[slot], composition::neutrons(st, slot), st.comp.ne[slot])
+}
+
+/// The composition `op` makes of `c`, or why it is invalid (Req 3.6). An
+/// electron op keeps (Z, N), so the Nuclide_Table check applies to nucleon
+/// ops only.
+pub fn target(c: (u8, u16, u8), op: Op) -> Result<(u8, u16, u8), CompError> {
+    let (dz, dn, de) = op.delta();
+    let (z, n, e) = (c.0 as i32 + dz, c.1 as i32 + dn, c.2 as i32 + de);
+    if z < 1 { return Err(CompError::ZBelowOne); }
+    if z > nuclides::max_z() as i32 { return Err(CompError::ZAboveMax); }
+    if n < 0 { return Err(CompError::NNegative); }
+    if e < 0 { return Err(CompError::NeNegative); }
+    if e > u8::MAX as i32 { return Err(CompError::NeOverflow); }
+    let t = (z as u8, n as u16, e as u8);
+    if op.nucleon() && nuclides::find(t.0, t.1).is_none() { return Err(CompError::NoNuclide); }
+    Ok(t)
+}
+
+fn live(st: &State, slot: usize) -> Result<(), CompError> {
+    if slot < MAX_ATOMS && st.active[slot] { Ok(()) } else { Err(CompError::BadSlot) }
+}
+
+// ── Apply ─────────────────────────────────────────────────────────────────────
+
+/// Neutral-atom mass (u) of (Z, N) as `derive` takes it for an explicit N:
+/// the slot's nuclide `hint` when it is this (Z, N) (an isomer), else the
+/// ground state, else Z + N (Illustrative).
+fn nuclear_mass(z: u8, n: u16, hint: u16) -> f64 {
+    let same = hint != NO_NUCLIDE && NUCLIDES[hint as usize].z == z && NUCLIDES[hint as usize].n == n;
+    let k = if same { Some(hint) } else { nuclides::find(z, n) };
+    match k { Some(k) => NUCLIDES[k as usize].mass_u, None => (z as f64 + n as f64).max(1.0) }
+}
+
+/// Apply `op` to `slot` now and log its Composition_Event; Err with nothing
+/// changed when it is invalid. Called by the queue drain (`Cause::User`)
+/// and, from Phase B, by the Particle_System. Does not test the
+/// Subatomic_Layer (`tickle` does). Allocates nothing.
+pub fn apply_op(st: &mut State, slot: usize, op: Op, cause: Cause) -> Result<CompEvent, CompError> {
+    live(st, slot)?;
+    let before = current(st, slot);
+    let after = target(before, op)?;
+    let b = slot * ATOM_STRIDE;
+    let (m0, nuc0) = (st.atoms[b + 9], st.comp.nuclide[slot]);
+    let mut restored: Option<Origin> = None;
+    if op.nucleon() {
+        let c = &mut st.comp;
+        if c.origin[slot].z == 0 {
+            c.origin[slot] = Origin { z: before.0, n: before.1, natural: c.n[slot] < 0, nuclide: nuc0, mass: m0 };
+        }
+        c.z[slot] = after.0;
+        c.n[slot] = after.1 as i16;
+        let o = c.origin[slot];
+        if (o.z, o.n) == (after.0, after.1) {
+            // Back where it started: its nuclide (an isomer stays one) and,
+            // for Natural_Mode, its stored mass.
+            c.nuclide[slot] = o.nuclide;
+            if o.natural { c.n[slot] = N_NATURAL; }
+            c.origin[slot] = Origin::default();
+            restored = Some(o);
+        }
+    } else {
+        st.comp.ne[slot] = after.2;
+    }
+    composition::derive(st, slot);
+    if let Some(o) = restored.filter(|o| o.natural) {
+        st.atoms[b + 9] = o.mass;
+        st.comp.nuclide[slot] = o.nuclide;
+    }
+    keep_momentum(st, slot, m0);
+    let de_kj = if op.nucleon() {
+        let me = |c: (u8, u16, u8)| (c.2 as f64 - c.0 as f64) * M_E_U;
+        let m_before = nuclear_mass(before.0, before.1, nuc0) + me(before);
+        let m_after = nuclear_mass(after.0, after.1, st.comp.nuclide[slot]) + me(after);
+        let particle = if matches!(op, Op::AddP | Op::RemoveP) { M_P_U } else { M_N_U };
+        let sign = if op.is_add() { 1.0 } else { -1.0 };
+        (m_after - m_before - sign * particle) * U_C2_KJ_MOL
+    } else {
+        f64::NAN
+    };
+    let ev = CompEvent { frame: st.frame_count, slot, before, after, cause, de_kj };
+    log_event(st, &ev);
+    Ok(ev)
+}
+
+/// Rescale `slot`'s velocity by m_old/m_new so that its momentum is unchanged
+/// and add the kinetic-energy change to External_Work (Req 3.4).
+fn keep_momentum(st: &mut State, slot: usize, m_old: f64) {
+    let b = slot * ATOM_STRIDE;
+    let m_new = st.atoms[b + 9];
+    if m_new == m_old { return; }
+    let v2 = |a: &[f64]| a[b + 3] * a[b + 3] + a[b + 4] * a[b + 4] + a[b + 5] * a[b + 5];
+    let ke0 = 0.5 * m_old * v2(&st.atoms);
+    let s = m_old / m_new;
+    for d in 3..6 { st.atoms[b + d] *= s; }
+    st.ext_work += 0.5 * m_new * v2(&st.atoms) - ke0;
+}
+
+fn log_event(st: &mut State, ev: &CompEvent) {
+    if st.n_comp >= MAX_COMP_EVENTS { st.comp_stats.overflow += 1; return; }
+    let r = &mut st.comp_events[st.n_comp * COMP_EVENT_STRIDE..(st.n_comp + 1) * COMP_EVENT_STRIDE];
+    r.copy_from_slice(&[ev.frame as f64, ev.slot as f64, ev.before.0 as f64, ev.before.1 as f64,
+                        ev.before.2 as f64, ev.after.0 as f64, ev.after.1 as f64, ev.after.2 as f64,
+                        ev.cause as u8 as f64, ev.de_kj]);
+    st.n_comp += 1;
+}
+
+/// This frame's Composition_Events, `COMP_EVENT_STRIDE` f64 each.
+pub fn events(st: &State) -> &[f64] { &st.comp_events[..st.n_comp * COMP_EVENT_STRIDE] }
+
+// ── Queue ─────────────────────────────────────────────────────────────────────
+
+/// (Z, N, e) of `slot` after the ops already queued for it, in queue order.
+fn projected(st: &State, slot: usize) -> (u8, u16, u8) {
+    let mut c = current(st, slot);
+    for p in &st.pending_ops[..st.n_pending] {
+        if p.slot as usize != slot { continue; }
+        if let Some(t) = Op::from_code(p.op).and_then(|op| target(c, op).ok()) { c = t; }
+    }
+    c
+}
+
+/// Queue `op` on `slot` for the next frame boundary (the CLI `--tickle`, the
+/// Commands_File and worker `tickle`, `wasm_tickle`). Err, with nothing
+/// queued: `LayerOff` while the Subatomic_Layer is off, `BadSlot`, the op's
+/// own error against the slot's composition after its queued ops, or
+/// `QueueFull` (counted in `CompStats::queue_full`).
+pub fn tickle(st: &mut State, slot: usize, op: Op) -> Result<(), CompError> {
+    if !st.subatomic { return Err(CompError::LayerOff); }
+    live(st, slot)?;
+    target(projected(st, slot), op)?;
+    if st.n_pending >= MAX_PENDING_OPS {
+        st.comp_stats.queue_full += 1;
+        return Err(CompError::QueueFull);
+    }
+    st.pending_ops[st.n_pending] = PendingOp { frame: st.frame_count, slot: slot as u32, op: op as u8 };
+    st.n_pending += 1;
+    Ok(())
+}
+
+/// `tickle` by op code: 0 when queued, else the `CompError` code
+/// (`BadOp` for a code outside 0…5). The `wasm_tickle` return value.
+pub fn tickle_code(st: &mut State, slot: usize, op: u8) -> u8 {
+    match Op::from_code(op) {
+        None => CompError::BadOp.code(),
+        Some(op) => tickle(st, slot, op).map_or_else(|e| e.code(), |_| 0),
+    }
+}
+
+/// Frame-pipeline step 8, first of the Subatomic_Layer work (D5): clear the
+/// frame's event log, then apply every queued op whose frame has come, in
+/// queue order, as `Cause::User`. An op that is no longer valid is dropped
+/// and counted (`CompStats::stale`). Allocates nothing.
+pub fn drain(st: &mut State) {
+    st.n_comp = 0;
+    let n = st.n_pending;
+    let mut keep = 0;
+    for k in 0..n {
+        let p = st.pending_ops[k];
+        if p.frame > st.frame_count {
+            st.pending_ops[keep] = p;
+            keep += 1;
+            continue;
+        }
+        let ok = Op::from_code(p.op).map(|op| apply_op(st, p.slot as usize, op, Cause::User).is_ok());
+        if ok != Some(true) { st.comp_stats.stale += 1; }
+    }
+    st.n_pending = keep;
+}
+
+/// Drop every queued op on `slot` (the atom was removed: `wasm_remove_atom`).
+pub fn forget_slot(st: &mut State, slot: usize) {
+    let mut keep = 0;
+    for k in 0..st.n_pending {
+        let p = st.pending_ops[k];
+        if p.slot as usize == slot { continue; }
+        st.pending_ops[keep] = p;
+        keep += 1;
+    }
+    st.n_pending = keep;
+}
+
+/// Turn the Subatomic_Layer on or off (`wasm_set_subatomic`). Off drops the
+/// queue and this frame's events, so nothing waits for a layer that no
+/// longer runs.
+pub fn set_layer(st: &mut State, on: bool) {
+    st.subatomic = on;
+    if !on {
+        st.n_pending = 0;
+        st.n_comp = 0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codes_and_names_are_fixed() {
+        assert_eq!(Op::ALL.map(|o| o as u8), [0, 1, 2, 3, 4, 5]);
+        assert_eq!(Op::ALL.map(Op::name), ["+e", "-e", "+p", "-p", "+n", "-n"]);
+        for o in Op::ALL {
+            assert_eq!((Op::parse(o.name()), Op::from_code(o as u8)), (Some(o), Some(o)));
+            assert_eq!(o.inverse().inverse(), o);
+            assert_ne!(o.is_add(), o.inverse().is_add());
+            let (a, b) = (o.delta(), o.inverse().delta());
+            assert_eq!((a.0 + b.0, a.1 + b.1, a.2 + b.2), (0, 0, 0));
+        }
+        assert_eq!((Op::from_code(6), Op::parse("e"), Op::parse("+E")), (None, None, None));
+        assert_eq!(CompError::ALL.map(CompError::code), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        for e in CompError::ALL { assert_eq!(CompError::from_code(e.code()), Some(e)); }
+        assert_eq!((CompError::from_code(0), CompError::NoNuclide.name()), (None, "noNuclide"));
+        assert_eq!([Cause::User, Cause::Decay].map(Cause::name), ["user", "decay"]);
+    }
+
+    #[test]
+    fn target_names_each_reason() {
+        let h1 = (1, 0, 1);
+        assert_eq!(target(h1, Op::AddN), Ok((1, 1, 1)));
+        assert_eq!(target(h1, Op::RemoveP), Err(CompError::ZBelowOne));
+        assert_eq!(target(h1, Op::RemoveN), Err(CompError::NNegative));
+        assert_eq!(target(h1, Op::AddP), Err(CompError::NoNuclide), "²He is not tabulated");
+        assert_eq!(target((1, 0, 0), Op::RemoveE), Err(CompError::NeNegative));
+        assert_eq!(target((1, 0, 255), Op::AddE), Err(CompError::NeOverflow));
+        assert_eq!(target((84, 126, 84), Op::AddP), Err(CompError::ZAboveMax));
+        assert_eq!(target((6, 9, 6), Op::AddE), Ok((6, 9, 7)), "an electron op on an untabulated nucleus");
+        assert_eq!(target((6, 9, 6), Op::RemoveN), Ok((6, 8, 6)), "¹⁵C → ¹⁴C");
+    }
+
+    #[test]
+    fn energy_constant_matches_codata() {
+        // M_u·c² = 0.999 999 999 65e-3 kg/mol × c² = 8.987 551 784e10 kJ/mol.
+        assert!((U_C2_KJ_MOL / 8.987_551_784e10 - 1.0).abs() < 1e-9, "{U_C2_KJ_MOL}");
+    }
+}

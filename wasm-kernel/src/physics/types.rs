@@ -39,7 +39,69 @@ pub const MAX_TRANSITIONS:   usize = 512;
 pub const TRANSITION_STRIDE: usize = 3;
 /// u64 words per row of an atom-pair bitset.
 pub const PAIR_WORDS:   usize = MAX_ATOMS / 64;
-pub const N_ELEMENTS:   usize = 16;
+/// Element indices (`layout::EL_SYMS` order): the 16 elements of the
+/// start of subatomic-expansion (H … I) at 0–15, then He, Li, Be, B, Ne at
+/// 16–20 (subatomic task 1.4, D4/D23). Indices only ever append, so every
+/// existing `el_idx`, pair cell and Snapshot element id keeps its meaning.
+pub const N_ELEMENTS:   usize = 21;
+/// Element count of the tables written before the element-set expansion
+/// (`pair_table.inc`, legacy JSON scenes and fixtures, the browser's
+/// `buildElementTable`). `copy_el_table` and `State::load_pair_table` remap
+/// such 16-element inputs.
+pub const N_ELEMENTS_V1: usize = 16;
+/// Pair-table row of every pair with an appended element: non-bonding
+/// (noble flag), D_e = r0 = α = 0, no π term (D23). The Morse, bond-order,
+/// overcoordination, LEPS and Charge_Model edge code all skip noble pairs, so
+/// such a pair interacts through LJ (and Coulomb, when charged) only.
+pub const PAIR_NONBONDING: [f64; PAIR_STRIDE] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+/// Pair-table length in the `N_ELEMENTS` layout and in the 16-element layout.
+pub const PAIR_TABLE_LEN:    usize = N_ELEMENTS * N_ELEMENTS * PAIR_STRIDE;
+pub const PAIR_TABLE_LEN_V1: usize = N_ELEMENTS_V1 * N_ELEMENTS_V1 * PAIR_STRIDE;
+/// A 16-element pair table in the `N_ELEMENTS` layout, at compile time:
+/// cell (a, b) of `src` moves from (a·16 + b) to (a·N_ELEMENTS + b), and
+/// every pair with an appended element is `PAIR_NONBONDING`.
+pub const fn widen_pair_table(src: &[f64; PAIR_TABLE_LEN_V1]) -> [f64; PAIR_TABLE_LEN] {
+    let mut out = [0.0f64; PAIR_TABLE_LEN];
+    let mut a = 0;
+    while a < N_ELEMENTS {
+        let mut b = 0;
+        while b < N_ELEMENTS {
+            let mut c = 0;
+            while c < PAIR_STRIDE {
+                out[(a * N_ELEMENTS + b) * PAIR_STRIDE + c] = if a < N_ELEMENTS_V1 && b < N_ELEMENTS_V1 {
+                    src[(a * N_ELEMENTS_V1 + b) * PAIR_STRIDE + c]
+                } else { PAIR_NONBONDING[c] };
+                c += 1;
+            }
+            b += 1;
+        }
+        a += 1;
+    }
+    out
+}
+/// Pair table of `State::new`: zero for the 16 original elements (as before
+/// the expansion), `PAIR_NONBONDING` for every pair with an appended element.
+const EMPTY_PAIR_TABLE: [f64; PAIR_TABLE_LEN] = widen_pair_table(&[0.0; PAIR_TABLE_LEN_V1]);
+/// Load a pair table of any length other than `PAIR_TABLE_LEN` as a
+/// 16-element table, exactly as `load_pair_table` read it before the
+/// expansion: flat index k < `src.len()` of the 16-wide layout sets its cell,
+/// cells past the end keep their value. Pairs with an appended element get
+/// `PAIR_NONBONDING`, since a 16-element table has no row for them.
+fn remap_pair_table_v1(dst: &mut [f64], src: &[f64]) {
+    for a in 0..N_ELEMENTS {
+        for b in 0..N_ELEMENTS {
+            let d = (a * N_ELEMENTS + b) * PAIR_STRIDE;
+            if a >= N_ELEMENTS_V1 || b >= N_ELEMENTS_V1 {
+                dst[d..d + PAIR_STRIDE].copy_from_slice(&PAIR_NONBONDING);
+                continue;
+            }
+            let s = (a * N_ELEMENTS_V1 + b) * PAIR_STRIDE;
+            for c in 0..PAIR_STRIDE {
+                if s + c < src.len() && s + c < PAIR_TABLE_LEN_V1 { dst[d + c] = src[s + c]; }
+            }
+        }
+    }
+}
 
 // ── Observables (`st.obs`, Req 11) ────────────────────────────────────────────
 /// `st.obs` = [frame, T_K, P_bar, KE, PE, E_tot, n_trans, n_bonds, overflow,
@@ -262,6 +324,33 @@ pub struct State {
     /// External_Work (kJ/mol) done by Traps and Impulses since the last
     /// scene load or clear (`OBS_EXT_WORK`). Never read by the dynamics.
     pub ext_work:     f64,
+    /// Subatomic_Layer on (subatomic-expansion D1, Req 1.1): set at scene
+    /// load to `scene.subatomic || cfg.subatomic`, at `wasm_init` to
+    /// `cfg.subatomic`, and by `wasm_set_subatomic` / `--subatomic` until
+    /// the next load. `step_frame_inner` runs `subatomic::subatomic_frame`
+    /// only while set. Not part of `state_hash` or the Snapshot.
+    pub subatomic:    bool,
+    /// Atom_Composition (Z, N, e) per slot (subatomic-expansion D2, Req 2.1,
+    /// `physics::composition`), sized to `MAX_ATOMS` here and filled by every
+    /// loader from `el_idx` as Natural_Mode metadata. Read by no step-loop
+    /// code, by neither `state_hash` nor the Snapshot; `--atoms` prints it
+    /// while the Subatomic_Layer is on.
+    pub comp:         super::composition::Composition,
+    /// Composition_API queue (subatomic task 1.9, `physics::composition_api`):
+    /// `tickle` appends `(frame, slot, op)` while the Subatomic_Layer is on,
+    /// `subatomic_frame` drains it at pipeline step 8. Empty while the layer
+    /// is off; not part of `state_hash`.
+    pub pending_ops:  [super::composition_api::PendingOp; super::composition_api::MAX_PENDING_OPS],
+    pub n_pending:    usize,
+    /// This frame's Composition_Events, `MAX_COMP_EVENTS ×
+    /// COMP_EVENT_STRIDE` f64 (`composition_api::CE_*` columns); `n_comp`
+    /// of them are valid. Cleared by the drain; never written with the
+    /// layer off.
+    pub comp_events:  Vec<f64>,
+    pub n_comp:       usize,
+    /// Composition_API counters since the load: event overflow, queue-full
+    /// drops, stale ops.
+    pub comp_stats:   super::composition_api::CompStats,
 }
 
 impl State {
@@ -277,8 +366,8 @@ impl State {
             angles:     vec![0.0; MAX_ANGLES * ANGLE_STRIDE],
             n_angles:   0,
             angles_dirty: false,
-            pair_table: vec![0.0; N_ELEMENTS * N_ELEMENTS * PAIR_STRIDE],
-            pair_base:  vec![0.0; N_ELEMENTS * N_ELEMENTS * PAIR_STRIDE],
+            pair_table: EMPTY_PAIR_TABLE.to_vec(),
+            pair_base:  EMPTY_PAIR_TABLE.to_vec(),
             el_table:   vec![0.0; N_ELEMENTS * EL_STRIDE],
             el_idx:     vec![0usize; MAX_ATOMS],
             cooldowns:  vec![0u32; MAX_ATOMS],
@@ -328,6 +417,13 @@ impl State {
             trap_members: vec![0u32; MAX_TRAPS * MAX_TRAP_MEMBERS],
             n_traps:      0,
             ext_work:     0.0,
+            subatomic:    DEFAULT_CONFIG.subatomic,
+            comp:         super::composition::Composition::new(),
+            pending_ops:  [super::composition_api::PendingOp::default(); super::composition_api::MAX_PENDING_OPS],
+            n_pending:    0,
+            comp_events:  vec![0.0; super::composition_api::MAX_COMP_EVENTS * super::composition_api::COMP_EVENT_STRIDE],
+            n_comp:       0,
+            comp_stats:   super::composition_api::CompStats::default(),
         }
     }
 
@@ -363,11 +459,19 @@ impl State {
         super::elec_ewald::check_box(&self.cfg.elec, self.width_pm, self.height_pm, self.depth_pm)
     }
     /// Load a pair table (`PAIR_STRIDE` values per pair) and apply the active
-    /// preset's `pair_overrides` over it.
+    /// preset's `pair_overrides` over it. A table of `PAIR_TABLE_LEN` values
+    /// is in the `N_ELEMENTS` layout; any other length is a 16-element table
+    /// (`pair_table.inc`, legacy JSON scenes) and is remapped
+    /// (`remap_pair_table_v1`), so every format accepted before the element
+    /// expansion loads the same cells (Req 1.6).
     pub fn load_pair_table(&mut self, src: &[f64]) {
-        let len = src.len().min(self.pair_table.len());
-        self.pair_base[..len].copy_from_slice(&src[..len]);
-        self.pair_table[..len].copy_from_slice(&src[..len]);
+        if src.len() == PAIR_TABLE_LEN {
+            self.pair_base.copy_from_slice(src);
+            self.pair_table.copy_from_slice(src);
+        } else {
+            remap_pair_table_v1(&mut self.pair_base, src);
+            remap_pair_table_v1(&mut self.pair_table, src);
+        }
         self.apply_pair_overrides();
     }
     fn apply_pair_overrides(&mut self) {

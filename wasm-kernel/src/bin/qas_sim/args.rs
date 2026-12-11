@@ -4,6 +4,7 @@
 //! Unknown `--` flags are ignored, as before the split.
 
 use wasm_kernel::physics::{config_names, find_config, unknown_config_msg, KernelConfig, LepsBlock, SpinOrbit, DEFAULT_CONFIG};
+use wasm_kernel::physics::composition_api::Op;
 
 /// Parsed command line.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -24,6 +25,10 @@ pub struct Args {
     pub molecules:    bool,
     /// `--events`: one `EV\tframe\ti\tj\tFORMED|BROKEN` stderr line per bond event.
     pub events:       bool,
+    /// `--comp`: after the run, one `COMP\tslot\tz\tn\tne\tnet\tflags` stderr
+    /// line per active atom: its Snapshot v2 composition record, with the
+    /// Subatomic_Layer on or off (subatomic-expansion task 1.15, parity).
+    pub comp:         bool,
     /// `--trans`: one `TR\tframe\ti\tj\tbo` stderr line per Transition_Pair.
     pub trans:        bool,
     /// `--obs`: append `T_K P_bar ke_kj pe_kj etot_kj n_trans` to every frame row.
@@ -32,6 +37,10 @@ pub struct Args {
     pub bath:         Option<f64>,
     /// `--commands <file>`: JSON list of timestamped user commands (`commands.rs`).
     pub commands:     Option<String>,
+    /// `--tickle <frame>:<slot>:<op>` (repeatable; subatomic-expansion
+    /// Req 3.7): a Composition_API op (`+e -e +p -p +n -n`) on kernel slot
+    /// `slot`, queued after `frame` frames like a Commands_File `tickle`.
+    pub tickle:       Vec<(u64, usize, Op)>,
     /// `--seed <u64>`: override the scene layout seed.
     pub seed:         Option<u64>,
     /// `--dump-init`: print the frame-0 state as JSON and exit.
@@ -44,6 +53,9 @@ pub struct Args {
     pub config:       Option<String>,
     /// `--align`: enable Plane_Alignment (off by default, Req 15.6).
     pub align:        bool,
+    /// `--subatomic`: turn the Subatomic_Layer on after scene load
+    /// (subatomic-expansion D1); without it the scene's and preset's flags decide.
+    pub subatomic:    bool,
     /// `--gamma <f>`: override γ (fs⁻¹, ≥ 0) after scene load.
     pub gamma:        Option<f64>,
     /// `--morse <f>`: override the Morse scale (> 0) after scene load.
@@ -250,6 +262,15 @@ pub fn leps_cons_table(v: &str) -> Option<Vec<(usize, usize, usize, f64)>> {
     }).collect()
 }
 
+/// `<frame>:<slot>:<op>` of `--tickle`: unsigned frame and slot, op `+e`,
+/// `-e`, `+p`, `-p`, `+n` or `-n`.
+pub fn parse_tickle(v: &str) -> Option<(u64, usize, Op)> {
+    let mut parts = v.splitn(3, ':');
+    let frame = parts.next()?.parse().ok()?;
+    let slot = parts.next()?.parse().ok()?;
+    Some((frame, slot, Op::parse(parts.next()?)?))
+}
+
 fn value_of<'a>(it: &mut impl Iterator<Item = &'a str>, flag: &str) -> Result<&'a str, ArgError> {
     it.next().ok_or_else(|| ArgError::Msg(format!("{flag} requires a value")))
 }
@@ -292,9 +313,11 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             "--bonds"        => a.bonds = true,
             "--molecules"    => a.molecules = true,
             "--events"       => a.events = true,
+            "--comp"         => a.comp = true,
             "--trans"        => a.trans = true,
             "--obs"          => a.obs = true,
             "--align"        => a.align = true,
+            "--subatomic"    => a.subatomic = true,
             "--dump-init"    => a.dump_init = true,
             "--list-scenes"  => a.list_scenes = true,
             "--list-configs" => a.list_configs = true,
@@ -336,6 +359,11 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
                 })?);
             }
             "--commands" => a.commands = Some(value_of(&mut it, "--commands")?.to_string()),
+            "--tickle" => {
+                let v = value_of(&mut it, "--tickle")?;
+                a.tickle.push(parse_tickle(v).ok_or_else(|| ArgError::Msg(format!(
+                    "--tickle must be <frame>:<slot>:<op> with op one of +e, -e, +p, -p, +n, -n, got '{v}'")))?);
+            }
             "--pair-profile" => a.pair_profile = Some(value_of(&mut it, "--pair-profile")?.to_string()),
             "--path-profile" => a.path_profile = Some(value_of(&mut it, "--path-profile")?.to_string()),
             "--sato-o" => {
@@ -425,6 +453,37 @@ mod tests {
     fn align_is_off_unless_flag_given() {
         assert!(!parse(&["water_cluster", "10"]).unwrap().align);
         assert!(parse(&["water_cluster", "10", "--align"]).unwrap().align);
+    }
+    #[test]
+    fn subatomic_is_off_unless_flag_given() {
+        assert!(!parse(&["knallgas", "10"]).unwrap().subatomic);
+        assert!(parse(&["knallgas", "10", "--subatomic"]).unwrap().subatomic);
+        assert!(parse(&["--subatomic", "knallgas", "10"]).unwrap().subatomic);
+    }
+    /// subatomic-expansion task 1.15: `--comp` is an output flag, off by default.
+    #[test]
+    fn comp_is_off_unless_flag_given() {
+        assert!(!parse(&["atom_builder", "10"]).unwrap().comp);
+        assert!(parse(&["atom_builder", "10", "--comp"]).unwrap().comp);
+        assert!(parse(&["--comp", "atom_builder", "10"]).unwrap().comp);
+    }
+    /// subatomic-expansion task 1.9 (Req 3.7): `--tickle <frame>:<slot>:<op>`
+    /// is repeatable, keeps option order, and rejects a malformed value.
+    #[test]
+    fn tickle_parses_frame_slot_op() {
+        let a = parse(&["isotope_ch4", "20", "--tickle", "5:3:+p", "--subatomic", "--tickle", "0:0:-e"]).unwrap();
+        assert_eq!(a.tickle, vec![(5, 3, Op::AddP), (0, 0, Op::RemoveE)]);
+        assert!(parse(&["knallgas", "10"]).unwrap().tickle.is_empty());
+        for (v, want) in [("1:2:+e", Op::AddE), ("1:2:-e", Op::RemoveE), ("1:2:+p", Op::AddP),
+                          ("1:2:-p", Op::RemoveP), ("1:2:+n", Op::AddN), ("1:2:-n", Op::RemoveN)] {
+            assert_eq!(parse_tickle(v), Some((1, 2, want)), "{v}");
+        }
+        for v in ["", "5", "5:3", "5:3:", "5:3:p", "5:-1:+p", "-5:3:+p", "x:3:+p", "5:3:+p:1", "5:3: +p"] {
+            assert_eq!(parse_tickle(v), None, "{v}");
+            let e = parse(&["knallgas", "10", "--tickle", v]).unwrap_err();
+            assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--tickle must be")), "{v}: {e:?}");
+        }
+        assert!(matches!(parse(&["knallgas", "10", "--tickle"]), Err(ArgError::Msg(_))));
     }
     #[test]
     fn usage_when_positionals_missing() {

@@ -29,7 +29,7 @@ fn build(atoms: &[(usize, [f64; 3])], cfg: &'static KernelConfig) -> State {
     }).collect();
     let def: &'static SceneDef = Box::leak(Box::new(SceneDef {
         id: "hb_intermol_test", bath_temp: 0.0, gamma: 0.0, morse_scale: 1.0,
-        width_pm: 2.0 * C, height_pm: 2.0 * C, depth_pm: 2.0 * C, pad_pm: 0.0, k_iso: 0.0,
+        width_pm: 2.0 * C, height_pm: 2.0 * C, depth_pm: 2.0 * C, pad_pm: 0.0, k_iso: 0.0, subatomic: false,
         ignition: Ignition::None,
         geometry: Geometry::Explicit { atoms: Box::leak(a.into_boxed_slice()), bonds: &[], angles: &[] },
     }));

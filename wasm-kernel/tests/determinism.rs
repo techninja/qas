@@ -13,55 +13,14 @@
 //! Run: `cargo test --release --features cli --test determinism`
 #![cfg(feature = "cli")]
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
-use serde_json::Value;
+#[path = "support/golden_manifest.rs"]
+mod golden_manifest;
+use golden_manifest::{golden_dir, kernel_dir, load_manifest, Entry};
 
 const BIN: &str = env!("CARGO_BIN_EXE_qas_sim");
-
-fn kernel_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-}
-
-fn golden_dir() -> PathBuf {
-    kernel_dir().join("tests").join("golden")
-}
-
-struct Entry {
-    id: String,
-    kind: String,
-    argv: Vec<String>,
-    /// (file key, golden file name), e.g. ("stdout", "<id>.stdout.tsv").
-    files: Vec<(String, String)>,
-}
-
-fn load_manifest() -> Vec<Entry> {
-    let path = golden_dir().join("manifest.json");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
-    let v: Value = serde_json::from_str(&text).expect("manifest.json is valid JSON");
-    v["entries"]
-        .as_array()
-        .expect("manifest.entries is an array")
-        .iter()
-        .map(|e| Entry {
-            id: e["id"].as_str().expect("entry.id").to_string(),
-            kind: e["kind"].as_str().expect("entry.kind").to_string(),
-            argv: e["argv"]
-                .as_array()
-                .expect("entry.argv")
-                .iter()
-                .map(|a| a.as_str().expect("argv item is a string").to_string())
-                .collect(),
-            files: e["files"]
-                .as_object()
-                .expect("entry.files")
-                .iter()
-                .map(|(k, f)| (k.clone(), f.as_str().expect("file name").to_string()))
-                .collect(),
-        })
-        .collect()
-}
 
 /// Port of `splitStderr` in `scripts/capture-golden.js`.
 fn split_stderr(stderr: &str) -> (Option<String>, String) {

@@ -55,7 +55,7 @@ fn build(dirs: &[V3], rs: &[f64], cfg: &'static KernelConfig) -> State {
     }
     let def: &'static SceneDef = Box::leak(Box::new(SceneDef {
         id: "overcoord_test", bath_temp: 0.0, gamma: 0.0, morse_scale: 1.0,
-        width_pm: 2.0 * C, height_pm: 2.0 * C, depth_pm: 0.0, pad_pm: 0.0, k_iso: 0.0,
+        width_pm: 2.0 * C, height_pm: 2.0 * C, depth_pm: 0.0, pad_pm: 0.0, k_iso: 0.0, subatomic: false,
         ignition: Ignition::None,
         geometry: Geometry::Explicit { atoms: Box::leak(atoms.into_boxed_slice()), bonds: &[], angles: &[] },
     }));

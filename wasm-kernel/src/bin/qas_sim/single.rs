@@ -24,6 +24,8 @@ pub struct OutputFlags {
     pub molecules:  bool,
     /// `--events`: `EV` stderr lines.
     pub events:     bool,
+    /// `--comp`: final `COMP` stderr lines (`output::print_comp`).
+    pub comp:       bool,
     /// `--trans`: `TR` stderr lines.
     pub trans:      bool,
     pub state_hash: bool,
@@ -44,6 +46,9 @@ pub struct RunParams {
     pub preset: &'static KernelConfig,
     /// Plane_Alignment (`--align`); off unless requested (Req 15.6).
     pub align:  bool,
+    /// `--subatomic`: the Subatomic_Layer on after the scene load; `false`
+    /// keeps the load's `scene.subatomic || cfg.subatomic`.
+    pub subatomic: bool,
     pub seed:   Option<u64>,
     pub bath:   Option<f64>,
     pub gamma:  Option<f64>,
@@ -71,6 +76,7 @@ impl RunParams {
             scene:  a.scene.clone().unwrap_or_default(),
             preset: a.kernel_config(),
             align:  a.align,
+            subatomic: a.subatomic,
             seed:   a.seed,
             bath:   a.bath,
             gamma:  a.gamma,
@@ -82,7 +88,8 @@ impl RunParams {
             frames: a.frames.unwrap_or(0),
             output: OutputFlags {
                 csv: a.csv, atoms: a.atoms, bo: a.bo, reaction: a.reaction, bonds: a.bonds, molecules: a.molecules,
-                events: a.events, trans: a.trans, state_hash: a.state_hash, obs: a.obs, no_timing: a.no_timing,
+                events: a.events, comp: a.comp, trans: a.trans, state_hash: a.state_hash, obs: a.obs,
+                no_timing: a.no_timing,
             },
         }
     }
@@ -193,6 +200,7 @@ pub fn build_state(p: &RunParams) -> Result<(State, LoadedScene), String> {
         load_legacy_scene(&mut st, &sc);
         LoadedScene::Legacy(sc)
     };
+    if p.subatomic { st.subatomic = true; }
     // Design error table: an Ewald box that needs more than the preset's
     // kmax is a scene load error; no run starts.
     st.elec_box_check().map_err(|e| format!("scene '{}' with config '{}': {e}", p.scene, st.cfg.name))?;
@@ -280,7 +288,7 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
     let mut next_cmd = 0;
     for k in 0..p.frames {
         while let Some(c) = p.commands.get(next_cmd).filter(|c| c.frame <= k) {
-            commands::apply(&mut st, &scene, &c.cmd);
+            if let Some(m) = commands::apply(&mut st, &scene, &c.cmd) { writeln!(err, "{m}").map_err(io_err)?; }
             next_cmd += 1;
         }
         if p.spark == Some(k) {
@@ -330,6 +338,7 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
     if p.output.reaction { output::print_reaction_summary(err, &st).map_err(io_err)?; }
     if p.output.bonds    { output::print_bond_summary(err, &st).map_err(io_err)?; }
     if p.output.molecules { output::print_molecules(err, &st).map_err(io_err)?; }
+    if p.output.comp      { output::print_comp(err, &st).map_err(io_err)?; }
 
     if matches!(st.cfg.charge_model, ChargeModel::Sqe { .. }) {
         let q = st.qeq;
@@ -530,6 +539,143 @@ mod tests {
         // Photon alone fires nothing.
         let mut only = base.clone(); only.photon = Some(50.0);
         assert_eq!(run(&only).2.state_hash, h0);
+    }
+
+    /// subatomic-expansion task 1.1: `--subatomic` turns the Subatomic_Layer
+    /// on after the load, and with `subatomic_frame` still empty the run
+    /// prints the same bytes and ends in the same state hash as without it.
+    /// Since task 1.6 the `--atoms` lines carry the Atom_Composition columns
+    /// while the layer is on: each `A` line is the layer-off line plus them.
+    #[test]
+    fn subatomic_flag_sets_the_layer_and_keeps_the_run() {
+        for (scene, frames, spark) in [("knallgas", 40, Some(5)), ("knallgas_3d_ign", 30, Some(10))] {
+            let mut p = params(scene, frames);
+            p.spark = spark;
+            p.output.no_timing = true;
+            p.output.atoms = true;
+            p.output.state_hash = true;
+            let on_of = |p: &RunParams| {
+                let (mut o, mut e, mut probe, mut on) = (Vec::new(), Vec::new(), CellProbe::default(), None);
+                let st = run_single_state(p, &mut o, &mut e, &mut probe, &mut |st| on = Some(st.subatomic)).unwrap();
+                assert_eq!(on, Some(st.subatomic), "{scene}: the flag stays as loaded");
+                (on.unwrap(), o, e, probe)
+            };
+            let off = on_of(&p);
+            assert!(!p.subatomic && !off.0, "{scene}: off without --subatomic");
+            let argv = [scene, &frames.to_string(), "--subatomic"];
+            assert!(RunParams::from_args(&super::super::args::parse(&argv).unwrap()).subatomic);
+            p.subatomic = true;
+            let on = on_of(&p);
+            assert!(on.0, "{scene}: --subatomic sets State.subatomic");
+            assert_eq!((&off.1, &off.3), (&on.1, &on.3), "{scene}: same stdout and probe");
+            let (e_off, e_on) = (String::from_utf8(off.2).unwrap(), String::from_utf8(on.2).unwrap());
+            assert_eq!(e_off.lines().count(), e_on.lines().count(), "{scene}: same stderr lines");
+            let mut n_atoms = 0;
+            for (a, b) in e_off.lines().zip(e_on.lines()) {
+                if !a.starts_with("A\t") { assert_eq!(a, b, "{scene}"); continue; }
+                let extra = b.strip_prefix(a).unwrap_or_else(|| panic!("{scene}: {b:?} does not extend {a:?}"));
+                assert_eq!((a.split('\t').count(), extra.split('\t').count()), (11, 7), "{scene}: {b:?}");
+                n_atoms += 1;
+            }
+            assert!(n_atoms > 0, "{scene}: no A lines");
+        }
+    }
+
+    /// subatomic-expansion task 1.6 (Req 2.6): with the layer on, `--atoms`
+    /// prints `z n ne q nuclide unsupported` after the start-of-feature
+    /// columns; the isotope_ch4 deuterium (stored mass 2.0) reads as ²H.
+    #[test]
+    fn atoms_print_the_composition_while_the_layer_is_on() {
+        let mut p = params("isotope_ch4", 1);
+        p.output.no_timing = true;
+        p.output.atoms = true;
+        let a_lines = |p: &RunParams| -> Vec<Vec<String>> {
+            let (_, err, _) = run(p);
+            err.lines().filter(|l| l.starts_with("A\t")).map(|l| l.split('\t').map(String::from).collect()).collect()
+        };
+        assert!(a_lines(&p).iter().all(|c| c.len() == 11), "layer off: the start-of-feature columns only");
+        p.subatomic = true;
+        let rows = a_lines(&p);
+        let comp: Vec<(&str, Vec<&str>)> = rows.iter().map(|c| (c[3].as_str(), c[11..].iter().map(|s| s.as_str()).collect())).collect();
+        assert_eq!(comp, vec![
+            ("C", vec!["6", "6", "6", "0", "12C", "0"]),
+            ("H", vec!["1", "0", "1", "0", "1H", "0"]),
+            ("H", vec!["1", "0", "1", "0", "1H", "0"]),
+            ("H", vec!["1", "1", "1", "0", "2H", "0"]),
+            ("H", vec!["1", "1", "1", "0", "2H", "0"]),
+            ("Ar", vec!["18", "22", "18", "0", "40Ar", "0"]),
+        ]);
+    }
+
+    /// subatomic-expansion task 1.9 (Req 3.7): `--tickle 5:3:+p` on the
+    /// isotope_ch4 deuterium queues after 5 frames, applies at that frame's
+    /// boundary (`CE` line with frame 5 under `--events`, the `--atoms` line
+    /// of frame 6 reads ³He) and changes the run. With the layer off it
+    /// prints why, and stdout and the state hash are the plain run's.
+    #[test]
+    fn tickle_applies_at_the_stated_frame_and_is_rejected_with_the_layer_off() {
+        let mut p = params("isotope_ch4", 8);
+        p.output.no_timing = true;
+        p.output.events = true;
+        p.output.atoms = true;
+        let (out0, err0, probe0) = run(&p);
+        p.commands = Vec::new();
+        commands::add_tickles(&mut p.commands, &[(5, 3, wasm_kernel::physics::composition_api::Op::AddP)]);
+        let (out, err, probe) = run(&p);
+        assert_eq!((&out, probe.state_hash), (&out0, probe0.state_hash), "layer off: same run");
+        assert_eq!(err.lines().filter(|l| l.starts_with("[tickle]")).collect::<Vec<_>>(),
+                   ["[tickle] frame 5 slot 3 +p: layerOff"]);
+        assert_eq!(err.replace("[tickle] frame 5 slot 3 +p: layerOff\n", ""), err0);
+        p.subatomic = true;
+        let (_, err, probe) = run(&p);
+        assert_ne!(probe.state_hash, probe0.state_hash, "layer on: the op changes the run");
+        let ce: Vec<&str> = err.lines().filter(|l| l.starts_with("CE\t")).collect();
+        assert_eq!(ce.len(), 1, "{err}");
+        assert!(ce[0].starts_with("CE\t5\t3\t1\t1\t1\t2\t1\t1\tuser\t-5.30"), "{}", ce[0]);
+        let he = err.lines().find(|l| l.starts_with("A\t6\t3\t")).unwrap();
+        assert!(he.starts_with("A\t6\t3\tHe\t") && he.ends_with("\t2\t1\t1\t1\t3He\t0"), "{he}");
+        let d = err.lines().find(|l| l.starts_with("A\t5\t3\t")).unwrap();
+        assert!(d.ends_with("\t1\t1\t1\t0\t2H\t0"), "frame 5 is still ²H: {d}");
+    }
+
+    /// subatomic-expansion task 1.15: `--comp` prints the final Snapshot v2
+    /// composition record of every active atom (`composition::snapshot_rows`,
+    /// flags included) with the layer on or off, after the molecules line and
+    /// before the hash, and changes nothing else.
+    #[test]
+    fn comp_prints_the_final_snapshot_composition() {
+        use commands::{Command, Timed};
+        use wasm_kernel::physics::composition::snapshot_rows;
+        use wasm_kernel::physics::composition_api::Op;
+        let mut p = params("isotope_ch4", 8);
+        p.output.no_timing = true;
+        p.output.state_hash = true;
+        let (out0, err0, probe0) = run(&p);
+        p.output.comp = true;
+        let comp_lines = |err: &str| -> Vec<String> {
+            err.lines().filter(|l| l.starts_with("COMP\t")).map(String::from).collect()
+        };
+        let (out, err, probe) = run(&p);
+        assert_eq!((&out, probe.state_hash), (&out0, probe0.state_hash), "same stdout and hash");
+        let rest: String = err.lines().filter(|l| !l.starts_with("COMP\t")).map(|l| format!("{l}\n")).collect();
+        assert_eq!(rest, err0, "only the COMP lines are added");
+        assert!(err.lines().last().unwrap().starts_with("HASH\t"), "COMP lines come before the hash");
+        // Layer off: every atom is Natural_Mode (flag 2); slots 3 and 4 are the ²H atoms.
+        assert_eq!(comp_lines(&err), ["COMP\t0\t6\t6\t6\t0\t2", "COMP\t1\t1\t0\t1\t0\t2", "COMP\t2\t1\t0\t1\t0\t2",
+                                      "COMP\t3\t1\t1\t1\t0\t2", "COMP\t4\t1\t1\t1\t0\t2", "COMP\t5\t18\t22\t18\t0\t2"]);
+        // ²H + p → ³He⁺ at frame 5, then the layer off at frame 7: the line still prints, from the final state.
+        p.subatomic = true;
+        p.commands = vec![Timed { frame: 5, cmd: Command::Tickle { slot: 3, op: Op::AddP } },
+                          Timed { frame: 7, cmd: Command::Subatomic(false) }];
+        let (mut o, mut e, mut probe) = (Vec::new(), Vec::new(), CellProbe::default());
+        let st = run_single_state(&p, &mut o, &mut e, &mut probe, &mut |_| {}).unwrap();
+        assert!(!st.subatomic);
+        let lines = comp_lines(&String::from_utf8(e).unwrap());
+        assert_eq!(lines[3], "COMP\t3\t2\t1\t1\t1\t0", "³He⁺, explicit N, stable");
+        let rows = snapshot_rows(&st);
+        let want: Vec<String> = st.slots.iter().zip(rows.chunks_exact(5))
+            .map(|(i, r)| format!("COMP\t{i}\t{}\t{}\t{}\t{}\t{}", r[0], r[1], r[2], r[3], r[4])).collect();
+        assert_eq!(lines, want, "the get_composition rows");
     }
 
     #[test]

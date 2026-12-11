@@ -23,6 +23,8 @@ export const GALLERY_ICONS = Object.freeze({
   'category-gases-phases': 'wind',
   /** `Molecules`: a ring, as in a structural formula. */
   'category-molecules': 'hexagon',
+  /** `Atoms & nuclei`: the Subatomic_Layer scenes (subatomic-expansion task 1.14). */
+  'category-atoms-nuclei': 'atom',
   /** `Validation`: Target_Test controls and checks. */
   'category-validation': 'clipboard-check',
   /** `Gases`. */

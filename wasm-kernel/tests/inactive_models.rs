@@ -186,6 +186,15 @@ fn cell_run(cell: &Cell) -> (String, Option<u64>, u64) {
 /// at the start of the feature) are replayed under it.
 const START_BASELINE: &str = "baseline-pre-b";
 
+/// Whether manifest scene `id` is a scene of this test's start of feature.
+/// A Subatomic_Layer scene (subatomic-expansion task 1.14 on, `subatomic:
+/// true`) was recorded after the 5.27 fold, under the folded `baseline`
+/// with the layer on: it has no pre-fold hash for `START_BASELINE` to
+/// reproduce, so this test leaves its cells to `start_hashes.rs`.
+fn start_scene(id: &str) -> bool {
+    wasm_kernel::scenes::find_scene(id).map_or(true, |d| !d.subatomic)
+}
+
 /// Run one manifest cell on every code path; error text on the first failure.
 fn check_cell(cell: &Cell, hash_may_differ: bool) -> Result<(), String> {
     let name = if cell.preset == "baseline" { START_BASELINE } else { cell.preset.as_str() };
@@ -222,7 +231,7 @@ fn predicate_separates_baseline_from_new_model_presets() {
 #[test]
 fn baseline_cells_reproduce_start_hash_with_fixed_charges() {
     let m = load_manifest();
-    let cells: Vec<&Cell> = m.cells.iter().filter(|c| c.preset == "baseline").collect();
+    let cells: Vec<&Cell> = m.cells.iter().filter(|c| c.preset == "baseline" && start_scene(&c.scene)).collect();
     assert!(!cells.is_empty(), "manifest has baseline cells");
 
     let next = AtomicUsize::new(0);
@@ -268,7 +277,7 @@ proptest! {
         let cells: Vec<&Cell> = m
             .cells
             .iter()
-            .filter(|c| c.preset != "baseline")
+            .filter(|c| c.preset != "baseline" && start_scene(&c.scene))
             .filter(|c| find_config(&c.preset).map_or(false, new_options_inactive))
             .collect();
         prop_assume!(!cells.is_empty());

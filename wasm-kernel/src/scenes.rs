@@ -132,14 +132,27 @@ pub struct SceneDef {
     pub depth_pm:    f64,
     pub pad_pm:      f64,
     pub k_iso:       f64,
+    /// Subatomic_Layer opt-in (subatomic-expansion D1, Req 1.1): `false` for
+    /// every scene that predates the feature. At load, `State.subatomic =
+    /// subatomic || cfg.subatomic`.
+    pub subatomic:   bool,
     pub ignition:    Ignition,
     pub geometry:    Geometry,
 }
 
-// ── Element table (16 elements × 8 floats: lj_eps, lj_sig, reaxV, reaxKover, reaxCsat, maxBonds,
-//    uffX1 (pm), uffD1 (kJ/mol)). The UFF columns are x_i (Å ×100) and D_i (kcal/mol ×4.184) from
-//    Rappé et al., JACS 114, 10024 (1992), Table 1, and equal `uffX1`/`uffD1` in src/data/elements.js.
-pub const EL_TABLE: [f64; 128] = [
+// ── Element table (N_ELEMENTS elements × 8 floats: lj_eps, lj_sig, reaxV, reaxKover, reaxCsat,
+//    maxBonds, uffX1 (pm), uffD1 (kJ/mol)). The UFF columns are x_i (Å ×100) and D_i (kcal/mol
+//    ×4.184) from Rappé et al., JACS 114, 10024 (1992), Table 1, and equal `uffX1`/`uffD1` in
+//    src/data/elements.js for the first 16 rows.
+//    Rows 16–20 (He Li Be B Ne, subatomic task 1.4, D23) are non-bonding: every pair with them is
+//    `PAIR_NONBONDING`. Their columns: lj_sig = the van der Waals radius in pm, the convention of
+//    the 16 rows above (Bondi, J. Phys. Chem. 68, 441 (1964), doi:10.1021/j100785a001, for He Li
+//    Ne; Mantina et al., J. Phys. Chem. A 113, 5806 (2009), doi:10.1021/jp8111556, for Be B);
+//    lj_eps = uffD1 (the rows above carry no recorded source for lj_eps); uffX1/uffD1 from UFF
+//    Table 1 (He4+4, Li, Be3+2, B_3, Ne4+4 as tabulated in Open Babel data/UFF.prm); maxBonds =
+//    reaxV = the common valence (0 for the noble gases, which also selects the Noble_Wall); reaxKover
+//    = reaxCsat = 0, since with non-bonding pairs ΣBO = 0 and the overcoordination Δ is always 0.
+pub const EL_TABLE: [f64; N_ELEMENTS * EL_STRIDE] = [
     0.3,1.2e2,1.0,506.8,0.0634,1.0,288.6,0.1841, // H
     0.36,1.7e2,4.0,332.9,0.345,4.0,385.1,0.4393, // C
     0.5,1.55e2,3.0,418.4,0.2441,3.0,366.0,0.2887, // N
@@ -156,28 +169,48 @@ pub const EL_TABLE: [f64; 128] = [
     1.2,1.94e2,3.0,272.0,0.25,6.0,291.2,0.0544, // Fe
     1.3,1.85e2,1.0,380.0,0.1176,1.0,418.9,1.0502, // Br
     1.5,1.98e2,1.0,350.0,0.125,1.0,450.0,1.4184, // I
+    0.2343,1.4e2,0.0,0.0,0.0,0.0,236.2,0.2343, // He
+    0.1046,1.82e2,1.0,0.0,0.0,1.0,245.1,0.1046, // Li
+    0.3556,1.53e2,2.0,0.0,0.0,2.0,274.5,0.3556, // Be
+    0.7531,1.92e2,3.0,0.0,0.0,3.0,408.3,0.7531, // B
+    0.1757,1.54e2,0.0,0.0,0.0,0.0,324.3,0.1757, // Ne
 ];
 
-/// Copy an element table into `dst` (stride `EL_STRIDE`). A table with the
-/// pre-G1 stride of 6 (`N_ELEMENTS·6` values: legacy JSON scenes and fixtures)
-/// is widened row by row, with the UFF columns taken from `EL_TABLE`; any
-/// other length is copied as-is, truncated to `dst`.
+/// Copy an element table into `dst` (stride `EL_STRIDE`).
+/// - `N_ELEMENTS·EL_STRIDE` values: the current layout, copied as-is.
+/// - Any other length is a 16-element table (legacy JSON scenes and fixtures,
+///   the browser's `buildElementTable`), read exactly as before the element
+///   expansion: the pre-G1 stride of 6 (16·6 values) is widened row by row
+///   with the UFF columns from `EL_TABLE`, and any other length is copied
+///   as-is, truncated to 16 rows. Rows 16 and up then take their `EL_TABLE`
+///   rows, since a 16-element table has none for them.
 pub fn copy_el_table(dst: &mut [f64], src: &[f64]) {
-    if src.len() == N_ELEMENTS * EL_STRIDE_LEGACY {
-        for e in 0..N_ELEMENTS.min(dst.len() / EL_STRIDE) {
+    if src.len() == N_ELEMENTS * EL_STRIDE {
+        let n = src.len().min(dst.len());
+        dst[..n].copy_from_slice(&src[..n]);
+        return;
+    }
+    if src.len() == N_ELEMENTS_V1 * EL_STRIDE_LEGACY {
+        for e in 0..N_ELEMENTS_V1.min(dst.len() / EL_STRIDE) {
             let (d, s) = (e * EL_STRIDE, e * EL_STRIDE_LEGACY);
             dst[d..d + EL_STRIDE_LEGACY].copy_from_slice(&src[s..s + EL_STRIDE_LEGACY]);
             dst[d + EL_STRIDE_LEGACY..d + EL_STRIDE]
                 .copy_from_slice(&EL_TABLE[d + EL_STRIDE_LEGACY..d + EL_STRIDE]);
         }
-        return;
+    } else {
+        let n = src.len().min(dst.len()).min(N_ELEMENTS_V1 * EL_STRIDE);
+        dst[..n].copy_from_slice(&src[..n]);
     }
-    let n = src.len().min(dst.len());
-    dst[..n].copy_from_slice(&src[..n]);
+    let (tail, end) = (N_ELEMENTS_V1 * EL_STRIDE, dst.len().min(EL_TABLE.len()));
+    if end > tail { dst[tail..end].copy_from_slice(&EL_TABLE[tail..end]); }
 }
-// ── Pair table (16×16×7: De, r0, alpha, noble, r_pi, p_bo3, p_bo4)
-// Generated from BOND_TABLE + PI_PARAMS in gen_scene.js — identical values.
-pub const PAIR_TABLE: [f64; 1792] = include!("pair_table.inc");
+// ── Pair table (N_ELEMENTS² × 7: De, r0, alpha, noble, r_pi, p_bo3, p_bo4).
+// `PAIR_TABLE_V1` is the 16-element table (16×16×7), generated from BOND_TABLE + PI_PARAMS in
+// gen_scene.js — identical values — and read by scripts/golden/legacyTables.js. `PAIR_TABLE` is
+// the same table in the `N_ELEMENTS` layout, with every pair of an appended element non-bonding
+// (`PAIR_NONBONDING`, D23).
+pub const PAIR_TABLE_V1: [f64; PAIR_TABLE_LEN_V1] = include!("pair_table.inc");
+pub const PAIR_TABLE: [f64; PAIR_TABLE_LEN] = widen_pair_table(&PAIR_TABLE_V1);
 
 // ── Scene data ────────────────────────────────────────────────────────────────
 
@@ -375,9 +408,10 @@ static NEUTRALIZATION_3D_SPECIES: &[Species] = &[
 ];
 // Rock-salt NaCl sheet ions for nacl_dissolve_3d. Charges per design D9:
 // fixed and formal charge are the same, Na⁺ +1 and Cl⁻ −1 (a bare
-// `[Na]`/`[Cl]` bracket: `parse_smiles` reads `[Na+]` as H, see the
-// catalog_smiles test). No bonds are seeded; the sheet is held by Coulomb
-// and the pair potentials.
+// `[Na]`/`[Cl]` bracket, written before `parse_smiles` read `[Na+]`
+// (subatomic task 1.6); kept so the start-of-feature layout is unchanged,
+// see the catalog_smiles test). No bonds are seeded; the sheet is held by
+// Coulomb and the pair potentials.
 static NACL_SHEET_IONS: &[Species] = &[
     Species{smiles:"[Na]",ratio:1,charges:&[1.0],bond_de:&[]},
     Species{smiles:"[Cl]",ratio:1,charges:&[-1.0],bond_de:&[]},
@@ -497,68 +531,91 @@ static NH3_HCL_SPECIES: &[Species] = &[
     Species{smiles:"N([H])([H])[H]",ratio:1,charges:&[],bond_de:&[391.0,391.0,391.0]},
     Species{smiles:"Cl[H]",ratio:1,charges:&[],bond_de:&[428.0]},
 ];
+// ── Subatomic_Layer scenes (subatomic-expansion) ──────────────────────────────
+// atom_builder (task 1.14): the composition demo. An H₂ molecule, a lone H, a
+// deuterium, a tritium and a Na⁺–Cl⁻ ion pair in the nacl_water box (walls,
+// pad 75 pm). D and T are H stored at their AME2020 atomic masses (to 1e-6
+// u: 2.01410178 and 3.01604928 u), so
+// `init_natural` resolves them to ²H and ³H (Natural_Mode, stored mass
+// kept); Na⁺ (e = 10) and Cl⁻ (e = 18) keep their integer charges
+// (`load_nets`). The bonds are seeded at the pair-table values (H–H 432
+// kJ/mol, 74 pm, α 1.942; Na–Cl as mol_nacl), so no Morse override is
+// stored. With the Subatomic_Layer on, ²H + p gives ³He and ³H + p gives ⁴He.
+static ATOM_BUILDER_ATOMS: &[A] = &[
+    A{x:650.0,y:450.0,z:0.0,mass:1.008,charge:0.0,el:0},
+    A{x:724.0,y:450.0,z:0.0,mass:1.008,charge:0.0,el:0},
+    A{x:1000.0,y:380.0,z:0.0,mass:1.008,charge:0.0,el:0},
+    A{x:1350.0,y:450.0,z:0.0,mass:2.014102,charge:0.0,el:0},
+    A{x:1300.0,y:800.0,z:0.0,mass:3.016049,charge:0.0,el:0},
+    A{x:600.0,y:780.0,z:0.0,mass:22.990,charge:1.0,el:5},
+    A{x:836.08,y:780.0,z:0.0,mass:35.45,charge:-1.0,el:9},
+];
+static ATOM_BUILDER_BONDS: &[B] = &[
+    B{i:0,j:1,de:432.0,r0:74.0,alpha:1.942},
+    B{i:5,j:6,de:412.0,r0:236.08,alpha:0.8969},
+];
 // ── Catalog ───────────────────────────────────────────────────────────────────
 
 pub static SCENES: &[SceneDef] = &[
     SceneDef{id:"water_sphere",bath_temp:200.0,gamma:0.30,morse_scale:1.0,
-        width_pm:2000.0,height_pm:1200.0,depth_pm:800.0,pad_pm:75.0,k_iso:0.00005,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:800.0,pad_pm:75.0,k_iso:0.00005,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Fill{components:WATER_SPHERE_COMPONENTS,min_sep_pm:200.0,seed:4}},
     SceneDef{id:"water_cluster",bath_temp:298.0,gamma:0.30,morse_scale:1.0,
-        width_pm:2000.0,height_pm:1200.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Fill{components:WATER_CLUSTER_COMPONENTS,min_sep_pm:200.0,seed:4}},
     SceneDef{id:"hf_water",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Explicit{atoms:HF_WATER_ATOMS,bonds:HF_WATER_BONDS,angles:HF_WATER_ANGLES}},
     SceneDef{id:"h2_f2",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:1400.0,height_pm:900.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,
+        width_pm:1400.0,height_pm:900.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::Spark{frame:40,mode:InjMode::Photon,el_a:4,el_b:4,energy_kj:250.0},
         geometry:Geometry::Grid{species:H2F2_SPECIES,n_total:8,spacing_pm:350.0,seed:11}},
     SceneDef{id:"nacl_water",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Explicit{atoms:NACL_WATER_ATOMS,bonds:NACL_WATER_BONDS,angles:NACL_WATER_ANGLES}},
     SceneDef{id:"isotope_ch4",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Explicit{atoms:ISOTOPE_CH4_ATOMS,bonds:ISOTOPE_CH4_BONDS,angles:ISOTOPE_CH4_ANGLES}},
     SceneDef{id:"knallgas",bath_temp:298.0,gamma:0.005,morse_scale:1.0,
-        width_pm:1800.0,height_pm:1200.0,depth_pm:800.0,pad_pm:75.0,k_iso:0.0,
+        width_pm:1800.0,height_pm:1200.0,depth_pm:800.0,pad_pm:75.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::Spark{frame:10,mode:InjMode::Photon,el_a:3,el_b:3,energy_kj:600.0},
         geometry:Geometry::Grid{species:KNALLGAS_SPECIES,n_total:12,spacing_pm:420.0,seed:11}},
     SceneDef{id:"methane_burn",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2000.0,height_pm:1200.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::Spark{frame:10,mode:InjMode::Discharge,el_a:255,el_b:255,energy_kj:0.0},
         geometry:Geometry::Grid{species:METHANE_BURN_SPECIES,n_total:12,spacing_pm:400.0,seed:5}},
     SceneDef{id:"neutralization",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::Spark{frame:10,mode:InjMode::Discharge,el_a:255,el_b:255,energy_kj:0.0},
         geometry:Geometry::Explicit{atoms:NEUTRALIZATION_ATOMS,bonds:NEUTRALIZATION_BONDS,angles:NEUTRALIZATION_ANGLES}},
     SceneDef{id:"sodium_water",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::Spark{frame:10,mode:InjMode::Discharge,el_a:255,el_b:255,energy_kj:0.0},
         geometry:Geometry::Explicit{atoms:SODIUM_WATER_ATOMS,bonds:SODIUM_WATER_BONDS,angles:SODIUM_WATER_ANGLES}},
     SceneDef{id:"peroxide_decomp",bath_temp:220.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2000.0,height_pm:1200.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::Thermal{temp_k:450.0},
         geometry:Geometry::Fill{components:PEROXIDE_COMPONENTS,min_sep_pm:150.0,seed:6}},
     // water_cluster layout (same box, components, seed) plus 8 Ar (T6 gate).
     SceneDef{id:"argon_water",bath_temp:298.0,gamma:0.30,morse_scale:1.0,
-        width_pm:2000.0,height_pm:1200.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:600.0,pad_pm:75.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::FillPlusFree{components:WATER_CLUSTER_COMPONENTS,min_sep_pm:200.0,seed:4,
             extra:ARGON_SPECIES,extra_n:8,spacing_pm:400.0}},
     // 64 Ar in a 3200 pm cube (4 cells/axis, a multiple of R_CUT): ≈ 512 Å³
     // per atom, a dilute gas at 298 K (T14 runs it at 77 K).
     SceneDef{id:"argon_cluster",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:3200.0,height_pm:3200.0,depth_pm:3200.0,pad_pm:150.0,k_iso:0.0,
+        width_pm:3200.0,height_pm:3200.0,depth_pm:3200.0,pad_pm:150.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Fill{components:ARGON_CLUSTER_COMPONENTS,min_sep_pm:300.0,seed:7}},
     // 128 H₂O in a 1564 pm periodic cube (≈ 1 g/cm³), 2 cells/axis.
     SceneDef{id:"water_liquid",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:1564.0,height_pm:1564.0,depth_pm:1564.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:1564.0,height_pm:1564.0,depth_pm:1564.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Bcc{species:WATER_LIQUID_SPECIES,cells:4,seed:8}},
     // 64 H₂ + 32 O₂ in a 2400 pm periodic cube (3 cells/axis, a multiple of
@@ -567,7 +624,7 @@ pub static SCENES: &[SceneDef] = &[
     // sparse to react in feasible frames. γ = 0.02 fs⁻¹ to a 298 K bath
     // removes the heat of reaction (24.2 findings); same photon O–O spark.
     SceneDef{id:"knallgas_3d",bath_temp:298.0,gamma:0.02,morse_scale:1.0,
-        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,
+        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::Spark{frame:10,mode:InjMode::Photon,el_a:3,el_b:3,energy_kj:600.0},
         geometry:Geometry::Fill{components:KNALLGAS_3D_COMPONENTS,min_sep_pm:200.0,seed:24}},
     // knallgas_3d layout with count-limited photolysis (task 3.4, design D4).
@@ -579,14 +636,14 @@ pub static SCENES: &[SceneDef] = &[
     // k = 8/γ 0.005 has min 26 (mean 31.2), k = 2/γ 0.005 min 17; every
     // γ 0.02 candidate gives ≤ 10 and ThermalPulse gives 0 at both γ.
     SceneDef{id:"knallgas_3d_ign",bath_temp:298.0,gamma:0.005,morse_scale:1.0,
-        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,
+        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::Photolysis{frame:10,el_a:3,el_b:3,count:4,energy_kj:600.0},
         geometry:Geometry::Fill{components:KNALLGAS_3D_COMPONENTS,min_sep_pm:200.0,seed:24}},
     // 24 CH₄ + 48 O₂ in a 2400 pm periodic cube (3 cells/axis), task 3.6,
     // T28. ThermalPulse to 3000 K for frames 10–2010, then the 1500 K scene
     // bath (ThermalPulse returns to bath_temp after its window), γ 0.005.
     SceneDef{id:"methane_burn_3d",bath_temp:1500.0,gamma:0.005,morse_scale:1.0,
-        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,
+        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::ThermalPulse{start:10,frames:2000,temp_k:3000.0},
         geometry:Geometry::Fill{components:METHANE_BURN_3D_COMPONENTS,min_sep_pm:200.0,seed:28}},
     // 32 H₂ + 32 Cl₂ in a 1600 pm periodic cube (2 cells/axis, a multiple of
@@ -594,14 +651,14 @@ pub static SCENES: &[SceneDef] = &[
     // 360 kJ/mol photon (≈ 330 nm, the Cl₂ absorption maximum) breaks
     // exactly 8 Cl₂, giving 16 Cl chain carriers for Cl + H₂ / H + Cl₂.
     SceneDef{id:"h2_cl2",bath_temp:1500.0,gamma:0.005,morse_scale:1.0,
-        width_pm:1600.0,height_pm:1600.0,depth_pm:1600.0,pad_pm:100.0,k_iso:0.0,
+        width_pm:1600.0,height_pm:1600.0,depth_pm:1600.0,pad_pm:100.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::Photolysis{frame:10,el_a:9,el_b:9,count:8,energy_kj:360.0},
         geometry:Geometry::Fill{components:H2_CL2_COMPONENTS,min_sep_pm:200.0,seed:29}},
     // 4 H₃O⁺ + 4 OH⁻ + 120 H₂O in the water_liquid 1564 pm periodic cube
     // (≈ 1 g/cm³, 2 cells/axis, G18-safe), task 3.8, T30. 298 K, γ 0.05;
     // no ignition: proton transfer is thermal.
     SceneDef{id:"neutralization_3d",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:1564.0,height_pm:1564.0,depth_pm:1564.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:1564.0,height_pm:1564.0,depth_pm:1564.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Bcc{species:NEUTRALIZATION_3D_SPECIES,cells:4,seed:30}},
     // 4×4×1 NaCl sheet (8 Na⁺ + 8 Cl⁻, rock-salt a = 564 pm, so Na–Cl
@@ -610,7 +667,7 @@ pub static SCENES: &[SceneDef] = &[
     // atoms; water packed with ≥ 190 pm between water atoms and ≥ 240 pm
     // to an ion. 298 K, γ 0.05, no ignition.
     SceneDef{id:"nacl_dissolve_3d",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:1600.0,height_pm:1600.0,depth_pm:1600.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:1600.0,height_pm:1600.0,depth_pm:1600.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Slab{ions:NACL_SHEET_IONS,nx:4,ny:4,spacing_pm:282.0,
             solvent:WATER_LIQUID_SPECIES,n_solvent:120,min_sep_pm:190.0,ion_sep_pm:240.0,seed:31}},
@@ -621,14 +678,14 @@ pub static SCENES: &[SceneDef] = &[
     // sequential addition with ≥ 190 pm between atoms of different
     // molecules (ion_sep_pm has no sheet ion to apply to). 298 K, γ 0.05.
     SceneDef{id:"caf2_precipitate",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:1564.0,height_pm:1564.0,depth_pm:1564.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:1564.0,height_pm:1564.0,depth_pm:1564.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Slab{ions:&[],nx:0,ny:0,spacing_pm:0.0,
             solvent:CAF2_PRECIPITATE_SPECIES,n_solvent:144,min_sep_pm:190.0,ion_sep_pm:190.0,seed:32}},
     // T32 control: 8 Na⁺ + 8 Cl⁻ + 120 H₂O, same box, layout rule, and
     // conditions as caf2_precipitate (376 atoms).
     SceneDef{id:"caf2_control",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:1564.0,height_pm:1564.0,depth_pm:1564.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:1564.0,height_pm:1564.0,depth_pm:1564.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Slab{ions:&[],nx:0,ny:0,spacing_pm:0.0,
             solvent:CAF2_CONTROL_SPECIES,n_solvent:136,min_sep_pm:190.0,ion_sep_pm:190.0,seed:33}},
@@ -642,7 +699,7 @@ pub static SCENES: &[SceneDef] = &[
     // k = 1.13e8 s⁻¹), so no in-range bath meets D5; T33 compares with the
     // form extrapolated to 2300 K and says so in its report.
     SceneDef{id:"peroxide_hot_3d",bath_temp:2300.0,gamma:0.005,morse_scale:1.0,
-        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,
+        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Fill{components:PEROXIDE_HOT_3D_COMPONENTS,min_sep_pm:200.0,seed:34}},
     // 64 O₂ in a 2400 pm periodic cube (3 cells/axis, G18-safe), task 3.12,
@@ -656,20 +713,20 @@ pub static SCENES: &[SceneDef] = &[
     // 11–16 O, O₃ on 2/6 seeds; 920 (130 nm) O₃ 1–3 on 6/6; 984 O₃ 1–5 on
     // 6/6. The O atoms add to O₂ with the bath as third body.
     SceneDef{id:"ozone",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,
+        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::Photolysis{frame:10,el_a:3,el_b:3,count:8,energy_kj:984.0},
         geometry:Geometry::Fill{components:OZONE_COMPONENTS,min_sep_pm:200.0,seed:35}},
     // 32 NH₃ in a 2400 pm periodic cube (3 cells/axis, G18-safe), task 3.13,
     // T35; 298 K, γ 0.05, no ignition, 500 frames (geometry, intactness).
     SceneDef{id:"ammonia_gas",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,
+        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Fill{components:AMMONIA_GAS_COMPONENTS,min_sep_pm:200.0,seed:36}},
     // 16 N₂ + 48 H₂ (N₂ : H₂ = 1 : 3) in a 2400 pm periodic cube (3
     // cells/axis, G18-safe), task 3.13, T36; 298 K, γ 0.05, no ignition,
     // 3000 frames: no catalyst, so no N–N break and no N–H formed.
     SceneDef{id:"n2_h2",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,
+        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:100.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Fill{components:N2_H2_COMPONENTS,min_sep_pm:200.0,seed:37}},
     // 256 Ar at the Yarnell 85 K saturated-liquid density n = 0.02125 Å⁻³
@@ -680,7 +737,7 @@ pub static SCENES: &[SceneDef] = &[
     // caf2_precipitate), random sequential addition with ≥ 300 pm between
     // atoms (packing fraction 0.30, below the 0.38 jamming limit).
     SceneDef{id:"argon_liquid",bath_temp:85.0,gamma:0.01,morse_scale:1.0,
-        width_pm:2292.4,height_pm:2292.4,depth_pm:2292.4,pad_pm:0.0,k_iso:0.0,
+        width_pm:2292.4,height_pm:2292.4,depth_pm:2292.4,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Slab{ions:&[],nx:0,ny:0,spacing_pm:0.0,
             solvent:ARGON_SPECIES,n_solvent:256,min_sep_pm:300.0,ion_sep_pm:300.0,seed:38}},
@@ -688,7 +745,7 @@ pub static SCENES: &[SceneDef] = &[
     // nm⁻³ (65 kg/m³); task 3.14, T38 runs the 60 K scene bath and 150 K
     // (bath axis), γ 0.05, 100000 frames. Same layout rule as argon_liquid.
     SceneDef{id:"argon_phase",bath_temp:60.0,gamma:0.05,morse_scale:1.0,
-        width_pm:6400.0,height_pm:6400.0,depth_pm:6400.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:6400.0,height_pm:6400.0,depth_pm:6400.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Slab{ions:&[],nx:0,ny:0,spacing_pm:0.0,
             solvent:ARGON_SPECIES,n_solvent:256,min_sep_pm:300.0,ion_sep_pm:300.0,seed:39}},
@@ -701,35 +758,35 @@ pub static SCENES: &[SceneDef] = &[
     // ignition, 6000 frames. Layout: `slab_fill` with an empty sheet (as
     // caf2_precipitate), ≥ 300 pm between atoms of different molecules.
     SceneDef{id:"water_vapor",bath_temp:400.0,gamma:0.05,morse_scale:1.0,
-        width_pm:12000.0,height_pm:12000.0,depth_pm:12000.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:12000.0,height_pm:12000.0,depth_pm:12000.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Slab{ions:&[],nx:0,ny:0,spacing_pm:0.0,
             solvent:WATER_LIQUID_SPECIES,n_solvent:64,min_sep_pm:300.0,ion_sep_pm:300.0,seed:40}},
     // Phase B molecule scenes (task 5.22): one molecule in a 4000 pm
     // periodic cube for `--relax` (T42 dipoles); 298 K, γ 0.05 when stepped.
     SceneDef{id:"mol_h2o",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Explicit{atoms:MOL_H2O_ATOMS,bonds:MOL_H2O_BONDS,angles:MOL_H2O_ANGLES}},
     SceneDef{id:"mol_hf",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Explicit{atoms:MOL_HF_ATOMS,bonds:MOL_HF_BONDS,angles:&[]}},
     SceneDef{id:"mol_hcl",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Explicit{atoms:MOL_HCL_ATOMS,bonds:MOL_HCL_BONDS,angles:&[]}},
     SceneDef{id:"mol_nh3",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Explicit{atoms:MOL_NH3_ATOMS,bonds:MOL_NH3_BONDS,angles:MOL_NH3_ANGLES}},
     SceneDef{id:"mol_nacl",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Explicit{atoms:MOL_NACL_ATOMS,bonds:MOL_NACL_BONDS,angles:&[]}},
     // (H₂O)₂ in the same box for `--relax` (T44 binding energy and R_OO).
     SceneDef{id:"water_dimer",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:4000.0,height_pm:4000.0,depth_pm:4000.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Explicit{atoms:WATER_DIMER_ATOMS,bonds:WATER_DIMER_BONDS,angles:WATER_DIMER_ANGLES}},
     // 4×4×4 conventional rock-salt cells, 256 Na⁺ + 256 Cl⁻ (512 ions =
@@ -746,7 +803,7 @@ pub static SCENES: &[SceneDef] = &[
     // reported bonds; the hard-core backstop exempts only the kept ones, and
     // is not reached at 282 pm. `--relax` runs no Bond_Reporter.
     SceneDef{id:"nacl_crystal",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2256.08,height_pm:2256.08,depth_pm:2256.08,pad_pm:0.0,k_iso:0.0,
+        width_pm:2256.08,height_pm:2256.08,depth_pm:2256.08,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::RockSalt{ions:NACL_SHEET_IONS,cells:4}},
     // 32 CH₄ + 112 H₂O (496 atoms) randomly mixed in a 1750 pm periodic cube
@@ -754,7 +811,7 @@ pub static SCENES: &[SceneDef] = &[
     // with an empty sheet (as caf2_precipitate), ≥ 190 pm between atoms of
     // different molecules. 298 K, γ 0.05, no ignition.
     SceneDef{id:"oil_water",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:1750.0,height_pm:1750.0,depth_pm:1750.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:1750.0,height_pm:1750.0,depth_pm:1750.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Slab{ions:&[],nx:0,ny:0,spacing_pm:0.0,
             solvent:OIL_WATER_SPECIES,n_solvent:144,min_sep_pm:190.0,ion_sep_pm:190.0,seed:46}},
@@ -771,10 +828,17 @@ pub static SCENES: &[SceneDef] = &[
     // sheet, ≥ 300 pm between atoms of different molecules (as water_vapor).
     // 298 K, γ 0.05, no ignition.
     SceneDef{id:"nh3_hcl",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
-        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:0.0,k_iso:0.0,
+        width_pm:2400.0,height_pm:2400.0,depth_pm:2400.0,pad_pm:0.0,k_iso:0.0,subatomic:false,
         ignition:Ignition::None,
         geometry:Geometry::Slab{ions:&[],nx:0,ny:0,spacing_pm:0.0,
             solvent:NH3_HCL_SPECIES,n_solvent:64,min_sep_pm:300.0,ion_sep_pm:300.0,seed:47}},
+    // The first Subatomic_Layer scene (subatomic-expansion task 1.14, Req
+    // 20.1): 7 atoms (ATOM_BUILDER_ATOMS above), 298 K, γ 0.05, no ignition.
+    // The flag is on, so its Start_Hash_Manifest cells are new cells (Req 1.7).
+    SceneDef{id:"atom_builder",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,subatomic:true,
+        ignition:Ignition::None,
+        geometry:Geometry::Explicit{atoms:ATOM_BUILDER_ATOMS,bonds:ATOM_BUILDER_BONDS,angles:&[]}},
 ];
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -807,6 +871,7 @@ pub fn load_scene_checked(st: &mut State, id: &str, seed: Option<u64>) -> Result
         *st = State::new();
         st.cfg = cfg;
         st.align = align;
+        st.subatomic = cfg.subatomic;
         format!("scene '{id}' with config '{}': {e}", cfg.name)
     })
 }
@@ -834,6 +899,7 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
     st.align = align;
     st.scene_id = Some(def.id);
     st.rng_seed = seed_override.or_else(|| layout_seed(def)).unwrap_or(0);
+    st.subatomic = def.subatomic || cfg.subatomic;
 
     // Tables
     let el_len = EL_TABLE.len().min(st.el_table.len());
@@ -852,15 +918,15 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
 
     // Resolve geometry
     let packed;
-    let (atoms, bonds, angles): (&[A], &[B], &[Ang]) = match &def.geometry {
-        Geometry::Explicit{atoms,bonds,angles} => (atoms, bonds, angles),
+    let (atoms, bonds, angles, labels): (&[A], &[B], &[Ang], &[crate::layout::Label]) = match &def.geometry {
+        Geometry::Explicit{atoms,bonds,angles} => (atoms, bonds, angles, &[]),
         Geometry::Fill{components,min_sep_pm,seed} => {
             packed = crate::layout::pack_fill(
                 components,
                 def.width_pm, def.height_pm, def.depth_pm,
                 def.pad_pm, *min_sep_pm, seed_override.unwrap_or(*seed),
             );
-            (&packed.atoms, &packed.bonds, &packed.angles)
+            (&packed.atoms, &packed.bonds, &packed.angles, &packed.labels)
         }
         Geometry::Grid{species,n_total,spacing_pm,seed} => {
             packed = crate::layout::grid_fill(
@@ -868,7 +934,7 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
                 def.width_pm, def.height_pm, def.depth_pm,
                 def.pad_pm, seed_override.unwrap_or(*seed),
             );
-            (&packed.atoms, &packed.bonds, &packed.angles)
+            (&packed.atoms, &packed.bonds, &packed.angles, &packed.labels)
         }
         Geometry::FillPlusFree{components,min_sep_pm,seed,extra,extra_n,spacing_pm} => {
             let s = seed_override.unwrap_or(*seed);
@@ -885,7 +951,7 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
                 def.pad_pm, extra_seed,
             );
             packed = p;
-            (&packed.atoms, &packed.bonds, &packed.angles)
+            (&packed.atoms, &packed.bonds, &packed.angles, &packed.labels)
         }
         Geometry::Bcc{species,cells,seed} => {
             packed = crate::layout::bcc_fill(
@@ -893,7 +959,7 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
                 def.width_pm, def.height_pm, def.depth_pm,
                 def.pad_pm, seed_override.unwrap_or(*seed),
             );
-            (&packed.atoms, &packed.bonds, &packed.angles)
+            (&packed.atoms, &packed.bonds, &packed.angles, &packed.labels)
         }
         Geometry::Slab{ions,nx,ny,spacing_pm,solvent,n_solvent,min_sep_pm,ion_sep_pm,seed} => {
             packed = crate::layout::slab_fill(
@@ -901,16 +967,20 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
                 def.width_pm, def.height_pm, def.depth_pm,
                 def.pad_pm, seed_override.unwrap_or(*seed),
             );
-            (&packed.atoms, &packed.bonds, &packed.angles)
+            (&packed.atoms, &packed.bonds, &packed.angles, &packed.labels)
         }
         Geometry::RockSalt{ions,cells} => {
             packed = crate::layout::rock_salt_fill(ions, *cells, def.width_pm, def.height_pm, def.depth_pm);
-            (&packed.atoms, &packed.bonds, &packed.angles)
+            (&packed.atoms, &packed.bonds, &packed.angles, &packed.labels)
         }
     };
 
-    // Atoms
-    for a in atoms {
+    // Atoms. `placed[k]` is the slot of atom k (the Atom_Composition pass
+    // below reads it); a labelled SMILES atom takes its composition from the
+    // label (`[13C]`, `[Na+]`, `[Pb]`) before the bonds and the Formal_Charges
+    // see its mass (subatomic task 1.6). No catalog SMILES has such a label.
+    let mut placed: Vec<usize> = Vec::with_capacity(atoms.len());
+    for (ai, a) in atoms.iter().enumerate() {
         let slot = (0..MAX_ATOMS).find(|&k| !st.active[k]).unwrap_or(0);
         let b = slot * ATOM_STRIDE;
         let el_base = a.el * EL_STRIDE;
@@ -928,6 +998,8 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
         st.el_idx[slot] = a.el;
         st.active[slot] = true;
         st.cooldowns[slot] = 0;
+        if let Some(l) = labels.get(ai) { crate::physics::composition::apply_label(st, slot, l); }
+        placed.push(slot);
     }
     st.rebuild_slots();
 
@@ -971,6 +1043,11 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
     // Formal_Charges from the fixed charges and the BO_Graph (D9). Read only
     // by the Charge_Model, so other presets are unchanged.
     crate::physics::qeq::assign_formal(st);
+    // Atom_Composition of every atom (subatomic D2, Req 2.1, 2.3): Natural_Mode
+    // metadata from `el_idx`, the stored mass and the Formal_Charge fragments
+    // just labelled, whether the Subatomic_Layer is on or off. It writes
+    // `st.comp` only.
+    crate::physics::composition::load_compositions(st, &placed, labels);
     // `sqe-*`: equilibrated split charges before frame 0 (no-op otherwise).
     crate::physics::sqe::initial_solve(st);
     // `eeqbc-*`: equilibrated EEQBC charges before frame 0 (no-op otherwise).

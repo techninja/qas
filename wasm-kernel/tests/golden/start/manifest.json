@@ -50,7 +50,8 @@
     "water_dimer",
     "nacl_crystal",
     "oil_water",
-    "nh3_hcl"
+    "nh3_hcl",
+    "atom_builder"
   ],
   "presets": [
     "baseline",
@@ -132,7 +133,8 @@
     "Added by --check --add-new: 228 cells and 0 load rejection(s) for new presets [hb-intermol, hb-intermol-lj, baseline-pre-hb] and scenes []; every existing cell was compared first.",
     "Added by --check --add-new: 152 cells and 0 load rejection(s) for new presets [val-pi, baseline-pre-val] and scenes []; every existing cell was compared first.",
     "Added by --check --add-new: 76 cells and 0 load rejection(s) for new presets [hb-scoped] and scenes []; every existing cell was compared first.",
-    "Added by --check --add-new: 76 cells and 0 load rejection(s) for new presets [leps-cons] and scenes []; every existing cell was compared first."
+    "Added by --check --add-new: 76 cells and 0 load rejection(s) for new presets [leps-cons] and scenes []; every existing cell was compared first.",
+    "Added by --check --add-new: 132 cells and 0 load rejection(s) for new presets [] and scenes [atom_builder]; every existing cell was compared first."
   ],
   "allowed_changes": [
     {
@@ -102314,6 +102316,2514 @@
       ],
       "state_hash": "307f2ba41c59e3cc",
       "stdout_sha256": "02c7e4c906b3337eaf3882be11c37fe0f5ba09236a2f37d9cac68f2800629caa"
+    },
+    {
+      "id": "atom_builder__baseline__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "baseline",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "baseline",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b34d1c900123953",
+      "stdout_sha256": "c576997dd6dadd0dd8494a6e404e7582788528e5a5382618eab09b4724a5f7d2"
+    },
+    {
+      "id": "atom_builder__baseline__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "baseline",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "baseline",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b34d1c900123953",
+      "stdout_sha256": "c576997dd6dadd0dd8494a6e404e7582788528e5a5382618eab09b4724a5f7d2"
+    },
+    {
+      "id": "atom_builder__legacy-40a8639__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "legacy-40a8639",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "legacy-40a8639",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "c24cf7da88afed5c",
+      "stdout_sha256": "e8e53220c984532410d93eac1d5cf89165121cfc388feaeed6a1524aea89aad9"
+    },
+    {
+      "id": "atom_builder__legacy-40a8639__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "legacy-40a8639",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "legacy-40a8639",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "c24cf7da88afed5c",
+      "stdout_sha256": "e8e53220c984532410d93eac1d5cf89165121cfc388feaeed6a1524aea89aad9"
+    },
+    {
+      "id": "atom_builder__baseline-pre-wf3__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "baseline-pre-wf3",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "baseline-pre-wf3",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__baseline-pre-wf3__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "baseline-pre-wf3",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "baseline-pre-wf3",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__report-055-025__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "report-055-025",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "report-055-025",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__report-055-025__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "report-055-025",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "report-055-025",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__lj-smooth__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "lj-smooth",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "lj-smooth",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__lj-smooth__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "lj-smooth",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "lj-smooth",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__overcoord-inner__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "overcoord-inner",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "overcoord-inner",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "3abf2f1327a4353f",
+      "stdout_sha256": "38889a92ac22bac32da58a4af6fde10006cfb4d9877cf2a90d4d03010d570759"
+    },
+    {
+      "id": "atom_builder__overcoord-inner__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "overcoord-inner",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "overcoord-inner",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "3abf2f1327a4353f",
+      "stdout_sha256": "38889a92ac22bac32da58a4af6fde10006cfb4d9877cf2a90d4d03010d570759"
+    },
+    {
+      "id": "atom_builder__backstop-r0half__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "backstop-r0half",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "backstop-r0half",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__backstop-r0half__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "backstop-r0half",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "backstop-r0half",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__conservative-bo__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "conservative-bo",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "conservative-bo",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "f7a0b484fa060a98",
+      "stdout_sha256": "6a083932dd8a8b34b39290feedfa008de3ff0e9875d67926f0c5cbd68a47d500"
+    },
+    {
+      "id": "atom_builder__conservative-bo__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "conservative-bo",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "conservative-bo",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "f7a0b484fa060a98",
+      "stdout_sha256": "6a083932dd8a8b34b39290feedfa008de3ff0e9875d67926f0c5cbd68a47d500"
+    },
+    {
+      "id": "atom_builder__noble-wall__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "noble-wall",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "noble-wall",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__noble-wall__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "noble-wall",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "noble-wall",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__uff-geometric__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "uff-geometric",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "uff-geometric",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "e07406d1fc2b5b2d",
+      "stdout_sha256": "cacffe9fe4e9f3cd85d946d724c92f0360625b2cb759ab02324cfa7a8a8c5f54"
+    },
+    {
+      "id": "atom_builder__uff-geometric__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "uff-geometric",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "uff-geometric",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "e07406d1fc2b5b2d",
+      "stdout_sha256": "cacffe9fe4e9f3cd85d946d724c92f0360625b2cb759ab02324cfa7a8a8c5f54"
+    },
+    {
+      "id": "atom_builder__bt-h-h__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-h-h",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-h-h",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "a8f088c9412a3cb8",
+      "stdout_sha256": "860ef6a988a66f5746d34a4244e3ea0efd910ad4b6520d4b595310683e7ca336"
+    },
+    {
+      "id": "atom_builder__bt-h-h__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-h-h",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-h-h",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "a8f088c9412a3cb8",
+      "stdout_sha256": "860ef6a988a66f5746d34a4244e3ea0efd910ad4b6520d4b595310683e7ca336"
+    },
+    {
+      "id": "atom_builder__bt-o-p__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-o-p",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-o-p",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-o-p__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-o-p",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-o-p",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-o-s__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-o-s",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-o-s",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-o-s__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-o-s",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-o-s",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-f-f__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-f-f",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-f-f",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-f-f__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-f-f",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-f-f",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-cl-na__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-cl-na",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-cl-na",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-cl-na__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-cl-na",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-cl-na",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-cl-k__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-cl-k",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-cl-k",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-cl-k__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-cl-k",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-cl-k",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-cl-mg__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-cl-mg",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-cl-mg",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-cl-mg__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-cl-mg",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-cl-mg",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-cl-ca__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-cl-ca",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-cl-ca",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-cl-ca__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-cl-ca",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-cl-ca",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-br-br__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-br-br",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-br-br",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-br-br__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-br-br",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-br-br",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-i-i__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-i-i",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-i-i",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-i-i__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-i-i",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-i-i",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-fe-o__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-fe-o",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-fe-o",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-fe-o__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-fe-o",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-fe-o",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-mg-o__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "bt-mg-o",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-mg-o",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__bt-mg-o__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "bt-mg-o",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "bt-mg-o",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__morse-taper__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "morse-taper",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "morse-taper",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "49964bf1a93d5b58",
+      "stdout_sha256": "c76e1dd1fb03258b7f512b83d9a0166dccbb1aa7e152ea9f2eede5cd31cf8ec4"
+    },
+    {
+      "id": "atom_builder__morse-taper__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "morse-taper",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "morse-taper",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "49964bf1a93d5b58",
+      "stdout_sha256": "c76e1dd1fb03258b7f512b83d9a0166dccbb1aa7e152ea9f2eede5cd31cf8ec4"
+    },
+    {
+      "id": "atom_builder__valence-pi__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "valence-pi",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "valence-pi",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__valence-pi__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "valence-pi",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "valence-pi",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "002459c5347ca08a",
+      "stdout_sha256": "f6a8e1e3c183932659c7c48a243933c192e540c73f6f1ca03ff546328ce1b35f"
+    },
+    {
+      "id": "atom_builder__taper-overcoord__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "taper-overcoord",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "taper-overcoord",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "d0c05c8d61d142dc",
+      "stdout_sha256": "b6f1e5d858e1d49fefbf6b34bced017cd3a8c287d8b59d92b866eafb805a4fcc"
+    },
+    {
+      "id": "atom_builder__taper-overcoord__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "taper-overcoord",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "taper-overcoord",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "d0c05c8d61d142dc",
+      "stdout_sha256": "b6f1e5d858e1d49fefbf6b34bced017cd3a8c287d8b59d92b866eafb805a4fcc"
+    },
+    {
+      "id": "atom_builder__taper-valence-pi__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "taper-valence-pi",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "taper-valence-pi",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "49964bf1a93d5b58",
+      "stdout_sha256": "c76e1dd1fb03258b7f512b83d9a0166dccbb1aa7e152ea9f2eede5cd31cf8ec4"
+    },
+    {
+      "id": "atom_builder__taper-valence-pi__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "taper-valence-pi",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "taper-valence-pi",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "49964bf1a93d5b58",
+      "stdout_sha256": "c76e1dd1fb03258b7f512b83d9a0166dccbb1aa7e152ea9f2eede5cd31cf8ec4"
+    },
+    {
+      "id": "atom_builder__overcoord-linear__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "overcoord-linear",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "overcoord-linear",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "4254d6f68685d845",
+      "stdout_sha256": "fa49c1cff7f5cc9401132a66ffa60999fe33f25ebf497fd8b36412d5812a5a38"
+    },
+    {
+      "id": "atom_builder__overcoord-linear__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "overcoord-linear",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "overcoord-linear",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "4254d6f68685d845",
+      "stdout_sha256": "fa49c1cff7f5cc9401132a66ffa60999fe33f25ebf497fd8b36412d5812a5a38"
+    },
+    {
+      "id": "atom_builder__taper-oc-linear__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "taper-oc-linear",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "taper-oc-linear",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__taper-oc-linear__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "taper-oc-linear",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "taper-oc-linear",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__water-fix__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "water-fix",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "water-fix",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__water-fix__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "water-fix",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "water-fix",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__water-fix-2__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "water-fix-2",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "water-fix-2",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__water-fix-2__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "water-fix-2",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "water-fix-2",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__water-fix-2-t3__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "water-fix-2-t3",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "water-fix-2-t3",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "a76d503bad05cb79",
+      "stdout_sha256": "d69050f84cf57b49ba6a8ba887c32239708822450bb112796cce02fb4762b83b"
+    },
+    {
+      "id": "atom_builder__water-fix-2-t3__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "water-fix-2-t3",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "water-fix-2-t3",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "a76d503bad05cb79",
+      "stdout_sha256": "d69050f84cf57b49ba6a8ba887c32239708822450bb112796cce02fb4762b83b"
+    },
+    {
+      "id": "atom_builder__water-fix-3__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "water-fix-3",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "water-fix-3",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__water-fix-3__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "water-fix-3",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "water-fix-3",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__leps-oh__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "leps-oh",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "leps-oh",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__leps-oh__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "leps-oh",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "leps-oh",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__so-quench__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "so-quench",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "so-quench",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "bfdbffb02fc98ab6",
+      "stdout_sha256": "32bc29c182965243317d4f64486a7be5ab8c3818a973c607a1777c3321aa5468"
+    },
+    {
+      "id": "atom_builder__so-quench__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "so-quench",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "so-quench",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "bfdbffb02fc98ab6",
+      "stdout_sha256": "32bc29c182965243317d4f64486a7be5ab8c3818a973c607a1777c3321aa5468"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-taper__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-taper",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-taper",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "fa82ab02581f98ac",
+      "stdout_sha256": "c52004b5a98ca71cf9785059500ce87ab8486785646c26db534ac4facedf0fd0"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-taper__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-taper",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-taper",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "fa82ab02581f98ac",
+      "stdout_sha256": "c52004b5a98ca71cf9785059500ce87ab8486785646c26db534ac4facedf0fd0"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-cons__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-cons",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-cons",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "4254d6f68685d845",
+      "stdout_sha256": "fa49c1cff7f5cc9401132a66ffa60999fe33f25ebf497fd8b36412d5812a5a38"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-cons__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-cons",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-cons",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "4254d6f68685d845",
+      "stdout_sha256": "fa49c1cff7f5cc9401132a66ffa60999fe33f25ebf497fd8b36412d5812a5a38"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-oclin__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-oclin",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-oclin",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "49964bf1a93d5b58",
+      "stdout_sha256": "c76e1dd1fb03258b7f512b83d9a0166dccbb1aa7e152ea9f2eede5cd31cf8ec4"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-oclin__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-oclin",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-oclin",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "49964bf1a93d5b58",
+      "stdout_sha256": "c76e1dd1fb03258b7f512b83d9a0166dccbb1aa7e152ea9f2eede5cd31cf8ec4"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-ooblend__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-ooblend",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-ooblend",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-ooblend__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-ooblend",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-ooblend",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-hoh__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-hoh",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-hoh",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-hoh__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-hoh",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-hoh",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-hode__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-hode",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-hode",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__diag-g36-no-hode__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "diag-g36-no-hode",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "diag-g36-no-hode",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__g15-lj__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "g15-lj",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "g15-lj",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "533c424d263d507d",
+      "stdout_sha256": "5aba2ccf4595c662a6d9ce8f3c930b6c3f3cb6a44dcad0d1ae1fe021a334ed1c"
+    },
+    {
+      "id": "atom_builder__g15-lj__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "g15-lj",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "g15-lj",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "533c424d263d507d",
+      "stdout_sha256": "5aba2ccf4595c662a6d9ce8f3c930b6c3f3cb6a44dcad0d1ae1fe021a334ed1c"
+    },
+    {
+      "id": "atom_builder__g17-excl__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "g17-excl",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "g17-excl",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__g17-excl__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "g17-excl",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "g17-excl",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__g18-cells__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "g18-cells",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "g18-cells",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "15dce66a143090de",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__g18-cells__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "g18-cells",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "g18-cells",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "15dce66a143090de",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__g19-bo-dyn__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "g19-bo-dyn",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "g19-bo-dyn",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__g19-bo-dyn__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "g19-bo-dyn",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "g19-bo-dyn",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__coul-dsf__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "coul-dsf",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "coul-dsf",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__coul-dsf__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "coul-dsf",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "coul-dsf",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__dsf-long__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "dsf-long",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "dsf-long",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__dsf-long__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "dsf-long",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "dsf-long",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__coul-ewald__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "coul-ewald",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "coul-ewald",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "12b2259216104401",
+      "stdout_sha256": "3612ec9b99dccddb6f55379d4cd8af0829ecf684b9d6a0eef7762d068e5a2eff"
+    },
+    {
+      "id": "atom_builder__coul-ewald__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "coul-ewald",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "coul-ewald",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "12b2259216104401",
+      "stdout_sha256": "3612ec9b99dccddb6f55379d4cd8af0829ecf684b9d6a0eef7762d068e5a2eff"
+    },
+    {
+      "id": "atom_builder__qeq-dsf__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "qeq-dsf",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "qeq-dsf",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b479337a35c74f4",
+      "stdout_sha256": "2a18f1dba7268cd9cde3f309c72b0b1718b6ae66cbd0d93e04dc0800db897fa6"
+    },
+    {
+      "id": "atom_builder__qeq-dsf__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "qeq-dsf",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "qeq-dsf",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b479337a35c74f4",
+      "stdout_sha256": "2a18f1dba7268cd9cde3f309c72b0b1718b6ae66cbd0d93e04dc0800db897fa6"
+    },
+    {
+      "id": "atom_builder__qeq-ewald__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "qeq-ewald",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "qeq-ewald",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "11ef96c1d66d425b",
+      "stdout_sha256": "3acd0c1200dbff6d8f5ffaeba107625e03f4a288298aa44f58c5023c4c597698"
+    },
+    {
+      "id": "atom_builder__qeq-ewald__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "qeq-ewald",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "qeq-ewald",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "11ef96c1d66d425b",
+      "stdout_sha256": "3acd0c1200dbff6d8f5ffaeba107625e03f4a288298aa44f58c5023c4c597698"
+    },
+    {
+      "id": "atom_builder__qeq-dsf-sub1__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "qeq-dsf-sub1",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "qeq-dsf-sub1",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b2f1fe4036e21e6f",
+      "stdout_sha256": "f6ab4fd63ba0a80854265a094a856bcaf9153d0034bc2d0b6669d2119abc531c"
+    },
+    {
+      "id": "atom_builder__qeq-dsf-sub1__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "qeq-dsf-sub1",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "qeq-dsf-sub1",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b2f1fe4036e21e6f",
+      "stdout_sha256": "f6ab4fd63ba0a80854265a094a856bcaf9153d0034bc2d0b6669d2119abc531c"
+    },
+    {
+      "id": "atom_builder__sqe-dsf__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "sqe-dsf",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "sqe-dsf",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b479337a35c74f4",
+      "stdout_sha256": "2a18f1dba7268cd9cde3f309c72b0b1718b6ae66cbd0d93e04dc0800db897fa6"
+    },
+    {
+      "id": "atom_builder__sqe-dsf__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "sqe-dsf",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "sqe-dsf",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b479337a35c74f4",
+      "stdout_sha256": "2a18f1dba7268cd9cde3f309c72b0b1718b6ae66cbd0d93e04dc0800db897fa6"
+    },
+    {
+      "id": "atom_builder__sqe-ewald__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "sqe-ewald",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "sqe-ewald",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "11ef96c1d66d425b",
+      "stdout_sha256": "3acd0c1200dbff6d8f5ffaeba107625e03f4a288298aa44f58c5023c4c597698"
+    },
+    {
+      "id": "atom_builder__sqe-ewald__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "sqe-ewald",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "sqe-ewald",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "11ef96c1d66d425b",
+      "stdout_sha256": "3acd0c1200dbff6d8f5ffaeba107625e03f4a288298aa44f58c5023c4c597698"
+    },
+    {
+      "id": "atom_builder__sqe-dsf-sub1__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "sqe-dsf-sub1",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "sqe-dsf-sub1",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b2f1fe4036e21e6f",
+      "stdout_sha256": "f6ab4fd63ba0a80854265a094a856bcaf9153d0034bc2d0b6669d2119abc531c"
+    },
+    {
+      "id": "atom_builder__sqe-dsf-sub1__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "sqe-dsf-sub1",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "sqe-dsf-sub1",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b2f1fe4036e21e6f",
+      "stdout_sha256": "f6ab4fd63ba0a80854265a094a856bcaf9153d0034bc2d0b6669d2119abc531c"
+    },
+    {
+      "id": "atom_builder__eeqbc-dsf__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "eeqbc-dsf",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "eeqbc-dsf",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "984c41adb5f4af96",
+      "stdout_sha256": "d7e543ba5eac5dd072b580e9c5ebec34bf1fae6f2f321077bdc6b4d9f41c775c"
+    },
+    {
+      "id": "atom_builder__eeqbc-dsf__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "eeqbc-dsf",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "eeqbc-dsf",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "984c41adb5f4af96",
+      "stdout_sha256": "d7e543ba5eac5dd072b580e9c5ebec34bf1fae6f2f321077bdc6b4d9f41c775c"
+    },
+    {
+      "id": "atom_builder__eeqbc-ewald__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "eeqbc-ewald",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "eeqbc-ewald",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "e09eb2cf99fb75c0",
+      "stdout_sha256": "cf64614c83eb27881ae21e88719383b7b97fdc359217ee9499be8a7ae6aee3a4"
+    },
+    {
+      "id": "atom_builder__eeqbc-ewald__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "eeqbc-ewald",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "eeqbc-ewald",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "e09eb2cf99fb75c0",
+      "stdout_sha256": "cf64614c83eb27881ae21e88719383b7b97fdc359217ee9499be8a7ae6aee3a4"
+    },
+    {
+      "id": "atom_builder__uff-geometric-g15__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "uff-geometric-g15",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "uff-geometric-g15",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "98e2254a6dc218fa",
+      "stdout_sha256": "294788c769b66e5a3b8facf207213becde2adc29e62ef7574bfc4300b0fcf64f"
+    },
+    {
+      "id": "atom_builder__uff-geometric-g15__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "uff-geometric-g15",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "uff-geometric-g15",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "98e2254a6dc218fa",
+      "stdout_sha256": "294788c769b66e5a3b8facf207213becde2adc29e62ef7574bfc4300b0fcf64f"
+    },
+    {
+      "id": "atom_builder__polar-1__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "polar-1",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "polar-1",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "107da4090c99c08b",
+      "stdout_sha256": "5216779102484fd0b23fefdb0289fc0f0311339e97043679727de6a7228d9841"
+    },
+    {
+      "id": "atom_builder__polar-1__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "polar-1",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "polar-1",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "107da4090c99c08b",
+      "stdout_sha256": "5216779102484fd0b23fefdb0289fc0f0311339e97043679727de6a7228d9841"
+    },
+    {
+      "id": "atom_builder__baseline-pre-b__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "baseline-pre-b",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "baseline-pre-b",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__baseline-pre-b__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "baseline-pre-b",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "baseline-pre-b",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__leps-smooth__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "leps-smooth",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "leps-smooth",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "a416980d88fc2c40",
+      "stdout_sha256": "e08173ad69e8c4d9c47f5cd26abcc3ba06dbc3d4d167c9fd3cbbe76589344520"
+    },
+    {
+      "id": "atom_builder__leps-smooth__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "leps-smooth",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "leps-smooth",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "a416980d88fc2c40",
+      "stdout_sha256": "e08173ad69e8c4d9c47f5cd26abcc3ba06dbc3d4d167c9fd3cbbe76589344520"
+    },
+    {
+      "id": "atom_builder__hb-intermol__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "hb-intermol",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "hb-intermol",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b34d1c900123953",
+      "stdout_sha256": "c576997dd6dadd0dd8494a6e404e7582788528e5a5382618eab09b4724a5f7d2"
+    },
+    {
+      "id": "atom_builder__hb-intermol__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "hb-intermol",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "hb-intermol",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b34d1c900123953",
+      "stdout_sha256": "c576997dd6dadd0dd8494a6e404e7582788528e5a5382618eab09b4724a5f7d2"
+    },
+    {
+      "id": "atom_builder__hb-intermol-lj__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "hb-intermol-lj",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "hb-intermol-lj",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "f43dc99700e6877a",
+      "stdout_sha256": "88d6f5b0a236547b2b5d4d69480a6d3a59d6c1839e62b9b738f25731c46e41dd"
+    },
+    {
+      "id": "atom_builder__hb-intermol-lj__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "hb-intermol-lj",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "hb-intermol-lj",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "f43dc99700e6877a",
+      "stdout_sha256": "88d6f5b0a236547b2b5d4d69480a6d3a59d6c1839e62b9b738f25731c46e41dd"
+    },
+    {
+      "id": "atom_builder__baseline-pre-hb__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "baseline-pre-hb",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "baseline-pre-hb",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__baseline-pre-hb__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "baseline-pre-hb",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "baseline-pre-hb",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__val-pi__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "val-pi",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "val-pi",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b34d1c900123953",
+      "stdout_sha256": "c576997dd6dadd0dd8494a6e404e7582788528e5a5382618eab09b4724a5f7d2"
+    },
+    {
+      "id": "atom_builder__val-pi__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "val-pi",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "val-pi",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b34d1c900123953",
+      "stdout_sha256": "c576997dd6dadd0dd8494a6e404e7582788528e5a5382618eab09b4724a5f7d2"
+    },
+    {
+      "id": "atom_builder__baseline-pre-val__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "baseline-pre-val",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "baseline-pre-val",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b34d1c900123953",
+      "stdout_sha256": "c576997dd6dadd0dd8494a6e404e7582788528e5a5382618eab09b4724a5f7d2"
+    },
+    {
+      "id": "atom_builder__baseline-pre-val__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "baseline-pre-val",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "baseline-pre-val",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b34d1c900123953",
+      "stdout_sha256": "c576997dd6dadd0dd8494a6e404e7582788528e5a5382618eab09b4724a5f7d2"
+    },
+    {
+      "id": "atom_builder__hb-scoped__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "hb-scoped",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "hb-scoped",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__hb-scoped__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "hb-scoped",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "hb-scoped",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "b7d17841878bdf5b",
+      "stdout_sha256": "a0e3509b9a5f2aa5945e9b6cfa129f90686d3e482284f9e6792c28bddb6649da"
+    },
+    {
+      "id": "atom_builder__leps-cons__seed+0__f300",
+      "scene": "atom_builder",
+      "preset": "leps-cons",
+      "seed_axis": "+0",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "leps-cons",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b34d1c900123953",
+      "stdout_sha256": "c576997dd6dadd0dd8494a6e404e7582788528e5a5382618eab09b4724a5f7d2"
+    },
+    {
+      "id": "atom_builder__leps-cons__seed+1__f300",
+      "scene": "atom_builder",
+      "preset": "leps-cons",
+      "seed_axis": "+1",
+      "seed": null,
+      "frames": 300,
+      "argv": [
+        "atom_builder",
+        "300",
+        "--config",
+        "leps-cons",
+        "--state-hash",
+        "--no-timing",
+        "--molecules"
+      ],
+      "state_hash": "8b34d1c900123953",
+      "stdout_sha256": "c576997dd6dadd0dd8494a6e404e7582788528e5a5382618eab09b4724a5f7d2"
     }
   ]
 }

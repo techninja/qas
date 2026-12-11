@@ -14,6 +14,7 @@ import { EARLY_EXPERIMENTS } from './experimentCatalogScenes.js';
 import { LATE_EXPERIMENTS } from './experimentCatalogLate.js';
 import { PHASE_A_EXPERIMENTS } from './experimentCatalogPhaseA.js';
 import { PHASE_B_EXPERIMENTS } from './experimentCatalogPhaseB.js';
+import { SUBATOMIC_CATEGORY, SUBATOMIC_EXPERIMENTS } from './experimentCatalogSubatomic.js';
 
 /** Category of scenes that exist for a Target_Test (controls, 0 K relaxations, inert checks). */
 export const VALIDATION_CATEGORY = 'Validation';
@@ -30,6 +31,7 @@ export const LAB_CATEGORIES = Object.freeze([
   'Water',
   'Gases & phases',
   'Molecules',
+  SUBATOMIC_CATEGORY,
   VALIDATION_CATEGORY,
 ]);
 
@@ -118,6 +120,7 @@ export const EXPERIMENT_CATALOG = [
   ...LATE_EXPERIMENTS,
   ...PHASE_A_EXPERIMENTS,
   ...PHASE_B_EXPERIMENTS,
+  ...SUBATOMIC_EXPERIMENTS,
 ];
 
 /** Look up display metadata by id. */
