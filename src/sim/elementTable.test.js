@@ -60,7 +60,7 @@ test('a missing field throws', () => {
   assert.throws(() => buildElementTable({ H: {} }), /H\.epsilon missing/);
 });
 // Subatomic task 1.4: the kernel appends He Li Be B Ne at 16–20; the page keeps
-// its 16 force-field elements (Element_Palette, spawn list, fits), so a kernel
+// its 16 force-field elements (Element_Palette, fits), so a kernel
 // index 16–20 takes the existing unknown-index fallbacks instead of crashing.
 test('the page keeps the first 16 kernel elements; indices 16–20 fall back', () => {
   const rs = readFileSync(new URL('../../wasm-kernel/src/layout.rs', import.meta.url), 'utf8');

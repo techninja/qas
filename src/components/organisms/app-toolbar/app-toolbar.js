@@ -4,7 +4,7 @@
  * Icon_Set glyphs and shows the active Tool.
  *
  *   <app-toolbar drawer="developerDrawer">
- *     <div data-tb-popover="spawn">…spawn controls…</div>
+ *     <div data-tb-popover="place">…Element_Palette…</div> (also `brand`, `panes`)
  *   </app-toolbar>
  *
  * - Tools: the Explore_Tool, the grab Tools, and the Slingshot select
@@ -15,7 +15,7 @@
  *   to share it (the page's starts on the Device_Default_Tool).
  * - Actions: every other button fires a bubbling `toolbar-action`
  *   `{ action }`; the page binds them (`#pages/sandbox/sandboxEventsToolbar.js`).
- *   `spawn` also toggles the popover, `autohide` toggles autohide.
+ *   A `popover` item (`brand`, `panes`) also toggles its popover, `autohide` toggles autohide.
  * - Brand_Button (task 29.2, Req 39): the first item toggles the About_Sheet,
  *   a popover holding the `data-tb-popover="brand"` child (appToolbarBrand.js).
  * - State the page mirrors in: `paused`, `audio`, `audioArmed`, `drawerOpen`, `panelsHidden`,
@@ -93,7 +93,7 @@ export default define({
   /** False while autohidden. */
   shown: true,
   dragging: false,
-  /** Open popover (`spawn`, `brand`, `panes`, `place`, `more` the overflow), '' when closed. */
+  /** Open popover (`brand`, `panes`, `place`, `more` the overflow), '' when closed. */
   popover: '',
   /** Space-separated keys of the controls in the Toolbar_Overflow ('' = all on the row). */
   overflow: '',

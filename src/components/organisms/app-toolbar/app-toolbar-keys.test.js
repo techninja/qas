@@ -87,23 +87,24 @@ describe('app-toolbar keyboard', () => {
     expect(actions).to.deep.equal([{ action: 'reset' }, { action: 'audio' }]);
   });
 
-  it('opens the spawn popover from the keyboard and closes it with Escape', async () => {
+  it('opens a popover (the About_Sheet) from the keyboard and closes it with Escape', async () => {
     const { root } = await mount({
-      content: '<div data-tb-popover="spawn"><select class="el"></select></div>',
+      content: '<div data-tb-popover="brand"><button type="button" class="el">x</button></div>',
     });
-    const spawn = item(root, 'spawn');
-    spawn.focus();
+    const brand = item(root, 'brand');
+    brand.focus();
     await sendKeys({ press: 'Enter' });
     await settle();
-    const pop = root.querySelector('[data-tb-pop]');
+    const pop = root.querySelector('[data-tb-about]');
     expect(pop.hidden).to.equal(false);
+    await sendKeys({ press: 'Tab' }); // the sheet's close button
     await sendKeys({ press: 'Tab' });
     expect(document.activeElement, 'Tab reaches the popover controls').to.equal(
       pop.querySelector('.el'),
     );
     await sendKeys({ press: 'Escape' });
     await settle();
-    expect([pop.hidden, document.activeElement]).to.deep.equal([true, spawn]);
+    expect([pop.hidden, document.activeElement]).to.deep.equal([true, brand]);
   });
 
   it('reaches the Toolbar_Overflow by the arrow keys and runs its controls from the keyboard', async () => {
@@ -117,14 +118,12 @@ describe('app-toolbar keyboard', () => {
     await sendKeys({ press: 'Enter' });
     await settle();
     // The Brand_Button (task 29.2), Place (task 30.1), Erase, and Undo (task 30.2) took row
-    // places: Cool leads.
+    // places; the retired Spawn item gave one back (task 34.1), so Cool is on the row: Spark leads.
     expect([pop.hidden, more.getAttribute('aria-expanded'), focused()]).to.deep.equal([
       false,
       'true',
-      'cold',
+      'spark',
     ]);
-    await sendKeys({ press: 'ArrowDown' });
-    expect(focused()).to.equal('spark');
     await sendKeys({ press: 'ArrowDown' });
     expect(focused()).to.equal('reset');
     await sendKeys({ press: 'ArrowDown' });
@@ -138,8 +137,8 @@ describe('app-toolbar keyboard', () => {
     await sendKeys({ press: 'End' });
     expect(focused()).to.equal('autohide');
     await sendKeys({ press: 'ArrowDown' });
-    expect(focused(), 'wraps inside the popover').to.equal('cold');
-    for (let i = 0; i < 5; i++) await sendKeys({ press: 'ArrowDown' });
+    expect(focused(), 'wraps inside the popover').to.equal('spark');
+    for (let i = 0; i < 4; i++) await sendKeys({ press: 'ArrowDown' });
     await sendKeys({ press: 'Enter' });
     await settle();
     expect(actions).to.deep.equal([{ action: 'developer' }]);
@@ -149,7 +148,7 @@ describe('app-toolbar keyboard', () => {
     expect(
       tabStops(root).map((b) => b.dataset.toolbarItem ?? 'more'),
       'the row stop is the more button',
-    ).to.deep.equal(['more', 'cold']);
+    ).to.deep.equal(['more', 'spark']);
     await sendKeys({ press: 'Escape' });
     await settle();
     expect([pop.hidden, document.activeElement]).to.deep.equal([true, more]);

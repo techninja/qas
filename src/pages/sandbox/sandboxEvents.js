@@ -1,8 +1,9 @@
 /**
  * Sandbox event bindings — coordinates field and control event modules,
  * and mounts the focal-depth gauge over the canvas (task 14.2), the
- * Element_Palette, the Mode_Chip (task 30.1), the Renderer_Readout
- * (task 31.1), and the Cloud_Mode controls' gate (task 31.2).
+ * Element_Palette, the Mode_Chip (task 30.1), the palette's Centre_Place
+ * (task 34.1), the Renderer_Readout (task 31.1), and the Cloud_Mode
+ * controls' gate (task 31.2).
  * @module pages/sandbox/sandboxEvents
  */
 
@@ -15,6 +16,7 @@ import { bindDrawer, bindPanels } from '#pages/sandbox/sandboxPanels.js';
 import { bindToolbar } from '#pages/sandbox/sandboxEventsToolbar.js';
 import { mountDepthGauge } from '#pages/sandbox/sandboxDepthGauge.js';
 import { bindPalette } from '#pages/sandbox/sandboxPalette.js';
+import { bindCentrePlace } from '#pages/sandbox/sandboxPaletteCentre.js';
 import { mountModeChip } from '#pages/sandbox/sandboxModeChip.js';
 import { bindRendererReadout } from '#pages/sandbox/sandboxRendererReadout.js';
 import { bindCloudGate } from '#pages/sandbox/sandboxCloudGate.js';
@@ -28,8 +30,8 @@ export function bindEvents() {
   bindPanels();
   bindDrawer();
   bindToolbar();
-  // After the field binding has filled the spawn popover's element select.
-  bindPalette();
+  bindPalette(); // it alone holds the armed element and charge, so it waits for no select (34.1)
+  bindCentrePlace(); // the palette's "Place O at centre", through the page placer (task 34.1)
   mountModeChip();
   mountDepthGauge();
   bindRendererReadout(); // the Developer_Drawer's Renderer_Readout (task 31.1)

@@ -129,7 +129,7 @@ test('He, Li, Be, B and Ne have display records, and the palette keeps its 16 el
   assert.deepEqual(
     Object.keys(ELEMENTS),
     EL_SYMBOLS,
-    'not in ELEMENTS: palette, picker and tables unchanged',
+    'not in ELEMENTS: palette and tables unchanged',
   );
   for (const [sym, e] of Object.entries(DISPLAY_ELEMENTS)) {
     assert.equal(d.elementOfZ(e.Z), e, sym);

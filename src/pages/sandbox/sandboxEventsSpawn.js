@@ -1,6 +1,8 @@
 /**
- * Sandbox spawn events — atom/ion/molecule spawn buttons, and the clear
- * handler the toolbar runs.
+ * Sandbox spawn events — the Developer_Drawer's Molecule JSON catalog
+ * +Spawn buttons (`.spawn-mol-btn`, the hydroxide ion OH⁻ included), and the
+ * clear handler the toolbar runs. Single atoms are added through the
+ * Place_Tool and its Element_Palette (task 34.1).
  * @module pages/sandbox/sandboxEventsSpawn
  */
 
@@ -51,50 +53,8 @@ export function clearAll() {
   renderActiveMoleculesPanel([]);
 }
 
+/** Bind the drawer catalog's +Spawn buttons (delegated on `#moleculeCatalogList`). */
 export function bindSpawnEvents() {
-  document.querySelectorAll('.spawn-btn').forEach((b) =>
-    b.addEventListener('click', () => {
-      const c = document.getElementById('simCanvas');
-      const a = createAtom(
-        b.dataset.spawn,
-        120 + Math.random() * Math.max(150, c.width - 240),
-        90 + Math.random() * Math.max(120, c.height - 180),
-        (Math.random() - 0.5) * 1.2,
-        (Math.random() - 0.5) * 1.2,
-        parseInt(b.dataset.mass, 10),
-        0,
-      );
-      SimState.selectedAtomId = a.id;
-      updateInspectorUI();
-      updateMacroscopicReadouts();
-    }),
-  );
-  document.getElementById('btnSpawnProton').addEventListener('click', () => {
-    const a = createAtom(
-      'H',
-      140 + Math.random() * 260,
-      100 + Math.random() * 180,
-      0.8,
-      0.6,
-      1,
-      +1,
-    );
-    SimState.selectedAtomId = a.id;
-    addReactionLog('Injected H⁺: lowers pH.', 0, 'Ion');
-    updateInspectorUI();
-    updateMacroscopicReadouts();
-  });
-  document.getElementById('btnSpawnHydroxide').addEventListener('click', () => {
-    const cx = 180 + Math.random() * 240,
-      cy = 120 + Math.random() * 180;
-    const o = createAtom('O', cx, cy, -0.4, 0.3, 16, -1),
-      h = createAtom('H', cx + 44, cy, -0.4, 0.3);
-    createBond(o, h, true);
-    SimState.selectedAtomId = o.id;
-    addReactionLog('Injected OH⁻: raises pH.', 0, 'Ion');
-    updateInspectorUI();
-    updateMacroscopicReadouts();
-  });
   document.getElementById('moleculeCatalogList').addEventListener('click', (e) => {
     const b = e.target.closest('.spawn-mol-btn');
     if (b) spawnCatalogMolecule(b.dataset.spawnMol);

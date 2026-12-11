@@ -68,3 +68,12 @@ export function pointerProfile(matchMediaFn) {
   const fine = primaryPointerFine(matchMediaFn);
   return { fine, tool: toolForPointer(fine), longPressAim: !fine };
 }
+
+/** @type {ReturnType<typeof pointerProfile> | null} */
+let profile = null;
+/**
+ * The page's pointer profile, read once at boot (Req 28.7); re-exported by
+ * sandboxFieldPointer.js. Here, beside `pointerProfile`, so the
+ * Element_Palette's hint reads it without importing the pointer binding.
+ */
+export const devicePointer = () => (profile ??= pointerProfile(pageMatchMedia()));

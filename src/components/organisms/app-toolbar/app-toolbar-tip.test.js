@@ -111,12 +111,9 @@ describe('app-toolbar long-press tooltips and the more menu', () => {
     }
     more.click();
     await settle();
-    item(root, 'spawn').click();
+    item(root, 'brand').click();
     await settle();
-    expect([el.popover, pop.hidden], 'the spawn popover replaced it').to.deep.equal([
-      'spawn',
-      true,
-    ]);
+    expect([el.popover, pop.hidden], 'the About_Sheet replaced it').to.deep.equal(['brand', true]);
     el.popover = 'more';
     await settle();
     item(root, 'step').click(); // disabled while running: nothing ran

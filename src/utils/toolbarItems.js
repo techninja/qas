@@ -69,7 +69,6 @@ export const TOOLBAR_ITEMS = Object.freeze(
     },
     ...BUILD_ITEMS,
     { key: 'lab', kind: 'action', icon: 'lab', label: 'Lab experiments', sep: true },
-    { key: 'spawn', kind: 'popover', icon: 'spawn', label: 'Spawn atoms' },
     { key: 'hot', kind: 'action', icon: 'hot', label: 'Heat the bath', sep: true },
     { key: 'cold', kind: 'action', icon: 'cold', label: 'Cool the bath to room temperature' },
     { key: 'spark', kind: 'action', icon: 'spark', label: 'Spark ignition' },

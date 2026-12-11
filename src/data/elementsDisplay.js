@@ -4,8 +4,8 @@
  * (task 1.14). The canvas draws an atom with one of these as its Snapshot
  * composition Z (a transmuted atom, `#sim/atomDraw.js`) and the Inspector
  * names it. They are not in `ELEMENTS`, so the Element_Palette, the
- * periodic-table picker, the spawn list, the element table sent to the
- * kernel and the audio tables keep their 16 elements (task 1.4 decision).
+ * element table sent to the kernel and the audio tables keep their 16
+ * elements (task 1.4 decision).
  *
  * No Orbital_Fit and no splat element: the clouds take the existing
  * unknown-element fallback (none), and the canvas draws the plain atom.

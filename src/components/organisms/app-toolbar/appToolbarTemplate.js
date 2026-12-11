@@ -1,8 +1,9 @@
 /**
  * `<app-toolbar>` markup: the move handle, the active-tool indicator, the
  * Default_Tools as one roving-tabindex `role="toolbar"` group ending in the
- * Toolbar_Overflow "more" button, the overflow popover, and the spawn
- * popover under the bar (split from app-toolbar.js). The buttons are
+ * Toolbar_Overflow "more" button, and the popovers under the bar: the
+ * overflow, the About_Sheet, the Panels_Menu, and the Element_Palette
+ * (split from app-toolbar.js). The buttons are
  * appToolbarButtons.js. Only `shownItems` render: the Fullscreen_Toggle
  * needs `host.fullscreenSupported` (Req 25.2).
  *
@@ -30,12 +31,10 @@ import { isDocked } from '#utils/toolbarState.js';
 import { PANES_ID, PANES_KEY } from '#utils/toolbarPanes.js';
 import { PALETTE_ID, PLACE_KEY } from '#utils/toolbarPlace.js';
 import { MORE_ID, MORE_KEY, tabStops } from './appToolbarOverflow.js';
-import { POPOVER_ID, glyph, item, label, more, slot } from './appToolbarButtons.js';
+import { glyph, item, label, more, slot } from './appToolbarButtons.js';
 import { BRAND_KEY, aboutSheet, brandButton } from './appToolbarBrand.js';
 import { handleTemplate } from './appToolbarChip.js';
 import { TIP_ID } from './appToolbarTip.js';
-
-export { POPOVER_ID };
 
 /** @typedef {import('./appToolbarButtons.js').Handlers} Handlers */
 /** @typedef {import('#utils/toolbarItems.js').ToolbarItem} ToolbarItem */
@@ -132,14 +131,6 @@ export function toolbarTemplate(host, h) {
         role="group"
         aria-label="Element palette"
         hidden="${host.popover !== PLACE_KEY}"
-      ></div>
-      <div
-        class="tb-pop"
-        id="${POPOVER_ID}"
-        data-tb-pop
-        role="group"
-        aria-label="Spawn atoms"
-        hidden="${host.popover !== 'spawn'}"
       ></div>
     </div>
     ${handleTemplate(host, h, pos, docked)}

@@ -34,7 +34,6 @@ of Lucide and are distributed under the same ISC licence.
 | `afm-tip` (`afm`) | `circle` (the atom) | the holder, the cantilever and its tip |
 | `force-hand` (`hand`) | `hand`, `sparkle` | none |
 | `slingshot` (`slingshot`) | `circle` (the stone) | the fork, the handle and the band |
-| `atom-plus` (`spawn`) | `atom`, `plus` | none |
 
 ```text
 ISC License

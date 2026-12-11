@@ -3,7 +3,7 @@
  * design §31): the three labelled, tinted Toolbar groups that hold the Tools
  * and their controls, in the order Explore, Push/pull, Build. Each Tool
  * belongs to exactly one context. `contextOf` is null for a non-Tool control
- * (Lab, spawn, temperature, Spark, reset and clear, audio, pause and step,
+ * (Lab, temperature, Spark, reset and clear, audio, pause and step,
  * the drawer, the view toggles), which follows the groups in its existing
  * `sep` group. The Build context holds the Place_Tool (`place`, task 30.1);
  * its `erase` and `undo` render nothing until task 30.2 adds those items

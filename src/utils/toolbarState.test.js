@@ -117,8 +117,8 @@ test('the Default_Tools are all present, named, and drawn from the Icon_Set', ()
     'tweezer',
     'afm',
     'slingshot',
+    'place',
     'lab',
-    'spawn',
     'hot',
     'cold',
     'spark',
@@ -189,7 +189,7 @@ test('toolbarFace marks the active Tool and reflects toggle, popover, and pause 
   );
   assert.deepEqual([face('step').disabled, face('step', { paused: true }).disabled], [true, false]);
   assert.deepEqual(
-    [face('spawn').expanded, face('spawn', { popover: 'spawn' }).expanded],
+    [face('brand').expanded, face('brand', { popover: 'brand' }).expanded],
     [false, true],
   );
   assert.deepEqual(

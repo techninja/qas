@@ -7,7 +7,16 @@
  */
 import { expect } from '@open-wc/testing';
 import { sendKeys, sendMouse } from '@web/test-runner-commands';
-import { LAYER, item, mount, settle, setup, stored, unmount } from './appToolbarTestKit.js';
+import {
+  LAYER,
+  item,
+  mount,
+  mountAt,
+  settle,
+  setup,
+  stored,
+  unmount,
+} from './appToolbarTestKit.js';
 /**
  * No Fullscreen_Toggle: the bar stays one row and gets room on each side of the docked
  * position (about 10 px since the Place_Tool, task 30.1; since Erase and Undo, task 30.2, the
@@ -86,11 +95,13 @@ describe('app-toolbar movement', () => {
   });
 
   it('tabs to the handle then the tools, and nudges with arrow keys on the handle', async () => {
-    const { el, root } = await mount(ROOMY);
+    // A 1440 px layer: since the Spawn item went (task 34.1) the 1280 px bar fills its row to
+    // within 6 px of the edges, too little for a 10 px nudge.
+    const { el, root } = await mountAt(1440, ROOMY, 900);
     const handle = root.querySelector('[data-tb-handle]');
     handle.focus();
     const left = Math.round(root.getBoundingClientRect().left);
-    // A plain nudge sideways and down, then a fast (Shift) one down: the row has little side room.
+    // A plain nudge sideways and down, then a fast (Shift) one down.
     for (const press of ['ArrowRight', 'ArrowDown', 'Shift+ArrowDown']) await sendKeys({ press });
     await settle();
     expect([el.x, el.y]).to.deep.equal([left + 10, 68]);

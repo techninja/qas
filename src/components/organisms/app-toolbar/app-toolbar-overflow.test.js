@@ -35,10 +35,10 @@ const PHONE_ROW = ['explore', 'hand', 'slingshot', 'place', 'erase', 'pause'];
  * The overflow of a 768 px mount: the Cloud_Mode button (task 21.5), since the Explore
  * context and the Labels toggle (task 29.1) audio and the Fullscreen_Toggle too, since
  * the Brand_Button (task 29.2) Clear, since the Place_Tool (task 30.1) Reset, and since
- * Erase and Undo (task 30.2) Cool and Spark.
+ * Erase and Undo (task 30.2) Spark; Cool, which Erase and Undo also moved, is back on the
+ * row since the Spawn item went (task 34.1).
  */
 const OVER_768 = [
-  'cold',
   'spark',
   'reset',
   'clear',
@@ -144,12 +144,12 @@ describe('app-toolbar overflow', () => {
     const p = box(pop);
     expect(p.left >= 0 && p.right <= 390, `popover ${p.left}..${p.right}`).to.equal(true);
     expect(p.bottom, 'the whole list fits under the bar').to.be.at.most(844);
-    pop.querySelector('[data-toolbar-item="spawn"]').click();
+    pop.querySelector('[data-toolbar-item="brand"]').click();
     await settle();
     expect(
       [el.popover, pop.hidden, document.activeElement === more],
-      'spawn opens its popover, focus on the more button',
-    ).to.deep.equal(['spawn', true, true]);
+      'the Brand_Button opens its About_Sheet, focus on the more button',
+    ).to.deep.equal(['brand', true, true]);
   });
 
   it('brings the controls back as the same elements when the mount widens', async () => {

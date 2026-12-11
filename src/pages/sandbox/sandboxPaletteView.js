@@ -1,20 +1,26 @@
 /**
- * Element_Palette markup (canvas-first-ui task 30.1; Req 37.1, 37.2, 17.1;
- * design §30; split from sandboxPalette.js, which owns the state and the
- * events): a one-line hint, the element grid, and the Charge row, styled by
+ * Element_Palette markup (canvas-first-ui tasks 30.1, 34.1; Req 37.1, 37.2,
+ * 43.7–43.11, 17.1; design §30, §36; split from sandboxPalette.js, which
+ * owns the state and the events): a one-line hint, the element grid, the
+ * Charge row, the Centre_Place button, and its status line, styled by
  * app-toolbar-palette.css.
  *
- * - Elements: one native 44 × 44 toggle per Element_Table element (the
- *   elements the Physics_Kernel supports, `EL_SYMBOLS`, the order the Spawn
- *   popover's select lists them) in `paletteOrder`: the recently placed
- *   first, each marked by a dot (`data-recent`), then the rest in table
- *   order. Each shows its symbol over its atomic number in the element's
- *   colour, is `aria-pressed` while armed, and is named "Oxygen (O)", plus
- *   ", recently placed" for a recent one.
- * - Charge: the Spawn popover's three choices, q = 0, +1, −1, as toggles
- *   named "Charge 0", "Charge +1", "Charge −1".
+ * - Hint: "Pick an element, then tap empty space", plus ", or Shift+click
+ *   anywhere" on a fine Primary_Pointer (Req 43.11).
+ * - Elements: one native 44 × 44 toggle per Element_Table element (the 16
+ *   elements the Physics_Kernel supports, `EL_SYMBOLS`, in table order) in
+ *   `paletteOrder`: the recently placed first, each marked by a dot
+ *   (`data-recent`), then the rest in table order. Each shows its symbol
+ *   over its atomic number in the element's colour, is `aria-pressed` while
+ *   armed, and is named "Oxygen (O)", plus ", recently placed" for a recent one.
+ * - Charge: q = 0, +1, −1, as toggles named "Charge 0", "Charge +1", "Charge −1".
+ * - Centre_Place: a 44 px "Place O at centre" button named "Place O at
+ *   centre of the view" with the armed symbol, so the name starts with the
+ *   visible text (WCAG 2.5.3), then a polite `role="status"` line, empty
+ *   until a Centre_Place finds no Free_Point (sandboxPaletteCentre.js).
  * Each row is a named `role="group"` whose pressed toggle holds the roving
- * tab stop (`tabindex` 0, the rest −1); `rove` moves it with the keys.
+ * tab stop (`tabindex` 0, the rest −1); `rove` moves it with the keys. The
+ * Centre_Place button is one more tab stop after the rows.
  * @module pages/sandbox/sandboxPaletteView
  */
 import { ELEMENTS } from '#data/elements.js';
@@ -22,8 +28,15 @@ import { EL_SYMBOLS } from '#sim/elementTable.js';
 import { paletteOrder } from '#sim/sceneEditMru.js';
 import { roveIndex } from '#utils/toolbarState.js';
 
-/** The charges a placement can carry: the Spawn popover's `#spawnChargeSelect` options. */
+/** The charges a placement can carry (Req 43.7). */
 export const CHARGES = Object.freeze([0, 1, -1]);
+
+/** The status line's text when a Centre_Place finds no Free_Point (Req 43.9). */
+export const NO_FREE_SPOT = 'No free spot in view: zoom out or erase some atoms';
+
+/** The hint line; a fine Primary_Pointer also names Shift+click (Req 43.11). @param {boolean} fine */
+export const paletteHint = (fine) =>
+  `Pick an element, then tap empty space${fine ? ', or Shift+click anywhere' : ''}`;
 
 /** Charge text: 0, +1, −1 (a minus sign). @param {number} q */
 export const chargeText = (q) => (q > 0 ? `+${q}` : q < 0 ? `\u2212${-q}` : '0');
@@ -64,12 +77,30 @@ function chargeButton(doc, q, on) {
 }
 
 /**
+ * The Centre_Place button (Req 43.8, 43.16), shown and named with the armed
+ * symbol; the name starts with the visible text (WCAG 2.5.3, Label in Name).
+ * @param {Document} doc @param {string} sym
+ */
+function centreButton(doc, sym) {
+  const text = `Place ${sym} at centre`;
+  const name = `${text} of the view`;
+  const attrs = { type: 'button', class: 'tb-pal-centre', 'data-palette-centre': '' };
+  const b = el(doc, 'button', { ...attrs, 'aria-label': name, title: name });
+  // The property, not the attribute: app-icon reads `name` when it connects.
+  const icon = Object.assign(doc.createElement('app-icon'), { name: 'place' });
+  icon.setAttribute('aria-hidden', 'true');
+  b.append(icon, el(doc, 'span', {}, text));
+  return b;
+}
+
+/**
  * The palette's content for the state `s` (the recent list, the armed
- * element and charge).
+ * element and charge) on the Primary_Pointer `pointer` (`devicePointer()`).
  * @param {Document} doc @param {{ recent: readonly string[], element: string, charge: number }} s
+ * @param {{ fine?: boolean }} [pointer]
  * @returns {HTMLElement[]}
  */
-export function paletteChildren(doc, s) {
+export function paletteChildren(doc, s, pointer = {}) {
   const recent = new Set(s.recent);
   const grid = el(doc, 'div', {
     class: 'tb-pal-grid',
@@ -81,8 +112,10 @@ export function paletteChildren(doc, s) {
   const row = el(doc, 'div', { class: 'tb-pal-row', role: 'group', 'aria-label': 'Charge' });
   row.append(el(doc, 'span', { class: 'tb-pal-cap', 'aria-hidden': 'true' }, 'Charge'));
   for (const q of CHARGES) row.append(chargeButton(doc, q, q === s.charge));
-  const hint = el(doc, 'p', { class: 'tb-pal-hint' }, 'Pick an element, then tap empty space');
-  return [hint, grid, row];
+  const hint = el(doc, 'p', { class: 'tb-pal-hint' }, paletteHint(pointer.fine === true));
+  const live = { role: 'status', 'aria-live': 'polite', 'data-palette-status': '' };
+  const status = el(doc, 'p', { class: 'tb-pal-status', ...live });
+  return [hint, grid, row, centreButton(doc, s.element), status];
 }
 
 /**

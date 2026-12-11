@@ -26,7 +26,6 @@ export const ITEM_TEXT = Object.freeze({
   erase: 'Erase',
   undo: 'Undo',
   lab: 'Lab',
-  spawn: 'Spawn',
   hot: 'Heat',
   cold: 'Cool',
   spark: 'Spark',

@@ -363,25 +363,12 @@
           app-toolbar (task 9.2): the Default_Tools, docked at the top, movable
           and autohiding. Its Lab button opens the Lab_Gallery (#labGallery);
           its developer button opens and closes the Developer_Drawer
-          (#developerDrawer). Its spawn button opens this spawn popover, which
-          keeps the legacy spawn-row controls and ids (element and charge
-          select, Browse Table, +H⁺/+OH⁻). The view toggles from the retired
-          #legacyToolbar are in the drawer's Render toggles section.
+          (#developerDrawer). Its Place button opens the Element_Palette below,
+          the one place to choose the element and charge to add (task 34.1).
+          The view toggles from the retired #legacyToolbar are in the drawer's
+          Render toggles section.
         -->
         <app-toolbar id="appToolbar" drawer="developerDrawer">
-          <div id="spawnPopover" data-tb-popover="spawn" class="flex flex-wrap items-center gap-1.5 text-xs">
-            <select id="spawnElementSelect" aria-label="Element to spawn" class="bg-slate-800 border border-slate-700 rounded px-2 text-xs mono text-white focus:outline-none focus:border-cyan-500 cursor-pointer"></select>
-            <select id="spawnChargeSelect" aria-label="Charge of the spawned atom" class="bg-slate-800 border border-slate-700 rounded px-2 text-xs mono text-white focus:outline-none focus:border-cyan-500 cursor-pointer">
-              <option value="0">q=0</option>
-              <option value="1">q=+1</option>
-              <option value="-1">q=-1</option>
-            </select>
-            <button type="button" id="btnSpawnSelected" class="px-3 rounded text-xs font-semibold bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/50 transition">+ Spawn</button>
-            <button type="button" id="btnOpenPicker" class="px-2 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Browse Table</button>
-            <button type="button" id="btnSpawnProton" aria-label="Spawn a proton (H⁺)" class="px-2 rounded text-xs mono bg-rose-950/70 hover:bg-rose-900/70 text-rose-200 border border-rose-700/50">+H⁺</button>
-            <button type="button" id="btnSpawnHydroxide" aria-label="Spawn a hydroxide ion (OH⁻)" class="px-2 rounded text-xs mono bg-blue-950/70 hover:bg-blue-900/70 text-blue-200 border border-blue-700/50">+OH⁻</button>
-            <span class="text-[10px] text-slate-500">or Shift+click the canvas</span>
-          </div>
           <!-- About_Sheet content (task 29.2): the Brand_Button opens it; uiReadouts.js writes the readouts by id. -->
           <div id="aboutSheet" data-tb-popover="brand" class="flex flex-col gap-2.5">
             <div class="flex items-center gap-2.5 pr-11">

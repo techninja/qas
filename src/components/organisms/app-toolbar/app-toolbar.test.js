@@ -2,14 +2,15 @@
  * Browser tests for <app-toolbar> (task 9.2): the Default_Tools as named
  * 44 px Icon_Set buttons, docked at the top on first load (Req 2.1, 4.1,
  * 16.1, 17.1, 17.5); Tool selection through `trapTool.selectTool` with the
- * active-tool indicator (4.3–4.5); actions, the spawn popover, pause/step
- * state; and no transitions under Reduced_Motion (2.5, 17.3).
+ * active-tool indicator (4.3–4.5); actions, a popover (the About_Sheet; the
+ * Spawn popover is retired, task 34.1), pause/step state; and no
+ * transitions under Reduced_Motion (2.5, 17.3).
  */
 import { expect } from '@open-wc/testing';
 import { emulateMedia, sendMouse } from '@web/test-runner-commands';
 import { UI_ICONS } from '#utils/uiIcons.js';
 import { TOOLBAR_BUTTONS } from '#utils/toolbarItems.js';
-import { POPOVER_ID } from './appToolbarTemplate.js';
+import { ABOUT_ID } from './appToolbarBrand.js';
 import {
   LAYER,
   item,
@@ -22,7 +23,7 @@ import {
 } from './appToolbarTestKit.js';
 
 const POPOVER =
-  '<div data-tb-popover="spawn"><button type="button" class="pc">Spawn H</button></div>';
+  '<div data-tb-popover="brand"><button type="button" class="pc">About</button></div>';
 
 describe('app-toolbar', () => {
   before(setup);
@@ -58,7 +59,9 @@ describe('app-toolbar', () => {
   });
 
   it('selects Tools through trapTool.selectTool and shows the active Tool', async () => {
-    let { el, root, trapTool, storage } = await mount();
+    const mounted = await mount();
+    const { el, trapTool, storage } = mounted;
+    let { root } = mounted;
     const calls = [];
     const select = trapTool.selectTool;
     trapTool.selectTool = (id) => (calls.push(id), select(id));
@@ -86,27 +89,27 @@ describe('app-toolbar', () => {
     expect(pressed(), 'restored from ui.tool').to.deep.equal(['false', 'false', 'true']);
   });
 
-  it('fires toolbar-action, toggles the spawn popover, and closes it on Escape or an outside press', async () => {
+  it('fires toolbar-action, toggles the About_Sheet popover, and closes it on Escape or an outside press', async () => {
     const { el, root } = await mount({ content: POPOVER });
     const actions = record(el, 'toolbar-action');
     item(root, 'hot').click();
     item(root, 'spark').click();
     expect(actions).to.deep.equal([{ action: 'hot' }, { action: 'spark' }]);
-    const pop = root.querySelector('[data-tb-pop]');
-    const spawn = item(root, 'spawn');
-    expect([pop.id, spawn.getAttribute('aria-controls')]).to.deep.equal([POPOVER_ID, POPOVER_ID]);
-    expect(pop.querySelector('[data-tb-popover="spawn"] .pc'), 'content adopted').to.exist;
-    expect([pop.hidden, spawn.getAttribute('aria-expanded')]).to.deep.equal([true, 'false']);
-    spawn.click();
+    const pop = root.querySelector('[data-tb-about]');
+    const brand = item(root, 'brand');
+    expect([pop.id, brand.getAttribute('aria-controls')]).to.deep.equal([ABOUT_ID, ABOUT_ID]);
+    expect(pop.querySelector('[data-tb-popover="brand"] .pc'), 'content adopted').to.exist;
+    expect([pop.hidden, brand.getAttribute('aria-expanded')]).to.deep.equal([true, 'false']);
+    brand.click();
     await settle();
-    expect([pop.hidden, spawn.getAttribute('aria-expanded')]).to.deep.equal([false, 'true']);
+    expect([pop.hidden, brand.getAttribute('aria-expanded')]).to.deep.equal([false, 'true']);
     pop.querySelector('.pc').focus();
     pop
       .querySelector('.pc')
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle();
-    expect([pop.hidden, document.activeElement]).to.deep.equal([true, spawn]);
-    spawn.click();
+    expect([pop.hidden, document.activeElement]).to.deep.equal([true, brand]);
+    brand.click();
     await settle();
     await sendMouse({ type: 'click', position: [LAYER.width / 2, LAYER.height - 20] });
     await settle();

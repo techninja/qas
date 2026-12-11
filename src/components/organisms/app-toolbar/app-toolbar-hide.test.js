@@ -3,7 +3,7 @@
  * bar hides after the idle interval with no pointer input (Req 2.3) and
  * reappears when the pointer comes near the top edge or the bar, on a tap,
  * or on keyboard focus (2.4, 17.2); pointer input restarts the timer; an
- * open Toolbar_Overflow holds it shown, as the spawn popover does (29.2);
+ * open Toolbar_Overflow holds it shown, as an open popover does (29.2);
  * the pin button turns autohide off and persists it (2.6).
  */
 import { expect } from '@open-wc/testing';
@@ -85,10 +85,12 @@ describe('app-toolbar autohide', () => {
     await sendMouse({ type: 'click', position: [r.x + r.width / 2, r.y + r.height / 2] });
     await settle();
     expect(el.popover).to.equal('more');
-    await sendMouse({ type: 'move', position: FAR });
+    // Left of the "more" list, which hangs from the bar's right end over FAR (task 34.1).
+    const outside = [100, 600];
+    await sendMouse({ type: 'move', position: outside });
     await wait(IDLE * 2.5);
     expect([el.shown, el.popover], 'held by the open overflow').to.deep.equal([true, 'more']);
-    await sendMouse({ type: 'click', position: FAR });
+    await sendMouse({ type: 'click', position: outside });
     await wait(IDLE * 2.5);
     await settle();
     expect([el.shown, el.popover], 'an outside press closed it').to.deep.equal([false, '']);

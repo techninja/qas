@@ -146,7 +146,7 @@ test('the Labels toggle is pressed while the Toolbar_Labels show; Explore and Fi
   const brand = (/** @type {string} */ popover) =>
     toolbarFace(ITEM_BY_KEY.brand, { ...VIEW, popover });
   assert.deepEqual(
-    [brand('').expanded, brand('spawn').expanded, brand('brand').expanded, brand('brand').label],
+    [brand('').expanded, brand('panes').expanded, brand('brand').expanded, brand('brand').label],
     [false, false, true, 'About Quantum Atomic Sandbox'],
     'the Brand_Button is expanded while its About_Sheet is open (Req 39.2)',
   );
@@ -189,6 +189,6 @@ test('the Place_Tool follows the Slingshot: pressed while active, expanded while
   const face = (/** @type {string} */ tool, /** @type {string} */ popover) =>
     toolbarFace(it, { ...VIEW, tool, popover });
   assert.deepEqual([face('place', '').pressed, face('place', '').expanded], [true, false]);
-  assert.deepEqual([face('place', 'place').expanded, face('hand', 'spawn').pressed], [true, false]);
+  assert.deepEqual([face('place', 'place').expanded, face('hand', 'panes').pressed], [true, false]);
   assert.equal(toolbarFace(ITEM_BY_KEY.hand, VIEW).expanded, undefined, 'only Place has a palette');
 });

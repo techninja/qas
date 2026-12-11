@@ -63,11 +63,6 @@ app-toolbar {
     display: contents;
   }
 
-  & .tb-pop {
-    padding: 0.25rem 0.5rem 0.5rem;
-    border-top: 1px solid rgb(30 41 59);
-  }
-
   /* Toolbar_Overflow: a list of the overflowed buttons with their labels,
      under the bar's right end, over the canvas (the bar keeps its height).
      The Panels_Menu (task 29.3) is the same list of the page's panel entries. */
@@ -132,7 +127,7 @@ app-toolbar {
     color: rgb(103 232 249);
   }
 
-  & :is(.tb-pop, .tb-more, .tb-panes)[hidden] {
+  & :is(.tb-more, .tb-panes)[hidden] {
     display: none;
   }
 }

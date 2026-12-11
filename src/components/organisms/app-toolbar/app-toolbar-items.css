@@ -1,15 +1,11 @@
-/* app-toolbar items — buttons, active-tool indicator, popover controls, and
-   the app-icon glyph size (shared.css, which sizes .icon, is not loaded by
-   index.html, so the toolbar sizes its own icons). */
+/* app-toolbar items — buttons, active-tool indicator, and the app-icon
+   glyph size (shared.css, which sizes .icon, is not loaded by index.html,
+   so the toolbar sizes its own icons). */
 app-toolbar {
-  /* 44 x 44 CSS px touch targets (Req 17.1). */
-  & .tb-btn,
-  & .tb-pop :is(button, select) {
+  & .tb-btn {
+    /* 44 x 44 CSS px touch targets (Req 17.1). */
     min-width: 44px;
     min-height: 44px;
-  }
-
-  & .tb-btn {
     display: inline-flex;
     flex: none;
     align-items: center;

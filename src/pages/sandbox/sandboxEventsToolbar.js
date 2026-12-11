@@ -6,9 +6,9 @@
  * toolbar. The Fullscreen_Toggle has its own binding
  * (`#pages/sandbox/sandboxFullscreen.js`, task 19.9).
  *
- * The Lab button is bound by `bindLabGallery` (`#sim/labGalleryBind.js`)
- * and the spawn popover's controls keep their legacy ids, so their own
- * bindings in sandboxEventsField.js and sandboxEventsSpawn.js still apply.
+ * The Lab button is bound by `bindLabGallery` (`#sim/labGalleryBind.js`),
+ * and the Place_Tool's Element_Palette by sandboxPalette.js (task 34.1
+ * retired the Spawn popover it replaced).
  * The Tools (the grab Tools and the Slingshot) select inside the toolbar
  * through `trapTool.selectTool`; the binding gives the toolbar the pointer's
  * Trap tool (`pointerTrapTool()`, which starts on the persisted `ui.tool` or
@@ -59,8 +59,8 @@ const drawerOf = (tb) =>
   );
 
 /**
- * Toolbar action → handler. `lab` and `spawn` are handled by the Lab_Gallery
- * binding and the toolbar popover; `autohide` and `labels` inside the toolbar.
+ * Toolbar action → handler. `lab` is handled by the Lab_Gallery binding,
+ * `brand` by its About_Sheet popover, and `autohide` and `labels` inside the toolbar.
  * @type {Record<string, (tb: ToolbarEl) => void>}
  */
 export const TOOLBAR_ACTIONS = {

@@ -13,39 +13,37 @@
  *   `clusterIds` as the molecule lookup; a change refreshes the Inspector.
  * - Placement (task 30.1): the Place_Tool's placer (`sandboxFieldPlace.js`)
  *   puts the Element_Palette's armed element and charge (`sandboxPalette.js`)
- *   on the Focal_Slab under an empty-space tap, through addAtom.
+ *   on the Focal_Slab under an empty-space tap, through addAtom. The palette's
+ *   Centre_Place uses the same placer (`pagePlacer()`, task 34.1).
  * - Erasing (task 30.2): the Erase_Tool's eraser (`sandboxFieldErase.js`)
  *   removes a tapped atom, or the rest of its molecule on a second tap within
  *   the Erase_Window, through removeAtom, and drops it from the Selection.
  * Shift+click places the armed element at the cursor with the same placer,
  * under any Tool (Req 37.8). The position-pin drag (`wasm_set_drag`) is not
  * used: atoms move only through Trap and Impulse Commands (Req 6.8).
- * One input model (task 19.3, Req 6.9, 6.10): only Pointer Events, wheel,
- * and `contextmenu` (suppressed, so a secondary-button drag aims, Req 8.8)
- * are bound, `touch-action: none` is set on the canvas itself, and nothing
- * reads `pointerType`, so a mouse, pen, or touch drag sends the same Commands.
- * The Primary_Pointer is read once (`pointerProfile`, sandboxFieldTool.js,
- * Req 28.7): it gives the Trap tool its Device_Default_Tool and the router
+ * The DOM listeners, one input model for mouse, pen, and touch (Req 6.9,
+ * 6.10), are in `sandboxFieldPointerListen.js`. The Primary_Pointer is read
+ * once (`devicePointer`, sandboxFieldTool.js, Req 28.7): it gives the Trap tool its Device_Default_Tool and the router
  * its long-press rule. Two or more pointers are the Camera (Req 34): the
  * router arbitrates from the Pointer_Count and each pointerdown's timeStamp.
  * @module pages/sandbox/sandboxFieldPointer
  */
 import SimState from '#store/SimState.js';
 import { updateInspectorUI } from '#sim/ui.js';
-import { spawnAtWorld } from '#sim/elementPicker.js';
+import { spawnAtWorld } from '#sim/atomSpawn.js';
 import { pickAtom } from '#sim/renderPick.js';
 import { createTrapTool } from '#sim/trapTool.js';
 import { clusterIds } from '#pages/sandbox/sandboxFieldCluster.js';
 import * as cam from '#pages/sandbox/sandboxFieldCamera.js';
 import { createPointerRouter } from '#pages/sandbox/sandboxFieldRoute.js';
-import { pageMatchMedia, pointerProfile } from '#pages/sandbox/sandboxFieldTool.js';
+import { devicePointer } from '#pages/sandbox/sandboxFieldTool.js';
 import { aimBegin, aimCancel, aimRelease, aimUpdate } from '#pages/sandbox/sandboxFieldAim.js';
 import { getAtomById, removeAtom } from '#sim/atomManager.js';
 import { createPlacer } from '#pages/sandbox/sandboxFieldPlace.js';
 import { createEraser } from '#pages/sandbox/sandboxFieldErase.js';
 import { armed } from '#pages/sandbox/sandboxPalette.js';
+import { listenPointer } from '#pages/sandbox/sandboxFieldPointerListen.js';
 import {
-  canvasPoint,
   pickRadiusPx,
   pointerToSlab,
   pointerToWorld,
@@ -57,11 +55,12 @@ export {
   pickRadiusPx,
   pointerToWorld,
 } from '#pages/sandbox/sandboxFieldPointerGeom.js';
+export { devicePointer }; // read once (Req 28.7), in sandboxFieldTool.js
 
-/** @type {ReturnType<typeof pointerProfile> | null} */
-let profile = null;
-/** The device's pointer profile, read once at boot (Req 28.7). */
-export const devicePointer = () => (profile ??= pointerProfile(pageMatchMedia()));
+/** @type {((p: { x: number, y: number }) => { id: number } | null) | null} */
+let placer = null;
+/** The page placer (canvas px → the armed element there), for the Centre_Place; null before the bind. */
+export const pagePlacer = () => placer;
 
 /** @type {ReturnType<typeof createTrapTool> | null} */
 let trapTool = null;
@@ -90,8 +89,9 @@ const slingshot = {
 
 /** Bind pointer down/move/up/cancel and wheel on the sim canvas. @param {HTMLCanvasElement} sim */
 export function bindPointerEvents(sim) {
-  // The Place_Tool's tap and Shift+click: the armed element on the Focal_Slab at canvas point p.
+  // The Place_Tool's tap, Shift+click, and the Centre_Place: the armed element on the Focal_Slab.
   const place = createPlacer({ toSlab: (p) => pointerToSlab(sim, p), armed, spawn: spawnAtWorld });
+  placer = place;
   // The Erase_Tool's tap: the atom, or the rest of its molecule within the Erase_Window.
   const erase = createEraser({
     moleculeOf: clusterIds,
@@ -115,34 +115,5 @@ export function bindPointerEvents(sim) {
     place,
     erase,
   });
-
-  // The browser must not take touch or pen drags for scrolling or zoom.
-  sim.style.touchAction = 'none';
-  sim.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    const p = canvasPoint(sim, e);
-    if (e.shiftKey) return void place(p);
-    sim.setPointerCapture?.(e.pointerId);
-    // The event time, not the handling time, so a long frame cannot stretch the Gesture_Window.
-    router.down(e.pointerId, p, e.button, e.timeStamp);
-  });
-  // The secondary-button drag aims the Slingshot, so no context menu opens over the canvas.
-  sim.addEventListener('contextmenu', (e) => e.preventDefault());
-  sim.addEventListener('pointermove', (e) => router.move(e.pointerId, canvasPoint(sim, e)));
-  sim.addEventListener('pointerup', (e) => {
-    router.up(e.pointerId);
-    if (sim.hasPointerCapture?.(e.pointerId)) sim.releasePointerCapture(e.pointerId);
-  });
-  // A lost capture without pointerup (e.g. the canvas detached) ends the gesture like a cancel.
-  for (const type of ['pointercancel', 'lostpointercapture']) {
-    sim.addEventListener(type, (e) => router.cancel(/** @type {PointerEvent} */ (e).pointerId));
-  }
-  sim.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      cam.cameraWheel(e, canvasPoint(sim, e), sim);
-    },
-    { passive: false },
-  );
+  listenPointer(sim, router, place);
 }

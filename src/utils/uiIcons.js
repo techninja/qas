@@ -51,8 +51,6 @@ export const UI_ICONS = Object.freeze({
   // ── Default_Tools: controls ──────────────────────────────────────────
   /** Lab_Gallery opener (was the 🧪 Lab button). */
   lab: 'flask-conical',
-  /** Spawn control (element picker): an atom with a plus badge (composite). */
-  spawn: 'atom-plus',
   /** Temperature control. */
   temperature: 'thermometer',
   /** Heat: thermal pulse / raise bath (was ⚡ Thermal Pulse, 🔥). */

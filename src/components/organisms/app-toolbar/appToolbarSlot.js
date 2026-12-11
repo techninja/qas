@@ -1,17 +1,17 @@
 /**
  * Light-DOM slots for the Toolbar. Light DOM has no `<slot>`, so the
- * host's own children are moved into the popover container
- * (`[data-tb-pop]`) that opens under the bar from the spawn button, a
- * `data-tb-popover="brand"` child into the About_Sheet's body
- * (`[data-tb-about-body]`, appToolbarBrand.js, task 29.2), and a
- * `data-tb-popover="panes"` child into the Panels_Menu (`[data-tb-panes]`),
- * and a `data-tb-popover="place"` child into the Element_Palette
- * (`[data-tb-palette]`, task 30.1):
+ * host's own children are moved into their popovers by their
+ * `data-tb-popover` key: `brand` into the About_Sheet's body
+ * (`[data-tb-about-body]`, appToolbarBrand.js, task 29.2), `panes` into the
+ * Panels_Menu (`[data-tb-panes]`, task 29.3), and `place` into the
+ * Element_Palette (`[data-tb-palette]`, task 30.1):
  *
- *   <app-toolbar><div data-tb-popover="spawn">…spawn controls…</div></app-toolbar>
+ *   <app-toolbar><div data-tb-popover="place">…palette…</div></app-toolbar>
  *
+ * Any other content child (the retired Spawn popover's key, task 34.1) has
+ * no popover: it is dropped with one console warning naming its key.
  * Hybrids clears the host on the first render, so children present at
- * connect are held until the container exists (as in floatingPanelSlot.js).
+ * connect are held until the containers exist (as in floatingPanelSlot.js).
  *
  * `placeOverflow` moves the overflowed buttons (`host.overflow`) between
  * their row slot (`[data-tb-slot]`) and the Toolbar_Overflow popover
@@ -37,26 +37,34 @@ const popoverOf = (n) => (n instanceof Element ? n.getAttribute('data-tb-popover
 
 /**
  * Move the host's content children into their popover, or hold them until
- * it has rendered: `brand` into the About_Sheet, `panes` into the
- * Panels_Menu (task 29.3), `place` into the Element_Palette (task 30.1),
- * the rest into the spawn popover.
+ * the popovers have rendered: `brand` into the About_Sheet, `panes` into
+ * the Panels_Menu (task 29.3), `place` into the Element_Palette (task
+ * 30.1). Any other child is removed, with one warning naming its key.
  * @param {HTMLElement} host
  */
 export function adopt(host) {
   const keep = pending.get(host) ?? new Set();
   for (const n of host.childNodes) if (isContent(n)) keep.add(n);
   const root = host.querySelector(':scope > [data-tb-root]');
-  const pop = root?.querySelector(':scope > [data-tb-pop]');
   const about = root?.querySelector(':scope > [data-tb-about] > [data-tb-about-body]');
   const panes = root?.querySelector(':scope > [data-tb-panes]');
   const place = root?.querySelector(':scope > [data-tb-palette]');
-  if (!pop || !about || !panes || !place) {
+  if (!about || !panes || !place) {
     pending.set(host, keep);
     return;
   }
   pending.delete(host);
+  /** @type {Record<string, Element>} */
   const into = { brand: about, panes, place };
-  for (const n of keep) (into[/** @type {'brand'} */ (popoverOf(n))] ?? pop).append(n);
+  for (const n of keep) {
+    const key = popoverOf(n);
+    const box = key !== null && Object.hasOwn(into, key) ? into[key] : null;
+    if (box) box.append(n);
+    else {
+      n.parentNode?.removeChild(n);
+      console.warn(`[app-toolbar] no popover for data-tb-popover="${key ?? ''}": content dropped`);
+    }
+  }
 }
 
 /**

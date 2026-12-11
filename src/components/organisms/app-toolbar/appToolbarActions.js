@@ -41,8 +41,8 @@ export function selectTool(host, id) {
 /**
  * Close the open popover.
  * @param {any} host
- * @param {boolean} [refocus] - Focus its opener: the spawn button on the row,
- *   else the more button (the overflow's, or an overflowed spawn's).
+ * @param {boolean} [refocus] - Focus its opener: its item on the row, else the
+ *   more button (the overflow's, or an overflowed About_Sheet's or Panels_Menu's).
  */
 export function closePopover(host, refocus = false) {
   const key = host.popover;
@@ -98,7 +98,7 @@ export function activate(host, it) {
   const fromMore = host.popover === MORE_KEY && host.overflow.split(' ').includes(it.key);
   run(host, it);
   if (!fromMore) return;
-  if (host.popover === MORE_KEY) host.popover = ''; // an overflowed spawn opened its own instead
+  if (host.popover === MORE_KEY) host.popover = ''; // an overflowed brand or panes opened its own
   const more = rootOf(host)?.querySelector('[data-tb-more-btn]');
   /** @type {HTMLElement | null | undefined} */ (more)?.focus();
 }

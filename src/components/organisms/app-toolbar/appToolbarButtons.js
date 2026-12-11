@@ -21,9 +21,6 @@ import { PANES_ID, PANES_KEY } from '#utils/toolbarPanes.js';
 import { PALETTE_ID } from '#utils/toolbarPlace.js';
 import { MORE_ID, MORE_KEY } from './appToolbarOverflowKeys.js';
 
-/** Id of the popover container (`aria-controls` of the spawn button). */
-export const POPOVER_ID = 'toolbarPopover';
-
 /** @typedef {import('#utils/toolbarItems.js').ToolbarItem} ToolbarItem */
 /** @typedef {Record<string, (host: any, e: any) => void>} Handlers */
 
@@ -63,7 +60,8 @@ export function item(host, it, h, tab) {
     `;
   }
   if (f.expanded !== undefined) {
-    const pop = it.key === PANES_KEY ? PANES_ID : POPOVER_ID;
+    // The Panels_Menu's popover, or the drawer; the Brand_Button has its own (appToolbarBrand.js).
+    const pop = it.key === PANES_KEY ? PANES_ID : null;
     const controls = it.kind === 'popover' ? pop : host.drawer || null;
     return html`
       <button

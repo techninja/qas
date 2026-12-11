@@ -32,7 +32,7 @@ export const MORE_ID = 'toolbarMore';
 
 /** The order controls move into the overflow: the first key moves first. */
 export const OVERFLOW_ORDER = Object.freeze(
-  'labels autohide developer clouds panels panes fullscreen audio clear reset spark cold hot spawn lab step brand fit tweezer afm undo'.split(
+  'labels autohide developer clouds panels panes fullscreen audio clear reset spark cold hot lab step brand fit tweezer afm undo'.split(
     ' ',
   ),
 );

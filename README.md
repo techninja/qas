@@ -306,7 +306,7 @@ src/
 │   ├── rendererAtoms.js    # Per-atom Gaussian splat driven by EHT atomDensity
 │   ├── rendererEffects.js  # Phase effects, wavefronts
 │   ├── rendererOverlay.js  # Molecule selection convex hull outline
-│   ├── elementPicker.js    # Periodic table overlay with search
+│   ├── atomSpawn.js        # spawnAtWorld — one atom at a world point (the Place tool)
 │   ├── inspectorAtom.js    # Quark QCD canvas, atom partial + formal charge
 │   ├── inspectorMolecule.js # Morse curve canvas, molecule net charge + |μ|
 │   └── ui.js               # DOM sync — inspector, log, molecule panels
@@ -352,7 +352,7 @@ wasm-kernel/src/
 | Bond midpoint glow | ✅ | Opacity from EHT bond order magnitude |
 | Molecule selection | ✅ | Tap=cluster, double-tap=atom, convex hull outline |
 | Throw on release | ✅ | Pointer velocity impulse, mass-weighted |
-| Element picker | ✅ | Periodic table overlay with search, 16 elements |
+| Element palette | ✅ | The Place tool's palette: 16 elements, charge, a place-at-centre button |
 | Wasm physics kernel | ✅ | Rust/Wasm, CLI + browser identical physics |
 | Rust scene catalog | ✅ | All 11 scenes as SMILES recipes in scenes.rs, no xyz |
 | Seed-deterministic layout | ✅ | grid_fill + pack_fill, same output CLI and browser |
@@ -392,7 +392,7 @@ wasm-kernel/src/
 
 ## Interaction
 
-- **＋ Spawn Atom** — periodic table picker with search
+- **Place** — pick an element and charge in the palette, then tap empty space, Shift+click (mouse), or press "Place O at centre" (it names the chosen element)
 - **Tap** a bonded molecule → selects whole cluster (dashed convex hull), drag throws it
 - **Double-tap** an atom in a molecule → selects individual atom, drag stretches bonds
 - **Tap** a lone atom → direct drag and throw

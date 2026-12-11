@@ -35,6 +35,7 @@
 @import '../components/organisms/app-toolbar/app-toolbar-tab.css';
 @import '../components/organisms/app-toolbar/app-toolbar-brand.css';
 @import '../components/organisms/app-toolbar/app-toolbar-palette.css';
+@import '../components/organisms/app-toolbar/app-toolbar-palette-centre.css';
 @import '../components/organisms/app-toolbar/app-toolbar-audio.css';
 @import '../components/organisms/developer-drawer/developer-drawer.css';
 @import '../components/organisms/developer-drawer/developer-drawer-readout.css';

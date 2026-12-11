@@ -3,8 +3,8 @@
  * group holds Place (44 px, pressed and expanded); Place opens the palette, the Element_Table in
  * palette order starting on the first element; a touch tap or the keyboard (Tab, arrows, Enter,
  * Escape) arms an element, closes the palette, and hands focus back to Place; every palette
- * control is a named 44 px button; the Spawn selects stay in step; the autohidden Tool_Chip
- * shows the armed element.
+ * control, the Centre_Place button included (task 34.1), is a named 44 px button; the
+ * autohidden Tool_Chip shows the armed element.
  * **Validates: Requirements 37.1, 37.2, 37.7, 38.11, 38.16**
  */
 import { expect } from '@open-wc/testing';
@@ -14,10 +14,7 @@ import { bindToolbar } from '#pages/sandbox/sandboxEventsToolbar.js';
 import { armed, bindPalette } from '#pages/sandbox/sandboxPalette.js';
 import { item, mount, settle, setup, unmount } from './appToolbarTestKit.js';
 
-const options = (list) => list.map((v) => `<option value="${v}">${v}</option>`).join('');
-const CONTENT = `<div data-tb-popover="spawn"><select id="spawnElementSelect">${options(EL_SYMBOLS)}</select>
-  <select id="spawnChargeSelect">${options([0, 1, -1])}</select></div>
-  <div id="elementPalette" data-tb-popover="place"></div>`;
+const CONTENT = '<div id="elementPalette" data-tb-popover="place"></div>';
 const box = (/** @type {Element} */ e) => e.getBoundingClientRect();
 let el, root;
 const palette = () => /** @type {HTMLElement} */ (root.querySelector('[data-tb-palette]'));
@@ -26,13 +23,6 @@ const syms = () => cells().map((b) => /** @type {HTMLElement} */ (b).dataset.pal
 const pressed = () => cells().filter((b) => b.getAttribute('aria-pressed') === 'true');
 const aria = (/** @type {Element} */ b) =>
   ['pressed', 'expanded'].map((a) => b.getAttribute(`aria-${a}`));
-const $ = (/** @type {string} */ id) =>
-  /** @type {HTMLSelectElement} */ (document.getElementById(id));
-/** Choose `v` in the Spawn popover's select `id`, as a user does. */
-const change = (/** @type {string} */ id, /** @type {string} */ v) => {
-  $(id).value = v;
-  $(id).dispatchEvent(new Event('change'));
-};
 /** A touch tap: pointerdown and pointerup at the centre, then the click. */
 function tap(/** @type {HTMLElement} */ b) {
   const r = box(b);
@@ -82,12 +72,21 @@ describe('app-toolbar Place_Tool and Element_Palette', () => {
       'starts on H',
     ).to.deep.equal(['H']);
     const all = [...palette().querySelectorAll('button')];
-    expect(all.length).to.equal(EL_SYMBOLS.length + 3);
+    expect(all.length, 'the elements, 3 charges, and the Centre_Place').to.equal(
+      EL_SYMBOLS.length + 4,
+    );
     for (const b of all) {
       const r = box(b);
       expect(Math.min(r.width, r.height), b.outerHTML).to.be.at.least(44);
-      expect(b.getAttribute('aria-label'), b.outerHTML).to.match(/^(\w+ \(\w+\)|Charge \S+)$/);
+      expect(b.getAttribute('aria-label'), b.outerHTML).to.match(
+        /^(\w+ \(\w+\)|Charge \S+|Place \w+ at centre of the view)$/,
+      );
     }
+    const centre = palette().querySelector('[data-palette-centre]');
+    expect(centre.getAttribute('aria-label'), 'the name starts with the visible text').to.match(
+      new RegExp(`^${centre.textContent.trim()}\\b`),
+    );
+    expect(centre.textContent.trim()).to.equal('Place H at centre');
     expect(cells()[3].getAttribute('aria-label')).to.equal('Oxygen (O)');
     const p = box(palette());
     expect([p.left >= 0, p.right <= 1280], `inside the mount: ${p.left}..${p.right}`).to.deep.equal(
@@ -96,15 +95,9 @@ describe('app-toolbar Place_Tool and Element_Palette', () => {
     tap(/** @type {HTMLElement} */ (cells()[3]));
     await settle();
     const now = () => [el.popover, palette().hidden, el.element, armed().symbol, armed().charge];
-    expect([...now(), $('spawnElementSelect').value]).to.deep.equal(['', true, 'O', 'O', 0, 'O']);
+    expect(now()).to.deep.equal(['', true, 'O', 'O', 0]);
     tap(/** @type {HTMLElement} */ (palette().querySelector('[data-palette-q="-1"]')));
-    expect([armed().charge, $('spawnChargeSelect').value], 'the select follows').to.deep.equal([
-      -1,
-      '-1',
-    ]);
-    change('spawnElementSelect', 'Na');
-    change('spawnChargeSelect', '0');
-    expect(now(), 'and leads it back').to.deep.equal(['', true, 'Na', 'Na', 0]);
+    expect(armed().charge, 'the palette alone holds the charge').to.equal(-1);
   });
 
   it('works from the keyboard: Tab into the palette, arrows move, Enter arms, Escape closes', async () => {

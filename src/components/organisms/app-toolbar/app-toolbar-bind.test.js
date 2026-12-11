@@ -19,7 +19,7 @@ import { item, mount, setWidth, settle, setup, unmount } from './appToolbarTestK
 
 /**
  * Items the toolbar handles itself (the Brand_Button's About_Sheet, Tools, the Place_Tool's
- * Element_Palette, the Erase_Tool, autohide, labels) or another binding owns (lab, spawn).
+ * Element_Palette, the Erase_Tool, autohide, labels) or another binding owns (lab).
  */
 const OWN = [
   'brand',
@@ -31,7 +31,6 @@ const OWN = [
   'place',
   'erase',
   'lab',
-  'spawn',
   'autohide',
   'labels',
 ];

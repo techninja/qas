@@ -77,13 +77,6 @@ export const COMPOSITE_ICONS = Object.freeze({
       { glyph: 'circle', scale: 0.2, x: 9.6, y: 6.1 },
     ],
   },
-  'atom-plus': {
-    about: 'an atom with a plus badge: add atoms',
-    parts: [
-      { glyph: 'atom', scale: 0.72 },
-      { glyph: 'plus', scale: 0.43, x: 13.84, y: 13.34 },
-    ],
-  },
 });
 
 /**
