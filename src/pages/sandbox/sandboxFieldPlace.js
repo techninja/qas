@@ -20,7 +20,8 @@
  * Shift+click on the canvas and the Element_Palette's Centre_Place (task
  * 34.1) run the same placer, under any Tool (Req 37.8, 43.5). Every
  * placement is told to the `onAtomPlaced` listeners: the Element_Palette's
- * recent list, Edit_Undo, and the Tool_Channel's place blip (task 32.2).
+ * recent list, Edit_Undo, the Inspector refresh, and the Tool_Channel's
+ * place blip (task 32.2).
  * @module pages/sandbox/sandboxFieldPlace
  */
 import { PLACE } from '#sim/trapToolRegistry.js';

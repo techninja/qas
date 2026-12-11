@@ -14,7 +14,8 @@
  * - Placement (task 30.1): the Place_Tool's placer (`sandboxFieldPlace.js`)
  *   puts the Element_Palette's armed element and charge (`sandboxPalette.js`)
  *   on the Focal_Slab under an empty-space tap, through addAtom. The palette's
- *   Centre_Place uses the same placer (`pagePlacer()`, task 34.1).
+ *   Centre_Place uses the same placer (`pagePlacer()`, task 34.1); each
+ *   placement refreshes the Inspector and the pH readout.
  * - Erasing (task 30.2): the Erase_Tool's eraser (`sandboxFieldErase.js`)
  *   removes a tapped atom, or the rest of its molecule on a second tap within
  *   the Erase_Window, through removeAtom, and drops it from the Selection.
@@ -39,7 +40,7 @@ import { createPointerRouter } from '#pages/sandbox/sandboxFieldRoute.js';
 import { devicePointer } from '#pages/sandbox/sandboxFieldTool.js';
 import { aimBegin, aimCancel, aimRelease, aimUpdate } from '#pages/sandbox/sandboxFieldAim.js';
 import { getAtomById, removeAtom } from '#sim/atomManager.js';
-import { createPlacer } from '#pages/sandbox/sandboxFieldPlace.js';
+import { createPlacer, onAtomPlaced } from '#pages/sandbox/sandboxFieldPlace.js';
 import { createEraser } from '#pages/sandbox/sandboxFieldErase.js';
 import { armed } from '#pages/sandbox/sandboxPalette.js';
 import { listenPointer } from '#pages/sandbox/sandboxFieldPointerListen.js';
@@ -92,6 +93,8 @@ export function bindPointerEvents(sim) {
   // The Place_Tool's tap, Shift+click, and the Centre_Place: the armed element on the Focal_Slab.
   const place = createPlacer({ toSlab: (p) => pointerToSlab(sim, p), armed, spawn: spawnAtWorld });
   placer = place;
+  // A placement selects its atom: refresh the Inspector and the pH readout, as a Selection change.
+  if (sim.ownerDocument) onAtomPlaced(() => updateInspectorUI());
   // The Erase_Tool's tap: the atom, or the rest of its molecule within the Erase_Window.
   const erase = createEraser({
     moleculeOf: clusterIds,
