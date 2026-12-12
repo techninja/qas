@@ -72,9 +72,13 @@ export const cliEvents = (err) =>
     .filter((l) => l.startsWith('CE\t'))
     .map((l) => l.split('\t').slice(1))
     .map((c) => [...c.slice(0, 8).map(Number), CAUSES.indexOf(c[8]), Number(c[9])]);
-/** `[frame, slot, op, reason]` of each `[tickle] …: reason` rejection line. @param {string} err */
+/**
+ * `[frame, slot, op, reason]` of each `[tickle] …: reason` rejection line; an
+ * `unbound` or `noNuclide` line's `(…)` hint (task 11.4) is not part of it.
+ * @param {string} err
+ */
 export const cliRejections = (err) =>
-  [...err.matchAll(/^\[tickle\] frame (\d+) slot (\d+) (\S+): (\w+)$/gm)].map((m) => [
+  [...err.matchAll(/^\[tickle\] frame (\d+) slot (\d+) (\S+): (\w+)(?: \(.*\))?$/gm)].map((m) => [
     Number(m[1]),
     Number(m[2]),
     m[3],

@@ -69,7 +69,8 @@ afterEach(() => {
 
 test('op names and result codes follow the kernel enums', () => {
   assert.deepEqual(TICKLE_OPS, ['+e', '-e', '+p', '-p', '+n', '-n']);
-  assert.equal(TICKLE_RESULTS.length, 11);
+  assert.equal(TICKLE_RESULTS.length, 12);
+  assert.equal(TICKLE_RESULTS[11], 'unbound');
   kernel.wasm_init();
   kernel.wasm_load_scene(SCENE);
   assert.equal(TICKLE_RESULTS[kernel.wasm_tickle(3, 2)], 'layerOff');

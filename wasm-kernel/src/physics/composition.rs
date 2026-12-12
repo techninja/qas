@@ -13,6 +13,13 @@
 // nuclide resolved from the stored mass (`natural_nuclide`), so H stored at
 // mass 2.0 is ²H. No atom column, element index, charge or table changes, so
 // an existing scene loads exactly the state it loaded before this feature.
+//
+// Nuclides (task 11.3, D13). `Composition::nuclide` is a Full_Tier row
+// (`nuclides::find_state`), so any listed nucleus has one; its mass and
+// stability come from its Detailed_Tier entry when it has one
+// (`nuclides::mass_u`, `is_stable`). Natural_Mode resolves against the
+// Detailed_Tier first (`natural_nuclide`), so every catalog atom keeps the
+// nuclide it had with the Detailed_Tier alone.
 // The catalog loader takes the net charge from the Formal_Charge fragments
 // (design D9, `qeq::assign_formal`) with an integer partial charge kept on
 // its own atom (`load_nets`); the legacy JSON loader and `wasm_add_atom`,
@@ -43,14 +50,15 @@
 // load for a labelled SMILES atom, and `state_hash` does not read the
 // composition. The Snapshot v2 reads it, layer on or off, through the
 // read-only `snapshot_rows` (`get_composition`, task 1.11) outside the step.
-use super::nuclides::{self, NUCLIDES};
+use super::nuclides::{self, full};
 use super::types::*;
 pub use super::composition_api::{apply_op, Cause, CompError, CompEvent, Op, Origin};
 
 /// `Composition::n` of a Natural_Mode atom: the stored mass stands and the
 /// neutron count is that of its nuclide (Req 2.3).
 pub const N_NATURAL: i16 = -1;
-/// `Composition::nuclide` of an atom whose (Z, N) is not in the Nuclide_Table.
+/// `Composition::nuclide` of an atom whose (Z, N) is in neither tier of the
+/// Nuclide_Table.
 pub const NO_NUCLIDE: u16 = u16::MAX;
 /// Electron rest mass in u (CODATA 2018: 5.485 799 090 65(16)×10⁻⁴ u,
 /// https://physics.nist.gov/cgi-bin/cuu/Value?meu).
@@ -82,7 +90,9 @@ pub struct Composition {
     pub n: Vec<i16>,
     /// Electrons.
     pub ne: Vec<u8>,
-    /// Index in `nuclides::NUCLIDES` (ground state or isomer), or `NO_NUCLIDE`.
+    /// Full_Tier row of the slot's state (ground state or isomer;
+    /// `nuclides::find_state`, task 11.3), or `NO_NUCLIDE`.
+    /// `nuclides::detailed` gives its Detailed_Tier entry when it has one.
     pub nuclide: Vec<u16>,
     /// Unsupported_Element marker (Req 4.2): Z has no Element_Table row.
     pub unsupported: Vec<bool>,
@@ -126,24 +136,22 @@ pub fn symbol(z: u8) -> &'static str { SYMBOLS.get(z as usize).copied().unwrap_o
 /// Z of an element symbol (1–118), case-sensitive.
 pub fn z_of_symbol(sym: &str) -> Option<u8> { (1..SYMBOLS.len()).find(|&z| SYMBOLS[z] == sym).map(|z| z as u8) }
 
-/// The Natural_Mode nuclide of Z without a stored mass: the most abundant
-/// tabulated isotope, else the longest-lived tabulated ground state (²¹⁰Po for
-/// Po, which has no primordial isotope), else None.
+/// The Natural_Mode nuclide of Z without a stored mass (Full_Tier row): the
+/// most abundant isotope (NUBASE2020), else the longest-lived bound ground
+/// state (²⁰⁹Po for Po, which has no primordial isotope), else None (Z 0 or
+/// above 118). For every Element_Table element this is the Detailed_Tier's
+/// most abundant entry, as before task 11.3; natural Pb is ²⁰⁸Pb, which the
+/// Detailed_Tier (²⁰⁶Pb only) does not hold.
 pub fn natural_index(z: u8) -> Option<u16> {
-    nuclides::most_abundant(z).or_else(|| {
-        let mut best: Option<usize> = None;
-        for (k, e) in NUCLIDES.iter().enumerate() {
-            if e.z != z || e.isomer != 0 { continue; }
-            if best.map_or(true, |b| e.half_life_s > NUCLIDES[b].half_life_s) { best = Some(k); }
-        }
-        best.map(|k| k as u16)
-    })
+    if z == 0 { return None; }
+    nuclides::most_abundant(z).or_else(|| nuclides::longest_lived(z))
 }
 
 /// Mass number on the line of β-stability, A = Z·(1.98 + 0.0155·A^(2/3))
 /// solved by fixed-point iteration from A = 2Z (the liquid-drop valley; an
 /// Illustrative_Marker quantity). Used only for a Z with no tabulated nuclide
-/// and no Element_Table row; ≥ max(Z, 1).
+/// and no Element_Table row, which since the Full_Tier (task 11.3) means Z 0
+/// or Z above 118; ≥ max(Z, 1).
 pub fn stability_a(z: u8) -> u16 {
     let zf = z as f64;
     let mut a = 2.0 * zf;
@@ -156,23 +164,31 @@ pub fn stability_a(z: u8) -> u16 {
 
 /// Natural_Mode mass of Z in u: the Element_Table standard atomic weight
 /// (`layout::el_mass`) for an element with a row, else the neutral-atom mass
-/// of `natural_index(z)`, else `stability_a(z)`.
+/// of `natural_index(z)` (every Z from 1 to 118 has one), else `stability_a(z)`.
 pub fn standard_mass(z: u8) -> f64 {
     if let Some(el) = el_of_z(z) { return crate::layout::el_mass(el); }
     match natural_index(z) {
-        Some(k) => NUCLIDES[k as usize].mass_u,
+        Some(k) => nuclides::mass_u(k),
         None => stability_a(z) as f64,
     }
 }
 
-/// Nuclide of a Natural_Mode atom of Z with stored mass `mass`: the tabulated
-/// ground state with A = round(mass) (²H for an H stored at 2.0), else
-/// `natural_index(z)` (⁷⁹Br for Br at 79.904), else `NO_NUCLIDE`.
+/// Nuclide (Full_Tier row) of a Natural_Mode atom of Z with stored mass
+/// `mass`, Detailed_Tier first (D13):
+/// 1. the ground state with A = round(mass) when it has a Detailed_Tier entry
+///    (²H for an H stored at 2.0, ³H at 3.016);
+/// 2. else `natural_index(z)`, the natural isotope: ⁷⁹Br for Br at 79.904,
+///    whose A = 80 is the Full_Tier-only ⁸⁰Br, and ⁶⁴Zn for Zn at 65.38;
+/// 3. else `NO_NUCLIDE`.
+/// The stored-mass match reads the Detailed_Tier only, because a stored mass
+/// is a standard atomic weight or one of the curated isotopes; matched in the
+/// Full_Tier, a weight would land on a radioactive neighbour (⁸⁰Br, ⁶⁵Zn).
 pub fn natural_nuclide(z: u8, mass: f64) -> u16 {
     if z == 0 { return NO_NUCLIDE; }
     let a = libm::round(mass);
     if a >= z as f64 && a < u16::MAX as f64 {
-        if let Some(k) = nuclides::find(z, a as u16 - z as u16) { return k; }
+        let k = nuclides::find(z, a as u16 - z as u16).filter(|&k| nuclides::detailed(k).is_some());
+        if let Some(k) = k { return k; }
     }
     natural_index(z).unwrap_or(NO_NUCLIDE)
 }
@@ -190,7 +206,7 @@ pub fn neutrons(st: &State, slot: usize) -> u16 {
             let z = c.z[slot] as f64;
             if a.is_finite() && a > z { (a - z).min(u16::MAX as f64) as u16 } else { 0 }
         }
-        k => NUCLIDES[k as usize].n,
+        k => full::n(k) as u16,
     }
 }
 
@@ -198,11 +214,11 @@ pub fn neutrons(st: &State, slot: usize) -> u16 {
 pub fn net_charge(st: &State, slot: usize) -> i16 { st.comp.z[slot] as i16 - st.comp.ne[slot] as i16 }
 
 /// Nuclide symbol of `slot`: mass number, `m` for an isomer, element symbol
-/// (`2H`, `14C`, `24mNa`, `206Pb`).
+/// of Z for any Z (`2H`, `14C`, `24mNa`, `208Pb`, `128Xe`).
 pub fn nuclide_label(st: &State, slot: usize) -> String {
     let z = st.comp.z[slot];
     let a = z as u32 + neutrons(st, slot) as u32;
-    let isomer = st.comp.nuclide[slot] != NO_NUCLIDE && NUCLIDES[st.comp.nuclide[slot] as usize].isomer > 0;
+    let isomer = st.comp.nuclide[slot] != NO_NUCLIDE && full::isomer(st.comp.nuclide[slot]) > 0;
     format!("{a}{}{}", if isomer { "m" } else { "" }, symbol(z))
 }
 
@@ -216,12 +232,17 @@ pub const SNAP_COMP_STRIDE: usize = 5;
 pub const SNAP_UNSUPPORTED: u8 = 1;
 /// `flags` bit: Natural_Mode (`N_NATURAL`); `n` is the nuclide's N.
 pub const SNAP_NATURAL: u8 = 2;
-/// `flags` bit: the slot's nuclide is tabulated and not stable.
+/// `flags` bit: the slot's nuclide is tabulated and not stable
+/// (`nuclides::is_stable`, either tier).
 pub const SNAP_RADIOACTIVE: u8 = 4;
 /// `flags` bit: the slot's nuclide is an isomer (`24mNa`).
 pub const SNAP_ISOMER: u8 = 8;
-/// `flags` bit: (Z, N) is not in the Nuclide_Table (`NO_NUCLIDE`).
+/// `flags` bit: (Z, N) is in neither tier of the Nuclide_Table (`NO_NUCLIDE`).
 pub const SNAP_UNTABULATED: u8 = 16;
+/// `flags` bit: the nuclide's mass or half-life is estimated from
+/// systematics (AME2020 / NUBASE2020 `#`; task 11.3), shown with an
+/// Illustrative_Marker.
+pub const SNAP_ESTIMATED: u8 = 32;
 
 /// The Snapshot `flags` of `slot` (`SNAP_*` bits).
 pub fn snapshot_flags(st: &State, slot: usize) -> u8 {
@@ -231,9 +252,9 @@ pub fn snapshot_flags(st: &State, slot: usize) -> u8 {
     match c.nuclide[slot] {
         NO_NUCLIDE => f |= SNAP_UNTABULATED,
         k => {
-            let e = &NUCLIDES[k as usize];
-            if !e.is_stable() { f |= SNAP_RADIOACTIVE; }
-            if e.isomer > 0 { f |= SNAP_ISOMER; }
+            if !nuclides::is_stable(k) { f |= SNAP_RADIOACTIVE; }
+            if full::isomer(k) > 0 { f |= SNAP_ISOMER; }
+            if full::is_estimated(k) { f |= SNAP_ESTIMATED; }
         }
     }
     f
@@ -422,9 +443,10 @@ pub fn load_compositions(st: &mut State, placed: &[usize], labels: &[crate::layo
 ///   temperature, not an LJ column, and is left alone);
 /// * mass: Natural_Mode keeps the stored mass while the element is
 ///   unchanged and supported, else `standard_mass(z)`; an explicit N takes
-///   the Nuclide_Table neutral-atom mass (the slot's isomer when it already
-///   holds one of this (Z, N)) plus (e − Z)·m_e, or Z + N u when (Z, N) is
-///   not tabulated;
+///   the Nuclide_Table neutral-atom mass (`nuclides::mass_u`: the
+///   Detailed_Tier entry's, else the Full_Tier row's; the slot's isomer when
+///   it already holds one of this (Z, N)) plus (e − Z)·m_e, or Z + N u when
+///   (Z, N) is in neither tier;
 /// * net charge Z − e: the partial charge `atoms[b+10]` and the Formal_Charge
 ///   shift by its change since the last derive (`Composition::net`), so the
 ///   existing partial-charge model keeps running on top of it (D3);
@@ -443,9 +465,9 @@ pub fn derive(st: &mut State, slot: usize) {
     } else {
         let nu = n as u16;
         let cur = st.comp.nuclide[slot];
-        let same = cur != NO_NUCLIDE && NUCLIDES[cur as usize].z == z && NUCLIDES[cur as usize].n == nu;
+        let same = cur != NO_NUCLIDE && full::z(cur) == z && full::n(cur) as u16 == nu;
         let k = if same { cur } else { nuclides::find(z, nu).unwrap_or(NO_NUCLIDE) };
-        let neutral = if k == NO_NUCLIDE { (z as f64 + nu as f64).max(1.0) } else { NUCLIDES[k as usize].mass_u };
+        let neutral = if k == NO_NUCLIDE { (z as f64 + nu as f64).max(1.0) } else { nuclides::mass_u(k) };
         (neutral + (ne as f64 - z as f64) * M_E_U, k)
     };
     st.el_idx[slot] = el;
@@ -499,17 +521,42 @@ mod tests {
 
     #[test]
     fn natural_nuclides_follow_the_stored_mass() {
-        let name = |k: u16| { let e = &NUCLIDES[k as usize]; (e.sym, e.a()) };
-        assert_eq!(name(natural_nuclide(1, 1.008)), ("H", 1));
-        assert_eq!(name(natural_nuclide(1, 1.0)), ("H", 1));
-        assert_eq!(name(natural_nuclide(1, 2.0)), ("H", 2));
-        assert_eq!(name(natural_nuclide(17, 35.45)), ("Cl", 35));
-        assert_eq!(name(natural_nuclide(35, 79.904)), ("Br", 79));
-        assert_eq!(name(natural_nuclide(26, 55.845)), ("Fe", 56));
-        assert_eq!(name(natural_nuclide(84, 1.0)), ("Po", 210));
-        assert_eq!(natural_nuclide(30, 65.38), NO_NUCLIDE);
-        assert_eq!(natural_nuclide(0, 1.0), NO_NUCLIDE);
-        assert_eq!(natural_index(82).map(name), Some(("Pb", 206)));
+        let name = |k: u16| (symbol(full::z(k)), full::z(k) as u16 + full::n(k) as u16, full::isomer(k));
+        assert_eq!(name(natural_nuclide(1, 1.008)), ("H", 1, 0));
+        assert_eq!(name(natural_nuclide(1, 1.0)), ("H", 1, 0));
+        assert_eq!(name(natural_nuclide(1, 2.0)), ("H", 2, 0));
+        assert_eq!(name(natural_nuclide(1, 4.0)), ("H", 1, 0), "⁴H is listed but has no Detailed_Tier entry");
+        assert_eq!(name(natural_nuclide(17, 35.45)), ("Cl", 35, 0));
+        // Detailed_Tier first: A = 80 is the Full_Tier-only ⁸⁰Br (17.68 min).
+        assert!(nuclides::find(35, 45).is_some_and(|k| nuclides::detailed(k).is_none()));
+        assert_eq!(name(natural_nuclide(35, 79.904)), ("Br", 79, 0));
+        assert_eq!(name(natural_nuclide(26, 55.845)), ("Fe", 56, 0));
+        assert_eq!(name(natural_nuclide(53, 126.904)), ("I", 127, 0));
+        // Elements beyond the Detailed_Tier take the natural isotope from the
+        // Full_Tier, whatever the stored mass.
+        assert_eq!(name(natural_nuclide(84, 1.0)), ("Po", 209, 0), "longest-lived Po");
+        assert_eq!(name(natural_nuclide(30, 65.38)), ("Zn", 64, 0), "not ⁶⁵Zn");
+        assert_eq!(name(natural_nuclide(54, 131.293)), ("Xe", 132, 0));
+        assert_eq!(natural_index(82).map(name), Some(("Pb", 208, 0)));
+        assert_eq!(natural_index(118).map(name), Some(("Og", 295, 0)));
+        assert_eq!((natural_nuclide(0, 1.0), natural_index(0), natural_index(119)), (NO_NUCLIDE, None, None));
+    }
+
+    #[test]
+    fn natural_isotopes_of_the_element_table_are_detailed_tier_entries() {
+        // Every Element_Table element resolves as it did with the Detailed_Tier
+        // alone: its most abundant Detailed_Tier entry (task 1.6's rule).
+        use nuclides::NUCLIDES;
+        for &z in Z_OF_EL.iter() {
+            let mut best: Option<usize> = None;
+            for (d, e) in NUCLIDES.iter().enumerate() {
+                if e.z != z || e.isomer != 0 || e.abundance <= 0.0 { continue; }
+                if best.map_or(true, |b| e.abundance > NUCLIDES[b].abundance) { best = Some(d); }
+            }
+            let want = nuclides::full_row(best.unwrap() as u16);
+            assert_eq!(natural_index(z), Some(want), "Z {z}");
+            assert_eq!(natural_nuclide(z, standard_mass(z)), want, "Z {z} at its standard weight");
+        }
     }
 
     #[test]

@@ -40,11 +40,26 @@
 // from the Nuclide_Table neutral-atom masses, dE = (M_after − M_before ∓
 // m_particle)·c² with the atom masses of the explicit-N formula (`derive`);
 // adding a nucleon gives −S (the separation energy released), removing one
-// +S. Electron ops: the binding energy is the ionization energy or electron
-// affinity, which no committed Reference_Table carries yet, so dE is NaN
-// (not tabulated) for them.
+// +S. The masses are the Detailed_Tier entry's where there is one and the
+// Full_Tier row's otherwise (`nuclides::mass_u`, task 11.3). Electron ops:
+// the binding energy is the ionization energy or electron affinity, which no
+// committed Reference_Table carries yet, so dE is NaN (not tabulated) for
+// them.
+//
+// Two tiers (task 11.3, Req 26.10). A nucleon op is accepted when the new
+// (Z, N) has a Full_Tier ground state that is not a Particle_Unbound_Nuclide
+// and Z ≤ 118 (`nuclides::is_bound`, `max_z`): ¹²⁷I + p gives ¹²⁸Xe and
+// ¹²⁷I + n gives ¹²⁸I.
+//
+// Unbound nuclides (task 11.4, Req 27.2–27.4). A listed resonance (⁴H, ⁵He,
+// ⁸C) is `Unbound` (11), a (Z, N) outside the listed N range of its Z (²He,
+// ¹⁴⁸I) is `NoNuclide` (8), and Z above 118 is `ZAboveMax` (4).
+// `rejection_hint` gives the target (Z, N) of such a rejection with its
+// `nuclides::BoundHint` (the listed and bound ranges, the nearest bound N and
+// what it sheds); `wasm_tickle_hint` and the CLI `[tickle]` line carry it to
+// the Inspector's teaching reason.
 use super::composition::{self, NO_NUCLIDE, N_NATURAL, M_E_U};
-use super::nuclides::{self, NUCLIDES};
+use super::nuclides::{self, full, BoundHint};
 use super::types::*;
 
 /// Composition_Events kept per frame (design D2); more are counted in
@@ -110,7 +125,7 @@ pub enum CompError {
     BadOp = 2,
     /// Z would fall below 1.
     ZBelowOne = 3,
-    /// Z would exceed the Nuclide_Table's largest Z (`nuclides::max_z`).
+    /// Z would exceed the Nuclide_Table's largest Z (`nuclides::max_z`, 118).
     ZAboveMax = 4,
     /// N would fall below 0.
     NNegative = 5,
@@ -118,24 +133,29 @@ pub enum CompError {
     NeNegative = 6,
     /// e would exceed 255 (the `Composition::ne` range).
     NeOverflow = 7,
-    /// The new (Z, N) is not in the Nuclide_Table (nucleon ops).
+    /// The new (Z, N) is outside the listed ground-state N range of its Z
+    /// (nucleon ops; `full::n_range`), so the kernel counts it as a
+    /// Particle_Unbound_Nuclide (Req 27.1).
     NoNuclide = 8,
     /// The Subatomic_Layer is off (`tickle` only).
     LayerOff = 9,
     /// `st.pending_ops` is full (`tickle` only; counted).
     QueueFull = 10,
+    /// The new (Z, N) is a listed Particle_Unbound_Nuclide, a resonance such
+    /// as ⁴H (nucleon ops; `full::is_unbound`).
+    Unbound = 11,
 }
 
 impl CompError {
-    pub const ALL: [CompError; 10] = [CompError::BadSlot, CompError::BadOp, CompError::ZBelowOne,
+    pub const ALL: [CompError; 11] = [CompError::BadSlot, CompError::BadOp, CompError::ZBelowOne,
         CompError::ZAboveMax, CompError::NNegative, CompError::NeNegative, CompError::NeOverflow,
-        CompError::NoNuclide, CompError::LayerOff, CompError::QueueFull];
+        CompError::NoNuclide, CompError::LayerOff, CompError::QueueFull, CompError::Unbound];
     pub fn code(self) -> u8 { self as u8 }
     pub fn from_code(code: u8) -> Option<CompError> { CompError::ALL.into_iter().find(|e| e.code() == code) }
     /// The name the CLI prints and the worker returns (`badSlot`, `zBelowOne`, …).
     pub fn name(self) -> &'static str {
         ["badSlot", "badOp", "zBelowOne", "zAboveMax", "nNegative", "neNegative", "neOverflow",
-         "noNuclide", "layerOff", "queueFull"][self as usize - 1]
+         "noNuclide", "layerOff", "queueFull", "unbound"][self as usize - 1]
     }
 }
 
@@ -202,7 +222,9 @@ fn current(st: &State, slot: usize) -> (u8, u16, u8) {
 
 /// The composition `op` makes of `c`, or why it is invalid (Req 3.6). An
 /// electron op keeps (Z, N), so the Nuclide_Table check applies to nucleon
-/// ops only.
+/// ops only: the new (Z, N) must have a bound Full_Tier ground state
+/// (Req 26.10). It is `NoNuclide` outside the listed N range of Z and
+/// `Unbound` for a listed Particle_Unbound_Nuclide (Req 27.2).
 pub fn target(c: (u8, u16, u8), op: Op) -> Result<(u8, u16, u8), CompError> {
     let (dz, dn, de) = op.delta();
     let (z, n, e) = (c.0 as i32 + dz, c.1 as i32 + dn, c.2 as i32 + de);
@@ -212,8 +234,27 @@ pub fn target(c: (u8, u16, u8), op: Op) -> Result<(u8, u16, u8), CompError> {
     if e < 0 { return Err(CompError::NeNegative); }
     if e > u8::MAX as i32 { return Err(CompError::NeOverflow); }
     let t = (z as u8, n as u16, e as u8);
-    if op.nucleon() && nuclides::find(t.0, t.1).is_none() { return Err(CompError::NoNuclide); }
+    if op.nucleon() {
+        match nuclides::find(t.0, t.1) {
+            None => return Err(CompError::NoNuclide),
+            Some(k) if full::is_unbound(k) => return Err(CompError::Unbound),
+            Some(_) => {}
+        }
+    }
     Ok(t)
+}
+
+/// The target (Z, N) of `op` on `slot`, after the ops already queued for it,
+/// with its `BoundHint`, when the op is rejected as `Unbound` or `NoNuclide`
+/// (task 11.4); None for any other outcome. It is what the Inspector's
+/// teaching reason and the CLI `[tickle]` line name. Allocates nothing.
+pub fn rejection_hint(st: &State, slot: usize, op: Op) -> Option<(u8, u16, BoundHint)> {
+    live(st, slot).ok()?;
+    let c = projected(st, slot);
+    if !matches!(target(c, op), Err(CompError::Unbound | CompError::NoNuclide)) { return None; }
+    let (dz, dn, _) = op.delta();
+    let (z, n) = ((c.0 as i32 + dz) as u8, (c.1 as i32 + dn) as u16);
+    Some((z, n, nuclides::bound_hint(z, n)?))
 }
 
 fn live(st: &State, slot: usize) -> Result<(), CompError> {
@@ -224,11 +265,12 @@ fn live(st: &State, slot: usize) -> Result<(), CompError> {
 
 /// Neutral-atom mass (u) of (Z, N) as `derive` takes it for an explicit N:
 /// the slot's nuclide `hint` when it is this (Z, N) (an isomer), else the
-/// ground state, else Z + N (Illustrative).
+/// ground state (`nuclides::mass_u`: Detailed_Tier first, then Full_Tier),
+/// else Z + N (Illustrative).
 fn nuclear_mass(z: u8, n: u16, hint: u16) -> f64 {
-    let same = hint != NO_NUCLIDE && NUCLIDES[hint as usize].z == z && NUCLIDES[hint as usize].n == n;
+    let same = hint != NO_NUCLIDE && full::z(hint) == z && full::n(hint) as u16 == n;
     let k = if same { Some(hint) } else { nuclides::find(z, n) };
-    match k { Some(k) => NUCLIDES[k as usize].mass_u, None => (z as f64 + n as f64).max(1.0) }
+    match k { Some(k) => nuclides::mass_u(k), None => (z as f64 + n as f64).max(1.0) }
 }
 
 /// Apply `op` to `slot` now and log its Composition_Event; Err with nothing
@@ -406,9 +448,10 @@ mod tests {
             assert_eq!((a.0 + b.0, a.1 + b.1, a.2 + b.2), (0, 0, 0));
         }
         assert_eq!((Op::from_code(6), Op::parse("e"), Op::parse("+E")), (None, None, None));
-        assert_eq!(CompError::ALL.map(CompError::code), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        assert_eq!(CompError::ALL.map(CompError::code), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
         for e in CompError::ALL { assert_eq!(CompError::from_code(e.code()), Some(e)); }
         assert_eq!((CompError::from_code(0), CompError::NoNuclide.name()), (None, "noNuclide"));
+        assert_eq!((CompError::from_code(12), CompError::Unbound.name()), (None, "unbound"));
         assert_eq!([Cause::User, Cause::Decay].map(Cause::name), ["user", "decay"]);
     }
 
@@ -418,12 +461,19 @@ mod tests {
         assert_eq!(target(h1, Op::AddN), Ok((1, 1, 1)));
         assert_eq!(target(h1, Op::RemoveP), Err(CompError::ZBelowOne));
         assert_eq!(target(h1, Op::RemoveN), Err(CompError::NNegative));
-        assert_eq!(target(h1, Op::AddP), Err(CompError::NoNuclide), "²He is not tabulated");
+        assert_eq!(target(h1, Op::AddP), Err(CompError::NoNuclide), "²He is outside the listed ³He–¹⁰He");
         assert_eq!(target((1, 0, 0), Op::RemoveE), Err(CompError::NeNegative));
         assert_eq!(target((1, 0, 255), Op::AddE), Err(CompError::NeOverflow));
-        assert_eq!(target((84, 126, 84), Op::AddP), Err(CompError::ZAboveMax));
-        assert_eq!(target((6, 9, 6), Op::AddE), Ok((6, 9, 7)), "an electron op on an untabulated nucleus");
-        assert_eq!(target((6, 9, 6), Op::RemoveN), Ok((6, 8, 6)), "¹⁵C → ¹⁴C");
+        assert_eq!(target((118, 176, 118), Op::AddP), Err(CompError::ZAboveMax));
+        assert_eq!(target((84, 126, 84), Op::AddP), Ok((85, 126, 84)), "²¹⁰Po → ²¹¹At (Full_Tier)");
+        assert_eq!(target((1, 2, 1), Op::AddN), Err(CompError::Unbound), "⁴H is a listed resonance");
+        assert_eq!(target((1, 6, 1), Op::AddN), Err(CompError::NoNuclide), "⁸H is past the listed ⁷H");
+        assert_eq!(target((53, 94, 53), Op::AddN), Err(CompError::NoNuclide), "¹⁴⁸I is past the listed range");
+        assert_eq!(target((53, 74, 53), Op::AddP), Ok((54, 74, 53)), "¹²⁷I → ¹²⁸Xe");
+        assert_eq!(target((6, 20, 6), Op::AddE), Ok((6, 20, 7)), "an electron op on an untabulated nucleus");
+        assert_eq!(target((6, 18, 6), Op::RemoveN), Err(CompError::Unbound), "²³C is a listed resonance");
+        assert_eq!(target((6, 3, 6), Op::RemoveN), Err(CompError::Unbound), "⁸C sheds two protons");
+        assert_eq!(target((6, 17, 6), Op::RemoveN), Ok((6, 16, 6)), "²³C → ²²C");
     }
 
     #[test]

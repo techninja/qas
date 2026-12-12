@@ -45,13 +45,31 @@ mod wasm_api {
     /// electron, 1 = remove electron, 2 = add proton, 3 = remove proton,
     /// 4 = add neutron, 5 = remove neutron (`composition_api::Op`). Returns 0
     /// when queued, else the `CompError` code with nothing queued: 1 bad slot,
-    /// 2 bad op, 3 Z < 1, 4 Z above the Nuclide_Table, 5 N < 0, 6 e < 0,
-    /// 7 e > 255, 8 (Z, N) not tabulated, 9 Subatomic_Layer off, 10 queue
-    /// full. The next `step_frame` applies the queued ops in order at its
-    /// frame boundary.
+    /// 2 bad op, 3 Z < 1, 4 Z above 118, 5 N < 0, 6 e < 0, 7 e > 255,
+    /// 8 (Z, N) outside the listed N range of Z, 9 Subatomic_Layer off,
+    /// 10 queue full, 11 a listed Particle_Unbound_Nuclide (task 11.4). The
+    /// next `step_frame` applies the queued ops in order at its frame boundary.
     #[wasm_bindgen]
     pub fn wasm_tickle(slot: u32, op: u8) -> u8 {
         STATE.with(|s| composition_api::tickle_code(&mut s.borrow_mut(), slot as usize, op))
+    }
+    /// What the Inspector's teaching reason names when `wasm_tickle(slot, op)`
+    /// returns 11 (unbound) or 8 (noNuclide) (task 11.4, Req 27.3):
+    /// `[z, n, listedMin, listedMax, boundMin, boundMax, nearest, sheds]`,
+    /// the target (Z, N) after the slot's queued ops, the listed and bound
+    /// ground-state N ranges of Z, the nearest bound N, and +k neutrons or −k
+    /// protons shed (`composition_api::rejection_hint`), as f64 like
+    /// `wasm_comp_events`. Empty for any other outcome. Reads the tables only.
+    #[wasm_bindgen]
+    pub fn wasm_tickle_hint(slot: u32, op: u8) -> Vec<f64> {
+        let hint = |st: &State| {
+            let op = composition_api::Op::from_code(op)?;
+            let (z, n, h) = composition_api::rejection_hint(st, slot as usize, op)?;
+            let (l, b) = (h.listed, h.bound);
+            Some(vec![z as f64, n as f64, l.0 as f64, l.1 as f64, b.0 as f64, b.1 as f64, h.nearest as f64,
+                      h.sheds as f64])
+        };
+        STATE.with(|s| hint(&s.borrow()).unwrap_or_default())
     }
     /// The last frame's Composition_Events, `COMP_EVENT_STRIDE` (10) f64 each:
     /// `[frame, slot, z0, n0, ne0, z1, n1, ne1, cause, dE_kj]` (N resolved,
@@ -494,8 +512,9 @@ mod wasm_api {
     /// `[z, n, ne, net, flags]` (subatomic task 1.11, Req 2.7, 5.1). `n` is
     /// resolved (a Natural_Mode atom's nuclide N), `net` = Z − e, `flags` the
     /// `composition::SNAP_*` bits: 1 unsupported, 2 Natural_Mode,
-    /// 4 radioactive, 8 isomer, 16 not in the Nuclide_Table. Read-only, with
-    /// the layer on or off; feeds the Snapshot v2 composition block.
+    /// 4 radioactive, 8 isomer, 16 in neither tier of the Nuclide_Table,
+    /// 32 estimated mass or half-life. Read-only, with the layer on or off;
+    /// feeds the Snapshot v2 composition block.
     #[wasm_bindgen]
     pub fn get_composition() -> Vec<f64> {
         STATE.with(|s| composition::snapshot_rows(&s.borrow()))

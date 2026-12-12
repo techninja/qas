@@ -61,11 +61,12 @@ export { MAX_TRAPS, wasmSetTrap, wasmClearTrap } from '#sim/wasmBridgeTrap.js';
 /**
  * One Composition_API op (`+e -e +p -p +n -n`) on atom `id`, queued by the
  * worker for its next frame boundary (subatomic Req 5.4). Resolves `'ok'`
- * or the reason (`layerOff`, `noNuclide`, …); null without a worker.
- * @returns {Promise<string|null>}
+ * or the reason (`layerOff`, `unbound`, …), with `why` `{ result, hint }`
+ * (task 11.4); null without a worker.
+ * @returns {Promise<any>}
  */
-export function wasmTickle(id, op) {
-  return bridge.client ? bridge.client.tickle(id, op) : Promise.resolve(null);
+export function wasmTickle(id, op, why = false) {
+  return bridge.client ? bridge.client.tickle(id, op, why) : Promise.resolve(null);
 }
 
 /** Bath temperature (K) and Morse scale. */

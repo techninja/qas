@@ -53,6 +53,9 @@
 //! and the next frame applies it at its frame boundary. A rejected tickle
 //! (the Subatomic_Layer off, a bad slot, an invalid op, a full queue) changes
 //! nothing and prints `[tickle] frame <f> slot <s> <op>: <reason>` to stderr.
+//! An `unbound` or `noNuclide` reason (task 11.4) is followed by the
+//! `wasm_tickle_hint` facts of its target, in nuclide notation:
+//! `[tickle] frame 0 slot 3 +n: unbound (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)`.
 //!
 //! A `subatomic` entry turns the Subatomic_Layer on or off mid-run
 //! (`composition_api::set_layer`, the `wasm_set_subatomic` call behind the
@@ -235,8 +238,9 @@ pub fn load(path: &str) -> Result<Vec<Timed>, String> {
 /// tickle, else None.
 pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<String> {
     if let Command::Tickle { slot, op } = cmd {
-        return composition_api::tickle(st, *slot, *op).err()
-            .map(|e| format!("[tickle] frame {} slot {slot} {}: {}", st.frame_count, op.name(), e.name()));
+        let e = composition_api::tickle(st, *slot, *op).err()?;
+        let hint = composition_api::rejection_hint(st, *slot, *op).map_or_else(String::new, hint_text);
+        return Some(format!("[tickle] frame {} slot {slot} {}: {}{hint}", st.frame_count, op.name(), e.name()));
     }
     match cmd {
         Command::Bath { t, morse } => set_bath(st, *t, *morse),
@@ -256,6 +260,17 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         Command::Tickle { .. } => {}
     }
     None
+}
+
+/// The `[tickle]` line's suffix for an `unbound` or `noNuclide` rejection:
+/// ` (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)`, the
+/// `wasm_tickle_hint` row in nuclide notation (task 11.4).
+fn hint_text((z, n, h): (u8, u16, wasm_kernel::physics::nuclides::BoundHint)) -> String {
+    let at = |n: u16| format!("{}{}", z as u16 + n, composition::symbol(z));
+    let shed = format!("{}{}", h.sheds.unsigned_abs(), if h.sheds > 0 { 'n' } else { 'p' });
+    let (lo, hi, a, b, near) = (h.bound.0, h.bound.1, h.listed.0, h.listed.1, h.nearest);
+    format!(" ({} sheds {shed}, nearest bound {}, bound {}-{}, listed {}-{})",
+            at(n), at(near as u16), at(lo as u16), at(hi as u16), at(a as u16), at(b as u16))
 }
 
 #[cfg(test)]
@@ -388,6 +403,16 @@ mod tests {
         assert_eq!(apply(&mut st, &scene, &bad), Some(format!("[tickle] frame 0 slot {MAX_ATOMS} +e: badSlot")));
         step_frame_inner(&mut st);
         assert_eq!((st.n_pending, st.n_comp), (0, 1));
+        // Task 11.4: an unbound or unlisted target names its teaching facts.
+        let h = st.slots.iter().copied().find(|&k| st.comp.z[k] == 1 && st.comp.n[k] < 0).unwrap();
+        let line = |st: &mut State, op| apply(st, &scene, &Command::Tickle { slot: h, op }).unwrap_or_default();
+        assert_eq!(line(&mut st, Op::AddP),
+                   format!("[tickle] frame 1 slot {h} +p: noNuclide (2He sheds 1p, nearest bound 3He, bound 3He-8He, listed 3He-10He)"));
+        assert_eq!(line(&mut st, Op::RemoveN), format!("[tickle] frame 1 slot {h} -n: nNegative"));
+        assert_eq!(line(&mut st, Op::AddN), "", "²H is queued");
+        assert_eq!(line(&mut st, Op::AddN), "", "³H is queued after it");
+        assert_eq!(line(&mut st, Op::AddN),
+                   format!("[tickle] frame 1 slot {h} +n: unbound (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)"));
     }
 
     /// subatomic-expansion task 1.13: a `subatomic` entry parses by `on`,

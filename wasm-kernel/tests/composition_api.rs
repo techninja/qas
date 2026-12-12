@@ -11,16 +11,25 @@
 //! * A mass change keeps m·v and books ΔKE as External_Work.
 //! * The queue applies ops at the frame boundary in queue order; the event
 //!   buffer counts overflow; a layer-off run is unchanged by tickles.
+//! * Two tiers (task 11.3): ¹²⁷I + p → ¹²⁸Xe, ¹²⁷I + n → ¹²⁸I and ¹²⁸I − n →
+//!   ¹²⁷I are accepted with Full_Tier masses and dE where the Detailed_Tier has
+//!   no entry.
+//! * Unbound nuclides (task 11.4): a listed resonance is `unbound`, a target
+//!   outside the listed N range `noNuclide`, Z above 118 `zAboveMax`, and the
+//!   rejection hint names the target, the nearest bound isotope and what it
+//!   sheds, after the slot's queued ops.
 //!
 //! Run: `cargo test --release --features cli --test composition_api`
+use wasm_kernel::layout::el_mass;
 use wasm_kernel::physics::composition::*;
 use wasm_kernel::physics::composition_api::{self as api, tickle, tickle_code, CompStats, CE_DE, COMP_EVENT_STRIDE,
                                             MAX_COMP_EVENTS, MAX_PENDING_OPS, M_N_U, M_P_U, U_C2_KJ_MOL};
-use wasm_kernel::physics::nuclides::{self, NUCLIDES};
+use wasm_kernel::physics::nuclides::{self, full, BoundHint};
 use wasm_kernel::physics::*;
 use wasm_kernel::scenes::{find_scene, load_scene_def, Geometry, Ignition, SceneDef, A, B};
 
 const EL_H: usize = 0;
+const EL_I: usize = 15;
 const EL_O: usize = 3;
 const EL_NA: usize = 5;
 const EL_MG: usize = 6;
@@ -73,7 +82,7 @@ fn momentum(st: &State, slot: usize) -> [f64; 3] {
     let b = slot * ATOM_STRIDE;
     [3, 4, 5].map(|d| st.atoms[b + 9] * st.atoms[b + d])
 }
-fn table_mass(z: u8, n: u16) -> f64 { NUCLIDES[nuclides::find(z, n).unwrap() as usize].mass_u }
+fn table_mass(z: u8, n: u16) -> f64 { nuclides::mass_u(nuclides::find(z, n).unwrap()) }
 fn apply(st: &mut State, slot: usize, op: Op) -> CompEvent { apply_op(st, slot, op, Cause::User).unwrap() }
 fn comp_of(st: &State, slot: usize) -> (u8, u16, u8) { (st.comp.z[slot], neutrons(st, slot), st.comp.ne[slot]) }
 
@@ -130,6 +139,61 @@ fn each_op_changes_its_count_and_the_identity_follows() {
     assert_eq!(log.len(), 8 * COMP_EVENT_STRIDE);
     assert_eq!(&log[..COMP_EVENT_STRIDE - 1], &[0.0, na as f64, 11.0, 12.0, 10.0, 11.0, 12.0, 11.0, 0.0]);
     assert!(log[CE_DE].is_nan());
+}
+
+/// Task 11.3 (Req 26.9, 26.10, 3.5, 4.1): a nucleon op that lands on a bound
+/// Full_Tier nuclide is accepted. Its mass, stability and dE come from the
+/// Full_Tier where the Detailed_Tier has no entry (¹²⁸Xe, ¹²⁸I) and from the
+/// Detailed_Tier where it has one (¹²⁷I); xenon, past the Element_Table rows,
+/// takes the Unsupported_Fallback and its marker.
+#[test]
+fn ops_land_on_every_bound_full_tier_nuclide() {
+    let at = |x: f64| A { x, y: 1200.0, z: 0.0, mass: el_mass(EL_I), charge: 0.0, el: EL_I };
+    let mut st = layer_on(leak_scene(vec![at(300.0), at(1200.0), at(2100.0)], vec![]));
+    let s: Vec<usize> = st.slots.clone();
+    let (xe, i128, i127) = (s[0], s[1], s[2]);
+    let full_mass = |z, n| full::mass_u(nuclides::find(z, n).unwrap());
+    let kev = |kj: f64| kj / U_C2_KJ_MOL * 931_494.102_42;
+    let row = |st: &State, i: usize| snapshot_row(st, i);
+    assert_eq!(s.iter().map(|&i| nuclide_label(&st, i)).collect::<Vec<_>>(), ["127I", "127I", "127I"]);
+
+    // ¹²⁷I + p → ¹²⁸Xe⁺ (stable): the Ne-hosted fallback, marked, Full_Tier mass.
+    let ev = apply(&mut st, xe, Op::AddP);
+    assert_eq!((ev.before, ev.after), ((53, 74, 53), (54, 74, 53)));
+    assert_eq!((nuclide_label(&st, xe), st.el_idx[xe], st.comp.unsupported[xe]), ("128Xe".to_string(), UNSUPPORTED_EL, true));
+    assert!(nuclides::detailed(st.comp.nuclide[xe]).is_none());
+    assert_eq!(mass(&st, xe), full_mass(54, 74) - M_E_U);
+    assert_eq!(row(&st, xe), [54.0, 74.0, 53.0, 1.0, SNAP_UNSUPPORTED as f64], "stable, explicit N");
+    assert_eq!(ev.de_kj, (full_mass(54, 74) - M_E_U - table_mass(53, 74) - M_P_U) * U_C2_KJ_MOL);
+    assert!((kev(ev.de_kj) + 8166.30).abs() < 0.05, "−S_p(¹²⁸Xe) {} keV", kev(ev.de_kj));
+
+    // ¹²⁷I + n → ¹²⁸I: radioactive, t½ 24.99 min, still iodine.
+    let ev = apply(&mut st, i128, Op::AddN);
+    assert_eq!((ev.after, nuclide_label(&st, i128), st.el_idx[i128]), ((53, 75, 53), "128I".to_string(), EL_I));
+    assert_eq!((mass(&st, i128), full::half_life_s(st.comp.nuclide[i128])), (full_mass(53, 75), 1499.4));
+    assert_eq!(row(&st, i128), [53.0, 75.0, 53.0, 0.0, SNAP_RADIOACTIVE as f64]);
+    assert_eq!(ev.de_kj, (full_mass(53, 75) - table_mass(53, 74) - M_N_U) * U_C2_KJ_MOL);
+    assert!((kev(ev.de_kj) + 6826.13).abs() < 0.01, "−S_n(¹²⁸I) {} keV", kev(ev.de_kj));
+
+    // ¹²⁸I − n → ¹²⁷I with N explicit: the Detailed_Tier entry's mass, +S_n.
+    (st.comp.z[i127], st.comp.n[i127], st.comp.ne[i127]) = (53, 75, 53);
+    derive(&mut st, i127);
+    assert_eq!(mass(&st, i127), full_mass(53, 75));
+    let ev = apply(&mut st, i127, Op::RemoveN);
+    assert_eq!((ev.before, ev.after, st.comp.n[i127], mass(&st, i127)), ((53, 75, 53), (53, 74, 53), 74, table_mass(53, 74)));
+    assert!(nuclides::detailed(st.comp.nuclide[i127]).is_some_and(|e| e.mass_u == mass(&st, i127)));
+    assert_eq!(row(&st, i127), [53.0, 74.0, 53.0, 0.0, 0.0]);
+    assert!((kev(ev.de_kj) - 6826.13).abs() < 0.01);
+
+    // The queue accepts the same ops, and the round trips restore natural iodine.
+    assert_eq!((tickle(&mut st, xe, Op::AddN), tickle(&mut st, i128, Op::AddN)), (Ok(()), Ok(())), "¹²⁹Xe, ¹²⁹I");
+    step_frame_inner(&mut st);
+    assert_eq!((nuclide_label(&st, xe), nuclide_label(&st, i128)), ("129Xe".to_string(), "129I".to_string()));
+    for (slot, ops) in [(xe, [Op::RemoveN, Op::RemoveP]), (i128, [Op::RemoveN, Op::RemoveN])] {
+        for op in ops { apply(&mut st, slot, op); }
+        assert_eq!((st.comp.n[slot], mass(&st, slot), st.el_idx[slot], st.comp.unsupported[slot]),
+                   (N_NATURAL, el_mass(EL_I), EL_I, false), "slot {slot} is natural iodine again");
+    }
 }
 
 /// Req 3.8 (Property 4's round trip, by example over every slot and op of
@@ -189,12 +253,15 @@ fn add_then_remove_restores_the_composition_and_the_work() {
 fn invalid_ops_change_nothing_and_name_the_reason() {
     let mut st = layer_on(lone_atoms());
     let s: Vec<usize> = st.slots.clone();
-    let (h, na, ar) = (s[0], s[1], s[4]);
+    let (h, na, t, ar) = (s[0], s[1], s[3], s[4]);
     let free = (0..MAX_ATOMS).find(|&k| !st.active[k]).unwrap();
-    // Bare proton H⁺ (e = 0), an e = 255 ion, and Po (Z = max_z).
-    (st.comp.ne[na], st.comp.z[ar], st.comp.n[ar], st.comp.ne[ar]) = (255, 84, 126, 84);
+    // Bare proton H⁺ (e = 0), an e = 255 ion, ³H, and ²⁹⁵Og (Z = max_z, the
+    // heaviest listed Og).
+    (st.comp.ne[na], st.comp.z[ar], st.comp.n[ar], st.comp.ne[ar]) = (255, 118, 177, 118);
+    (st.comp.z[t], st.comp.n[t], st.comp.ne[t]) = (1, 2, 1);
     derive(&mut st, na);
     derive(&mut st, ar);
+    derive(&mut st, t);
     let mut bare = layer_on(lone_atoms());
     let hp = bare.slots[0];
     apply(&mut bare, hp, Op::RemoveE);
@@ -208,8 +275,11 @@ fn invalid_ops_change_nothing_and_name_the_reason() {
         (false, h, Op::RemoveN, CompError::NNegative),
         (true, hp, Op::RemoveE, CompError::NeNegative),
         (false, na, Op::AddE, CompError::NeOverflow),
+        // ²He and ²⁹⁶Og lie outside the listed N range of their Z (task 11.4).
         (false, h, Op::AddP, CompError::NoNuclide),
         (false, ar, Op::AddN, CompError::NoNuclide),
+        // ⁴H is a listed resonance: its own code.
+        (false, t, Op::AddN, CompError::Unbound),
     ];
     for (on_bare, slot, op, want) in cases {
         let st: &mut State = if on_bare { &mut bare } else { &mut st };
@@ -220,7 +290,8 @@ fn invalid_ops_change_nothing_and_name_the_reason() {
         assert!(snapshot(st) == before, "tickle slot {slot} {op:?}: changed the state");
         assert_eq!(tickle_code(st, slot, op as u8), want.code());
     }
-    assert_eq!(nuclides::max_z(), 84);
+    assert_eq!(nuclides::max_z(), 118);
+    assert!(nuclides::find(1, 3).is_some_and(full::is_unbound));
     // Codes of the queue entry point: bad op code, layer off, queue full (counted).
     let before = snapshot(&st);
     assert_eq!(tickle_code(&mut st, h, 6), CompError::BadOp.code());
@@ -233,6 +304,40 @@ fn invalid_ops_change_nothing_and_name_the_reason() {
     }
     assert_eq!(tickle(&mut st, h, Op::AddE), Err(CompError::QueueFull));
     assert_eq!((st.n_pending, st.comp_stats.queue_full), (MAX_PENDING_OPS, 1));
+}
+
+/// Task 11.4 (Req 27.2–27.4): the rejection hint of an `unbound` or
+/// `noNuclide` op names the target after the slot's queued ops, the listed
+/// and bound N ranges, the nearest bound N and what the nucleus sheds; any
+/// other outcome has none, and reading it changes nothing.
+#[test]
+fn rejection_hints_name_the_target_and_its_nearest_bound_isotope() {
+    let at = |x: f64, el: usize| A { x, y: 1200.0, z: 0.0, mass: el_mass(el), charge: 0.0, el };
+    let mut st = layer_on(leak_scene(vec![at(300.0, EL_H), at(1200.0, EL_I), at(2100.0, EL_I)], vec![]));
+    let s: Vec<usize> = st.slots.clone();
+    let (h, i, i2) = (s[0], s[1], s[2]);
+    let hint = |listed, bound, nearest, sheds| BoundHint { listed, bound, nearest, sheds };
+    // ¹²⁷I with N set to 94 (¹⁴⁷I, the heaviest listed) and to 53 (¹⁰⁶I, the lightest).
+    (st.comp.z[i], st.comp.n[i], st.comp.ne[i]) = (53, 94, 53);
+    (st.comp.z[i2], st.comp.n[i2], st.comp.ne[i2]) = (53, 53, 53);
+    derive(&mut st, i);
+    derive(&mut st, i2);
+    let before = snapshot(&st);
+    assert_eq!(api::rejection_hint(&st, h, Op::RemoveN), None, "¹H − n is nNegative");
+    assert_eq!(tickle(&mut st, h, Op::RemoveN), Err(CompError::NNegative));
+    assert_eq!(api::rejection_hint(&st, h, Op::AddN), None, "accepted");
+    let he2 = api::rejection_hint(&st, h, Op::AddP).unwrap();
+    assert_eq!(he2, (2, 0, hint((1, 8), (1, 6), 1, -1)), "²He: noNuclide, ³He nearest");
+    let (_, _, i148) = api::rejection_hint(&st, i, Op::AddN).unwrap();
+    assert_eq!((tickle(&mut st, i, Op::AddN), i148.listed, i148.nearest, i148.sheds), (Err(CompError::NoNuclide), (53, 94), 94, 1));
+    let (_, _, i105) = api::rejection_hint(&st, i2, Op::RemoveN).unwrap();
+    assert_eq!((tickle(&mut st, i2, Op::RemoveN), i105.sheds), (Err(CompError::NoNuclide), -1));
+    assert!(snapshot(&st) == before, "reading a hint changes nothing");
+    // After two queued +n the slot projects to ³H, so a third names ⁴H.
+    for _ in 0..2 { tickle(&mut st, h, Op::AddN).unwrap(); }
+    assert_eq!(tickle(&mut st, h, Op::AddN), Err(CompError::Unbound));
+    assert_eq!(api::rejection_hint(&st, h, Op::AddN), Some((1, 3, hint((0, 6), (0, 2), 2, 1))), "⁴H sheds a neutron, ³H nearest");
+    assert_eq!(api::rejection_hint(&st, MAX_ATOMS, Op::AddN), None, "bad slot");
 }
 
 /// Req 3.4: m·v is unchanged by a mass change and ΔKE is External_Work,
@@ -284,7 +389,7 @@ fn the_queue_applies_ops_at_the_frame_boundary_in_queue_order() {
     assert_eq!(tickle(&mut st, s[3], Op::AddP), Ok(()));
     assert_eq!(tickle(&mut st, s[1], Op::AddN), Ok(()));
     assert_eq!(tickle(&mut st, s[1], Op::AddN), Ok(()), "²H → ³H after the queued op");
-    assert_eq!(tickle(&mut st, s[1], Op::AddN), Err(CompError::NoNuclide), "⁴H");
+    assert_eq!(tickle(&mut st, s[1], Op::AddN), Err(CompError::Unbound), "⁴H");
     assert_eq!(tickle(&mut st, s[2], Op::RemoveE), Ok(()));
     assert_eq!(tickle(&mut st, s[2], Op::RemoveE), Err(CompError::NeNegative), "the queued op took the electron");
     assert!(st.comp == comp0 && st.n_pending == 4 && st.n_comp == 0, "nothing applies before the boundary");

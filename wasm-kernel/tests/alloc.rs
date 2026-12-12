@@ -591,3 +591,47 @@ fn composition_ops_apply_without_allocating() {
         assert!(st.comp_stats.stale == 0 && st.n_pending == 0, "{id}: {:?}", st.comp_stats);
     }
 }
+
+/// subatomic-expansion task 11.3: the Full_Tier lookups read the
+/// `include_bytes!` blob in place, and ops that land on Full_Tier-only
+/// nuclides (¹²C + p → ¹³N, ⁴⁰Ar + 3p → ⁴³Sc, an Unsupported_Element) run in
+/// the step loop without allocating.
+#[test]
+fn full_tier_lookups_and_ops_allocate_nothing() {
+    use wasm_kernel::physics::composition::{natural_nuclide, nuclide_label, standard_mass};
+    use wasm_kernel::physics::composition_api::{self, tickle, Op};
+    use wasm_kernel::physics::nuclides::{self, full};
+    let mut sink = 0.0f64;
+    let n = count_allocs(|| {
+        for z in 0..=119u8 {
+            for nn in 0..=260u16 {
+                if let Some(k) = nuclides::find(z, nn) {
+                    sink += nuclides::mass_u(k) + nuclides::is_stable(k) as u8 as f64;
+                    sink += nuclides::detailed(k).map_or(0.0, |e| e.mass_u);
+                    for m in full::first_mode(k)..full::first_mode(k) + full::n_modes(k) as u16 {
+                        sink += full::q_kev(k, m).unwrap_or(0.0);
+                    }
+                }
+                sink += nuclides::is_bound(z, nn) as u8 as f64;
+            }
+            sink += standard_mass(z) + natural_nuclide(z, standard_mass(z)) as f64;
+        }
+    });
+    assert_eq!(n, 0, "lookups: {n} allocations");
+    assert!(sink.is_finite());
+    let mut st = loaded("isotope_ch4");
+    composition_api::set_layer(&mut st, true);
+    let (c, ar) = (st.slots[0], st.slots[5]);
+    for round in 0..4 {
+        let op = if round % 2 == 0 { Op::AddP } else { Op::RemoveP };
+        let n = count_allocs(|| {
+            let _ = tickle(&mut st, c, op);
+            for _ in 0..3 { let _ = tickle(&mut st, ar, op); }
+            step_frame_inner(&mut st);
+        });
+        assert_eq!(n, 0, "round {round}: {n} allocations");
+        let want = if round % 2 == 0 { ("13N", "43Sc") } else { ("12C", "40Ar") };
+        assert_eq!((nuclide_label(&st, c), nuclide_label(&st, ar)), (want.0.to_string(), want.1.to_string()));
+    }
+    assert!(st.comp_stats.stale == 0 && st.n_pending == 0 && !st.comp.unsupported[ar], "{:?}", st.comp_stats);
+}

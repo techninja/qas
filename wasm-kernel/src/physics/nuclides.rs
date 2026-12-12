@@ -1,14 +1,27 @@
-// Nuclide_Table (subatomic-expansion Req 7, design D8, task 1.4).
+// Nuclide_Table (subatomic-expansion Req 7, 26; design D8, D13, Components
+// 2 and 14; tasks 1.4, 11.3).
+//
+// Two tiers (D13). The Full_Tier (`full`, `physics::nuclides_full`) holds
+// every NUBASE2020 ground state and long-lived isomer (4378 rows) with mass,
+// half-life, abundance, modes and flags; the Detailed_Tier (`NUCLIDES` and
+// the tables below, 57 entries) adds the ENSDF fed levels, γ cascades and β
+// spectra of the curated scene set. A Nuclide is named by its Full_Tier row
+// index everywhere (`Composition::nuclide`, `find`, `find_state`), and
+// `detailed(k)` follows the row's link to its Detailed_Tier entry. Every value
+// of a Nuclide with a Detailed_Tier entry comes from that entry (`mass_u`,
+// `is_stable`; Req 26.9). The masses agree bit for bit and the stability
+// flags agree (`check.js` and this module's tests).
 //
 // The tables are generated: `scripts/tables/subatomic/build.js` writes
 // `reference/nuclides.subatomic.v1.json` (the single source, with per-entry
 // citations and uncertainties) and `src/tables/nuclides.inc` from AME2020,
-// NUBASE2020 and ENSDF (IAEA LiveChart); `scripts/tables/subatomic/check.js`
-// fails when the include differs from the JSON. Nothing in the step loop
-// reads these tables yet; the Atom_Composition model (task 1.6) and the
-// Decay_Engine (task 3.2) do.
+// NUBASE2020 and ENSDF (IAEA LiveChart), and the Full_Tier files from
+// `reference/nuclides.full.v1.json`; `scripts/tables/subatomic/check.js`
+// fails when an include differs from its JSON. Nothing in the step loop
+// reads these tables except through a Composition_API op at the frame
+// boundary; the Decay_Engine (task 3.2) will.
 //
-// Layout: `NUCLIDES` sorted by (Z, A, isomer); each radioactive entry owns
+// Detailed layout: `NUCLIDES` sorted by (Z, A, isomer); each radioactive entry owns
 // `n_modes` consecutive `DECAY_MODES`, each mode `n_levels` consecutive
 // `DECAY_LEVELS` (the daughter levels it feeds, branch = fraction of the
 // mode), and each level `n_gammas` consecutive `GAMMAS_KEV` (its dominant γ
@@ -104,35 +117,107 @@ impl DecayLevel {
     }
 }
 
-/// Index in `NUCLIDES` of the (Z, N) ground state, if tabulated.
-pub fn find(z: u8, n: u16) -> Option<u16> { find_state(z, n, 0) }
+pub use super::nuclides_full as full;
+/// Full_Tier row of the (Z, N) ground state, if listed (`full::find`, a
+/// binary search over the rows of Z).
+pub use super::nuclides_full::find;
+/// Full_Tier row of the (Z, N) state `isomer` (0 = ground), if listed.
+pub use super::nuclides_full::find_state;
+/// Full_Tier row of the most abundant isotope of Z (NUBASE2020), if Z has a
+/// primordial isotope; for every Element_Table element it has a
+/// Detailed_Tier entry.
+pub use super::nuclides_full::most_abundant;
+/// Full_Tier row of the longest-lived bound ground state of Z.
+pub use super::nuclides_full::longest_lived;
 
-/// Index in `NUCLIDES` of the (Z, N) state `isomer` (0 = ground), if tabulated.
-pub fn find_state(z: u8, n: u16, isomer: u8) -> Option<u16> {
-    NUCLIDES.iter().position(|e| e.z == z && e.n == n && e.isomer == isomer).map(|k| k as u16)
+/// The Detailed_Tier entry of Full_Tier row k, if it has one (D13).
+pub fn detailed(k: u16) -> Option<&'static Nuclide> {
+    if full::flags(k) & full::FULL_FLAG_DETAILED == 0 { return None; }
+    let links = &full::FULL_TO_DETAILED;
+    links.binary_search_by_key(&k, |l| l.0).ok().map(|i| &NUCLIDES[links[i].1 as usize])
 }
 
-/// Index of the most abundant isotope of Z (the Natural_Mode neutron count,
-/// Req 2.3), if the table has a primordial isotope of Z.
-pub fn most_abundant(z: u8) -> Option<u16> {
-    let mut best: Option<usize> = None;
-    for (k, e) in NUCLIDES.iter().enumerate() {
-        if e.z != z || e.isomer != 0 || e.abundance <= 0.0 { continue; }
-        if best.map_or(true, |b| e.abundance > NUCLIDES[b].abundance) { best = Some(k); }
+/// Full_Tier row of Detailed_Tier entry `d` (`NUCLIDES[d]`), for example a
+/// Detailed `DecayMode::daughter`. The links are in Detailed_Tier order.
+pub fn full_row(d: u16) -> u16 { full::FULL_TO_DETAILED[d as usize].0 }
+
+/// Neutral-atom mass (u) of Full_Tier row k: the Detailed_Tier entry's when it
+/// has one, else the Full_Tier's (an isomer includes its excitation).
+pub fn mass_u(k: u16) -> f64 { detailed(k).map_or_else(|| full::mass_u(k), |e| e.mass_u) }
+
+/// Row k is stable: by its Detailed_Tier entry when it has one, else by the
+/// Full_Tier flag (NUBASE2020 `stbl`; ²⁰⁸Pb is stable though it lists an α
+/// `?` mode).
+pub fn is_stable(k: u16) -> bool { detailed(k).map_or_else(|| full::is_stable(k), |e| e.is_stable()) }
+
+/// (Z, N) has a listed ground state that is not a Particle_Unbound_Nuclide:
+/// a nucleon op may land on it (Req 26.10).
+pub fn is_bound(z: u8, n: u16) -> bool { find(z, n).is_some_and(|k| !full::is_unbound(k)) }
+
+/// Largest Z in the table, 118 (Req 4.3: every Z up to it is representable).
+pub fn max_z() -> u8 { full::FULL_MAX_Z }
+
+/// What a teaching reason names for a (Z, N) a nucleon op cannot land on
+/// (task 11.4, Req 27.3; design Component 14), read from the Full_Tier so the
+/// page needs no table of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BoundHint {
+    /// The listed ground-state N range of Z (`full::n_range`); a (Z, N)
+    /// outside it is `noNuclide`.
+    pub listed: (u8, u8),
+    /// The smallest and largest N of a bound ground state of Z. Past them lie
+    /// the proton and the neutron drip line.
+    pub bound: (u8, u8),
+    /// N of the bound ground state of Z nearest N. Of two at the same
+    /// distance, the one towards stability: fewer neutrons when the nucleus
+    /// sheds neutrons, more when it sheds protons.
+    pub nearest: u8,
+    /// What it sheds: +k neutrons or −k protons. For a listed resonance, its
+    /// first direct n or p mode (⁴H +1, ⁵H +2, ⁶Be −2); otherwise the side of
+    /// the listed range N lies on (+1 above its middle, −1 below).
+    pub sheds: i8,
+}
+
+/// Nucleons a direct-emission mode kind emits: +k neutrons (n … 4n), −k
+/// protons (p … 3p), None for any other kind.
+fn direct_emission(code: u8) -> Option<i8> {
+    match code {
+        full::FULL_KIND_N..=full::FULL_KIND_FOUR_N => Some((code - full::FULL_KIND_N + 1) as i8),
+        full::FULL_KIND_P..=full::FULL_KIND_THREE_P => Some(-((code - full::FULL_KIND_P + 1) as i8)),
+        _ => None,
     }
-    best.map(|k| k as u16)
 }
 
-/// Largest Z in the table (Req 4.3: every Z up to it must be representable).
-pub fn max_z() -> u8 { NUCLIDES.iter().map(|e| e.z).max().unwrap_or(0) }
+/// The `BoundHint` of (Z, N), or None above Z 118. Scans the rows of Z only
+/// (at most 85); called for a rejected op, never in the step loop.
+pub fn bound_hint(z: u8, n: u16) -> Option<BoundHint> {
+    let listed = full::n_range(z)?;
+    let modes = |k: u16| full::first_mode(k)..full::first_mode(k) + full::n_modes(k) as u16;
+    let direct = find(z, n).and_then(|k| modes(k).find_map(|m| direct_emission(full::kind(m))));
+    let side = if 2 * n as u32 > listed.0 as u32 + listed.1 as u32 { 1 } else { -1 };
+    let sheds = direct.unwrap_or(side);
+    let dist = |m: u8| (m as i32 - n as i32).abs();
+    let (mut bound, mut nearest): (Option<(u8, u8)>, Option<u8>) = (None, None);
+    for k in full::rows_of(z).map(|k| k as u16) {
+        if full::isomer(k) != 0 || full::is_unbound(k) { continue; }
+        let m = full::n(k);
+        // The rows ascend in N, so a later row at the same distance has more neutrons.
+        bound = Some(bound.map_or((m, m), |(lo, _)| (lo, m)));
+        if nearest.map_or(true, |b| dist(m) < dist(b) || (dist(m) == dist(b) && sheds < 0)) { nearest = Some(m); }
+    }
+    Some(BoundHint { listed, bound: bound?, nearest: nearest?, sheds })
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// The Detailed_Tier entry of the (Z, N) state `isomer`.
+    fn entry(z: u8, n: u16, isomer: u8) -> &'static Nuclide { detailed(find_state(z, n, isomer).unwrap()).unwrap() }
+
     #[test]
     fn tritium_row_is_the_sourced_one() {
-        let t = &NUCLIDES[find(1, 2).unwrap() as usize];
+        let t = entry(1, 2, 0);
         assert_eq!((t.sym, t.a(), t.mass_u, t.mass_unc_u), ("H", 3, 3.01604928132, 8e-11));
         assert_eq!(t.half_life_s, 12.32 * (365.24219878 * 86400.0));
         let [m] = t.modes() else { panic!("one mode") };
@@ -148,15 +233,72 @@ mod tests {
 
     #[test]
     fn natural_isotopes_and_isomers() {
-        let ab = |z| { let e = &NUCLIDES[most_abundant(z).unwrap() as usize]; (e.sym, e.a()) };
+        let ab = |z| { let e = detailed(most_abundant(z).unwrap()).unwrap(); (e.sym, e.a()) };
         assert_eq!([ab(1), ab(2), ab(3), ab(6), ab(11), ab(19), ab(26)],
                    [("H", 1), ("He", 4), ("Li", 7), ("C", 12), ("Na", 23), ("K", 39), ("Fe", 56)]);
-        let m = &NUCLIDES[find_state(11, 13, 1).unwrap() as usize];
+        let m = entry(11, 13, 1);
         assert_eq!((m.e_exc_kev, m.modes().len()), (472.2074, 2));
         assert!(m.modes().iter().any(|x| x.kind == DecayKind::Isomeric
             && NUCLIDES[x.daughter as usize].isomer == 0 && x.levels()[0].gammas_kev() == [472.2023]));
-        assert_eq!(find(6, 5), None);
-        assert_eq!(max_z(), 84);
+        assert!(find(6, 5).is_some_and(|k| detailed(k).is_none()), "¹¹C is in the Full_Tier only");
+        assert_eq!(max_z(), 118);
+    }
+
+    #[test]
+    fn the_tiers_link_one_to_one_and_agree() {
+        // D13: every Detailed_Tier entry has a Full_Tier row, in Detailed order,
+        // with the same identity, mass (bit for bit) and stability.
+        assert_eq!(full::FULL_TO_DETAILED.len(), NUCLIDES.len());
+        let mut linked = 0;
+        for (d, e) in NUCLIDES.iter().enumerate() {
+            let k = full_row(d as u16);
+            assert_eq!(full::FULL_TO_DETAILED[d].1 as usize, d);
+            assert_eq!((full::z(k), full::n(k) as u16, full::isomer(k)), (e.z, e.n, e.isomer), "{}{}", e.a(), e.sym);
+            assert!(std::ptr::eq(detailed(k).unwrap(), e));
+            assert_eq!((full::mass_u(k).to_bits(), full::is_stable(k)), (e.mass_u.to_bits(), e.is_stable()), "{}{}", e.a(), e.sym);
+            assert_eq!((mass_u(k), is_stable(k)), (e.mass_u, e.is_stable()));
+        }
+        for k in 0..full::FULL_N_NUCLIDES as u16 { linked += detailed(k).is_some() as usize; }
+        assert_eq!(linked, NUCLIDES.len());
+        // Full_Tier only: ¹²⁸I radioactive, ¹²⁸Xe stable; ⁴H listed but unbound.
+        let (i128, xe128) = (find(53, 75).unwrap(), find(54, 74).unwrap());
+        assert_eq!((mass_u(i128), is_stable(i128), mass_u(xe128), is_stable(xe128)), (127.905809355, false, 127.90353075341, true));
+        assert_eq!((is_bound(53, 75), is_bound(54, 74), is_bound(1, 3), is_bound(2, 0), is_bound(53, 95)),
+                   (true, true, false, false, false));
+    }
+
+    #[test]
+    fn bound_hints_name_the_drip_line_the_nearest_bound_isotope_and_what_is_shed() {
+        let h = |z, n| bound_hint(z, n).unwrap();
+        let hint = |listed, bound, nearest, sheds| BoundHint { listed, bound, nearest, sheds };
+        // ⁴H: past the neutron drip line (³H), sheds one neutron; ⁵H two.
+        assert_eq!(h(1, 3), hint((0, 6), (0, 2), 2, 1));
+        assert_eq!(h(1, 4).sheds, 2);
+        // ⁵He lies between ⁴He and ⁶He: the tie goes to ⁴He, towards stability.
+        assert_eq!(h(2, 3), hint((1, 8), (1, 6), 2, 1));
+        // ²He is outside the listed range on the proton side; ³He is nearest.
+        assert_eq!(h(2, 0), hint((1, 8), (1, 6), 1, -1));
+        // ⁹B sheds a proton; of ⁸B and ¹⁰B the tie goes to ¹⁰B.
+        assert_eq!((h(5, 4).sheds, h(5, 4).nearest), (-1, 5));
+        // ⁸C sheds two protons; ⁹C is the lightest bound carbon.
+        assert_eq!((h(6, 2).sheds, h(6, 2).nearest, h(6, 2).bound.0), (-2, 3, 3));
+        // ¹⁴⁸I and ¹⁰⁵I lie outside the listed ¹⁰⁶I–¹⁴⁷I.
+        assert_eq!(h(53, 95), hint((53, 94), h(53, 95).bound, 94, 1));
+        assert_eq!((h(53, 52).sheds, h(53, 52).listed), (-1, (53, 94)));
+        assert!(h(53, 52).nearest >= 53 && is_bound(53, h(53, 52).nearest as u16));
+        assert_eq!(h(118, 178).nearest, 177, "²⁹⁶Og: ²⁹⁵Og is the heaviest listed");
+        assert_eq!(bound_hint(119, 175), None);
+        // Every listed resonance sheds by its own direct mode, and every Z has
+        // a bound ground state nearest any N.
+        for k in 0..full::FULL_N_NUCLIDES as u16 {
+            if full::isomer(k) != 0 || !full::is_unbound(k) { continue; }
+            let (z, n) = (full::z(k), full::n(k) as u16);
+            let b = h(z, n);
+            let first = full::first_mode(k);
+            assert!((first..first + full::n_modes(k) as u16).any(|m| direct_emission(full::kind(m)) == Some(b.sheds)), "Z {z} N {n}");
+            assert!(is_bound(z, b.nearest as u16) && (b.bound.0..=b.bound.1).contains(&b.nearest), "Z {z} N {n}");
+        }
+        for z in 1..=118 { assert!(bound_hint(z, 0).is_some_and(|b| is_bound(z, b.nearest as u16)), "Z {z}"); }
     }
 
     #[test]

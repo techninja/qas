@@ -22,7 +22,8 @@
 //!   compares the exit status, stdout and stderr byte for byte. It also checks
 //!   the CLI against the in-process replay: the state hash, the `COMP` rows,
 //!   the `CE` lines (dE in the CLI's `{:e}` form) and the `[tickle]`
-//!   rejections. That ties the CLI half of Property 6 to the kernel.
+//!   rejections, with the hint of an `unbound` or `noNuclide` one (task
+//!   11.4). That ties the CLI half of Property 6 to the kernel.
 //!
 //! A case whose preset rejects the scene's box at load must be rejected the
 //! same way by both CLI runs and by the replay. A failure shrinks to the
@@ -38,8 +39,9 @@
 use proptest::prelude::*;
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use wasm_kernel::physics::composition::{snapshot_rows, Composition};
+use wasm_kernel::physics::composition::{snapshot_rows, symbol, Composition};
 use wasm_kernel::physics::composition_api::{self as api, Cause, CompStats, Op, PendingOp};
+use wasm_kernel::physics::nuclides::BoundHint;
 use wasm_kernel::physics::config::PRESETS;
 use wasm_kernel::physics::*;
 use wasm_kernel::scenes::{load_scene_by_id_seeded, SCENES};
@@ -199,6 +201,16 @@ fn comp_lines(st: &State) -> Vec<String> {
         .map(|(i, r)| format!("COMP\t{i}\t{}\t{}\t{}\t{}\t{}", r[0], r[1], r[2], r[3], r[4])).collect()
 }
 
+/// The `[tickle]` line's hint of an `unbound` or `noNuclide` rejection (task
+/// 11.4), written here from `api::rejection_hint` as the CLI's
+/// `commands.rs::hint_text` writes it: ` (4H sheds 1n, nearest bound 3H,
+/// bound 1H-3H, listed 1H-7H)`.
+fn hint_suffix((z, n, h): (u8, u16, BoundHint)) -> String {
+    let at = |n: u8| format!("{}{}", z as u16 + n as u16, symbol(z));
+    let shed = if h.sheds > 0 { format!("{}n", h.sheds) } else { format!("{}p", -h.sheds) };
+    format!(" ({}{} sheds {shed}, nearest bound {}, bound {}-{}, listed {}-{})", z as u16 + n, symbol(z),
+            at(h.nearest), at(h.bound.0), at(h.bound.1), at(h.listed.0), at(h.listed.1))
+}
 /// Replay `c` in-process; Err is the load rejection.
 fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
     let mut st = Box::new(State::new());
@@ -214,7 +226,8 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
             match *cmd {
                 Cmd::Tickle { slot, op } => {
                     if let Err(e) = api::tickle(&mut st, slot, op) {
-                        rejected.push(format!("[tickle] frame {} slot {slot} {}: {}", st.frame_count, op.name(), e.name()));
+                        let hint = api::rejection_hint(&st, slot, op).map_or_else(String::new, hint_suffix);
+                        rejected.push(format!("[tickle] frame {} slot {slot} {}: {}{hint}", st.frame_count, op.name(), e.name()));
                     }
                 }
                 Cmd::Layer(on) => api::set_layer(&mut st, on),

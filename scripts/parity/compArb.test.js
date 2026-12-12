@@ -45,6 +45,11 @@ test('the legs agree on replies and rejections, or the first difference is named
   assert.equal(compReplyMismatch(cmds, wasm, ['noNuclide', true, 'ok'], cli), null);
   assert.match(compReplyMismatch(cmds, wasm, ['ok', true, 'ok'], cli), /command 0 \(tickle\)/);
   assert.match(compReplyMismatch(cmds, wasm, ['noNuclide', true, 'ok'], []), /rejected ops/);
+  // Task 11.4: code 11 is `unbound` on every leg.
+  const unbound = [11, true, 0];
+  const cliU = [[7, 9, '+p', 'unbound']];
+  assert.equal(compReplyMismatch(cmds, unbound, ['unbound', true, 'ok'], cliU), null);
+  assert.match(compReplyMismatch(cmds, unbound, ['noNuclide', true, 'ok'], cliU), /command 0/);
 });
 
 test('the generator targets load atoms with the six ops, the layer on before the first', () => {
@@ -74,6 +79,7 @@ test('the CLI readers: composition columns, CE lines with dE bit for bit, reject
     'CE\t1\t0\t1\t0\t1\t2\t1\t1\tuser\t-5.30047812345e8',
     'CE\t1\t3\t1\t0\t1\t1\t0\t0\tuser\tNaN',
     '[tickle] frame 1 slot 2 -p: zBelowOne',
+    '[tickle] frame 2 slot 4 +n: unbound (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)',
   ].join('\n');
   assert.deepEqual(cp.cliComposition(err), [
     [0, 2, 1, 1, 1, 0],
@@ -82,7 +88,10 @@ test('the CLI readers: composition columns, CE lines with dE bit for bit, reject
   const ev = cp.cliEvents(err);
   assert.deepEqual(ev[0], [1, 0, 1, 0, 1, 2, 1, 1, 0, -530047812.345]);
   assert.ok(Number.isNaN(ev[1][9]));
-  assert.deepEqual(cp.cliRejections(err), [[1, 2, '-p', 'zBelowOne']]);
+  assert.deepEqual(cp.cliRejections(err), [
+    [1, 2, '-p', 'zBelowOne'],
+    [2, 4, '+n', 'unbound'],
+  ]);
   assert.deepEqual(cp.cliComposition(a(1, 0, '')), [], 'layer off: no columns');
   // Bitwise: NaN equals NaN, −0 differs from 0; the JSON hand-off keeps both.
   assert.ok(cp.sameRows([[NaN, 1]], [[NaN, 1]]));

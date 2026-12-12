@@ -29,6 +29,7 @@ pub mod phase;
 pub mod traps;
 pub mod subatomic;
 pub mod nuclides;
+pub mod nuclides_full;
 pub mod composition;
 pub mod composition_api;
 pub use subatomic::subatomic_frame;

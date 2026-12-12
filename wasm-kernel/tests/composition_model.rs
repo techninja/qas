@@ -15,14 +15,35 @@
 //!   `--atoms` columns appear only with the layer on.
 //! * The Snapshot rows (`snapshot_rows`, the `get_composition` export, task
 //!   1.11) carry Z, the resolved N, e, Z − e and the flag bits.
+//! * Two tiers (task 11.3): every catalog atom resolves to the Detailed_Tier
+//!   entry it had before the Full_Tier existed; an explicit N or an
+//!   Unsupported_Element takes its Full_Tier row and mass (natural Pb ²⁰⁸Pb,
+//!   Po ²⁰⁹Po, ¹⁵C 15.0106 u), and only a (Z, N) in neither tier is
+//!   untabulated.
 //!
 //! Run: `cargo test --release --features cli --test composition_model`
 use std::process::Command;
 use wasm_kernel::layout::{el_mass, Component};
 use wasm_kernel::physics::composition::*;
-use wasm_kernel::physics::nuclides::{self, NUCLIDES};
+use wasm_kernel::physics::nuclides::{self, full, NUCLIDES};
 use wasm_kernel::physics::*;
 use wasm_kernel::scenes::{find_scene, load_scene_def, Geometry, Ignition, SceneDef, A, B, SCENES};
+
+/// Neutral-atom mass of the (Z, N) ground state (Detailed_Tier first).
+fn table_mass(z: u8, n: u16) -> f64 { nuclides::mass_u(nuclides::find(z, n).unwrap()) }
+
+/// Task 1.6's Natural_Mode rule over the Detailed_Tier alone, the resolution
+/// before task 11.3 added the Full_Tier, as a Full_Tier row: the ground state
+/// with A = round(mass), else the most abundant entry, else the longest-lived.
+fn detailed_only(z: u8, mass: f64) -> u16 {
+    let ground = |d: &usize| NUCLIDES[*d].z == z && NUCLIDES[*d].isomer == 0;
+    let by_a = (0..NUCLIDES.len()).filter(ground).find(|&d| NUCLIDES[d].a() as f64 == mass.round());
+    let abundant = (0..NUCLIDES.len()).filter(ground).filter(|&d| NUCLIDES[d].abundance > 0.0)
+        .reduce(|b, d| if NUCLIDES[d].abundance > NUCLIDES[b].abundance { d } else { b });
+    let longest = (0..NUCLIDES.len()).filter(ground)
+        .reduce(|b, d| if NUCLIDES[d].half_life_s > NUCLIDES[b].half_life_s { d } else { b });
+    by_a.or(abundant).or(longest).map_or(NO_NUCLIDE, |d| nuclides::full_row(d as u16))
+}
 
 const EL_O: usize = 3;
 const EL_NA: usize = 5;
@@ -105,7 +126,11 @@ fn catalog_scenes_load_natural_compositions_either_way() {
                 assert_eq!(net_charge(&off, i), q, "{} slot {i}: an integer partial charge is the net charge", def.id);
             }
             let k = c.nuclide[i];
-            assert!(k != NO_NUCLIDE && NUCLIDES[k as usize].z == z, "{} slot {i}: nuclide", def.id);
+            assert!(k != NO_NUCLIDE && full::z(k) == z, "{} slot {i}: nuclide", def.id);
+            // Task 11.3 (Req 26.9, design R7): every catalog atom resolves to the
+            // Detailed_Tier entry it had before the Full_Tier existed.
+            assert_eq!(k, detailed_only(z, off.atoms[i * ATOM_STRIDE + 9]), "{} slot {i}: resolution moved", def.id);
+            assert!(nuclides::detailed(k).is_some(), "{} slot {i}: a Detailed_Tier entry", def.id);
             excess[off.scratch.qeq.frag_of[i] as usize] += net_charge(&off, i) as i32 - off.formal[i] as i32;
         }
         assert!(excess.iter().all(|&x| x == 0), "{}: a fragment's net charge differs from its Formal_Charge total", def.id);
@@ -127,8 +152,7 @@ fn derive_reproduces_a_direct_load() {
     // (Z, N, e) → the element index, mass and charge a scene would load it with.
     let mut cases: Vec<(u8, i16, u8, usize, f64, f64)> =
         (0..N_ELEMENTS).map(|e| (Z_OF_EL[e], N_NATURAL, Z_OF_EL[e], e, el_mass(e), 0.0)).collect();
-    let c13 = NUCLIDES[nuclides::find(6, 7).unwrap() as usize].mass_u;
-    let d = NUCLIDES[nuclides::find(1, 1).unwrap() as usize].mass_u;
+    let (c13, d) = (table_mass(6, 7), table_mass(1, 1));
     cases.push((6, 7, 6, 1, c13, 0.0));
     cases.push((1, 1, 0, 0, d - M_E_U, 1.0));
     cases.push((11, N_NATURAL, 10, EL_NA, el_mass(EL_NA), 1.0));
@@ -182,7 +206,7 @@ fn natural_mode_keeps_the_stored_mass() {
 
 #[test]
 fn explicit_n_takes_the_nuclide_mass() {
-    let mass = |z, n| NUCLIDES[nuclides::find(z, n).unwrap() as usize].mass_u;
+    let mass = table_mass;
     let mut st = load(baseline(), find_scene("nacl_water").unwrap());
     let (na, h) = (st.slots[0], st.slots[3]);
     let m = |st: &State, s: usize| st.atoms[s * ATOM_STRIDE + 9];
@@ -195,16 +219,23 @@ fn explicit_n_takes_the_nuclide_mass() {
     set_comp(&mut st, h, 1, 2, 1);
     derive(&mut st, h);
     assert_eq!((m(&st, h), nuclide_label(&st, h)), (mass(1, 2), "3H".to_string()));
-    // (Z, N) outside the Nuclide_Table: the mass number in u.
+    // ¹⁵C has a Full_Tier row only (task 11.3): its AME2020 mass.
     set_comp(&mut st, h, 6, 9, 6);
     derive(&mut st, h);
-    assert_eq!((st.el_idx[h], m(&st, h), st.comp.nuclide[h]), (1, 15.0, NO_NUCLIDE));
+    let c15 = nuclides::find(6, 9).unwrap();
+    assert!(nuclides::detailed(c15).is_none());
+    assert_eq!((st.el_idx[h], m(&st, h), st.comp.nuclide[h]), (1, full::mass_u(c15), c15));
+    assert_eq!(m(&st, h), 15.010599256);
+    // (Z, N) in neither tier (C is listed to ²³C): the mass number in u.
+    set_comp(&mut st, h, 6, 20, 6);
+    derive(&mut st, h);
+    assert_eq!((st.el_idx[h], m(&st, h), st.comp.nuclide[h]), (1, 26.0, NO_NUCLIDE));
     // An isomer the slot already holds is kept; another N leaves it.
     let iso = nuclides::find_state(11, 13, 1).unwrap();
     set_comp(&mut st, na, 11, 13, 11);
     st.comp.nuclide[na] = iso;
     derive(&mut st, na);
-    assert_eq!((st.comp.nuclide[na], m(&st, na), nuclide_label(&st, na)), (iso, NUCLIDES[iso as usize].mass_u, "24mNa".to_string()));
+    assert_eq!((st.comp.nuclide[na], m(&st, na), nuclide_label(&st, na)), (iso, nuclides::mass_u(iso), "24mNa".to_string()));
     st.comp.n[na] = 12;
     derive(&mut st, na);
     assert_eq!((m(&st, na), nuclide_label(&st, na)), (mass(11, 12), "23Na".to_string()));
@@ -229,7 +260,7 @@ fn net_charge_is_z_minus_e() {
 
 #[test]
 fn unsupported_z_is_inert_marked_finite_and_restorable() {
-    for z in [13u8, 14, 30, 50, 79, 82, 83, 84] {
+    for z in [13u8, 14, 30, 50, 54, 79, 82, 83, 84, 92, 118] {
         let mut st = load(baseline(), probe_scene(EL_AR, el_mass(EL_AR), 0.0));
         set_comp(&mut st, 0, z, N_NATURAL, z);
         derive(&mut st, 0);
@@ -237,6 +268,9 @@ fn unsupported_z_is_inert_marked_finite_and_restorable() {
         assert_eq!(cols(&st, 0), row(&st, UNSUPPORTED_EL), "Z {z}: the Ne row");
         let m = st.atoms[9];
         assert!(m.is_finite() && m >= z as f64 && m == standard_mass(z), "Z {z}: mass {m}");
+        // Task 11.3: every Z resolves to its Full_Tier natural isotope.
+        let k = natural_index(z).unwrap();
+        assert_eq!((st.comp.nuclide[0], m), (k, full::mass_u(k)), "Z {z}");
         assert!((0..N_ELEMENTS).all(|e| pair_params(&st, UNSUPPORTED_EL, e).3), "Z {z}: every pair noble");
         st.subatomic = true;
         for f in 0..100 {
@@ -252,10 +286,12 @@ fn unsupported_z_is_inert_marked_finite_and_restorable() {
         assert!(!st.comp.unsupported[0] && st.el_idx[0] == EL_NA, "Z {z} → Na");
         assert_eq!((cols(&st, 0), st.atoms[9]), (row(&st, EL_NA), el_mass(EL_NA)), "Z {z} → Na");
     }
-    // Natural masses: ²⁰⁶Pb (the only tabulated Pb), ²¹⁰Po (no primordial Po).
-    let m = |z, n| NUCLIDES[nuclides::find(z, n).unwrap() as usize].mass_u;
-    assert_eq!((standard_mass(82), standard_mass(84)), (m(82, 124), m(84, 126)));
-    assert_eq!(standard_mass(30), stability_a(30) as f64);
+    // Natural masses from the Full_Tier (task 11.3): ²⁰⁸Pb, the most abundant
+    // (the Detailed_Tier holds ²⁰⁶Pb only), ²⁰⁹Po, the longest-lived (no
+    // primordial Po), and ⁶⁴Zn, where Zn had the β-stability A before.
+    assert_eq!((standard_mass(82), standard_mass(84)), (table_mass(82, 126), table_mass(84, 125)));
+    assert_eq!(standard_mass(30), table_mass(30, 34));
+    assert_ne!(standard_mass(30), stability_a(30) as f64);
 }
 
 #[test]
@@ -294,7 +330,7 @@ fn smiles_labels_load_their_composition() {
         geometry: Geometry::Fill { components: COMPONENTS, min_sep_pm: 400.0, seed: 5 },
     }));
     let mut st = load(baseline(), def);
-    let mass = |z, n| NUCLIDES[nuclides::find(z, n).unwrap() as usize].mass_u;
+    let mass = table_mass;
     let got: Vec<(String, usize, u8, i16, u8, bool, f64, f64)> = st.slots.iter().map(|&i| {
         let b = i * ATOM_STRIDE;
         (nuclide_label(&st, i), st.el_idx[i], st.comp.z[i], st.comp.n[i], st.comp.ne[i], st.comp.unsupported[i],
@@ -307,7 +343,8 @@ fn smiles_labels_load_their_composition() {
         ("2H".into(), 0, 1, 1, 1, false, mass(1, 1), 0.0),
         ("23Na".into(), EL_NA, 11, N_NATURAL, 10, false, el_mass(EL_NA), 1.0),
         ("35Cl".into(), 9, 17, N_NATURAL, 18, false, el_mass(9), -1.0),
-        ("206Pb".into(), UNSUPPORTED_EL, 82, N_NATURAL, 82, true, mass(82, 124), 0.0),
+        // Natural Pb is ²⁰⁸Pb from the Full_Tier (task 11.3; it was ²⁰⁶Pb).
+        ("208Pb".into(), UNSUPPORTED_EL, 82, N_NATURAL, 82, true, mass(82, 126), 0.0),
         ("210Po".into(), UNSUPPORTED_EL, 84, 126, 84, true, mass(84, 126), 0.0),
     ];
     assert_eq!(got, want);
@@ -385,10 +422,16 @@ fn snapshot_rows_carry_the_composition() {
     let f = |bits: u8| bits as f64;
     assert_eq!(row(1, 1, 0, None), [1., 1., 0., 1., 0.], "D⁺, explicit and stable");
     assert_eq!(row(1, 2, 1, None), [1., 2., 1., 0., f(SNAP_RADIOACTIVE)], "³H");
-    assert_eq!(row(6, 9, 6, None), [6., 9., 6., 0., f(SNAP_UNTABULATED)], "¹⁵C");
+    assert_eq!(row(6, 9, 6, None), [6., 9., 6., 0., f(SNAP_RADIOACTIVE)], "¹⁵C, Full_Tier only");
+    assert_eq!(row(6, 20, 6, None), [6., 20., 6., 0., f(SNAP_UNTABULATED)], "²⁶C, in neither tier");
     let iso = nuclides::find_state(11, 13, 1);
     assert_eq!(row(11, 13, 11, iso), [11., 13., 11., 0., f(SNAP_RADIOACTIVE | SNAP_ISOMER)], "²⁴ᵐNa");
     assert_eq!(row(82, 124, 80, None), [82., 124., 80., 2., f(SNAP_UNSUPPORTED)], "²⁰⁶Pb²⁺");
+    assert_eq!(row(53, 75, 53, None), [53., 75., 53., 0., f(SNAP_RADIOACTIVE)], "¹²⁸I");
+    assert_eq!(row(54, 74, 53, None), [54., 74., 53., 1., f(SNAP_UNSUPPORTED)], "¹²⁸Xe⁺, stable");
+    let og = f(SNAP_UNSUPPORTED | SNAP_RADIOACTIVE | SNAP_ESTIMATED);
+    assert_eq!(row(118, 177, 118, None), [118., 177., 118., 0., og], "²⁹⁵Og, estimated mass");
     let po = f(SNAP_UNSUPPORTED | SNAP_NATURAL | SNAP_RADIOACTIVE);
-    assert_eq!(row(84, N_NATURAL, 84, None), [84., 126., 84., 0., po], "natural Po is ²¹⁰Po");
+    assert_eq!(row(84, N_NATURAL, 84, None), [84., 125., 84., 0., po], "natural Po is ²⁰⁹Po (task 11.3; it was ²¹⁰Po)");
+    assert_eq!(SNAP_ESTIMATED, 32);
 }

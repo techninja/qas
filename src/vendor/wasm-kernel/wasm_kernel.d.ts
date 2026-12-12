@@ -28,8 +28,9 @@ export function get_bonds(): Float64Array;
  * `[z, n, ne, net, flags]` (subatomic task 1.11, Req 2.7, 5.1). `n` is
  * resolved (a Natural_Mode atom's nuclide N), `net` = Z − e, `flags` the
  * `composition::SNAP_*` bits: 1 unsupported, 2 Natural_Mode,
- * 4 radioactive, 8 isomer, 16 not in the Nuclide_Table. Read-only, with
- * the layer on or off; feeds the Snapshot v2 composition block.
+ * 4 radioactive, 8 isomer, 16 in neither tier of the Nuclide_Table,
+ * 32 estimated mass or half-life. Read-only, with the layer on or off;
+ * feeds the Snapshot v2 composition block.
  */
 export function get_composition(): Float64Array;
 
@@ -248,12 +249,23 @@ export function wasm_spark(cx_pm: number, cy_pm: number): void;
  * electron, 1 = remove electron, 2 = add proton, 3 = remove proton,
  * 4 = add neutron, 5 = remove neutron (`composition_api::Op`). Returns 0
  * when queued, else the `CompError` code with nothing queued: 1 bad slot,
- * 2 bad op, 3 Z < 1, 4 Z above the Nuclide_Table, 5 N < 0, 6 e < 0,
- * 7 e > 255, 8 (Z, N) not tabulated, 9 Subatomic_Layer off, 10 queue
- * full. The next `step_frame` applies the queued ops in order at its
- * frame boundary.
+ * 2 bad op, 3 Z < 1, 4 Z above 118, 5 N < 0, 6 e < 0, 7 e > 255,
+ * 8 (Z, N) outside the listed N range of Z, 9 Subatomic_Layer off,
+ * 10 queue full, 11 a listed Particle_Unbound_Nuclide (task 11.4). The
+ * next `step_frame` applies the queued ops in order at its frame boundary.
  */
 export function wasm_tickle(slot: number, op: number): number;
+
+/**
+ * What the Inspector's teaching reason names when `wasm_tickle(slot, op)`
+ * returns 11 (unbound) or 8 (noNuclide) (task 11.4, Req 27.3):
+ * `[z, n, listedMin, listedMax, boundMin, boundMax, nearest, sheds]`,
+ * the target (Z, N) after the slot's queued ops, the listed and bound
+ * ground-state N ranges of Z, the nearest bound N, and +k neutrons or −k
+ * protons shed (`composition_api::rejection_hint`), as f64 like
+ * `wasm_comp_events`. Empty for any other outcome. Reads the tables only.
+ */
+export function wasm_tickle_hint(slot: number, op: number): Float64Array;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -306,6 +318,7 @@ export interface InitOutput {
     readonly wasm_set_volume_scale: (a: number, b: number, c: number) => number;
     readonly wasm_spark: (a: number, b: number) => void;
     readonly wasm_tickle: (a: number, b: number) => number;
+    readonly wasm_tickle_hint: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

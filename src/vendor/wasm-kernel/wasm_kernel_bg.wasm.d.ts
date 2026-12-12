@@ -48,6 +48,7 @@ export const wasm_set_trap: (a: number, b: number, c: number, d: number, e: numb
 export const wasm_set_volume_scale: (a: number, b: number, c: number) => number;
 export const wasm_spark: (a: number, b: number) => void;
 export const wasm_tickle: (a: number, b: number) => number;
+export const wasm_tickle_hint: (a: number, b: number) => [number, number];
 export const __wbindgen_externrefs: WebAssembly.Table;
 export const __wbindgen_free: (a: number, b: number, c: number) => void;
 export const __wbindgen_malloc: (a: number, b: number) => number;

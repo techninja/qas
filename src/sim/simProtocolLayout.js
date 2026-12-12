@@ -88,8 +88,10 @@ export const COMP_FLAG = Object.freeze({
   RADIOACTIVE: 4,
   /** The nuclide is an isomer (`24mNa`). */
   ISOMER: 8,
-  /** (Z, N) is not in the Nuclide_Table. */
+  /** (Z, N) is in neither tier of the Nuclide_Table. */
   UNTABULATED: 16,
+  /** The nuclide's mass or half-life is estimated (AME2020/NUBASE2020 `#`). */
+  ESTIMATED: 32,
 });
 /** Radiation_Particle record (v2, Phase B): kind, x, y, z, ke. */
 export const PARTICLE_STRIDE = 5;

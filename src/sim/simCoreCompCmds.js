@@ -30,7 +30,37 @@ export const TICKLE_RESULTS = [
   'noNuclide',
   'layerOff',
   'queueFull',
+  'unbound',
 ];
+
+/** The results whose target the kernel describes (`wasm_tickle_hint`, task 11.4). */
+const HINTED = new Set(['unbound', 'noNuclide']);
+
+/**
+ * @typedef {{ z: number, n: number, listed: number[], bound: number[], nearest: number,
+ *   sheds: number }} TickleHint
+ *   The target (Z, N) after the atom's queued ops, the listed and the bound
+ *   ground-state N range of Z, the nearest bound N, and the +k neutrons or
+ *   −k protons it sheds.
+ */
+
+/**
+ * A `wasm_tickle_hint` row `[z, n, listedMin, listedMax, boundMin, boundMax,
+ * nearest, sheds]` as a `TickleHint`, or null when empty.
+ * @param {ArrayLike<number> | null | undefined} r
+ * @returns {TickleHint | null}
+ */
+export function decodeHint(r) {
+  if (!r || r.length < 8) return null;
+  const [z, n, l0, l1, b0, b1, nearest, sheds] = Array.from(r);
+  return { z, n, listed: [l0, l1], bound: [b0, b1], nearest, sheds };
+}
+
+/**
+ * The kernel's answer to op code `op` on `slot`.
+ * @param {any} c @param {number} slot @param {number} op
+ */
+const tickleResult = (c, slot, op) => TICKLE_RESULTS[c.wasm.wasm_tickle(slot, op)] ?? 'unknown';
 
 /** @type {Record<string, (c: any, cmd: any) => any>} */
 export const COMP_COMMANDS = {
@@ -39,14 +69,19 @@ export const COMP_COMMANDS = {
    * Returns `'ok'` when queued, else the reason (`TICKLE_RESULTS`): an
    * unknown op is `badOp` and an id with no slot `badSlot`, both without a
    * kernel call; the kernel answers the rest (`layerOff` while the
-   * Subatomic_Layer is off, `zBelowOne`, `noNuclide`, …).
+   * Subatomic_Layer is off, `zBelowOne`, `noNuclide`, `unbound`, …). With
+   * `why: true` (the Inspector, task 11.4) it returns `{ result, hint }`:
+   * the `TickleHint` of an `unbound` or `noNuclide` result, read at the same
+   * boundary, else null.
    */
   tickle(c, cmd) {
     const op = TICKLE_OPS.indexOf(cmd.op);
-    if (op < 0) return 'badOp';
-    const slot = c.slotOf(cmd.id);
-    if (slot === undefined) return 'badSlot';
-    return TICKLE_RESULTS[c.wasm.wasm_tickle(slot, op)] ?? 'unknown';
+    const slot = op < 0 ? undefined : c.slotOf(cmd.id);
+    let result = 'badOp';
+    if (op >= 0) result = slot === undefined ? 'badSlot' : tickleResult(c, slot, op);
+    if (cmd.why !== true) return result;
+    const hint = HINTED.has(result) ? decodeHint(c.wasm.wasm_tickle_hint(slot, op)) : null;
+    return { result, hint };
   },
   /**
    * Turn the Subatomic_Layer on (`on: true`) or off for the loaded scene
