@@ -103,7 +103,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
 - [x] 2. Checkpoint - Phase A composition
   - `npm run check` passes; the Golden_Test and Start_Hash_Test pass (Property 1); the 15 Gate_Tests pass; the composition demo scene round-trips CLI/Wasm/Worker; the Inspector shows p/n/e and nuclide. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Phase A follow-ups (checkpoint 2 feedback)
+- [x] 11. Phase A follow-ups (checkpoint 2 feedback)
   - [x] 11.1 Build the Full_Tier of the Nuclide_Table
     - `scripts/tables/subatomic/`: make `parseAmdc.js::parseAmeMass` read all 3558 AME2020 rows (the 1008 estimated rows are 129 characters long and are skipped today), with a test; add AME2020 `rct2_1.mas20.txt` (S_n, S_p) to `sources.js` and the cache
     - Select every NUBASE2020 ground state and every isomer (i = 1–6 with an isomer letter) with t½ ≥ 1 ms or stable: 4379 entries expected. Assemble each with mass, half-life (text, unit, uncertainty, seconds; flags estimated, limit, none), abundance, modes (kind, branch text with uncertainty, unknown and approx flags, daughter, Q with uncertainty), the `unbound` flag by design Component 14's rule (108 ground states expected), and the Detailed_Tier link
@@ -117,7 +117,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 9: Generated tables equal their source and are fully cited** (Full_Tier extension)
     - **Validates: Requirements 7.4, 7.5, 7.6, 26.1, 26.2, 26.3, 26.4**
 
-  - [~] 11.3 Read the Full_Tier in the kernel and accept every bound nuclide
+  - [x] 11.3 Read the Full_Tier in the kernel and accept every bound nuclide
     - `wasm-kernel/src/physics/nuclides.rs`: zero-copy `full` accessors over `include_bytes!`, a per-Z binary search, `detailed(k)`, `max_z()` = 118, and Q-values from the masses. `Composition.nuclide` becomes a Full_Tier row index
     - `natural_nuclide` searches the Detailed_Tier first, so natural Br stays ⁷⁹Br and every catalog atom resolves as before; unsupported Pb becomes ²⁰⁸Pb and Po ²⁰⁹Po (update the `composition_model.rs` pins)
     - `composition_api` validation uses the Full_Tier; add the `ESTIMATED` flag (32) to `composition.rs` and `simProtocolLayout.js::COMP_FLAG`; `--atoms` prints nuclide symbols for any Z
@@ -125,7 +125,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - Confirm that `capture-start.js --check` (5078 identical, 62 within `allowed_changes`, 8 rejections), `parity-presets.js baseline` and the Gate_Tests are unchanged
     - _Requirements: 26.9, 26.10, 3.6, 4.1, 4.3_
 
-  - [~] 11.4 Refuse unbound nuclides with teaching reasons
+  - [x] 11.4 Refuse unbound nuclides with teaching reasons
     - Kernel: `CompError::Unbound` (11) for a listed resonance, `noNuclide` (8) for a (Z, N) outside the listed range, and `zAboveMax` (4) for Z > 118. `wasm_tickle` returns them and the CLI `[tickle]` line names them
     - `src/sim/inspectorComp.js`: the reasons of design Component 14, with the nearest bound isotope from `src/data/nuclides.js` or the Nuclide_Page_Data, the ²He wording, and the Z > 118 message. Add the +p/+n button tooltip: the button places the nucleon directly, a free proton needs the Coulomb barrier energy, and a slow neutron needs none
     - `scripts/parity/compareComp.js` reason names follow the new codes
@@ -136,13 +136,13 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 22: Composition operations follow the two-tier Nuclide_Table**
     - **Validates: Requirements 26.9, 26.10, 27.1, 27.2, 27.4**
 
-  - [~] 11.6 Lazy-load the Nuclide_Page_Data in the Inspector
+  - [x] 11.6 Lazy-load the Nuclide_Page_Data in the Inspector
     - `src/sim/nuclideFull.js` (`loadFullTier`, `fullTierEntry`); `inspectorComp.js` fetches the data on the first composition with no `nuclides.js` row and re-renders when the fetch settles, with the loading and unavailable states
     - The stability line for Full_Tier-only nuclides, for example ¹²⁸I "radioactive · β⁻ / β⁺+EC · t½ 24.99 min"; estimated and limit values carry the Illustrative_Marker
     - Browser tests with a stubbed fetch: one fetch per page load, the loading and failed states, ¹²⁷I + p → ¹²⁸Xe stable, and ¹²⁷I + n → ¹²⁸I with its branches
     - _Requirements: 26.7, 26.8, 26.11, 26.12_
 
-  - [~] 11.7 Add the Element_Display_Records and name every atom by Z
+  - [x] 11.7 Add the Element_Display_Records and name every atom by Z
     - `scripts/tables/elements/build.js` and `check.js`: Jmol `PAL.java` colours (cached), Pyykkö–Atsumi radii from a committed CSV, and IUPAC names, written to `src/data/elementsAll.js` with its sources; a `tables` extension in `clearstack.spec.js`
     - `src/sim/atomDraw.js` uses the record of the composition Z for any Z (grey with "no standard colour" for Z 110–118) and keeps the Unsupported_Element tag; the Inspector card names the element; `sandboxAudioTool.js` and `audioSpecies.js` pass the composition Z's symbol to the Element_Note
     - Naming parity: `bin/qas_sim/molecules.rs::sym`, `src/sim/simCoreReads.js::products` and `scripts/parity/compareComp.js::mirrorSymbol` name an Unsupported_Element by its Z; confirm that every Start_Hash_Manifest cell is unchanged
@@ -152,12 +152,12 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - Every Z 1–118 has a record and a period, group and block. A transmuted ¹²⁸Xe draws, labels, names and voices as Xe in the canvas, the Inspector, the classifier and the HUD product rows. The CLI molecules line, the worker Product_Counts and the harness mirror agree on Xe. Layer-off scenes keep every draw call
     - _Requirements: 28.3, 28.4, 28.5, 28.6_
 
-  - [~] 11.9 Extend the orbital fits through the existing pipeline
+  - [x] 11.9 Extend the orbital fits through the existing pipeline
     - `scripts/orbitals/fitOrbitalsExt.js` with `--check`, reusing `build.js`, `modules.js` and `emit.js`: Density_Mode fits for He, Li, Be, B and Ne; the n* = 4.2 set (s, p, sp, sp², sp³, d); and the d sets at n* = 3.7 and 4.0. It writes `src/sim/splat/orbitalShapes3_7d.js`, `orbitalShapes4d.js`, `orbitalShapes4_2*.js`, `orbitalDensityExt.js` and `orbitalFitsExt.js`, every fit within the ORBITAL_FIT_BOUND of 0.1
     - Run `node scripts/orbitals/fitOrbitals.js --check` and confirm every committed module is byte-identical; record the extension's worst errors and run time
     - _Requirements: 29.5, 29.6, 29.7_
 
-  - [~] 11.10 Draw Composition_Clouds for every Z
+  - [x] 11.10 Draw Composition_Clouds for every Z
     - `splatCharge.js::chargeStates` clamps to [minState(Z), Z]; `splatElements.js::splatElementOfZ` covers Z 1–118 from `elementsAll.js` and `DISPLAY_ELEMENTS`; `orbitalFitLookup.js` reads `ORBITAL_SHAPES_EXT` and gives an f subshell the spherically averaged s shape; `splatMixtures.js::densityMixture` reads `DENSITY_FITS_EXT`
     - The Nucleus_Marker label shows the charge of a bare nucleus, and the cloud label shows the Illustrative_Marker in the cases of design Component 16
     - Browser check: a bare proton draws only its marker; + p gives He²⁺ with no cloud; + e twice gives He⁺ and He with 1s clouds; knallgas_3d and water_liquid draw as before; the perf budgets hold
@@ -168,12 +168,12 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 23: The cloud draws the composition's electrons and a bare nucleus draws none**
     - **Validates: Requirements 29.1, 29.2, 29.3, 29.8, 29.10**
 
-  - [~] 11.12 Document the composition model and the Phase A follow-ups
+  - [x] 11.12 Document the composition model and the Phase A follow-ups
     - `docs/physics-subatomic-composition.md`: the Atom_Composition; the two tiers with their sources and budgets; Particle_Unbound_Nuclides and the drip lines; the Unsupported_Fallback and the display records; the Composition_Clouds (Slater's rules, f spherically averaged, the Illustrative cases); and the "what if a proton or neutron hit the atom" teaching note, pointing to the Phase B capture work
     - Re-run the three File_Size_Gate commands of design Component 20 and update its coverage note and violation counts if they have changed
     - _Requirements: 25.5, 25.9, 23.1, 23.2_
 
-- [~] 12. Checkpoint - Phase A follow-ups
+- [-] 12. Checkpoint - Phase A follow-ups
   - Run `node scripts/test.js node|browser`, `cargo test --release --features cli`, `capture-start.js --check` (every existing cell unchanged), `parity-presets.js baseline`, `scripts/parity/experiments.js`, the Gate_Tests (15/15), the subatomic and elements table checks, both orbital `--check` runs, and the perf harness. Record the Full_Tier sizes against Requirements 26.5 and 26.6
   - Apply the File_Size_Gate to the files changed since checkpoint 2 and decompose every file over its limit (Requirements 25.6, 25.8)
   - Live check on `/sandbox`: in atom_builder, ¹H − e gives a bare proton (marker only), + p gives He²⁺, and + e + e gives He with a cloud; an iodine atom placed with the Place tool, + p, gives ¹²⁸Xe (stable, drawn and named Xe) and + n gives ¹²⁸I (24.99 min); ³H + n is refused with the ⁴H teaching reason

@@ -844,6 +844,212 @@ New registry files `scripts/validate/tests/subA.js`…`subD.js` (split into modu
   - *Kernel.* No kernel file changed and nothing includes the new files, so the Wasm_Build, the Golden_Test and the Start_Hash_Manifest cannot move. Natural_Mode resolution against the Detailed_Tier first is task 11.3.
   - *Verification* (logs in `.check/subatomic-11.1/`). `build.js --offline` and `check.js` pass, and so does `node scripts/spec.js tables`. `capture-start.js --check` gives 5078 cells identical, 62 within `allowed_changes` and 8 load rejections unchanged. `parity-presets.js baseline` gives 39 scenes with 0 mismatched, and the Gate_Tests pass 15/15. `scripts/test.js node` passes 1197 tests and `scripts/test.js browser` passes 224. The Wasm was not rebuilt, and `cargo test` was not run, because the kernel did not change.
 
+- As built (task 11.3):
+  - *Files.* `wasm-kernel/src/physics/nuclides_full.rs` is new (`physics::nuclides_full`, also reachable as `physics::nuclides::full`, the design's path). It includes `nuclides_full.inc`. `nuclides.rs` gains the two-tier functions. `composition.rs` (natural resolution, per-slot reads, flags, `derive`), `composition_api.rs` (validation, masses), `physics/mod.rs` and two `lib.rs` doc comments changed. JS: `simProtocolLayout.js` gains `COMP_FLAG.ESTIMATED`.
+  - *Lookup.* Every accessor (`full::z`, `n`, `isomer`, `flags`, `mass_u`, `half_life_s`, `abundance`, `first_mode`, `n_modes`, `kind`, `branch`, `mode_flags`, `cluster`) reads one little-endian value of one column of `FULL_BLOB` in place. Nothing is copied or allocated.
+    - *Rows of Z.* `rows_of(z)` reads the per-Z first row, and `find_state(z, n, isomer)` binary-searches (N, isomer) in that range. The largest Z has 85 rows, so a lookup takes at most 7 probes. `n_range(z)` reads the listed ground-state N range.
+    - *Tier link.* `detailed(k)` tests the `DETAILED` flag, then binary-searches the 57 `FULL_TO_DETAILED` pairs. `full_row(d)` is O(1), because the pairs are in Detailed order (asserted). A Detailed `DecayMode::daughter` is still a Detailed index, and `full_row` maps it.
+    - *Selections.* `most_abundant(z)` and `longest_lived(z)` scan the rows of one Z (at most 85). They run at load and when a Natural_Mode atom's Z changes, never per pair.
+    - `tests/alloc.rs::full_tier_lookups_and_ops_allocate_nothing` checks that every lookup, every Q-value and three rounds of Full_Tier ops in the step loop allocate nothing.
+  - *One index space.* `Composition::nuclide` and `Origin::nuclide` hold a Full_Tier row. `nuclides::find` and `find_state` now return Full_Tier rows. `nuclides::mass_u(k)` and `is_stable(k)` take the Detailed_Tier entry's value when there is one (Req 26.9), and the Full_Tier's otherwise. The 57 linked masses are equal bit for bit and their stability agrees (`the_tiers_link_one_to_one_and_agree`). Stability reads the `STABLE` flag, not the mode count: ²⁰⁸Pb is stable even though NUBASE2020 lists an α `?` mode for it (69 stable rows list a mode). `max_z()` is 118.
+  - *Resolution order (decision).* `natural_nuclide(Z, mass)` tries three rules in order:
+    1. The ground state with A = round(mass), if it has a Detailed_Tier entry: ²H for H at 2.0 u, ³H at 3.016 u.
+    2. Otherwise `natural_index(Z)`: the Full_Tier's most abundant isotope, else its longest-lived bound ground state. This gives ⁷⁹Br for Br at 79.904 u, ²⁰⁸Pb, ²⁰⁹Po and ⁶⁴Zn.
+    3. Otherwise `NO_NUCLIDE`. This now happens only for Z 0 or Z above 118.
+    - *Why the mass match reads the Detailed_Tier only.* A stored mass is either a standard atomic weight or one of the curated isotopes. Matched against the Full_Tier, a standard weight lands on a radioactive neighbour: 79.904 u gives ⁸⁰Br and 65.38 u gives ⁶⁵Zn. An Unsupported_Element's stored mass is always its natural isotope's mass (`derive`), so for a Z with no Detailed_Tier entry, rule 2 is the Full_Tier fallback the design names.
+    - *Why the natural isotope comes from the Full_Tier for every Z (deviation from one sentence of the design).* The design's "searches the Detailed_Tier first, exactly as built in task 1.6, and falls back to the Full_Tier only for a Z with no Detailed_Tier entry" would keep ²⁰⁶Pb and ²¹⁰Po, because both have a Detailed_Tier entry. That contradicts its own "What changes" list and the task's pins (²⁰⁸Pb, ²⁰⁹Po). For all 21 Element_Table elements the two rules agree, because the Detailed_Tier holds every stable isotope of each (`natural_isotopes_of_the_element_table_are_detailed_tier_entries`). So every atom a loader can create still resolves Detailed_Tier first.
+    - *Checked.* `composition_model.rs` now asserts that every atom of every catalog scene resolves to the row that task 1.6's rule over the Detailed_Tier alone gives, and that the row has a Detailed_Tier entry.
+  - *Validation (Req 26.10).* `target` accepts a nucleon op exactly when Z′ ≤ 118 and (Z′, N′) has a Full_Tier ground state that is not `unbound` (`nuclides::is_bound`). A listed resonance (⁴H) and a (Z, N) outside the listed range (²He, ¹⁴⁸I) both stay `noNuclide` (8) until task 11.4 separates them. Z above 118 is `zAboveMax` (4). Electron ops keep their task 1.9 rule.
+  - *Masses, Snapshot `n` and dE.* `derive` and the event's `nuclear_mass` take `nuclides::mass_u`, `neutrons` and the Snapshot `n` take `full::n`, and `nuclide_label` takes `full::isomer`.
+    - ¹²⁷I + p → ¹²⁸Xe⁺ has mass M(¹²⁸Xe) − m_e and dE −8166.30 keV. That is −S_p(¹²⁸Xe) plus the 13.6 eV by which m_p + m_e exceeds M(¹H).
+    - ¹²⁷I + n → ¹²⁸I has mass M(¹²⁸I) and dE −6826.13 keV (−S_n). ¹²⁸I − n gives +6826.13 keV and the Detailed_Tier mass of ¹²⁷I.
+  - *Q-values.* `full::q_kev(k, m)` is (M_parent − M_daughter − Σ M_emitted)·u c², with the same neutral-atom convention as `fullQ.js`: β⁺ and EC carry Q_EC, and IT is the excitation energy.
+    - *Inputs.* The daughter comes from the kind's (ΔZ, ΔA), or from a cluster record's (Z, A). The emitted light atoms come from `EMITTED`, a per-kind table transcribed from `fullKinds.js`. A test checks charge and nucleon conservation for every kind against `FULL_KINDS`.
+    - *Coverage.* `q_kev` is None exactly for the modes flagged `FULL_MODE_NO_Q`: 314 of the 7216, all fission or a daughter outside the table.
+    - *Accuracy.* Six spot values (¹²⁸I β⁻ and β⁺, ⁴H n, ²⁰⁹Po α and β⁺, ³H β⁻) match AME2020 within 1 eV plus the tabulated uncertainty.
+    - *Use.* Nothing reads the Q-values yet. For a nuclide with a Detailed_Tier entry, the Decay_Engine (task 3.2) reads the Detailed mode's `q_kev`.
+  - *Flags.* `SNAP_ESTIMATED` (32) is set when the nuclide's mass or half-life is estimated (`MASS_ESTIMATED | HL_ESTIMATED`, 1161 rows). A half-life given only as a limit does not set it; the page data carries that, for task 11.6. `RADIOACTIVE` follows `nuclides::is_stable`. `UNTABULATED` now means "in neither tier": ¹⁵C is radioactive at 15.0106 u, and (6, 20) is untabulated at 26 u. `inspectorComp.test.js` now checks that `COMP_FLAG` equals the kernel's `SNAP_*` constants.
+  - *`--atoms`.* `nuclide_label` already used all 118 symbols. With the Full_Tier it prints the real mass number for any Z: `128Xe`, `128I`, `208Pb`, `295Og`. The element column still names the host row (`Ne`) of an Unsupported_Element; naming by Z is task 11.7.
+  - *Pin changes (test pins only; no golden file or manifest cell).*
+    - `nuclides.rs`: `max_z()` 84 → 118. `find(6, 5)` (¹¹C) changes from None to a Full_Tier row with no Detailed_Tier entry. The Detailed lookups go through `detailed(…)`.
+    - `composition.rs`: natural Po ²¹⁰Po → ²⁰⁹Po, `natural_index(82)` ²⁰⁶Pb → ²⁰⁸Pb, and Zn at 65.38 u `NO_NUCLIDE` → ⁶⁴Zn.
+    - `composition_api.rs` (`target`): ²¹⁰Po + p changes from `zAboveMax` to accepted (²¹¹At), and `zAboveMax` is now tested on ²⁹⁴Og. The untabulated example ¹⁵C becomes ²⁶C and ²³C.
+    - `tests/composition_api.rs`: the Z-limit atom changes from ²¹⁰Po to ²⁹⁵Og, a ³H + n (⁴H) case is added, and `max_z()` is 118.
+    - `tests/composition_model.rs`: `[Pb]` loads as ²⁰⁸Pb (was ²⁰⁶Pb). `standard_mass` is ²⁰⁸Pb, ²⁰⁹Po and ⁶⁴Zn (Zn used `stability_a` before). ¹⁵C changes from 15.0 u `NO_NUCLIDE` to its AME2020 mass. Natural Po's Snapshot `n` changes from 126 to 125. The unsupported-Z sweep adds Xe, U and Og.
+  - *Not changed here.* The Inspector's `zAboveMax` reason still says "The nuclide table ends at polonium (Z = 84)"; task 11.4 writes the Z > 118 message. `inspectorComp.test.js` keeps its hand-built ¹⁵C `UNTABULATED` fixture, which tests the display of the flag, not the table.
+  - *Wasm (Req 26.5).* Rebuilt with `node scripts/build-wasm.js`; it is uncommitted. `wasm_kernel_bg.wasm` is now 559,040 B, 234,936 B with `gzip -9`, sha256 `1e0aeaaa…`. The baseline was 432,795 B and 164,895 B, sha256 `575bcf30…`.
+
+    | Growth | Measured | Budget |
+    | --- | --- | --- |
+    | Uncompressed | +126,245 B | ≤ 196,608 B (192 KiB) |
+    | gzip -9 | +70,041 B | ≤ 73,728 B (72 KiB) |
+
+    - *Why less than the blob.* The uncompressed growth is 37 KB below the 163,280 B blob. 46,486 of the blob's bytes are zeros in runs of 8 or more (the cluster columns, for example), and `wasm-opt`'s memory packing leaves such runs out of the data segment, since Wasm memory starts zeroed.
+    - *Headroom.* The gzip growth leaves 3,687 B. A later table in the Wasm (the Ionization_Table, the Capture_Table) should be measured against this budget.
+    - *A second build.* The first rebuild (`5d4dd7a5…`, 234,933 B gzip) came before two `lib.rs` doc-comment edits. The doc edits move panic line numbers and change the glue's comments, but not the code.
+  - *Verification* (logs in `.check/subatomic-11.3/`).
+
+    | Check | Result |
+    | --- | --- |
+    | `cargo test --release --features cli` | 548 passed, 0 failed, 19 ignored; `start_hashes.rs` 1522 s |
+    | `capture-start.js --check` | 5078 cells identical, 62 within `allowed_changes`, 8 load rejections unchanged (1831.5 s) |
+    | `parity-presets.js baseline` | 39 scenes, 0 mismatched (atom_builder layer on: 7 atoms, 7 events, 1 rejected) |
+    | `parity-presets.js --all --scenes atom_builder` | 66 presets, 0 mismatched |
+    | `validate.js --gates-only` | 15/15 |
+    | `scripts/test.js node` | 1197/1197 |
+    | `scripts/test.js browser` | 224/224 (53 files) |
+    | `scripts/tables/subatomic/check.js` | both tiers OK |
+    | `spec.js imports`; prettier on the two JS files | OK |
+
+    - *Spot checks* (`spot-checks.out`). On the CLI, the legacy water fixture plus two iodine atoms and a bromine atom gives the following. The rebuilt Wasm gives the same values through `wasm_add_atom` and `wasm_tickle` (`wasm-spot.out`).
+      - ¹²⁷I + p: `128Xe`, unsupported, dE −8166.30 keV.
+      - ¹²⁷I + n: `128I`, radioactive, dE −6826.13 keV. − n then gives `127I` and +6826.13 keV.
+      - Natural Br: `79Br`.
+      - ³H + n: refused as `noNuclide`.
+    - *File sizes.* `simProtocolLayout.js` has 123 lines and `inspectorComp.test.js` 115, both within their limits. The Rust files are outside the gate. The new `nuclides_full.rs` has 238 lines: about 140 of code and 95 of unit tests.
+
+- As built (task 11.4):
+  - *Files.* Kernel: `physics/nuclides.rs` (`BoundHint`, `bound_hint`), `physics/composition_api.rs` (`CompError::Unbound`, the split in `target`, `rejection_hint`), `lib.rs` (`wasm_tickle_hint`; the `wasm_tickle` code list) and `bin/qas_sim/commands.rs` (the `[tickle]` hint). JS: `simCoreCompCmds.js` (`unbound`, `decodeHint`, the `why` reply), `simClient.js` and `wasmBridgeCommands.js` (a `why` argument), `inspectorComp.js` (`tickleReason` takes the hint), the new `inspectorCompWhy.js` (the reasons, the barrier and the tooltip) and `inspectorCompButtons.js` (asks why; sets the tooltip). Parity: `scripts/parity/composition.js` (`cliRejections`) and the `compareComp.js` doc.
+  - *Error codes (Req 27.2, 27.4).* `target` now looks the new (Z, N) up once:
+    - no Full_Tier ground state: 8 `noNuclide`. The per-Z N ranges have no gaps, so this means outside the listed range: ²He, ⁸H, ¹⁴⁸I, ¹⁰⁵I, ²⁹⁶Og;
+    - a listed row flagged `unbound`: 11 `unbound`, new. Examples are ⁴H, ⁵He, ⁸C and ²³C;
+    - Z above 118 stays 4 `zAboveMax`, checked first, as task 11.3 built it.
+    - `TICKLE_RESULTS[11]` is `unbound`. Electron ops and every other code are unchanged.
+  - *CLI wording.* A rejected tickle still prints `[tickle] frame <f> slot <s> <op>: <reason>` with the new names. An `unbound` or `noNuclide` line adds the hint in nuclide notation:
+    - `[tickle] frame 0 slot 3 +n: unbound (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)`
+    - `[tickle] frame 0 slot 1 +p: noNuclide (2He sheds 1p, nearest bound 3He, bound 3He-8He, listed 3He-10He)`
+    - `[tickle] frame 0 slot 24 +n: noNuclide (148I sheds 1n, nearest bound 147I, bound 106I-147I, listed 106I-147I)`
+  - *Nearest bound isotope (decision: option 2, the kernel).* The kernel returns it with the rejection, and the page needs no table. The alternative was the page data when loaded, with a generic hint otherwise. It was not taken for three reasons:
+    - `src/data/nuclides.js` has 57 entries, so it knows no bound neighbour for most Z;
+    - the Nuclide_Page_Data is not loaded before task 11.6;
+    - the `noNuclide` reason needs the listed range of Z anyway, which only the Full_Tier has.
+    - *`nuclides::bound_hint(z, n)`* scans the rows of Z (at most 85) and returns a `BoundHint`:
+      - `listed`: the listed ground-state N range;
+      - `bound`: the smallest and largest N of a bound ground state;
+      - `nearest`: the bound N nearest N. On a tie it goes towards stability: fewer neutrons for a nucleus that sheds neutrons (⁵He → ⁴He), more for one that sheds protons (⁹B → ¹⁰B);
+      - `sheds`: +k neutrons or −k protons. For a listed resonance it is the first direct n…4n or p…3p mode (⁴H +1, ⁵H +2, ⁸C −2), and a unit test checks that each of the 108 has one. Outside the listed range it is the side N lies on (+1 above the middle of the range, −1 below). That is the Req 27.1 classification, not a measured mode.
+    - *`composition_api::rejection_hint(st, slot, op)`* gives the target after the slot's queued ops, with its `BoundHint`, only when `target` says `Unbound` or `NoNuclide`. It reads the tables and allocates nothing.
+    - *`wasm_tickle_hint(slot, op)`* returns `[z, n, listedMin, listedMax, boundMin, boundMax, nearest, sheds]` as f64, like `wasm_comp_events`, or an empty array.
+  - *Worker and page.* The worker's `tickle` takes an optional `why: true`, and then returns `{ result, hint }`.
+    - `hint` is the decoded `TickleHint` (`decodeHint`) for `unbound` or `noNuclide`, else null. It is read in the same command, at the same frame boundary as the tickle, so a double tap that queues ²H → ³H gets the hint of ⁴H.
+    - Without `why` the reply is the reason string as before, so no parity leg's reply changed.
+    - `simClient.tickle(id, op, why)` and `wasmTickle(id, op, why)` pass it on. `pressComp` asks why, and it still reads a plain string reply.
+  - *Parity.* `cliRejections` reads the reason and skips the `(…)` hint, and `compareComp.js` maps codes through `TICKLE_RESULTS`. So the CLI, Wasm_Build and Sim_Worker legs compare `unbound` by name. The hint is compared in two places:
+    - `tests/subatomic_parity.rs::two_cli_runs_are_byte_identical` now expects the CLI's `[tickle]` lines with the hint, written in the test from `api::rejection_hint`;
+    - `src/sim/simCoreCompHint.test.js` compares the CLI lines with the worker's `why` replies on isotope_ch4.
+    - The JS property harnesses (`experiments.test.js`, `parity-presets.js`) compare the reason names only, because their worker legs do not ask why.
+    - The first full run failed `two_cli_runs_are_byte_identical` on the old expected line (`… +p: noNuclide`, atom_builder, 1 frame). proptest saved that case in the new `tests/subatomic_parity.proptest-regressions`. It is kept, as the repository keeps its other regression files, because it now checks the hint line.
+  - *Inspector messages (Req 27.3, 27.4).* They name the nuclide, the drip line, what it sheds and the nearest bound isotope, in the maintainer's short form:
+
+    | Case | Status line |
+    | --- | --- |
+    | `unbound`, past the last bound N | "⁴H is unbound: beyond the neutron drip line it sheds a neutron at once (try ³H)" |
+    | `unbound`, before the first bound N | "⁸C is unbound: beyond the proton drip line it sheds two protons at once (try ⁹C)" |
+    | `unbound`, between bound isotopes (19 of the 108) | "⁵He is unbound: though inside the neutron drip line, it sheds a neutron at once (try ⁴He)" |
+    | `noNuclide`, ²He | "²He is unbound: two protons with no neutron can’t hold together (try ³He)" |
+    | `noNuclide`, neutron side | "¹⁴⁸I is not known: NUBASE2020 lists ¹⁰⁶I to ¹⁴⁷I, so here it counts as past the neutron drip line (try ¹⁴⁷I)" |
+    | `noNuclide`, proton side | "¹⁰⁵I is not known: NUBASE2020 lists ¹⁰⁶I to ¹⁴⁷I, so here it counts as past the proton drip line (try ¹⁰⁶I)" |
+    | `zAboveMax` | "No element beyond oganesson (Z = 118) is known" |
+    | no hint (an older worker) | "⁴H is unbound: it sheds a nucleon at once", "… is not known: NUBASE2020 does not list it"; ²He keeps its text |
+
+    - The other reasons are unchanged ("No neutrons left to remove" for ¹H − n).
+    - The target comes from the hint when there is one, so it is the kernel's target after queued ops, else the page's `afterOp`.
+  - *Deviations from the wording above.*
+    - "at once" replaces "within about 10⁻²² s (NUBASE2020: 139 ys)". The maintainer asked for short status lines, and the hint carries no half-life.
+    - "(try ³H)" replaces "³H is the heaviest bound hydrogen." It is shorter, and it reads the same on either side of the valley.
+    - The interior case says "though inside the … drip line". These 19 resonances lie between bound isotopes, not beyond the drip line: ⁵He, ⁷He, ¹⁰Li, ¹³Be, ⁹B, ¹⁶B, ¹⁸B, ²¹C, ²⁴N, ²⁵O, ²⁶O, ²⁷O, ²⁸F, ³⁰F, ³³Ne, ³⁶Na, ³⁸Na, ²⁵P and ⁸⁵Tc.
+    - `noNuclide` says "so here it counts as past the … drip line" instead of "A nucleus this far past stability is expected to shed neutrons at once." NUBASE2020's list ends where measurements end, not where binding ends. The neutron drip line is established experimentally only for the lightest elements (up to neon), so an unlisted neutron-rich iodine such as ¹⁴⁸I is most likely bound and β⁻-radioactive, just not made yet. The text states the sandbox's Req 27.1 treatment rather than a physical claim.
+  - *The ±p / ±n tooltip (Req 32.4).* While the buttons are enabled, the four nucleon buttons carry this `title`, computed for the shown atom: "These buttons place or remove the nucleon directly, as an editor would. In nature a slow neutron has no charge, so nothing pushes it away and it is captured readily. A free proton must climb the Coulomb barrier, about 10.6 MeV for ¹²⁷I, and at room temperature it has about 0.026 eV, so it never fuses. Real captures are not simulated yet."
+    - *Barrier check.* Component 18's V_C = 1.44 MeV·fm·Z₁Z₂/R with R = 1.2·(A₁^⅓ + A₂^⅓) fm gives 10.55 MeV for p + ¹²⁷I, which matches the teaching note's 10.6 MeV. It gives 0.60 MeV for ¹H and 0.49 MeV for ³H.
+    - *Other buttons.* The ±e buttons get no tooltip. A disabled button keeps its disabled reason as its `title`.
+    - *Wording.* "Real captures are not simulated yet" stands for the maintainer's "Phase B adds the real captures", because the UI names no internal phases.
+    - *Limitation.* A `title` tooltip shows on hover, not on touch. The buttons' `aria-describedby` is the status line, and that shows only reasons. A touch user therefore does not see the note. A short status-line note after an accepted +p or +n would cover touch, but it is not added here: the next Snapshot clears the status line within one 10 Hz tick, so it needs a change to that clearing rule. *Resolved at checkpoint 12:* a long press shows the title (Component 20, As built (checkpoint 12)).
+  - *Wasm (Req 26.5).* Rebuilt with `node scripts/build-wasm.js`; uncommitted.
+
+    | Build | Size | gzip -9 |
+    | --- | --- | --- |
+    | After task 11.3 | 559,040 B | 234,936 B |
+    | This task, without `wasm_tickle_hint` (probe) | 558,880 B | 234,907 B |
+    | This task (sha256 `ca678fbf…`) | 560,769 B | 236,478 B |
+    | Growth over the 432,795 B / 164,895 B baseline | +127,974 B of 196,608 | +71,583 B of 73,728 |
+
+    - *Cost.* The code split costs nothing. The hint (`wasm_tickle_hint`, `rejection_hint` and `bound_hint`) costs 1,889 B and 1,571 B gzip.
+    - *Headroom.* 2,145 B gzip is left, down from 3,687 B.
+    - *Probes that did not help.* A `Vec<i32>` return is within 10 B of the f64 one. A `filter`/`min_by_key` form of `bound_hint`, with `is_bound` not inlined, grew the build by 1,055 B, because LLVM changed its inlining elsewhere. The simple loop stays. `wasm-size.out` has the numbers.
+  - *Tests.*
+    - `nuclides.rs::bound_hints_name_the_drip_line_the_nearest_bound_isotope_and_what_is_shed`: ⁴H, ⁵H, ⁵He, ²He, ⁹B, ⁸C, ¹⁴⁸I, ¹⁰⁵I and ²⁹⁶Og, every listed resonance, and every Z from 1 to 118.
+    - `composition_api.rs` unit tests: the codes 1–11 and `target` for ⁴H, ⁸H, ²³C and ⁸C.
+    - `tests/composition_api.rs`:
+      - `invalid_ops_change_nothing_and_name_the_reason`: ⁴H → `unbound`, ¹H − n → `nNegative`, ²⁹⁵Og + p → `zAboveMax`, and ²He and ²⁹⁶Og → `noNuclide`. Each goes through `apply_op` and `tickle` and changes nothing. The queue test expects ⁴H as `unbound`.
+      - The new `rejection_hints_name_the_target_and_its_nearest_bound_isotope`: ²He, ¹⁴⁸I, ¹⁰⁵I, and ⁴H after two queued +n. No hint for `nNegative`, for an accepted op or for a bad slot. Reading a hint changes nothing.
+    - `commands.rs::applies_a_tickle_through_the_queue`: the hinted lines for ²He and ⁴H, and the plain `nNegative` line.
+    - `src/sim/inspectorComp.test.js`: the reason for each case in the table, with and without a hint, and the tooltip with the barrier.
+    - `src/sim/simCoreCompHint.test.js` (new): the worker's `why` replies on the vendored Wasm, the same state hash with and without `why`, the Inspector text from those replies, and the CLI lines against the replies.
+    - `inspector-composition.test.js` (browser): a `{ result, hint }` reply shows the ⁴H reason, `zAboveMax` shows the oganesson text, the tooltip is on ±p and ±n only, and the layer-off title.
+    - `simCoreCompCmds.test.js`: `TICKLE_RESULTS` has 12 names. `compArb.test.js`: a hinted `[tickle]` line parses, and code 11 compares as `unbound`.
+  - *Verification* (logs in `.check/subatomic-11.4/`).
+
+    | Check | Result |
+    | --- | --- |
+    | `cargo test --release --features cli` | 550 passed, 0 failed, 19 ignored, over two runs. The first run (`cargo-test.out`) passed `start_hashes.rs` (2064 s) and stopped at the old `[tickle]` expectation above. The rerun (`cargo-test-2.out`, `--no-fail-fast`, skipping only `start_of_feature_hashes_reproduce`) passed the other 549 after the test fix. The kernel code did not change between the runs. |
+    | `capture-start.js --check` | 5078 cells identical, 62 within `allowed_changes`, 8 load rejections unchanged (2132.7 s) |
+    | `parity-presets.js baseline` | 39 scenes, 0 mismatched (atom_builder: 7 atoms, 7 events, 1 rejected) |
+    | `parity-presets.js --all --scenes atom_builder` | 66 presets, 0 mismatched |
+    | `validate.js --gates-only` | 15/15 |
+    | `scripts/test.js node` | 1206/1206 |
+    | `scripts/test.js browser` | 225/225 (53 files) |
+    | `spec.js imports`; prettier and eslint on the changed JS files | OK |
+    | CLI spot check (`cli-spot.out`, the task 11.3 iodine fixture) | ¹⁴⁸I and ¹⁰⁵I `noNuclide` and ⁴H `unbound`, with the hints above |
+
+  - *File sizes.* No file passes its limit. Code: `simCoreCompCmds.js` 103, `simClient.js` 131, `wasmBridgeCommands.js` 147, `inspectorComp.js` 131, `inspectorCompWhy.js` 85, `inspectorCompButtons.js` 118, `composition.js` 148 and `compareComp.js` 126. Tests: `inspectorComp.test.js` 160, `simCoreCompHint.test.js` 104, `simCoreCompCmds.test.js` 192, `compArb.test.js` 128 and `inspector-composition.test.js` 274. `wasmBridgeCommands.js` and `composition.js` are within 3 lines of 150. The Rust files are outside the gate.
+
+- As built (task 11.6):
+  - *Files.* New: `src/sim/nuclideFull.js` (the loader), `src/sim/inspectorCompFull.js` (the stability fields of a Full_Tier row and the loading and unavailable states) and `src/sim/inspectorCompFullText.js` (NUBASE2020 names and values). The tests are `src/sim/inspectorCompFull.test.js` (node) and `src/components/molecules/floating-panel/inspector-full-tier.test.js` (browser). Changed: `inspectorComp.js` (`compositionView` calls `fullTierView` when a composition has no `nuclides.js` row and is not `UNTABULATED`), `inspectorCompPanel.js` (the marker and the render after the fetch), `inspectorComp.test.js` (reads the page data from disk), `src/index.html` (`#inspStabilityTag`) and `default-panels.test.js` (the new id). `inspectorPanel.js` is unchanged.
+  - *URL (deviation from the literal path).* `FULL_TIER_URL` is `new URL('../data/nuclidesFull.json', import.meta.url)`, as `wasmBridge.js` resolves its worker and Wasm. On the dev server that is `/data/nuclidesFull.json` (200, 183,757 B, `application/json`). Under web-test-runner, which serves the repository root, it is `/src/data/nuclidesFull.json`, where a literal `/data/…` would 404.
+  - *Fetch and cache (Req 26.7).*
+    - `loadFullTier(forKey)` starts the request on its first call. Later calls get the same in-flight promise, then the parsed `Map` keyed `z-n-iso`. It never rejects: a failure resolves null.
+    - After a failure, the composition key that asked gets null with no new fetch, and a different key fetches again. So a re-render cannot loop, and the next new composition retries.
+    - `fullTierEntry(z, n, iso)` is `undefined` until loaded, then the row or null. `fullTierStatus()` is `idle`, `loading`, `ready` or `failed`. `setFullTier(doc)` installs a parsed file (node tests), and `forgetFullTier()` acts as a new page load (tests).
+    - *Render after the fetch.* `compositionView` returns `pending` (the in-flight promise) only while a fetch runs. `renderCompCard` attaches one `.then` per load (a `waiting` flag), which renders the shown atom again from its last composition and mass. The 10 Hz view key does not need to change, so `inspectorPanel.js` is untouched.
+  - *Loading and unavailable (Req 26.8).* The nuclide, counts and net charge come from the Snapshot as before. The stability line is the Snapshot's "radioactive" or "stable" plus "· decay data loading…" or "· decay data unavailable", with the tone of the flag. A stable nuclide shows the suffix too, as Req 26.8 reads. The tooltip says the data is loading, or that it could not be loaded and is tried again for the next composition. While the data is not there, the Snapshot's `ESTIMATED` bit shows the marker with "AME2020 or NUBASE2020 estimates this nuclide’s mass or half-life from systematics", because the bit does not say which value.
+  - *Wording (Req 26.11, 26.12).*
+
+    | Nuclide | Stability line | Tooltip |
+    | --- | --- | --- |
+    | ¹²⁸Xe (¹²⁷I + p) | stable | Stable (NUBASE2020). |
+    | ¹²⁸I (¹²⁷I + n) | radioactive · β⁻ / β⁺+EC · t½ 24.99 min | Half-life 24.99 min (NUBASE2020). Branches, in % of all decays: β⁻ 93.1 % · β⁺+EC 6.9 %. |
+    | ¹⁸⁰Ta | radioactive · EC / β⁻ · t½ 8.154 h | … EC 85 % · β⁻ 15 %. |
+    | ¹⁸⁰ᵐTa | stable | Stable (NUBASE2020). No decay has been seen; NUBASE2020 lists β⁻ as possible. |
+    | ⁶⁰ᵐCo | radioactive · IT (γ) · t½ 10.467 min | … IT (γ) ≈ 100 % · β⁻ 0.25 %. |
+    | ¹¹Li | radioactive · β⁻ · t½ 8.75 ms | … β⁻ 100 % · β⁻n 86.3 % · β⁻2n 4.1 % · … A β-delayed branch is part of its β branch. |
+    | ⁵⁸Co | radioactive · β⁺+EC · t½ 70.844 d | … β⁺+EC 100 % · β⁺ 14.79 % · EC 85.21 %. β⁺+EC is the sum of its β⁺ and EC items. |
+    | ²⁹³Og | radioactive · α · t½ 1 ms (est.), with the marker | … α ?. ? = branch not measured. |
+
+    - *Names.* B- β⁻, B+ β⁺+EC, e+ β⁺, EC, A α, IT "IT (γ)" (as the Detailed rows), SF, 2B- 2β⁻, 2B+ 2β⁺. A β-delayed key is built from its parts (B-n β⁻n, B+pA β⁺pα), and a cluster is superscripted (¹⁴C, ²⁴Ne+²⁶Ne).
+    - *Decision: "β⁺+EC" for NUBASE2020's B+, everywhere.* The task text has "β⁻ / β⁺+EC", and the guidance example has "β⁺/EC 6.9 %". " / " separates modes in the line, so "β⁻ / β⁺/EC" would read as three modes. The tooltip uses the same name, so one term stands for the concept; Req 26.12's "β⁺/EC branches" are these.
+    - *Which modes the line names.* The main items, meaning not a β-delayed item and not an e+ or EC item listed after a B+ total. Of these it names those with a branch of at least 1 % that is not an upper limit, largest first. When none qualifies (all `?`), it names every main item. The tooltip lists every item in NUBASE2020's order with its branch as the source gives it, in % of all decays.
+    - *Values.* `~` → "≈", `<` and `>` kept with a space, `#` → "(est.)", `?` kept with a legend, and "5.5e-5" → "5.5 × 10⁻⁵". The units m and us become min and µs. NUBASE2020's other units stay. A radioactive row with no half-life reads "t½ not measured" (⁴¹Mg).
+    - *Detailed_Tier rows* keep their task 1.13 text (`nuclideFormat.js::decayText`), and their tests are unchanged.
+  - *Illustrative_Marker.* `#inspStabilityTag`, an `.illustrative-tag` after the stability badge, shows when the half-life is flagged `HL_ESTIMATED` or `HL_LIMIT` or any listed branch has `#`, `<` or `>`. Its title names the values: "NUBASE2020 estimates t½ 1 ms from systematics, so this value is illustrative." or "NUBASE2020 gives β⁻2n < 1.5 % only as a limit, …". An approximate half-life, which task 11.1 flags `HL_LIMIT` (7 rows), adds "or an approximation". An approximate branch (`~100`) is not marked. A `MASS_ESTIMATED` row shows the mass tag with "AME2020 estimates this mass from systematics (#) rather than a measurement, so it is illustrative." The `UNTABULATED` mass keeps `MASS_WHY`.
+    - *Layout.* The badge and the tag share one span. The header row now wraps (`flex-wrap`), so a long line with its tag moves under "Composition" instead of breaking mid-value (`1024x768-touch-inspector-293Og-probe.png`). ¹²⁸I's line stays on the title row.
+  - *Isomers.* The Snapshot carries only the `ISOMER` bit, so the page reads i = 1 and falls back to the lowest listed isomer: 48 (Z, N) list an isomer only at i ≥ 2, such as ⁴⁶ⁿSc. The symbol is ᵐ, as in task 1.13. ²⁴ᵐNa stays a Detailed_Tier row. ¹⁸⁰ᵐTa reads stable because the Snapshot's `RADIOACTIVE` bit follows its `STABLE` flag. *Limitation:* for a (Z, N) with two listed isomers the page shows the first one. No op or scene makes a non-Detailed isomer today.
+  - *Touch.* The branch percentages are in the badge's `title`, as task 1.13 put the Detailed branches, so a touch user sees the modes and half-life but not the percentages. The long-press tooltip is left to the orchestrator. *Resolved at checkpoint 12:* a long press on the badge shows them.
+  - *Tests.*
+    - `inspectorCompFull.test.js` (node), 5 tests: the index and its flag bits against the file header (4378 rows, ¹²⁸I's row, ¹⁴⁸I null, ¹⁸⁰ᵐTa, the ⁴⁶ⁿSc fallback, the URL); names, values and units; ¹²⁸Xe and ¹²⁸I (Req 26.11, 26.12) with the isomers, ¹⁸⁰Ta and ¹¹Li; the markers, and a sweep of all 4378 rows (a well-formed line, no raw NUBASE key in the tooltip, and the marker exactly on a flagged half-life or a `#`, `<` or `>` branch); and with a stubbed `fetch`, one request, the loading line for a radioactive and a stable nuclide, no fetch for a Detailed_Tier row, and after a 404 "unavailable" with no retry for the same composition and a retry for a new one.
+    - `inspector-full-tier.test.js` (browser), 4 tests on the shipped markup, with `fetch` stubbed to hold the request and answer with the committed file or a 503: one request across ¹²⁸I, ¹²⁸Xe and three more compositions; the loading line and the render after release; the failed state and its retry; ¹²⁷I → ¹²⁸Xe stable (net +1) and ¹²⁸I with its branches tooltip, then ¹⁸⁰ᵐTa; and the marker and mass tag on ²⁹³Og, cleared for ¹²⁸I.
+  - *Verification* (logs in `.check/subatomic-11.6/`).
+
+    | Check | Result |
+    | --- | --- |
+    | `node --test` on `inspectorCompFull`, `inspectorComp` and `simCoreCompHint` tests | 14/14 |
+    | `scripts/test.js browser` | 229/229 (54 files; 225 and 53 after task 11.4) |
+    | prettier `--check` and eslint on the changed JS files; `spec.js imports` | OK |
+    | `spec.js code lines` | the 15 violations are older files; none of this task's |
+
+    - Not run, as instructed: `scripts/test.js node` (its prebuild runs cargo) and every cargo command. No kernel file changed.
+    - *Live check* (`live.mjs`, at 1024×768 touch with the noReload hook). atom_builder was loaded with `loadClassicExperiment`, as task 1.13's check loads its scene, and its layer was already on. The Place_Tool's palette armed I, and a tap placed it; it bonded to the lone H as HI. A tap with the Hand tool selected it: "I (natural)", stable, and no page-data request yet. +p gave ¹²⁸Xe, net +1. With the response held 1.5 s by `page.route`, the line read "stable · decay data loading…", then "stable". −p and +n gave ¹²⁸I with "radioactive · β⁻ / β⁺+EC · t½ 24.99 min" and the branch tooltip, with no marker. There was exactly one request (`http://localhost:6342/data/nuclidesFull.json`) and no page errors. The check hides the Species bar, which covers the open Inspector at this size. Screenshots: `1024x768-touch-{placed,inspector-127I,inspector-128Xe-loading,inspector-128Xe,inspector-128I,page-128I,inspector-293Og-probe}.png`. The last is a layout probe that renders ²⁹³Og into the section, not an op.
+  - *File sizes.* No file passes its limit. Code: `nuclideFull.js` 121, `inspectorCompFull.js` 109, `inspectorCompFullText.js` 107, `inspectorComp.js` 138 (was 131) and `inspectorCompPanel.js` 129 (was 109). Tests: `inspectorCompFull.test.js` 204, `inspectorComp.test.js` 165, `inspector-full-tier.test.js` 169 and `default-panels.test.js` 248.
+
 ### 15. Element display records (Req 28)
 
 - *Generator.* `scripts/tables/elements/build.js` writes `src/data/elementsAll.js`, 118 frozen rows `[Z, symbol, name, color, radiusPm]`, plus a `SOURCES` block. `check.js`, in the same directory, regenerates it and fails on any difference; it is a second `tables` check in `clearstack.spec.js`.
@@ -858,6 +1064,78 @@ New registry files `scripts/validate/tests/subA.js`…`subD.js` (split into modu
   - *Why no cell moves.* Only an op can make such an atom, and the Start_Hash_Manifest cells carry no ops, so every cell's stdout is unchanged.
   - *Bonds.* The pair key in `molecules.rs` keeps the element index, because bonds follow the force field.
 - *Lab_Gallery.* Cards name scenes, not elements. The product rows of the experiment HUD and the molecule classifier go through `asDrawn`, which now covers every Z.
+
+- As built (task 11.7):
+  - *Files.*
+    - Generator, `scripts/tables/elements/`: `build.js`, `check.js`, `sources.js` (paths, the Jmol pin, the cache), `parse.js` (`parsePal`, `readCsv`), `records.js` (`assemble` and its checks), `emit.js`, the committed `pyykko2009.csv` and `iupacNames.csv`, and `elements.test.js`.
+    - Generated: `src/data/elementsAll.js` with its halves `elementsAllP1to5.js` and `elementsAllP6to7.js`.
+    - Page: the new `src/data/elementsUnsupported.js`; `atomDraw.js`, `moleculeClassifier.js`, `audioPeriodic.js`, `audioSpecies.js`, `audioChord.js`, `audioChordBed.js` and `simCoreReads.js`.
+    - Parity and checks: `scripts/parity/compareComp.js` and `clearstack.spec.js`. Kernel: `bin/qas_sim/molecules.rs` only.
+  - *Sources.*
+    - *Colours.* `PAL.java` of Jmol-SwingJS commit `709fd54f917c3707f550cc6fd3a27c4d39d280fa` (Jmol 16.5.10, 2026-10-28), from `raw.githubusercontent.com/BobHanson/Jmol-SwingJS/<commit>/src/org/jmol/c/PAL.java`. `build.js` downloads it with `/usr/bin/curl -sL -o` into the git-ignored `.check/tables/elements/sources/`, with a `manifest.json` (retrieved 2026-12-11, SHA-256 `dbfaa54f…`), as task 1.4 caches its sources. `argbsCpk` has 110 entries, the dummy atom Xx and Z 1–109, so 109 elements get a Jmol colour. Ds to Og (Z 110–118) get the grey `#94a3b8` and the note "no standard colour".
+    - *Radii.* Pyykkö–Atsumi 2009, single-bond radii r1 in pm, transcribed into `pyykko2009.csv` with the citation in its `#` header.
+    - *Names.* The IUPAC Periodic Table of the Elements (4 May 2022), with the 2016 recommendations for Z 113, 115, 117 and 118, transcribed into `iupacNames.csv`. The first letter is capitalised, as the page's element cards write it. The spellings are IUPAC's: aluminium, caesium, sulfur.
+    - *Cross-checks* (scratch `.check/subatomic-11.7/crossCheck.mjs`, `cross-check.out`). All 118 radii equal the single-bond column of the Wikipedia "Covalent radius" table (retrieved 2026-12-11). All 118 names and symbols equal PubChem's periodic table, apart from its US spellings Aluminum and Cesium. Every Jmol colour equals PubChem's `CPKHexColor` where PubChem gives one: PubChem drops Pd's leading zeros and gives no colour for Er.
+    - *Table number.* "Table 2" in the citation comes from this design. The paper itself was not available here (the author's summary PDF did not download), so the table number is not confirmed.
+  - *The generated module (decision: split by period).* With 118 rows, one module would have about 168 lines, over the 150-line limit. The page already splits element data (`elements.js` with `elementsHtoF.js` and its siblings), so `emit.js` writes three files now, not at the checkpoint:
+    - `elementsAll.js` (46 lines): the header with the sources, `COL`, `FALLBACK_GREY`, `NO_STANDARD_COLOUR`, `SOURCES` (the source of each column, with the Jmol URL, date and SHA-256) and `ELEMENTS_ALL`, the merged table with every row frozen.
+    - `elementsAllP1to5.js` (62 lines): Z 1–54. `elementsAllP6to7.js` (72 lines): Z 55–118.
+    - The text passes prettier unchanged.
+  - *Row (deviation).* The row is `[Z, symbol, name, color, radiusPm]`, as designed, plus a sixth field, the note, on Z 110–118 only. The record itself then states that no standard colour exists (Req 28.2).
+  - *`check.js`.* It never uses the network.
+    - With `PAL.java` cached, it rebuilds the three modules in memory and compares them byte for byte.
+    - Without the cache, it rebuilds them from the committed CSVs and the colours and Jmol metadata already in `elementsAll.js`, and says so. That still checks every symbol (against `nuclideFormat.js::SYMBOLS`, the page copy of `composition::SYMBOLS`), name, radius and note, and the layout. Only the colours are not compared with Jmol.
+    - `build.js` takes `--offline` and `--refresh`, as the subatomic build does.
+  - *Spec stage (decision: `tables` becomes a parent).* Clearstack runs a scope as the checks whose `parent` is that scope. So the Nuclide_Table check is now `tables nuclides` and the new one `tables elements`. `node scripts/spec.js tables` runs both, as `lint` runs its children, and `spec.js all` runs both. The elements check watches `scripts/tables/elements` and the three modules.
+  - *Drawing (Req 28.3, 28.7).*
+    - *Lookup order.* `atomDraw.js::elementOfZ(z)` returns the `ELEMENTS` record, else the `DISPLAY_ELEMENTS` record, else `elementsUnsupported.js::unsupportedElement(z)`, else (past 118) `fallbackElement`. `recordOf(sym)` uses the same order by symbol.
+    - *The Unsupported_Element record.* It carries the IUPAC name, the Jmol colour with a glow of it, `colorNote`, `radiusPm`, a `covRadius`, `unsupported: true` and `maxBonds: 0`, and has no isotope list or configuration. `unsupportedElement` returns null for the 21 kernel elements, so only Unsupported_Elements get one.
+    - *Render-by-Z rule.* Unchanged from task 1.14: an atom draws by Z only when Z is not its page symbol's element. So every layer-off draw call, the 16 records and the Element_Palette stay the same, and `DISPLAY_ELEMENTS` keeps He–Ne.
+    - *Drawing radius (decision).* The 16 page `covRadius` values are display values, compressed against the covalent radii: H 32, C 46, K 77 for r1 = 32, 75, 196 pm. An Unsupported_Element's `covRadius` is its r1 on the least-squares line through the 16 page elements' (r1, covRadius) pairs. The line is computed at load, a = 25.65 and b = 0.2667, giving Al 59, Xe 61, Pb 64, Og 68, U 71 and Cs 88. Using r1 directly would draw Xe at 131, almost twice iodine's 70. `radiusPm` keeps r1 for the splat elements of task 11.10.
+  - *Naming (Req 28.3, 28.5).*
+    - *Inspector card.* `inspectorCompPanel.js::cardName` already reads `recordOf`, so the card says "Xenon-128" without an edit to the task 11.6 files. `inspectorAtom.js` names nothing (its quark canvas reads Z), so it is unchanged.
+    - *Classifier.* A lone atom takes `DISPLAY_ELEMENTS[sym] ?? unsupportedElementOf(sym)`, so ¹²⁸Xe⁺ reads "Xenon Ion" (Xe⁺), with "Lone xenon; every pair with it is non-bonding in this model". That holds for an Unsupported_Element, because its Ne host row is non-bonding (D4).
+    - *Summary bar and species list.* The Inspector summary already took `symbolOf(comp.z)` ("Xe selected · Xenon Ion (Xe⁺)"). The species list and the HUD product rows go through the classifier.
+  - *Audio (Req 28.4).*
+    - *Census.* In `audioSpecies.js::speciesCensus`, a species' element is the symbol of the composition Z when Z is not the element of the atom's Snapshot index (by `EL_SYMBOLS`). So Xe on the Ne host row is voiced as Xe. He, Li, Be, B and Ne (indices 16–20, which the 16-element audio tables do not name) had no Element_Note before and now get theirs.
+    - *Tie order.* `audioPeriodic.js::elementOrder` sorts an index as itself and a symbol after every index, by Z. The census sort, `audioChord.js::elementCensus` and the pad's note order in `audioChordBed.js` use it, so a mixed census sorts the same way every time. For an index it is the old order, so layer-off scenes make the same calls.
+    - *Tool blip.* `sandboxAudioTool.js::onCompositionChange` already voiced `symbolOf(comp.z)` (task 1.13), the atom's Z before the op, so it is unchanged. A +n on the ¹²⁸Xe blips Xe.
+  - *Naming parity (Req 28.6).*
+    - *CLI.* `molecules.rs::sym(st, i)` gives `composition::symbol(z)` for a slot marked unsupported, else the element row's symbol. The molecules line (`formulas`), `atom_list`, `traj_frame` and `dipoles` use it. `bond_counts` and `bond_list` keep the element-index pair key.
+    - *Worker.* `simCoreReads.js::products` reads `get_composition` and names a flagged atom by `ELEMENTS_ALL`. It imports `../data/elementsAll.js` (worker scope has no import map), so `simCoreReads.js` joins `WORKER_SCOPE`, the import-alias exemption in `clearstack.spec.js`.
+    - *Harness mirror.* `compareComp.js::mirrorSymbol` is now `drawSymbol`.
+    - *Not changed (decision).* The `--atoms` element column (`output.rs::print_atoms`) still names the element row in use (`Ne`), as its doc and D4 state. It is the force-field view that the Golden_Test `final_atoms` files compare, and its composition columns already name the nuclide (`128Xe`). The task 11.3 note expected this column to change here, but this component names only `molecules.rs::sym`.
+    - *No existing output changes.* `.check/subatomic-11.7/unsupportedScan.mjs` loaded the 39 catalog scenes and the two JSON fixtures (5455 atoms) and read the `--comp` flags at frame 0 and frame 50. No atom is unsupported (`unsupported-scan.out`). `capture-start.js --check` confirms it (below).
+    - *Three legs.* `namingParity.mjs` ran three cases through `caseLegs.js::runCase`. In each, the CLI molecules line, the worker Product_Counts and the mirror are equal, and all three hashes agree:
+      - mol_nacl, Na⁺ + 2p: `{Al: 1, Cl: 1}`;
+      - atom_builder, Na⁺ + 2p and Cl⁻ − 2p + p: `{Al: 1, H: 3, H2: 1, S: 1}`;
+      - atom_builder, Na⁺ + 2p − p: `{ClMg: 1, H: 3, H2: 1}`.
+  - *Wasm.* Only the CLI binary changed. A rebuild with `node scripts/build-wasm.js` gave byte-identical vendored files: `wasm_kernel_bg.wasm` is still 560,769 B, sha256 `ca678fbf…`. The 2,145 B gzip margin is unchanged.
+  - *Tests.*
+    - `elements.test.js` (2 tests): the `PAL.java` reader and its errors; the CSV reader; the 118 records, with the kernel's symbols, Xe, the nine notes and the IUPAC spellings; the committed modules equal the emitter's output; a wrong symbol or a missing row is reported.
+    - `atomDraw.test.js`: Al now has its record (Aluminium, `#bfa6a6`, 126 pm). ¹²⁸Xe⁺ draws in `#429eb0` with an Xe label and reads "Xenon Ion". Og is grey with its note.
+    - `simCoreSnapshotComp.test.js`, on the vendored Wasm: Na⁺ + 2p gives ²⁵Al flagged unsupported, and both the Product_Counts and the species census name it Al.
+    - `molecules.rs::an_unsupported_element_is_named_by_its_z`: atom_builder's Na⁺ + 2p gives `Al` in `sym`, the formulas, `atom_list` and `traj_frame`, and no `Ne`.
+  - *Verification* (logs in `.check/subatomic-11.7/`).
+
+    | Check | Result |
+    | --- | --- |
+    | `elements/build.js` (online, then `--offline`) and `check.js` | 118 records, 109 Jmol colours, Ds–Og grey with the note; OK with and without the cache |
+    | `spec.js tables` (also `tables elements`, `tables nuclides`) and `spec.js imports` | OK |
+    | `cargo test --release --features cli` | 551 passed, 0 failed, 19 ignored; `start_hashes.rs` 1655 s |
+    | `capture-start.js --check` | 5078 cells identical, 62 within `allowed_changes`, 8 load rejections unchanged (1606.8 s) |
+    | `parity-presets.js baseline` | 39 scenes, 0 mismatched (atom_builder: 7 atoms, 7 events, 1 rejected) |
+    | `scripts/parity/experiments.js` | 15 experiments, 0 mismatched |
+    | Naming parity (`namingParity.mjs`) | 3 cases, 0 mismatched |
+    | `validate.js --gates-only` | 15/15 |
+    | `scripts/test.js node` | 1214/1214 |
+    | `scripts/test.js browser` | 229/229 (54 files) |
+    | `build-wasm.js` | vendored files byte-identical |
+    | Live check (`live.mjs`, 1024×768 touch, noReload hook) | 15/15, no page errors |
+
+    - *Live check.* In atom_builder with the layer on, an iodine placed with the Place tool and given + p becomes ¹²⁸Xe. With the clouds off the canvas strokes it in `#429eb0` and labels it Xe 128 +1. With the clouds on it shows its Nucleus_Marker and the Xe label: it has no Orbital_Fit until task 11.10. The Inspector card reads "Xe · Xenon-128 · q = +1 · [Kr] 4d¹⁰ 5s² 5p⁵" with the Unsupported tag. The summary bar reads "Xe selected · Xenon Ion (Xe⁺)" and the species list "1× Xe⁺ Xenon Ion". In knallgas_3d with the layer off, all 192 atoms draw from their own `ELEMENTS` records with their old labels, clouds on and off.
+    - *Screenshots.* `1024x768-touch-128Xe-clouds-{off,on}.png`, `-inspector-128Xe-card.png`, `-inspector-128Xe.png`, `-species-128Xe.png` and `-knallgas_3d-clouds-{off,on}.png`.
+  - *File sizes.* No file passes its limit. Code: `elementsAll.js` 46, `elementsAllP1to5.js` 62, `elementsAllP6to7.js` 72, `elementsUnsupported.js` 85, `atomDraw.js` 115, `moleculeClassifier.js` 115, `simCoreReads.js` 111, `audioSpecies.js` 49, `audioPeriodic.js` 92, `audioChord.js` 118, `audioChordBed.js` 129, `compareComp.js` 127, `clearstack.spec.js` 92; the generator files are 45 to 121. Tests: `atomDraw.test.js` 152, `simCoreSnapshotComp.test.js` 131 and `elements.test.js` 76. The CSVs and the Rust file are outside the gate.
 
 ### 16. Composition clouds (Req 29)
 
@@ -875,6 +1153,106 @@ New registry files `scripts/validate/tests/subA.js`…`subD.js` (split into modu
   - *Bound and cost.* Every fit keeps the ORBITAL_FIT_BOUND of 0.1. The d set at one n* takes a few minutes on one core, the same as the committed sets.
 - *Illustrative_Marker (Req 29.4).* The cloud label (`rendererCloudLabels`) adds the tag when the element is a Madelung exception (the `inspectorComp.js` list, extended to Z 118: Cr, Cu, Nb, Mo, Ru, Rh, Pd, Ag, La, Ce, Gd, Pt, Au, Ac, Th, Pa, U, Np, Cm, Lr), when the atom is a d- or f-block ion, when the cloud has an f subshell, or when Z ≥ 87, where relativistic effects break Slater's rules.
 - *Scope.* No kernel file changes. The Snapshot already carries Z and e, so the Golden_Test and the Start_Hash_Manifest cannot move.
+
+- As built (task 11.9):
+  - *Files.* `scripts/orbitals/fitOrbitalsExt.js` (the builder, with `--check`), `extModules.js` (the lists `EXT_DENSITY` and `EXT_SHAPES`, and the sources of the density and index modules) and `fitOrbitalsExt.test.js`. The builder writes `src/sim/splat/orbitalShapes3_7d.js`, `orbitalShapes4d.js`, `orbitalShapes4_2.js`, `orbitalShapes4_2h.js`, `orbitalShapes4_2d.js`, `orbitalDensityExt.js` and the index `orbitalFitsExt.js` (`ORBITAL_SHAPES_EXT`, `DENSITY_FITS_EXT`, `ORBITAL_FIT_WORST_EXT`). Nothing imports them yet; task 11.10 wires them into the lookup.
+  - *Reuse (deviation: two optional parameters).* The design said `build.js`, `modules.js` and `emit.js` stay unchanged. Two optional parameters let the extension reuse them instead of copying code:
+    - `build.js::buildDensity(symbol, Z = ELEMENTS[symbol].Z)`, because He, Li, Be, B and Ne are not in `ELEMENTS`. The Z comes from `DISPLAY_ELEMENTS`.
+    - `modules.js::shapeModules(ns, set, by)`, so that the new shape modules name `fitOrbitalsExt.js` in their GENERATED header.
+    - `modules.js` also exports `densityEntry`, the one-element line `densityModule` already wrote, so both density modules share one format. With the defaults, every committed module is byte-identical (see *Verification*).
+  - *The d sets at n* = 3.7 and 4.0.* `fitShapes` has no d-only mode, and `shapes.js` is at its 150-line limit, so the builder runs the full `buildShapeSet(ns, true)` and keeps the d forms. Each fit is seeded by its own key (`dxy|3.7`), so the d set does not depend on the other forms. The s, p and hybrid forms it refits are compared with the committed `orbitalShapes3_7{,h}.js` and `orbitalShapes4{,h}.js` but never written. They are byte-identical, which shows the extension runs the committed pipeline. The refit costs about 30 s per n*.
+  - *Errors.* Normalised L2 error on the 72×40×80 grid after rounding, against the bound of 0.1. Each set's d_xy, d_x²−y², d_xz and d_yz share one error, and so do its p forms.
+
+    | Set | s | p | sp, sp², sp³ | d (d_z²) |
+    | --- | --- | --- | --- | --- |
+    | n* = 3.7 (4d) | committed | committed | committed | 0.0526 (0.0742) |
+    | n* = 4.0 (5d) | committed | committed | committed | 0.0482 (0.0728) |
+    | n* = 4.2 (n = 6, 7) | 0.0056 | 0.0459 | 0.0401, 0.0334, 0.0309 | 0.0457 (0.0718) |
+
+    The Density_Mode errors are He 0.0097, Li 0.0170, Be 0.0170, B 0.0171 and Ne 0.0171. `ORBITAL_FIT_WORST_EXT` is s 0.0056, p 0.0459, hybrid 0.0401, d 0.0742 and density 0.0171. The committed worst d is 0.0828 (n* = 3, d_z²).
+  - *Coverage.* Together with the committed shapes, every valence subshell that `valenceShell(Z, q)` gives for Z 1–118 and q from Z − 1 to −2 has a shape for its n* and form, with an f taking the s of its n*. Every s with n* > 1 has its three hybrids.
+  - *Run time.* 160 s to write and 160–167 s for `--check`, on one core (165–370 s wall while other work loaded the machine). On the same machine `fitOrbitals.js --check` takes 169–174 s and `fitTextbook.js --check` 77–87 s.
+  - *Sizes.* The seven modules total 36,783 B (10,772 B gzip). The largest is `orbitalShapes4_2h.js` at 8,003 B, and `orbitalDensityExt.js` is 1,157 B. The committed faithful set is 66,766 B (21,743 B gzip). The modules have 33–135 lines. They stay under the 150-line limit through the committed grouping (s, p and sp; sp² and sp³; the d set), not through an exemption.
+  - *Loading (recommendation for task 11.10).* No module is large, so a static import from `orbitalFitLookup.js` is recommended. The lookups run synchronously when a mixture is first cached, and lazy loading would need a pending state for a transmuted heavy atom. A static import adds seven module requests and 10.8 KB gzip to the page load. If the default scenes should load nothing new, 11.10 can import `orbitalFitsExt.js` dynamically on the first lookup that `ORBITAL_SHAPES` cannot serve, and import `orbitalDensityExt.js` statically, because atom_builder reaches He in two ops.
+  - *Verification* (logs in `.check/subatomic-11.9/`).
+    - `fitOrbitals.js --check` (all 12 modules) and `fitTextbook.js --check` (all 5 modules) report every committed module byte-identical, both before and after the change.
+    - `fitOrbitalsExt.js --check` reports the seven modules and the four refitted committed modules identical and exits 0 (`fitOrbitalsExt-check-final.out`). With He's stored error in `orbitalDensityExt.js` changed from 0.0097 to 0.0098, it names that file and exits 1 (`fitOrbitalsExt-check-tampered.out`). The file was then restored from a copy and compared byte for byte.
+    - `node --test` passes 17 tests: the 5 of `fitOrbitalsExt.test.js` and the existing `fitOrbitals.test.js`, `fitTextbook.test.js` and `orbitalFits.test.js`. The new tests check the following:
+      - The n* = 4.2 s shape, the five Density_Mode fits and the seeded n* = 4.2 p_z rebuild exactly.
+      - Every extension fit is within the bound, has 4–16 Gaussians, is not already a committed form, and has the stored worst error of its family.
+      - Every subshell above has a shape.
+      - The new shapes, scaled in pm to the lightest and heaviest neutral element that uses them, keep their stored error within 0.005: Y and Ag (4d), Lu and Au (5d), Cs and Og (n* = 4.2 s and hybrids), Tl and Og (p), and Lr and Rg (6d).
+    - No kernel, cargo or renderer file changed.
+
+- As built (task 11.10):
+  - *Files.*
+    - Renderer: `src/sim/splat/splatCharge.js` (the clamp), `splatElements.js` (`splatElementOfZ` for every Z), `orbitalFitLookup.js` (the extension and f), `splatLobeList.js` (lobe symbols by `splatElementOfZ`), `splatScene.js` (doc only), the new `splatIllustrative.js`, `src/sim/rendererCloudLabels.js` and `rendererCloudLabelDraw.js` (the marker), and `src/sim/shellConfig.js` (exports `dfBlock` and `madelungException`). `src/data/elementsDisplay.js` changed only in its doc comment, which said He–Ne draw no cloud.
+    - Tests: the new `src/sim/splat/splatComposition.test.js` (5 tests) and one new test in `rendererCloudLabels.test.js`. `atomDraw.test.js`, `splatScene.test.js` and `elementTable.test.js` assumed that He and Al have no cloud and He no Density_Mode fit, and now assert the opposite.
+    - No kernel, Wasm, fit module, golden or manifest file changed. `splatMixtures.js` is unchanged.
+  - *Charge state (Req 29.1, 29.2).* `chargeStates(q, Z)` clamps q to [minState(Z), Z]. `Q_MAX` is removed; nothing imported it. For q ≤ 3 the clamp equals the old one, so every page element from −2 to +3 gets the same states and the same mixtures (Req 29.8). A bare nucleus (q = Z) is one state with no electrons. It has an empty mixture in every Cloud_Mode, so the renderer skips it (`am.parts` is empty), and only its Nucleus_Marker and label draw. Be⁴⁺ and C⁶⁺ are bare now; before, they drew a Be³⁺ and a C³⁺ cloud.
+  - *Elements (Req 29.3).* `splatElementOfZ(z)` returns the same `SPLAT_ELEMENTS` object as before for the 16 page elements. Every other Z from 1 to 118 gets a frozen entry, built once from its Element_Display_Record. Outside 1–118, and for a non-integer z, it returns null.
+    - *Colour.* The entry takes the colour the canvas draws the atom in, in `atomDraw.elementOfZ`'s order: the `DISPLAY_ELEMENTS` colour for He–Ne, else the Unsupported_Element record's (Jmol, or the grey of Z 110–118).
+    - *Radius (decision).* `covRadius` is the raw Pyykkö–Atsumi r1, as task 11.7 kept it. No cloud path reads it: the mixture is sized by Slater's n*·a₀/Z_eff (`shellUnit`). The electron-weighted ⟨r⟩ is 39.7 pm for He⁺, 46.7 pm for He, 125.3 pm for I, 115.5 pm for Xe, 110.8 pm for Xe⁺ and 126.6 pm for Og. Only `bondLength` reads the radius, as a pm bond length, which the page's compressed drawing radius would not give.
+    - *Kernel index.* `splatElement(el)` is unchanged: indices 16–20 still have no entry. Only v1 Snapshots and test fixtures go by the index.
+  - *Lookup.*
+    - `shapeOf` reads `ORBITAL_SHAPES`, then `ORBITAL_SHAPES_EXT`.
+    - `densityFit` reads `DENSITY_FITS`, then `DENSITY_FITS_EXT`, so `densityMixture` draws He–Ne's fits for a neutral atom. Deviation: the extension is read in `densityFit`, not in `densityMixture` as the task says. The result is the same, and `splatMixtures.js` stays at 150 lines.
+    - `atomOrbitals` gives an f subshell one orbital of form `f`, holding all its electrons, with the s shape of its n* scaled by the subshell's 1/ζ. Its lobe key is `4f` and its label "4f". In the textbook style it keeps that faithful s, as every s does.
+    - *Coverage.* `splatComposition.test.js` checks every Z from 1 to 118 and every state from minState(Z) to Z − 1, about 7000 states. Every orbital has a mixture, and the Density_Mode and Orbitals_Mode electrons equal the valence count.
+    - *Sanity check, not the task 11.11 test.* For e ≤ 18, over the 1998 drawable states, the mean radius never grows with Z (`property23-sanity.out`).
+  - *Loading (decision: static).* `orbitalFitLookup.js` imports `orbitalFitsExt.js` statically, as task 11.9 recommended.
+    - *Why.* Mixtures are cached when first built (`stateMixture`, `lobeMixture`, `mixturePeak`). A lazily loaded module would leave those caches without the extension, or draw a transmuted heavy atom with no cloud until it arrived.
+    - *Cost* (`loadTime.mjs`, 9 fresh WebGPU contexts per run). The page requests 456 JS modules (2,231,943 B), and the 7 extension modules are 36,783 B (1.6 %) of that.
+    - *Times.* The medians of DOMContentLoaded, load and first clouds were 477, 748 and 759 ms before, on a busy machine (load 489–2666 ms), and 323, 481 and 499 ms in the first after run (324, 482 and 500 ms in the second). No regression is measurable. The before run's module count is not usable, because it read the resource-timing buffer, which holds only 250 entries.
+  - *Illustrative_Marker (Req 29.4).*
+    - *Rule.* `splatIllustrative.js::cloudIllustrative(Z, net, q)` is true when the cloud draws electrons and any of these holds: Z ≥ 87; Z is a Madelung exception; Z is a d- or f-block element with net ≠ 0; or a drawn state has an open f subshell.
+    - *Exception list.* The list is `shellConfig.js`'s, extended to Z 118 as this component says, with Ac, Th, Pa, U, Np, Cm and Lr added. Side effect: the Inspector's configuration tag (`configIllustrative`) now also shows for those seven elements when neutral.
+    - *Drawing.* `rendererCloudLabelDraw.js::illustrativeMark(v)` reads the atom's Snapshot composition (z, net) and its partial charge. A marked label gets a raised amber (`#fbbf24`) "≈" after its charge, and its box widens by one glyph. Only that label's entry in `lastCloudOverlay().boxes` carries `mark: '≈'`.
+    - *Glyph (decision).* The canvas has no room for the Inspector's "illustrative" word tag, so the marker is "≈", read as "approximately". The corner orbital label already says why the clouds are illustrative.
+    - *Cases.* Xe⁺ is a main-group ion, so it has no marker. Fe⁺ is a d-block ion, so it has one. A bare nucleus has no cloud and no marker. Among the page elements only an Fe ion meets a case, and no catalog scene has one.
+  - *Bare-nucleus label (Req 29.1).* This needed no code change. With the layer on, `labelCharge` already shows the net charge Z − e, so the marker's label reads "H +1" or "He +2". With the layer off a bare nucleus cannot occur, because only an op removes the last electron.
+  - *Canvas fallback, Canvas_LOD and Renderer_Readout.* No part of them depends on the element. The live Canvas run drew the compact mixtures of He⁺ (1s), Xe⁺ (5s, 5p) and Fe⁺ (4s, 3d). The Canvas_LOD picks atoms by position, and the identity probe below shows its draws unchanged. The Renderer_Readout reads as before, for example "splat-canvas (clouds on the Canvas), 21 splats".
+  - *Byte identity, layer off.* Logs are in `.check/subatomic-11.10/`.
+    - *Probe* (`identity.mjs`). It runs WebGPU on Metal, and Canvas with `navigator.gpu` hidden. Each scene (knallgas_3d, water_liquid, mol_h2o) is loaded while the sim is paused, with seed 1 at frame 0. For each of the 3 Cloud_Modes × 2 Lobe_Styles it records: the layer state; the Renderer_Readout face; `lastAtomPass()`; `lastCloudOverlay()` counts and a hash of the label boxes; SHA-256 of the density records, the summed Orbitals mixtures and the lobe records with their Gaussians and lobe list, built from that frame's Snapshot and view; and SHA-256 of a screenshot of the two canvases.
+    - *Comparison* (`compareIdentity.mjs`). Two before runs and three after runs were compared. A config is compared only with a before run on the same Snapshot input and draw path, and the readout's timed Canvas_LOD frame rate is masked.
+    - *Result.* 90 configs were compared and all 90 are identical in every field. 18 were not compared: in one Canvas run the boot scene loaded once more, so every atom id moved by 65,536 and the Snapshot input differed. 89 of the 90 screenshots equal a before run's. The remaining one is a timing case: the Canvas_LOD budget fell to the plain glow between the probe and the screenshot, and that screenshot equals the before runs' plain-glow screenshot.
+    - *Controls.* The two before runs differ only in their WebGPU screenshots, which alternate between two values from run to run, and in the timed Canvas_LOD path (`identity-compare-control.out`).
+
+      | Renderer, scene (combined, faithful) | Path | Atom pass: symbol / body / ghosts / fog | Markers, labels | Density, lobe records | Same as before |
+      | --- | --- | --- | --- | --- | --- |
+      | WebGPU knallgas_3d | webgpu | 192 / 0 / 0 / 0 | 192, 191 | 864, 424 | yes |
+      | WebGPU water_liquid | webgpu | 384 / 0 / 0 / 0 | 384, 212 | 2304, 1257 | yes |
+      | WebGPU mol_h2o | webgpu | 3 / 0 / 0 / 0 | 3, 3 | 18, 10 | yes |
+      | Canvas knallgas_3d | splat-canvas, Canvas_LOD | 64 / 128 / 58 / 55 | 64, 64 | 293, 116 | yes |
+      | Canvas water_liquid | splat-canvas, Canvas_LOD | 64 / 320 / 209 / 125 | 64, 35 | 399, 220 | yes |
+      | Canvas mol_h2o | splat-canvas | 3 / 0 / 0 / 0 | 3, 3 | 18, 10 | yes |
+
+    - *Orbital_Gallery.* Before and after (`gallery-{before,after}/`), all 352 PNGs (12 sheets and 340 tiles, WebGPU and Canvas) are byte-identical (`gallery-diff.out`). `gallery.json` is identical apart from its timestamp.
+  - *Live check* (`live.mjs` with `liveProbe.mjs`, `live.out`). It ran at 1024×768 with the noReload hook, once on WebGPU with the task 15.2 flags and once on Canvas without WebGPU. All 44 checks passed with no page errors. In atom_builder, with the layer and the clouds on:
+    - ¹H − e gives a bare proton: no density or lobe record, the marker, and "H +1".
+    - + p is refused with "²He is unbound: two protons with no neutron can't hold together (try ³He)".
+    - + n gives a bare deuteron. Deviation: this step is added because ¹H + p is the unbound ²He.
+    - + p gives ³He²⁺: no cloud, and "He +2".
+    - + e gives He⁺ with its 1s lobe, and + e gives He with its closed 1s² shell and the Density_Mode extension fit.
+    - A placed I + p gives Xe⁺: a cloud (5s, 5p), "Xe +1" and no marker.
+    - A placed Fe − e gives Fe⁺: a cloud (4s, 3d) and "Fe +1 ≈".
+    - *Screenshots.* `{webgpu,canvas}-{bare-proton,He2plus,He1plus,He,Xe1plus,Fe1plus}.png`.
+  - *Observed, not changed.* The molecule classifier writes a lone ion's charge as its sign only (`moleculeClassifier.js`, line 43). So ³He²⁺ reads "Helium Ion (He⁺)", and Mg²⁺ reads "Mg⁺". A fix would rename species in layer-off scenes, so it is left as a maintainer decision. *Fixed at checkpoint 12* (Component 20, As built (checkpoint 12)).
+  - *Verification.*
+
+    | Check | Result |
+    | --- | --- |
+    | `scripts/test.js node` | 1220/1220 |
+    | `scripts/test.js browser` | 229/229 (54 files) |
+    | `fitOrbitals.js --check` | all 12 modules identical, 168 s |
+    | `fitTextbook.js --check` | all 5 modules identical, 77 s, exit 0 |
+    | `fitOrbitalsExt.js --check` | 7 extension and 4 committed modules identical, 163 s |
+    | Perf harness (noReload) | 7 of 8 budgets pass; the accepted Trap drag → drawn tail fails, at 1.5 frames against ≤ 1 (2 frames at checkpoint 2) |
+    | `spec.js imports`, `code lines`, `tests` | OK; the same 15 code and 1 test violations as before, none in a file this task changed |
+    | prettier and eslint on the changed files | clean |
+
+    - *Perf.* knallgas_3d 58.0 fps (checkpoint 2: 58.2), water_liquid 30.4 fps (30.9), sim isolation 0.2 % and 3.5 %, Selection 1 frame, Trap Command 1.7 ms, Slingshot 1 frame.
+  - *File sizes.* No file is over its limit. Four code files are at exactly 150 lines: `splatCharge.js`, `splatLobeList.js`, `rendererCloudLabels.js` and `rendererCloudLabelDraw.js`. The others are `splatElements.js` 71, `orbitalFitLookup.js` 135, `splatIllustrative.js` 45, `splatScene.js` 90 and `shellConfig.js` 106 lines. Tests: `splatComposition.test.js` 120, `rendererCloudLabels.test.js` 236, `atomDraw.test.js` 153, `splatScene.test.js` 134 and `elementTable.test.js` 87 lines.
 
 ### 17. Ionization_Table and electron-op energies (Req 30)
 
@@ -987,17 +1365,80 @@ New registry files `scripts/validate/tests/subA.js`…`subD.js` (split into modu
 
 ### 20. File-size gate (Req 25.6–25.9)
 
-What `scripts/spec.js` enforces (through `@techninja/clearstack` 0.4.x and `.env`), as checked on 2026-12-11:
+What `scripts/spec.js` enforces (through `@techninja/clearstack` 0.4.x and `.env`), as checked on 2026-12-11 and re-run by task 11.12 (clearstack 0.4.43):
 
 | Gate | Command (check-only) | Files | Limit |
 | --- | --- | --- | --- |
 | code | `node scripts/spec.js code lines` | `.js`, `.css` except `*.test.js` | 150 (`SPEC_CODE_MAX_LINES`) |
 | tests | `node scripts/spec.js tests` | `*.test.js` | 300 (clearstack default) |
-| docs | `node --input-type=module -e "import('@techninja/clearstack/lib/check.js').then((m) => m.check(process.cwd(), 'docs'))"` | `.md` except paths containing `.kiro/` (`SPEC_DOCS_IGNORE`) | 500 (`SPEC_DOCS_MAX_LINES`) |
+| docs | `node --input-type=module -e "import { check } from '@techninja/clearstack/lib/check.js'; await check(process.cwd(), 'docs');"` | `.md` except paths containing `.kiro/` (`SPEC_DOCS_IGNORE`) | 500 (`SPEC_DOCS_MAX_LINES`) |
 
-- *Not covered.* Rust files (`wasm-kernel/`), the `.kiro/specs` documents (the docs check skips `.kiro/`), and `.mjs` scratch files. The `.check/` scratch tree is scanned (it is not in `SPEC_IGNORE_DIRS`), and its violations are ignored by the gate (OD17). `node scripts/spec.js docs` opens the clearstack docs browser, so the docs gate uses the one-liner above. `node scripts/spec.js all` is never run, because it rewrites files.
+- *Covered.* Every `.js`, `.css` and `.md` file outside `SPEC_IGNORE_DIRS` (`node_modules`, `src/vendor`, `.git`, `.configs`, `wasm-kernel/target`, `wasm-kernel/pkg`), because `SPEC_CODE_EXTENSIONS` is `.js,.css` and `SPEC_DOCS_EXTENSIONS` is `.md`. That includes the generated page modules (`src/data/nuclides.js`, `elementsAll*.js`, the `src/sim/splat/orbital*.js` fits), which their emitters keep under 150 lines by splitting, and the docs under `docs/`. Lines are counted after trimming trailing whitespace (`spec-scan.js`).
+- *Not covered.* Rust files (`wasm-kernel/`, for example `physics/composition.rs` at 593 lines), the `.kiro/specs` documents (the docs check skips `.kiro/`; this design has 1742 lines), `.mjs` scratch files, `src/index.html`, the vendored Wasm glue under `src/vendor/`, and every data file: `.json`, `.bin`, `.inc` and `.csv` (`reference/nuclides.full.v1.json` has 4793 lines and `src/data/nuclidesFull.json` 4380). The `.check/` scratch tree is scanned (it is not in `SPEC_IGNORE_DIRS`), and its violations are ignored by the gate (OD17). `node scripts/spec.js docs` opens the clearstack docs browser, so the docs gate uses the one-liner above; the dynamic form `import('@techninja/clearstack/lib/check.js').then((m) => m.check(process.cwd(), 'docs'))` gives the same report. `node scripts/spec.js all` is never run, because it rewrites files.
+- *Violations, whole tree (unchanged from 2026-12-11 at task 11.12).* Code 15: 12 in `scripts/` (`diag/eeqbc-dataset.js`, `golden/capture-start.js`, and in `validate/` `fidelity.js`, `fidelityMetrics.js`, `parse.js`, `reference.js`, `registryRun.js`, `tests/baseline.js`, `tests/phaseA1.js`, `tests/phaseA2.js`, `tests/phaseB.js`, `tests/phaseBT48.js`) and 3 in `.check/` (`cfui-22` and `cfui-24/pretty-toolbarItems.js`, `subatomic-1.2/vendor-before/wasm_kernel.js`). Tests 1: `scripts/validate/fidelity.test.js` (405). Docs 9: `UPGRADE_TODO.md` (1178), `docs/physics-engine.md` (506), `docs/physics-gaps.md` (797) and 6 in `.check/cfui-18/`. Every one predates the feature or is a scratch file.
 - *When.* At each checkpoint, after the feature's tests pass, over the files added or changed since the previous checkpoint (`git diff --name-only <last checkpoint commit>`). During a task, a file over its limit is recorded in the task's as-built notes as a flag ("`rendererTracks.js` 171 lines: split at checkpoint"), and the task goes on.
 - *Decomposition.* The checkpoint splits each flagged file into modules within the limit, along a real seam (pure logic from DOM, one concern per module, as the existing `*Panel.js`/`*Buttons.js` splits do), reruns the tests, and then commits. Files that predate the feature and that the feature did not change stay as they are: the 12 `scripts/` code files, the 405-line `fidelity.test.js`, and the 3 in-tree docs.
+- As built (task 11.12):
+  - *Doc.* `docs/physics-subatomic-composition.md`, 413 lines (Req 25.5, 23.1, 23.2): the Atom_Composition and the Composition_API; the two tiers with their sources, files and budgets; the Particle_Unbound_Nuclides and the drip lines; the Unsupported_Fallback and the Element_Display_Records; the Composition_Clouds (Slater's rules, the f subshells spherically averaged, the "≈" cases); the teaching note of Component 18 with the Phase B task pointers; how to use atom_builder, the drawer switch, the Inspector buttons and the CLI; where the data lives and how to rebuild and check it; and an exact-versus-illustrative table. markdownlint (`.configs/.markdownlint.jsonc`) reports 0 errors.
+  - *Index link.* The repository has no docs index, and `docs/physics-engine.md` is already over the docs limit (506 lines), so a link there would make it a changed file over its limit. The link is a short paragraph in the README's Specification section (426 lines), which also names `physics-engine.md`.
+  - *Numbers checked against the tables* (`.check/subatomic-11.12/facts.mjs`, `facts.out`). From `reference/nuclides.full.v1.json` and CODATA 2018 u·c²: S_n(¹²⁸I) = 6826.13 keV, S_p(¹²⁸Xe) = 8166.29 keV, ¹²⁸I t½ 24.99 ± 0.02 min with β⁻ 93.1 ± 0.8 % (Q 2122.50 keV) and B+ 6.9 ± 0.8 % (Q_EC 1255.76 keV), ¹²⁸Xe stable, ¹²⁸Te 2.25 Yy (2β⁻), iodine listed ¹⁰⁶I–¹⁴⁷I, and the header counts (4378 entries, 3558 ground states, 820 isomers, 108 unbound, 7216 modes, 2171 unknown branches). V_C is 10.553 MeV for p + ¹²⁷I, 0.600 for p + p, 2.189 for p + ¹²C and 0.444 for d + t; kT is 0.0257 eV at 298 K and 0.0259 eV at 300 K, so the barrier is 4.1×10⁸ kT. One 6.826 MeV photon gives a ¹²⁸I recoil of 195.5 eV. The NCNR table (fetched with `/usr/bin/curl` on 2026-12-11) gives iodine σ_abs = 6.15 b. The vendored Wasm is 560,769 B and 236,478 B with `gzip -9`, sha256 `ca678fbf…`, as after task 11.4. A CLI run of atom_builder (`cli-demo.stderr`) gives the `[tickle]` hint line and `COMP` rows the doc quotes, and its `CE` dE values are −2.2246 MeV (¹H + n) and −5.4935 MeV (²H + p).
+  - *Table and fit checks.* `scripts/tables/subatomic/check.js` (both tiers), `scripts/tables/elements/check.js`, `node scripts/spec.js tables` and `fitOrbitalsExt.js --check` (162 s, all 11 modules identical) pass.
+  - *Gate re-run.* The three commands above give the same 15 code, 1 test and 9 docs violations as on 2026-12-11, and the new doc is not among them. Both forms of the docs one-liner give the same report. Over the 139 gated files added or changed since checkpoint 2 (`git diff --name-only 4f14ad3` plus untracked files; 104 code, 32 test and 3 docs, including other specs' work on this branch), none is over its limit (`.check/subatomic-11.12/changedSince.mjs`, `changed-since-cp2.out`). Ten are within 3 lines of it. Six are at exactly 150 (`app-toolbar.js`, `appToolbarActions.js`, `rendererCloudLabelDraw.js`, `rendererCloudLabels.js`, `splatCharge.js` and `splatLobeList.js`), and `toolbarItems.js` is at 149, so any further line in them needs a split.
+- As built (checkpoint 12, Phase A follow-ups). Logs and screenshots are in `.check/subatomic-12/`.
+  - *Fix 1: long-press tooltips on touch (Req 32.4, 26.12).* A `title` shows on hover only, so a touch user could not read the ±p / ±n teaching note (task 11.4) or the branch percentages of the stability badge (task 11.6).
+    - *Extraction.* `src/utils/longPressTip.js` (118 lines) holds the Toolbar's long-press logic and placement, moved out of `appToolbarTip.js` (now 72 lines): `TIP_MS` (500 ms), `TIP_HOLD_MS`, `placeTip(tip, el, text)` and `watchLongPress(host, { targetOf, show, hide, holdMs, click })`. The Toolbar's behaviour is unchanged: `appToolbarTip.js` keeps its exports, re-exports `TIP_MS` and `TIP_HOLD_MS`, and passes the disabled-button "tap shows why" as the `click` hook. `app-toolbar-tip.test.js` and `app-toolbar-clouds.test.js` pass unchanged.
+    - *Inspector.* `src/sim/inspectorCompTip.js` (57 lines) watches `#inspComp`. A 500 ms press on an element of the section that has a `title` shows that title in the new `#inspCompTip` (`role="tooltip"`), and the release does not fire a button. A tap still fires it. The targets are the four nucleon buttons, the stability badge and its Illustrative_Marker, the nuclide and the Unsupported_Element tag. The ±e buttons have no title, so a long press on them is an ordinary press. A press that moves past the tap slop is no long press, as on the Toolbar.
+    - *Hold (decision).* The note is about 70 words, so the tooltip stays `COMP_TIP_HOLD_MS` (15 s) after the release, instead of the Toolbar's 1.5 s, or until the next press anywhere on the page (a capture-phase `pointerdown` listener on the document).
+    - *Markup and style.* `index.html` adds `#inspCompTip` and the class `comp-section` (the tooltip's offset parent) to `#inspComp`. `inspector-comp.css` copies the Toolbar tooltip's look into `.comp-tip` and turns off text selection and the touch callout on `.comp-btn` and `.comp-stability`. `bindCompButtons` boots the tooltips and returns their cleanup.
+    - *Test.* `inspector-comp-tip.test.js` (browser, 3 tests): a long press on +p shows the ³H note inside the section and sends no tickle, the tooltip stays after the release, and a tap sends one tickle and hides it; −n too; a long press on ²⁴ᵐNa's stability badge shows its IT (γ) and β⁻ 0.05 % branches, and a press outside hides it; a long press on +e still sends.
+  - *Fix 2: the ion charge magnitude (display only).* `moleculeClassifier.js::ionCharge` writes the magnitude of an integer charge of 2 or more in a lone ion's formula: He²⁺, Mg²⁺, Ca²⁺, O²⁻, Fe³⁺. A charge of ±1 keeps each branch's old text (`Na+`, `Cl⁻`, `He⁺`, `Xe⁺`), and so does a fractional partial charge (`O⁻` for −0.834). `macroName` is unchanged ("Helium Ion").
+    - *What matches on the classifier.* `reactionRules.js::countFormulas` counts clusters by `info.key`, and `hudVerdict.js::evaluateProducts` looks the expected products up in those counts, so the HUD product rows and the verdict read the key. A lone atom's key is its symbol (`H+` for a bare proton, `Ar`), and the fix does not touch it. No expected product names a lone ion (the catalog's product formulas are molecules and `Ar`). The Reaction log writes the spec's equation and the bond events' symbols, never a classifier name. Only display reads `formula`: the species list (which also groups by it, so He⁺ and He²⁺ are now two rows), the canvas molecule labels, the Inspector's molecule line and its summary.
+    - *Layer-off scenes that change (`ionScan.mjs`, `ion-scan.out`).* Each of the 39 kernel scenes was loaded in the worker core on the vendored Wasm, with each atom's page charge taken from its first Snapshot as `newAtom` does, and every lone atom was classified at frames 0, 1, 5, 20, 50, 200 and 600. Only caf2_precipitate changes: its Ca²⁺ ions read "Ca²⁺ · Calcium Ion" (was "Ca+") while free, which is 8 ions at frame 0 and 2 at frames 1–20; from frame 50 on all are bonded. No other scene has an atom with an integer charge of magnitude 2 or more.
+    - *Kernel and golden.* No kernel file, golden file or manifest cell changes; `capture-start.js --check` and the parity runs below confirm it.
+    - *Test.* `src/data/moleculeClassifier.test.js` (node, 2 tests): the magnitudes with the key kept, and the unchanged singly charged, fractional and neutral cases.
+  - *Live check (`live.mjs`, `live.out`).* It ran against the dev server with the noReload hook and the WebGPU flags of `.check/cfui-15.2/webgpuArgs.mjs`, in three runs: WebGPU at 1024×768 touch (CDP touches), WebGPU at 1280×800 (mouse), and Canvas at 1024×768 touch with `navigator.gpu` hidden. All 84 checks (28 per run) passed with no page errors. In atom_builder with the layer and the clouds on:
+    - ¹H − e gives a bare proton: the Nucleus_Marker and "H +1", no cloud.
+    - + p is refused with "²He is unbound: two protons with no neutron can’t hold together (try ³He)". *Adjustment:* as task 11.10 found, ¹H + p is the unbound ²He, so the path goes through + n (a bare deuteron) and then + p to ³He²⁺. Its marker reads "He +2", it has no cloud, and the classifier names it "Helium Ion (He²⁺)" in the Inspector, the summary ("He selected · Helium Ion (He²⁺)") and the species list ("1× He²⁺ Helium Ion").
+    - + e + e gives He with its closed 1s² shell cloud (Density_Mode extension fit).
+    - ³H + n is refused with "⁴H is unbound: beyond the neutron drip line it sheds a neutron at once (try ³H)".
+    - A long press on +p (touch, or the mouse held in the 1280×800 run) shows the ³H teaching note and sends no op; the next press hides it.
+    - An iodine placed with the Place tool, + p, gives ¹²⁸Xe: "stable", the card "Xe · Xenon-128 · q = +1", the classifier's "Xenon Ion (Xe⁺)", and the canvas label "Xe +1". Then − p and + n give ¹²⁸I, "radioactive · β⁻ / β⁺+EC · t½ 24.99 min" (+ n from ¹²⁷I, as task 11.6 did). A long press on the stability badge shows "Half-life 24.99 min (NUBASE2020). Branches, in % of all decays: β⁻ 93.1 % · β⁺+EC 6.9 %."
+    - *Screenshots.* `{webgpu-1024x768-touch,webgpu-1280x800,canvas-1024x768-touch}-{bare-proton,He2plus,He2plus-inspector,He,3H-plus-n-refused,long-press-plus-p-tooltip,long-press-plus-p-tooltip-panel,128Xe,128Xe-inspector,128I-stability-tooltip,128I-stability-tooltip-panel}.png`.
+  - *Verification.*
+
+    | Check | Result |
+    | --- | --- |
+    | `cargo test --release --features cli` (alone) | 551 passed, 0 failed, 19 ignored; `start_hashes.rs` 1587.7 s |
+    | `capture-start.js --check` | 5078 cells identical, 62 within `allowed_changes`, 8 load rejections unchanged (1565.1 s) |
+    | `parity-presets.js baseline` | 39 scenes, 0 mismatched (atom_builder: 7 atoms, 7 events, 1 rejected; 184.3 s) |
+    | `parity-presets.js --all --scenes atom_builder` | 66 presets, 0 mismatched |
+    | `scripts/parity/experiments.js` | 15 experiments, 0 mismatched |
+    | `validate.js --gates-only` | 15/15 |
+    | `scripts/test.js node` | 1222/1222 (1220 after task 11.10, plus the 2 classifier tests) |
+    | `scripts/test.js browser` | 232/232, 55 files (229 and 54 before, plus `inspector-comp-tip.test.js`) |
+    | `tables/subatomic/check.js`, `tables/elements/check.js`, `spec.js tables` | both tiers OK; the Element_Display_Records OK |
+    | `fitOrbitals.js --check` | all 12 modules identical (219 s) |
+    | `fitTextbook.js --check` | all 5 modules identical (125 s) |
+    | `fitOrbitalsExt.js --check` | the 7 extension and 4 committed modules identical (213 s) |
+    | Perf harness (noReload) | 7 of 8 budgets pass; the accepted Trap drag → drawn tail fails at 2 frames against ≤ 1 (1.5 at task 11.10, 2 at checkpoint 2) |
+    | `spec.js imports`; prettier, eslint and stylelint on the 142 changed code and test files | OK |
+    | markdownlint on the two changed docs | 0 errors |
+
+    - *Perf.* knallgas_3d 58.6 fps (task 11.10: 58.0), water_liquid 30.5 fps (30.4), sim isolation 0.2 % and 2.5 %, Selection 1 frame, Trap Command 1.8 ms, Slingshot 1 frame.
+    - *Markdown and prettier.* Prettier would realign tables in `README.md` that predate this feature, and the repository's docs are not prettier-formatted, so markdown is checked with markdownlint only.
+  - *Sizes against the budgets (Req 26.5, 26.6, 7.7).* Measured on the files committed at checkpoint 12. gzip is Node's `zlib.gzipSync` at its default level for the tables, as task 11.1 measured, and `gzip -9` for the Wasm, as tasks 11.3 and 11.4 measured.
+
+    | Item | Measured | Budget |
+    | --- | --- | --- |
+    | `reference/nuclides.full.v1.json` | 667,258 B | ≤ 700 KB |
+    | `wasm-kernel/src/tables/nuclides_full.bin` | 163,280 B (67,276 B gzip) | ≤ 176 KiB (180,224 B) |
+    | `src/data/nuclidesFull.json` | 183,757 B, 36,759 B gzip | ≤ 192 KB, ≤ 48 KB gzip |
+    | `wasm_kernel_bg.wasm` (sha256 `ca678fbf…`) | 560,769 B, 236,478 B gzip -9 | |
+    | Wasm_Build growth over 432,795 B / 164,895 B | +127,974 B, +71,583 B gzip | ≤ 196,608 B (192 KiB), ≤ 73,728 B (72 KiB) gzip |
+
+    The gzip margin left for the Ionization_Table and the Capture_Table is 2,145 B, as after task 11.4. Checkpoint 12 changed no kernel file.
+  - *File_Size_Gate.* The three commands give the same 15 code, 1 test and 9 docs violations as at task 11.12, all in files that predate the feature or in `.check/`. Over the 145 gated files added or changed since checkpoint 2 (108 code, 34 test, 3 docs; `changed-since-cp2.out`), none is over its limit, so nothing is split. The same ten are within 3 lines of it. The files this checkpoint added or changed: `longPressTip.js` 118, `appToolbarTip.js` 72, `inspectorCompTip.js` 57, `inspectorCompButtons.js` 123, `moleculeClassifier.js` 129, `inspector-comp.css` 145, `inspector-comp-tip.test.js` 118, `moleculeClassifier.test.js` 35 and `docs/physics-subatomic-composition.md` 413.
+  - *Commits.* `e0dcbdc` kernel (tasks 11.3 and 11.4 kernel side, the vendored Wasm, the worker's `why` reply, the parity readers); `12cb191` the Element_Display_Records and naming by Z (11.7); `c19fd60` the orbital fit extension and Composition_Clouds (11.9, 11.10); `9af3505` the Inspector (11.4 page side, 11.6, and both fixes above); then the docs and spec commit. `moleculeClassifier.js` went in twice: its task 11.7 hunk with `12cb191`, the charge fix with `9af3505`. `.check/subatomic-2/treeClosure.mjs e4a9a3f` resolves every reference in its own commit tree apart from two lines it misreads: the `import` statements inside the string literals that `scripts/tables/elements/emit.js` writes into `src/data/elementsAll.js`, whose targets are in `src/data/` in the same commit.
 
 ## Data Models
 

@@ -405,6 +405,8 @@ wasm-kernel/src/
 
 See `docs/clearstack/` for the full Clearstack spec this project follows.
 
+The physics references are in `docs/`. Start with [physics-engine.md](docs/physics-engine.md) for the force field and the integrator. [physics-subatomic-composition.md](docs/physics-subatomic-composition.md) covers each atom's protons, neutrons and electrons, the nuclide tables and the composition clouds.
+
 ---
 
 ## License
