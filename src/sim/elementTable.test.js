@@ -11,6 +11,7 @@ import { EL_SYMBOLS as WORKER_SYMBOLS, KERNEL_SYMBOLS } from './simCoreReads.js'
 import { ELEMENTS } from '#data/elements.js';
 import { splatElement } from '#sim/splat/splatElements.js';
 import { densityFit } from '#sim/splat/orbitalFitLookup.js';
+import { DENSITY_FITS } from '#sim/splat/orbitalFits.js';
 import { sigmaOf } from '#utils/audioEventsContact.js';
 import { elementVoice } from '#utils/audioElement.js';
 const SCENES_RS = new URL('../../wasm-kernel/src/scenes.rs', import.meta.url);
@@ -77,6 +78,10 @@ test('the page keeps the first 16 kernel elements; indices 16–20 fall back', (
     assert.equal(splatElement(e), null, `splat element ${e}`);
     assert.equal(sigmaOf(e), sigmaMax, `contact σ ${e}`);
     assert.equal(elementVoice(e), null, `Element_Note ${e}`);
-    assert.equal(densityFit(kernel[e]), null, `Density_Mode fit ${kernel[e]}`);
+    // Their Density_Mode fits are the extension's (task 11.10), not the committed set's.
+    assert.ok(
+      densityFit(kernel[e]) && !(kernel[e] in DENSITY_FITS),
+      `Density_Mode fit ${kernel[e]}`,
+    );
   }
 });

@@ -8,7 +8,9 @@
  * - Charge states (`chargeStates`): q (clamped to the states drawn) is split
  *   between ⌊q⌋ and ⌊q⌋ + 1 with weights 1 − t and t, t = q − ⌊q⌋. Each state draws
  *   its own Slater valence shell, so Na⁺ draws the compact 2s² 2p⁶ shell
- *   rather than an emptied 3s, Cl⁻ a closed 3p⁶, and H⁺ nothing.
+ *   rather than an emptied 3s, Cl⁻ a closed 3p⁶, and a bare nucleus (H⁺,
+ *   He²⁺, Be⁴⁺) nothing. With the Subatomic_Layer q is the composition's
+ *   Z − e plus the Charge_Model's polarisation, so the states follow e.
  * - Size (`cloudRadius`): a state with one more electron screens more, so
  *   its Z_eff is lower and its ⟨r⟩ larger; the mixture's electron-weighted
  *   ⟨r⟩ never grows as q rises: the more negative the atom, the larger the
@@ -34,12 +36,12 @@ import { A0_PM, valenceShell } from '#sim/splat/slaterRules.js';
 import { matchLuminance } from '#sim/splat/splatPalette.js';
 
 /**
- * Charge states drawn: from −2 to +3, never more than Z electrons removed and
- * never more added than close the shell up to the next noble gas (H⁻, O²⁻,
- * Cl⁻, no Ar⁻), past which Slater's rules give no bound state.
+ * Charge states drawn: from −2 up to the bare nucleus +Z (subatomic-expansion
+ * task 11.10; +3 before, which drew a bare Be⁴⁺ as Be³⁺), never more added
+ * than close the shell up to the next noble gas (H⁻, O²⁻, Cl⁻, no Ar⁻), past
+ * which Slater's rules give no bound state.
  */
 export const Q_MIN = -2;
-export const Q_MAX = 3;
 const NOBLE = [2, 10, 18, 36, 54, 86, 118];
 /** Most negative charge state of `Z`. @param {number} Z */
 export const minState = (Z) => Math.max(Q_MIN, Z - (NOBLE.find((g) => g >= Z) ?? Z));
@@ -57,7 +59,7 @@ const W_MIN = 0.02;
  * @returns {{ q: number, w: number }[]}
  */
 export function chargeStates(q, Z) {
-  const qc = Math.min(Math.min(Q_MAX, Z), Math.max(minState(Z), Number.isFinite(q) ? q : 0));
+  const qc = Math.min(Z, Math.max(minState(Z), Number.isFinite(q) ? q : 0));
   const lo = Math.floor(qc),
     t = qc - lo;
   if (t < W_MIN) return [{ q: lo, w: 1 }];

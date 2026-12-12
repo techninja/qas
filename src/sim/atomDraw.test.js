@@ -5,9 +5,9 @@
  * same `ELEMENTS` record and label, and `drawAtom` makes the same canvas
  * calls; once a Composition_API op changed Z the canvas draws, labels and
  * names the new element, from a display-only record for He–Ne or the
- * Unsupported_Element look past them, while the Element_Palette keeps its
- * 16 elements. The splat element follows Z too.
- * **Validates: Requirements 5.3, 5.5, 4.2**
+ * Element_Display_Record past them (task 11.7), while the Element_Palette
+ * keeps its 16 elements. The splat element follows Z too.
+ * **Validates: Requirements 5.3, 5.5, 4.2, 28.3**
  */
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -97,16 +97,28 @@ test('a transmuted atom draws, labels and names its new element', () => {
     ops.some((o) => o[0] === 'fillText' && o[1] === '+1'),
     'He⁺',
   );
-  assert.equal(splatElementOfZ(2), null, 'no orbital fit: no cloud');
+  // Task 11.10: the cloud draws He too, in the colour the canvas draws it.
+  assert.deepEqual(splatElementOfZ(2)?.rgb, [165, 243, 252], 'a splat element: He has a cloud');
   // Na⁺ + p → Mg: an ELEMENTS record.
   assert.equal(d.drawElement(atom('Na', 12, 12, 10, { charge: 1 })), ELEMENTS.Mg);
-  // Past the display-only records: the Unsupported_Element look.
+  // Past the 21 kernel rows: the Element_Display_Record, still marked unsupported (task 11.7).
   const al = d.drawElement(atom('Na', 13, 14, 13));
   assert.deepEqual(
-    [al.symbol, al.Z, al.color, al.covRadius, al.unsupported],
-    ['Al', 13, '#94a3b8', 40, true],
+    [al.symbol, al.name, al.Z, al.color, al.radiusPm, al.unsupported],
+    ['Al', 'Aluminium', 13, '#bfa6a6', 126, true],
   );
   assert.equal(d.elementOfZ(13), al, 'built once');
+  // ¹²⁷I + p → ¹²⁸Xe⁺: Jmol's xenon colour, an Xe label, named Xenon.
+  const xe = atom('I', 54, 74, 53, { mass: 127.904 });
+  assert.equal(d.drawElement(xe), d.recordOf('Xe'));
+  assert.deepEqual([d.labelSymbol(xe), d.recordOf('Xe').name], ['Xe', 'Xenon']);
+  assert.ok(calls(xe).some((o) => o[0] === 'set' && o[1] === 'strokeStyle' && o[2] === '#429eb0'));
+  assert.equal(classifyCluster(d.asDrawn([xe])).macroName, 'Xenon Ion');
+  const og = d.elementOfZ(118);
+  assert.deepEqual(
+    [og.name, og.color, og.colorNote],
+    ['Oganesson', '#94a3b8', 'no standard colour'],
+  );
   // With the layer on, hydrogen isotopes come from N and ions from Z − e.
   assert.deepEqual(
     [atom('H', 1, 1, 1), atom('H', 1, 2, 1), atom('H', 1, 0, 0)].map(d.labelSymbol),

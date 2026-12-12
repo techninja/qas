@@ -6,11 +6,13 @@
  * point of the label's box; then each label outlined in `TEXT_OUTLINE`: an
  * element symbol in white with its charge raised beside it (rose for +, sky
  * for −), a per-lobe label in light slate, or a bond's Δχ in grey, centred
- * in its box.
+ * in its box. An element label whose cloud is illustrative beyond Slater's
+ * rules ends in an amber ≈ (the Illustrative_Marker, Req 29.4).
  * @module sim/rendererCloudLabelDraw
  */
 import { TEXT_OUTLINE, TEXT_OUTLINE_PX } from '#sim/rendererAtomLabels.js';
 import { MARKER_OUTER } from '#sim/rendererMarkers.js';
+import { cloudIllustrative } from '#sim/splat/splatIllustrative.js';
 
 /** Colours of the label text and the leader lines. */
 export const LABEL_COLOURS = Object.freeze({
@@ -20,7 +22,19 @@ export const LABEL_COLOURS = Object.freeze({
   lobe: '#e2e8f0',
   dipole: '#cbd5e1',
   leader: 'rgba(226,232,240,0.85)',
+  illustrative: '#fbbf24',
 });
+/** The Illustrative_Marker of a cloud label (task 11.10, Req 29.4): raised, in amber. */
+export const ILLUSTRATIVE_MARK = '≈';
+/**
+ * The marker of view atom `v`'s label: ILLUSTRATIVE_MARK when its Snapshot composition's cloud
+ * is illustrative beyond Slater's rules (splatIllustrative.js), else ''.
+ * @param {{ comp?: { z: number, net: number } | null, qPartial?: number }} v
+ */
+export const illustrativeMark = (v) =>
+  v.comp && cloudIllustrative(v.comp.z, v.comp.net, v.qPartial ?? v.comp.net)
+    ? ILLUSTRATIVE_MARK
+    : '';
 const MONO = '"JetBrains Mono",monospace';
 /** The leaders' casing, then their line: width (px) and colour. */
 const STROKES = /** @type {[number, string][]} */ ([
@@ -35,6 +49,7 @@ const STROKES = /** @type {[number, string][]} */ ([
  * @property {number} x @property {number} y @property {number} w @property {number} h  its box
  * @property {number} ax @property {number} ay  its anchor
  * @property {number} lead  px from the anchor to the box
+ * @property {string} [mark]  the Illustrative_Marker drawn after an atom label's charge, if any
  */
 
 /** One path of segments. @param {CanvasRenderingContext2D} ctx @param {number[][]} segs */
@@ -118,11 +133,17 @@ export function drawLabelTexts(ctx, items, placed, leaderMin) {
         ctx.fillStyle = it.charge[0] === '+' ? LABEL_COLOURS.plus : LABEL_COLOURS.minus;
         text(it.charge, x0 + it.wt + 1, p.y - 0.15 * it.px);
       }
+      if (it.mark) {
+        setFont(`700 ${it.cpx}px ${MONO}`);
+        ctx.fillStyle = LABEL_COLOURS.illustrative;
+        text(it.mark, x0 + it.wt + it.wc + 1, p.y - 0.15 * it.px);
+      }
       out.labels++;
     }
     const kind = it.kind === 'lobe' ? it.lobe.kind : it.kind;
     const id = it.kind === 'lobe' ? it.lobe.atomId : (it.id ?? -1);
-    boxes.push({ text: it.text, kind, id, x: p.x, y: p.y, w: p.w, h: p.h, ax: it.ax, ay: it.ay, lead: p.lead }); // prettier-ignore
+    const box = { text: it.text, kind, id, x: p.x, y: p.y, w: p.w, h: p.h, ax: it.ax, ay: it.ay, lead: p.lead }; // prettier-ignore
+    boxes.push(it.mark ? { ...box, mark: it.mark } : box);
   });
   ctx.restore();
   return { ...out, boxes };

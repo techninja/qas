@@ -39,9 +39,9 @@ export const groupTags = (forms) => GROUPS.filter((gr) => forms.some(gr.has)).ma
 
 /**
  * Shapes modules of one n*, `{ file, text }` per group present.
- * @param {number} ns @param {Record<string, any>} set
+ * @param {number} ns @param {Record<string, any>} set @param {string} [by]  the generating script
  */
-export function shapeModules(ns, set) {
+export function shapeModules(ns, set, by) {
   const forms = Object.keys(set);
   return GROUPS.map((gr) => ({ g: forms.filter(gr.has), ...shapeName(ns, gr.tag) }))
     .filter(({ g }) => g.length)
@@ -49,13 +49,17 @@ export function shapeModules(ns, set) {
       const what = g
         .map((f) => (set[f].lobes ? `${f} (${set[f].lobes.length} lobes)` : f))
         .join(', ');
-      const doc = header(module, [
-        `Orbital_Fits shapes of n* = ${ns}: ${what}.`,
-        'Reduced units: lengths in 1/ζ (ζ = Z_eff/n*); multiply means by an',
-        "element's n*·a₀/Z_eff (pm) and covariances by its square. Each entry is",
-        'one electron (`g`, flat, GAUSS_STRIDE numbers per Gaussian, see',
-        '`orbitalMixture.js`) with its normalised L2 error ‖f − g‖₂/‖f‖₂.',
-      ]);
+      const doc = header(
+        module,
+        [
+          `Orbital_Fits shapes of n* = ${ns}: ${what}.`,
+          'Reduced units: lengths in 1/ζ (ζ = Z_eff/n*); multiply means by an',
+          "element's n*·a₀/Z_eff (pm) and covariances by its square. Each entry is",
+          'one electron (`g`, flat, GAUSS_STRIDE numbers per Gaussian, see',
+          '`orbitalMixture.js`) with its normalised L2 error ‖f − g‖₂/‖f‖₂.',
+        ],
+        by,
+      );
       return {
         file,
         text: `${doc}\nexport const ${name} = {\n${g.map((f) => entry(f, set[f])).join('\n')}\n};\n`,
@@ -63,7 +67,14 @@ export function shapeModules(ns, set) {
     });
 }
 
-/** Density_Mode module. @param {Record<string, { valence: number, error: number, w: number[], sigma: number[] }>} fits */
+/** @typedef {{ valence: number, error: number, w: number[], sigma: number[] }} DensityFit */
+const list = (/** @type {number[]} */ a, /** @type {number} */ d) =>
+  a.map((v) => fmt(v, d)).join(', ');
+/** One element's entry of a Density_Mode module. @param {string} sym @param {DensityFit} f */
+export const densityEntry = (sym, f) =>
+  `${sym}: { valence: ${f.valence}, error: ${fmt(f.error, 4)}, w: [${list(f.w, 5)}], sigma: [${list(f.sigma, DENSITY_DIGITS)}] },`;
+
+/** Density_Mode module. @param {Record<string, DensityFit>} fits */
 export function densityModule(fits) {
   const doc = header('sim/splat/orbitalDensity', [
     'Density_Mode fits of the Orbital_Fits: each element’s spherically averaged',
@@ -72,13 +83,8 @@ export function densityModule(fits) {
     'adding up to the valence count, widths `sigma` in pm, growing. A hollow',
     'Slater shell (n* > 1) needs signed weights; the summed density is ≥ 0.',
   ]);
-  const list = (/** @type {number[]} */ a, /** @type {number} */ d) =>
-    a.map((v) => fmt(v, d)).join(', ');
   const body = Object.entries(fits)
-    .map(
-      ([sym, f]) =>
-        `${sym}: { valence: ${f.valence}, error: ${fmt(f.error, 4)}, w: [${list(f.w, 5)}], sigma: [${list(f.sigma, DENSITY_DIGITS)}] },`,
-    )
+    .map(([sym, f]) => densityEntry(sym, f))
     .join('\n');
   return {
     file: 'src/sim/splat/orbitalDensity.js',

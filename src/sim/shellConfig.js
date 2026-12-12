@@ -48,8 +48,13 @@ const CORES = [
   [18, 'Ar'],
   [10, 'Ne'],
 ];
-/** Neutral ground states that break the Madelung order (Z ≤ 84). */
-const EXCEPTIONS = new Set([24, 29, 41, 42, 44, 45, 46, 47, 57, 58, 64, 78, 79]);
+/**
+ * Neutral ground states that break the Madelung order: Cr, Cu, Nb, Mo, Ru, Rh, Pd, Ag, La, Ce,
+ * Gd, Pt, Au, and past Z 86 (task 11.10, design Component 16) Ac, Th, Pa, U, Np, Cm, Lr.
+ */
+const EXCEPTIONS = new Set([24, 29, 41, 42, 44, 45, 46, 47, 57, 58, 64, 78, 79, 89, 90, 91, 92, 93, 96, 103]); // prettier-ignore
+/** Whether neutral element `z` breaks the Madelung order. @param {number} z */
+export const madelungException = (z) => EXCEPTIONS.has(z);
 
 /**
  * Occupancy of each `SUBSHELLS` entry for `ne` electrons (beyond 118 are not
@@ -90,7 +95,7 @@ export function configText(ne) {
 }
 
 /** d- or f-block element (Z ≤ 118). @param {number} z */
-const dfBlock = (z) =>
+export const dfBlock = (z) =>
   (z >= 21 && z <= 30) || (z >= 39 && z <= 48) || (z >= 57 && z <= 80) || (z >= 89 && z <= 112);
 
 /**

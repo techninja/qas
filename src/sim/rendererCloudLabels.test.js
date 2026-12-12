@@ -183,6 +183,31 @@ test('the selected O at close zoom: per-lobe labels and axis hints; off with the
   assert.deepEqual([lastCloudOverlay().lobeLabels, lastCloudOverlay().hints], [0, 0], 'Density_Mode'); // prettier-ignore
 });
 
+test('a bare nucleus: its marker and charge; an illustrative cloud: the ≈ (subatomic task 11.10)', () => {
+  const comp = (/** @type {number} */ z, /** @type {number} */ ne) => ({ z, n: z === 1 ? 0 : 30, ne, net: z - ne, flags: 0 }); // prettier-ignore
+  const at = (/** @type {number} */ id, /** @type {string} */ symbol, /** @type {number} */ x, /** @type {any} */ c) => ({ id, symbol, mass: 1, charge: 0, x, y: 560, z: 0, comp: c }); // prettier-ignore
+  SimState.subatomic = true;
+  try {
+    // A bare proton, Fe⁺ (a d-block ion) and neutral Fe.
+    SimState.atoms = [at(1, 'H', 600, comp(1, 0)), at(2, 'Fe', 1000, comp(26, 25)), at(3, 'Fe', 1400, comp(26, 26))]; // prettier-ignore
+    SimState.bonds = [];
+    frame();
+    const log = frame();
+    const ov = lastCloudOverlay();
+    assert.equal(ov.markers, 3, 'a marker at every nucleus, the bare one too');
+    const boxes = ov.boxes.filter((b) => b.kind === 'atom').sort((a, b) => a.id - b.id);
+    assert.deepEqual(boxes.map((b) => [b.id, b.text, b.mark ?? '']), [[1, 'H', ''], [2, 'Fe', '≈'], [3, 'Fe', '']]); // prettier-ignore
+    const texts = log.filter((o) => o[0] === 'fillText').map((o) => o[1]);
+    assert.equal(texts.filter((t) => t === '+1').length, 2, 'the bare proton and Fe⁺ show +1');
+    const mark = log.findIndex((o) => o[0] === 'fillText' && o[1] === '≈');
+    const amber = log.findLastIndex((o, i) => i < mark && o[0] === '=' && o[1] === 'fillStyle');
+    assert.ok(mark > 0 && log[amber][2] === '#fbbf24', 'one amber ≈');
+    assert.equal(texts.filter((t) => t === '≈').length, 1);
+  } finally {
+    SimState.subatomic = false;
+  }
+});
+
 test('the gizmo axes: x right, y down, z toward the viewer; a Camera rotation turns them', async () => {
   const { gizmoAxes } = await import('#sim/rendererGizmo.js');
   const id = Object.fromEntries(gizmoAxes().map((a) => [a.axis, [a.dx, a.dy, a.dz]]));

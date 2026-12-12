@@ -6,7 +6,7 @@
  *
  * 1. the selected atom's axis hints (rendererLobeHints.js, Orbitals_Mode);
  * 2. a Nucleus_Marker at each drawn nucleus (rendererMarkers.js);
- * 3. the element labels (symbol and charge, outlined in `TEXT_OUTLINE`), with
+ * 3. the element labels (symbol, charge, Illustrative_Marker; outlined in `TEXT_OUTLINE`), with
  *    "Orbital Labels" on (`SimState.showLobeLabels`) at close zoom the
  *    selected atom's per-lobe labels, and the bonds' Δχ labels, laid out
  *    together around the markers, the molecule-name pills and the
@@ -32,7 +32,7 @@ import * as lobe from '#sim/rendererLobeHints.js';
 import { gizmoBox } from '#sim/rendererGizmo.js';
 import { drawnLobes, shownLobes } from '#sim/splat/splatLobeList.js';
 import { cloudModeOf } from '#sim/splat/splatCloudMode.js';
-import { drawLabelTexts } from '#sim/rendererCloudLabelDraw.js';
+import { drawLabelTexts, illustrativeMark } from '#sim/rendererCloudLabelDraw.js';
 import { lastDipoleLabels } from '#sim/rendererBonds.js';
 import { cloudAtom } from '#sim/splat/splatChoice.js';
 
@@ -72,14 +72,15 @@ function atomItem(v, px, angle, w, h) {
   if (v._lod === LOD.FAR || v._blur > 0 || v._sx < 0 || v._sx > w || v._sy < 0 || v._sy > h)
     return null;
   const [text, q] = [labelSymbol(v), labelCharge(v)]; // by composition Z once transmuted (task 1.14)
-  const charge = q ? (q > 0 ? `+${q}` : `${q}`) : '';
+  const [charge, mark] = [q ? (q > 0 ? `+${q}` : `${q}`) : '', illustrativeMark(v)]; // Req 29.4
   const cpx = px - 2;
   const wt = text.length * MONO_EM * px;
-  const width = wt + (charge ? 1 + charge.length * MONO_EM * cpx : 0) + 2;
+  const wc = charge ? 1 + charge.length * MONO_EM * cpx : 0;
+  const width = wt + wc + (mark ? 1 + mark.length * MONO_EM * cpx : 0) + 2;
   const z = v.z ?? 0;
   const alpha = Math.max(0.6, Math.min(1, 1 + z * 0.0018)); // drawAtom's depth fade, floored for contrast
   const item = { ax: v._sx, ay: v._sy, w: width, h: px + 2, angle, gap: LABEL_GAP, kind: 'atom' };
-  return { ...item, text, charge, px, cpx, wt, alpha, z, Z: drawElement(v)?.Z ?? 0, id: v.id };
+  return { ...item, text, charge, mark, wc, px, cpx, wt, alpha, z, Z: drawElement(v)?.Z ?? 0, id: v.id }; // prettier-ignore
 }
 
 /**

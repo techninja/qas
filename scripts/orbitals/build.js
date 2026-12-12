@@ -122,10 +122,10 @@ export function valenceDensity(Z) {
 /**
  * Density_Mode fit of an element: DENSITY_K concentric Gaussians, weights
  * `w` (electrons) and widths `sigma` (pm), σ ascending.
- * @param {string} symbol
+ * @param {string} symbol @param {number} [Z]  atomic number (an element outside `ELEMENTS`)
  */
-export function buildDensity(symbol) {
-  const { rho, rMax, valence } = valenceDensity(ELEMENTS[symbol].Z);
+export function buildDensity(symbol, Z = ELEMENTS[symbol].Z) {
+  const { rho, rMax, valence } = valenceDensity(Z);
   const fit = radialFit(rho, rMax, DENSITY_K);
   const order = fit.s.map((_, k) => k).sort((a, b) => fit.s[a] - fit.s[b]);
   const w = roundWeights(

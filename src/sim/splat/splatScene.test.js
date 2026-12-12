@@ -126,8 +126,9 @@ test('the element follows the composition Z when the Snapshot carries one (subat
     ['O', 'O', 'O'],
     'v1: the index',
   );
-  // O kept, O transmuted to F, and an Unsupported_Element (Al) on its Ne host index.
+  // O kept, O transmuted to F, and an Unsupported_Element (Al) on its Ne host index, which
+  // draws by Z since task 11.10.
   const comp = Float64Array.from([8, 8, 8, 0, 2, 9, 9, 8, 1, 0, 13, 14, 13, 0, 1]);
   const els = [0, 1, 2].map((k) => sceneOf({ ...snap, comp }, v).el(k)?.symbol ?? null);
-  assert.deepEqual(els, ['O', 'F', null]);
+  assert.deepEqual(els, ['O', 'F', 'Al']);
 });

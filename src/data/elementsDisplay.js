@@ -7,8 +7,8 @@
  * element table sent to the kernel and the audio tables keep their 16
  * elements (task 1.4 decision).
  *
- * No Orbital_Fit and no splat element: the clouds take the existing
- * unknown-element fallback (none), and the canvas draws the plain atom.
+ * Their clouds draw from the Orbital_Fits extension (Density_Mode fits in
+ * `orbitalDensityExt.js`, task 11.10) in the `color` given here.
  * `Z`, `name`, `defaultMass` (CIAAW standard atomic weights; conventional
  * values for Li and B), `isotopes` (the stable ones, as the Nuclide_Table)
  * and `config` (ground state) are physical; `chi` is the Pauling

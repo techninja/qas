@@ -20,7 +20,7 @@
  * `1s` "1s") and `shell`, a noble-gas shell ("closed shell").
  * @module sim/splat/splatLobeList
  */
-import { SPLAT_ELEMENTS } from '#sim/splat/splatElements.js';
+import { splatElementOfZ } from '#sim/splat/splatElements.js';
 
 /**
  * Floats per entry: 0 atom id, 1 partner id (−1: none), 2 Z, 3 partner Z, 4–5 anchor (px),
@@ -31,7 +31,8 @@ export const LOBE_ENTRY_FLOATS = 12;
 const F = LOBE_ENTRY_FLOATS;
 /** An anchor within this many px of the nucleus, or 0.15 of its part's σ, is centred. */
 export const CENTRED_PX = 3;
-const SYMBOL = new Map(SPLAT_ELEMENTS.map((e) => [e.Z, e.symbol]));
+/** Symbol of atomic number z, '' for none (any Z 1–118, task 11.10). @param {number} z */
+const symbolOfZ = (z) => splatElementOfZ(z)?.symbol ?? '';
 
 /** @typedef {'sigma' | 'lone' | 'radical' | 'pi' | 'orbital' | 'shell' | 'other'} LobeKind */
 /** @typedef {{ f: Float64Array, keys: string[], n: number }} LobeList */
@@ -128,7 +129,7 @@ export function lobeEntries(list, atomId = null) {
     if (atomId !== null && f[o] !== atomId) continue;
     const key = list.keys[e],
       kind = lobeKind(key);
-    const [symbol, partner] = [SYMBOL.get(f[o + 2]) ?? '', SYMBOL.get(f[o + 3]) ?? ''];
+    const [symbol, partner] = [symbolOfZ(f[o + 2]), symbolOfZ(f[o + 3])];
     out.push({
       ...{ atomId: f[o], partnerId: f[o + 1], symbol, partner, key, kind },
       ...{ label: lobeText(kind, key, symbol, partner), x: f[o + 4], y: f[o + 5] },

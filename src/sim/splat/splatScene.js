@@ -59,8 +59,8 @@ export function sceneOf(snap, view) {
     /**
      * Element of atom k: by its composition Z when the Snapshot carries one
      * (subatomic task 1.14), else by the kernel element index. The two agree
-     * for every supported atom (`composition::derive` sets the index from
-     * Z); an Unsupported_Element, whose index is its Ne host's, gets none.
+     * for every page element (`composition::derive` sets the index from Z);
+     * He–Ne and an Unsupported_Element (on its Ne host index) draw by Z (task 11.10).
      * @param {number} k
      */
     el: (k) =>
