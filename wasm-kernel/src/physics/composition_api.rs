@@ -41,10 +41,23 @@
 // m_particle)·c² with the atom masses of the explicit-N formula (`derive`);
 // adding a nucleon gives −S (the separation energy released), removing one
 // +S. The masses are the Detailed_Tier entry's where there is one and the
-// Full_Tier row's otherwise (`nuclides::mass_u`, task 11.3). Electron ops:
-// the binding energy is the ionization energy or electron affinity, which no
-// committed Reference_Table carries yet, so dE is NaN (not tabulated) for
-// them.
+// Full_Tier row's otherwise (`nuclides::mass_u`, task 11.3). Electron ops
+// (task 3.17, Req 30.4–30.6, 30.8, 30.10): from the Ionization_Table, −e on
+// an atom of net charge q books dE = +IE(Z, q) and +e books dE = −IE(Z, q − 1)
+// (`ionization::ie`; for q = 0 that is −EA), so a remove then an add sum to
+// zero exactly. dE is the binding energy only, like a nucleon op's −S: the
+// event carries it, and External_Work keeps only the momentum-keeping ΔKE of
+// a mass change.
+//
+// Energy ledger (task 3.1, design Component 6, Req 30.9). Every op books
+// (M_after − M_before)·c² into the ledger's rest-mass column (±m_e·c² for an
+// electron op) and an electron op's dE into its ionization column; a `User`
+// op takes both from the external column, so the ledger sum is unchanged
+// (`ledger::book_op`).
+//
+// Unbound anions (task 3.17, Req 30.7). +e that would make an anion of
+// charge −2 or lower, or the anion of an element Ning and Lu list as unbound
+// (N⁻, the noble gases, Be⁻, Mg⁻, …), is `UnboundAnion` (12).
 //
 // Two tiers (task 11.3, Req 26.10). A nucleon op is accepted when the new
 // (Z, N) has a Full_Tier ground state that is not a Particle_Unbound_Nuclide
@@ -59,7 +72,9 @@
 // what it sheds); `wasm_tickle_hint` and the CLI `[tickle]` line carry it to
 // the Inspector's teaching reason.
 use super::composition::{self, NO_NUCLIDE, N_NATURAL, M_E_U};
+use super::ionization;
 use super::nuclides::{self, full, BoundHint};
+use super::qeq::KJ_PER_EV;
 use super::types::*;
 
 /// Composition_Events kept per frame (design D2); more are counted in
@@ -144,18 +159,23 @@ pub enum CompError {
     /// The new (Z, N) is a listed Particle_Unbound_Nuclide, a resonance such
     /// as ⁴H (nucleon ops; `full::is_unbound`).
     Unbound = 11,
+    /// +e would make an Unbound_Anion: charge −2 or lower, or the anion of an
+    /// element the Ionization_Table lists as unbound, such as N⁻ (task 3.17,
+    /// Req 30.7; `ionization::makes_unbound_anion`).
+    UnboundAnion = 12,
 }
 
 impl CompError {
-    pub const ALL: [CompError; 11] = [CompError::BadSlot, CompError::BadOp, CompError::ZBelowOne,
+    pub const ALL: [CompError; 12] = [CompError::BadSlot, CompError::BadOp, CompError::ZBelowOne,
         CompError::ZAboveMax, CompError::NNegative, CompError::NeNegative, CompError::NeOverflow,
-        CompError::NoNuclide, CompError::LayerOff, CompError::QueueFull, CompError::Unbound];
+        CompError::NoNuclide, CompError::LayerOff, CompError::QueueFull, CompError::Unbound,
+        CompError::UnboundAnion];
     pub fn code(self) -> u8 { self as u8 }
     pub fn from_code(code: u8) -> Option<CompError> { CompError::ALL.into_iter().find(|e| e.code() == code) }
     /// The name the CLI prints and the worker returns (`badSlot`, `zBelowOne`, …).
     pub fn name(self) -> &'static str {
         ["badSlot", "badOp", "zBelowOne", "zAboveMax", "nNegative", "neNegative", "neOverflow",
-         "noNuclide", "layerOff", "queueFull", "unbound"][self as usize - 1]
+         "noNuclide", "layerOff", "queueFull", "unbound", "unboundAnion"][self as usize - 1]
     }
 }
 
@@ -179,7 +199,8 @@ pub struct CompEvent {
     pub before: (u8, u16, u8),
     pub after: (u8, u16, u8),
     pub cause: Cause,
-    /// Energy change (kJ/mol); NaN for an electron op (not tabulated).
+    /// Energy change (kJ/mol): −S or +S for a nucleon op, ∓ the
+    /// Ionization_Table binding for an electron op (`electron_de_ev`).
     pub de_kj: f64,
 }
 
@@ -233,6 +254,9 @@ pub fn target(c: (u8, u16, u8), op: Op) -> Result<(u8, u16, u8), CompError> {
     if n < 0 { return Err(CompError::NNegative); }
     if e < 0 { return Err(CompError::NeNegative); }
     if e > u8::MAX as i32 { return Err(CompError::NeOverflow); }
+    if op == Op::AddE && ionization::makes_unbound_anion(c.0, c.0 as i16 - c.2 as i16) {
+        return Err(CompError::UnboundAnion);
+    }
     let t = (z as u8, n as u16, e as u8);
     if op.nucleon() {
         match nuclides::find(t.0, t.1) {
@@ -273,6 +297,15 @@ fn nuclear_mass(z: u8, n: u16, hint: u16) -> f64 {
     match k { Some(k) => nuclides::mass_u(k), None => (z as f64 + n as f64).max(1.0) }
 }
 
+/// dE (eV) of electron op `op` on composition `c` (Req 30.4–30.6, 30.8): −e
+/// on net charge q books +IE(Z, q); +e books −IE(Z, q − 1), which for a
+/// neutral atom is −EA (`ionization::ie`). `0.0 − x` keeps a zero +0.
+pub fn electron_de_ev(c: (u8, u16, u8), op: Op) -> f64 {
+    let q = c.0 as i16 - c.2 as i16;
+    let bound = |q: i16| ionization::ie(c.0, q).map_or(0.0, |v| v.0);
+    if op == Op::RemoveE { bound(q) } else { 0.0 - bound(q - 1) }
+}
+
 /// Apply `op` to `slot` now and log its Composition_Event; Err with nothing
 /// changed when it is invalid. Called by the queue drain (`Cause::User`)
 /// and, from Phase B, by the Particle_System. Does not test the
@@ -309,16 +342,20 @@ pub fn apply_op(st: &mut State, slot: usize, op: Op, cause: Cause) -> Result<Com
         st.comp.nuclide[slot] = o.nuclide;
     }
     keep_momentum(st, slot, m0);
-    let de_kj = if op.nucleon() {
+    let sign = if op.is_add() { 1.0 } else { -1.0 };
+    // (M_after − M_before)·c² (`rest_kj`, the energy ledger's rest-mass
+    // move) and dE. An electron op changes the mass by ±m_e exactly.
+    let (rest_kj, de_kj) = if op.nucleon() {
         let me = |c: (u8, u16, u8)| (c.2 as f64 - c.0 as f64) * M_E_U;
         let m_before = nuclear_mass(before.0, before.1, nuc0) + me(before);
         let m_after = nuclear_mass(after.0, after.1, st.comp.nuclide[slot]) + me(after);
         let particle = if matches!(op, Op::AddP | Op::RemoveP) { M_P_U } else { M_N_U };
-        let sign = if op.is_add() { 1.0 } else { -1.0 };
-        (m_after - m_before - sign * particle) * U_C2_KJ_MOL
+        ((m_after - m_before) * U_C2_KJ_MOL, (m_after - m_before - sign * particle) * U_C2_KJ_MOL)
     } else {
-        f64::NAN
+        (sign * M_E_U * U_C2_KJ_MOL, electron_de_ev(before, op) * KJ_PER_EV)
     };
+    let ion_kj = if op.nucleon() { 0.0 } else { de_kj };
+    super::ledger::book_op(&mut st.ledger, rest_kj, ion_kj, cause);
     let ev = CompEvent { frame: st.frame_count, slot, before, after, cause, de_kj };
     log_event(st, &ev);
     Ok(ev)
@@ -423,8 +460,10 @@ pub fn forget_slot(st: &mut State, slot: usize) {
 
 /// Turn the Subatomic_Layer on or off (`wasm_set_subatomic`). Off drops the
 /// queue and this frame's events, so nothing waits for a layer that no
-/// longer runs.
+/// longer runs. Switching it on from off resets the energy ledger, which
+/// starts again at the end of the next frame (task 3.1).
 pub fn set_layer(st: &mut State, on: bool) {
+    if on && !st.subatomic { st.ledger = super::ledger::Ledger::default(); }
     st.subatomic = on;
     if !on {
         st.n_pending = 0;
@@ -448,10 +487,11 @@ mod tests {
             assert_eq!((a.0 + b.0, a.1 + b.1, a.2 + b.2), (0, 0, 0));
         }
         assert_eq!((Op::from_code(6), Op::parse("e"), Op::parse("+E")), (None, None, None));
-        assert_eq!(CompError::ALL.map(CompError::code), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+        assert_eq!(CompError::ALL.map(CompError::code), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
         for e in CompError::ALL { assert_eq!(CompError::from_code(e.code()), Some(e)); }
         assert_eq!((CompError::from_code(0), CompError::NoNuclide.name()), (None, "noNuclide"));
-        assert_eq!((CompError::from_code(12), CompError::Unbound.name()), (None, "unbound"));
+        assert_eq!((CompError::from_code(11), CompError::Unbound.name()), (Some(CompError::Unbound), "unbound"));
+        assert_eq!((CompError::from_code(13), CompError::UnboundAnion.name()), (None, "unboundAnion"));
         assert_eq!([Cause::User, Cause::Decay].map(Cause::name), ["user", "decay"]);
     }
 
@@ -474,6 +514,24 @@ mod tests {
         assert_eq!(target((6, 18, 6), Op::RemoveN), Err(CompError::Unbound), "²³C is a listed resonance");
         assert_eq!(target((6, 3, 6), Op::RemoveN), Err(CompError::Unbound), "⁸C sheds two protons");
         assert_eq!(target((6, 17, 6), Op::RemoveN), Ok((6, 16, 6)), "²³C → ²²C");
+        // Task 3.17: unbound anions (Req 30.7).
+        assert_eq!(target((7, 7, 7), Op::AddE), Err(CompError::UnboundAnion), "N⁻");
+        assert_eq!(target((18, 22, 18), Op::AddE), Err(CompError::UnboundAnion), "Ar⁻");
+        assert_eq!(target((17, 18, 18), Op::AddE), Err(CompError::UnboundAnion), "Cl²⁻");
+        assert_eq!(target((17, 18, 17), Op::AddE), Ok((17, 18, 18)), "Cl⁻ is bound");
+        assert_eq!(target((104, 163, 104), Op::AddE), Ok((104, 163, 105)), "Rf: not listed, allowed");
+        assert_eq!(target((7, 7, 7), Op::AddN), Ok((7, 8, 7)), "a nucleon op on N is unaffected");
+    }
+
+    #[test]
+    fn electron_ops_book_the_ionization_table() {
+        let ev = |c, op| electron_de_ev(c, op);
+        assert_eq!(ev((1, 0, 1), Op::RemoveE), 13.598434599702, "H −e");
+        assert_eq!(ev((11, 12, 10), Op::AddE), -5.13907696, "Na⁺ +e: −IE(Na⁰)");
+        assert_eq!(ev((17, 18, 17), Op::AddE), -3.612725, "Cl +e: −EA(Cl)");
+        assert_eq!(ev((17, 18, 18), Op::RemoveE), 3.612725, "Cl⁻ −e: +EA(Cl)");
+        assert_eq!(ev((8, 8, 10), Op::RemoveE).to_bits(), 0f64.to_bits(), "O²⁻ −e: +0, not −0");
+        assert_eq!(ev((104, 163, 104), Op::AddE).to_bits(), 0f64.to_bits(), "Rf +e: +0");
     }
 
     #[test]

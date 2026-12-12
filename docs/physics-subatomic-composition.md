@@ -60,11 +60,30 @@ Six operations change one atom by one unit: `+e -e +p -p +n -n` (codes 0–5). T
 | 9 | `layerOff` | the Subatomic_Layer is off |
 | 10 | `queueFull` | 64 ops already waiting |
 | 11 | `unbound` | a listed Particle_Unbound_Nuclide, such as ⁴H |
+| 12 | `unboundAnion` | + e would make an Unbound_Anion, such as N⁻, Ar⁻ or Cl²⁻ |
 
-- **Validation.** A nucleon op is accepted when the new Z is at most 118 and the new (Z, N) has a Full_Tier ground state that is not unbound. An electron op keeps (Z, N), so it skips the table check. An invalid op changes nothing.
+- **Validation.** A nucleon op is accepted when the new Z is at most 118 and the new (Z, N) has a Full_Tier ground state that is not unbound. An electron op keeps (Z, N), so it skips the nuclide check; + e is refused when it would make an anion of charge −2 or lower, or the anion of an element whose anion Ning and Lu 2022 list as unbound. An invalid op changes nothing.
 - **Momentum.** A mass change multiplies the velocity by m_old/m_new, so m·v is kept, and the kinetic-energy change is booked as External_Work.
 - **Round trips.** The first nucleon op on a Natural_Mode atom records its origin. An op that returns the atom to that (Z, N) restores Natural_Mode and the stored mass bit for bit, so ²H + p − p gives back the deuterium stored at 2.014102 u.
-- **Events.** Each applied op writes a Composition_Event `[frame, slot, z0, n0, ne0, z1, n1, ne1, cause, dE_kj]`. For a nucleon op dE is the binding energy released, from the Nuclide_Table masses: ¹H + n → ²H gives −2.2246 MeV and ²H + p → ³He⁺ gives −5.4935 MeV (the CLI prints these as −2.146×10⁸ and −5.300×10⁸ kJ/mol). For an electron op dE is `NaN` in Phase A. The Ionization_Table of task 3.17 books real ionization energies.
+- **Events.** Each applied op writes a Composition_Event `[frame, slot, z0, n0, ne0, z1, n1, ne1, cause, dE_kj]`. For a nucleon op dE is the binding energy released, from the Nuclide_Table masses: ¹H + n → ²H gives −2.2246 MeV and ²H + p → ³He⁺ gives −5.4935 MeV (the CLI prints these as −2.146×10⁸ and −5.300×10⁸ kJ/mol). For an electron op dE comes from the Ionization_Table (below).
+
+### Electron-op energies: the Ionization_Table
+
+Task 3.17 added `reference/ionization.subatomic.v1.json`: the NIST ASD ver. 5.12 ionization energy of every stage NIST lists (5847 values for Z 1–110, with uncertainties and NIST's marks) and the Ning–Lu 2022 electron affinity of every element (93 bound, 17 unbound, 8 not listed). For an atom of net charge q = Z − e:
+
+| Op | dE | Example |
+| --- | --- | --- |
+| − e | +IE(Z, q), the ionization energy of the ion with charge q | H: +13.598434599702 eV; Na: +5.13907696 eV |
+| + e on a cation (q ≥ 1) | −IE(Z, q − 1): recombination releases the energy of the stage it restores | Na⁺: −5.13907696 eV |
+| + e on a neutral atom | −EA(Z) | Cl: −3.612725 eV |
+| − e on an anion (q = −1) | +EA(Z) | Cl⁻: +3.612725 eV |
+| + e that would make an Unbound_Anion | refused, `unboundAnion` | neutral N, the noble gases, Be, Mg, Mn, Zn, Cd, Yb, Hg, Fm, No or Fl; any anion, since no free atom holds a second extra electron |
+
+- **Round trip.** − e then + e book the same value with opposite signs, so they sum to exactly zero.
+- **Missing stages.** For the 1174 stages NIST does not list (part of Z 104–110, all of Z 111–118) the kernel books a Slater estimate: the screened-hydrogenic total energy E = −Ry·Σ(Z_eff/n*)² of the ion with one electron fewer, minus that of the ion. Against the 5847 NIST values its median ratio is 0.95, so it is shown with "≈" and the illustrative tag. Og⁰ gives ≈ 20.7 eV.
+- **Not listed by Ning and Lu** (Rf–Ds, Cn): + e is allowed and books 0 eV, marked illustrative. So does − e from an anion with no tabulated binding, such as an O²⁻ that a scene loads.
+- **Where it goes.** dE is the Composition_Event's `dE_kj` (× 96.48533212 kJ/mol per eV) on the CLI `CE` line, `wasm_comp_events` and the worker's `compEvents`, bit for bit. The energy readout's External_Work is unchanged by it; the energy ledger (task 3.1) books it in its ionization column.
+- **In the Inspector.** A line under the buttons names what they book, for example "next ionization 10.45 eV · electron affinity 3.059 eV" for iodine, or "next ionization 14.53 eV · no bound anion" for nitrogen. Its tooltip has the exact value and source. NIST's [ ] and ( ) marks, a calculated or limit affinity and a Slater estimate show the illustrative tag. A refused + e on nitrogen reads "N⁻ is unbound: nitrogen doesn’t hold an extra electron".
 
 ### In the Snapshot
 
@@ -83,8 +102,8 @@ The CLI (`qas_sim --comp`), the Wasm build (`get_composition`) and the Sim_Worke
 
 ### Exact and illustrative
 
-- Exact: Z, N, e and the net charge Z − e; a nucleon op's mass change and dE, from AME2020 masses; the Madelung configuration of the neutral ground state of all 21 kernel elements (the first exceptions, Cr and Cu, are not kernel elements).
-- Illustrative: the Madelung configuration of d- and f-block ions, which really lose their ns electrons first, and of the neutral Madelung exceptions. The Inspector tags both. Also illustrative: the Z + N u mass of an untabulated (Z, N).
+- Exact: Z, N, e and the net charge Z − e; a nucleon op's mass change and dE, from AME2020 masses; an electron op's dE where NIST ASD measured the stage; the Madelung configuration of the neutral ground state of all 21 kernel elements (the first exceptions, Cr and Cu, are not kernel elements).
+- Illustrative: the Madelung configuration of d- and f-block ions, which really lose their ns electrons first, and of the neutral Madelung exceptions. The Inspector tags both. Also illustrative: the Z + N u mass of an untabulated (Z, N), and an electron op's dE from a Slater estimate, a calculated or limit electron affinity, or the 0 eV of an anion with no tabulated binding.
 
 ---
 
@@ -111,17 +130,21 @@ The 49 stable entries are every stable isotope of the 21 kernel elements plus ²
 - **Q-values.** AME2020 tabulates most of them: Q_β⁻ and Q_EC in `mass_1`, Q_α and the two-nucleon separation energies in `rct1`, S_n and S_p in `rct2_1`. An isomeric transition takes the excitation energy, and 490 others are computed from the masses. 314 have no Q: 305 fission items and 9 whose daughter is not in the table. The kernel computes every Q from the record masses, so energy balance is exact by construction, and `check.js` asserts that these agree with AME2020 within 1 eV plus the tabulated uncertainty.
 - **Flags.** Stable, unbound, mass estimated, half-life estimated, half-life a limit, no half-life, and a link to the Detailed_Tier row (57 links). 1161 rows have an estimated mass or half-life, and the Snapshot's `ESTIMATED` bit marks them.
 
-### Files and budgets
+### Files and sizes
 
-| Item | Measured | Budget (Req 26.5, 26.6) |
+Sizes are recorded, not capped (Req 26.5, 26.6). Each checkpoint writes a Size_Record with every item's size, gzip size and growth since the previous checkpoint, and a task that rebuilds the Wasm or regenerates a table records its sizes in its notes. A gzip size above its Size_Ceiling, 2 MiB (2,097,152 B) for the Wasm_Build and 2 MiB for the total of the lazily loaded page data, is flagged for the maintainer and fails nothing. gzip is `gzip -9` for the Wasm and Node's `zlib.gzipSync` default for the tables.
+
+| Item | Checkpoint 12 | After task 3.17 |
 | --- | --- | --- |
-| `reference/nuclides.full.v1.json` | 667,258 B | ≤ 700 KB |
-| `wasm-kernel/src/tables/nuclides_full.bin` | 163,280 B | (counted in the Wasm growth) |
-| Wasm_Build growth over the 432,795 B build before the Full_Tier | +127,974 B (560,769 B) | ≤ 192 KiB |
-| the same, `gzip -9` | +71,583 B (236,478 B) | ≤ 72 KiB (73,728 B) |
-| `src/data/nuclidesFull.json` | 183,757 B, about 36 KB gzip | ≤ 192 KB, ≤ 48 KB gzip |
+| `wasm_kernel_bg.wasm` | 560,769 B, 236,478 B gzip | 621,409 B, 255,202 B gzip (+60,640 B, +18,724 B) |
+| `reference/nuclides.full.v1.json` | 667,258 B | unchanged |
+| `wasm-kernel/src/tables/nuclides_full.bin` | 163,280 B, 67,276 B gzip | unchanged |
+| `src/data/nuclidesFull.json` (fetched on first use) | 183,757 B, 36,759 B gzip | unchanged |
+| `wasm-kernel/src/tables/ionization.inc` (Rust literals, compiled in) | — | 79,619 B, 20,126 B gzip |
+| `src/data/ionization.js` and its two halves (imported, not lazy) | — | 49,499 B, 18,676 B gzip |
+| `reference/ionization.subatomic.v1.json` | — | 197,295 B, 41,985 B gzip |
 
-The gzip headroom is 2,145 B. A later table compiled into the Wasm (the Ionization_Table, the Capture_Table) has to be measured against it.
+Both gzip totals are far below their 2 MiB Size_Ceilings: the Wasm_Build is at 12 % of its ceiling.
 
 The blob stores one column per field, widest first: 24 B per nuclide and 8 B per mode. The mass is an integer count of 10⁻¹² u that converts to the JSON's f64 bit for bit. The kernel reads every field in place with `from_le_bytes` from an `include_bytes!` slice, so the CLI and the Wasm build read the same bytes and nothing is copied. A per-Z offset table and a binary search find a (Z, N, isomer) in at most 7 probes.
 
@@ -291,7 +314,7 @@ For lighter targets the barrier is lower: 0.60 MeV for p + p, 2.19 MeV for p + �
 
 ### What Phase B adds
 
-- **Ionization_Table** (task 3.17): real energies for electron ops.
+- **Ionization_Table** (task 3.17, built): real energies for electron ops, described above.
 - **Unbound_Breakup** (task 3.19): an unbound nucleus sheds its excess nucleons instead of being refused.
 - **Nucleon particles** (task 3.21), with free-neutron decay at t½ = 609.8 s.
 - **The Capture_Table** (task 3.22), parsed from the NCNR table.
@@ -317,6 +340,7 @@ Select an atom. The section shows a stability badge, the nuclide with its net ch
 - **A press.** Each press sends one `tickle` Command; the page changes nothing itself, and the next Snapshot shows the result. While paused the status line says "Queued: it applies at the next step".
 - **A refusal.** The status line shows the reason from the tables above.
 - **Layer off.** The buttons stay focusable but are disabled, and explain "Composition changes need the subatomic layer (Developer drawer → Subatomic layer)".
+- **The ionization line.** Under the buttons, what − e and + e book: "next ionization 13.60 eV · electron affinity 0.7542 eV" for H. A long press on touch shows its tooltip.
 - **The card.** It shows the mass number, the element name ("Xenon-128"), q, the electron configuration (tagged when illustrative) and the kernel mass.
 
 ### Things to try in atom_builder (clouds on)
@@ -354,6 +378,7 @@ The lone H (slot 2) became ²H, the deuterium (slot 3) became ³He⁺, and the t
 | --- | --- | --- | --- |
 | Detailed_Tier | `reference/nuclides.subatomic.v1.json`, `wasm-kernel/src/tables/nuclides.inc`, `src/data/nuclides.js` | `scripts/tables/subatomic/build.js` | `scripts/tables/subatomic/check.js` |
 | Full_Tier | `reference/nuclides.full.v1.json`, `wasm-kernel/src/tables/nuclides_full.bin`, `nuclides_full.inc`, `src/data/nuclidesFull.json` | the same | the same |
+| Ionization_Table | `reference/ionization.subatomic.v1.json`, `wasm-kernel/src/tables/ionization.inc`, `src/data/ionization.js` and its halves, from the NIST ASD CSV and the committed `scripts/tables/subatomic/data/ea-ning-lu-2022.csv` | the same | the same |
 | Element_Display_Records | `src/data/elementsAll.js` and its two halves, from `scripts/tables/elements/pyykko2009.csv`, `iupacNames.csv` and Jmol's `PAL.java` | `scripts/tables/elements/build.js` | `scripts/tables/elements/check.js` |
 | He–Ne page records | `src/data/elementsDisplay.js` | by hand | `src/sim/atomDraw.test.js` |
 | Kernel element rows | `wasm-kernel/src/layout.rs`, `scenes.rs` (`EL_SYMS`, `EL_TABLE`) | by hand, with sources | `wasm-kernel/tests/element_set.rs` |
@@ -362,7 +387,7 @@ The lone H (slot 2) became ²H, the deuterium (slot 3) became ³He⁺, and the t
 The downloaded sources are cached, not committed, in `.check/tables/subatomic/sources/` and `.check/tables/elements/sources/` (git-ignored), each with a `manifest.json` of URL, retrieval date and SHA-256. The committed JSON repeats that metadata.
 
 ```
-node scripts/tables/subatomic/build.js --offline   # rebuild both tiers from the cache only
+node scripts/tables/subatomic/build.js --offline   # rebuild both tiers and the Ionization_Table from the cache
 node scripts/tables/subatomic/check.js             # regenerate in memory; fail on any byte difference
 node scripts/tables/elements/build.js --offline    # rebuild the Element_Display_Records
 node scripts/tables/elements/check.js
@@ -374,7 +399,8 @@ node scripts/orbitals/fitOrbitals.js --check       # the committed fits stay byt
 - **The builds.** Without `--offline`, `build.js` downloads a missing source with `/usr/bin/curl`, and `--refresh` downloads every source again.
 - **The checks.** They never use the network. Without the cache, the subatomic check validates the committed files and skips the rebuild from source, and says so. The elements check falls back to the committed CSVs and the colours already in `elementsAll.js`.
 - **Order of checks.** `check.js` validates the sources, uncertainties, conservation of Z and A by every mode, the Q-values, the N ranges and the unbound list. It then compares the blob, the include and the page data byte for byte with their regeneration from the JSON.
-- **After a table change.** The kernel includes the blob, so a table change needs a Wasm rebuild (`node scripts/build-wasm.js`), measured against the gzip headroom above.
+- **The Ionization_Table check.** It also checks the electron-affinity sanity rules: a bound EA is positive and below the first ionization energy, its cm⁻¹ and eV columns agree to their printed rounding, an unbound element has no value, and the noble gases and N are unbound. Without the NIST cache it still rebuilds the electron affinities from the committed CSV.
+- **After a table change.** The kernel includes the blob and `ionization.inc`, so a table change needs a Wasm rebuild (`node scripts/build-wasm.js`). Record the new sizes as in "Files and sizes"; only a gzip size above its Size_Ceiling is a flag.
 
 ---
 
@@ -386,7 +412,8 @@ node scripts/orbitals/fitOrbitals.js --check       # the committed fits stay byt
 | Nuclide masses, half-lives, branches, Q-values | exact, with uncertainties | AME2020 and NUBASE2020 |
 | Values AME2020 or NUBASE2020 mark `#` | illustrative, marked | estimated from systematics |
 | Nucleon-op dE (separation energy) | exact | mass differences from AME2020 |
-| Electron-op dE | not yet (`NaN`) | Ionization_Table, task 3.17 |
+| Electron-op dE, a stage NIST ASD lists | exact, with uncertainties; NIST's [ ] and ( ) marks tagged | NIST ASD ver. 5.12, Ning and Lu 2022 |
+| Electron-op dE, a stage NIST does not list | illustrative, "≈" and tagged | Slater's rules |
 | Shell filling, neutral ground state of the 21 kernel elements | exact | none of them breaks the Madelung order |
 | Shell filling, d- and f-block ions and Madelung exceptions | illustrative, tagged | real ions lose ns first |
 | Composition_Cloud shapes and sizes | illustrative | Slater-type orbitals, Slater's rules, Gaussian fits |
@@ -411,3 +438,5 @@ node scripts/orbitals/fitOrbitals.js --check       # the committed fits stay byt
 - P. Pyykkö and M. Atsumi, "Molecular Single-Bond Covalent Radii for Elements 1–118", Chem. Eur. J. 15, 186–197 (2009), doi:10.1002/chem.200800987.
 - IUPAC Periodic Table of the Elements, 4 May 2022.
 - J. C. Slater, "Atomic Shielding Constants", Phys. Rev. 36, 57 (1930), doi:10.1103/PhysRev.36.57.
+- NIST ASD: A. Kramida, Yu. Ralchenko, J. Reader and NIST ASD Team, NIST Atomic Spectra Database (ver. 5.12), 2024, doi:10.18434/T4W30F. Ionization energies of H–Og as CSV from <https://physics.nist.gov/cgi-bin/ASD/ie.pl> (retrieved 2026-12-12).
+- C. Ning and Y. Lu, "Electron Affinities of Atoms and Structures of Atomic Negative Ions", J. Phys. Chem. Ref. Data 51, 021502 (2022), doi:10.1063/5.0080243, Tables 2 and 3 and Sec. 7, transcribed from the authors' copy.

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { cliCompBlock, legsCompMismatch, snapRows } from './compareComp.js';
 import { layerOnCommands } from './compArb.js';
+import { cliLedger, LEDGER_LEN, ledgerMismatch, ledgerRows } from './ledger.js';
 
 test('Property 6 commands: one or more ops, the layer on at or before the first', () => {
   const s = { slots: [0, 1, 2, 5, 6] };
@@ -50,4 +51,27 @@ test('COMP lines, get_composition rows with whole flags, and the first differenc
   assert.match(legsCompMismatch(cli, { wasm: short }), /^wasm events row 0 \(0 vs 1 rows\)/);
   const negZero = { ...same, comp: [[0, 2, 1, 1, 1, -0], same.comp[1]] };
   assert.match(legsCompMismatch(cli, { wasm: negZero }), /-0 ≠ CLI 0 2 1 1 1 0$/);
+});
+
+test('LG lines, ledger reads, and the first differing ledger column (task 3.1)', () => {
+  const row = Array.from({ length: LEDGER_LEN }, (_, k) => (k === 3 ? 9.06e10 : k * 0.5));
+  const lg = (r) => ['LG', 7, ...r.map((x) => (x === Infinity ? 'inf' : String(x)))].join('\t');
+  const err = ['A\t7\t0\tH', lg(row), lg([...row.slice(0, 9), Infinity, ...row.slice(10)])].join(
+    '\n',
+  );
+  const cli = cliLedger(err);
+  assert.equal(cli.length, 2);
+  assert.deepEqual(cli[0], [7, ...row]);
+  assert.equal(cli[1][10], Infinity, 'Rust prints inf');
+  assert.deepEqual(ledgerRows(7, Float64Array.from(row)), [[7, ...row]]);
+  assert.deepEqual(ledgerRows(7, new Float64Array(0)), [], 'an empty read: the layer is off');
+  assert.equal(ledgerMismatch(cli, err), null);
+  const off = [cli[0], [7, ...row.slice(0, 3), 9.06e10 + 1, ...row.slice(4)]];
+  assert.match(
+    ledgerMismatch(off, err),
+    /^ledger row 1 \(2 vs 2 rows\) rest_mass: 90600000001 ≠ CLI 90600000000$/,
+  );
+  const legs = { wasm: { comp: [], events: [], ledger: [cli[0]] } };
+  const want = /^wasm ledger row 1 \(1 vs 2 rows\)/;
+  assert.match(legsCompMismatch({ comp: [], events: [], ledger: cli }, legs), want);
 });

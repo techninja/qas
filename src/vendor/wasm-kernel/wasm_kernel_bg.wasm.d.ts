@@ -26,6 +26,7 @@ export const wasm_get_scene_meta: (a: number, b: number) => [number, number];
 export const wasm_get_subatomic: () => number;
 export const wasm_init: () => void;
 export const wasm_inject_energy: (a: number, b: number, c: number, d: number) => void;
+export const wasm_ledger: () => [number, number];
 export const wasm_list_configs: () => [number, number];
 export const wasm_load_scene: (a: number, b: number) => number;
 export const wasm_load_scene_seeded: (a: number, b: number, c: bigint) => number;

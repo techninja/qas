@@ -11,7 +11,7 @@ use wasm_kernel::scenes::SCENES;
 pub use wasm_kernel::layout::EL_SYMS;
 
 pub fn print_usage() {
-    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp]");
+    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger]");
     eprintln!("Built-in scenes: {}", SCENES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "));
 }
 
@@ -100,7 +100,8 @@ pub fn event_log(st: &State) -> String {
 /// own: the frame counter at the boundary the op applied at, which is the
 /// `atFrame` of its tickle (EV lines print the counter after the step).
 /// `dE_kj` is the shortest exponent form that reads back to the same f64
-/// (`{:e}`, `NaN` for an electron op), so the parity scripts compare it
+/// (`{:e}`; an electron op's Ionization_Table energy since task 3.17, `NaN`
+/// before), so the parity scripts compare it
 /// bit for bit with `wasm_comp_events` (task 1.14). With the
 /// Subatomic_Layer off there is no Composition_Event, so the output is the
 /// start-of-feature one.
@@ -118,6 +119,20 @@ pub fn print_events(w: &mut dyn Write, st: &State) -> io::Result<()> {
                  int(api::CE_NE1), cause, e[api::CE_DE])?;
     }
     Ok(())
+}
+/// `--ledger` (subatomic task 3.1): `LG\tframe\t<18 columns>` (stderr) after
+/// each frame while the Subatomic_Layer is on, the energy ledger row
+/// (`ledger::LEDGER_NAMES` order; the `wasm_ledger` and worker `ledger` row).
+/// The frame is the counter after the step, as on the EV lines. Each value
+/// is printed in the shortest exponent form that reads back to the same
+/// f64 (`{:e}`), so the parity scripts compare the rows bit for bit. With
+/// the layer off nothing is printed, so stdout and every other stderr line
+/// are unchanged by the flag.
+pub fn print_ledger(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    let Some(row) = wasm_kernel::physics::ledger::row(st) else { return Ok(()) };
+    write!(w, "LG\t{}", st.frame_count)?;
+    for v in row { write!(w, "\t{v:e}")?; }
+    writeln!(w)
 }
 /// `--trans`: `TR\tframe\ti\tj\tbo` per Transition_Pair (stderr, Req 9.5).
 pub fn print_transitions(w: &mut dyn Write, st: &State) -> io::Result<()> {

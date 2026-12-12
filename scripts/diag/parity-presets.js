@@ -13,8 +13,9 @@
  * runs the composition op script (`parity/composition.js`) by slot in both
  * builds, and the per-atom Z, N, e, net charge and Unsupported_Element
  * marker (`--atoms` columns vs `get_composition`), every Composition_Event
- * (CE lines vs `wasm_comp_events`, dE bit for bit) and the rejected ops
- * must be equal too. A layer-off scene runs exactly as before.
+ * (CE lines vs `wasm_comp_events`, dE bit for bit), every frame's
+ * Energy-ledger row (`--ledger` LG lines vs `wasm_ledger`, task 3.1) and the
+ * rejected ops must be equal too. A layer-off scene runs exactly as before.
  *
  *   node scripts/diag/parity-presets.js so-quench leps-oh diag-g36-no-taper ...
  *   node scripts/diag/parity-presets.js --all            (every --list-configs preset)

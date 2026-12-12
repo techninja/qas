@@ -16,12 +16,13 @@
 //!   the due commands and `step_frame_inner`), and compares the bits of every
 //!   active atom column, the element ids, the Atom_Composition, the Snapshot
 //!   composition rows, every frame's Composition_Events, the queue, the
-//!   Composition_API counters, External_Work, the Observables and the hash.
+//!   Composition_API counters, External_Work, the Observables, every frame's
+//!   Energy-ledger row (task 3.1) and the hash.
 //! * `two_cli_runs_are_byte_identical` (32 cases, binary-spawning) runs
-//!   `qas_sim --atoms --events --comp --state-hash --commands` twice and
-//!   compares the exit status, stdout and stderr byte for byte. It also checks
-//!   the CLI against the in-process replay: the state hash, the `COMP` rows,
-//!   the `CE` lines (dE in the CLI's `{:e}` form) and the `[tickle]`
+//!   `qas_sim --atoms --events --comp --ledger --state-hash --commands` twice
+//!   and compares the exit status, stdout and stderr byte for byte. It also
+//!   checks the CLI against the in-process replay: the state hash, the `COMP`
+//!   rows, the `CE` lines (dE in the CLI's `{:e}` form), the `LG` lines and the `[tickle]`
 //!   rejections, with the hint of an `unbound` or `noNuclide` one (task
 //!   11.4). That ties the CLI half of Property 6 to the kernel.
 //!
@@ -152,6 +153,8 @@ struct Outcome {
     events_bits: Vec<Vec<u64>>,
     /// The `[tickle]` lines.
     rejected: Vec<String>,
+    /// The `LG` lines of every frame (`--ledger`, task 3.1).
+    lg: Vec<String>,
     queue: Vec<PendingOp>,
     stats: CompStats,
     ext_work: u64,
@@ -195,6 +198,13 @@ fn ce_lines(st: &State) -> Vec<String> {
     }).collect()
 }
 
+/// The CLI's `LG` line of the last frame (`output.rs::print_ledger`, task
+/// 3.1): none while the layer is off.
+fn lg_line(st: &State) -> Option<String> {
+    let row = ledger::row(st)?;
+    Some(format!("LG\t{}{}", st.frame_count, row.iter().map(|v| format!("\t{v:e}")).collect::<String>()))
+}
+
 /// The CLI's `COMP` lines (`output.rs::print_comp`).
 fn comp_lines(st: &State) -> Vec<String> {
     st.slots.iter().zip(snapshot_rows(st).chunks_exact(5))
@@ -219,7 +229,7 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
     assert!(load_scene_by_id_seeded(&mut st, c.scene, c.seed));
     st.elec_box_check().map_err(|e| format!("scene '{}' with config '{}': {e}", c.scene, st.cfg.name))?;
     refresh_obs(&mut st);
-    let (mut ce, mut events_bits, mut rejected) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut ce, mut events_bits, mut rejected, mut lg) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut next = 0;
     for k in 0..c.frames {
         while let Some((_, cmd)) = c.cmds.get(next).filter(|t| t.0 <= k) {
@@ -237,6 +247,7 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
         step_frame_inner(&mut st);
         ce.extend(ce_lines(&st));
         events_bits.push(bits(api::events(&st)));
+        lg.extend(lg_line(&st));
     }
     let atoms = st.slots.iter().flat_map(|&i| bits(&st.atoms[i * ATOM_STRIDE..(i + 1) * ATOM_STRIDE])).collect();
     let out = Outcome {
@@ -249,6 +260,7 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
         ce,
         events_bits,
         rejected,
+        lg,
         queue: st.pending_ops[..st.n_pending].to_vec(),
         stats: st.comp_stats,
         ext_work: st.ext_work.to_bits(),
@@ -274,7 +286,8 @@ fn commands_json(c: &Case) -> String {
 
 /// The argv of the case, with the Commands_File at `file`.
 fn argv(c: &Case, file: &str) -> Vec<String> {
-    let mut a: Vec<String> = [c.scene, &c.frames.to_string(), "--atoms", "--events", "--comp", "--state-hash", "--no-timing"]
+    let mut a: Vec<String> = [c.scene, &c.frames.to_string(), "--atoms", "--events", "--comp", "--ledger", "--state-hash",
+                              "--no-timing"]
         .iter().map(|s| s.to_string()).collect();
     if let Some(s) = c.seed { a.extend(["--seed".into(), s.to_string()]); }
     if let Some(p) = c.preset { a.extend(["--config".into(), p.to_string()]); }
@@ -355,6 +368,7 @@ proptest! {
                 prop_assert_eq!(hash, vec![format!("HASH\t{:016x}", m.hash)], "state hash: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "COMP\t"), comp, "COMP rows: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "CE\t"), m.ce, "CE lines: qas_sim {:?}", args);
+                prop_assert_eq!(with_prefix(&err, "LG\t"), m.lg, "LG lines: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "[tickle]"), m.rejected, "rejections: qas_sim {:?}", args);
             }
         }

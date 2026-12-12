@@ -7,13 +7,15 @@
  * caseCommands.js), timestamped at their frame. The browser modules load
  * only when the leg runs, after the hooks are registered. For Property 6
  * (subatomic task 1.15) it also returns every Composition_Event (a
- * `compEvents` read stamped at each frame) and the final Snapshot's
+ * `compEvents` read stamped at each frame), every Energy-ledger row (a
+ * `ledger` read stamped at each frame, task 3.1) and the final Snapshot's
  * composition through the page mirror (`atom.comp`), rows by load index.
  * @module scripts/parity/caseLegWorker
  */
 import { workerCommand } from './caseCommands.js';
 import { mirrorSymbol } from './compareComp.js';
 import { encodeRows, eventRows } from './composition.js';
+import { ledgerRows } from './ledger.js';
 
 const root = new URL('../../', import.meta.url);
 /** Composition of an atom the Snapshot carries none for (a v1 snapshot). */
@@ -64,6 +66,10 @@ export async function workerLeg(c, log) {
   const reads = Array.from({ length: c.frames }, (_, k) =>
     client.request('compEvents', {}, { atFrame: k + 1 }),
   );
+  // The Energy-ledger row of the step to frame k (task 3.1), read the same way.
+  const ledgerReads = Array.from({ length: c.frames }, (_, k) =>
+    client.request('ledger', {}, { atFrame: k + 1 }),
+  );
   // The commands the page sends (wasmSetBath, wasmSetGamma, the preset selector,
   // the Spark button, trap and impulse by atom id), timestamped at their frame.
   const replies = c.commands.map((m) => {
@@ -87,6 +93,7 @@ export async function workerLeg(c, log) {
     (e) => Number.isInteger(e.cmd.atFrame) && e.frame !== e.cmd.atFrame,
   );
   const events = (await Promise.all(reads)).flatMap(eventRows);
+  const ledger = (await Promise.all(ledgerReads)).flatMap((r, k) => ledgerRows(k + 1, r));
   // Mirror the final snapshot into SimState through the page path and count again.
   await mirrorFrame(bridge, SimState, c.frames);
   // Named as the kernel counts them: a transmuted atom by its Z (subatomic task 1.14).
@@ -102,6 +109,11 @@ export async function workerLeg(c, log) {
     return [a.id - idBase, m.z, m.n, m.ne, m.net, m.flags];
   });
   client.terminate();
-  const snap = { frame: SimState.simFrame, comp: encodeRows(comp), events: encodeRows(events) };
+  const snap = {
+    frame: SimState.simFrame,
+    comp: encodeRows(comp),
+    events: encodeRows(events),
+    ledger: encodeRows(ledger),
+  };
   return { hash, products, mirror, applied, late, ignition: ig ?? null, ...snap };
 }

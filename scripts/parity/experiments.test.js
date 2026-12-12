@@ -27,8 +27,9 @@
  * hash; the final per-atom Z, N, e, net charge and Snapshot flags (bit 0 the
  * Unsupported_Element marker) from `qas_sim --comp`, `get_composition` and
  * the mirrored final Snapshot; every Composition_Event, dE included (CE
- * lines, `wasm_comp_events` after each step, worker `compEvents` reads); and
- * the rejection codes. The Wasm_Build leg runs a second time in this process,
+ * lines, `wasm_comp_events` after each step, worker `compEvents` reads);
+ * every frame's Energy-ledger row (LG lines, `wasm_ledger`, worker `ledger`
+ * reads; task 3.1); and the rejection codes. The Wasm_Build leg runs a second time in this process,
  * whose module has run every earlier case, and must give the same result
  * (Property 7's Wasm half). Failures shrink (toward atom_builder, 1 frame,
  * fewer commands); a failing case prints its first difference.
@@ -94,6 +95,7 @@ test(
 const plain = (leg, slots = null) => ({
   comp: decodeRows(leg.comp).map((r) => (slots ? [slots[r[0]], ...r.slice(1)] : r)),
   events: decodeRows(leg.events),
+  ledger: decodeRows(leg.ledger),
 });
 
 // Feature: subatomic-expansion, Property 6: CLI, Wasm, and Worker give bitwise-equal results
@@ -104,7 +106,7 @@ test(
   async (t) => {
     const slotsOf = new Map(scenes().map((s) => [s.id, s.slots]));
     const t0 = performance.now();
-    const stats = { runs: 0, events: 0, rejected: 0, builder: 0 };
+    const stats = { runs: 0, events: 0, ledger: 0, rejected: 0, builder: 0 };
     await fc.assert(
       fc.asyncProperty(compCaseArb(scenes()), async (c) => {
         const { cli, wasm, worker } = await runCase(c);
@@ -131,6 +133,7 @@ test(
         Object.assign(stats, {
           runs: stats.runs + 1,
           events: stats.events + cli.events.length,
+          ledger: stats.ledger + cli.ledger.length,
           rejected: stats.rejected + cli.rejections.length,
           builder: stats.builder + (c.scene === 'atom_builder'),
         });
@@ -140,7 +143,7 @@ test(
     const s = ((performance.now() - t0) / 1000).toFixed(1);
     t.diagnostic(
       `Property 6: ${stats.runs} runs (${stats.builder} atom_builder) in ${s} s, ` +
-        `${stats.events} Composition_Events, ${stats.rejected} rejected ops`,
+        `${stats.events} Composition_Events, ${stats.ledger} ledger rows, ${stats.rejected} rejected ops`,
     );
   },
 );

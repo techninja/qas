@@ -11,7 +11,7 @@
  *
  * Generated, each at a frame in [0, frames): up to `max` ops, any of the six
  * on any atom active at load (the kernel rejects what is invalid: Z < 1, an
- * untabulated nuclide, …), and with probability ½ a layer switch on at the
+ * untabulated nuclide, an unbound anion, …), and with probability ½ a layer switch on at the
  * first op's frame or earlier, and sometimes off again later.
  * @module scripts/parity/compArb
  */

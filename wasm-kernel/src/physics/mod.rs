@@ -32,6 +32,8 @@ pub mod nuclides;
 pub mod nuclides_full;
 pub mod composition;
 pub mod composition_api;
+pub mod ionization;
+pub mod ledger;
 pub use subatomic::subatomic_frame;
 pub use traps::{set_trap, set_group_trap, set_trap_damped, set_group_trap_damped, clear_trap, apply_traps,
                 Damping};

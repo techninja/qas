@@ -96,7 +96,8 @@ fn flag_stays_off(st: &State) -> Result<(), String> {
 ///   slot is marked unsupported;
 /// * task 1.9 (done, `no_composition_ops`): the pending-ops queue is empty,
 ///   no Composition_Event exists and the Composition_API counters are 0;
-/// * task 3.1: every Energy-ledger column is 0;
+/// * task 3.1 (done, `ledger_is_reset`): the Energy ledger keeps its reset
+///   value and publishes no row;
 /// * task 3.2: the Decay_Log is empty and the decay counters are 0;
 /// * task 3.5: the Particle_System holds no particle and its overflow is 0;
 /// * task 5.2: every atom is in its ground level;
@@ -105,7 +106,17 @@ pub const LAYER_OFF_CHECKS: &[LayerCheck] = &[
     LayerCheck { name: "flag stays off", check: flag_stays_off },
     LayerCheck { name: "composition stays the Natural_Mode load", check: composition_is_natural },
     LayerCheck { name: "no Composition op queued or applied", check: no_composition_ops },
+    LayerCheck { name: "the Energy ledger keeps its reset value", check: ledger_is_reset },
 ];
+
+/// Task 3.1: nothing is booked, no thermostat energy is tracked and no row
+/// is written (`State::ledger` equals `Ledger::default()`).
+fn ledger_is_reset(st: &State) -> Result<(), String> {
+    use wasm_kernel::physics::ledger::{self, Ledger};
+    if st.ledger != Ledger::default() { return Err(format!("{:?}", st.ledger)); }
+    if ledger::row(st).is_some() { return Err("a ledger row is published".to_string()); }
+    Ok(())
+}
 
 /// Task 1.9: the pending-ops queue is empty, no Composition_Event exists and
 /// every Composition_API counter is 0.

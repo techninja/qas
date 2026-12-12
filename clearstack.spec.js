@@ -42,17 +42,23 @@ export default [
     // JSON is cited and complete, and each generated Rust include and the
     // page module src/data/nuclides.js (task 1.13) equal it; likewise the
     // Full_Tier blob nuclides_full.bin, its include and src/data/nuclidesFull.json
-    // (task 11.1). Needs no network. `node scripts/spec.js tables` runs it and
-    // the elements check below; `tables nuclides` runs it alone.
+    // (task 11.1); and the Ionization_Table, its include and src/data/ionization*.js
+    // from the NIST ASD cache and the committed Ning–Lu CSV (task 3.17). Needs no
+    // network. `node scripts/spec.js tables` runs it and the elements check
+    // below; `tables nuclides` runs it alone.
     key: 'nuclides',
     parent: 'tables',
     name: 'Reference tables (Nuclide_Table JSON ↔ Rust include)',
-    watchExts: ['.json', '.inc', '.bin', '.js'],
+    watchExts: ['.json', '.inc', '.bin', '.js', '.csv'],
     watchPaths: [
       'reference',
       'wasm-kernel/src/tables',
       'src/data/nuclides.js',
       'src/data/nuclidesFull.json',
+      'src/data/ionization.js',
+      'src/data/ionizationZ1to59.js',
+      'src/data/ionizationZ60to118.js',
+      'scripts/tables/subatomic/data',
     ],
     run: (opts) =>
       runExtCmd(

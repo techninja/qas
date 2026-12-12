@@ -17,6 +17,10 @@
  *      `reference/nuclides.full.v1.json`, `nuclides_full.{bin,inc}` and
  *      `src/data/nuclidesFull.json`, plus its agreement with the
  *      Detailed_Tier and its Q-values against the AME2020 masses.
+ *   5. The Ionization_Table (task 3.17, `ionTier.js`): sources, uncertainties,
+ *      marks and the EA sanity rules; `ionization.inc` and the page modules
+ *      against the JSON; the JSON against a rebuild from the cached NIST CSV
+ *      and the committed Ning–Lu transcription.
  *
  * Exits 1 on any problem, printing each with the entry id.
  * @module scripts/tables/subatomic/check
@@ -27,6 +31,7 @@ import { assemble, serialize, sourceFiles } from './assemble.js';
 import { emitJs, JS_PATH } from './emitJs.js';
 import { emitRust } from './emitRust.js';
 import { checkFull } from './fullCheck.js';
+import { checkIon } from './ionTier.js';
 import { INC_PATH, JSON_PATH, ROOT, cached, readManifest, readSource } from './sources.js';
 import { FULL_JSON_PATH } from './sourcesFull.js';
 import { validate } from './validate.js';
@@ -69,12 +74,16 @@ else {
   }
   errs.push(...checkFull(doc, { rel, firstDiff }));
 }
+errs.push(...checkIon({ rel, firstDiff }));
 if (errs.length) {
   for (const e of errs) console.error(`  ✗ ${e}`);
-  console.error(`check: ${errs.length} problem(s) in the Nuclide_Table`);
+  console.error(`check: ${errs.length} problem(s) in the Nuclide_Table or Ionization_Table`);
   process.exit(1);
 }
 console.log(`check: Nuclide_Table OK (${rel(JSON_PATH)} ↔ ${rel(INC_PATH)}, ${rel(JS_PATH)})`);
 console.log(
   `check: Full_Tier OK (${rel(FULL_JSON_PATH)} ↔ nuclides_full.{bin,inc}, nuclidesFull.json)`,
+);
+console.log(
+  'check: Ionization_Table OK (ionization.subatomic.v1.json ↔ ionization.inc, ionization*.js)',
 );

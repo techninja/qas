@@ -1,0 +1,235 @@
+// QAS physics — the Energy ledger (subatomic-expansion design Component 6,
+// D7; Req 13.3, 13.4, 30.9; task 3.1).
+//
+// Nine columns, kJ/mol per mole of the system, kept while the
+// Subatomic_Layer is on:
+//
+//   atom_ke      Σ ½m|v|² of the atoms at the end of the frame (`total_ke`)
+//   pe           the frame's potential energy (`st.pe`, the last substep)
+//   particle_ke  kinetic energy carried by Radiation_Particles (task 3.5)
+//   rest_mass    Σ (M_after − M_before)·c² of the composition changes
+//   ionization   Σ IE paid − EA released by electron ops (Req 30.9)
+//   escaped      energy that left the box (photons, antineutrinos; 3.5, 3.6)
+//   medium       energy deposited in the implicit chamber gas (task 3.27)
+//   thermostat   energy the thermostat gave the atoms: Σ ΔKE of every O step
+//   external     energy supplied from outside: the External_Work done since
+//                the ledger started (`st.ext_work`: Traps, Impulses, the
+//                momentum-keeping ΔKE of a mass change) plus the energy a
+//                user op supplied to `rest_mass` and `ionization`
+//
+// Every column but atom_ke and pe is cumulative since the ledger started:
+// the end of the first frame stepped with the layer on after a scene load,
+// `wasm_init` or a switch-on (`composition_api::set_layer`). The ledger sum
+//
+//   atom_ke + pe + particle_ke + rest_mass + ionization + escaped + medium
+//     − thermostat − external
+//
+// is what the system holds minus what came in, so it stays constant up to
+// the integrator's truncation error and whatever the kernel changes without
+// booking it (the frame-boundary force-field change of an op, the hard-core
+// backstop, a spark; see the task 3.1 notes in the design). `drift_max` is
+// the largest |sum − sum at the start| seen since the start.
+//
+// Exact pairing. The rest-mass energy of one nucleon is 9·10¹⁰ kJ/mol, so
+// one f64 `external` column would round every later booking at 10⁻⁵
+// kJ/mol. The ledger therefore keeps, for each booked column c, the part of
+// `external` that supplied it (`ext[c]`). A user op adds the same f64 to
+// `cols[c]` and `ext[c]` (`supply`), so `cols[c] − ext[c]` is 0 exactly and
+// an op leaves the sum unchanged to the last bit of the atom terms. The
+// `external` column is the sum of those parts and the External_Work, for
+// display; the sum is taken pairwise, not from the displayed columns.
+//
+// Phase B hooks. A process inside the system moves energy between two booked
+// columns (`transfer`: a decay from rest_mass to particle_ke, an escape from
+// particle_ke to escaped, a deposit to medium); a user tool that injects a
+// particle supplies it (`supply`); a Composition op with a cause other than
+// `User` books only its own side (`book_op`), and its caller books the
+// counterpart (task 3.9). Nothing here allocates.
+use super::composition_api::Cause;
+use super::types::State;
+
+/// f64 per ledger row (`State::ledger.row`, `wasm_ledger`, the CLI `LG` line).
+pub const LEDGER_LEN: usize = 18;
+pub const LG_ATOM_KE: usize = 0;
+pub const LG_PE: usize = 1;
+pub const LG_PARTICLE_KE: usize = 2;
+pub const LG_REST_MASS: usize = 3;
+pub const LG_IONIZATION: usize = 4;
+pub const LG_ESCAPED: usize = 5;
+pub const LG_MEDIUM: usize = 6;
+pub const LG_THERMOSTAT: usize = 7;
+pub const LG_EXTERNAL: usize = 8;
+/// The ledger sum (kJ/mol).
+pub const LG_SUM: usize = 9;
+/// max |sum − sum at the start| since the start (kJ/mol); NaN once non-finite.
+pub const LG_DRIFT_MAX: usize = 10;
+/// Composition_Events not logged (`CompStats::overflow`).
+pub const LG_COMP_OVERFLOW: usize = 11;
+/// Ops dropped at a full queue (`CompStats::queue_full`).
+pub const LG_QUEUE_FULL: usize = 12;
+/// Queued ops dropped as stale (`CompStats::stale`).
+pub const LG_STALE: usize = 13;
+/// Decay_Log overflow (task 3.2; 0 until then).
+pub const LG_DECAY_OVERFLOW: usize = 14;
+/// Radiation_Particles dropped at `MAX_PARTICLES` (task 3.5; 0 until then).
+pub const LG_PARTICLE_OVERFLOW: usize = 15;
+/// Track vertices dropped (task 3.27; 0 until then).
+pub const LG_TRACK_OVERFLOW: usize = 16;
+/// Photon_Rays dropped (task 3.27; 0 until then).
+pub const LG_RAY_OVERFLOW: usize = 17;
+/// Column names in row order (the CLI header, the parity readers).
+pub const LEDGER_NAMES: [&str; LEDGER_LEN] = [
+    "atom_ke", "pe", "particle_ke", "rest_mass", "ionization", "escaped", "medium", "thermostat",
+    "external", "ledger_sum", "ledger_drift_max", "comp_overflow", "queue_full", "stale",
+    "decay_overflow", "particle_overflow", "track_overflow", "ray_overflow",
+];
+
+/// A booked column: one that changes only through a booking, not by reading
+/// the atoms. Its row index is `LG_PARTICLE_KE + col as usize`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Col { ParticleKe = 0, RestMass = 1, Ionization = 2, Escaped = 3, Medium = 4 }
+const N_COLS: usize = 5;
+
+/// The ledger state (`State::ledger`). `Default` is the reset ledger.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Ledger {
+    /// The first layer-on frame has ended since the reset.
+    pub started: bool,
+    /// The booked columns, `Col` order.
+    pub cols: [f64; N_COLS],
+    /// The part of `external` that supplied each booked column.
+    pub ext: [f64; N_COLS],
+    /// Σ ΔKE of the O steps (`integrator::baoab_substeps` adds it while the
+    /// layer is on; the start clears it).
+    pub thermostat: f64,
+    /// `st.ext_work` at the start.
+    pub ext_work0: f64,
+    pub sum0: f64,
+    pub drift_max: f64,
+    /// The last row, `LG_*` layout.
+    pub row: [f64; LEDGER_LEN],
+}
+
+impl Ledger {
+    /// A process inside the system moves `kj` from `from` to `to`; the sum is unchanged.
+    pub fn transfer(&mut self, from: Col, to: Col, kj: f64) {
+        self.cols[from as usize] -= kj;
+        self.cols[to as usize] += kj;
+    }
+    /// The outside supplies `kj` to `col` (negative: takes it away); the sum is unchanged.
+    pub fn supply(&mut self, col: Col, kj: f64) {
+        self.cols[col as usize] += kj;
+        self.ext[col as usize] += kj;
+    }
+    /// Book `kj` into `col` alone; the caller books the counterpart.
+    pub fn add(&mut self, col: Col, kj: f64) { self.cols[col as usize] += kj; }
+    pub fn col(&self, col: Col) -> f64 { self.cols[col as usize] }
+    /// The `external` column: every supply and the External_Work since the start.
+    pub fn external(&self, ext_work: f64) -> f64 {
+        self.ext.iter().sum::<f64>() + (ext_work - self.ext_work0)
+    }
+    /// The ledger sum for atom KE `ke`, PE `pe` and External_Work `ext_work`,
+    /// each booked column taken with its own supply (exact for user ops).
+    pub fn sum(&self, ke: f64, pe: f64, ext_work: f64) -> f64 {
+        let mut s = ke + pe - self.thermostat - (ext_work - self.ext_work0);
+        for c in 0..N_COLS { s += self.cols[c] - self.ext[c]; }
+        s
+    }
+}
+
+/// Book a Composition_API op (design Component 6, Req 30.9): `rest_kj` =
+/// (M_after − M_before)·c² into `rest_mass` and `ion_kj` (an electron op's
+/// Ionization_Table dE, 0 for a nucleon op) into `ionization`. A `User` op
+/// is supplied by the outside, so `external` takes the same amounts and the
+/// sum is unchanged. Any other cause books its own side only.
+pub fn book_op(l: &mut Ledger, rest_kj: f64, ion_kj: f64, cause: Cause) {
+    if cause == Cause::User {
+        l.supply(Col::RestMass, rest_kj);
+        l.supply(Col::Ionization, ion_kj);
+    } else {
+        l.add(Col::RestMass, rest_kj);
+        l.add(Col::Ionization, ion_kj);
+    }
+}
+
+/// The ledger sum of `st` now: its current KE, `st.pe` and External_Work.
+pub fn sum_now(st: &State) -> f64 {
+    st.ledger.sum(super::integrator::total_ke(st), st.pe, st.ext_work)
+}
+
+/// The last row while the Subatomic_Layer is on and the ledger has started
+/// (`wasm_ledger`, the CLI `LG` line); None otherwise.
+pub fn row(st: &State) -> Option<&[f64; LEDGER_LEN]> {
+    (st.subatomic && st.ledger.started).then_some(&st.ledger.row)
+}
+
+/// End-of-frame update, last in `subatomic_frame`: start the ledger on its
+/// first frame, then write the row from this frame's KE and PE.
+pub fn end_frame(st: &mut State) {
+    let ke = super::integrator::total_ke(st);
+    let (pe, w, cs) = (st.pe, st.ext_work, st.comp_stats);
+    let l = &mut st.ledger;
+    if !l.started {
+        l.started = true;
+        l.thermostat = 0.0;
+        l.ext_work0 = w;
+        l.sum0 = l.sum(ke, pe, w);
+        l.drift_max = 0.0;
+    }
+    let sum = l.sum(ke, pe, w);
+    let d = (sum - l.sum0).abs();
+    if d.is_nan() || d > l.drift_max { l.drift_max = d; }
+    let r = &mut l.row;
+    r[LG_ATOM_KE] = ke;
+    r[LG_PE] = pe;
+    for c in 0..N_COLS { r[LG_PARTICLE_KE + c] = l.cols[c]; }
+    r[LG_THERMOSTAT] = l.thermostat;
+    r[LG_EXTERNAL] = l.ext.iter().sum::<f64>() + (w - l.ext_work0);
+    r[LG_SUM] = sum;
+    r[LG_DRIFT_MAX] = l.drift_max;
+    r[LG_COMP_OVERFLOW] = cs.overflow as f64;
+    r[LG_QUEUE_FULL] = cs.queue_full as f64;
+    r[LG_STALE] = cs.stale as f64;
+    for k in LG_DECAY_OVERFLOW..LEDGER_LEN { r[k] = 0.0; }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layout_is_fixed() {
+        assert_eq!(LEDGER_NAMES.len(), LEDGER_LEN);
+        assert_eq!([LG_SUM, LG_DRIFT_MAX, LG_RAY_OVERFLOW], [9, 10, 17]);
+        let at = |c: Col| LEDGER_NAMES[LG_PARTICLE_KE + c as usize];
+        assert_eq!([Col::ParticleKe, Col::RestMass, Col::Ionization, Col::Escaped, Col::Medium].map(at),
+                   ["particle_ke", "rest_mass", "ionization", "escaped", "medium"]);
+        assert_eq!((LEDGER_NAMES[LG_THERMOSTAT], LEDGER_NAMES[LG_EXTERNAL]), ("thermostat", "external"));
+    }
+
+    #[test]
+    fn bookings_keep_the_sum() {
+        let mut l = Ledger::default();
+        let s0 = l.sum(500.0, -1200.0, 3.0);
+        // A nucleon's rest energy and an ionization, supplied, then undone.
+        let (rest, ion) = (9.06e10_f64 + 0.123, 1312.0494786643467);
+        book_op(&mut l, rest, 0.0, Cause::User);
+        book_op(&mut l, -5.4858e-4 * 8.98755e10, ion, Cause::User);
+        assert_eq!(l.sum(500.0, -1200.0, 3.0).to_bits(), s0.to_bits());
+        assert!((l.external(3.0) - (rest + ion - 5.4858e-4 * 8.98755e10 + 3.0)).abs() < 1e-3);
+        // Moves inside the system keep the sum to the rounding of the column
+        // they leave: one ulp of 9·10¹⁰ kJ/mol is 1.5·10⁻⁵.
+        l.transfer(Col::RestMass, Col::ParticleKe, 9.6e7);
+        l.transfer(Col::ParticleKe, Col::Escaped, 9.6e7);
+        assert!((l.sum(500.0, -1200.0, 3.0) - s0).abs() < 1e-4);
+        // Another cause books one side; its caller books the other.
+        book_op(&mut l, 0.0, 1312.0, Cause::Ionization);
+        l.add(Col::ParticleKe, -1312.0);
+        assert!((l.sum(500.0, -1200.0, 3.0) - s0).abs() < 1e-4);
+        // The thermostat and External_Work are sources: KE they add keeps the sum.
+        let s1 = l.sum(500.0, -1200.0, 3.0);
+        l.thermostat += 7.0;
+        assert!((l.sum(507.0, -1200.0, 3.0) - s1).abs() < 1e-6);
+        assert!((l.sum(512.0, -1200.0, 8.0) - s1).abs() < 1e-6);
+    }
+}

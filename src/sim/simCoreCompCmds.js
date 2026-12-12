@@ -31,6 +31,7 @@ export const TICKLE_RESULTS = [
   'layerOff',
   'queueFull',
   'unbound',
+  'unboundAnion',
 ];
 
 /** The results whose target the kernel describes (`wasm_tickle_hint`, task 11.4). */
@@ -69,7 +70,8 @@ export const COMP_COMMANDS = {
    * Returns `'ok'` when queued, else the reason (`TICKLE_RESULTS`): an
    * unknown op is `badOp` and an id with no slot `badSlot`, both without a
    * kernel call; the kernel answers the rest (`layerOff` while the
-   * Subatomic_Layer is off, `zBelowOne`, `noNuclide`, `unbound`, …). With
+   * Subatomic_Layer is off, `zBelowOne`, `noNuclide`, `unbound`,
+   * `unboundAnion` for + e on N or Cl⁻ (task 3.17), …). With
    * `why: true` (the Inspector, task 11.4) it returns `{ result, hint }`:
    * the `TickleHint` of an `unbound` or `noNuclide` result, read at the same
    * boundary, else null.
@@ -96,8 +98,43 @@ export const COMP_COMMANDS = {
   /**
    * Read: the last frame's Composition_Events (`wasm_comp_events`, 10
    * numbers each, `[frame, slot, z0, n0, ne0, z1, n1, ne1, cause, dE_kj]`,
-   * the `qas_sim --events` CE lines). Stamped `atFrame: k`, it reads the
+   * the `qas_sim --events` CE lines; an electron op's dE is ∓ its
+   * Ionization_Table energy, task 3.17). Stamped `atFrame: k`, it reads the
    * events of the step to frame k (task 1.14, the parity harness).
    */
   compEvents: (c) => Array.from(c.wasm.wasm_comp_events()),
+  /**
+   * Read: the energy ledger's last row (`wasm_ledger`, task 3.1),
+   * `LEDGER_COLUMNS` order, the `qas_sim --ledger` LG line; empty while the
+   * Subatomic_Layer is off or before its first frame. Stamped `atFrame: k`,
+   * it reads the row of the step to frame k. The ledger is not in the
+   * Snapshot; this read is the page's hook for an Energy_Readout.
+   */
+  ledger: (c) => Array.from(c.wasm.wasm_ledger()),
 };
+
+/**
+ * Energy-ledger row columns (`ledger::LEDGER_NAMES` in the kernel): the nine
+ * columns in kJ/mol, the sum, its largest drift since the ledger started,
+ * then the Subatomic_Layer drop counters (the last four are 0 until Phase B).
+ */
+export const LEDGER_COLUMNS = Object.freeze([
+  'atom_ke',
+  'pe',
+  'particle_ke',
+  'rest_mass',
+  'ionization',
+  'escaped',
+  'medium',
+  'thermostat',
+  'external',
+  'ledger_sum',
+  'ledger_drift_max',
+  'comp_overflow',
+  'queue_full',
+  'stale',
+  'decay_overflow',
+  'particle_overflow',
+  'track_overflow',
+  'ray_overflow',
+]);

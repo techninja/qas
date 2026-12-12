@@ -26,6 +26,9 @@ pub struct OutputFlags {
     pub events:     bool,
     /// `--comp`: final `COMP` stderr lines (`output::print_comp`).
     pub comp:       bool,
+    /// `--ledger`: per-frame `LG` stderr lines while the Subatomic_Layer is
+    /// on (`output::print_ledger`, subatomic task 3.1).
+    pub ledger:     bool,
     /// `--trans`: `TR` stderr lines.
     pub trans:      bool,
     pub state_hash: bool,
@@ -88,7 +91,7 @@ impl RunParams {
             frames: a.frames.unwrap_or(0),
             output: OutputFlags {
                 csv: a.csv, atoms: a.atoms, bo: a.bo, reaction: a.reaction, bonds: a.bonds, molecules: a.molecules,
-                events: a.events, comp: a.comp, trans: a.trans, state_hash: a.state_hash, obs: a.obs,
+                events: a.events, comp: a.comp, ledger: a.ledger, trans: a.trans, state_hash: a.state_hash, obs: a.obs,
                 no_timing: a.no_timing,
             },
         }
@@ -328,6 +331,7 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
         if p.output.atoms { output::print_atoms(err, &st).map_err(io_err)?; }
         if p.output.bo    { output::print_bo(err, &st).map_err(io_err)?; }
         if p.output.events { output::print_events(err, &st).map_err(io_err)?; }
+        if p.output.ledger { output::print_ledger(err, &st).map_err(io_err)?; }
         if p.output.trans  { output::print_transitions(err, &st).map_err(io_err)?; }
     }
 
@@ -605,6 +609,35 @@ mod tests {
             ("H", vec!["1", "1", "1", "0", "2H", "0"]),
             ("Ar", vec!["18", "22", "18", "0", "40Ar", "0"]),
         ]);
+    }
+
+    /// subatomic-expansion task 3.1: `--ledger` prints one `LG` line per frame
+    /// while the layer is on, each value reading back to the kernel row's
+    /// bits, and changes nothing else; with the layer off it prints nothing.
+    #[test]
+    fn ledger_prints_its_row_only_while_the_layer_is_on() {
+        for (scene, on) in [("atom_builder", true), ("water_cluster", false)] {
+            let mut p = params(scene, 6);
+            p.output.no_timing = true;
+            p.output.state_hash = true;
+            let (o0, e0, _) = run(&p);
+            p.output.ledger = true;
+            let (mut o, mut e, mut probe) = (Vec::new(), Vec::new(), CellProbe::default());
+            let st = run_single_state(&p, &mut o, &mut e, &mut probe, &mut |_| {}).unwrap();
+            let (o1, e1) = (String::from_utf8(o).unwrap(), String::from_utf8(e).unwrap());
+            assert_eq!(o0, o1, "{scene}: stdout");
+            let lg: Vec<&str> = e1.lines().filter(|l| l.starts_with("LG\t")).collect();
+            let rest: Vec<&str> = e1.lines().filter(|l| !l.starts_with("LG\t")).collect();
+            assert_eq!(rest, e0.lines().collect::<Vec<_>>(), "{scene}: the other stderr lines");
+            assert_eq!(lg.len(), if on { 6 } else { 0 }, "{scene}");
+            if let Some(last) = lg.last() {
+                let c: Vec<&str> = last.split('\t').collect();
+                assert_eq!((c[1], c.len()), ("6", 2 + ledger::LEDGER_LEN));
+                let row = ledger::row(&st).unwrap();
+                let got: Vec<u64> = c[2..].iter().map(|s| s.parse::<f64>().unwrap().to_bits()).collect();
+                assert_eq!(got, row.iter().map(|v| v.to_bits()).collect::<Vec<_>>());
+            }
+        }
     }
 
     /// subatomic-expansion task 1.9 (Req 3.7): `--tickle 5:3:+p` on the

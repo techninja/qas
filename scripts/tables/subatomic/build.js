@@ -17,9 +17,12 @@
  * `src/data/nuclides.js` (task 1.13), and the Full_Tier (task 11.1, with
  * AME2020 rct2_1.mas20): `reference/nuclides.full.v1.json`,
  * `wasm-kernel/src/tables/nuclides_full.{bin,inc}` and
- * `src/data/nuclidesFull.json`. Exits 1 when either tier fails its checks
+ * `src/data/nuclidesFull.json`; and the Ionization_Table (task 3.17, the
+ * NIST ASD CSV and the committed Ning–Lu transcription):
+ * `reference/ionization.subatomic.v1.json`, `ionization.inc` and
+ * `src/data/ionization*.js`. Exits 1 when a table fails its checks
  * (missing source or uncertainty, missing daughter, broken conservation,
- * tier disagreement), writing nothing.
+ * tier disagreement, an EA sanity rule), writing nothing.
  * @module scripts/tables/subatomic/build
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -29,25 +32,31 @@ import { emitJs, JS_PATH } from './emitJs.js';
 import { emitRust } from './emitRust.js';
 import { fullJsonFromSources, fullOutputs } from './fullTier.js';
 import { validateFull } from './fullValidate.js';
+import { ionJsonFromSources, ionOutputs } from './ionTier.js';
+import { validateIon } from './ionValidate.js';
 import { INC_PATH, JSON_PATH, cached, fetchSources, readManifest, readSource } from './sources.js';
 import * as F from './sourcesFull.js';
+import { ION_JSON_PATH, fetchNist, nistCached } from './sourcesIon.js';
 import { validate } from './validate.js';
 const offline = process.argv.includes('--offline');
 const refresh = process.argv.includes('--refresh');
 const names = new Set(sourceFiles().map((f) => f.file));
 const files = [...sourceFiles(), ...F.fullSourceFiles().filter((f) => !names.has(f.file))];
 if (offline) {
-  if (!cached(files.map((f) => f.file))) {
+  if (!cached(files.map((f) => f.file)) || !nistCached()) {
     console.error('build: --offline but sources are not cached; run without --offline once');
     process.exit(1);
   }
 } else {
   fetchSources(files, { refresh });
+  fetchNist({ refresh });
 }
 const doc = assemble(readSource, readManifest());
 const fullText = fullJsonFromSources(readSource, readManifest(), doc);
 const full = JSON.parse(fullText);
-const errs = [...validate(doc), ...validateFull(full, doc)];
+const ionText = ionJsonFromSources();
+const ion = JSON.parse(ionText);
+const errs = [...validate(doc), ...validateFull(full, doc), ...validateIon(ion)];
 if (errs.length) {
   for (const e of errs) console.error(`  ✗ ${e}`);
   console.error(`build: ${errs.length} problem(s); nothing written`);
@@ -62,11 +71,17 @@ writeFileSync(F.FULL_JSON_PATH, fullText);
 writeFileSync(F.FULL_BIN_PATH, out.bin);
 writeFileSync(F.FULL_INC_PATH, out.inc);
 writeFileSync(F.FULL_PAGE_PATH, out.page);
+writeFileSync(ION_JSON_PATH, ionText);
+for (const [path, text] of ionOutputs(ion)) writeFileSync(path, text);
 const radioactive = doc.nuclides.filter((e) => !e.stable).length;
 console.log(
   `build: ${doc.nuclides.length} nuclides (${radioactive} radioactive) → ${JSON_PATH}, ${INC_PATH}, ${JS_PATH}`,
 );
 const c = full.counts;
+const k = ion.counts;
+console.log(
+  `build: Ionization_Table ${k.nist_values} NIST values of ${k.stages} stages (${k.estimated} estimated), EA ${k.ea_bound} bound, ${k.ea_unbound} unbound, ${k.ea_unlisted} unlisted → ${ION_JSON_PATH}, ionization.inc, src/data/ionization*.js`,
+);
 console.log(
   `build: Full_Tier ${c.entries} nuclides (${c.ground_states} ground states, ${c.isomers} isomers, ${c.unbound} unbound, ${c.modes} modes) → ${F.FULL_JSON_PATH}, ${F.FULL_BIN_PATH} (${out.bin.length} B), ${F.FULL_INC_PATH}, ${F.FULL_PAGE_PATH}`,
 );

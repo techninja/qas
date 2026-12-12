@@ -20,7 +20,7 @@ import * as kernel from '../vendor/wasm-kernel/wasm_kernel.js';
 import { createSimCore } from './simCore.js';
 import { stateHash } from './simCoreReads.js';
 import { decodeSnapshot } from './simProtocol.js';
-import { TICKLE_OPS, TICKLE_RESULTS } from './simCoreCompCmds.js';
+import { LEDGER_COLUMNS, TICKLE_OPS, TICKLE_RESULTS } from './simCoreCompCmds.js';
 import SimState from '#store/SimState.js';
 import { createSimClient } from '#sim/simClient.js';
 import { bridge } from '#sim/wasmBridgeState.js';
@@ -69,8 +69,9 @@ afterEach(() => {
 
 test('op names and result codes follow the kernel enums', () => {
   assert.deepEqual(TICKLE_OPS, ['+e', '-e', '+p', '-p', '+n', '-n']);
-  assert.equal(TICKLE_RESULTS.length, 12);
+  assert.equal(TICKLE_RESULTS.length, 13);
   assert.equal(TICKLE_RESULTS[11], 'unbound');
+  assert.equal(TICKLE_RESULTS[12], 'unboundAnion', 'task 3.17');
   kernel.wasm_init();
   kernel.wasm_load_scene(SCENE);
   assert.equal(TICKLE_RESULTS[kernel.wasm_tickle(3, 2)], 'layerOff');
@@ -109,6 +110,65 @@ test('a tickle by id applies at the stamped frame boundary, as the kernel loop a
   const r = spawnSync(BIN, [...argv, '--no-timing', '--state-hash'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stderr.trim().split('\n').at(-1), `HASH\t${hex(w.hash)}`, 'CLI vs worker');
+});
+
+test('electron ops book the Ionization_Table dE and refuse an unbound anion, as the CLI (task 3.17)', () => {
+  const KJ_PER_EV = 96.48533212; // qeq::KJ_PER_EV
+  // Slot 1 is an H, slot 5 the Ar, slot 0 the C.
+  const cmds = [
+    { type: 'tickle', atFrame: 2, id: BASE + 1, op: '+e' },
+    { type: 'tickle', atFrame: 2, id: BASE + 1, op: '+e' },
+    { type: 'tickle', atFrame: 2, id: BASE + 5, op: '+e' },
+    { type: 'tickle', atFrame: 4, id: BASE, op: '-e' },
+  ];
+  const w = workerRun(6, cmds);
+  assert.deepEqual(w.results, ['ok', 'unboundAnion', 'unboundAnion', 'ok'], 'H²⁻ and Ar⁻');
+  assert.equal(w.events[2][9], -(0.754203832 * KJ_PER_EV), 'H + e releases EA(H)');
+  assert.equal(w.events[4][9], 11.260288 * KJ_PER_EV, 'C − e costs IE(C)');
+  if (!existsSync(BIN)) return;
+  const ticks = ['2:1:+e', '2:1:+e', '2:5:+e', '4:0:-e'].flatMap((t) => ['--tickle', t]);
+  const argv = [SCENE, '6', '--subatomic', ...ticks, '--events', '--no-timing'];
+  const r = spawnSync(BIN, argv, { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const lines = r.stderr.split('\n');
+  const ce = lines.filter((l) => l.startsWith('CE\t')).map((l) => Number(l.split('\t')[10]));
+  assert.deepEqual(ce, [w.events[2][9], w.events[4][9]], 'CE dE bit for bit');
+  assert.equal(lines.filter((l) => l.endsWith(': unboundAnion')).length, 2, r.stderr);
+});
+
+test('the ledger read returns the kernel row, as the CLI LG line bit for bit (task 3.1)', () => {
+  assert.equal(LEDGER_COLUMNS.length, 18);
+  assert.deepEqual([LEDGER_COLUMNS[3], LEDGER_COLUMNS[9]], ['rest_mass', 'ledger_sum']);
+  const core = createSimCore(kernel, () => out.memory);
+  core.submit({ type: 'loadScene', id: SCENE, idBase: BASE });
+  /** @type {number[][]} */
+  const rows = [];
+  const read = () => core.submit({ type: 'ledger' }, (v) => rows.push(v));
+  read();
+  kernel.wasm_set_subatomic(true);
+  read();
+  core.submit({ type: 'tickle', atFrame: 2, id: BASE + 3, op: '+p' }, () => {});
+  core.submit({ type: 'tickle', atFrame: 2, id: BASE + 1, op: '-e' }, () => {});
+  while (core.st.frame < 5) {
+    core.submit({ type: 'step', n: 1 });
+    read();
+  }
+  assert.deepEqual([rows[0], rows[1]], [[], []], 'empty while off and before the first frame');
+  assert.ok(rows.slice(2).every((r) => r.length === 18));
+  // ²H + p moves M(³He) − M(²H) − m_e (≈ 8.997·10¹⁰ kJ/mol with the −e's −m_e·c²); H − e 1312 kJ/mol.
+  assert.ok(rows[4][3] > 8.9e10 && rows[4][4] > 1300, 'the ops booked rest mass and ionization');
+  assert.equal(rows[3][3], 0, 'booked at the boundary of the step from frame 2');
+  if (!existsSync(BIN)) return;
+  const argv = [SCENE, '5', '--subatomic', '--tickle', '2:3:+p', '--tickle', '2:1:-e', '--ledger'];
+  const r = spawnSync(BIN, [...argv, '--no-timing'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const lg = r.stderr.split('\n').filter((l) => l.startsWith('LG\t'));
+  const bits = (/** @type {number[]} */ v) =>
+    Array.from(new BigUint64Array(Float64Array.from(v).buffer));
+  assert.deepEqual(
+    lg.map((l) => bits(l.split('\t').slice(2).map(Number))),
+    rows.slice(2).map(bits),
+  );
 });
 
 test('bad ids, op names and invalid ops are rejected; with the layer off nothing changes', () => {

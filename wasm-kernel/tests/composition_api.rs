@@ -3,7 +3,8 @@
 //!
 //! * Each of the six ops changes its count by one and the derived element,
 //!   charge and mass follow; nucleon ops log dE from the Nuclide_Table masses
-//!   (−S for an add, +S for a remove), electron ops log NaN.
+//!   (−S for an add, +S for a remove), electron ops their Ionization_Table
+//!   energy (task 3.17; `tests/ionization_table.rs` has the cases).
 //! * Add then remove (and remove then add) restores the whole
 //!   Atom_Composition, the mass bit for bit (Natural_Mode stored masses,
 //!   explicit nuclides and isomers) and External_Work within 1e-9 kJ/mol.
@@ -25,6 +26,7 @@ use wasm_kernel::physics::composition::*;
 use wasm_kernel::physics::composition_api::{self as api, tickle, tickle_code, CompStats, CE_DE, COMP_EVENT_STRIDE,
                                             MAX_COMP_EVENTS, MAX_PENDING_OPS, M_N_U, M_P_U, U_C2_KJ_MOL};
 use wasm_kernel::physics::nuclides::{self, full, BoundHint};
+use wasm_kernel::physics::qeq::KJ_PER_EV;
 use wasm_kernel::physics::*;
 use wasm_kernel::scenes::{find_scene, load_scene_def, Geometry, Ignition, SceneDef, A, B};
 
@@ -96,7 +98,7 @@ fn each_op_changes_its_count_and_the_identity_follows() {
     // Electrons: Na⁺ + e → Na, Cl⁻ − e → Cl. Natural_Mode keeps the stored mass.
     let ev = apply(&mut st, na, Op::AddE);
     assert_eq!((ev.before, ev.after, ev.cause, ev.slot, ev.frame), ((11, 12, 10), (11, 12, 11), Cause::User, na, 0));
-    assert!(ev.de_kj.is_nan(), "electron binding energies are not tabulated");
+    assert_eq!(ev.de_kj, -5.13907696 * KJ_PER_EV, "recombination releases IE(Na⁰) (task 3.17)");
     assert_eq!((net_charge(&st, na), q(&st, na), mass(&st, na), st.comp.n[na]), (0, 0.0, 22.98977, N_NATURAL));
     let ev = apply(&mut st, cl, Op::RemoveE);
     assert_eq!((ev.after, net_charge(&st, cl), q(&st, cl), mass(&st, cl)), ((17, 18, 17), 0, 0.0, 35.45));
@@ -138,7 +140,8 @@ fn each_op_changes_its_count_and_the_identity_follows() {
     let log = api::events(&st);
     assert_eq!(log.len(), 8 * COMP_EVENT_STRIDE);
     assert_eq!(&log[..COMP_EVENT_STRIDE - 1], &[0.0, na as f64, 11.0, 12.0, 10.0, 11.0, 12.0, 11.0, 0.0]);
-    assert!(log[CE_DE].is_nan());
+    assert_eq!(log[CE_DE], -5.13907696 * KJ_PER_EV);
+    assert_eq!(log[COMP_EVENT_STRIDE + CE_DE], 3.612725 * KJ_PER_EV, "Cl⁻ − e costs EA(Cl)");
 }
 
 /// Task 11.3 (Req 26.9, 26.10, 3.5, 4.1): a nucleon op that lands on a bound
@@ -226,8 +229,9 @@ fn add_then_remove_restores_the_composition_and_the_work() {
                     assert!((st.atoms[b + 3 + d] - v0[d]).abs() <= 1e-14 * v0[d].abs().max(1.0), "slot {s} {op:?}: v");
                     assert!((momentum(&st, s)[d] - p0[d]).abs() <= 1e-13 * p0[d].abs().max(1.0));
                 }
-                if e1.de_kj.is_nan() {
-                    assert!(e2.de_kj.is_nan());
+                assert!(e1.de_kj.is_finite(), "slot {s} {op:?}: dE {}", e1.de_kj);
+                if matches!(op, Op::AddE | Op::RemoveE) {
+                    assert_eq!(e1.de_kj + e2.de_kj, 0.0, "slot {s} {op:?}: electron dE sums to zero exactly");
                 } else {
                     assert!((e1.de_kj + e2.de_kj).abs() <= 1e-6 * e1.de_kj.abs(), "slot {s} {op:?}: dE");
                 }
@@ -263,7 +267,7 @@ fn invalid_ops_change_nothing_and_name_the_reason() {
     derive(&mut st, ar);
     derive(&mut st, t);
     let mut bare = layer_on(lone_atoms());
-    let hp = bare.slots[0];
+    let (hp, ar0, cl) = (bare.slots[0], bare.slots[4], s[2]);
     apply(&mut bare, hp, Op::RemoveE);
     bare.n_comp = 0;
     // (on the bare-proton state, slot, op, the error)
@@ -280,6 +284,9 @@ fn invalid_ops_change_nothing_and_name_the_reason() {
         (false, ar, Op::AddN, CompError::NoNuclide),
         // ⁴H is a listed resonance: its own code.
         (false, t, Op::AddN, CompError::Unbound),
+        // Task 3.17: Ar⁻ has no bound state, and no atom holds a second extra electron (Cl²⁻).
+        (true, ar0, Op::AddE, CompError::UnboundAnion),
+        (false, cl, Op::AddE, CompError::UnboundAnion),
     ];
     for (on_bare, slot, op, want) in cases {
         let st: &mut State = if on_bare { &mut bare } else { &mut st };
@@ -413,7 +420,8 @@ fn the_queue_applies_ops_at_the_frame_boundary_in_queue_order() {
     step_frame_inner(&mut st);
     assert_eq!((st.n_comp, st.n_pending, st.comp_stats.stale), (0, 0, 1));
     assert!(st.comp == before);
-    tickle(&mut st, s[5], Op::AddE).unwrap();
+    // s[5] is the Ar: Ar⁻ is an Unbound_Anion (task 3.17), so its queued op is − e.
+    tickle(&mut st, s[5], Op::RemoveE).unwrap();
     tickle(&mut st, s[4], Op::AddE).unwrap();
     api::forget_slot(&mut st, s[5]);
     assert_eq!((st.n_pending, st.pending_ops[0].slot as usize), (1, s[4]));

@@ -29,6 +29,9 @@ pub struct Args {
     /// line per active atom: its Snapshot v2 composition record, with the
     /// Subatomic_Layer on or off (subatomic-expansion task 1.15, parity).
     pub comp:         bool,
+    /// `--ledger`: one `LG\tframe\t<18 columns>` stderr line per frame while
+    /// the Subatomic_Layer is on: the energy ledger row (subatomic task 3.1).
+    pub ledger:       bool,
     /// `--trans`: one `TR\tframe\ti\tj\tbo` stderr line per Transition_Pair.
     pub trans:        bool,
     /// `--obs`: append `T_K P_bar ke_kj pe_kj etot_kj n_trans` to every frame row.
@@ -314,6 +317,7 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             "--molecules"    => a.molecules = true,
             "--events"       => a.events = true,
             "--comp"         => a.comp = true,
+            "--ledger"       => a.ledger = true,
             "--trans"        => a.trans = true,
             "--obs"          => a.obs = true,
             "--align"        => a.align = true,
@@ -466,6 +470,13 @@ mod tests {
         assert!(!parse(&["atom_builder", "10"]).unwrap().comp);
         assert!(parse(&["atom_builder", "10", "--comp"]).unwrap().comp);
         assert!(parse(&["--comp", "atom_builder", "10"]).unwrap().comp);
+    }
+    /// subatomic-expansion task 3.1: `--ledger` is an output flag, off by default.
+    #[test]
+    fn ledger_is_off_unless_flag_given() {
+        assert!(!parse(&["atom_builder", "10"]).unwrap().ledger);
+        assert!(parse(&["atom_builder", "10", "--ledger"]).unwrap().ledger);
+        assert!(parse(&["--ledger", "atom_builder", "10", "--comp"]).unwrap().ledger);
     }
     /// subatomic-expansion task 1.9 (Req 3.7): `--tickle <frame>:<slot>:<op>`
     /// is repeatable, keeps option order, and rejects a malformed value.

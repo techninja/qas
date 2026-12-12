@@ -592,6 +592,35 @@ fn composition_ops_apply_without_allocating() {
     }
 }
 
+/// Energy ledger (subatomic-expansion task 3.1): the thermostat booking in
+/// the O step, the op bookings, the end-of-frame row, a switch-on reset and
+/// the readers (`row`, `sum_now`) allocate nothing.
+#[test]
+fn energy_ledger_books_without_allocating() {
+    use wasm_kernel::physics::composition_api::{self, tickle, Op};
+    use wasm_kernel::physics::ledger;
+    for id in ["atom_builder", "water_cluster", "argon_liquid"] {
+        let mut st = loaded(id);
+        composition_api::set_layer(&mut st, true);
+        step_frame_inner(&mut st);
+        let slots = st.slots.clone();
+        let mut sink = 0.0;
+        let n = count_allocs(|| {
+            for round in 0..6 {
+                for &s in slots.iter().take(8) {
+                    let op = if round % 2 == 0 { Op::RemoveE } else { Op::AddE };
+                    let _ = tickle(&mut st, s, op);
+                }
+                if round == 3 { composition_api::set_layer(&mut st, false); composition_api::set_layer(&mut st, true); }
+                step_frame_inner(&mut st);
+                sink += ledger::sum_now(&st) + ledger::row(&st).map_or(0.0, |r| r[ledger::LG_SUM]);
+            }
+        });
+        assert_eq!(n, 0, "{id}: {n} allocations");
+        assert!(sink.is_finite() && st.ledger.started, "{id}");
+    }
+}
+
 /// subatomic-expansion task 11.3: the Full_Tier lookups read the
 /// `include_bytes!` blob in place, and ops that land on Full_Tier-only
 /// nuclides (¹²C + p → ¹³N, ⁴⁰Ar + 3p → ⁴³Sc, an Unsupported_Element) run in

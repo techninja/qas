@@ -16,8 +16,9 @@
  * with an `atFrame` < `frames`. `caseCommands.js` writes each one per leg:
  * trap, impulse and tickle by kernel slot for the CLI and the Wasm_Build, by
  * atom id for the Sim_Worker. The child legs are `caseLegWasm.js` and
- * `caseLegWorker.js`. Every leg also returns the final composition rows and
- * every Composition_Event (Property 6, subatomic task 1.15).
+ * `caseLegWorker.js`. Every leg also returns the final composition rows,
+ * every Composition_Event (Property 6, subatomic task 1.15) and every
+ * frame's Energy-ledger row (task 3.1).
  *
  *   node scripts/parity/caseLegs.js worker|wasm '<case json>'   → `RESULT <json>`
  * @module scripts/parity/caseLegs
@@ -30,6 +31,7 @@ import { parseMolecules, run } from './cli.js';
 import { cliCommand } from './caseCommands.js';
 import { cliEvents, cliRejections } from './composition.js';
 import { cliCompBlock } from './compareComp.js';
+import { cliLedger } from './ledger.js';
 import { wasmLeg } from './caseLegWasm.js';
 import { workerLeg } from './caseLegWorker.js';
 const root = new URL('../../', import.meta.url);
@@ -40,12 +42,13 @@ export const BIN =
  * CLI leg; `rejections` the `[frame, slot, op, reason]` of each rejected
  * tickle (task 1.14); `comp` the final `[slot, z, n, ne, net, flags]` rows
  * (`--comp`) and `events` every Composition_Event (`--events` CE lines),
- * subatomic task 1.15. Everything is read from stderr.
- * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][]}>}
+ * subatomic task 1.15; `ledger` every frame's Energy-ledger row (`--ledger`
+ * LG lines, task 3.1). Everything is read from stderr.
+ * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][]}>}
  */
 export async function cliLeg(c, bin = BIN) {
   const args = [c.scene, String(c.frames), '--state-hash', '--molecules', '--no-timing'];
-  args.push('--events', '--comp');
+  args.push('--events', '--comp', '--ledger');
   if (c.seed !== null) args.push('--seed', String(c.seed));
   if (c.preset) args.push('--config', c.preset);
   if (c.sparkAt !== null) args.push('--spark-at', String(c.sparkAt));
@@ -64,6 +67,7 @@ export async function cliLeg(c, bin = BIN) {
       rejections: cliRejections(err),
       comp: cliCompBlock(err),
       events: cliEvents(err),
+      ledger: cliLedger(err),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -351,6 +351,11 @@ pub struct State {
     /// Composition_API counters since the load: event overflow, queue-full
     /// drops, stale ops.
     pub comp_stats:   super::composition_api::CompStats,
+    /// Energy ledger (subatomic task 3.1, `physics::ledger`): booked by the
+    /// Composition_API and the O step and written by `subatomic_frame` while
+    /// the Subatomic_Layer is on; the reset value while it is off. Fixed
+    /// size; not part of `state_hash`, `st.obs` or the Snapshot.
+    pub ledger:       super::ledger::Ledger,
 }
 
 impl State {
@@ -424,6 +429,7 @@ impl State {
             comp_events:  vec![0.0; super::composition_api::MAX_COMP_EVENTS * super::composition_api::COMP_EVENT_STRIDE],
             n_comp:       0,
             comp_stats:   super::composition_api::CompStats::default(),
+            ledger:       super::ledger::Ledger::default(),
         }
     }
 

@@ -17,8 +17,9 @@
  * (`composition.js`): the worker by atom id, the CLI by slot (`--tickle`,
  * with `--atoms --events`). Its final per-atom Z, N, e, net charge and
  * Unsupported_Element marker (the mirrored Snapshot vs the `--atoms`
- * columns), every Composition_Event (dE bit for bit) and the rejected ops
- * must be equal too (the `comp` column).
+ * columns), every Composition_Event (dE bit for bit), every frame's
+ * Energy-ledger row (worker `ledger` reads vs `--ledger` LG lines, task 3.1)
+ * and the rejected ops must be equal too (the `comp` column).
  *
  *   node scripts/parity/experiments.js [ids...] [--frames N] [--config <preset>]
  *
@@ -31,7 +32,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cliRow } from './cli.js';
 import { cliCompArgs, decodeRows } from './composition.js';
-import { compMismatch } from './compareComp.js';
+import { compMismatch, compSummary } from './compareComp.js';
 import { PHASE_A_EXPERIMENTS } from '../../src/data/experimentCatalogPhaseA.js';
 import { SUBATOMIC_EXPERIMENTS } from '../../src/data/experimentCatalogSubatomic.js';
 export const DEFAULT_FRAMES = 600;
@@ -66,7 +67,7 @@ const cell = (ok, w) => (ok === null ? '-' : ok ? 'OK' : 'DIFF').padStart(w);
 function compCheck(w, cliOut) {
   if (!w.layer) return null;
   if (!w.subatomic) return 'the worker Snapshot has the Subatomic_Layer off';
-  return compMismatch({ ...w, events: decodeRows(w.events) }, cliOut);
+  return compMismatch({ ...w, events: decodeRows(w.events), ledger: decodeRows(w.ledger) }, cliOut);
 }
 
 async function main() {
@@ -113,10 +114,7 @@ async function main() {
       );
     else console.log(`  products ${canon(w.products)}`);
     if (comp) console.log(`  ${comp}`);
-    else if (w.layer)
-      console.log(
-        `  comp ${w.comp.length} atoms, ${w.events.length} events, ${w.rejections.length} rejected`,
-      );
+    else if (w.layer) console.log(`  ${compSummary(w)}`);
   }
   console.log(`${ids.length} experiments, ${bad} mismatched`);
   process.exit(bad ? 1 : 0);

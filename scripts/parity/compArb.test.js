@@ -50,6 +50,10 @@ test('the legs agree on replies and rejections, or the first difference is named
   const cliU = [[7, 9, '+p', 'unbound']];
   assert.equal(compReplyMismatch(cmds, unbound, ['unbound', true, 'ok'], cliU), null);
   assert.match(compReplyMismatch(cmds, unbound, ['noNuclide', true, 'ok'], cliU), /command 0/);
+  // Task 3.17: code 12 is `unboundAnion` on every leg.
+  const anion = [12, true, 0];
+  const cliA = [[7, 9, '+p', 'unboundAnion']];
+  assert.equal(compReplyMismatch(cmds, anion, ['unboundAnion', true, 'ok'], cliA), null);
 });
 
 test('the generator targets load atoms with the six ops, the layer on before the first', () => {
@@ -77,9 +81,12 @@ test('the CLI readers: composition columns, CE lines with dE bit for bit, reject
     a(2, 0, '\t2\t1\t1\t1\t3He\t0'),
     a(2, 3, '\t13\t14\t13\t0\t27Al\t1'),
     'CE\t1\t0\t1\t0\t1\t2\t1\t1\tuser\t-5.30047812345e8',
-    'CE\t1\t3\t1\t0\t1\t1\t0\t0\tuser\tNaN',
+    // H − e books IE(H) = 13.598434599702 eV (task 3.17; it was NaN before).
+    'CE\t1\t3\t1\t0\t1\t1\t0\t0\tuser\t1.3120494786643467e3',
+    'CE\t1\t4\t1\t0\t1\t1\t0\t0\tuser\tNaN',
     '[tickle] frame 1 slot 2 -p: zBelowOne',
     '[tickle] frame 2 slot 4 +n: unbound (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)',
+    '[tickle] frame 2 slot 6 +e: unboundAnion',
   ].join('\n');
   assert.deepEqual(cp.cliComposition(err), [
     [0, 2, 1, 1, 1, 0],
@@ -87,10 +94,16 @@ test('the CLI readers: composition columns, CE lines with dE bit for bit, reject
   ]);
   const ev = cp.cliEvents(err);
   assert.deepEqual(ev[0], [1, 0, 1, 0, 1, 2, 1, 1, 0, -530047812.345]);
-  assert.ok(Number.isNaN(ev[1][9]));
+  assert.equal(
+    ev[1][9],
+    13.598434599702 * 96.48533212,
+    'the electron-op dE reads back bit for bit',
+  );
+  assert.ok(Number.isNaN(ev[2][9]), 'a NaN still reads (the reader is not limited to finite dE)');
   assert.deepEqual(cp.cliRejections(err), [
     [1, 2, '-p', 'zBelowOne'],
     [2, 4, '+n', 'unbound'],
+    [2, 6, '+e', 'unboundAnion'],
   ]);
   assert.deepEqual(cp.cliComposition(a(1, 0, '')), [], 'layer off: no columns');
   // Bitwise: NaN equals NaN, −0 differs from 0; the JSON hand-off keeps both.
@@ -114,9 +127,10 @@ test('the op script stays inside the run and the atom count', () => {
     assert.equal(s.length, 8);
     for (const t of s)
       assert.ok(t.atFrame >= 0 && t.atFrame < frames && t.slot < n, `${frames} ${n}`);
-    assert.deepEqual(cp.cliCompArgs(s).slice(0, 4), [
+    assert.deepEqual(cp.cliCompArgs(s).slice(0, 5), [
       '--atoms',
       '--events',
+      '--ledger',
       '--tickle',
       `${s[0].atFrame}:${s[0].slot}:+p`,
     ]);

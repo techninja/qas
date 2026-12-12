@@ -64,7 +64,9 @@ function cardName(/** @type {any} */ el, /** @type {string} */ sym, /** @type {n
 /** Empty the composition section (no atom, or a version-1 Snapshot). */
 function clearComp() {
   shownComp = null;
-  for (const id of ['inspNuclide', 'inspNetCharge', 'inspStability']) setText(id, '—');
+  for (const id of ['inspNuclide', 'inspNetCharge', 'inspStability', 'inspIonization'])
+    setText(id, '—');
+  tag('inspIonTag', false, '');
   for (const id of ['inspProtonCount', 'inspNeutronCount', 'inspElectronCount']) setText(id, '—');
   setAttr($('inspStability'), 'data-tone', 'unknown');
   setAttr($('inspStability'), 'title', 'No composition in this snapshot');
@@ -125,5 +127,9 @@ export function renderCompCard(atom) {
   tag('inspStabilityTag', v.stabilityIllustrative, v.stabilityWhy);
   setText('inspUnsupported', UNSUPPORTED_TEXT);
   tag('inspUnsupported', v.unsupported, UNSUPPORTED_WHY);
+  // The e⁻ buttons' energies, from the Ionization_Table (task 3.17).
+  setText('inspIonization', v.ionization);
+  setAttr($('inspIonization'), 'title', v.ionizationTitle);
+  tag('inspIonTag', v.ionIllustrative, v.ionWhy);
   return true;
 }

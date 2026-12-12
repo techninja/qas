@@ -5,6 +5,10 @@ use super::forces::{accumulate_forces, cell_pair_list};
 use super::report::{self, compute_bond_list};
 
 pub fn baoab_substeps(st: &mut State) {
+    // Energy ledger (subatomic task 3.1): with the Subatomic_Layer on, the KE
+    // the O step adds is booked as thermostat energy. Read-only, outside the
+    // per-atom loops; with the layer off it costs one test per substep.
+    let ledger_on = st.subatomic;
     for &i in &st.slots {
         st.atoms[i*ATOM_STRIDE+6] = 0.0;
         st.atoms[i*ATOM_STRIDE+7] = 0.0;
@@ -44,6 +48,7 @@ pub fn baoab_substeps(st: &mut State) {
             st.atoms[i*ATOM_STRIDE+2] += 0.5 * DT * st.atoms[i*ATOM_STRIDE+5];
         }
         // O: Ornstein-Uhlenbeck
+        let ke_before_o = if ledger_on { total_ke(st) } else { 0.0 };
         for (si, &i) in st.slots.iter().enumerate() {
             if Some(i) == st.drag_slot { continue; }
             let m     = st.atoms[i*ATOM_STRIDE+9].max(1.0);
@@ -62,6 +67,7 @@ pub fn baoab_substeps(st: &mut State) {
             st.atoms[i*ATOM_STRIDE+4] = st.c1*st.atoms[i*ATOM_STRIDE+4] + st.c2*sv*normal(&mut rng);
             st.atoms[i*ATOM_STRIDE+5] = st.c1*st.atoms[i*ATOM_STRIDE+5] + st.c2*sv*normal(&mut rng);
         }
+        if ledger_on { st.ledger.thermostat += total_ke(st) - ke_before_o; }
         // A: second half drift
         for &i in &st.slots {
             if Some(i) == st.drag_slot { continue; }

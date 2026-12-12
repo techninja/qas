@@ -11,6 +11,7 @@
 import { TICKLE_RESULTS } from '../../src/sim/simCoreCompCmds.js';
 import { COMP_STRIDE } from '../../src/sim/simProtocolLayout.js';
 import { cliComposition, cliEvents, cliRejections, sameRows } from './composition.js';
+import { ledgerMismatch } from './ledger.js';
 
 /**
  * Final `[slot, z, n, ne, net, flags]` rows of the `qas_sim --comp` lines
@@ -38,15 +39,16 @@ const show = (r) => (r ? r.map((x) => (Object.is(x, -0) ? '-0' : String(x))).joi
 
 /**
  * The first difference of Property 6 (task 1.15) between the CLI leg and
- * each other leg, or null: the final composition rows (flags whole) and
- * every Composition_Event, bitwise (NaN = NaN, −0 ≠ 0).
- * @param {{ comp: number[][], events: number[][] }} cli
- * @param {Record<string, { comp: number[][], events: number[][] }>} legs  plain rows by leg name
+ * each other leg, or null: the final composition rows (flags whole), every
+ * Composition_Event and every ledger row (task 3.1), bitwise (NaN = NaN,
+ * −0 ≠ 0).
+ * @param {{ comp: number[][], events: number[][], ledger?: number[][] }} cli
+ * @param {Record<string, { comp: number[][], events: number[][], ledger?: number[][] }>} legs  plain rows by leg name
  */
 export function legsCompMismatch(cli, legs) {
   for (const [name, leg] of Object.entries(legs))
-    for (const part of /** @type {const} */ (['comp', 'events'])) {
-      const [a, b] = [leg[part], cli[part]];
+    for (const part of /** @type {const} */ (['comp', 'events', 'ledger'])) {
+      const [a, b] = [leg[part] ?? [], cli[part] ?? []];
       if (sameRows(a, b)) continue;
       const k = a.findIndex((r, i) => !sameRows([r], b[i] ? [b[i]] : []));
       const i = k < 0 ? Math.min(a.length, b.length) : k;
@@ -56,8 +58,9 @@ export function legsCompMismatch(cli, legs) {
 }
 
 /**
- * The first difference between a leg and the CLI run, or null.
- * @param {{ comp: number[][], events: number[][], rejections: any[][] }} leg
+ * The first difference between a leg and the CLI run, or null; with
+ * `ledger` rows (task 3.1), those against the CLI's LG lines too.
+ * @param {{ comp: number[][], events: number[][], rejections: any[][], ledger?: number[][] }} leg
  * @param {string} cliErr  the CLI stderr
  * @returns {string | null}
  */
@@ -72,7 +75,7 @@ export function compMismatch(leg, cliErr) {
   const rej = cliRejections(cliErr);
   if (JSON.stringify(leg.rejections) !== JSON.stringify(rej))
     return `rejections: leg=${JSON.stringify(leg.rejections)} cli=${JSON.stringify(rej)}`;
-  return null;
+  return leg.ledger ? ledgerMismatch(leg.ledger, cliErr) : null;
 }
 
 /**
@@ -85,9 +88,11 @@ export function compMismatch(leg, cliErr) {
  */
 export const mirrorSymbol = (a, drawSymbol) => drawSymbol(a);
 
-/** A one-line summary of a matched leg: atoms, events and rejections compared. */
-export const compSummary = (/** @type {{ comp: any[], events: any[], rejections: any[] }} */ leg) =>
-  `comp ${leg.comp.length} atoms, ${leg.events.length} events, ${leg.rejections.length} rejected`;
+/** A one-line summary of a matched leg: atoms, events, ledger rows and rejections compared. */
+export const compSummary = (
+  /** @type {{ comp: any[], events: any[], rejections: any[], ledger?: any[] }} */ leg,
+) =>
+  `comp ${leg.comp.length} atoms, ${leg.events.length} events, ${leg.ledger?.length ?? 0} ledger rows, ${leg.rejections.length} rejected`;
 
 /**
  * The reply the Sim_Worker gives to case command `m` when the raw Wasm_Build

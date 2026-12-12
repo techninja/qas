@@ -11,9 +11,10 @@
  * A Subatomic_Layer entry (`experimentCatalogSubatomic.js`) also gets the
  * composition op script (`composition.js`) as `tickle` Commands by atom id
  * (`idBase` + load slot, as caseLegWorker.js), stamped at their frames, and
- * a `compEvents` read stamped at every frame 1…N, so every
- * Composition_Event of the run is collected. Its final composition comes
- * from the last Snapshot through the page mirror (`atom.comp`), Req 5.6.
+ * a `compEvents` and a `ledger` read stamped at every frame 1…N, so every
+ * Composition_Event and Energy-ledger row (task 3.1) of the run is
+ * collected. Its final composition comes from the last Snapshot through the
+ * page mirror (`atom.comp`), Req 5.6.
  *
  *   node scripts/parity/experimentsWorker.js <id> <frames> [<preset>]
  * @module scripts/parity/experimentsWorker
@@ -22,6 +23,7 @@ import { PHASE_A_EXPERIMENTS } from '../../src/data/experimentCatalogPhaseA.js';
 import { SUBATOMIC_EXPERIMENTS } from '../../src/data/experimentCatalogSubatomic.js';
 import { encodeRows, eventRows, tickleScript } from './composition.js';
 import { mirrorSymbol } from './compareComp.js';
+import { ledgerRows } from './ledger.js';
 
 const TIMED = new Set(['spark', 'photolysis', 'thermal_pulse']);
 const root = new URL('../../', import.meta.url);
@@ -59,6 +61,9 @@ async function runOne(id, N, config) {
   const reads = layer
     ? Array.from({ length: N }, (_, k) => client.request('compEvents', {}, { atFrame: k + 1 }))
     : [];
+  const ledgerReads = layer // the Energy-ledger row of every frame (task 3.1)
+    ? Array.from({ length: N }, (_, k) => client.request('ledger', {}, { atFrame: k + 1 }))
+    : [];
   const t0 = performance.now();
   const hashP = client.request('hash', {}, { atFrame: N });
   client.send('pauseAt', { frame: N });
@@ -69,6 +74,7 @@ async function runOne(id, N, config) {
   const products = await client.request('products');
   const answers = await Promise.all(replies);
   const events = (await Promise.all(reads)).flatMap(eventRows);
+  const ledger = (await Promise.all(ledgerReads)).flatMap((r, k) => ledgerRows(k + 1, r));
   // Mirror the final snapshot into SimState through the page path and count again.
   await new Promise((r) => setTimeout(r, 50));
   bridge.stepPhysicsWasm();
@@ -95,6 +101,7 @@ async function runOne(id, N, config) {
         ...compPart,
         comp,
         events: encodeRows(events),
+        ledger: encodeRows(ledger),
       }),
   );
   client.terminate();

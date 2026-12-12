@@ -76,7 +76,8 @@ export function wasm_clear_trap(trap_id: number): void;
 /**
  * The last frame's Composition_Events, `COMP_EVENT_STRIDE` (10) f64 each:
  * `[frame, slot, z0, n0, ne0, z1, n1, ne1, cause, dE_kj]` (N resolved,
- * cause 0 = user, dE NaN for an electron op). Empty while the layer is off.
+ * cause 0 = user; an electron op's dE is ∓ its Ionization_Table energy,
+ * task 3.17). Empty while the layer is off.
  */
 export function wasm_comp_events(): Float64Array;
 
@@ -125,6 +126,18 @@ export function wasm_init(): void;
  * el_a/el_b: element indices to target (255=any). energy_kj: kJ/mol per bond/atom.
  */
 export function wasm_inject_energy(mode: number, el_a: number, el_b: number, energy_kj: number): void;
+
+/**
+ * The energy ledger's last row (subatomic task 3.1, `ledger::LEDGER_LEN`
+ * = 18 f64, the `qas_sim --ledger` `LG` line): `[atom_ke, pe,
+ * particle_ke, rest_mass, ionization, escaped, medium, thermostat,
+ * external, ledger_sum, ledger_drift_max, comp_overflow, queue_full,
+ * stale, decay_overflow, particle_overflow, track_overflow,
+ * ray_overflow]`, energies in kJ/mol. Empty while the layer is off or
+ * before its first frame. Not in the Snapshot: the worker's `ledger`
+ * read returns it.
+ */
+export function wasm_ledger(): Float64Array;
 
 /**
  * Names of every KernelConfig_Preset in `PRESETS` order, as a JSON array
@@ -251,7 +264,8 @@ export function wasm_spark(cx_pm: number, cy_pm: number): void;
  * when queued, else the `CompError` code with nothing queued: 1 bad slot,
  * 2 bad op, 3 Z < 1, 4 Z above 118, 5 N < 0, 6 e < 0, 7 e > 255,
  * 8 (Z, N) outside the listed N range of Z, 9 Subatomic_Layer off,
- * 10 queue full, 11 a listed Particle_Unbound_Nuclide (task 11.4). The
+ * 10 queue full, 11 a listed Particle_Unbound_Nuclide (task 11.4), 12 an
+ * Unbound_Anion (task 3.17: N⁻, a noble-gas anion, any charge −2). The
  * next `step_frame` applies the queued ops in order at its frame boundary.
  */
 export function wasm_tickle(slot: number, op: number): number;
@@ -296,6 +310,7 @@ export interface InitOutput {
     readonly wasm_get_subatomic: () => number;
     readonly wasm_init: () => void;
     readonly wasm_inject_energy: (a: number, b: number, c: number, d: number) => void;
+    readonly wasm_ledger: () => [number, number];
     readonly wasm_list_configs: () => [number, number];
     readonly wasm_load_scene: (a: number, b: number) => number;
     readonly wasm_load_scene_seeded: (a: number, b: number, c: bigint) => number;

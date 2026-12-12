@@ -9,7 +9,8 @@
  * A composition row is `[slot, z, n, ne, net, unsupported]`; an event row is
  * the kernel's `[frame, slot, z0, n0, ne0, z1, n1, ne1, cause, dE_kj]`. The
  * CLI prints dE in the shortest form that reads back to the same f64, so
- * the comparison is on the bits (NaN, an electron op's dE, equals NaN).
+ * the comparison is on the bits (NaN equals NaN; an electron op's dE was
+ * NaN until task 3.17 gave it the Ionization_Table energy).
  * @module scripts/parity/composition
  */
 import { TICKLE_OPS, TICKLE_RESULTS } from '../../src/sim/simCoreCompCmds.js';
@@ -47,12 +48,13 @@ export const tickleScript = (frames, n) =>
     op: String(op),
   }));
 
-/** `qas_sim` options of a layer-on run: composition columns, CE lines and the script. */
+/** `qas_sim` options of a layer-on run: composition columns, CE and LG lines, the script. */
 export const cliCompArgs = (
   /** @type {{ atFrame: number, slot: number, op: string }[]} */ script,
 ) => [
   '--atoms',
   '--events',
+  '--ledger',
   ...script.flatMap((t) => ['--tickle', `${t.atFrame}:${t.slot}:${t.op}`]),
 ];
 
@@ -123,8 +125,8 @@ export const sameRows = (/** @type {number[][]} */ a, /** @type {number[][]} */ 
  * Raw Wasm_Build run of `id` under the loaded preset for `frames` frames,
  * the ignition after `sparkAt` frames, and, when the scene loads with the
  * layer on, the script by slot before its frame (and before the spark, as
- * the CLI does). Returns the state hash, whether the layer was on, the
- * final composition rows, every Composition_Event and the rejections.
+ * the CLI does). Returns the state hash, whether the layer was on, the final
+ * composition rows, every Composition_Event, every ledger row and the rejections.
  * @param {any} w @param {string} id @param {number} frames @param {number | null} sparkAt
  */
 export function wasmCompRun(w, id, frames, sparkAt) {
@@ -132,8 +134,7 @@ export function wasmCompRun(w, id, frames, sparkAt) {
   if (!w.wasm_load_scene(id)) throw new Error(`wasm_load_scene(${id}) returned false`);
   const on = w.wasm_get_subatomic();
   const script = on ? tickleScript(frames, w.get_n_atoms()) : [];
-  const events = [];
-  const rejections = [];
+  const [events, ledger, rejections] = [[], [], []]; // ledger: `[frame, ...wasm_ledger]` (task 3.1)
   for (let k = 0; k < frames; k++) {
     for (const t of script.filter((s) => s.atFrame === k)) {
       const code = w.wasm_tickle(t.slot, TICKLE_OPS.indexOf(t.op));
@@ -142,7 +143,8 @@ export function wasmCompRun(w, id, frames, sparkAt) {
     if (k === sparkAt) w.wasm_fire_ignition();
     w.step_frame();
     if (on) events.push(...eventRows(w.wasm_comp_events()));
+    if (on && w.wasm_ledger().length) ledger.push([k + 1, ...w.wasm_ledger()]);
   }
   const comp = on ? compRows(w.get_composition(), w.get_active_slots()) : [];
-  return { hash: wasmStateHash(w), on, script, comp, events, rejections };
+  return { hash: wasmStateHash(w), on, script, comp, events, ledger, rejections };
 }

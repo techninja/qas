@@ -15,6 +15,7 @@ import { decayText, nuclideRow, nuclideText, signed, symbolOf } from '#sim/nucli
 import { configIllustrative, configText } from '#sim/shellConfig.js';
 import { nucleonReason, Z_ABOVE_MAX_WHY } from '#sim/inspectorCompWhy.js';
 import { fullTierView, MASS_ESTIMATED_WHY } from '#sim/inspectorCompFull.js';
+import { anionReason, ionizationView } from '#sim/inspectorCompIon.js';
 
 /** @typedef {{ z: number, n: number, ne: number, net: number, flags: number }} CompRecord */
 /** @typedef {'stable' | 'radioactive' | 'unknown'} Tone */
@@ -65,6 +66,7 @@ export function compositionView(c) {
     massWhy: untabulated ? MASS_WHY : MASS_ESTIMATED_WHY,
     config: configText(c.ne),
     configIllustrative: configIllustrative(c.z, c.net),
+    ...ionizationView(c), // the e⁻ buttons' energies (task 3.17)
   };
 }
 
@@ -129,6 +131,7 @@ export function tickleReason(result, c, op, hint = null) {
     nNegative: 'No neutrons left to remove',
     neNegative: 'No electrons left to remove',
     neOverflow: 'At most 255 electrons',
+    unboundAnion: c ? anionReason(c) : 'This atom does not hold another electron',
     badSlot: 'This atom is no longer in the simulation',
     badOp: 'Unknown composition change',
     queueFull: 'Too many changes waiting; try again after the next frame',
