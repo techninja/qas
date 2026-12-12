@@ -23,6 +23,7 @@
  * @module utils/audioChordBed
  */
 import { chordCutoff, chordRate, chordSway, duckGain } from '#utils/audioChord.js';
+import { elementOrder } from '#utils/audioPeriodic.js';
 import { LOWPASS_Q, startTimbre } from '#utils/audioTimbre.js';
 
 /** Seconds a note holds without a new Snapshot before it fades (the species voices' 0.4 s). */
@@ -87,7 +88,9 @@ export function createChordBed(ctx, dest) {
       phase = (phase + chordRate(h) * step) % 1;
       const keep = new Set(notes.map((n) => n.el));
       for (const [el, v] of live) if (!keep.has(el)) (release(v, now), live.delete(el));
-      const order = [...notes].sort((a, b) => a.freq - b.freq || a.el - b.el);
+      const order = [...notes].sort(
+        (a, b) => a.freq - b.freq || elementOrder(a.el) - elementOrder(b.el),
+      );
       order.forEach((n, k) => {
         let v = live.get(n.el);
         if (!v) {

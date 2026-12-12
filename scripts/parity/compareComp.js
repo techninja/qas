@@ -78,11 +78,12 @@ export function compMismatch(leg, cliErr) {
 /**
  * The symbol a mirrored page atom counts as in the Product_Counts, as the
  * kernel names it: its composition Z's element (`drawSymbol`, atomDraw.js),
- * or for an Unsupported_Element its Ne host row (design D4). A layer-off
- * atom is its page symbol.
+ * an Unsupported_Element included (task 11.7, Req 28.6: `molecules.rs::sym`
+ * and the worker's `products` name it by Z, not by its Ne host row). A
+ * layer-off atom is its page symbol.
  * @param {any} a @param {(a: any) => string} drawSymbol
  */
-export const mirrorSymbol = (a, drawSymbol) => ((a.comp?.flags ?? 0) & 1 ? 'Ne' : drawSymbol(a));
+export const mirrorSymbol = (a, drawSymbol) => drawSymbol(a);
 
 /** A one-line summary of a matched leg: atoms, events and rejections compared. */
 export const compSummary = (/** @type {{ comp: any[], events: any[], rejections: any[] }} */ leg) =>
@@ -90,8 +91,10 @@ export const compSummary = (/** @type {{ comp: any[], events: any[], rejections:
 
 /**
  * The reply the Sim_Worker gives to case command `m` when the raw Wasm_Build
- * answered `wasmReply` (`wasmApply`): a tickle's reason name for its code,
- * the layer state for a switch; undefined for the other commands.
+ * answered `wasmReply` (`wasmApply`): a tickle's reason name for its code
+ * (`TICKLE_RESULTS`: 8 `noNuclide` outside the listed range, 11 `unbound`
+ * for a listed resonance, task 11.4), the layer state for a switch;
+ * undefined for the other commands.
  */
 export function workerReplyOf(m, wasmReply) {
   if (m.type === 'tickle') return TICKLE_RESULTS[wasmReply] ?? 'unknown';

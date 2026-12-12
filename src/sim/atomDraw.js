@@ -12,12 +12,15 @@
  * renderer used before: the same `ELEMENTS` record, the same label text,
  * the same charge. After a transmutation the kernel element follows Z
  * (`composition::derive`), and the drawing follows it too, also after the
- * layer is switched off again: the atom stays what it became.
+ * layer is switched off again: the atom stays what it became. An element
+ * past the 21 kernel rows (¹²⁷I + p → ¹²⁸Xe) is drawn and named by its
+ * Element_Display_Record and keeps the `unsupported` marker (task 11.7).
  * @module sim/atomDraw
  */
 import SimState from '#store/SimState.js';
 import { ELEMENTS } from '#data/elements.js';
 import { DISPLAY_ELEMENTS, fallbackElement } from '#data/elementsDisplay.js';
+import { unsupportedElement, unsupportedElementOf } from '#data/elementsUnsupported.js';
 import { SYMBOLS } from '#sim/nuclideFormat.js';
 
 /** @typedef {{ symbol: string, mass: number, charge: number,
@@ -28,21 +31,27 @@ const BY_Z = new Map();
 
 /**
  * The page record of element `z`: the `ELEMENTS` record, else the
- * display-only one (He, Li, Be, B, Ne), else the Unsupported_Element look.
+ * display-only one (He, Li, Be, B, Ne), else for any other Z from 1 to 118
+ * the Unsupported_Element record of its Element_Display_Record (name, Jmol
+ * colour, radius; task 11.7), else (past 118) the plain fallback look.
  * @param {number} z
  */
 export function elementOfZ(z) {
   let e = BY_Z.get(z);
   if (!e) {
     const sym = SYMBOLS[z] ?? `Z${z}`;
-    e = ELEMENTS[sym] ?? DISPLAY_ELEMENTS[sym] ?? fallbackElement(sym, z);
+    e = ELEMENTS[sym] ?? DISPLAY_ELEMENTS[sym] ?? unsupportedElement(z) ?? fallbackElement(sym, z);
     BY_Z.set(z, e);
   }
   return e;
 }
 
-/** The page or display-only record of symbol `sym`, or undefined. @param {string} sym */
-export const recordOf = (sym) => ELEMENTS[sym] ?? DISPLAY_ELEMENTS[sym];
+/**
+ * The page, display-only or Unsupported_Element record of symbol `sym`
+ * (any element Z 1–118), or undefined. @param {string} sym
+ */
+export const recordOf = (sym) =>
+  ELEMENTS[sym] ?? DISPLAY_ELEMENTS[sym] ?? unsupportedElementOf(sym) ?? undefined;
 
 /** Whether the atom's composition names another element than its page symbol. @param {DrawnAtom} atom */
 export function transmuted(atom) {

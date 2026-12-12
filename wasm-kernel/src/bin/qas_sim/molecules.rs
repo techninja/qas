@@ -14,7 +14,15 @@ use crate::single::pair_key;
 use std::collections::BTreeMap;
 use wasm_kernel::physics::*;
 
-fn sym(el: usize) -> &'static str { EL_SYMS.get(el).copied().unwrap_or("?") }
+/// Symbol of slot `i`: its kernel element row's, or for an Unsupported_Element
+/// (on the Ne host row, design D4) the element of its composition Z, so the
+/// molecules line, the worker Product_Counts and the parity mirror name it
+/// alike (subatomic-expansion task 11.7, Req 28.6). Only a Composition_API op
+/// or an unsupported loader label makes one; no catalog scene has one.
+fn sym(st: &State, i: usize) -> &'static str {
+    if st.comp.unsupported[i] { return composition::symbol(st.comp.z[i]); }
+    EL_SYMS.get(st.el_idx[i]).copied().unwrap_or("?")
+}
 
 /// Slot pairs `(i, j)` of the reported bonds, in bond-buffer order.
 pub fn reported_bonds(st: &State) -> Vec<(usize, usize)> {
@@ -43,7 +51,7 @@ pub fn hill_formula(counts: &BTreeMap<&str, u32>) -> String {
 
 /// Formula → count over the connected components of the reported-bond graph.
 pub fn formulas(st: &State) -> Counts {
-    formulas_of(&st.slots, |i| sym(st.el_idx[i]), &reported_bonds(st))
+    formulas_of(&st.slots, |i| sym(st, i), &reported_bonds(st))
 }
 
 /// `formulas` on an explicit graph: `atoms` are vertex ids, `edges` pairs of them.
@@ -75,7 +83,7 @@ pub fn formulas_of<'a>(atoms: &[usize], el: impl Fn(usize) -> &'a str, edges: &[
 /// Active atoms with element and position (`detail: atoms`).
 pub fn atom_list(st: &State) -> Vec<AtomRec> {
     st.slots.iter().map(|&i| AtomRec {
-        i, el: sym(st.el_idx[i]).to_string(),
+        i, el: sym(st, i).to_string(),
         x: st.atoms[i*ATOM_STRIDE], y: st.atoms[i*ATOM_STRIDE+1], z: st.atoms[i*ATOM_STRIDE+2],
     }).collect()
 }
@@ -90,7 +98,7 @@ pub fn traj_frame(st: &State, frame: u64) -> TrajFrame {
     for &i in &st.slots {
         let a = &st.atoms[i*ATOM_STRIDE..(i+1)*ATOM_STRIDE];
         f.i.push(i);
-        f.el.push(sym(st.el_idx[i]).to_string());
+        f.el.push(sym(st, i).to_string());
         f.pos.extend_from_slice(&a[0..3]);
         f.vel.extend_from_slice(&a[3..6]);
         f.q.push(a[10]);
@@ -147,7 +155,7 @@ pub fn dipoles(st: &State) -> Vec<MolRec> {
             let qi = st.atoms[i*ATOM_STRIDE+10];
             q += qi;
             for d in 0..3 { mu[d] += qi * (r[d] - c[d]); }
-            *counts.entry(sym(st.el_idx[i])).or_insert(0) += 1;
+            *counts.entry(sym(st, i)).or_insert(0) += 1;
         }
         let mut atoms: Vec<usize> = un.iter().map(|&(i, _)| i).collect();
         atoms.sort_unstable();
@@ -211,6 +219,24 @@ mod tests {
         assert!((w[0].dipole_d - m[0].dipole_d).abs() < 1e-9, "{w:?} vs {m:?}");
     }
 
+    #[test]
+    fn an_unsupported_element_is_named_by_its_z() {
+        use wasm_kernel::physics::composition_api::{tickle, Op};
+        let mut st = State::new();
+        assert!(load_scene_by_id_seeded(&mut st, "atom_builder", None));
+        let names = |st: &State| st.slots.iter().map(|&i| sym(st, i)).collect::<Vec<_>>();
+        assert_eq!(names(&st), ["H", "H", "H", "H", "H", "Na", "Cl"], "rows as before");
+        // ²³Na + p + p → ²⁵Al: no Element_Table row, so the Ne host row (D4).
+        let na = st.slots[5];
+        for _ in 0..2 { tickle(&mut st, na, Op::AddP).unwrap(); }
+        step_frame_inner(&mut st);
+        assert!(st.comp.unsupported[na] && st.el_idx[na] == composition::UNSUPPORTED_EL);
+        assert_eq!(names(&st)[5], "Al");
+        assert!(formulas(&st).keys().any(|f| f.contains("Al")), "{:?}", formulas(&st));
+        assert!(!formulas(&st).keys().any(|f| f.contains("Ne")));
+        assert_eq!(atom_list(&st)[5].el, "Al");
+        assert_eq!(traj_frame(&st, 1).el[5], "Al");
+    }
     #[test]
     fn knallgas_formulas_and_bonds_agree() {
         let mut st = State::new();

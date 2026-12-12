@@ -21,6 +21,7 @@
  * @module utils/audioChord
  */
 import { elementVoice } from '#utils/audioElement.js';
+import { elementOrder } from '#utils/audioPeriodic.js';
 
 /** Most notes in the chord. */
 export const CHORD_MAX = 4;
@@ -53,19 +54,19 @@ export const chordCutoff = (h) => span(CHORD_CUTOFF, h);
 export const chordRate = (h) => span(CHORD_MOVE, h);
 
 /**
- * @typedef {{ el: number, mass: number, count: number }} ElementCount
+ * @typedef {{ el: number | string, mass: number, count: number }} ElementCount
  * @typedef {ElementCount & { freq: number, timbre: import('#utils/audioTimbre.js').Timbre,
  *   gain: number }} ChordNote
  */
 
 /**
- * The elements of a species census, most abundant first (ties by element
- * index), each with its most populous isotope's mass (the lighter on a tie).
- * @param {readonly { el: number, mass: number, count: number }[]} census
+ * The elements of a species census, most abundant first (ties by element,
+ * `elementOrder`), each with its most populous isotope's mass (the lighter on a tie).
+ * @param {readonly { el: number | string, mass: number, count: number }[]} census
  * @returns {ElementCount[]}
  */
 export function elementCensus(census) {
-  /** @type {Map<number, ElementCount & { top: number }>} */
+  /** @type {Map<number | string, ElementCount & { top: number }>} */
   const map = new Map();
   for (const { el, mass, count } of census) {
     const e = map.get(el);
@@ -77,14 +78,14 @@ export function elementCensus(census) {
   }
   return [...map.values()]
     .map(({ el, mass, count }) => ({ el, mass, count }))
-    .sort((a, b) => b.count - a.count || a.el - b.el);
+    .sort((a, b) => b.count - a.count || elementOrder(a.el) - elementOrder(b.el));
 }
 
 /**
  * The Element_Chord of a species census on `scale` in `key`: the `max` most
  * abundant elements with a note, most abundant first, each at its
  * Element_Note and block timbre and weighted CHORD_PEAK·√share of all atoms.
- * @param {readonly { el: number, mass: number, count: number }[]} census
+ * @param {readonly { el: number | string, mass: number, count: number }[]} census
  * @param {unknown} [scale]
  * @param {unknown} [key]
  * @param {number} [max]

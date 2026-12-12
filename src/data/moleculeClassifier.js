@@ -6,6 +6,7 @@
 import { MOLECULE_BY_KEY } from '#data/moleculeCatalog.js';
 import { ELEMENTS } from '#data/elements.js';
 import { DISPLAY_ELEMENTS } from '#data/elementsDisplay.js';
+import { unsupportedElementOf } from '#data/elementsUnsupported.js';
 
 /**
  * @param {{ symbol:string, mass:number, charge:number }[]} atoms
@@ -33,8 +34,9 @@ export function classifyCluster(atoms) {
         'https://en.wikipedia.org/wiki/Hydronium',
         'Unbound hydrogen nucleus; rapidly protonates water to form H₃O⁺.',
       );
-    // He, Li, Be, B, Ne (a transmuted atom, subatomic task 1.14) form no bonds here.
-    const shown = DISPLAY_ELEMENTS[a.symbol];
+    // He, Li, Be, B, Ne (a transmuted atom, subatomic task 1.14) and every
+    // Unsupported_Element by its IUPAC name (Xe, task 11.7) form no bonds here.
+    const shown = DISPLAY_ELEMENTS[a.symbol] ?? unsupportedElementOf(a.symbol);
     if (shown)
       return stub(
         a.symbol,

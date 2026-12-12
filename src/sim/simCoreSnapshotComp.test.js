@@ -5,13 +5,16 @@
  * `get_composition`; the decoder returns it as `comp`, through a plain
  * buffer and through the SharedArrayBuffer triple buffer. Scenes: a deuterium
  * (isotope_ch4), the Na⁺ and Cl⁻ of mol_nacl, a Composition op that turns the
- * D into ³He⁺, and atom edits that reorder the kernel slots.
+ * D into ³He⁺, two that turn Na⁺ into an Unsupported_Element (Al) whose
+ * Product_Counts name and species-census element follow its Z (task 11.7),
+ * and atom edits that reorder the kernel slots.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as kernel from '../vendor/wasm-kernel/wasm_kernel.js';
+import { speciesCensus } from '#utils/audioSpecies.js';
 import { createSimCore } from './simCore.js';
 import { createTripleBuffer, tripleReader, tripleWriter } from './simProtocol.js';
 import { decodeSnapshot, ATOM_STRIDE, COMP_STRIDE, COMP_F, COMP_FLAG, VERSION } from './simProtocol.js'; // prettier-ignore
@@ -79,6 +82,30 @@ test('a Composition op shows in the next Snapshot: D + p → ³He⁺', () => {
   core.submit({ type: 'step', n: 1 });
   const t = byId(snap(core)).get(d);
   assert.deepEqual(t, [1, 2, 1, 0, COMP_FLAG.RADIOACTIVE], '³He + n − p: tritium');
+});
+
+test('an Unsupported_Element is named and voiced by its Z: Na⁺ + p + p → ²⁵Al (task 11.7)', () => {
+  const core = loaded('mol_nacl');
+  assert.deepEqual(core.products(), { ClNa: 1 });
+  assert.deepEqual(
+    speciesCensus(snap(core)).map((c) => c.el),
+    [5, 9],
+    'element indices',
+  );
+  kernel.wasm_set_subatomic(true);
+  for (const op of ['+p', '+p']) core.submit({ type: 'tickle', id: BASE, op }, (r) => assert.equal(r, 'ok')); // prettier-ignore
+  core.submit({ type: 'step', n: 1 });
+  const s = snap(core);
+  assert.deepEqual(byId(s).get(BASE).slice(0, 2), [13, 12]);
+  assert.equal(byId(s).get(BASE)[COMP_F.FLAGS] & COMP_FLAG.UNSUPPORTED, COMP_FLAG.UNSUPPORTED);
+  const names = Object.keys(core.products()).join(' ');
+  assert.match(names, /Al/, 'Product_Counts name it Al');
+  assert.doesNotMatch(names, /Ne/, 'not by its Ne host row');
+  assert.ok(
+    speciesCensus(s).some((c) => c.el === 'Al'),
+    'the Element_Note gets Al',
+  );
+  kernel.wasm_set_subatomic(false);
 });
 
 test('atom edits keep each record with its atom; the triple buffer carries the block', () => {

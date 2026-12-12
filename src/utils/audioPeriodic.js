@@ -12,7 +12,9 @@
  *
  * The audio modules name an element by its symbol ('O') or by its Snapshot
  * element index (a number, the kernel's `EL_SYMBOLS` order), so Snapshot
- * readers and the tour use the same calls (`symbolOf`, `positionOf`).
+ * readers and the tour use the same calls (`symbolOf`, `positionOf`). A
+ * Snapshot atom whose composition Z is not its index's element is named by
+ * the symbol of Z (`audioSpecies.js`, subatomic task 11.7).
  * @module utils/audioPeriodic
  */
 import { EL_SYMBOLS } from '#sim/elementTable.js';
@@ -78,6 +80,13 @@ export function elementPosition(Z) {
  * @returns {string | undefined}
  */
 export const symbolOf = (el) => (typeof el === 'number' ? EL_SYMBOLS[el] : el);
+
+/**
+ * A total order key of `el` for ties: an element index as itself, a symbol
+ * (a transmuted atom voiced by its composition Z, task 11.7) after every
+ * index, by Z. @param {string | number} el
+ */
+export const elementOrder = (el) => (typeof el === 'number' ? el : 1000 + atomicNumber(el));
 
 /** Period, group and block of `el` (a symbol or a Snapshot element index), or null. @param {string | number} el */
 export const positionOf = (el) => elementPosition(atomicNumber(symbolOf(el)));

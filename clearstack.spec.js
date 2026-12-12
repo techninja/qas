@@ -15,7 +15,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)));
  * imports). Worker scope has no page import map, so `#alias/` specifiers would
  * fail to resolve there; these files must use relative `../` imports.
  */
-const WORKER_SCOPE = ['src/sim/simWorker.js', 'src/sim/ehtSolver.js', 'src/sim/ehtLowdin.js'];
+const WORKER_SCOPE = [
+  'src/sim/simWorker.js',
+  'src/sim/ehtSolver.js',
+  'src/sim/ehtLowdin.js',
+  'src/sim/simCoreReads.js',
+];
 const IMPORTS_LABEL = 'Import map aliases (no ../ imports)';
 
 /** @type {import('@techninja/clearstack/lib/check.js').Check[]} */
@@ -37,8 +42,10 @@ export default [
     // JSON is cited and complete, and each generated Rust include and the
     // page module src/data/nuclides.js (task 1.13) equal it; likewise the
     // Full_Tier blob nuclides_full.bin, its include and src/data/nuclidesFull.json
-    // (task 11.1). Needs no network. Run alone with `node scripts/spec.js tables`.
-    key: 'tables',
+    // (task 11.1). Needs no network. `node scripts/spec.js tables` runs it and
+    // the elements check below; `tables nuclides` runs it alone.
+    key: 'nuclides',
+    parent: 'tables',
     name: 'Reference tables (Nuclide_Table JSON ↔ Rust include)',
     watchExts: ['.json', '.inc', '.bin', '.js'],
     watchPaths: [
@@ -51,6 +58,28 @@ export default [
       runExtCmd(
         'Reference tables (Nuclide_Table JSON ↔ Rust include)',
         `"${process.execPath}" scripts/tables/subatomic/check.js`,
+        { ...opts, cwd: root },
+      ),
+  },
+  {
+    // Element_Display_Records (subatomic-expansion task 11.7, Req 28.1, 28.2):
+    // src/data/elementsAll.js and its two halves equal a rebuild from Jmol's
+    // cached PAL.java (or, without the cache, from the committed colours) and
+    // the committed radii and names CSVs. Needs no network.
+    key: 'elements',
+    parent: 'tables',
+    name: 'Element_Display_Records (elementsAll.js ↔ Jmol, Pyykkö–Atsumi, IUPAC)',
+    watchExts: ['.js', '.csv'],
+    watchPaths: [
+      'scripts/tables/elements',
+      'src/data/elementsAll.js',
+      'src/data/elementsAllP1to5.js',
+      'src/data/elementsAllP6to7.js',
+    ],
+    run: (opts) =>
+      runExtCmd(
+        'Element_Display_Records (elementsAll.js ↔ Jmol, Pyykkö–Atsumi, IUPAC)',
+        `"${process.execPath}" scripts/tables/elements/check.js`,
         { ...opts, cwd: root },
       ),
   },
