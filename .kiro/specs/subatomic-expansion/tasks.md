@@ -173,14 +173,14 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - Re-run the three File_Size_Gate commands of design Component 20 and update its coverage note and violation counts if they have changed
     - _Requirements: 25.5, 25.9, 23.1, 23.2_
 
-- [-] 12. Checkpoint - Phase A follow-ups
+- [x] 12. Checkpoint - Phase A follow-ups
   - Run `node scripts/test.js node|browser`, `cargo test --release --features cli`, `capture-start.js --check` (every existing cell unchanged), `parity-presets.js baseline`, `scripts/parity/experiments.js`, the Gate_Tests (15/15), the subatomic and elements table checks, both orbital `--check` runs, and the perf harness. Record the Full_Tier sizes against Requirements 26.5 and 26.6
   - Apply the File_Size_Gate to the files changed since checkpoint 2 and decompose every file over its limit (Requirements 25.6, 25.8)
   - Live check on `/sandbox`: in atom_builder, ¹H − e gives a bare proton (marker only), + p gives He²⁺, and + e + e gives He with a cloud; an iodine atom placed with the Place tool, + p, gives ¹²⁸Xe (stable, drawn and named Xe) and + n gives ¹²⁸I (24.99 min); ³H + n is refused with the ⁴H teaching reason
   - Commit in logical commits that stage explicit paths, and push without force. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 3. Phase B: Decay and particles
-  - [~] 3.1 Implement the Energy ledger
+  - [x] 3.1 Implement the Energy ledger
     - `wasm-kernel/src/physics/ledger.rs`: the nine columns (atom KE, PE, particle KE, rest-mass, ionization, escaped, medium, thermostat, external); Observables extension with `ledger_sum`, `ledger_drift_max`, and the overflow counters
     - Book the Composition_API ops as design Component 6 states: a nucleon op moves (M_after − M_before)·c² between rest-mass and external, and an electron op moves its Ionization_Table dE (task 3.17) between ionization and external, so the ledger sum is unchanged by every op
     - Design Component 6, D7
@@ -258,12 +258,14 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - `docs/physics-subatomic-decay.md` (decay kinematics, the Decay_Clock, the particle transport, the ledger, the exact-versus-illustrative split); the Decay_Clock factor shown next to half-lives and counts; Illustrative_Markers in the UI
     - _Requirements: 23.1, 23.3, 25.5_
 
-  - [~] 3.17 Build the Ionization_Table and book electron-op energies (first Phase B task)
+  - [x] 3.17 Build the Ionization_Table and book electron-op energies (first Phase B task)
     - `scripts/tables/subatomic/`: cache the NIST ASD ionization-energy CSV (`spectra=H-Og`, ver. 5.12) with its URL, date and SHA-256, and commit the Ning–Lu 2022 transcription `data/ea-ning-lu-2022.csv` (read twice). Write `reference/ionization.subatomic.v1.json`, `wasm-kernel/src/tables/ionization.inc` (`IE_EV`, `IE_FLAGS`, `EA_EV`, `EA_BOUND`) and `src/data/ionization.js`; `check.js` regenerates them and checks sources, uncertainties, marks and the EA sanity rules
     - `wasm-kernel/src/physics/ionization.rs`: `ie(z, q)`, `ea(z)`, and the Slater estimate for missing stages. `composition_api` books dE for ±e per design Component 17, replacing the NaN of task 1.9, and refuses an Unbound_Anion with `unboundAnion` (12). The `CE` line and `wasm_comp_events` carry the dE
     - The Inspector shows "next ionization" or "electron affinity" and the `unboundAnion` reason. Update the tests that assumed a NaN dE or an accepted +e on an anion (`composition_api.rs`, `simCoreCompCmds.test.js`, the `compArb.js` expectations)
     - Rebuild the Wasm and confirm that every existing Start_Hash_Manifest cell is unchanged
-    - _Requirements: 30.1, 30.2, 30.3, 30.4, 30.5, 30.6, 30.7, 30.8, 30.10, 3.5, 7.4, 7.5_
+    - Record in the as-built notes the Wasm size and `gzip -9` size and their growth over checkpoint 12's 560,769 B and 236,478 B, and the sizes of `ionization.inc` and `src/data/ionization.js`. The former 2,145 B gzip margin does not apply: the task records the sizes and goes on, and only a gzip total above its Size_Ceiling is a flag (design D21, Component 14 "Size policy")
+    - Bring `docs/physics-subatomic-composition.md` in line with the size policy: its "Files and budgets" table and headroom sentence, and the rebuild note that measures against the headroom, become the recorded sizes and the Size_Ceiling
+    - _Requirements: 30.1, 30.2, 30.3, 30.4, 30.5, 30.6, 30.7, 30.8, 30.10, 3.5, 7.4, 7.5, 26.5, 26.6_
 
   - [ ]* 3.18 Write the property test for electron-op energies
     - `wasm-kernel/tests/electron_energy.rs`
@@ -287,7 +289,8 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
 
   - [~] 3.22 Build the Capture_Table
     - `scripts/tables/subatomic/capture.js` parses the cached NIST NCNR table (Sears 1992) into `reference/capture.subatomic.v1.json` and `wasm-kernel/src/tables/capture.inc`, with uncertainties, `limit` flags, and the `np`/`na` channel marks for ³He, ⁶Li, ¹⁰B and ¹⁴N; `check.js` covers it
-    - _Requirements: 31.3, 7.4, 7.5_
+    - Record the sizes of the JSON and `capture.inc` in the as-built notes, and the Wasm growth once a kernel file includes the table (task 3.23). The table is not fitted into a margin; only a gzip total above its Size_Ceiling is a flag (design D21)
+    - _Requirements: 31.3, 7.4, 7.5, 26.5_
 
   - [~] 3.23 Implement neutron capture
     - `wasm-kernel/src/physics/capture.rs`, with `Stream::Capture = 8` added to `rng.rs` with reference values. For each neutron, take the candidates within r_int = 100 pm of its segment from `st.cell_list` and capture with p = 1 − exp(−σ(E)·k/(π r_int²)), σ ∝ 1/v
@@ -354,7 +357,8 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
 
 - [~] 4. Checkpoint - Phase B decay and particles
   - The tritium, decay-chain and neutron-activation scenes run; the half-life and iodine-128 Target_Tests pass within tolerance; decay conserves nucleons, charge, momentum, and energy (Property 11); captures conserve them too (Property 25); the ledger closes (Property 14); electron ops book Ionization_Table energies; tracks fade, neutral particles leave none, and the Cloud_Chamber_View shows only tracks; the perf budgets hold with tracks on; the Geiger clicks; Golden_Test, Property 1, and the 15 Gate_Tests pass
-  - Apply the File_Size_Gate to the files changed since checkpoint 12 and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
+  - Write the first Size_Record against checkpoint 12's sizes (design Component 14, "Size policy"): the Wasm_Build, each Reference_Table kernel and page copy, the Full_Tier JSON and the Lazy_Page_Data, each with its gzip size and growth. Flag a gzip total above its Size_Ceiling in the report and continue (Requirements 26.5, 26.6)
+  - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 12 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 5. Phase C: Photons and excitation
   - [~] 5.1 Build the Spectral_Table
@@ -418,7 +422,8 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
 
 - [~] 6. Checkpoint - Phase C photons and excitation
   - Flame colours and emission spectra appear; the Balmer, photoelectric-threshold, Compton-shift, and annihilation Target_Tests pass within tolerance; excitation conserves energy (Property 20); the knallgas flash does not change its MD trajectory; Golden_Test, Property 1, and the 15 Gate_Tests pass
-  - Apply the File_Size_Gate to the files changed since checkpoint 4 and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
+  - Write the Size_Record against checkpoint 4's (design Component 14, "Size policy"), adding the Spectral_Table, and flag a gzip total above its Size_Ceiling without failing (Requirements 26.5, 26.6)
+  - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 4 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 7. Phase D: Electrons and X-rays
   - [~] 7.1 Build the Xray_Table
@@ -461,7 +466,8 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
 
 - [~] 8. Checkpoint - Phase D electrons and X-rays
   - The X-ray-tube scene shows the continuum and the characteristic lines; the Moseley Target_Test passes; the performance budgets hold with the flag on and the flag-off cost is unchanged; Golden_Test, Property 1, and the 15 Gate_Tests pass
-  - Apply the File_Size_Gate to the files changed since checkpoint 6 and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
+  - Write the Size_Record against checkpoint 6's (design Component 14, "Size policy"), adding the Xray_Table and the extended stopping-power table, and flag a gzip total above its Size_Ceiling without failing (Requirements 26.5, 26.6)
+  - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 6 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. Phase E: Deferred roadmap only
   - [~] 9.1 Record the deferred roadmap
@@ -470,7 +476,8 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
 
 - [~] 10. Final checkpoint - Ensure all tests pass
   - Run `npm run check`; every stage passes; the Golden_Test, Start_Hash_Test, Property 1, the 15 Gate_Tests, and the parity gates pass; every new scene has its own golden baseline and existing baselines are unchanged
-  - Apply the File_Size_Gate to the files changed since checkpoint 8 and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
+  - Write the final Size_Record against checkpoint 8's and against checkpoint 12's baseline (design Component 14, "Size policy"), and flag a gzip total above its Size_Ceiling without failing (Requirements 26.5, 26.6)
+  - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 8 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
 
@@ -479,7 +486,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
 - Every new process is gated by `State.subatomic`; no task edits `BASELINE`, an existing preset, an existing scene, or the parked realism-expansion physics (its gates G49, G50 and its `leps`/`so-quench` items are untouched). New presets are built as `{ name, subatomic: true, ..BASELINE }`.
 - Every new scene needs an Experiment_Catalog entry (parity gate P2) in `src/data/experimentCatalogSubatomic.js` and a Lab_Gallery card; parity and start-hash tooling pick up new scenes from `--list-scenes` and `--add-new`.
 - Reference values come only from the sources named in the design research table and the generated JSON; no value is invented. Each Reference_Table entry carries a source and the required uncertainties, checked by `scripts/tables/subatomic/check.js`.
-- The open decisions OD1–OD17 in the design carry recommended defaults; a checkpoint may revise one without reworking earlier phases.
+- The open decisions OD1–OD18 in the design carry recommended defaults; a checkpoint may revise one without reworking earlier phases. The maintainer resolved OD17 (the gate scope) and OD18 (the size budgets) after checkpoint 12.
 - Tasks within a wave of the dependency graph write disjoint files; tasks that share a file (`scenes.rs`, `config.rs`, `types.rs`, `lib.rs`, `particles.rs`, `decay.rs`, `capture.rs`, `composition.rs`, `composition_api.rs`, `inspectorComp.js`, `toolbarContexts.js`, `rendererTracks.js`, `clearstack.spec.js`, a validation registry file, a catalog split file, the Start_Hash_Manifest) are in different waves.
 - **Checkpoint 2 revision.** Tasks 11–12 are the Phase A follow-ups from the maintainer's checkpoint 2 feedback. They are numbered 11–12 because 1–10 are used, and the graph runs them after checkpoint 2 and before Phase B.
   - *Kernel tasks.* 11.1, 11.3, 11.4 and 11.7 change the kernel's nuclide lookup, error codes and names. With no op applied, every existing trajectory, Golden_Test output and Start_Hash_Manifest cell stays byte-identical, because Natural_Mode resolves against the Detailed_Tier first (design D13). Checkpoint 12 re-proves it.
@@ -491,8 +498,16 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
   - *Limits.* Code 150 lines (`.js`/`.css`, not tests; `node scripts/spec.js code lines`), tests 300 (`*.test.js`; `node scripts/spec.js tests`), and docs 500 (`.md` outside `.kiro/`; the clearstack `docs` check through the one-liner in the design, because `node scripts/spec.js docs` opens the docs browser).
   - *During a task.* A file over its limit is a flag in the task's as-built notes, not a blocker.
   - *At each checkpoint.* After the tests pass, every file changed since the previous checkpoint that is over its limit is decomposed before the commit.
-  - *Outside the gate.* The `.kiro/specs` documents, Rust files and `.check/` scratch files; files that predate the feature and are unchanged stay as they are.
+  - *Scope (OD17, resolved).* The gate covers only code, tests and docs in the codebase. canvas-first-ui task 36.2 excludes `.check/` through clearstack's ignore settings.
+  - *Outside the gate.* The `.kiro/specs` documents, Rust files, and `.check/` and other git-ignored scratch files; files that predate the feature and are unchanged stay as they are.
+  - *Baseline.* 15 code, 1 test and 9 docs violations before canvas-first-ui task 36.2, and an expected 12, 1 and 3 after it, once the `.check/` entries drop (design Component 20).
   - *Per task.* The import-alias rule (`node scripts/spec.js imports`) stays a check for every task.
+- **Post-checkpoint-12 revision** (maintainer decisions OD17 and OD18):
+  - *Sizes (OD18, design D21 and Component 14 "Size policy").* The hard Wasm and page-data caps of Requirements 26.5 and 26.6 are retired. From checkpoint 4 on, each checkpoint writes a Size_Record (size, gzip size, and the growth of both since the previous checkpoint) and flags a gzip total above its Size_Ceiling without failing. The default ceilings are 2 MiB gzip for the Wasm_Build and 2 MiB gzip for the Lazy_Page_Data total, and the maintainer can change them.
+  - *Between checkpoints.* Any task that rebuilds the Wasm or regenerates a table (for example 3.17, 3.22, 3.27, 5.1, 7.1 and 7.2) records its sizes in its as-built notes and goes on. The former 2,145 B gzip margin does not constrain Phase B.
+  - *What stays.* Large page data stays lazily loaded, and the kernel keeps its zero-copy table reads.
+  - *Deferred.* Hosting (compressed transfer with gzip or brotli, and long-cache headers) belongs to deployment and has no task here (design Future Work, "Deferred note: hosting").
+  - *Amended tasks.* The not-started tasks 3.17 and 3.22 and the checkpoints 4, 6, 8 and 10. No completed task (1.x, 2, 11.x, 12) changed, and no task, requirement or property number changed.
 
 ## Task Dependency Graph
 

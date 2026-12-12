@@ -44,6 +44,15 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 
 **Tablet round 2 feedback (2026-12-08).** After checkpoint 33 the maintainer found the Place_Tool with its Element_Palette far better than the legacy Spawn_Popover and its Periodic_Picker, which no longer fit the canvas-first design, and asked for both to go. Requirement 43 retires them: the Toolbar loses its `spawn` item, the page loses the Spawn_Popover and the Periodic_Picker with their styles, icon, and tests, the Element_Palette alone holds the armed element and charge that every placement uses (Shift+click on a fine pointer included), and each retired control is either moved (the + Spawn button becomes the palette's Centre_Place, so an atom can still be added from the keyboard alone), covered by an existing control (+H⁺ by placing H at q = +1; +OH⁻ by the Developer_Drawer's Molecule JSON catalog), or recorded as dropped with its reason. The maintainer also set the timing of the file-size rule: line count is a proxy for the complexity that builds up over feature work, so the spec.js line limits (code 150, tests 300, docs 500) become the File_Size_Gate, checked at each checkpoint once the feature's tests pass, and only a flag to note during a task (Requirement 19.9–19.14, amending the timing of 19.1, 19.4, and 19.5). No physics or kernel file changes. No existing requirement is renumbered.
 
+**Tablet round 2 follow-up (start-up and gate scope, 2026-12-11).** After checkpoint 35 the maintainer gave three pieces of feedback.
+
+- *Centre_Place confirmed.* The Centre_Place default of Requirement 43 stays as built ("That's fine, most of my testing will be on touch devices for this phase"), so that default is no longer open.
+- *Gate scope.* The File_Size_Gate is "really only for code and tests and docs in the codebase", and scratch is ignored. Requirement 19.15–19.18 narrows the scope of 19.9. The git-ignored `.check/` scratch folder is excluded through clearstack's `SPEC_IGNORE_DIRS` setting in `.env`.
+- *Start-up flash.* On start-up the maintainer saw "some flash of ugly content": the old UI elements, the developer panel, and a header showed until the canvas took over, and a loader would help while the page gets ready. The design (§38) traces the flash to two causes. The Tailwind runtime attaches its styles only after an asynchronous build. The light-DOM custom elements show their content in place until their modules have loaded. The page also shows no message when the Sim_Worker or the Wasm_Build fails to start. Requirement 44 adds a Startup_Loader, the only visible content from the first paint until Page_Ready. It shows the Boot_Stages and fades out after the first frame. When a stage fails or times out it shows a readable error with a Retry button. It keeps the Live_Reload_Pill working and records the time to first frame.
+- *Amendment for the Playwright scripts.* The existing scripts wait on their own signals: the Sim_Worker ready and a drawn view with atoms. They may switch to Page_Ready. The two committed wait helpers add it, so that no script acts while the loader still covers the page (Requirement 44.25).
+
+No Physics_Kernel file changes. No existing requirement is renumbered.
+
 | Phase | Requirements |
 |---|---|
 | Phase 1 (shell, interaction, kernel commands) | 1–19 |
@@ -58,6 +67,7 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 | Tablet round 1 follow-ups (hands-on tablet testing) | 34 (changes the 6.6 entry condition), 35, 36, 37, 38, 39, 40, 41, 42 (supersedes the off-on-load rule of 23.1 and 33.22 for a returning user) |
 | Tablet round 1 plan review (framing and tool context) | 36.8 and 38.6 (changed), 36.10–36.16, 37.11–37.15, 38.9–38.19 (38.13 refines 9.4 for the Explore_Tool) |
 | Tablet round 2 feedback (legacy Spawn retired, file-size gate timing) | 19.9–19.14 (set the timing of 19.1, 19.4, and 19.5), 43 (the Place_Tool with its Element_Palette becomes the spawn control of 4.1) |
+| Tablet round 2 follow-up (start-up loader, gate scope) | 19.15–19.18 (narrow the File_Size_Gate scope of 19.9), 44 |
 
 ## Glossary
 
@@ -183,7 +193,12 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 - **Periodic_Picker**: The legacy full-screen periodic-table overlay titled "Spawn Element" (`src/sim/elementPicker.js`, `src/sim/elementPickerGrid.js`) that the Spawn_Popover's "Browse Table" button opened, with a search by name or symbol, greyed elements the kernel does not support, and a click that spawned an element near the canvas centre. Retired by Requirement 43 (tablet round 2).
 - **Free_Point**: A canvas point inside the Fit_Rect with no drawn atom, and no Centre_Place point placed since the last drawn frame, within the pick radius of the Place_Tool's tap (tablet round 2, Requirement 43).
 - **Centre_Place**: The Element_Palette control that places the armed element with the armed charge at the Free_Point nearest the Fit_Rect centre, through the Place_Tool's placement path, so that an atom can be added from the keyboard alone; it replaces the Spawn_Popover's "+ Spawn" button (tablet round 2, Requirement 43).
-- **File_Size_Gate**: The complexity gate formed by the check-only clearstack line-limit checks over files after formatting: at most 150 lines for each JavaScript or CSS code file (`node scripts/spec.js code lines`, which skips test files), at most 300 lines for each test file (`node scripts/spec.js tests`), and at most 500 lines for each Markdown document outside `.kiro/` (the clearstack `docs` check). It is run at each checkpoint after the feature's tests pass, and is a flag to note during a task (tablet round 2, Requirement 19.9–19.14).
+- **File_Size_Gate**: The complexity gate formed by the check-only clearstack line-limit checks over files after formatting: at most 150 lines for each JavaScript or CSS code file (`node scripts/spec.js code lines`, which skips test files), at most 300 lines for each test file (`node scripts/spec.js tests`), and at most 500 lines for each Markdown document outside `.kiro/` (the clearstack `docs` check). It is run at each checkpoint after the feature's tests pass, and is a flag to note during a task (tablet round 2, Requirement 19.9–19.14). Since the tablet round 2 follow-up it covers only the codebase's code, test, and documentation files: the git-ignored `.check/` scratch folder is excluded through `SPEC_IGNORE_DIRS` (Requirement 19.15–19.18).
+- **Startup_Loader**: The loading screen defined in `src/index.html` with inline styles. It is shown over the page background from the first paint until Page_Ready. It holds an atom-themed figure, the Boot_Stages with their states, a line naming the stage in progress, and, after a failure, an error message with a Retry button (tablet round 2 follow-up, Requirement 44).
+- **Boot_Stage**: One named step of the sandbox start-up that the Startup_Loader reports. In order: styles (the page stylesheets, the utility styles, and the web fonts), app (the page modules and the custom elements), worker (the Sim_Worker started), kernel (the Wasm_Build fetched and instantiated in the Sim_Worker), scene (the boot scene's first Snapshot mirrored), and frame (the first frame drawn). Each Boot_Stage is waiting, in progress, done, or failed (Requirement 44).
+- **Stage_Timeout**: The longest time a Boot_Stage may stay the stage in progress before it counts as failed. The design sets its value (Requirement 44.17).
+- **Page_Ready**: The page-ready signal: the `data-ready` attribute on the `<html>` element. It is set once per page load, when the frame Boot_Stage completes after every other Boot_Stage, and never after a failure. Tests and Playwright scripts wait on it (Requirement 44).
+- **Live_Reload_Pill**: The "Updated · tap to reload" button that `src/utils/liveReload.js` shows away from localhost when the development server reports a change. The `?live=auto` and `?live=off` parameters change when it shows (`auto` reloads by itself, `off` opens no reload stream).
 
 ## Requirements
 
@@ -453,6 +468,10 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 12. IF a file changed since the previous checkpoint exceeds its File_Size_Gate limit at a checkpoint, THEN THE work SHALL decompose that file into files within the limit that keep its exports and behaviour, and SHALL re-run the tests, before the checkpoint commits.
 13. IF the File_Size_Gate reports a file that no change since the previous checkpoint touched, THEN THE work SHALL list that file in the checkpoint report and SHALL leave that file unchanged.
 14. THE work SHALL meet the file limits of criteria 1, 4, and 5 at each checkpoint under criteria 11 and 12, rather than as a condition for finishing each task (tablet round 2 timing amendment).
+15. THE File_Size_Gate SHALL check only the code files, test files, and Markdown documents of the QAS codebase, and SHALL exclude scratch output (tablet round 2 follow-up scope amendment to criterion 9).
+16. THE File_Size_Gate SHALL exclude the git-ignored `.check/` scratch folder through the clearstack `SPEC_IGNORE_DIRS` setting in the tracked `.env`, so that the `code lines`, `tests`, and `imports` scopes and the docs line check all skip that folder.
+17. IF a git-ignored folder that `SPEC_IGNORE_DIRS` does not list holds files of a type the File_Size_Gate checks, THEN THE work SHALL add that folder to `SPEC_IGNORE_DIRS`, because clearstack does not read `.gitignore`.
+18. WHEN the File_Size_Gate scope changes, THE design document SHALL record the violation count of each check before and after the change.
 
 ### Requirement 20: Focal-Slab 3D View (Phase 2)
 
@@ -928,3 +947,36 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 16. THE Centre_Place control and the other Element_Palette controls SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
 17. THE QAS repository SHALL hold no code, style, icon, Toolbar_Label, or test that refers to the `spawn` Toolbar item, to the Spawn_Popover's element ids, or to the Periodic_Picker.
 18. THE retirement SHALL leave every Physics_Kernel file unchanged, so that the Golden_Test output, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical.
+
+### Requirement 44: Startup Loader Without a Flash of Unstyled or Legacy Content (tablet round 2 feedback)
+
+**User Story:** As a tablet or desktop user opening the sandbox, I want a short loading screen that shows what is starting, so that I never see half-styled controls, the developer panel, or old header content before the canvas is ready, and so that I can retry when start-up fails.
+
+#### Acceptance Criteria
+
+1. WHEN the sandbox page loads, THE Sandbox_UI SHALL show the Startup_Loader over the page background colour from the first paint until Page_Ready.
+2. WHILE Page_Ready is unset, THE Sandbox_UI SHALL keep every page element other than the Startup_Loader and the Live_Reload_Pill invisible, including the page heading, the canvas HUDs, the Toolbar, the About_Sheet branding and readouts, the Floating_Panel content, and the Developer_Drawer content.
+3. THE Startup_Loader SHALL be defined in `src/index.html` with inline styles, so that the Startup_Loader appears before any external stylesheet, web font, or script has loaded.
+4. THE Startup_Loader SHALL list the Boot_Stages in their order with a plain-language label for each, and SHALL show each stage's state (waiting, in progress, done, or failed) by text and shape as well as by colour.
+5. WHEN a Boot_Stage completes, THE Startup_Loader SHALL mark that stage done and SHALL show the first Boot_Stage that is not done as the stage in progress.
+6. THE Startup_Loader SHALL keep the stage it shows in progress at the same or a later position in the Boot_Stage order at every update.
+7. THE Startup_Loader SHALL show an atom-themed animation built from inline markup and inline styles.
+8. WHILE Reduced_Motion is active, THE Startup_Loader SHALL show the atom figure without motion and SHALL leave the page without a fade.
+9. WHEN the frame Boot_Stage completes after every other Boot_Stage has completed, THE Sandbox_UI SHALL set Page_Ready.
+10. THE Sandbox_UI SHALL set Page_Ready at most once per page load, and SHALL leave Page_Ready unset after any Boot_Stage has failed.
+11. WHEN Page_Ready is set, THE Startup_Loader SHALL fade out within 300 ms and then leave the page.
+12. WHEN Page_Ready is set, THE Startup_Loader SHALL stop intercepting pointer, touch, and keyboard input.
+13. THE Startup_Loader SHALL have an accessible name and SHALL announce the stage in progress through a polite `role="status"` region.
+14. WHILE Page_Ready is unset, THE Sandbox_UI SHALL mark the page shell with `aria-busy="true"`.
+15. THE Startup_Loader SHALL fit inside the viewport without scrolling at 1280 × 800, 1024 × 768, 768 × 1024, and 390 × 844 CSS pixels, with its Retry button keeping the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
+16. IF a Boot_Stage fails, including a failed Wasm_Build fetch, a Sim_Worker that does not start, or a boot scene that does not load, THEN THE Startup_Loader SHALL show a readable message naming the failed stage and a Retry button in place of a blank or partly drawn page.
+17. IF the Boot_Stage in progress has not completed within its Stage_Timeout, THEN THE Startup_Loader SHALL treat that stage as failed under criterion 16 and SHALL state that the stage timed out.
+18. WHEN a Boot_Stage fails, THE Startup_Loader SHALL announce the error message and SHALL move keyboard focus to the Retry button.
+19. WHEN a Boot_Stage fails, THE Sandbox_UI SHALL log the failed stage and its cause to the console.
+20. WHEN the user activates the Retry button, THE Sandbox_UI SHALL reload the page at the same URL, query string included.
+21. WHILE the Startup_Loader is shown, THE Live_Reload_Pill SHALL show above the Startup_Loader and SHALL stay operable.
+22. THE Sandbox_UI SHALL keep the `?live=auto` and `?live=off` parameters working as before, while the Startup_Loader is shown and after Page_Ready.
+23. WHEN Page_Ready is set, THE Sandbox_UI SHALL record the time from navigation start to the completion of each Boot_Stage as performance marks, and SHALL log those times in one console line.
+24. THE design document SHALL record the measured time to first frame at 1024 × 768 with touch and at 1280 × 800 with a mouse, both unthrottled and under the throttled CPU and network profile of checkpoint 37.
+25. THE committed Playwright wait helpers (`waitReady` in `scripts/perf/perfProbe.js` and the sandbox wait in `scripts/diag/orbitalGalleryPage.js`) SHALL keep their existing signals and SHALL also wait for Page_Ready.
+26. THE start-up work SHALL leave every Physics_Kernel file unchanged, so that the Golden_Test output, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical.

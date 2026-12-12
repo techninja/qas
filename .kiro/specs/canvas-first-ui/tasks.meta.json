@@ -1889,6 +1889,59 @@
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797016389780
       }
+    ],
+    "36.1 Add the Startup_Loader and fix the start-up flash": [
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797055542295
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797062633085
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797082591817
+      }
+    ],
+    "36.2 Exclude `.check/` from the spec checks": [
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797055542413
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797055550664
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797062627885
+      }
+    ],
+    "37. Checkpoint - Tablet round 2 follow-up: startup loader and gate scope": [
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797055542491
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797082596150
+      }
+    ],
+    "36. Startup loader and File_Size_Gate scope (tablet round 2 follow-up)": [
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797082591981
+      }
     ]
   }
 }

@@ -14,6 +14,11 @@ The work runs in three phases, each ending with a checkpoint that stops for the 
 8. **Phase 3 follow-up — audio tone rework** (task 26, placed after checkpoint 18, numbered 26 because 17–25 are used): the checkpoint 18 listening feedback — keep the bond notes exactly, replace the broadband-noise ambient bed with a tonal Element_Chord pad and the aggregation grain with a tonal strum, pattern each element's voice after its periodic-table position (the Element_Note, superseding Requirement 23.2's pitch source and Requirement 23.9's noise texture), make collision clicks need a Contact_Partner on their own four-voice budget and fix the minimum-image bond midpoint, add a Soft_Start so audio starts off, unmuted, and faded in with no load/reset burst, and give every sound source its own Audio_Mixer channel with meters, a Reset mix, and a migration from the four faders (26.6); closed by the final checkpoint 27, which tidies up the changes, does a tablet touch check, commits, and stops for a maintainer listening review and the larger tablet testing. Task 26 reads Snapshots only and changes no kernel file.
 9. **Tablet round 1 follow-ups** (tasks 28–33, placed after checkpoint 27, numbered 28 onward because 1–27 are used): the first hands-on tablet feedback — touch gesture arbitration so interacting, editing, and looking around stop fighting (28.1), a world-anchored adaptive grid and a scale ruler (28.2), periodic-stage clarity and cost with ghost fade/cull, an aspect-ratio-aware Zoom_Fit recomputed on every canvas change, and a zoom-out rubber-band (28.3, 28.4), scene editing on touch with a Place_Tool, an Erase_Tool, and a Mode_Chip in the Build context (30), toolbar labels and discoverability with the Explore/Push-pull/Build Interaction_Contexts, the Explore_Tool, the Tool_Chip on the autohidden handle, and the overflow-close fix (29.1), the header collapsed into a Brand_Button (29.2), clearer floating-panel affordances and a Panels_Menu (29.3), renderer consistency with a Renderer_Readout, a disabled/explanatory cloud toggle, and Canvas_LOD (31), and audio follow-ups remembering the enable and adding a Tool_Channel (32); closed by checkpoint 33 (tablet round 2), which runs the tests, the Golden/parity byte-identical checks, the check-only spec scopes, the perf budgets and ghost-cull measurement, a Playwright touch check, and the commit, then stops for the maintainer's next tablet round. Tasks 28–32 read Snapshots and the existing input channels only and change no kernel file.
 10. **Tablet round 2 follow-ups** (tasks 34–35, placed after checkpoint 33): the maintainer's round 2 feedback. Task 34.1 retires the legacy Spawn_Popover and its Periodic_Picker. The Place_Tool with its Element_Palette becomes the only spawn control, the palette alone holds the armed element and charge, and "+ Spawn" moves into the palette as the Centre_Place. Checkpoint 35 runs the tests, the Golden/parity byte-identical checks, the File_Size_Gate on the changed files, and a short live check, then commits. Task 34 changes no kernel file. The round also moves the file-size rule to the checkpoints (Requirement 19.9–19.14; see Notes).
+11. **Tablet round 2 follow-up** (tasks 36–37, placed after checkpoint 35): the maintainer's checkpoint 35 feedback.
+    - Task 36.1 adds the Startup_Loader. It is inline in `src/index.html`, the only visible content until Page_Ready, and it reports the Boot_Stages. On a failure or timeout it shows a Retry, and it fixes the start-up flash that design §38 traces to the Tailwind runtime and the light-DOM custom elements.
+    - Task 36.2 excludes `.check/` from the File_Size_Gate.
+    - Checkpoint 37 runs the tests, the Golden/parity byte-identical checks, and the File_Size_Gate, then a throttled live capture with a forced-failure run, then commits.
+    - Task 36 changes no kernel file. The Centre_Place of task 34 is confirmed as built.
 
 Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and JavaScript ES modules in `src/` and `scripts/` (node tests with `node --test` + `fast-check`, component tests with web-test-runner). Every JS and CSS file added or changed meets the File_Size_Gate at each checkpoint: the check-only `node scripts/spec.js code lines`, `tests`, and `imports` scopes and the docs line check (≤ 150 lines per code file, ≤ 300 per test file, ≤ 500 per document; `#` import aliases; worker-scope files use relative imports; see Notes). No task runs `node scripts/spec.js all`. Tests run through `node scripts/test.js node|browser` and `npm run check`. The development server on `http://localhost:6342` is never started or stopped.
 
@@ -745,18 +750,106 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
   - Stop for the maintainer. Ask the user if questions arise.
   - _Requirements: 19.11, 19.12, 19.13, 19.14, 43.17, 43.18_
 
+- [x] 36. Startup loader and File_Size_Gate scope (tablet round 2 follow-up)
+  - [x] 36.1 Add the Startup_Loader and fix the start-up flash
+    - Page (`src/index.html`):
+      - Replace the one-line style at line 8 with the inline `<style id="bootCss">`. It holds the loader layout with a system font stack, the atom animation and its `prefers-reduced-motion` rule, the hide rule `html:not([data-ready]) body > :not(#startupLoader, #liveReloadPill) { visibility: hidden }`, the fade, and the 60 s CSS reveal of the static reload link.
+      - Add `#startupLoader` as the first child of `<body>`: the inline SVG atom, the title, the `role="status"` stage line, the six-stage `<ol>` with `styles` in progress, a hidden `role="alert"` block with the Retry button, and the "Still starting? Reload the page" link (`href=""`).
+      - Move `tokens.css`, `components.css`, the fonts preconnects and stylesheet, and the Tailwind `<script>` from `<head>` to just after the loader, in their current order. Keep the importmap in `<head>`.
+      - Add `aria-busy="true"` to `#appShell` and `id="appScript"` to the `sandbox-view.js` script, with `<script type="module" src="/pages/sandbox/sandboxBoot.js">` before it.
+    - Model: add `src/utils/bootStages.js` (pure). `createBoot(stages, { timeoutMs })` returns `done`, `fail`, `tick`, and `state`, with the rules of design §38:
+      - `done` may arrive in any order;
+      - `frame` counts only after the other five stages are done;
+      - the first failure is terminal;
+      - `ready` turns true once;
+      - the Stage_Timeout (45 s) runs on the current stage.
+    - Controller: add `src/pages/sandbox/sandboxBoot.js`, plus siblings such as `sandboxBootStyles.js` for the styles probe and the 3 s font cap where needed. It:
+      - renders the state into the loader and runs `tick` each second;
+      - listens for `error` on `#appScript`, and checks the stylesheet `error` events, `window.tailwind`, and the `.sr-only` probe;
+      - sets `<html data-ready>` and `aria-busy="false"` once, then fades the loader, or hides it at once under Reduced_Motion;
+      - on a failure, shows the stage-named message with focus on Retry (`location.reload()`) and logs `[qas] boot failed:`;
+      - adds the `qas:boot:<key>` and `qas:ready` performance marks and logs the one boot-timing line;
+      - removes the static reload link as soon as it runs.
+    - Reporters:
+      - `src/pages/sandbox/sandbox-view.js` reports `app` after its binding block, and `scene` after the boot load on both paths (`rehydrateWasm`, or the second `loadPreset`). It reports `frame` from `loop()` after `renderFrame()`, once the orbital layer's `ready()` settles or 2 s pass. It passes `{ onStage, onFail }` to `initWasm`.
+      - `src/sim/wasmBridge.js` takes the hooks and reports `kernel` failed from its catch.
+      - `src/sim/simClientPort.js` forwards the Worker's `error` and `messageerror`. `src/sim/simClient.js` rejects `ready` on them. `src/sim/simClientInbox.js` handles `booting`.
+      - `src/sim/simWorker.js` posts `{ type: 'booting' }` in its browser branch before `await kernel.default()`. Leave the node branch unchanged.
+      - `loadPreset` in `src/sim/presets.js` returns its load promise.
+    - Wait helpers: add `document.documentElement.hasAttribute('data-ready')` to `waitReady` in `scripts/perf/perfProbe.js` and to the sandbox wait in `scripts/diag/orbitalGalleryPage.js`. Make `shellFrame` in `src/components/organisms/app-toolbar/app-toolbar-brand.test.js` mark its iframe's `<html data-ready>`. Leave the `.check/` scratch scripts.
+    - Measure time to loader-visible and time to first frame from the marks. Do this at 1024×768 with touch and 1280×800 with a mouse, both unthrottled and under the checkpoint 37 profile.
+    - Record the measurements, the stage times, the files, and any deviation as "As built (task 36.1)" in design §38. Add the new modules to the `README.md` file tree.
+    - Per the File_Size_Gate timing (Req 19.10), a changed file over its limit is a flag in the task report, not a blocker; checkpoint 37 decomposes it. Likely candidates: `perfProbe.js` (148 lines before the change), `orbitalGalleryPage.js` (146), and `wasmBridge.js` (130).
+    - _Requirements: 19.10, 44.1, 44.2, 44.3, 44.4, 44.5, 44.6, 44.7, 44.8, 44.9, 44.10, 44.11, 44.12, 44.13, 44.14, 44.15, 44.16, 44.17, 44.18, 44.19, 44.20, 44.21, 44.22, 44.23, 44.24, 44.25, 44.26_
+
+  - [x] 36.2 Exclude `.check/` from the spec checks
+    - Before the change, run `node scripts/spec.js code lines`, `node scripts/spec.js tests`, and `node scripts/spec.js imports`, plus the docs line check: `node --input-type=module -e "import { check } from '@techninja/clearstack/lib/check.js'; await check(process.cwd(), 'docs');"`. Record each violation count (on 2026-12-11: code 15, tests 1, imports clean over 428 files, docs 9)
+    - Add `.check` (no trailing slash) to `SPEC_IGNORE_DIRS` on line 8 of the tracked `.env`, keeping the existing entries. Leave `.env.local`, `SPEC_DOCS_IGNORE`, and `clearstack.spec.js` unchanged; `loadConfig` merges the lists
+    - Re-run the four checks. Record in design §37 the after counts (expected code 12, tests 1, imports clean, docs 3) and the files that dropped out
+    - Confirm that no git-ignored folder missing from `SPEC_IGNORE_DIRS` holds `.js`, `.css`, or `.md` files (on 2026-12-11 `wasm-kernel/target-t540` and `target-t540b` held none), and add any that does
+    - _Requirements: 19.15, 19.16, 19.17, 19.18_
+
+  - [ ]* 36.3 Property and example tests for the startup loader
+    - **Property 56: The Boot_Stages advance in order and Page_Ready is set exactly once after the first frame** (`src/utils/bootStages.test.js`)
+    - Plus example checks:
+      - `src/index.html`, node, static:
+        - `#bootCss` comes before every `<link rel="stylesheet">` and `<script>`, and `<head>` holds no external stylesheet or script.
+        - `#startupLoader` is the first element of `<body>`, with its group name, the `role="status"` line, six stages with `styles` in progress, the Retry button, and the static reload link.
+        - The hide rule excludes only `#startupLoader` and `#liveReloadPill`, and `#appShell` starts with `aria-busy="true"`.
+      - The controller on a fixture loader, in the browser:
+        - Each `done` updates the list and the stage line.
+        - Page_Ready sets `data-ready` once and `aria-busy="false"`. The loader then takes no pointer input and is hidden after the fade, or at once under a Reduced_Motion stub.
+        - A failure shows the alert with the stage label, focuses Retry, and logs once. Retry calls `reload` on an injected location.
+        - A fake clock past 45 s fails the current stage as timed out.
+        - One mark per stage plus `qas:ready` is added.
+      - The loader fits 390 × 844, 768 × 1024, 1024 × 768, and 1280 × 800 with no scroll, and Retry is at least 44 × 44.
+      - The Sim_Worker client: a Worker `error` before `ready` rejects `ready` and reports `kernel` failed, and `booting` reports `worker`. The node-branch worker posts no `booting`.
+      - The Live_Reload_Pill shown while the loader is up is the element at its own centre, and `liveReload.test.js` passes unchanged.
+    - **Validates: Requirements 44.2, 44.3, 44.4, 44.5, 44.6, 44.8, 44.9, 44.10, 44.11, 44.12, 44.13, 44.14, 44.15, 44.16, 44.17, 44.18, 44.19, 44.20, 44.21, 44.22, 44.23**
+
+- [-] 37. Checkpoint - Tablet round 2 follow-up: startup loader and gate scope
+  - Ensure all node and browser tests pass (`node scripts/test.js node`, `node scripts/test.js browser`). The Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical through `npm run check`: task 36 changes no Physics_Kernel file, and the worker posts `booting` only in its browser branch
+  - After the tests pass, run the File_Size_Gate over the files changed since checkpoint 35 (`git diff --name-only` against its commit, plus uncommitted changes). The gate now runs without `.check/` and covers `node scripts/spec.js code lines`, `tests`, and `imports`, plus the docs line check through `check(process.cwd(), 'docs')`
+    - Decompose each changed file over its limit with the design §17 method, and re-run the tests before committing
+    - List the pre-existing violations in untouched files and leave them (Req 19.11–19.13). On 2026-12-11 these were 12 code files under `scripts/`, `scripts/validate/fidelity.test.js`, `UPGRADE_TODO.md`, `docs/physics-engine.md`, and `docs/physics-gaps.md`
+  - Run a live Playwright check on the served sandbox at 1024×768 with touch and at 1280×800 with a mouse, each unthrottled and throttled
+    - Throttle through a CDP session: `Network.emulateNetworkConditions` with Chrome DevTools' 3G values (562.5 ms latency, 180 000 B/s down, 84 375 B/s up) and `Emulation.setCPUThrottlingRate` at rate 4
+    - Capture frames about every 50 ms from navigation until 1 s after Page_Ready (`Page.startScreencast`, or a `page.screenshot` loop) into `.check/cfui-37/`
+    - An init script records on every animation frame until Page_Ready whether any of these is visible: the page heading, `#aboutSheet`, the Developer_Drawer sections, the Floating_Panel content, `#expGuideHud`, `#speedBadge`, or `#tensionHud`. The trace must show none, and the frames must show only the loader, then the styled shell, with no legacy or unstyled content
+    - Record the stage marks and the time to first frame in design §38
+  - Run the forced-failure cases. First abort one app module with `page.route`. Then abort the Wasm fetch with `context.route('**/*.wasm')`; if the worker's fetch is not intercepted, record that and force a timeout with `page.clock` instead
+    - Each run must show the stage-named message and a focused Retry, never a blank or half-drawn page
+    - Lift the route, press Retry, and check that the page reaches Page_Ready
+    - Also check the Live_Reload_Pill above the loader, a `?live=off` load, and a Reduced_Motion load (no fade, a static figure)
+  - Commit and push to `physics-platform-buildout` in logical commits that stage explicit paths, without force: for example the gate scope (`.env`), the Startup_Loader and its reporters, the tests, and the spec. Leave the maintainer's `src/components/atoms/app-button/` changes and other specs' files unstaged (Req 19.8)
+  - Stop for the maintainer. Ask the user if questions arise.
+  - _Requirements: 19.11, 19.12, 19.13, 19.14, 19.15, 19.16, 44.1, 44.2, 44.16, 44.20, 44.21, 44.22, 44.24, 44.26_
+
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster path; core implementation sub-tasks are never optional.
 - Each task references specific requirement sub-clauses for traceability; property tests reference their design property.
-- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), the Phase 2 follow-up checkpoints (22 and 24), checkpoint 18, checkpoint 27, and the tablet-round-2 checkpoint (33) stop for the maintainer. Checkpoint 18 stopped for a maintainer listening review of the audio and the textbook lobe shape; checkpoint 27 tidied up, did a tablet touch check, committed, and stopped for a listening review of the reworked audio tone and the per-source mix; checkpoint 33 closes the first hands-on tablet round and stops for the maintainer's next tablet round; checkpoint 35 closes the tablet round 2 retirement of the legacy Spawn and stops for the maintainer.
-- Tasks 34–35 are the tablet round 2 follow-ups, numbered 34 onward because 1–33 are used, and they run after checkpoint 33. Task 34.1 retires the legacy Spawn_Popover and Periodic_Picker (Requirement 43, design §36). Each retired control is mapped in the §36 table: the selects are the Element_Palette's rows, "+ Spawn" becomes the palette's Centre_Place, "+H⁺" is the palette's H at q = +1, "+OH⁻" is the Developer_Drawer catalog's OH⁻, and the picker's search, periodic layout, and greyed elements are dropped with reasons. Task 34 changes no kernel file, so checkpoint 35 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical. The round brief said Shift+click reads the Spawn selects (`spawnArmed`). Task 30.1 had already removed `spawnArmed`, and Shift+click reads the palette's `armed()`, so only the select mirror is removed. **Defaults to confirm:** the Centre_Place exists (alternative: drop "+ Spawn" outright) and uses the nearest Free_Point (alternative: the old random jitter).
+- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), the Phase 2 follow-up checkpoints (22 and 24), checkpoint 18, checkpoint 27, and the tablet-round-2 checkpoint (33) stop for the maintainer. Checkpoint 18 stopped for a maintainer listening review of the audio and the textbook lobe shape; checkpoint 27 tidied up, did a tablet touch check, committed, and stopped for a listening review of the reworked audio tone and the per-source mix; checkpoint 33 closes the first hands-on tablet round and stops for the maintainer's next tablet round; checkpoint 35 closes the tablet round 2 retirement of the legacy Spawn and stops for the maintainer; checkpoint 37 closes the tablet round 2 follow-up (the Startup_Loader and the gate scope) and stops for the maintainer.
+- Tasks 36–37 are the tablet round 2 follow-up (checkpoint 35 feedback, 2026-12-11), numbered 36 onward because 1–35 are used. They run after checkpoint 35.
+  - Task 36.1 adds the Startup_Loader (Requirement 44, design §38). The design traces the flash the maintainer saw to two causes. The vendored Tailwind Play CDN runtime builds its CSS asynchronously after the body is parsed. The light-DOM `floating-panel`, `app-toolbar`, and `developer-drawer` show their children in place until about 427 unbundled modules have loaded. Together they show the page heading, the HUDs, the drawer sections, and the About_Sheet's old header content.
+  - The boot also had no failure path: `client.ready` never rejects, so a failed Wasm fetch left an empty canvas.
+  - Task 36.2 excludes `.check/` from the File_Size_Gate (Requirement 19.15–19.18, design §37).
+  - Task 36 changes no Physics_Kernel file, so checkpoint 37 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical. The worker's one new message, `booting`, is posted only in its browser branch.
+  - **Defaults to confirm:**
+    - Keep the Tailwind runtime behind the loader. The alternative is a precompiled stylesheet.
+    - A 45 s Stage_Timeout.
+    - A 3 s font cap.
+    - Up to 2 s for the orbital layer before the first frame counts.
+    - Retry reloads the page.
+  - Playwright scripts: the existing ones wait on their own signals and may switch to Page_Ready (`html[data-ready]`). The two committed helpers add it in 36.1.
+- Tasks 34–35 are the tablet round 2 follow-ups, numbered 34 onward because 1–33 are used, and they run after checkpoint 33. Task 34.1 retires the legacy Spawn_Popover and Periodic_Picker (Requirement 43, design §36). Each retired control is mapped in the §36 table: the selects are the Element_Palette's rows, "+ Spawn" becomes the palette's Centre_Place, "+H⁺" is the palette's H at q = +1, "+OH⁻" is the Developer_Drawer catalog's OH⁻, and the picker's search, periodic layout, and greyed elements are dropped with reasons. Task 34 changes no kernel file, so checkpoint 35 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical. The round brief said Shift+click reads the Spawn selects (`spawnArmed`). Task 30.1 had already removed `spawnArmed`, and Shift+click reads the palette's `armed()`, so only the select mirror is removed. **Defaults to confirm:** the Centre_Place exists (alternative: drop "+ Spawn" outright) and uses the nearest Free_Point (alternative: the old random jitter). **Confirmed on 2026-12-11:** the maintainer keeps both as built ("That's fine, most of my testing will be on touch devices for this phase").
 - **File_Size_Gate timing (tablet round 2, Requirement 19.9–19.14, design §37).** This note amends how the file rules below and in tasks 19–33 apply; the completed tasks' text is not rewritten.
   - The `spec.js` line limits are a complexity gate. Each checkpoint runs it over the files changed since the previous checkpoint, after the feature's node and browser tests pass. Each changed file over its limit is decomposed (the §17 method) and the tests are re-run before the checkpoint commits.
   - During a task, a file over its limit is a flag in the task report (the file and its line count), not a blocker. The "sibling modules under the 150-line rule" and "must not grow past 150 lines" lines in tasks 19–32 now read this way.
   - What the checks enforce (measured 2026-12-08): `node scripts/spec.js code lines` limits `.js` and `.css` code files to 150 lines and skips test files; `node scripts/spec.js tests` limits test files to 300 lines; the docs line check limits `.md` files outside `.kiro/` to 500 lines.
   - The docs check runs through `check(ROOT, 'docs')`. `node scripts/spec.js docs` does not run it, because `scripts/spec.js` sends a first argument of `docs` to the clearstack docs tool.
   - Violations in files the round did not touch are listed and left alone. On 2026-12-08 these were 15 code files (`scripts/` and `.check/`), 1 test file (`scripts/validate/fidelity.test.js`), and 9 documents (`.check/`, `UPGRADE_TODO.md`, `docs/physics-engine.md`, `docs/physics-gaps.md`).
+  - **Scope (tablet round 2 follow-up, Requirement 19.15–19.18).** The gate covers only code, tests, and docs in the codebase. Task 36.2 adds `.check` to `SPEC_IGNORE_DIRS` in `.env`, which feeds all four checks; clearstack does not read `.gitignore`. Measured on 2026-12-11 by adding `.check` through the environment, the violations go from 25 to 16: code 15 → 12, tests 1 → 1, docs 9 → 3, and imports clean. The 16 left are all outside `src/`.
 - Tasks 28–33 are the tablet round 1 follow-ups (first hands-on tablet feedback), numbered 28 onward because 1–27 are used, and they run after checkpoint 27. They add no physics and change no kernel file: the gestures, grid, ghosts, scene editing, shell, renderer consistency, and audio all read Snapshots and the existing addAtom/removeAtom/Trap/Impulse Commands, so checkpoint 33 re-runs the Golden_Test, the start-of-feature hashes, and parity to confirm they stay byte-identical. The groups read: group 28 covers gesture arbitration and camera (items 1–3), group 29 the shell (items 5–7), group 30 scene editing (item 4), group 31 renderer consistency (item 8), and group 32 the audio follow-ups (item 9); each group ends with one optional `*` test sub-task for its properties, like 26.8. The physics roadmap (radiation, photon and X-ray emission, electrons) is parked for a separate maintainer discussion and is out of scope for this round.
 - The tablet round 1 plan review (2026-12-06) approved the plan and amended tasks 28.3, 28.4, 28.5, 29.1, 29.4, 30.1, 30.2, 30.3, and 33 in place; no task was added, removed, or renumbered, so the Task Dependency Graph is unchanged. Task 28.4 now owns the aspect-ratio-aware Zoom_Fit (`src/sim/renderFit.js`, zoom 1 = the Zoom_Fit, refit on every resize, orientation, fullscreen, header, dock, and 2D/3D change) and already runs before 28.3 (wave 62 before 63), so 28.3 imports `GHOST_MARGIN_FRAC` from it. The small-cluster framing first planned for 28.4 is dropped because no such framing exists in the code. Task 29.1 adds the Interaction_Contexts, the Explore_Tool, Fit_View, and the Tool_Chip before task 30 fills the Build context and adds the Mode_Chip.
 - Exploding erase: once the planned physics-expansion spec models nuclei (protons/neutrons/quarks), an Erase_Tool variant may release the atom's binding energy as an explosion that affects its neighbours; deferred to that spec.
@@ -859,7 +952,11 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     { "id": 79, "tasks": ["33"] },
     { "id": 80, "tasks": ["34.1"] },
     { "id": 81, "tasks": ["34.2"] },
-    { "id": 82, "tasks": ["35"] }
+    { "id": 82, "tasks": ["35"] },
+    { "id": 83, "tasks": ["36.2"] },
+    { "id": 84, "tasks": ["36.1"] },
+    { "id": 85, "tasks": ["36.3"] },
+    { "id": 86, "tasks": ["37"] }
   ]
 }
 ```

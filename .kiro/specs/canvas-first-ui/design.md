@@ -151,8 +151,27 @@ Each follow-up below records the recommended default and the alternatives the ma
 
 After checkpoint 33 the maintainer judged the Place_Tool and its Element_Palette far better than the legacy Spawn_Popover and its Periodic_Picker, which do not fit the current design, and asked for both to go. The maintainer also set when the file-size rule applies. Both changes stay in the UI and the process, so **no kernel file changes**; checkpoint 35 re-runs the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity to confirm they stay byte-identical. The round is built by task 34 and closed by checkpoint 35.
 
-1. **Retire the Spawn_Popover and the Periodic_Picker (Requirement 43, §36).** The Toolbar `spawn` item, its popover container, the page's `#spawnPopover` markup, the Periodic_Picker overlay, their bindings, CSS, the `atom-plus` icon, the Toolbar_Label, and their tests go. The Element_Palette already holds the armed element and charge (task 30.1) and only mirrors them into the two selects, so the state move is the removal of that mirror; Shift+click already reads the palette. Each retired control is mapped in the §36 table: the element and charge selects are the palette's rows already, "+ Spawn" becomes the palette's Centre_Place (the keyboard-only way to add an atom), "+H⁺" is the palette's H at q = +1, "+OH⁻" is the drawer catalog's OH⁻ entry, and the picker's search, periodic layout, and greyed elements are dropped with reasons. **Defaults to decide:** keep a Centre_Place (alternative: drop "+ Spawn" outright, leaving no keyboard-only add); place it at the Free_Point nearest the Fit_Rect centre (alternative: the old ±40 × ±30 px random jitter, which can stack atoms).
+1. **Retire the Spawn_Popover and the Periodic_Picker (Requirement 43, §36).** The Toolbar `spawn` item, its popover container, the page's `#spawnPopover` markup, the Periodic_Picker overlay, their bindings, CSS, the `atom-plus` icon, the Toolbar_Label, and their tests go. The Element_Palette already holds the armed element and charge (task 30.1) and only mirrors them into the two selects, so the state move is the removal of that mirror; Shift+click already reads the palette. Each retired control is mapped in the §36 table: the element and charge selects are the palette's rows already, "+ Spawn" becomes the palette's Centre_Place (the keyboard-only way to add an atom), "+H⁺" is the palette's H at q = +1, "+OH⁻" is the drawer catalog's OH⁻ entry, and the picker's search, periodic layout, and greyed elements are dropped with reasons. **Defaults to decide:** keep a Centre_Place (alternative: drop "+ Spawn" outright, leaving no keyboard-only add); place it at the Free_Point nearest the Fit_Rect centre (alternative: the old ±40 × ±30 px random jitter, which can stack atoms). **Confirmed on 2026-12-11:** the maintainer accepted the Centre_Place as built ("That's fine, most of my testing will be on touch devices for this phase").
 2. **File_Size_Gate timing (Requirement 19.9–19.14, §37).** Line count stands in for complexity: without a gate, files grow into tangles as features pile up, and nothing pushes back. The limits stay (code 150, tests 300, docs 500, after formatting). They become a gate each checkpoint runs after the feature's tests pass, decomposing any changed file over its limit before it commits. During a task, a file over its limit is a flag in the task report, not a blocker. §37 records what each check enforces, measured on 2026-12-08, including that `node scripts/spec.js docs` does not run the docs line check.
+
+### Tablet round 2 follow-up: start-up loader and gate scope (2026-12-11)
+
+After checkpoint 35 the maintainer gave three pieces of feedback. Task 36 builds the changes and checkpoint 37 closes the round. **No Physics_Kernel file changes.** The one Sim_Worker change is a `booting` message posted from the worker module in the browser, so checkpoint 37 re-runs the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity to confirm they stay byte-identical.
+
+1. **Centre_Place confirmed (Requirement 43, §36).** "That's fine, most of my testing will be on touch devices for this phase." The Centre_Place and its nearest-Free_Point rule stay as built, and the two Centre_Place defaults are closed.
+2. **File_Size_Gate scope (Requirement 19.15–19.18, §37).** "Definitely ignore scratch from spec checks, really only for code and tests and docs in the codebase and that's ignored." The gate drops `.check/` through `SPEC_IGNORE_DIRS` in `.env`. That one list feeds all four checks. Measured on 2026-12-11, the change takes the violations from 25 to 16: code 15 → 12, tests 1 → 1, docs 9 → 3, and imports clean before and after.
+3. **Startup_Loader (Requirement 44, §38).** The maintainer saw old UI elements, the developer panel, and a header before the canvas took over, and asked for a loader. Reading the boot path found two causes:
+   - The Tailwind Play CDN runtime builds its utility CSS asynchronously after the body is parsed, so the first paint has none of it.
+   - The light-DOM custom elements show their children in place until their modules, about 427 unbundled files, have loaded.
+
+   The page also has no failure path: a Wasm_Build fetch that fails inside the Sim_Worker leaves an empty canvas forever. The design puts an inline Startup_Loader first in `<body>` and hides everything else with inline CSS until Page_Ready. The loader reports six Boot_Stages from a pure model and shows a message with a Retry button on a failure or a 45 s Stage_Timeout. It sets `<html data-ready>` once after the first frame and records the stage times as performance marks.
+
+   **Defaults to confirm:**
+   - Keep the Tailwind runtime behind the loader. The alternative is a precompiled stylesheet.
+   - A 45 s Stage_Timeout.
+   - A 3 s cap on the web fonts.
+   - Up to 2 s for the orbital layer before the first frame counts.
+   - Retry reloads the page.
 
 ## Architecture
 
@@ -198,6 +217,12 @@ Three loops, as today: the interaction loop (pointer events → Commands) on the
 - **Phase 2 follow-ups** (task 25, textbook lobe style) touch `scripts/orbitals/` (a second committed textbook fit set, or an analytic polar silhouette module), the `src/sim/splat/` lobe shape and style modules (`splatLobeStyle.js`, the lobe shaders and the Canvas lobe path), the `ui.view` record (`lobeStyle`) and `sandboxViewPersist.js`, the Developer_Drawer Lobe_Style switch in `src/index.html`, the illustrative label (`orbital-label.js`/`splatLabel.js`), and the `scripts/diag/orbitalGallery*.js` harness. No kernel file changes.
 - **Phase 3** adds: the Audio_Engine in `src/utils/audioSynth*.js` and its sibling modules (the Master_Bus and voice budget, the Snapshot event extraction and aggregation, the temperature-driven Ambient_Bed, the spatial/focus panning, and the Audio_Mixer), the Toolbar Audio toggle wiring, and a `scripts/diag/` WAV feedback renderer writing to `.check/`. It reads Snapshots only and touches no kernel file.
 - **Tablet round 1 follow-ups** (tasks 28–33) touch: the pointer router and gesture model (`src/pages/sandbox/sandboxFieldRoute.js`, `sandboxFieldGesture.js`, a new `sandboxFieldArbiter.js`) and the camera (`sandboxFieldCamera.js`, a new `sandboxFieldCameraLimit.js`); the Canvas_Renderer grid, scale bar, box boundary, and ghost passes (new `src/sim/renderGrid.js`, `renderScaleBar.js`, `renderGhost.js`; `rendererFrame.js`, `renderer.js`, `rendererAtomPass.js`, `rendererBonds.js`); the Place_Tool and Erase_Tool (`src/sim/trapToolRegistry.js`, new `src/sim/sceneEdit*.js` and a palette component, routed through the existing `atomManager.js`/`wasmBridgeCommands.js`/`simCoreSceneCmds.js`); the Toolbar labels, handle, brand button, and overflow fix (`src/utils/toolbarItems.js`, `src/components/organisms/app-toolbar/*`, `src/index.html`); the Floating_Panel grip, direct-transition buttons, and Panels_Menu (`src/components/molecules/floating-panel/*`, `src/utils/panelState.js`, `sandboxPanels.js`); the Renderer_Readout and Canvas_LOD (`src/sim/splat/splatChoice.js`, a new `splatLod.js`, `sandboxOrbitals.js`, the drawer); and the audio arm and Tool_Channel (`src/utils/audioChannels.js`, `audioPrefs.js`, a new `audioTool.js`, `audio-mixer`). No kernel file changes.
+- **Tablet round 2 follow-up** (task 36) touches the following. No kernel file changes.
+  - The page order and inline loader: `src/index.html`.
+  - The boot-stage model and controller: new `src/utils/bootStages.js` and `src/pages/sandbox/sandboxBoot*.js`.
+  - The stage reporters: `src/pages/sandbox/sandbox-view.js`, `src/sim/wasmBridge.js`, `src/sim/simClient.js`, `simClientInbox.js`, `simClientPort.js`, the browser branch of `src/sim/simWorker.js`, and `src/sim/presets.js`.
+  - Two committed Playwright wait helpers (`scripts/perf/perfProbe.js`, `scripts/diag/orbitalGalleryPage.js`) and the `shellFrame` helper of `app-toolbar-brand.test.js`.
+  - The `SPEC_IGNORE_DIRS` line of `.env`.
 
 ### Frame pipeline (kernel, with Traps)
 
@@ -1424,6 +1449,7 @@ Audio is off and the enable is never stored (`SimState.audioEnabled` starts fals
   - *Control.* One 44 px button after the Charge row (`sandboxPaletteView.js`), icon `map-pin-plus`, label "Place at centre", named "Place O at the centre of the view" with the armed symbol. It is one more roving stop, after the element grid and the Charge row. Activating it keeps the palette open and focus on the button, so repeated presses add more atoms.
   - *No Free_Point.* The palette gains a `role="status"` `aria-live="polite"` line, empty until a Centre_Place finds no Free_Point. It then reads "No free spot in view: zoom out or erase some atoms", and the next successful placement or palette render clears it (Req 43.9).
   - **Default to confirm:** the Centre_Place exists (alternative: drop "+ Spawn" and leave keyboard-only users no way to add an atom); nearest Free_Point (alternative: the old random jitter).
+  - **Confirmed (2026-12-11).** The maintainer keeps both as built: "That's fine, most of my testing will be on touch devices for this phase."
 - **Hint (Req 43.11).** `paletteChildren` takes the pointer profile (`devicePointer()`). On a fine pointer the hint reads "Pick an element, then tap empty space, or Shift+click anywhere"; on a coarse pointer it stays as built.
 - **Overflow and row layouts.** Removing one 44 px button gives the row about 48 px back. The expected effect is that Cool returns to the row at 768 × 1024, Reset returns at 1024 × 768, and the 390 px More list loses Spawn. Task 34.1 re-measures these in the page and records them here as built.
 - **No kernel change (Req 43.18).** Every placement still uses the existing addAtom Command.
@@ -1467,7 +1493,9 @@ Audio is off and the enable is never stored (`SimState.audioEnabled` starts fals
 | 500 lines | `.md` documents outside `.kiro/` | `node --input-type=module -e "import { check } from '@techninja/clearstack/lib/check.js'; await check(process.cwd(), 'docs');"` ("Docs (max 500 lines)") | `SPEC_DOCS_MAX_LINES=500`, `SPEC_DOCS_EXTENSIONS=.md`, `SPEC_DOCS_IGNORE=.kiro/` |
 
 - **The docs check is not `spec.js docs`.** `scripts/spec.js` sends a first argument of `docs` to the clearstack docs tool (`isDocs`), not to the line check, so `node scripts/spec.js docs` does not count lines. The line check runs alone through `check(ROOT, 'docs')`, as in the table, or from the interactive menu. Running it changed nothing in the working tree.
-- **Scope.** Every check scans the repository except `SPEC_IGNORE_DIRS` (`node_modules`, `src/vendor`, `.git`, `.configs`, `wasm-kernel/target`, `wasm-kernel/pkg`). The `.check/` scratch tree is scanned too, so its copies appear as violations. The `.kiro/` spec documents are not gated by the docs check.
+- **Scope.** Every check scans the repository except `SPEC_IGNORE_DIRS` (`node_modules`, `src/vendor`, `.git`, `.configs`, `wasm-kernel/target`, `wasm-kernel/pkg`, and, since task 36.2, `.check`). The `.kiro/` spec documents are not gated by the docs check. Until 2026-12-11 the `.check/` scratch tree was scanned too, so its copies appeared as violations.
+  - *Files scanned (task 36.2, 2026-12-11; with `.check/` scanned in brackets).* `code lines` 720 (737), `tests` 299 (309), docs 80 (93). The 40 dropped files are 17 code, 10 test, and 13 Markdown files under `.check/`.
+  - *`imports` is unaffected by the change.* It reads only `.js` files under `src/`, so its 428 files never included `.check/`.
 - **Baseline on 2026-12-08, before task 34.** All of these predate the round and fall under Req 19.13.
   - `code lines`: 15 violations, 3 under `.check/` and 12 under `scripts/` (for example `scripts/validate/tests/phaseB.js`, 391 lines). None are under `src/`.
   - `tests`: 1 violation, `scripts/validate/fidelity.test.js` (405 lines).
@@ -1478,6 +1506,204 @@ Audio is off and the enable is never stored (`SimState.audioEnabled` starts fals
   - Each changed file over its limit is split by responsibility with the §17 method: sibling modules, the original path re-exporting its public names. The tests are re-run before the commit (Req 19.12). A reported file that nothing in the round touched is listed and left alone (Req 19.13).
 - **Why.** The maintainer's reasoning: line length stands in for complexity, as the linting standards use it, and lines pile up as logic accumulates. Tests and documents carry more boilerplate, so they get more lines. Without a gate files grow into spaghetti, and tech debt grows by default. Enforcing the gate at every step blocked feature work that was not yet tested, so it now runs once per checkpoint.
 - **Effect on the plan.** The completed tasks' "sibling modules under the 150-line rule" and "must not grow past 150 lines" lines now read as flags under this timing; their text is not rewritten. `node scripts/spec.js all` is still never run from a task (Req 19.6).
+- **Scope amendment (2026-12-11; Req 19.15–19.18).** The maintainer: "Definitely ignore scratch from spec checks, really only for code and tests and docs in the codebase and that's ignored."
+  - *How clearstack scopes a check.* Clearstack does not read `.gitignore`. Each line check walks the repository and skips a folder whose name, relative path, or path prefix is in `SPEC_IGNORE_DIRS` (`findFiles` in `@techninja/clearstack/lib/spec-scan.js`). `loadConfig` builds that list once (`lib/spec-config.js`). It feeds `code lines`, `tests`, and the docs check. It also feeds the repository's `imports` override in `clearstack.spec.js`, which calls `checkImports(root, loadConfig(root).ignore, …)`. One entry therefore covers all four checks.
+  - *Where the setting lives.* `SPEC_IGNORE_DIRS` is on line 8 of the tracked `.env`, and `.check` is added there. The git-ignored `.env.local` repeats the list, and `loadConfig` merges the `.env`, `.env.local`, and environment lists, so `.env` alone is enough and `.env.local` stays as it is. The entry is `.check` with no trailing slash, because the match compares folder names and paths. `SPEC_DOCS_IGNORE` (`.kiro/`) is the wrong place: it filters the docs check only. `clearstack.spec.js` has no scope setting of its own.
+  - *Other git-ignored folders (2026-12-11).*
+    - `node_modules`, `src/vendor`, `wasm-kernel/target`, and `wasm-kernel/pkg` are listed already.
+    - `wasm-kernel/target-t540` and `wasm-kernel/target-t540b` hold no `.js`, `.css`, or `.md` file, so they add no violation and stay unlisted. Under Req 19.17 they are added if one ever does.
+    - `tmp/`, `test-results/`, `playwright-report/`, and `scenes/` do not exist.
+    - `.check/` holds 40 gated files.
+- **Baseline on 2026-12-11, before and after the scope amendment (Req 19.18).** Task 36.2 ran the four checks before and after the `.env` change (logs in `.check/cfui-36.2/`). The counts equal the earlier dry run, which added `.check` through the environment without changing a file.
+
+  | Check | Before | After | Files scanned, before → after | Dropped out |
+  |---|---|---|---|---|
+  | `code lines` | 15 | 12 | 737 → 720 | `.check/cfui-22/pretty-toolbarItems.js` (155), `.check/cfui-24/pretty-toolbarItems.js` (163), `.check/subatomic-1.2/vendor-before/wasm_kernel.js` (804) |
+  | `tests` | 1 | 1 | 309 → 299 | none; `scripts/validate/fidelity.test.js` (405) remains |
+  | docs | 9 | 3 | 93 → 80 | the six `.check/cfui-18/*.md` copies: `head-design.md` (1163), `head-requirements.md` (584), `headpretty-design.md` (1197), `headpretty-requirements.md` (585), `nowpretty-design.md` (1382), `nowpretty-requirements.md` (634) |
+  | `imports` | clean | clean | 428 → 428 | none |
+
+  The 16 left are all outside `src/` and predate the round, so they fall under Req 19.13: listed at each checkpoint and left unchanged.
+  - Code (12, all under `scripts/`): `diag/eeqbc-dataset.js` (223), `golden/capture-start.js` (257), `validate/fidelity.js` (197), `validate/fidelityMetrics.js` (152), `validate/parse.js` (215), `validate/reference.js` (203), `validate/registryRun.js` (152), `validate/tests/baseline.js` (151), `validate/tests/phaseA1.js` (217), `validate/tests/phaseA2.js` (172), `validate/tests/phaseB.js` (391), `validate/tests/phaseBT48.js` (164).
+  - Tests (1): `scripts/validate/fidelity.test.js` (405).
+  - Docs (3): `UPGRADE_TODO.md` (1178), `docs/physics-engine.md` (506), `docs/physics-gaps.md` (797).
+- **As built (task 36.2, 2026-12-11).**
+  - *The change.* Line 8 of `.env` now ends `…,wasm-kernel/pkg,.check`. Nothing else in `.env` changed, and `.env.local`, `SPEC_DOCS_IGNORE`, and `clearstack.spec.js` are as they were. `loadConfig` now returns the seven-entry list (`node_modules`, `src/vendor`, `.git`, `.configs`, `wasm-kernel/target`, `wasm-kernel/pkg`, `.check`). The shell environment sets no `SPEC_IGNORE_DIRS`.
+  - *No other route to the setting.* `scripts/spec.js` reads it only through clearstack's `loadConfig`, `buildChecks`, and `check`. `clearstack.spec.js` reads it only through `loadConfig(root).ignore` in its `imports` override, which replaces the built-in `imports` check of the same key.
+  - *Other readers of the list.* These now skip `.check/` as well, and none of them is part of the File_Size_Gate. The stylelint command takes only the list's `src/` entries, so it is unchanged.
+    - the `code i18n` check;
+    - the JSDoc type checks, whose jsconfig `exclude` gains `.check/**`;
+    - the `check watch` file watcher, which drops any changed path containing `.check` (no tracked path contains that text);
+    - clearstack's `report.js` summary.
+  - *The `tables` scope is unaffected.* `scripts/tables/subatomic/check.js` and `scripts/tables/elements/check.js` read fixed paths and never call `findFiles`. Their raw-source caches are under `.check/tables/` and are still read. After the change, `node scripts/spec.js tables` passed both checks. Run alone, the subatomic check compared against the cached sources (it did not print "raw sources not cached"), and the elements check reported "↔ the cached PAL.java".
+  - *Other git-ignored folders (Req 19.17).* `git ls-files --others --ignored --exclude-standard --directory` lists `.check/`, `node_modules/`, `src/vendor/hybrids/`, `src/vendor/tailwind/`, `wasm-kernel/pkg/`, `wasm-kernel/target/`, `wasm-kernel/target-t540/`, and `wasm-kernel/target-t540b/`, plus the files `.env.local` and `src/icons.json`. Only `target-t540` and `target-t540b` are unlisted, and `findFiles` finds 0 `.js`, `.css`, or `.md` files in each, so nothing else was added.
+  - *Dev server.* `npm run dev` watches `.env` through `--env-file`. Its child process restarted 1 s after the write (`.env` modified 22:09:09, child started 22:09:10). The parent `node --watch` process kept running. `/sandbox` answered 200 on the first probe, at 22:12:15, so the restart itself was not timed.
+  - *Deviations.* None.
+- **Checkpoint 37 (2026-12-12).** The gate ran over the 89 files changed since checkpoint 35 (`685dfc3`), which include subatomic-expansion tasks 3.17 and 3.1 and the maintainer's two `app-button` files, after the node (1 233) and browser (234) tests passed. No changed file is over its limit: the largest code files are `scripts/parity/composition.js` (150), `scripts/perf/perfProbe.js` (149), `scripts/diag/orbitalGalleryPage.js` (147) and `src/sim/wasmBridge.js` (147); the largest test file is `src/sim/simCoreCompCmds.test.js` (252); the largest gated documents are `docs/physics-subatomic-composition.md` (442) and `README.md` (431). Prettier reports every changed `.js` file clean, so no split was needed. The whole tree reports the 16 listed above and nothing else: code 12, tests 1, docs 3, and `imports` clean over 438 files. They are untouched and left as they are (Req 19.13).
+
+### 38. Startup_Loader and the start-up flash (tablet round 2 follow-up, task 36.1; Req 44)
+
+**Findings from the code (2026-12-11).** These come from reading `src/index.html`, the boot path, and the vendored runtime. The throttled frame-by-frame capture is checkpoint 37's.
+
+| Suspected cause | Verdict | Evidence | What shows before the app is ready |
+|---|---|---|---|
+| A Tailwind runtime that styles only after its script runs | **Confirmed, the main cause** | `index.html:9` loads `/vendor/tailwind/tailwind.js`, a parser-blocking classic script. It is the Tailwind Play CDN 3.4.17 (407 KB), vendored by `scripts/vendor-deps.js:24` from `cdn.tailwindcss.com/3.4.17`. It builds the utility CSS in the page: a MutationObserver on `<html>` runs an async PostCSS build over every class in the document, and only then appends its `<style>` to `<head>` (the last statement of `tailwind.js`). The browser paints the parsed body before that build lands. `app-toolbar-brand.test.js:46-47` already polls for it ("Tailwind writes its styles after load"). | No utility class works yet. The `.sr-only` page heading (`index.html:49`) shows as a large "Quantum Atomic Sandbox" heading. The HUDs hidden only by the `hidden` class show: "⏱ 1.0×" (`:66`), "Classic Experiment Staged · Awaiting Eₐ" (`:67-76`), and "Bond Strain" (`:78-81`). The overlay layers are not positioned (`absolute inset-0` on `#canvasContainer` `:64`, `#panelLayer` `:85`, `#drawerMount` `:209`, `#toolbarMount` `:363`), so their content stacks in normal flow. |
+| Drawer, panel and toolbar markup showing before their custom elements upgrade | **Confirmed** | The components render to light DOM (`shadow: false`, `developer-drawer.js:111-113`). Until an element is defined and its first render moves its children (`developerDrawerSlot.js`, `floatingPanelSlot.js`, `appToolbarSlot.js` `adopt`), the children render in place. `floating-panel` and `app-toolbar` are `display: contents` (`floating-panel.css:7-8`, `app-toolbar.css:6-7`). `developer-drawer` is a 32 rem absolutely placed box (`developer-drawer.css:5-11`), and its `.dd` background exists only after render. All four elements are defined by static imports of `sandbox-view.js`. That graph is about 427 unbundled modules and 1.6 MB of source, at least 9 fetch rounds deep (breadth-first import depth 8, measured 2026-12-11). | The panel bodies (`index.html:99-204`): "Tap an atom to select its molecule…", Species, and the reaction log with "Clear log". The whole Developer_Drawer content (`:223-359`): the Renderer readout, the Bath & forces sliders, the Render toggles, the Audio mixer, the quark and Morse canvases, and the Molecule JSON catalog. This is the "dev panel". |
+| The old header and readout ids now in the About_Sheet | **Confirmed (a case of the row above)** | `#aboutSheet` (`index.html:375-399`) holds the former `#appHeader` content and ids. It renders in flow until `app-toolbar` moves it into the Brand_Button popover. | The Ψ² logo, "Quantum Atomic Sandbox", the subtitle, and Solution pH, Bond ΣE, and Last ΔH. This is the "old header". |
+| Content shown before `hidden` attributes are set by JS | **Ruled out as a separate cause** | Markup that starts hidden carries the `hidden` attribute in the HTML: `inspDetail` (`:103`), `inspUnsupported` (`:160`), `inspCompTip` (`:176`), the readout hint (`:230`), and `gaussianWhy` (`:290`). The UA stylesheet hides these from the first paint. What leaks is the Tailwind `hidden` class (row 1). A panel the user closed shows until `floating-panel` restores `closed` on mount (row 2). | Nothing beyond rows 1 and 2. |
+| The canvas sized only after boot | **Confirmed, minor** | `#simCanvas` keeps its 300 × 150 default until `resizeCanvases()` runs at DOMContentLoaded (`sandbox-view.js:95`, `sandboxCanvas.js:20-30`). That call measures `#canvasContainer`, which has its full size only once the Tailwind `absolute inset-0` applies. A build that lands later resizes and refits through the ResizeObserver (`sandboxCanvas.js:61-67`). The render loop starts at DOMContentLoaded (`sandbox-view.js:120`) and draws empty frames until the Sim_Worker is ready. | A small or empty canvas, then a jump to full size. |
+| Web fonts arriving late | **Confirmed, minor, and it can delay the first paint** | `index.html:12-14` loads the Google Fonts stylesheet from another origin, render-blocking, with `display=swap`. Text first paints in the fallback face and swaps later. An unreachable fonts origin holds the first paint until the request fails. | Text reflow in the Toolbar labels and panel titles when the fonts arrive. |
+
+Other findings:
+
+- **Failures show nothing.**
+  - `initWasm` (`wasmBridge.js:53-83`) catches only an error thrown while it starts the worker, and logs it.
+  - `client.ready` (`simClient.js:56-58`) resolves on the worker's `ready` message and has no reject path. The page adds no Worker `error` listener (`simClientPort.js:19-31`).
+  - So a failed Wasm_Build fetch inside the worker (`await kernel.default()`, `simWorker.js:52`) or a worker module that fails to load leaves the page waiting forever on an empty canvas, with no timeout.
+  - An unknown boot scene makes `wasmLoadScene` return null with a console warning (`wasmBridge.js:114-117`).
+- **Background.** `index.html:8` already sets the page background inline, so the first paint is dark, not white.
+- **Existing readiness signals.** The committed Playwright helpers poll `wasmReady() && lastView()?.atoms.length > 0`: `scripts/perf/perfProbe.js:19-26`, and `scripts/diag/orbitalGalleryPage.js:53-60`, which also waits for `pageOrbitals()`. The `.check/cfui-*/live.mjs` scratch copies do the same.
+- **Live reload.** `index.html:412-416` starts it from its own module script. Its Live_Reload_Pill is a fixed `#liveReloadPill` at `z-index: 60`, appended to `<body>` (`liveReload.js:84-110`).
+
+**Design.**
+
+- **Page order (Req 44.1–44.3).** `src/index.html` becomes:
+  1. `<head>`: the meta tags, the title, the icon, one inline `<style id="bootCss">` (the critical CSS, replacing the one-line style at `:8`), and the importmap. No external stylesheet or script stays in `<head>`.
+  2. `<body>`: first `#startupLoader`, styled only by `#bootCss`, with a system font stack and an inline SVG. Then the moved resources in their current order: `tokens.css`, `components.css`, the fonts preconnects and stylesheet, and the Tailwind `<script>`. Then the page heading and `#appShell` as today, then the module scripts.
+  - Stylesheet links are allowed in `<body>` (`stylesheet` is a body-ok link type). Every element after the loader is hidden by `#bootCss`, so the loader paints as soon as its HTML arrives, whatever the browser does with in-body stylesheets.
+  - The Tailwind runtime scans the whole document on every build (`document.querySelectorAll("[class]")`), so moving its script after the loader misses no class.
+- **Hide until Page_Ready (Req 44.2).** `#bootCss` holds `html:not([data-ready]) body > :not(#startupLoader, #liveReloadPill) { visibility: hidden }`.
+  - `visibility` keeps the layout, so the canvas, the Floating_Panels, and the Toolbar_Overflow measure the real page while hidden.
+  - Hidden elements take no pointer events and no focus, and they leave the accessibility tree.
+  - No file in `src/` sets `visibility: visible` (searched 2026-12-11), so no descendant can show through.
+  - Anything appended to `<body>` during boot is hidden too, except the Live_Reload_Pill.
+- **Boot_Stages (Req 44.4–44.6).** Every stage also fails if it stays the stage in progress longer than the Stage_Timeout.
+
+  | Order | Key | Label | Done when | Failed when |
+  |---|---|---|---|---|
+  | 1 | `styles` | Styling the page | All of: `tokens.css` and `components.css` have loaded; the Tailwind utilities are attached (probe: the `.sr-only` heading computes `position: absolute`); the fonts stylesheet has loaded and `document.fonts.ready` has resolved, or 3 s have passed since the boot module ran (fallback fonts are not a failure) | a page stylesheet fires `error`, or `window.tailwind` is missing once the parser has passed its script |
+  | 2 | `app` | Loading the app | `sandbox-view.js`'s DOMContentLoaded handler has bound the page (`bindEvents`, `mountHud`), and `app-toolbar`, `floating-panel`, `developer-drawer`, and `lab-gallery` are defined | the app `<script type="module" id="appScript">` fires `error`, meaning a module in its graph failed to fetch or parse |
+  | 3 | `worker` | Starting the simulation worker | the Sim_Worker posts `booting`, its first message, sent once its modules have loaded and before it fetches the Wasm_Build | the Worker fires `error` |
+  | 4 | `kernel` | Loading the physics kernel | the Sim_Worker posts `ready`: the Wasm_Build is fetched and instantiated | the Worker fires `error` (for example the rejected `await kernel.default()` of a failed Wasm fetch), or the worker posts `error` before `ready` |
+  | 5 | `scene` | Loading the scene | the boot scene's first Snapshot is mirrored into `SimState`, on either boot path of `sandbox-view.js:104-113` (the rehydrate, or the second `loadPreset`) | the load resolves with no scene (`wasmLoadScene` returns null) or rejects |
+  | 6 | `frame` | Drawing the first frame | `loop()` draws a frame after stages 1–5 are done, once the orbital layer's `ready()` has settled or 2 s have passed since `scene` | the Stage_Timeout only |
+
+- **Model (`src/utils/bootStages.js`, new, pure).** `createBoot(stages, { timeoutMs })` returns `{ done(key, now), fail(key, cause), tick(now), state() }`.
+  - `state()` gives each stage's state, `current` (the index of the first stage not done), `failed` (`{ key, cause }` or null), and `ready`.
+  - A `done` may arrive in any order and more than once.
+  - A `frame` report counts only once stages 1–5 are done. An earlier one is ignored, and the page reports again on the next frame.
+  - The first failure is terminal: later reports change nothing.
+  - `ready` becomes true once, on the accepted `frame` report.
+  - `tick(now)` fails the current stage, with the cause `timeout`, once it has been current for longer than `timeoutMs`.
+  - Property 56.
+- **Controller (`src/pages/sandbox/sandboxBoot.js`, new; sibling modules such as `sandboxBootStyles.js` if it passes 150 lines).**
+  - It is loaded by its own `<script type="module" src="/pages/sandbox/sandboxBoot.js">`, placed before the app script. Deferred module scripts run in document order, so it runs before `sandbox-view.js`. Its graph is the model only, so it runs within a few fetches after the parse ends.
+  - It exports `bootDone(key)` and `bootFail(key, cause)`. Page modules import them as `#pages/sandbox/sandboxBoot.js`, the same URL, so the page shares one instance.
+  - It renders `state()` into the loader and runs `tick` once a second until ready or failed.
+  - It listens for `error` on `#appScript` and checks the stylesheets and `window.tailwind`.
+  - It hides the static fallback hint (below) as soon as it runs.
+  - On `ready` it sets `<html data-ready>` and sets `aria-busy="false"` on `#appShell` in the same task, then fades the loader.
+- **Reporters.**
+  - `sandbox-view.js` reports `app` at the end of its binding block, `scene` after the boot load on both paths, and `frame` from `loop()` after `renderFrame()`. After Page_Ready the frame report costs one boolean test.
+  - `initWasm(onReady, hooks)` (`wasmBridge.js`) takes `{ onStage, onFail }`. `sandbox-view.js` passes the boot functions, so `src/sim/` never imports a page module.
+  - `simClientPort.js` forwards the Worker's `error` and `messageerror` events. `simClient.js` rejects `ready` on them, so the catch in `initWasm` runs and reports `kernel` failed with the event's message.
+  - `simClientInbox.js` handles the new `booting` message by calling `onStage('worker')`.
+  - `simWorker.js` posts `{ type: 'booting' }` in its browser branch before `await kernel.default()`. The node branch, which the Parity_Harness drives, is unchanged. The inbox already ignores unknown types (`default:`).
+  - `loadPreset` (`presets.js`) returns the promise of its load. Callers that ignore the promise are unchanged.
+- **Page_Ready and the fade (Req 44.9–44.12).** `#bootCss` holds `html[data-ready] #startupLoader { opacity: 0; pointer-events: none; transition: opacity 250ms ease-out }`.
+  - The loader gets `hidden` on `transitionend`, or 400 ms after Page_Ready if no `transitionend` arrives.
+  - Under Reduced_Motion it gets `hidden` at once.
+  - The shell shows in the frame the attribute is set, under the fading loader, and takes input at once.
+- **The loader (Req 44.4, 44.7, 44.8, 44.13–44.15).**
+  - *Layer.* A fixed full-viewport layer on `#060913` at `z-index: 55`, over the Lab_Gallery (50) and under the Live_Reload_Pill (60), with a centred column at most 22 rem wide.
+  - *Figure.* An inline SVG atom: a nucleus and three tilted elliptical orbits, each with an electron, turned by CSS `@keyframes`. Under `prefers-reduced-motion: reduce` the orbits stand still.
+  - *Text.* The title "Quantum Atomic Sandbox", then a `<p role="status" aria-live="polite">` stage line, for example "Loading the physics kernel (4 of 6)". The six stages follow as an `<ol>`, each with its label and a state word and mark: ○ waiting, ◐ in progress, ✓ done, ✕ failed.
+  - *Name.* The container is `role="group"` with `aria-label="Starting Quantum Atomic Sandbox"`. `#appShell` starts with `aria-busy="true"`.
+  - *Static first state.* The markup starts with `styles` in progress, so the loader is right before any script runs.
+  - *Size.* Text is at least 14 px, and the column fits 390 × 844 without scrolling.
+- **Failure and Retry (Req 44.16–44.20).**
+  - *Message.* On the first failure the stage line and the list mark the failed stage. A `role="alert"` block reads "Couldn't finish: {label}" and gives the cause in plain words: "the physics kernel didn't download", "it took longer than 45 s", or "the scene didn't load". It ends with "Check the connection, then retry."
+  - *Retry.* The button is at least 44 × 44 px and named "Retry: reload the sandbox". It takes focus and calls `location.reload()`. A reload keeps the URL and its query, so a `?live=` value survives.
+  - *Console.* One `console.error('[qas] boot failed:', key, cause)`.
+  - *Page.* The shell stays hidden behind the loader, so a failed start never shows a half-drawn page.
+  - *Fallback with no controller.* If `sandboxBoot.js` itself fails to load, nothing would update the loader. The static markup therefore holds a "Still starting? Reload the page" link (`href=""`, the same URL), shown by a CSS animation delay 60 s after load with no script. The controller removes it as soon as it runs.
+- **Stage_Timeout.** 45 s for every stage, counted from the moment the stage becomes current.
+  - The whole boot under the checkpoint's throttled profile is estimated at 20–25 s. That covers about 2.6 MB uncompressed (the modules, the 548 KB Wasm_Build, and the 407 KB runtime) at 180 kB/s, plus about 10 round trips of 562 ms. The server does not compress.
+  - Task 36.1 records the measured stage times. The timeout stays at least twice the slowest stage measured under throttling.
+- **Live reload (Req 44.21, 44.22).** The pill is excluded from the hide rule and sits above the loader. `liveReload.js` and its `?live=` handling are unchanged. A reload request during boot on localhost reloads the page, as before.
+- **Timing (Req 44.23, 44.24).**
+  - Each accepted `done` adds `performance.mark('qas:boot:<key>')`, timed from navigation start. Page_Ready adds `qas:ready` and logs one line, for example `[qas] boot: styles 410 ms · app 1210 ms · worker 1290 ms · kernel 1650 ms · scene 1720 ms · frame 1760 ms`. These numbers are illustrative.
+  - Playwright reads the marks with `performance.getEntriesByType('mark')`.
+  - Task 36.1 fills the table under "As built", and checkpoint 37 re-measures it.
+- **Playwright amendment (Req 44.25).**
+  - The existing scripts wait on their own signals and may switch to Page_Ready.
+  - Their signal (the Sim_Worker ready and a drawn view with atoms) can come true a frame or more before Page_Ready, while the shell is still hidden. So `waitReady` in `perfProbe.js` and the sandbox wait in `orbitalGalleryPage.js` add `document.documentElement.hasAttribute('data-ready')`. Both files are near 150 lines, so either may become a checkpoint flag.
+  - The `.check/` scratch scripts are left as they are.
+  - `shellFrame` in `app-toolbar-brand.test.js` runs no boot script, so it marks its iframe's `<html data-ready>` to lay out the shell as before.
+- **No kernel change (Req 44.26).** The `booting` message is posted by the Sim_Worker module, not by the Physics_Kernel, and only in the browser.
+- **Defaults to confirm.**
+  - *Tailwind.* Keep the Tailwind runtime and hide the page behind the loader until its build lands. Alternative: precompile the utilities into a static stylesheet at vendor time (the Tailwind CLI in `scripts/vendor-deps.js`). That removes the async gap and the 407 KB parse, but `src/` would then need a rebuild for every new class, and the current dev loop has no build step.
+  - *Timings.* The Stage_Timeout of 45 s and the 3 s font cap.
+  - *Orbital wait.* Up to 2 s for the orbital layer before the first frame counts. Alternative: count the first glow frame and let the clouds swap in after Page_Ready.
+  - *Retry.* Retry reloads the page. Alternative: restart the worker in place, which would mean tearing down a half-started worker and its bindings.
+- **Not in this round.**
+  - `<link rel="modulepreload">` for the 427-module graph (clearstack ships `lib/build-modulepreload.js`), which would cut the fetch rounds.
+  - Self-hosted fonts.
+
+  Either would shorten the boot. Neither is needed to remove the flash.
+- **Residual.**
+  - A class that no element used before Page_Ready gets its style one Tailwind build late, as today. This happens when an element first renders after Page_Ready, for example in a Floating_Panel list refresh.
+  - Checkpoint 37's capture runs 1 s past Page_Ready to look for this. If it finds unstyled content there, a "runtime settled" check (the runtime's `<style>` unchanged for two frames) is added before Page_Ready.
+- **As built (task 36.1).** Measured 2026-12-12 on the served sandbox (headless Chromium, the noReload hook, a fresh context per run; scratch scripts and frames in `.check/cfui-36.1/`).
+  - *Files.* New: `src/utils/bootStages.js` (100 lines, the model), `src/pages/sandbox/sandboxBoot.js` (140, the controller), `sandboxBootView.js` (88, the rendering), `sandboxBootStyles.js` (104, the `styles` probe), and `sandboxBootReport.js` (73, the page reports and the `initWasm` hooks). Changed: `src/index.html`, `sandbox-view.js` (129), `wasmBridge.js` (147), `simClient.js` (142), `simClientPort.js` (41), `simClientInbox.js` (61), `simWorker.js` (79), `presets.js` (60), `scripts/perf/perfProbe.js` (149), `scripts/diag/orbitalGalleryPage.js` (147), and `app-toolbar-brand.test.js` (194). Every code file is under its limit.
+  - *Measurements.* "Before" is the page at the start of the task, where the first frame is the helpers' old signal (worker ready and a drawn view with atoms) and the first paint shows the legacy content. "Loader visible" is the first animation frame in which `#startupLoader` passes `checkVisibility`; the first contentful paint is within 15 ms of it.
+
+    | Viewport | Throttling | Loader visible (ms) | Page_Ready, first frame (ms) | Before: first paint, first frame (ms) |
+    |---|---|---|---|---|
+    | 1024 × 768, touch | none | 86 | 515 | 279, 564 |
+    | 1024 × 768, touch | CPU 4×, network 3G | 725 | 59 466 | 6 748, 58 736 |
+    | 1280 × 800, mouse | none | 84 | 543 | 242, 459 |
+    | 1280 × 800, mouse | CPU 4×, network 3G | 730 | 59 482 | 6 777, 58 740 |
+
+  - *Stage marks (ms from navigation).* Unthrottled 1024 × 768: app 370, worker 436, kernel 437, styles 460, scene 495, frame 515. Throttled 1024 × 768: styles 8 374, app 51 881, worker 55 081, kernel 59 110, scene 59 442, frame 59 465. So under throttling `app` is in progress for about 43.5 s (the unbundled module graph over 3G), `kernel` about 4 s and `worker` about 3.2 s. Unthrottled, `styles` is often the last early stage, held by the web fonts.
+  - *Visibility trace.* In all four runs, no legacy element was visible before Page_Ready on any animation frame (3 252 frames throttled): not the heading, the About_Sheet, the drawer sections, the panel content, the toolbar children, the three HUDs, or the canvas. Before the change, the throttled page showed the About_Sheet header content, the whole Developer_Drawer, and the panel bodies from 6.7 s until the first frame at 58.7 s.
+  - *Failure runs*, each ending in the stage-named alert, focus on Retry, one `[qas] boot failed:` line, and a Retry that reloads the same URL and reaches Page_Ready:
+    - an aborted Wasm fetch (`context.route('**/*.wasm')` does intercept the worker's fetch): `kernel`, "The physics kernel didn't load";
+    - a Wasm fetch that never answers, with `page.clock` fast-forwarded 92 s: `kernel` timed out;
+    - an aborted `sim/renderer.js`: `app` (`#appScript` `error`);
+    - an aborted `simWorker.js`: `worker` (the Worker `error` event);
+    - an aborted `components.css`: `styles`;
+    - an aborted Tailwind runtime: `styles`.
+  - *Other live checks.* Reduced_Motion: the electrons stand still in a triangle and the loader is hidden in the task that sets Page_Ready. The Live_Reload_Pill shown over the loader is the element at its own centre, and a tap reloads. `?live=off` opens no stream and still reaches Page_Ready. With the failure alert shown, the loader fits 390 × 844, 768 × 1024, 1024 × 768, and 1280 × 800 with no scroll; Retry is 89 × 44 and every text is at least 14 px. `data-ready` is set once per load. A normal load logs no page error. The page's computed styles in `#appShell` (2 374 elements, 480 properties) are identical to the page before the change.
+  - *Perf harness* (`scripts/perf/simFps.js`, twice): 7 of 8 budgets pass. "Trap: drag → drawn with the Trap applied" reads 2 frames, as in the run of subatomic-expansion checkpoint 12 the day before this task and in every WebGPU run since task 15.2 (noted above). It measures a gesture after Page_Ready, which this task does not touch. The frame report costs one boolean test after Page_Ready.
+  - *Deviations and decisions.*
+    - **Stage_Timeout 90 s, not 45 s.** The `app` stage takes about 43.5 s under the checkpoint 37 profile, and the rule above keeps the timeout at least twice the slowest throttled stage. The whole throttled boot is about 59 s, not the 20–25 s estimated: the 427 module requests are limited by 3G latency and HTTP/1.1's six connections more than by bandwidth.
+    - **Cascade order kept.** The runtime appends its `<style>` to `<head>`, which put the utilities before the moved `<body>` links, so component rules began to win over utilities of the same specificity. Swapping the order in the page changed the opacity of two `<select>` elements and the background of three `<input>` elements. `keepUtilitiesLast` (`sandboxBootStyles.js`) moves that element after the last page link once the utilities apply. The runtime keeps its reference and rewrites the element in place.
+    - **Link `onerror` attributes.** Chrome gives a link whose load failed an empty `sheet`, and the error event fires before the controller runs, so the `tokens.css`, `components.css`, and fonts links carry `onerror="this.dataset.failed = ''"`, which the `styles` probe reads.
+    - **The `styles` probe** also waits for `#toolbarMount` to compute `position: absolute`, so the runtime's build has seen the end of the document. It also calls `document.fonts.load` for the seven declared faces before `document.fonts.ready`, so hidden text does not leave the fonts unrequested.
+    - **The live reload script runs before the app script** (it was after it). Module scripts run in document order, so the pill now works above the loader while the app graph loads. `liveReload.js` is unchanged.
+    - **The failed stage is the one in progress at the worker.** `initWasm` reports `worker` failed before the worker posts `booting`, `kernel` after it, and `scene` if `onReady` throws. After `ready` it also reports `worker` before `kernel`, so a missing `booting` cannot leave `worker` in progress.
+    - **The worker reports a Wasm failure itself.** In its browser branch it posts `{ type: 'error' }` with the cause before the module fails, and the inbox rejects `ready` on an `error` that comes before `ready`. Only the browser port forwards the Worker's `error` and `messageerror`: the node port is unchanged, so an uncaught worker error still ends a node run. The worker-path parity leg (`scripts/parity/experimentsWorker.js knallgas 120`) gives the CLI's hash `ef7edd448bac4fc9`.
+    - **A script error before `app` fails `app` at once**, instead of waiting out the timeout. Resource errors do not reach that listener.
+    - **Electrons are HTML spans** over the inline SVG orbits and nucleus, so their transform animation runs on the compositor and keeps moving while the main thread parses the runtime and the modules. The progress bar uses `scaleX` for the same reason. A fade-in of the loader was tried and dropped: under CPU throttling it held the loader near transparent for about 3 s.
+    - **The boot timing line** starts with `loader <first contentful paint> ms`.
+    - **Not formatted by Prettier:** `src/index.html` was not Prettier-clean before the task, and a write would reformat the whole file, so it keeps its hand format.
+- **Checkpoint 37 (2026-12-12).** Re-measured on the served sandbox with the vendored Wasm of subatomic-expansion task 3.1 (621,937 B), headless Chromium, the noReload hook and a fresh context per run (scratch scripts, frames and logs in `.check/cfui-37/`). The throttled profile is the one above: `Network.emulateNetworkConditions` at 562.5 ms latency, 180 000 B/s down and 84 375 B/s up, and `Emulation.setCPUThrottlingRate` 4.
+
+  | Viewport | Throttling | Loader visible (ms) | First contentful paint (ms) | Page_Ready, first frame (ms) |
+  |---|---|---|---|---|
+  | 1024 × 768, touch | none | 97 | 107 | 539 |
+  | 1024 × 768, touch | CPU 4×, network 3G | 719 | 730 | 59 651 |
+  | 1280 × 800, mouse | none | 145 | 162 | 631 |
+  | 1280 × 800, mouse | CPU 4×, network 3G | 723 | 736 | 59 830 |
+
+  - *Stage marks (ms from navigation).* Unthrottled 1024 × 768: app 402, styles 434, worker 469, kernel 471, scene 516, frame 539. Unthrottled 1280 × 800: styles 394, app 468, worker 545, kernel 546, scene 608, frame 631. Throttled 1024 × 768: styles 8 423, app 52 046, worker 55 255, kernel 59 271, scene 59 625, frame 59 651. Throttled 1280 × 800: styles 8 315, app 52 115, worker 55 334, kernel 59 376, scene 59 803, frame 59 830. The slowest throttled stage is still `app`, about 43.7 s, so the 90 s Stage_Timeout stays at least twice it. The throttled first frames are within 0.4 s of task 36.1's.
+  - *Frames.* A `Page.startScreencast` capture (every third frame) ran from navigation to 1 s after Page_Ready: 30, 32, 1 194 and 1 196 frames, with a median spacing of 50 ms (largest gap 50, 67, 167 and 183 ms; the large gaps are under CPU throttling). The frames show the loader with its stages, then the loader at "Ready" fading over the styled shell, then the styled shell. No frame shows legacy or unstyled content, including the second after Page_Ready, so the "runtime settled" check of *Residual* is not needed.
+  - *Visibility trace.* On every animation frame until Page_Ready (23, 23, 3 266 and 3 222 frames), none of the page heading, `#aboutSheet`, the Developer_Drawer sections, the Floating_Panel content, the Toolbar children, `#expGuideHud`, `#speedBadge`, `#tensionHud` or the canvas was visible. A normal load logs no page error, sets `data-ready` once, hides the loader and leaves `aria-busy="false"`.
+  - *Forced failures*, each ending in the stage-named alert, a focused Retry (89 × 44), one `[qas] boot failed:` line, and a Retry that reloads the same URL and reaches Page_Ready:
+    - an aborted `sim/renderer.js` through `page.route`, at 1024 × 768 touch unthrottled and at 1280 × 800 throttled: `app`, "Part of the app didn't download";
+    - an aborted Wasm fetch through `context.route('**/*.wasm')`, which intercepts the worker's fetch, at 1024 × 768 touch unthrottled and throttled: `kernel`, "The physics kernel didn't load". The worker's rethrow is reported once as a page error, as in task 36.1.
+  - *Other checks.* The Live_Reload_Pill over the loader is the element at its own centre (189 × 44), and a tap reloads to Page_Ready. `?live=off` opens no stream and reaches Page_Ready. Under Reduced_Motion no loader animation runs and the loader is hidden in the task that sets Page_Ready. With the failure alert shown the loader fits 390 × 844, 768 × 1024, 1024 × 768 and 1280 × 800 without scrolling, with every text at least 14 px.
 
 ## Data Models
 
@@ -1610,6 +1836,21 @@ Each entry in `src/data/experimentCatalog*.js` gains:
 | `category` | `string` | Lab_Gallery group (for example `Combustion`, `Acids & bases`, `Dissolving`, `Gases`, `Reference`) |
 
 These are presentation fields only and do not reach the Scene_Catalog or the Physics_Kernel.
+
+### Boot state (task 36.1; page state only, not persisted)
+
+| Field | Written by | Meaning |
+|---|---|---|
+| `stages[i].state` | `bootStages.js` `done`, `fail`, `tick` | `waiting`, `active`, `done`, or `failed` for each of `styles`, `app`, `worker`, `kernel`, `scene`, `frame`, in that order |
+| `current` | `bootStages.js` | index of the first stage not done (6 once all are done); never decreases |
+| `since` | `bootStages.js` | the time the current stage became current, the start of its Stage_Timeout |
+| `failed` | `bootStages.js` `fail`, `tick` | `{ key, cause }` of the first failure, `cause` being `timeout` or an error message; null otherwise; terminal |
+| `ready` | `bootStages.js` | true from the accepted `frame` report on; never true when `failed` is set |
+| `<html data-ready>` | `sandboxBoot.js` | Page_Ready: set once, in the same task as `ready` becomes true |
+| `#appShell[aria-busy]` | `index.html`, `sandboxBoot.js` | `true` in the markup, `false` at Page_Ready |
+| `qas:boot:<key>`, `qas:ready` | `sandboxBoot.js` | performance marks, timed from navigation start |
+
+Nothing here reaches the Sim_Worker or local storage.
 
 ## Correctness Properties
 
@@ -1947,6 +2188,17 @@ Most of this feature is UI structure, rendering, and audio, which are validated 
 
 **Validates: Requirements 43.4, 43.5**
 
+### Property 56: The Boot_Stages advance in order and Page_Ready is set exactly once after the first frame
+
+*For any* sequence of boot events — `done` reports for any of the six stages in any order and with repeats, `fail` reports for any stage, and `tick` times that are non-decreasing — the following hold:
+- the current stage index never decreases;
+- a stage is shown done if and only if it was reported done before the first failure, where a `frame` report counts only once the other five stages are done;
+- the current stage fails with the cause `timeout` exactly when a `tick` comes more than the Stage_Timeout after it became current;
+- `ready` turns true at most once, exactly on the first accepted `frame` report, and never when a failure or timeout came first;
+- after the first failure, no later event changes the state.
+
+**Validates: Requirements 44.5, 44.6, 44.9, 44.10, 44.17**
+
 ## Error Handling
 
 - **Unknown or out-of-range trap id.** `set_trap`/`clear_trap` with a trap id at or above `MAX_TRAPS`, or a slot that is inactive, is a no-op in the kernel; the force accumulation is unchanged and no allocation occurs. The UI never issues more trap ids than `MAX_TRAPS` because it maps at most one trap per active pointer.
@@ -1990,7 +2242,17 @@ Most of this feature is UI structure, rendering, and audio, which are validated 
 - **Tool_Channel source before the mixer exists (task 32).** `audioTool.js` plays only through `engine.play({ channel: 'tool', … })` while audio sounds; with audio off or before the enable gesture the hooks are no-ops, so a grab or erase before audio is armed makes no sound and starts no context. A missing `tool` level in a migrated record takes its default (Req 42.12).
 - **Centre_Place with no Free_Point or no Fit_Rect (task 34).** A full view returns null from `centrePlacePoint`, sends no `addAtom`, and shows the palette's polite status line (Req 43.9). A zero-size canvas or a Fit_Rect with no area (a hidden container) also places nothing, warns once, and never throws. Two activations inside one frame cannot stack atoms: the pending Centre_Place points count as occupied until the next drawn frame. A full kernel is the existing no-op of the place path (task 30).
 - **Unknown popover content (task 34).** A content child of `<app-toolbar>` whose `data-tb-popover` is not `brand`, `panes`, or `place` (for example a stale `spawn` block in an old page copy) is dropped by `adopt` with one console warning naming the key, so the Toolbar still renders.
-- **File_Size_Gate reports outside the round (checkpoints from 35 on).** A file over its limit that nothing in the round touched (the pre-existing `scripts/` and `.check/` copies, `UPGRADE_TODO.md`, two `docs/` files) is listed in the checkpoint report and left as is (Req 19.13). It does not block the commit.
+- **File_Size_Gate reports outside the round (checkpoints from 35 on).** A file over its limit that nothing in the round touched (the pre-existing `scripts/` and `.check/` copies, `UPGRADE_TODO.md`, two `docs/` files) is listed in the checkpoint report and left as is (Req 19.13). It does not block the commit. From checkpoint 37 the `.check/` copies are out of scope (Req 19.16), so they are no longer reported.
+- **A Boot_Stage fails (task 36).** The first failure is terminal for the page load.
+  - The Startup_Loader names the stage and the cause, shows Retry with focus, and keeps the shell hidden.
+  - The console gets one `[qas] boot failed:` line with the stage and the cause.
+  - Reports that arrive later, such as a `ready` from a worker that recovered after its timeout, change nothing (Property 56).
+  - Retry reloads the same URL.
+- **A Boot_Stage hangs (task 36).** A Wasm fetch that never answers, a worker that never posts, or a scene request that never replies fails its stage as timed out 45 s after the stage became current. A slow stage that is still working is not cut off early: the timer counts only while the stage is current, and the timeout is at least twice the slowest throttled stage measured.
+- **The Tailwind runtime or a page stylesheet does not load (task 36).** A stylesheet `error` event, or `window.tailwind` missing after the parse, fails `styles` at once. A runtime that loads but never attaches its build fails `styles` by timeout. Either way the page never shows unstyled markup.
+- **Web fonts blocked or offline (task 36).** This is not a failure. After 3 s the `styles` stage completes with the fallback faces, and a font that arrives later swaps in place (`display=swap`). The fonts stylesheet sits after the loader, so a blocked fonts origin no longer holds the first paint.
+- **The boot controller itself does not load (task 36).** If `sandboxBoot.js` fails, the app graph that imports it fails too, and nothing updates the loader. 60 s after load the static markup shows a CSS-revealed "Still starting? Reload the page" link to the same URL, which needs no script.
+- **A frame report before the scene (task 36).** `loop()` draws from DOMContentLoaded on, before the Sim_Worker is ready. Those frames' reports are ignored until stages 1–5 are done, so an empty frame never sets Page_Ready.
 
 ## Testing Strategy
 
@@ -2061,6 +2323,7 @@ Most of this feature is UI structure, rendering, and audio, which are validated 
 | 53 Mode_Chip iff an editing Tool | `src/utils/modeChip.test.js` | fast-check over Tool ids, Element_Table symbols, and the autohide flag; shown iff `place`/`erase`, text "Placing X"/"Erasing" |
 | 54 Centre_Place nearest Free_Point | `src/utils/centrePlace.test.js` | fast-check over Fit_Rects, occupied point sets (including sets that cover every candidate), and steps; result inside and free, no earlier candidate free, the centre when free, null iff none free |
 | 55 One armed element and charge | `src/pages/sandbox/sandboxPalette.test.js` | fast-check over choice sequences with invalid symbols and charges; armed = last valid choices (else the first `paletteOrder` element and q = 0), invalid changes nothing, a placer on `armed` spawns exactly them |
+| 56 Boot_Stages in order, Page_Ready once | `src/utils/bootStages.test.js` | fast-check over event sequences (`done` for any stage in any order with repeats, `fail`, non-decreasing `tick` times); current index non-decreasing, done iff reported before the first failure (`frame` only after the other five), timeout iff a tick passes the Stage_Timeout while current, `ready` at most once and only on the accepted `frame`, nothing changes after a failure |
 
 Each kernel property test is a single property-based test at ≥ 100 iterations, using the `proptest`/`fast-check` library already in the project; none is implemented by hand.
 
@@ -2169,6 +2432,37 @@ Each kernel property test is a single property-based test at ≥ 100 iterations,
   - Screenshots go into `.check/`.
   - A diagnostic and smoke pass, not an assertion suite.
 
+### Tablet round 2 follow-up tests (tasks 36–37)
+
+- **Boot-stage model (36.3).** `bootStages.test.js` (node, fast-check): Property 56. The generators include every completion order, repeated reports, a `frame` before the scene, a failure in each stage, and tick gaps around the Stage_Timeout. An example checks the six keys and their order.
+- **Page order (36.3), node, static.** A test that parses `src/index.html` checks that:
+  - `#bootCss` comes before every `<link rel="stylesheet">` and every `<script>`, and `<head>` holds no external stylesheet or script;
+  - `#startupLoader` is the first element of `<body>`, named `Starting Quantum Atomic Sandbox`, with the `role="status"` line, six stages with `styles` in progress, the hidden alert block with its Retry button, and the static reload link;
+  - the hide rule excludes only `#startupLoader` and `#liveReloadPill`, and `#appShell` starts with `aria-busy="true"` (Req 44.2, 44.3, 44.13, 44.14).
+- **Controller (36.3), browser, on a fixture copy of the loader markup and `#bootCss`.** The test checks that:
+  - each `done` updates the list and the stage line;
+  - Page_Ready sets `data-ready` once and `aria-busy="false"`;
+  - after Page_Ready the element at the loader's centre is a page element, the loader is `hidden` after the fade, and it is hidden at once under a Reduced_Motion stub;
+  - a failure fills the alert with the stage label, focuses Retry, and logs once, and Retry calls `reload` on an injected location;
+  - a fake clock past 45 s fails the current stage as timed out;
+  - one `qas:boot:<key>` mark per stage and `qas:ready` are added, with one boot line in the console (Req 44.4, 44.5, 44.8, 44.11, 44.12, 44.16–44.20, 44.23).
+- **Viewports (36.3).** At 390 × 844, 768 × 1024, 1024 × 768, and 1280 × 800 the loader fits with no scroll, and Retry is at least 44 × 44 (Req 44.15).
+- **Sim_Worker client (36.3).** A port that fires `error` before `ready` rejects `ready` and reports `kernel` failed. A `booting` message reports `worker`. The node-branch worker posts no `booting`, so the parity runs are unchanged.
+- **Live reload (36.3).** With the loader up, the pill from `showPill` is the element at its own centre. `liveReload.test.js` passes unchanged (Req 44.21, 44.22).
+- **Gate scope (36.2, 37).** The four checks run before and after the `.env` change. Their counts are recorded in §37, and no `.check/` path is reported afterwards (Req 19.15–19.18).
+- **Kernel gates (37).** `npm run check` re-runs the Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity, which stay byte-identical (Req 44.26).
+- **Live check (37).** A Playwright pass on the served sandbox at 1024 × 768 with touch and at 1280 × 800 with a mouse, each unthrottled and throttled.
+  - *Throttling.* Through a CDP session: `Network.emulateNetworkConditions` with Chrome DevTools' 3G preset (formerly "Fast 3G": 562.5 ms latency, 180 000 B/s down, 84 375 B/s up) and `Emulation.setCPUThrottlingRate` at rate 4.
+  - *Frames.* `Page.startScreencast` (or a `page.screenshot` loop) captures a frame about every 50 ms from navigation until 1 s after Page_Ready, into `.check/cfui-37/`.
+  - *Visibility trace.* An init script records on every animation frame until Page_Ready whether any of these is visible (`checkVisibility({ visibilityProperty: true })`): the page heading, `#aboutSheet`, the Developer_Drawer sections, the Floating_Panel content, `#expGuideHud`, `#speedBadge`, or `#tensionHud`. The trace must show none of them, and the frames must show only the loader and then the styled shell.
+  - *Forced failures.*
+    - Abort one app module with `page.route`.
+    - Abort the Wasm fetch with `context.route('**/*.wasm')`. If the worker's fetch is not intercepted, record that and force a timeout with `page.clock` instead.
+    - Each run must show the stage-named message and a focused Retry. Lifting the route and pressing Retry must reach Page_Ready.
+  - *Also:* the Live_Reload_Pill above the loader, a `?live=off` load, and a Reduced_Motion load.
+  - *Timing.* The stage marks and the time to first frame are recorded in §38.
+  - A diagnostic and smoke pass with the visibility trace as its one assertion.
+
 ### Performance budgets (Requirement 18)
 
 **Reference_Device.** Playwright Chromium, headless, with a 1024 × 768 CSS px viewport (tablet landscape) at device scale factor 1, on the served sandbox page (`http://localhost:6342/sandbox`, cross-origin isolated, so snapshots use the SharedArrayBuffer triple buffer). Every result records the host machine model, OS, CPU, memory, browser version, the page's WebGL renderer (GPU), and the canvas size.
@@ -2193,7 +2487,7 @@ A frame count of 1 means the first frame that begins after the page handles the 
 
 - `npm run check` runs the cargo tests, the Golden_Test and Start_Hash_Test (Property 1), `capture-start --check`, and the CLI/Wasm/Worker parity and replay gates (Property 2), now including damped-trap command files (task 19.17). Because the damped Trap is additive, the no-input Golden and start-hash results are unchanged; task 19.20 re-proves this after the kernel change.
 - The performance harness reports the render fps, isolation, and latency budgets on the Reference_Device (Phase 1) and the Splat_Renderer budgets with fallback (Phase 2).
-- The check-only spec scopes `node scripts/spec.js code lines`, `node scripts/spec.js tests`, and `node scripts/spec.js imports` enforce the 150-line code limit, the 300-line test limit, and the import-alias rules without rewriting files; a review item confirms no code starts or stops the server on port 6342. `node scripts/spec.js all` is not run from a task because it formats and lint-fixes across the repository (Req 19.6). From tablet round 2 these scopes, plus the docs line check run through `check(ROOT, 'docs')` (§37), form the File_Size_Gate that each checkpoint runs after the tests pass (Req 19.9–19.14).
+- The check-only spec scopes `node scripts/spec.js code lines`, `node scripts/spec.js tests`, and `node scripts/spec.js imports` enforce the 150-line code limit, the 300-line test limit, and the import-alias rules without rewriting files; a review item confirms no code starts or stops the server on port 6342. `node scripts/spec.js all` is not run from a task because it formats and lint-fixes across the repository (Req 19.6). From tablet round 2 these scopes, plus the docs line check run through `check(ROOT, 'docs')` (§37), form the File_Size_Gate that each checkpoint runs after the tests pass (Req 19.9–19.14). From the tablet round 2 follow-up the gate skips the `.check/` scratch folder through `SPEC_IGNORE_DIRS` (Req 19.15–19.18).
 - A live Playwright pass at 1024 × 768 and 768 × 1024 drives the served sandbox, exercises the reworked panels, pointer grab with each Tool (Optical_Tweezer, AFM_Tip, Force_Hand), the device-default Tool, the Slingshot, the extended trap visualization, the composite tool icons, the Toolbar_Overflow, fullscreen, selection, and paused freeze, and captures screenshots for the maintainer (checkpoint 20).
 
 ### Why some criteria have no property
@@ -2203,3 +2497,8 @@ DOM structure, toolbar and panel interaction, icon rendering, accessibility, the
 For tablet round 1, the pure, input-varying logic has Properties 39–53 (the gesture arbitration, the grid level and scale label, the ghost fade and cull, the rubber-band settle and pan limit, the erase target and palette order, the closed-panel and direct-transition state, the Canvas_LOD partition, the audio arm persistence, the Tool_Channel silence and tether-hum monotonicity, and, from the plan review, the Zoom_Fit geometry, the refit rule, the Tool_Chip face and tap, and the Mode_Chip visibility). The refit triggers, the Interaction_Context group layout, the Explore_Tool routing, and the two-finger Camera under the editing Tools are wiring or fixed structure and are covered by browser, component, and router tests. The rest of the round — the grid and scale-bar drawing, the box-boundary and ghost drawing, the Place/Erase routing and the Element_Palette and About_Sheet DOM, the toolbar labels, handle, Brand_Button and overflow-close, the Panel_Grip and direct-transition buttons, the Renderer_Readout and the disabled toggle, and the interaction-sound playback — is fixed-structure or side-effecting, covered by example, component, and integration tests, with a live Playwright tablet pass for the whole round (checkpoint 33).
 
 For tablet round 2, the Centre_Place point search and the single armed state have Properties 54 and 55. The retirement itself (an item, a popover, an overlay, and their wiring removed) is fixed structure, covered by examples and a reference search. The File_Size_Gate timing is a process rule checked by running the gate at checkpoint 35, so it has no property.
+
+For the tablet round 2 follow-up, the boot-stage model has Property 56: its order, its failure and timeout rules, and the single Page_Ready. The other parts are covered by example, browser, and live checks:
+- The page order and the hide rule, the loader's markup, its name and fade, Retry, and the timing marks are fixed structure or side effects.
+- What paints before Page_Ready depends on the browser and the network, so the throttled frame capture and visibility trace at checkpoint 37 cover it.
+- The File_Size_Gate scope is clearstack configuration, checked by running the four checks before and after.

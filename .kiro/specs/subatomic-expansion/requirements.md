@@ -31,7 +31,12 @@ The work is one spec in five phases, in this order, each ending with a checkpoin
 - **Phase B additions.** Nucleon particles with neutron and proton capture, a neutron source, and a neutron-activation scene (Requirements 31–33), plus cloud-chamber tracks and photon rays (Requirements 34 and 35).
 - **A process change.** The file-size limits run as a complexity gate at each checkpoint, not as a blocker during a task (Requirement 25).
 
-Out of scope for this spec: a full relativistic or quantum-field treatment; building any Phase E item; and GPU acceleration (recorded as future work by the previous specs). Every data table committed by this spec is sourced; the Detailed_Tier stays small, and the Full_Tier stays within the size budgets of Requirement 26.
+**Post-checkpoint-12 revision.** Two maintainer decisions after checkpoint 12 amend this document without renumbering it:
+
+- **Sizes are recorded, not capped.** After task 11.4 the Wasm_Build's gzip growth was +71,583 B against a 72 KiB cap, which left 2,145 B for Phase B. The hard Wasm and page-data caps become a Size_Record at every checkpoint, and a generous Size_Ceiling flags an unexpected jump without failing anything (Requirements 7.7, 26.5 and 26.6).
+- **The File_Size_Gate covers the codebase only.** The gate checks code, tests and docs in the codebase. The `.check/` scratch tree and other git-ignored files are outside the gate (Requirements 25.6 and 25.9).
+
+Out of scope for this spec: a full relativistic or quantum-field treatment; building any Phase E item; GPU acceleration (recorded as future work by the previous specs); and hosting. Hosting covers compressed transfer (gzip or brotli) and long-cache headers for the Wasm_Build and the page data; it belongs to deployment and is recorded as a deferred note in the design. Every data table committed by this spec is sourced. The Detailed_Tier stays small, and the sizes of the Wasm_Build and of every table are recorded at each checkpoint (Requirement 26).
 
 ## Glossary
 
@@ -124,7 +129,10 @@ Out of scope for this spec: a full relativistic or quantum-field treatment; buil
 - **Photon_Ray**: The straight path of one photon within one frame, from its emission point to the point where it is absorbed, scattered, or leaves the box.
 - **Range_Scale**: The illustrative factor that shortens charged-particle ranges so that a track ends inside the view.
 - **Cloud_Chamber_View**: The view mode that draws only the Ionisation_Tracks over the box outline.
-- **File_Size_Gate**: The line limits that `scripts/spec.js` enforces (code 150, tests 300, docs 500 lines), run as a complexity gate at each checkpoint after the feature's tests pass.
+- **File_Size_Gate**: The line limits that `scripts/spec.js` enforces (code 150, tests 300, docs 500 lines), run as a complexity gate at each checkpoint after the feature's tests pass. The File_Size_Gate covers the code, test, and doc files in the codebase; the `.check/` scratch tree and other git-ignored files are outside it.
+- **Lazy_Page_Data**: A page data file that the Sandbox_UI fetches the first time it needs the file rather than at page load. The Nuclide_Page_Data is the first Lazy_Page_Data file.
+- **Size_Record**: The table a checkpoint writes into the design's as-built notes. For the Wasm_Build, each Reference_Table kernel copy and page copy, the committed Full_Tier JSON source, and each Lazy_Page_Data file, the Size_Record gives the size in bytes, the gzip-compressed size, and the growth of both since the previous checkpoint.
+- **Size_Ceiling**: A soft upper bound on a gzip-compressed size, used as a sanity check: a measurement above a Size_Ceiling is a flag for the maintainer, not a failure. The defaults are 2 MiB for the Wasm_Build and 2 MiB for the total of the Lazy_Page_Data (design OD18), and the maintainer can change them.
 
 ## Requirements
 
@@ -220,7 +228,7 @@ Out of scope for this spec: a full relativistic or quantum-field treatment; buil
 4. THE QAS repository SHALL generate the Physics_Kernel copy of every Reference_Table from one JSON source per table, with a check that fails when the generated Rust include file differs from the JSON source.
 5. IF a Reference_Table entry lacks a source or a required uncertainty, THEN THE QAS test suite SHALL fail with the entry id.
 6. FOR ALL Nuclide_Table entries with a decay mode other than spontaneous fission, the daughter SHALL appear in the Nuclide_Table or be a Particle_Unbound_Nuclide, and the decay SHALL conserve proton-plus-neutron count and charge when emitted particles are included (invariant).
-7. THE QAS repository SHALL keep the Detailed_Tier, the Spectral_Table, the Xray_Table, and the stopping-power table small, committing only the Nuclides, lines, and energies used by a scene, a tool, or a validation target plus their decay daughters, and SHALL keep the Full_Tier within the size budgets of Requirement 26.
+7. THE QAS repository SHALL keep the Detailed_Tier, the Spectral_Table, the Xray_Table, and the stopping-power table small, committing only the Nuclides, lines, and energies used by a scene, a tool, or a validation target plus their decay daughters, and SHALL record the Full_Tier sizes in the Size_Record of Requirement 26.5.
 
 ### Requirement 8: Nuclear Decay Modes and Deterministic Sampling
 
@@ -455,10 +463,10 @@ Out of scope for this spec: a full relativistic or quantum-field treatment; buil
 3. THE component behaviour added by this feature SHALL be covered by tests that run through `node scripts/test.js node` and `node scripts/test.js browser`, and the kernel through `cargo test --release --features cli`.
 4. THE work SHALL neither start nor stop the development server on `http://localhost:6342`.
 5. WHEN a modelled process (composition, decay, particles, excitation, X-rays) is added, THE QAS repository SHALL document its equations, parameters, sources, and the exact-versus-illustrative split in a file under `docs/`.
-6. WHEN a checkpoint runs and the feature's tests pass, THE QAS repository SHALL apply the File_Size_Gate to every file added or changed since the previous checkpoint: at most 150 lines for a `.js` or `.css` file other than a test (`node scripts/spec.js code lines`), 300 lines for a `*.test.js` file (`node scripts/spec.js tests`), and 500 lines for a `.md` file outside `.kiro/` (the clearstack `docs` check).
+6. WHEN a checkpoint runs and the feature's tests pass, THE QAS repository SHALL apply the File_Size_Gate to every code, test, and doc file in the codebase added or changed since the previous checkpoint, leaving out the `.check/` scratch tree and every other git-ignored file (excluded through the clearstack ignore settings by canvas-first-ui task 36.2): at most 150 lines for a `.js` or `.css` file other than a test (`node scripts/spec.js code lines`), 300 lines for a `*.test.js` file (`node scripts/spec.js tests`), and 500 lines for a `.md` file outside `.kiro/` (the clearstack `docs` check).
 7. WHILE a task is in progress, THE QAS repository SHALL treat a file over its File_Size_Gate limit as a flag recorded in the task's as-built notes, and the task SHALL continue to completion.
 8. IF the File_Size_Gate finds a file added or changed since the previous checkpoint over its limit, THEN THE checkpoint SHALL decompose that file into modules within the limit before it commits.
-9. THE design document SHALL record which files the File_Size_Gate covers and which it does not, including the `.kiro/specs` documents, the Rust kernel files, and the `.check/` scratch files.
+9. THE design document SHALL record which files the File_Size_Gate covers and which it does not, including the `.kiro/specs` documents, the Rust kernel files, and the git-ignored `.check/` scratch files, and SHALL record the whole-tree violation baseline both before and after canvas-first-ui task 36.2.
 
 ### Requirement 26: Two-Tier Nuclide Table
 
@@ -470,8 +478,8 @@ Out of scope for this spec: a full relativistic or quantum-field treatment; buil
 2. THE Full_Tier SHALL mark every mass, half-life, or branching ratio that NUBASE2020 or AME2020 derives from systematics as estimated, every half-life given only as a limit as a limit, and every branch given without an intensity as unknown.
 3. THE Detailed_Tier SHALL keep the ENSDF fed levels, γ lines, and β spectra for its curated Nuclides, and every Detailed_Tier Nuclide SHALL also appear in the Full_Tier with the same mass, half-life, and decay modes.
 4. THE QAS repository SHALL generate the Full_Tier kernel copy and the Nuclide_Page_Data from one committed Full_Tier JSON source, and `scripts/tables/subatomic/check.js` SHALL regenerate both tiers in memory from the cached sources and fail on any byte difference from the committed files.
-5. THE Full_Tier kernel copy SHALL add at most 192 KiB to the uncompressed Wasm_Build and at most 72 KiB to its gzip-compressed size, and the committed Full_Tier JSON source SHALL be at most 700 KB.
-6. THE Nuclide_Page_Data SHALL be at most 192 KB uncompressed and at most 48 KB gzip-compressed.
+5. WHEN a checkpoint runs, THE QAS repository SHALL write a Size_Record that gives the size in bytes, the gzip-compressed size, and the growth of both since the previous checkpoint for the Wasm_Build, the Full_Tier kernel copy, every other Reference_Table kernel copy and page copy, the committed Full_Tier JSON source, and every Lazy_Page_Data file.
+6. IF the gzip-compressed Wasm_Build or the gzip-compressed total of the Lazy_Page_Data exceeds its Size_Ceiling, THEN THE checkpoint SHALL record a size flag naming the item, its measured size, and the Size_Ceiling in the Size_Record and the checkpoint report, and SHALL continue to completion.
 7. WHEN the Inspector first displays a composition whose Nuclide has no Detailed_Tier entry, THE Sandbox_UI SHALL fetch the Nuclide_Page_Data from the development server's `src/` tree, once per page load.
 8. WHILE the Nuclide_Page_Data is loading or has failed to load, THE Inspector SHALL show the nuclide symbol and the stability flags from the Snapshot and state that the decay data is loading or unavailable.
 9. WHERE a Nuclide has a Detailed_Tier entry, THE Physics_Kernel SHALL take every value of that Nuclide from the Detailed_Tier and SHALL resolve Natural_Mode atoms against the Detailed_Tier first, so that every atom resolves to the same Nuclide and mass as before this requirement.
