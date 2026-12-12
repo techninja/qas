@@ -72,6 +72,9 @@ const row = () =>
 
 /** @type {[number, string][]} */
 let calls = [];
+/** The `why` flag of each request. @type {any[]} */
+const whys = [];
+/** @type {any} */
 let reply = 'ok';
 let panel;
 let saved;
@@ -88,7 +91,7 @@ before(async () => {
   document.body.append(panel);
   panel.state = 'window';
   await settle();
-  const tickle = (id, op) => (calls.push([id, op]), Promise.resolve(reply));
+  const tickle = (id, op, why) => (calls.push([id, op]), whys.push(why), Promise.resolve(reply));
   Object.assign(bridge, { ready: true, client: { latest: () => current, pause() {}, tickle } });
   bindCompButtons(panel);
 });
@@ -172,6 +175,23 @@ describe('Inspector composition', () => {
     }
   });
 
+  it('gives the ±p and ±n buttons the teaching tooltip (task 11.4, Req 32.4)', () => {
+    publish();
+    inspect(8);
+    for (const op of ['-p', '+p', '-n', '+n']) {
+      const title = btn(op).getAttribute('title');
+      expect(title, op).to.match(/^These buttons place or remove the nucleon directly/);
+      expect(title, op).to.match(/Coulomb barrier, about 0\.49 MeV for ³H/);
+    }
+    expect([btn('-e').getAttribute('title'), btn('+e').getAttribute('title')]).to.deep.equal([
+      null,
+      null,
+    ]);
+    publish({ on: false });
+    inspect(8);
+    expect(btn('+p').getAttribute('title'), 'disabled: the reason').to.equal(LAYER_OFF_WHY);
+  });
+
   it('sends exactly one tickle with the right op per press, and changes nothing on the page', async () => {
     publish();
     inspect(7);
@@ -197,10 +217,19 @@ describe('Inspector composition', () => {
   it('shows a rejection’s reason, and the change in the next Snapshot', async () => {
     publish();
     inspect(8);
-    reply = 'noNuclide';
+    // The worker's `why` reply (task 11.4): the reason and the kernel's hint.
+    const hint = { z: 1, n: 3, listed: [0, 6], bound: [0, 2], nearest: 2, sheds: 1 };
+    reply = { result: 'unbound', hint };
     btn('+n').click();
     await settle();
-    expect(text('inspCompWhy')).to.equal('Not in the nuclide table: ⁴H');
+    expect(whys.at(-1), 'the Inspector asks why').to.equal(true);
+    expect(text('inspCompWhy')).to.equal(
+      '⁴H is unbound: beyond the neutron drip line it sheds a neutron at once (try ³H)',
+    );
+    reply = 'zAboveMax';
+    btn('+p').click();
+    await settle();
+    expect(text('inspCompWhy')).to.equal('No element beyond oganesson (Z = 118) is known');
     reply = 'ok';
     inspect(1);
     btn('+n').click();

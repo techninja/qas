@@ -10,9 +10,12 @@
  * buttons are `aria-disabled` but stay focusable and tappable, as the
  * toolbar's (canvas-first-ui task 31.2): a tap or a key press runs nothing
  * and the status line (`#inspCompWhy`) says why. A rejected op shows its
- * reason there ("Not in the nuclide table: ⁴H"); an op queued while the sim
- * is paused says it waits for the next step. `onCompositionChange` hooks
- * the Tool_Channel's blip (sandboxAudioTool.js) to a queued op.
+ * reason there ("⁴H is unbound: beyond the neutron drip line it sheds a
+ * neutron at once (try ³H)", task 11.4); an op queued while the sim is
+ * paused says it waits for the next step. The ±p / ±n tooltip says how a
+ * nucleon gets in without the button; a long press shows it on touch
+ * (`inspectorCompTip.js`, checkpoint 12). `onCompositionChange` hooks the
+ * Tool_Channel's blip (sandboxAudioTool.js) to a queued op.
  * @module sim/inspectorCompButtons
  */
 import SimState from '#store/SimState.js';
@@ -20,6 +23,8 @@ import { wasmTickle } from '#sim/wasmBridgeCommands.js';
 import { subatomicOn } from '#sim/wasmBridgeComp.js';
 import { shownAtom } from '#sim/inspectorCompPanel.js';
 import { LAYER_OFF_WHY, tickleReason } from '#sim/inspectorComp.js';
+import { nucleonTip } from '#sim/inspectorCompWhy.js';
+import { bootCompTip } from '#sim/inspectorCompTip.js';
 
 /** Why the buttons are disabled with no composition shown. */
 export const NO_COMP_WHY = 'Select an atom in the simulation to change its composition';
@@ -65,11 +70,14 @@ export function refreshCompButtons(root = document) {
   const key = `${why}|${id}|${comp ? `${comp.z},${comp.n},${comp.ne}` : ''}`;
   if (key !== last) explain(root, '');
   last = key;
+  // ±p / ±n teach how a nucleon really gets in (task 11.4, Req 32.4).
+  const tip = !why && comp ? nucleonTip(comp) : '';
   for (const b of root.querySelectorAll('[data-comp-op]')) {
     const v = why ? 'true' : 'false';
     if (b.getAttribute('aria-disabled') !== v) b.setAttribute('aria-disabled', v);
-    if (why) b.setAttribute('title', why);
-    else b.removeAttribute('title');
+    const title = why || /** @type {HTMLElement} */ (b.dataset.compOp?.[1] === 'e' ? '' : tip);
+    if (!title) b.removeAttribute('title');
+    else if (b.getAttribute('title') !== title) b.setAttribute('title', title);
   }
 }
 
@@ -88,8 +96,10 @@ export async function pressComp(btn, root = document) {
     explain(root, why || NO_COMP_WHY);
     return null;
   }
-  const r = await wasmTickle(id, op);
-  if (r !== 'ok') explain(root, tickleReason(r, comp, op));
+  // `why`: the worker replies `{ result, hint }`; a plain reason is read as is.
+  const reply = await wasmTickle(id, op, true);
+  const r = reply && typeof reply === 'object' ? reply.result : reply;
+  if (r !== 'ok') explain(root, tickleReason(r, comp, op, reply?.hint ?? null));
   else {
     explain(root, SimState.paused ? QUEUED_PAUSED : '');
     for (const fn of listeners) fn({ id, op, comp });
@@ -98,7 +108,9 @@ export async function pressComp(btn, root = document) {
 }
 
 /**
- * Bind the buttons inside `#inspCompRow` (one delegated click listener).
+ * Bind the buttons inside `#inspCompRow` (one delegated click listener) and
+ * the section's long-press tooltips (`inspectorCompTip.js`). Returns the
+ * tooltips' cleanup, or null without them.
  * @param {Document | Element} [root]
  */
 export function bindCompButtons(root = document) {
@@ -107,4 +119,5 @@ export function bindCompButtons(root = document) {
     if (btn) void pressComp(/** @type {HTMLElement} */ (btn), root);
   });
   refreshCompButtons(root);
+  return bootCompTip(root);
 }

@@ -4,16 +4,23 @@
  * notation, net charge, stability with the half-life from the page copy of
  * the Nuclide_Table, the Unsupported_Element label, the Illustrative_Marker
  * cases, and the reasons of rejected tickles. The element symbols and the
- * Madelung order agree with the kernel's `composition.rs`.
+ * Madelung order agree with the kernel's `composition.rs`. Task 11.4: the
+ * teaching reasons of refused nucleon ops and the ±p / ±n tooltip.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COMP_FLAG as F } from './simProtocol.js';
 import { afterOp, compositionView, tickleReason, LAYER_OFF_WHY } from './inspectorComp.js';
+import { coulombBarrierMeV, nucleonTip } from './inspectorCompWhy.js';
 import { SYMBOLS, nuclideText, superscript } from './nuclideFormat.js';
 import { SUBSHELLS, configText, subshellOccupancy } from './shellConfig.js';
+import { setFullTier } from './nuclideFull.js';
 
+// A nuclide with no nuclides.js row reads the Nuclide_Page_Data (task 11.6), from disk here.
+setFullTier(
+  JSON.parse(readFileSync(new URL('../data/nuclidesFull.json', import.meta.url), 'utf8')),
+);
 const RS = readFileSync(
   new URL('../../wasm-kernel/src/physics/composition.rs', import.meta.url),
   'utf8',
@@ -22,7 +29,7 @@ const view = (z, n, ne, net, flags) => compositionView({ z, n, ne, net, flags })
 /** The fields the composition row shows. */
 const row = (v) => [v.nuclide, `p ${v.p} · n ${v.n} · e ${v.e}`, v.net, v.stability];
 
-test('symbols and the Madelung order are the kernel’s', () => {
+test('symbols, flag bits and the Madelung order are the kernel’s', () => {
   const syms = RS.match(/pub const SYMBOLS: \[&str; 119\] = \[([^\]]+)\]/)[1];
   assert.deepEqual(
     SYMBOLS,
@@ -32,6 +39,12 @@ test('symbols and the Madelung order are the kernel’s', () => {
   assert.deepEqual(
     SUBSHELLS,
     [...sub.matchAll(/\((\d), (\d)\)/g)].map((m) => [+m[1], +m[2]]),
+  );
+  const snap = [...RS.matchAll(/pub const SNAP_([A-Z]+): u8 = (\d+);/g)];
+  assert.deepEqual(
+    Object.fromEntries(snap.map((m) => [m[1], +m[2]])),
+    { ...F },
+    'COMP_FLAG = SNAP_*',
   );
   assert.deepEqual(subshellOccupancy(26).slice(0, 7), [2, 2, 6, 2, 6, 2, 6]);
   assert.equal(
@@ -99,11 +112,54 @@ test('untabulated nuclides and transition-metal ions carry the Illustrative_Mark
 test('a rejected tickle names its reason', () => {
   const t = { z: 1, n: 2, ne: 1, net: 0, flags: F.RADIOACTIVE };
   assert.deepEqual(afterOp(t, '+n'), { z: 1, n: 3, ne: 1 });
-  assert.equal(tickleReason('noNuclide', t, '+n'), 'Not in the nuclide table: ⁴H');
   assert.equal(tickleReason('zBelowOne', t, '-p'), 'At least one proton');
   assert.equal(tickleReason('layerOff', t, '+e'), LAYER_OFF_WHY);
   assert.match(LAYER_OFF_WHY, /^Composition changes need the subatomic layer/);
   assert.equal(tickleReason('nNegative', t, '-n'), 'No neutrons left to remove');
   assert.equal(tickleReason(null, t, '+e'), 'The simulation is not running');
   assert.equal(tickleReason('weird', t, '+e'), 'Rejected (weird)');
+});
+
+test('refused nucleon ops teach why: unbound, outside the listed range, ²He, Z above 118', () => {
+  const h3 = { z: 1, n: 2, ne: 1, net: 0, flags: F.RADIOACTIVE };
+  const hint = (z, n, listed, bound, nearest, sheds) => ({ z, n, listed, bound, nearest, sheds });
+  const why = (result, h, c = h3, op = '+n') => tickleReason(result, c, op, h);
+  // Hints as the kernel gives them (wasm_tickle_hint; simCoreCompHint.test.js checks the kernel).
+  assert.equal(
+    why('unbound', hint(1, 3, [0, 6], [0, 2], 2, 1)),
+    '⁴H is unbound: beyond the neutron drip line it sheds a neutron at once (try ³H)',
+  );
+  assert.match(why('unbound', hint(1, 4, [0, 6], [0, 2], 2, 2)), /it sheds two neutrons at once/);
+  assert.equal(
+    why('unbound', hint(2, 3, [1, 8], [1, 6], 2, 1)),
+    '⁵He is unbound: though inside the neutron drip line, it sheds a neutron at once (try ⁴He)',
+  );
+  assert.equal(
+    why('unbound', hint(6, 2, [2, 22], [3, 16], 3, -2)),
+    '⁸C is unbound: beyond the proton drip line it sheds two protons at once (try ⁹C)',
+  );
+  assert.equal(
+    why('noNuclide', hint(53, 95, [53, 94], [55, 94], 94, 1)),
+    '¹⁴⁸I is not known: NUBASE2020 lists ¹⁰⁶I to ¹⁴⁷I, so here it counts as past the neutron ' +
+      'drip line (try ¹⁴⁷I)',
+  );
+  assert.match(why('noNuclide', hint(53, 52, [53, 94], [55, 94], 55, -1)), /past the proton drip/);
+  const he2 = '²He is unbound: two protons with no neutron can’t hold together (try ³He)';
+  const h1 = { z: 1, n: 0, ne: 1, net: 0, flags: F.NATURAL };
+  assert.equal(why('noNuclide', hint(2, 0, [1, 8], [1, 6], 1, -1), h1, '+p'), he2);
+  assert.equal(why('noNuclide', null, h1, '+p'), he2, 'without a hint');
+  assert.equal(why('unbound', null), '⁴H is unbound: it sheds a nucleon at once', 'without a hint');
+  assert.equal(why('nNegative', null, h1, '-n'), 'No neutrons left to remove');
+  const og = { z: 118, n: 176, ne: 118, net: 0, flags: F.UNSUPPORTED | F.RADIOACTIVE };
+  assert.equal(why('zAboveMax', null, og, '+p'), 'No element beyond oganesson (Z = 118) is known');
+});
+
+test('the ±p / ±n tooltip: placed directly, the Coulomb barrier for a proton, none for a neutron', () => {
+  // 1.44 MeV·fm × 53 / (1.2 × (1 + 127^⅓)) fm = 10.55 MeV.
+  assert.ok(Math.abs(coulombBarrierMeV(53, 127) - 10.553) < 0.001, `${coulombBarrierMeV(53, 127)}`);
+  const tip = nucleonTip({ z: 53, n: 74 });
+  assert.match(tip, /^These buttons place or remove the nucleon directly/);
+  assert.match(tip, /slow neutron has no charge/);
+  assert.match(tip, /Coulomb barrier, about 10\.6 MeV for ¹²⁷I/);
+  assert.match(nucleonTip({ z: 1, n: 0 }), /about 0\.60 MeV for ¹H/);
 });

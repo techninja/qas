@@ -6,7 +6,9 @@
  * the stability and the Unsupported_Element label; its kernel `mass` gives
  * the card's mass. The display fields come from the pure `inspectorComp.js`.
  * Nothing here calls the kernel. `renderAtomCard` (inspectorPanel.js) calls
- * `renderCompCard` for every Inspector render.
+ * `renderCompCard` for every Inspector render. A nuclide with no
+ * `nuclides.js` row shows "decay data loading…" until the Nuclide_Page_Data
+ * fetch settles, and the section then renders itself again (task 11.6).
  * @module sim/inspectorCompPanel
  */
 import { recordOf } from '#sim/atomDraw.js';
@@ -24,6 +26,10 @@ import {
 let shownId = /** @type {number | null} */ (null);
 /** The composition the section shows, or null. */
 let shownComp = /** @type {import('#sim/inspectorComp.js').CompRecord | null} */ (null);
+/** The kernel mass the card shows, for the render after the page data settles. */
+let shownMass = 0;
+/** A render is waiting for the Nuclide_Page_Data fetch (task 11.6). */
+let waiting = false;
 
 /** @returns {{ id: number | null, comp: import('#sim/inspectorComp.js').CompRecord | null }} */
 export const shownAtom = () => ({ id: shownId, comp: shownComp });
@@ -62,9 +68,17 @@ function clearComp() {
   for (const id of ['inspProtonCount', 'inspNeutronCount', 'inspElectronCount']) setText(id, '—');
   setAttr($('inspStability'), 'data-tone', 'unknown');
   setAttr($('inspStability'), 'title', 'No composition in this snapshot');
+  tag('inspStabilityTag', false, '');
   tag('inspUnsupported', false, UNSUPPORTED_WHY);
   tag('inspConfigTag', false, CONFIG_WHY);
   tag('inspMassTag', false, MASS_WHY);
+}
+
+/** Render the shown atom again once the page data fetch settles (loaded or failed). */
+function rerender() {
+  waiting = false;
+  if (shownId !== null && shownComp)
+    renderCompCard({ id: shownId, mass: shownMass, comp: shownComp });
 }
 
 /**
@@ -83,7 +97,12 @@ export function renderCompCard(atom) {
   }
   const c = atom.comp;
   shownComp = { ...c };
+  shownMass = atom.mass;
   const v = compositionView(c);
+  if (v.pending && !waiting) {
+    waiting = true;
+    void v.pending.then(rerender);
+  }
   const el = recordOf(v.symbol); // He–Ne have display-only records (task 1.14)
   const hydrogen = c.z === 1 && (c.n === 1 || c.n === 2);
   setText('inspMassSup', String(v.massNumber));
@@ -93,7 +112,7 @@ export function renderCompCard(atom) {
   setText('inspConfig', el?.chi > 0 ? `${v.config} · χ = ${el.chi.toFixed(2)}` : v.config);
   tag('inspConfigTag', v.configIllustrative, CONFIG_WHY);
   setText('inspMassVal', `${atom.mass.toFixed(3)} u`);
-  tag('inspMassTag', v.massIllustrative, MASS_WHY);
+  tag('inspMassTag', v.massIllustrative, v.massWhy);
   setText('inspNuclide', v.nuclide);
   setAttr($('inspNuclide'), 'title', v.nuclideTitle);
   setText('inspProtonCount', v.p);
@@ -103,6 +122,7 @@ export function renderCompCard(atom) {
   setText('inspStability', v.stability);
   setAttr($('inspStability'), 'data-tone', v.tone);
   setAttr($('inspStability'), 'title', v.stabilityTitle);
+  tag('inspStabilityTag', v.stabilityIllustrative, v.stabilityWhy);
   setText('inspUnsupported', UNSUPPORTED_TEXT);
   tag('inspUnsupported', v.unsupported, UNSUPPORTED_WHY);
   return true;

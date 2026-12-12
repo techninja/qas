@@ -37,6 +37,7 @@ const INSPECTOR_IDS = [
   ...['inspPartialQ', 'inspFormalQ', 'inspConfigTag', 'inspMassTag'],
   // The composition section (subatomic task 1.13; inspector-composition.test.js).
   ...['inspComp', 'inspStability', 'inspNuclide', 'inspNetCharge', 'inspUnsupported'],
+  'inspStabilityTag', // the stability line's Illustrative_Marker (subatomic task 11.6)
   ...['inspCompRow', 'inspProtonCount', 'inspNeutronCount', 'inspElectronCount', 'inspCompWhy'],
 ];
 const KEYS = ['atoms', 'bonds', 'selectedMoleculeIds', 'selectedAtomId', 'reactionLog'];

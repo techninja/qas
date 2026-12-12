@@ -146,11 +146,12 @@
                   23.4; sim/inspectorCompPanel.js, sim/inspectorCompButtons.js, styles/inspector-comp.css).
                   Each button sends one tickle Command through the Sim_Worker; the next Snapshot shows
                   the change. While the Subatomic_Layer is off they are aria-disabled and a tap says why.
+                  A long press on an element with a title shows it in #inspCompTip (sim/inspectorCompTip.js).
                 -->
-                <section id="inspComp" aria-labelledby="inspCompTitle" class="bg-slate-900/60 border border-slate-800/90 rounded-xl p-3 flex flex-col gap-2">
-                  <div class="flex items-center justify-between gap-2">
+                <section id="inspComp" aria-labelledby="inspCompTitle" class="comp-section bg-slate-900/60 border border-slate-800/90 rounded-xl p-3 flex flex-col gap-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
                     <h3 id="inspCompTitle" class="text-xs font-semibold text-slate-300">Composition</h3>
-                    <span id="inspStability" class="comp-stability" data-tone="unknown">—</span>
+                    <span class="flex flex-wrap items-center gap-1"><span id="inspStability" class="comp-stability" data-tone="unknown">—</span><span id="inspStabilityTag" class="illustrative-tag" role="note" hidden>illustrative</span></span>
                   </div>
                   <div class="flex items-baseline justify-between gap-2 mono">
                     <span id="inspNuclide" class="text-sm font-bold text-white">—</span>
@@ -172,6 +173,7 @@
                     </div>
                   </div>
                   <p id="inspCompWhy" class="comp-why" role="status" aria-live="polite"></p>
+                  <div id="inspCompTip" class="comp-tip" role="tooltip" hidden></div>
                 </section>
               </section>
             </div>

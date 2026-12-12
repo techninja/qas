@@ -3,14 +3,18 @@
  * task 1.13, Req 5.3, 5.5, 23.4): the display fields of one Snapshot v2
  * composition record `{ z, n, ne, net, flags }` (`COMP_F`, `COMP_FLAG`), and
  * the reason text of a rejected `tickle`. Every value comes from the record
- * and the page copy of the Nuclide_Table; nothing here calls the kernel.
- * Pure, so node tests drive it; the DOM side is `inspectorCompPanel.js`.
+ * and the page copy of the Nuclide_Table; nothing here calls the kernel. A
+ * nuclide with no `nuclides.js` row reads the Nuclide_Page_Data, whose
+ * first use starts its fetch (`inspectorCompFull.js`, task 11.6). Pure
+ * otherwise, so node tests drive it; the DOM side is `inspectorCompPanel.js`.
  * @module sim/inspectorComp
  */
 import { COL } from '#data/nuclides.js';
 import { COMP_FLAG } from '#sim/simProtocol.js';
 import { decayText, nuclideRow, nuclideText, signed, symbolOf } from '#sim/nuclideFormat.js';
 import { configIllustrative, configText } from '#sim/shellConfig.js';
+import { nucleonReason, Z_ABOVE_MAX_WHY } from '#sim/inspectorCompWhy.js';
+import { fullTierView, MASS_ESTIMATED_WHY } from '#sim/inspectorCompFull.js';
 
 /** @typedef {{ z: number, n: number, ne: number, net: number, flags: number }} CompRecord */
 /** @typedef {'stable' | 'radioactive' | 'unknown'} Tone */
@@ -37,6 +41,8 @@ export function compositionView(c) {
   const isomer = has(COMP_FLAG.ISOMER) ? 1 : 0;
   const untabulated = has(COMP_FLAG.UNTABULATED);
   const row = untabulated ? null : nuclideRow(c.z, c.n, isomer);
+  // No Detailed_Tier row: the Nuclide_Page_Data, fetched the first time (task 11.6).
+  const full = row || untabulated ? null : fullTierView(c, isomer);
   const exact = nuclideText(c.z, c.n, isomer);
   // Natural_Mode at the element's standard weight reads as the element; a
   // Natural_Mode atom stored at an isotope mass (isotope_ch4's D) as its nuclide.
@@ -52,9 +58,11 @@ export function compositionView(c) {
       ? `Natural isotopic mix at the standard atomic weight, counted as ${exact}`
       : `${exact}: ${c.z} protons and ${c.n} neutrons`,
     net: `net ${signed(c.net)}`,
-    ...stabilityOf(row, has(COMP_FLAG.RADIOACTIVE), untabulated),
+    ...{ stabilityIllustrative: false, stabilityWhy: '', pending: null },
+    ...(full ?? stabilityOf(row, has(COMP_FLAG.RADIOACTIVE), untabulated)),
     unsupported: has(COMP_FLAG.UNSUPPORTED),
-    massIllustrative: untabulated,
+    massIllustrative: untabulated || Boolean(full?.massEstimated),
+    massWhy: untabulated ? MASS_WHY : MASS_ESTIMATED_WHY,
     config: configText(c.ne),
     configIllustrative: configIllustrative(c.z, c.net),
   };
@@ -99,21 +107,25 @@ export const LAYER_OFF_WHY =
   'Composition changes need the subatomic layer (Developer drawer → Subatomic layer)';
 
 /**
- * Reason text of a `tickle` result other than `ok` (`TICKLE_RESULTS`).
+ * Reason text of a `tickle` result other than `ok` (`TICKLE_RESULTS`). An
+ * `unbound` or `noNuclide` result teaches why (`inspectorCompWhy.js`, task
+ * 11.4), from the kernel's `hint` when the worker sent one.
  * @param {string | null} result  null: no Sim_Worker
  * @param {CompRecord | null | undefined} c  the atom's composition before the op
  * @param {string} op
+ * @param {import('#sim/inspectorCompWhy.js').TickleHint | null} [hint]
  */
-export function tickleReason(result, c, op) {
-  const t = c ? afterOp(c, op) : null;
+export function tickleReason(result, c, op, hint = null) {
+  const t = hint ?? (c ? afterOp(c, op) : null);
+  const nucleon = (/** @type {string} */ r) =>
+    t ? nucleonReason(r, t, hint) : 'This nucleus cannot hold together';
   /** @type {Record<string, string>} */
   const why = {
     layerOff: LAYER_OFF_WHY,
-    noNuclide: t
-      ? `Not in the nuclide table: ${nuclideText(t.z, t.n)}`
-      : 'Not in the nuclide table',
+    unbound: nucleon('unbound'),
+    noNuclide: nucleon('noNuclide'),
     zBelowOne: 'At least one proton',
-    zAboveMax: 'The nuclide table ends at polonium (Z = 84)',
+    zAboveMax: Z_ABOVE_MAX_WHY,
     nNegative: 'No neutrons left to remove',
     neNegative: 'No electrons left to remove',
     neOverflow: 'At most 255 electrons',

@@ -62,6 +62,38 @@
   }
 }
 
+/* A long press shows the title in .comp-tip (inspectorCompTip.js): no text selection or
+   callout on touch. The section is the tooltip's offset parent. */
+.comp-btn,
+.comp-stability {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.comp-section {
+  position: relative;
+}
+
+/* The Toolbar's long-press tooltip look (app-toolbar-labels.css). */
+.comp-tip {
+  position: absolute;
+  z-index: 5;
+  max-width: min(18rem, calc(100% - 0.75rem));
+  padding: 0.375rem 0.625rem;
+  border: 1px solid rgb(71 85 105);
+  border-radius: 0.5rem;
+  background: rgb(15 23 42 / 97%);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 40%);
+  color: rgb(241 245 249);
+  font-size: 12px;
+  line-height: 1.35;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
 .comp-why {
   margin: 0;
   min-height: 1rem;

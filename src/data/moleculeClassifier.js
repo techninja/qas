@@ -8,6 +8,20 @@ import { ELEMENTS } from '#data/elements.js';
 import { DISPLAY_ELEMENTS } from '#data/elementsDisplay.js';
 import { unsupportedElementOf } from '#data/elementsUnsupported.js';
 
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+/**
+ * The charge a lone ion's formula shows (subatomic-expansion checkpoint 12):
+ * the magnitude of an integer charge of 2 or more (He²⁺, Mg²⁺, O²⁻), else
+ * the sign as before, `plus` for a positive charge. Display only: the
+ * cluster `key`, which the expected products match, stays the symbol.
+ * @param {number} q @param {string} plus
+ */
+function ionCharge(q, plus) {
+  const m = Math.abs(q);
+  if (!Number.isInteger(m) || m < 2) return q > 0 ? plus : '⁻';
+  return `${String(m).replace(/\d/g, (d) => SUP[Number(d)])}${q > 0 ? '⁺' : '⁻'}`;
+}
+
 /**
  * @param {{ symbol:string, mass:number, charge:number }[]} atoms
  * @returns {typeof import('#data/moleculeCatalog.js').MOLECULE_CATALOG[0]}
@@ -40,7 +54,7 @@ export function classifyCluster(atoms) {
     if (shown)
       return stub(
         a.symbol,
-        a.charge ? `${a.symbol}${a.charge > 0 ? '⁺' : '⁻'}` : a.symbol,
+        a.charge ? `${a.symbol}${ionCharge(a.charge, '⁺')}` : a.symbol,
         `${shown.name} ${a.charge ? 'Ion' : 'Atom'}`,
         `https://en.wikipedia.org/wiki/${shown.name}`,
         `Lone ${shown.name.toLowerCase()}; every pair with it is non-bonding in this model.`,
@@ -48,7 +62,7 @@ export function classifyCluster(atoms) {
     const el = ELEMENTS[a.symbol]?.name ?? a.symbol;
     return stub(
       a.symbol,
-      a.charge !== 0 ? `${a.symbol}${a.charge > 0 ? '+' : '⁻'}` : `${a.symbol}·`,
+      a.charge !== 0 ? `${a.symbol}${ionCharge(a.charge, '+')}` : `${a.symbol}·`,
       `${el} ${a.charge !== 0 ? 'Ion' : 'Radical'}`,
       `https://en.wikipedia.org/wiki/${el}`,
       `Unbonded ${el.toLowerCase()} species seeking valence completion.`,
