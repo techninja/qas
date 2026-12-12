@@ -10,7 +10,9 @@
  * `sandboxCanvas.js` (`mountHud`). The sandbox has no page header (task
  * 29.2, Req 39): it collapsed into the toolbar's Brand_Button and About_Sheet
  * (`#organisms/app-toolbar/appToolbarBrand.js`), so #appShell and the canvas
- * take the full viewport height from the first resize and Zoom_Fit on.
+ * take the full viewport height from the first resize and Zoom_Fit on. The boot reports the
+ * `app`, `worker`, `kernel`, `scene` and `frame` Boot_Stages to the Startup_Loader
+ * (`sandboxBootReport.js`, task 36.1), which shows the page at Page_Ready.
  * @module pages/sandbox/sandbox-view
  */
 
@@ -31,6 +33,7 @@ import { loadedSceneId } from '#sim/experiments.js';
 import { persistView, restoreView } from '#pages/sandbox/sandboxViewPersist.js';
 import { mountHud, resizeCanvases, watchResize } from '#pages/sandbox/sandboxCanvas.js';
 import { mountOrbitals, pageOrbitals } from '#pages/sandbox/sandboxOrbitals.js';
+import * as boot from '#pages/sandbox/sandboxBootReport.js';
 // The Developer_Drawer mounts physics-controls, thermo-readout and thermo-plot (task 9.6).
 import '#organisms/developer-drawer/index.js';
 import '#molecules/sim-hud/index.js';
@@ -65,6 +68,7 @@ function loop() {
     stepPhysics(c.width, c.height);
     renderFrame();
     noteRenderFrame();
+    boot.reportFrame(); // the `frame` Boot_Stage, then Page_Ready (task 36.1)
     renderInspectors();
 
     // Update the species histogram and reaction log panels every 30 frames
@@ -99,7 +103,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // Toolbar, panels, drawer, Lab_Gallery, pointer and camera handlers (sandboxEvents.js).
   bindEvents();
   mountHud();
-  mountOrbitals(); // behind #simCanvas; the canvas glow draws until a splat renderer is built
+  // behind #simCanvas; the canvas glow draws until a splat renderer is built
+  boot.watchOrbitals(mountOrbitals());
+  boot.reportApp(); // the `app` Boot_Stage (task 36.1, sandboxBootReport.js)
   loadPreset('hf_water');
   initWasm(() => {
     console.info('[qas] Wasm ready —', SimState.atoms.length, 'atoms pending rehydrate');
@@ -109,8 +115,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (SimState.atoms.length > 0) rehydrateWasm();
     // The boot preset bails out while Wasm is loading; load it now so the
     // field starts with a catalog scene that Reset can return to.
-    else if (!loadedSceneId()) loadPreset('hf_water');
-  });
+    else if (!loadedSceneId()) return boot.reportScene(loadPreset('hf_water'));
+    boot.reportScene();
+  }, boot.bootHooks);
   initPhysicsDebug(PHYSICS_DEBUG_AUTOSTART);
   // Shift+B: dump current Wasm bond list
   window.addEventListener('keydown', (e) => {

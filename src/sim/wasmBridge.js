@@ -50,14 +50,27 @@ async function spawnWorker() {
   return new NodeWorker(fileURLToPath(url), { workerData: { wasmPath } });
 }
 
-export async function initWasm(onReady) {
+/**
+ * Start the Sim_Worker once and call `onReady` when its kernel is up.
+ * @param {() => void} [onReady]
+ * @param {{ onStage?: (key: string) => void, onFail?: (key: string, cause: string) => void }} [hooks]
+ *   Boot_Stage reports (canvas-first-ui task 36.1): `worker` when the worker posts `booting`,
+ *   `kernel` when it is ready, and the failed stage (`worker`, `kernel`, or `scene` when
+ *   `onReady` throws) with its cause.
+ */
+export async function initWasm(onReady, hooks = {}) {
   if (bridge.client) {
     await bridge.client.ready;
     onReady?.();
     return;
   }
+  let stage = 'worker';
+  const onStage = (/** @type {string} */ key) => {
+    if (key === 'worker') stage = 'kernel';
+    hooks.onStage?.(key);
+  };
   try {
-    const client = createSimClient(workerPort(await spawnWorker()));
+    const client = createSimClient(workerPort(await spawnWorker()), { onStage });
     bridge.client = client;
     bindControls(client.kernelProxy(), {
       step: () => {
@@ -77,9 +90,13 @@ export async function initWasm(onReady) {
     console.info(
       `[wasmBridge] Sim_Worker ready ✅ config=${status.config} transport=${globalThis.crossOriginIsolated ? 'SharedArrayBuffer' : 'postMessage'}`,
     );
+    onStage('worker'); // a no-op after `booting`; a ready worker has started either way
+    onStage('kernel');
+    stage = 'scene';
     onReady?.();
   } catch (e) {
     console.error('[wasmBridge] Sim_Worker failed to start:', e?.message ?? e);
+    hooks.onFail?.(stage, e?.message ?? String(e));
   }
 }
 

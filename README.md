@@ -313,14 +313,19 @@ src/
 ├── utils/
 │   ├── matrixMath.js       # Jacobi diagonalization + Löwdin S^{-1/2}
 │   ├── thermalDomain.js    # getThermalDomain + formatTempUnits
+│   ├── bootStages.js       # Boot_Stage model of the Startup_Loader (order, timeout, Page_Ready)
 │   └── audioSynth.js       # Web Audio procedural quantum sounds
 ├── pages/
 │   └── sandbox/
 │       ├── sandbox-view.js       # Page component + RAF loop
+│       ├── sandboxBoot.js        # Startup_Loader controller: stages, Page_Ready, fade, Retry
+│       ├── sandboxBootView.js    # Renders the stages, stage line and alert into the loader
+│       ├── sandboxBootStyles.js  # The `styles` stage: stylesheets, Tailwind, fonts (3 s cap)
+│       ├── sandboxBootReport.js  # The page's app/scene/frame reports and the initWasm hooks
 │       └── sandboxEventsField.js # Pointer events, tap/drag, throw, molecule selection
 ├── router/
 │   └── index.js            # app-router → sandbox-view
-└── index.html              # Shell: importmap, Tailwind CDN, full QAS markup
+└── index.html              # Shell: importmap, Startup_Loader + its inline CSS, Tailwind, full QAS markup
 wasm-kernel/src/
 ├── lib.rs              # Wasm API — thin wasm_bindgen wrappers
 ├── layout.rs           # Seed-deterministic scene packing from SMILES recipes

@@ -8,14 +8,18 @@ import { tripleReader } from './simProtocol.js';
 /**
  * Apply one worker message to the client state `s`.
  * @param {any} s  Client state: pending, reader, posted, postedCount, stats,
- *   statsListeners, local, readyResolve, shared.
+ *   statsListeners, local, readyResolve, readyReject, isReady, onStage, shared.
  * @param {{ post: (m: any) => void }} port
  * @param {(msg: string) => void} onError
  * @param {any} m
  */
 export function onWorkerMessage(s, port, onError, m) {
   switch (m?.type) {
+    case 'booting': // the worker's modules loaded; the Wasm_Build is next (task 36.1)
+      s.onStage?.('worker');
+      break;
     case 'ready':
+      s.isReady = true;
       s.local.config = m.status.config;
       s.local.configs = m.status.configs;
       s.local.align = m.status.align;
@@ -48,7 +52,9 @@ export function onWorkerMessage(s, port, onError, m) {
       for (const cb of s.statsListeners) cb(s.stats);
       break;
     case 'error':
-      onError(m.message);
+      // Before `ready` the kernel did not start (task 36.1); a state without the flag keeps onError.
+      if (s.isReady === false) s.readyReject?.(new Error(m.message));
+      else onError(m.message);
       break;
     default:
   }

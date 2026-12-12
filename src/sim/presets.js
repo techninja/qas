@@ -42,13 +42,19 @@ function clearPageState() {
   SimState.experimentProducts = [];
 }
 
-/** @param {string} key */
+/**
+ * Load catalog scene `key` as a plain preset (no experiment HUD).
+ * @param {string} key
+ * @returns {Promise<void>} settles when the load has finished (the boot `scene` stage waits on
+ *   it, canvas-first-ui task 36.1); callers may ignore it
+ */
 export function loadPreset(key) {
   // Delegate to the unified loader — avoids duplicate placement code
-  import('#sim/experiments.js').then(({ loadClassicExperiment }) => {
-    loadClassicExperiment(key);
+  return import('#sim/experiments.js').then(({ loadClassicExperiment }) => {
+    const load = loadClassicExperiment(key);
     document.getElementById('expGuideHud')?.classList.add('hidden');
     SimState.activeExperiment = null;
     SimState.experimentCompleted = false;
+    return load;
   });
 }

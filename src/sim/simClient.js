@@ -25,8 +25,11 @@ const EPOCH_CMDS = new Set(['init', 'loadScene', 'clear']);
 
 /**
  * @param {Port} port
- * @param {{ shared?: boolean, onError?: (msg: string) => void }} [opts]
+ * @param {{ shared?: boolean, onError?: (msg: string) => void, onStage?: (key: string) => void }} [opts]
  *   `shared`: use the SharedArrayBuffer transport (default: `crossOriginIsolated`).
+ *   `onStage`: Boot_Stage report, `worker` on the worker's `booting` (canvas-first-ui task 36.1).
+ *   `ready` rejects when the port's Worker fails (`error`, `messageerror`) or the worker posts
+ *   an `error` before `ready`; after `ready` those go to `onError`.
  */
 export function createSimClient(port, opts = {}) {
   const onError = opts.onError ?? ((m) => console.warn('[simClient]', m));
@@ -54,9 +57,17 @@ export function createSimClient(port, opts = {}) {
     local: { config: '', configs: /** @type {string[]} */ ([]), align: false, configPending: 0 },
     /** @type {(s: any) => void} */
     readyResolve: () => {},
+    /** @type {(e: Error) => void} */
+    readyReject: () => {},
+    /** Whether the worker has posted `ready`. */
+    isReady: false,
+    onStage: opts.onStage,
   };
-  const ready = new Promise((r) => (s.readyResolve = r));
+  const ready = new Promise((res, rej) =>
+    Object.assign(s, { readyResolve: res, readyReject: rej }),
+  );
   port.on((m) => onWorkerMessage(s, port, onError, m));
+  port.fail?.((e) => (s.isReady ? onError(e.message) : s.readyReject(e)));
 
   /**
    * Fire-and-forget command. Returns its sequence number.

@@ -11,7 +11,8 @@
  *
  * Messages in:  `{ type, seq, rid?, atFrame?, ...args }` (see simCore.js),
  *               `{ type: 'transport', shared }`, `{ type: 'snapAck' }`.
- * Messages out: `{ type: 'ready', status }`, `{ type: 'reply', rid, value }`,
+ * Messages out: `{ type: 'booting' }` (browser only, before the Wasm_Build loads),
+ *               `{ type: 'ready', status }`, `{ type: 'reply', rid, value }`,
  *               `{ type: 'sab', sab }`, `{ type: 'snap', buf }`,
  *               `{ type: 'stats', status, products }`, `{ type: 'error', message }`.
  *
@@ -49,7 +50,16 @@ if (isNode) {
   memory = out.memory;
   port = { post: (m, t) => parentPort.postMessage(m, t), on: (cb) => (handler = cb) };
 } else {
-  const out = await kernel.default();
+  // Boot_Stage `worker` done, `kernel` next (canvas-first-ui task 36.1); a failed Wasm_Build
+  // fetch or instantiate is posted before the module fails, so the page can name it.
+  self.postMessage({ type: 'booting' });
+  const out = await kernel.default().catch((e) => {
+    self.postMessage({
+      type: 'error',
+      message: `the physics kernel did not load: ${e?.message ?? e}`,
+    });
+    throw e;
+  });
   memory = out.memory;
   port = { post: (m, t) => self.postMessage(m, t ?? []), on: (cb) => (handler = cb) };
 }

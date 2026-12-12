@@ -31,10 +31,13 @@ const indexHtml = async () => (await fetch('/src/index.html')).text();
 
 /**
  * index.html in an iframe of `width` × `height`, laid out by its own Tailwind and
- * stylesheets, with every other script (the sim, the live reload) left out.
+ * stylesheets, with every other script (the sim, the live reload, the Startup_Loader
+ * controller) left out. With no boot to set it, `<html data-ready>` (Page_Ready, task 36.1)
+ * is set in the markup, so the shell shows as after a boot.
  */
 async function shellFrame(width, height) {
   const src = (await indexHtml())
+    .replace(/<html\b/, '<html data-ready')
     .replace(/<script\b(?![^>]*tailwind)[^>]*>[\s\S]*?<\/script>/g, '')
     .replace(/<link[^>]+fonts\.(googleapis|gstatic)[^>]*>/g, '')
     .replace(/(src|href)="\/(vendor|styles)\//g, '$1="/src/$2/');

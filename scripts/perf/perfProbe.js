@@ -15,10 +15,11 @@
  * @module scripts/perf/perfProbe
  */
 
-/** Wait for the worker and a first drawn view (as the task 11.1 live check). @param {import('playwright').Page} page */
+/** Wait for the worker, a first drawn view (as the task 11.1 live check) and Page_Ready (task 36.1). @param {import('playwright').Page} page */
 export const waitReady = (page) =>
   page.waitForFunction(
     async () =>
+      document.documentElement.hasAttribute('data-ready') &&
       (await import('/sim/wasmBridge.js')).wasmReady() &&
       (await import('/sim/renderPick.js')).lastView()?.atoms.length > 0,
     null,

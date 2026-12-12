@@ -52,6 +52,7 @@ export async function openSandbox(browser, url, gpuHidden) {
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(
     async () =>
+      document.documentElement.hasAttribute('data-ready') && // Page_Ready (task 36.1)
       (await import('/sim/wasmBridge.js')).wasmReady() &&
       (await import('/sim/renderPick.js')).lastView()?.atoms.length > 0 &&
       (await import('/pages/sandbox/sandboxOrbitals.js')).pageOrbitals() !== null,
