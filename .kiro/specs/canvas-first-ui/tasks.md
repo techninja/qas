@@ -736,7 +736,7 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
       - The icon tests pass on the rebuilt `src/icons.json`.
     - **Validates: Requirements 43.1, 43.2, 43.3, 43.4, 43.5, 43.6, 43.7, 43.8, 43.9, 43.10, 43.11, 43.12, 43.14, 43.15, 43.16**
 
-- [-] 35. Checkpoint - Tablet round 2: legacy Spawn retired
+- [x] 35. Checkpoint - Tablet round 2: legacy Spawn retired
   - Ensure all node and browser tests pass (`node scripts/test.js node`, `node scripts/test.js browser`). The Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical through `npm run check`, because task 34 changes no kernel file
   - After the tests pass, run the File_Size_Gate over the files changed since checkpoint 33 (`git diff --name-only` against its commit, plus uncommitted changes): `node scripts/spec.js code lines`, `node scripts/spec.js tests`, `node scripts/spec.js imports`, and the docs line check, `node --input-type=module -e "import { check } from '@techninja/clearstack/lib/check.js'; await check(process.cwd(), 'docs');"` (not `node scripts/spec.js docs`, which runs the docs tool). Decompose each changed file over its limit (code 150, tests 300, docs 500) with the design §17 method and re-run the tests before committing. List the pre-existing violations in untouched files and leave them (Req 19.11–19.13)
   - Search `src/`, `scripts/`, `README.md`, and `THIRD_PARTY_NOTICES.md` for the retired ids and modules (`spawnPopover`, `spawnElementSelect`, `spawnChargeSelect`, `btnSpawnSelected`, `btnOpenPicker`, `btnSpawnProton`, `btnSpawnHydroxide`, `elementPicker`, `data-tb-pop`, `POPOVER_ID`, `atom-plus`) and find none (Req 43.17)
