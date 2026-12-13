@@ -10,20 +10,21 @@
  * buttons are `aria-disabled` but stay focusable and tappable, as the
  * toolbar's (canvas-first-ui task 31.2): a tap or a key press runs nothing
  * and the status line (`#inspCompWhy`) says why. A rejected op shows its
- * reason there ("⁴H is unbound: beyond the neutron drip line it sheds a
- * neutron at once (try ³H)", task 11.4); an op queued while the sim is
- * paused says it waits for the next step. The ±p / ±n tooltip says how a
- * nucleon gets in without the button; a long press shows it on touch
- * (`inspectorCompTip.js`, checkpoint 12). `onCompositionChange` hooks the
- * Tool_Channel's blip (sandboxAudioTool.js) to a queued op.
+ * reason there ("No element beyond oganesson (Z = 118) is known"); an op
+ * queued while the sim is paused says it waits for the next step. An op onto
+ * an unbound nucleus is queued (task 3.19), and after its step the line
+ * shows the breakup ("⁴H → ³H + n. ⁴H is unbound: …"). The ±p / ±n tooltip
+ * says how a nucleon gets in without the button; a long press shows it on
+ * touch (`inspectorCompTip.js`, checkpoint 12). `onCompositionChange` hooks
+ * the Tool_Channel's blip (sandboxAudioTool.js) to a queued op.
  * @module sim/inspectorCompButtons
  */
 import SimState from '#store/SimState.js';
 import { wasmTickle } from '#sim/wasmBridgeCommands.js';
-import { subatomicOn } from '#sim/wasmBridgeComp.js';
+import { subatomicOn, wasmBreakups } from '#sim/wasmBridgeComp.js';
 import { shownAtom } from '#sim/inspectorCompPanel.js';
 import { LAYER_OFF_WHY, tickleReason } from '#sim/inspectorComp.js';
-import { nucleonTip } from '#sim/inspectorCompWhy.js';
+import { breakupText, nucleonTip } from '#sim/inspectorCompWhy.js';
 import { bootCompTip } from '#sim/inspectorCompTip.js';
 
 /** Why the buttons are disabled with no composition shown. */
@@ -56,8 +57,12 @@ function explain(root, text) {
   if (el && el.textContent !== text) el.textContent = text;
 }
 
+/** @param {string} why @param {number | null} id @param {{ z: number, n: number, ne: number } | null} c */
+const keyOf = (why, id, c) => `${why}|${id}|${c ? `${c.z},${c.n},${c.ne}` : ''}`;
 /** Last disabled reason, atom and composition: a change of any clears a stale status line. */
 let last = '';
+/** Keys a breakup's status line survives: its start and its end (task 3.19). */
+let keep = new Set();
 
 /**
  * Set the buttons' `aria-disabled` and reason from the layer state and the
@@ -67,8 +72,11 @@ let last = '';
 export function refreshCompButtons(root = document) {
   const why = compDisabledWhy();
   const { id, comp } = shownAtom();
-  const key = `${why}|${id}|${comp ? `${comp.z},${comp.n},${comp.ne}` : ''}`;
-  if (key !== last) explain(root, '');
+  const key = keyOf(why, id, comp);
+  if (key !== last && !keep.has(key)) {
+    explain(root, '');
+    keep = new Set();
+  }
   last = key;
   // ±p / ±n teach how a nucleon really gets in (task 11.4, Req 32.4).
   const tip = !why && comp ? nucleonTip(comp) : '';
@@ -96,15 +104,32 @@ export async function pressComp(btn, root = document) {
     explain(root, why || NO_COMP_WHY);
     return null;
   }
-  // `why`: the worker replies `{ result, hint }`; a plain reason is read as is.
+  // `why`: the worker replies `{ result, hint, frame }`; a plain reason is read as is.
   const reply = await wasmTickle(id, op, true);
   const r = reply && typeof reply === 'object' ? reply.result : reply;
-  if (r !== 'ok') explain(root, tickleReason(r, comp, op, reply?.hint ?? null));
+  if (r !== 'ok') explain(root, tickleReason(r, comp, op));
   else {
     explain(root, SimState.paused ? QUEUED_PAUSED : '');
     for (const fn of listeners) fn({ id, op, comp });
+    if (reply?.hint) void explainBreakup(root, id, comp, reply);
   }
   return r;
+}
+
+/**
+ * Once the step that applies the op has run, show the breakup of atom `id`
+ * (task 3.19), kept while the atom shows its start (`comp`) or its end.
+ * @param {Document | Element} root @param {number} id
+ * @param {{ z: number, n: number, ne: number }} comp
+ * @param {{ hint: import('#sim/inspectorCompWhy.js').TickleHint, frame: number }} reply
+ */
+async function explainBreakup(root, id, comp, reply) {
+  const steps = (await wasmBreakups(id, reply.frame)) ?? [];
+  const text = breakupText(steps, reply.hint);
+  if (!text || shownAtom().id !== id) return;
+  const end = steps[steps.length - 1];
+  keep = new Set([keyOf('', id, comp), keyOf('', id, { z: end.z1, n: end.n1, ne: comp.ne })]);
+  explain(root, text);
 }
 
 /**

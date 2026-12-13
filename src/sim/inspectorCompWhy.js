@@ -1,20 +1,23 @@
 /**
  * Teaching text of the Inspector's composition buttons (subatomic-expansion
- * task 11.4, Req 27.3, 27.4, 32.4; design Component 14): why a nucleon op
- * was refused, and the ±p / ±n tooltip.
+ * tasks 11.4 and 3.19, Req 27.3–27.5, 32.4; design Component 14): what
+ * happened to a nucleus that cannot hold together, and the ±p / ±n tooltip.
  *
- * A refused op names its target. For `unbound` (a listed resonance such as
- * ⁴H) and `noNuclide` (a (Z, N) outside the listed range of Z, such as
- * ¹⁴⁸I) the facts come from the kernel with the rejection (`TickleHint`,
+ * From task 3.19 an op onto a Particle_Unbound_Nuclide (a listed resonance
+ * such as ⁴H, or a (Z, N) outside the listed range of Z such as ¹⁴⁸I) is
+ * accepted, and Unbound_Breakup sheds its excess nucleons at the next
+ * boundary. The Inspector shows the breakup as decay events ("⁴H → ³H + n")
+ * and why it happened. The facts come from the kernel (`TickleHint`,
  * `wasm_tickle_hint`): the listed and bound N ranges, the nearest bound N
- * and what the nucleus sheds. So no page copy of the Full_Tier is needed.
- * Without a hint (an older worker) the text names the nuclide only.
+ * and what the nucleus sheds, so no page copy of the Full_Tier is needed.
+ * Task 11.4's refusals, `unbound` and `noNuclide`, are no longer sent.
  * Pure, so node tests drive it.
  * @module sim/inspectorCompWhy
  */
 import { nuclideText } from '#sim/nuclideFormat.js';
 
 /** @typedef {import('#sim/simCoreCompCmds.js').TickleHint} TickleHint */
+/** @typedef {import('#sim/simCoreBreakup.js').BreakupStep} BreakupStep */
 
 /** Why Z cannot go past 118 (Req 27.4). */
 export const Z_ABOVE_MAX_WHY = 'No element beyond oganesson (Z = 118) is known';
@@ -31,32 +34,47 @@ export function shedText(sheds) {
 }
 
 /**
- * The reason of an `unbound` or `noNuclide` rejection (Req 27.3).
- * @param {string} result  `unbound` or `noNuclide`
- * @param {{ z: number, n: number }} t  the target nuclide
+ * Why nucleus `t` fell apart at once (Req 27.3): the drip line it lies
+ * beyond and what it sheds, from the kernel's `hint` of the same nuclide.
+ * @param {{ z: number, n: number }} t
  * @param {TickleHint | null | undefined} hint
  */
-export function nucleonReason(result, t, hint) {
+export function unboundReason(t, hint) {
   const name = nuclideText(t.z, t.n);
-  const tryIt = hint ? ` (try ${nuclideText(t.z, hint.nearest)})` : '';
-  if (t.z === 2 && t.n === 0) {
-    const he3 = tryIt || ' (try ³He)';
-    return `²He is unbound: two protons with no neutron can’t hold together${he3}`;
-  }
-  if (!hint)
-    return result === 'unbound'
-      ? `${name} is unbound: it sheds a nucleon at once`
-      : `${name} is not known: NUBASE2020 does not list it`;
+  if (t.z === 2 && t.n === 0)
+    return '²He is unbound: two protons with no neutron can’t hold together';
+  if (!hint || hint.z !== t.z || hint.n !== t.n)
+    return `${name} is unbound: it sheds nucleons at once`;
   const side = hint.sheds > 0 ? 'neutron' : 'proton';
-  if (result !== 'unbound') {
+  if (t.n < hint.listed[0] || t.n > hint.listed[1]) {
     // Not listed is not proof of unbound (¹⁴⁸I is likely a bound β⁻ emitter), so "counts as".
     const [lo, hi] = hint.listed.map((n) => nuclideText(t.z, n));
-    const past = `so here it counts as past the ${side} drip line`;
-    return `${name} is not known: NUBASE2020 lists ${lo} to ${hi}, ${past}${tryIt}`;
+    const past = `so here it counts as past the ${side} drip line and sheds ${side}s at once`;
+    return `${name} is not known: NUBASE2020 lists ${lo} to ${hi}, ${past}`;
   }
   const beyond = hint.sheds > 0 ? t.n > hint.bound[1] : t.n < hint.bound[0];
   const where = beyond ? `beyond the ${side} drip line` : `though inside the ${side} drip line,`;
-  return `${name} is unbound: ${where} it sheds ${shedText(hint.sheds)} at once${tryIt}`;
+  return `${name} is unbound: ${where} it sheds ${shedText(hint.sheds)} at once`;
+}
+/** Breakup steps the chain names one by one; a longer one shows its ends. */
+const STEPS_SHOWN = 4;
+/**
+ * An Unbound_Breakup as decay events, then why (Req 27.5; task 3.19):
+ * "⁴H → ³H + n. ⁴H is unbound: beyond the neutron drip line it sheds a
+ * neutron at once", or "⁵H → ⁴H + n → ³H + n. …". A liquid-drop mass in any
+ * step adds the Illustrative_Marker note. '' for no steps.
+ * @param {BreakupStep[]} steps  in order (`simCoreBreakup.js`)
+ * @param {TickleHint | null | undefined} hint  the op's target
+ */
+export function breakupText(steps, hint) {
+  if (!steps.length) return '';
+  const arrows = steps.map((s) => ` → ${nuclideText(s.z1, s.n1)} + ${s.mode}`);
+  const long = arrows.length > STEPS_SHOWN;
+  const shown = long ? [...arrows.slice(0, 2), ' → …', arrows.at(-1)] : arrows;
+  const [z, n] = [steps[0].z0, steps[0].n0];
+  const chain = `${nuclideText(z, n)}${shown.join('')}${long ? ` (${steps.length} steps)` : ''}`;
+  const ld = steps.some((s) => s.illustrative) ? ' (liquid-drop masses, illustrative)' : '';
+  return `${chain}. ${unboundReason({ z, n }, hint)}${ld}`;
 }
 
 /**

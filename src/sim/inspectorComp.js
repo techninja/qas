@@ -13,7 +13,7 @@ import { COL } from '#data/nuclides.js';
 import { COMP_FLAG } from '#sim/simProtocol.js';
 import { decayText, nuclideRow, nuclideText, signed, symbolOf } from '#sim/nuclideFormat.js';
 import { configIllustrative, configText } from '#sim/shellConfig.js';
-import { nucleonReason, Z_ABOVE_MAX_WHY } from '#sim/inspectorCompWhy.js';
+import { Z_ABOVE_MAX_WHY } from '#sim/inspectorCompWhy.js';
 import { fullTierView, MASS_ESTIMATED_WHY } from '#sim/inspectorCompFull.js';
 import { anionReason, ionizationView } from '#sim/inspectorCompIon.js';
 
@@ -93,39 +93,23 @@ function stabilityOf(row, radioactive, untabulated) {
   };
 }
 
-/** Composition after op `op` (`+e -e +p -p +n -n`). @param {CompRecord} c @param {string} op */
-export function afterOp(c, op) {
-  const d = op[0] === '+' ? 1 : -1;
-  const k = op[1];
-  return {
-    z: c.z + (k === 'p' ? d : 0),
-    n: c.n + (k === 'n' ? d : 0),
-    ne: c.ne + (k === 'e' ? d : 0),
-  };
-}
-
 /** Why composition changes are unavailable while the Subatomic_Layer is off. */
 export const LAYER_OFF_WHY =
   'Composition changes need the subatomic layer (Developer drawer → Subatomic layer)';
 
 /**
- * Reason text of a `tickle` result other than `ok` (`TICKLE_RESULTS`). An
- * `unbound` or `noNuclide` result teaches why (`inspectorCompWhy.js`, task
- * 11.4), from the kernel's `hint` when the worker sent one.
+ * Reason text of a `tickle` result other than `ok` (`TICKLE_RESULTS`). Since
+ * task 3.19 a nucleon op onto an unbound nucleus is accepted (task 11.4
+ * refused it as `unbound` or `noNuclide`), and `breakupText`
+ * (`inspectorCompWhy.js`) explains its breakup instead.
  * @param {string | null} result  null: no Sim_Worker
  * @param {CompRecord | null | undefined} c  the atom's composition before the op
- * @param {string} op
- * @param {import('#sim/inspectorCompWhy.js').TickleHint | null} [hint]
+ * @param {string} _op
  */
-export function tickleReason(result, c, op, hint = null) {
-  const t = hint ?? (c ? afterOp(c, op) : null);
-  const nucleon = (/** @type {string} */ r) =>
-    t ? nucleonReason(r, t, hint) : 'This nucleus cannot hold together';
+export function tickleReason(result, c, _op) {
   /** @type {Record<string, string>} */
   const why = {
     layerOff: LAYER_OFF_WHY,
-    unbound: nucleon('unbound'),
-    noNuclide: nucleon('noNuclide'),
     zBelowOne: 'At least one proton',
     zAboveMax: Z_ABOVE_MAX_WHY,
     nNegative: 'No neutrons left to remove',

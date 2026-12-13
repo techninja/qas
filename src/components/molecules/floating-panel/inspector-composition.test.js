@@ -76,6 +76,9 @@ let calls = [];
 const whys = [];
 /** @type {any} */
 let reply = 'ok';
+/** The `breakups` read's answer (task 3.19) and the requests. @type {any[]} */
+let breakups = [];
+const requests = [];
 let panel;
 let saved;
 before(async () => {
@@ -92,7 +95,11 @@ before(async () => {
   panel.state = 'window';
   await settle();
   const tickle = (id, op, why) => (calls.push([id, op]), whys.push(why), Promise.resolve(reply));
-  Object.assign(bridge, { ready: true, client: { latest: () => current, pause() {}, tickle } });
+  const request = (...a) => (requests.push(a), Promise.resolve(breakups));
+  Object.assign(bridge, {
+    ready: true,
+    client: { latest: () => current, pause() {}, tickle, request },
+  });
   bindCompButtons(panel);
 });
 after(() => {
@@ -104,6 +111,7 @@ after(() => {
 beforeEach(() => {
   calls = [];
   reply = 'ok';
+  breakups = [];
   SimState.paused = false;
 });
 
@@ -214,18 +222,23 @@ describe('Inspector composition', () => {
     expect(text('inspCompWhy')).to.equal(QUEUED_PAUSED);
   });
 
-  it('shows a rejection’s reason, and the change in the next Snapshot', async () => {
+  it('shows a breakup as decay events, a rejection’s reason, and the change in the next Snapshot', async () => {
     publish();
     inspect(8);
-    // The worker's `why` reply (task 11.4): the reason and the kernel's hint.
+    // Task 3.19: ³H + n is queued; the `why` reply has the kernel's hint of ⁴H and the
+    // frame, and the `breakups` read one frame later has the step ⁴H → ³H + n.
     const hint = { z: 1, n: 3, listed: [0, 6], bound: [0, 2], nearest: 2, sheds: 1 };
-    reply = { result: 'unbound', hint };
+    reply = { result: 'ok', hint, frame: 41 };
+    breakups = [{ z0: 1, n0: 3, z1: 1, n1: 2, mode: 'n', qKev: 1600, illustrative: false }];
     btn('+n').click();
     await settle();
     expect(whys.at(-1), 'the Inspector asks why').to.equal(true);
-    expect(text('inspCompWhy')).to.equal(
-      '⁴H is unbound: beyond the neutron drip line it sheds a neutron at once (try ³H)',
-    );
+    expect(requests.at(-1)).to.deep.equal(['breakups', { id: 8 }, { atFrame: 42 }]);
+    const shed =
+      '⁴H → ³H + n. ⁴H is unbound: beyond the neutron drip line it sheds a neutron at once';
+    expect(text('inspCompWhy')).to.equal(shed);
+    refreshCompButtons(panel);
+    expect(text('inspCompWhy'), 'kept: the atom is ³H again').to.equal(shed);
     reply = 'zAboveMax';
     btn('+p').click();
     await settle();

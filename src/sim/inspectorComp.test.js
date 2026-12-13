@@ -5,14 +5,15 @@
  * the Nuclide_Table, the Unsupported_Element label, the Illustrative_Marker
  * cases, and the reasons of rejected tickles. The element symbols and the
  * Madelung order agree with the kernel's `composition.rs`. Task 11.4: the
- * teaching reasons of refused nucleon ops and the ±p / ±n tooltip.
+ * ±p / ±n tooltip; task 3.19: an unbound nucleus's breakup as decay events
+ * and why it happened (task 11.4 taught why such an op was refused).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COMP_FLAG as F } from './simProtocol.js';
-import { afterOp, compositionView, tickleReason, LAYER_OFF_WHY } from './inspectorComp.js';
-import { coulombBarrierMeV, nucleonTip } from './inspectorCompWhy.js';
+import { compositionView, tickleReason, LAYER_OFF_WHY } from './inspectorComp.js';
+import { breakupText, coulombBarrierMeV, nucleonTip, unboundReason } from './inspectorCompWhy.js';
 import { SYMBOLS, nuclideText, superscript } from './nuclideFormat.js';
 import { SUBSHELLS, configText, subshellOccupancy } from './shellConfig.js';
 import { setFullTier } from './nuclideFull.js';
@@ -111,7 +112,6 @@ test('untabulated nuclides and transition-metal ions carry the Illustrative_Mark
 
 test('a rejected tickle names its reason', () => {
   const t = { z: 1, n: 2, ne: 1, net: 0, flags: F.RADIOACTIVE };
-  assert.deepEqual(afterOp(t, '+n'), { z: 1, n: 3, ne: 1 });
   assert.equal(tickleReason('zBelowOne', t, '-p'), 'At least one proton');
   assert.equal(tickleReason('layerOff', t, '+e'), LAYER_OFF_WHY);
   assert.match(LAYER_OFF_WHY, /^Composition changes need the subatomic layer/);
@@ -120,38 +120,79 @@ test('a rejected tickle names its reason', () => {
   assert.equal(tickleReason('weird', t, '+e'), 'Rejected (weird)');
 });
 
-test('refused nucleon ops teach why: unbound, outside the listed range, ²He, Z above 118', () => {
-  const h3 = { z: 1, n: 2, ne: 1, net: 0, flags: F.RADIOACTIVE };
+test('an unbound nucleus teaches why it fell apart: beyond or inside a drip line, unlisted, ²He', () => {
   const hint = (z, n, listed, bound, nearest, sheds) => ({ z, n, listed, bound, nearest, sheds });
-  const why = (result, h, c = h3, op = '+n') => tickleReason(result, c, op, h);
+  const why = (z, n, h) => unboundReason({ z, n }, h);
   // Hints as the kernel gives them (wasm_tickle_hint; simCoreCompHint.test.js checks the kernel).
+  const h4 = hint(1, 3, [0, 6], [0, 2], 2, 1);
   assert.equal(
-    why('unbound', hint(1, 3, [0, 6], [0, 2], 2, 1)),
-    '⁴H is unbound: beyond the neutron drip line it sheds a neutron at once (try ³H)',
+    why(1, 3, h4),
+    '⁴H is unbound: beyond the neutron drip line it sheds a neutron at once',
   );
-  assert.match(why('unbound', hint(1, 4, [0, 6], [0, 2], 2, 2)), /it sheds two neutrons at once/);
+  assert.match(why(1, 4, hint(1, 4, [0, 6], [0, 2], 2, 2)), /it sheds two neutrons at once/);
   assert.equal(
-    why('unbound', hint(2, 3, [1, 8], [1, 6], 2, 1)),
-    '⁵He is unbound: though inside the neutron drip line, it sheds a neutron at once (try ⁴He)',
-  );
-  assert.equal(
-    why('unbound', hint(6, 2, [2, 22], [3, 16], 3, -2)),
-    '⁸C is unbound: beyond the proton drip line it sheds two protons at once (try ⁹C)',
+    why(2, 3, hint(2, 3, [1, 8], [1, 6], 2, 1)),
+    '⁵He is unbound: though inside the neutron drip line, it sheds a neutron at once',
   );
   assert.equal(
-    why('noNuclide', hint(53, 95, [53, 94], [55, 94], 94, 1)),
+    why(6, 2, hint(6, 2, [2, 22], [3, 16], 3, -2)),
+    '⁸C is unbound: beyond the proton drip line it sheds two protons at once',
+  );
+  assert.equal(
+    why(53, 95, hint(53, 95, [53, 94], [55, 94], 94, 1)),
     '¹⁴⁸I is not known: NUBASE2020 lists ¹⁰⁶I to ¹⁴⁷I, so here it counts as past the neutron ' +
-      'drip line (try ¹⁴⁷I)',
+      'drip line and sheds neutrons at once',
   );
-  assert.match(why('noNuclide', hint(53, 52, [53, 94], [55, 94], 55, -1)), /past the proton drip/);
-  const he2 = '²He is unbound: two protons with no neutron can’t hold together (try ³He)';
-  const h1 = { z: 1, n: 0, ne: 1, net: 0, flags: F.NATURAL };
-  assert.equal(why('noNuclide', hint(2, 0, [1, 8], [1, 6], 1, -1), h1, '+p'), he2);
-  assert.equal(why('noNuclide', null, h1, '+p'), he2, 'without a hint');
-  assert.equal(why('unbound', null), '⁴H is unbound: it sheds a nucleon at once', 'without a hint');
-  assert.equal(why('nNegative', null, h1, '-n'), 'No neutrons left to remove');
+  assert.match(why(53, 52, hint(53, 52, [53, 94], [55, 94], 55, -1)), /past the proton drip line/);
+  const he2 = '²He is unbound: two protons with no neutron can’t hold together';
+  assert.equal(why(2, 0, hint(2, 0, [1, 8], [1, 6], 1, -1)), he2);
+  assert.equal(why(2, 0, null), he2, 'without a hint');
+  assert.equal(why(1, 3, null), '⁴H is unbound: it sheds nucleons at once', 'without a hint');
+  assert.equal(
+    why(1, 4, h4),
+    '⁵H is unbound: it sheds nucleons at once',
+    'a hint of another nuclide',
+  );
+  // Refusals that stay (task 11.4's unbound and noNuclide are no longer sent).
   const og = { z: 118, n: 176, ne: 118, net: 0, flags: F.UNSUPPORTED | F.RADIOACTIVE };
-  assert.equal(why('zAboveMax', null, og, '+p'), 'No element beyond oganesson (Z = 118) is known');
+  assert.equal(
+    tickleReason('zAboveMax', og, '+p'),
+    'No element beyond oganesson (Z = 118) is known',
+  );
+  assert.equal(tickleReason('unbound', og, '+n'), 'Rejected (unbound)');
+});
+
+test('the breakup shows as decay events: ⁴H → ³H + n, a chain, a long chain, liquid drop', () => {
+  const step = (z0, n0, mode, illustrative = false) => {
+    const [z1, n1] = mode === 'n' ? [z0, n0 - 1] : [z0 - 1, n0];
+    return { z0, n0, z1, n1, mode, qKev: 1, illustrative };
+  };
+  const h4 = { z: 1, n: 3, listed: [0, 6], bound: [0, 2], nearest: 2, sheds: 1 };
+  assert.equal(
+    breakupText([step(1, 3, 'n')], h4),
+    '⁴H → ³H + n. ⁴H is unbound: beyond the neutron drip line it sheds a neutron at once',
+  );
+  const h5 = { ...h4, n: 4, sheds: 2 };
+  assert.equal(
+    breakupText([step(1, 4, 'n'), step(1, 3, 'n')], h5),
+    '⁵H → ⁴H + n → ³H + n. ⁵H is unbound: beyond the neutron drip line it sheds two neutrons at once',
+  );
+  const he2 = breakupText([step(2, 0, 'p', true)], {
+    ...h4,
+    z: 2,
+    n: 0,
+    listed: [1, 8],
+    sheds: -1,
+  });
+  assert.equal(
+    he2,
+    '²He → ¹H + p. ²He is unbound: two protons with no neutron can’t hold together (liquid-drop masses, illustrative)',
+  );
+  const h11 = Array.from({ length: 8 }, (_, k) => step(1, 10 - k, 'n', k < 4));
+  const long = breakupText(h11, { ...h4, n: 10 });
+  assert.match(long, /^¹¹H → ¹⁰H \+ n → ⁹H \+ n → … → ³H \+ n \(8 steps\)\. ¹¹H is not known: /);
+  assert.match(long, /past the neutron drip line and sheds neutrons at once \(liquid-drop masses/);
+  assert.equal(breakupText([], h4), '');
 });
 
 test('the ±p / ±n tooltip: placed directly, the Coulomb barrier for a proton, none for a neutron', () => {
