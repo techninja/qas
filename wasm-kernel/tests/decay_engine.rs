@@ -79,7 +79,7 @@ fn tritium_decays_to_helium3_at_the_scaled_rate() {
     let p = frame_probability(lam, s);
     assert!((p - 0.0198).abs() < 1e-3, "p {p}");
     let he3 = nuclides::find(2, 1).unwrap();
-    let sum0 = { step_frame_inner(&mut st); sum_less_pe(&st) };
+    let sum0 = { step_frame_inner(&mut st); ledger_sum(&st) };
     let mut alive: Vec<bool> = st.slots.iter().map(|&k| st.comp.z[k] == 1).collect();
     let frames = 60;
     for _ in 0..frames {
@@ -95,6 +95,10 @@ fn tritium_decays_to_helium3_at_the_scaled_rate() {
             alive[k] = now;
         }
         assert_eq!(ev.len(), decayed.len());
+        // Since task 3.9 a slow β electron (the spectrum starts at 0 eV) may
+        // be captured by a ³He⁺ it passes, which then holds two electrons.
+        let ce_rows = api_events(&st);
+        let captured = |slot: usize| ce_rows.iter().filter(|e| e[CE_CAUSE] == 2.0 && e[1] == slot as f64).count() as u8;
         for (r, &slot) in ev.iter().zip(&decayed) {
             assert_eq!(r[DE_FRAME..DE_N1 + 1], [f as f64, 0.0, slot as f64, 1.0, 2.0, 2.0, 1.0]);
             assert_eq!((r[DE_PARENT], r[DE_DAUGHTER], r[DE_MODE]), (t as f64, he3 as f64, Mode::BetaMinus as u8 as f64));
@@ -104,12 +108,18 @@ fn tritium_decays_to_helium3_at_the_scaled_rate() {
             assert!(r[DE_FIRST_PARTICLE] >= 0.0 && r[DE_NU_KEV] >= 0.0 && r[DE_NU_KEV] < 18.59202);
             // ³He⁺: Z + 1 with the same electron.
             let b = slot * ATOM_STRIDE;
-            assert_eq!((st.comp.ne[slot], net_charge(&st, slot), st.comp.n[slot], st.comp.nuclide[slot]), (1, 1, 1, he3));
-            assert_eq!((st.el_idx[slot], st.atoms[b + 9], st.atoms[b + 10]),
-                       (16, nuclides::mass_u(he3) - M_E_U, 1.0));
+            let c = captured(slot);
+            assert_eq!((st.comp.ne[slot] - c, net_charge(&st, slot) + c as i16, st.comp.n[slot], st.comp.nuclide[slot]),
+                       (1, 1, 1, he3));
+            assert_eq!(st.el_idx[slot], 16);
+            if c == 0 { assert_eq!((st.atoms[b + 9], st.atoms[b + 10]), (nuclides::mass_u(he3) - M_E_U, 1.0)); }
         }
-        let ce: Vec<f64> = api_events(&st).iter().map(|e| e[CE_CAUSE]).collect();
-        assert!(ce.len() == decayed.len() && ce.iter().all(|&c| c == 3.0), "a decay logs a Composition_Event, cause decay");
+        // A decay logs a Composition_Event, cause decay; since task 3.9 a β
+        // electron may also ionise an atom it passes (cause ionization) or
+        // be captured by a cation (cause capture).
+        let ce: Vec<f64> = ce_rows.iter().map(|e| e[CE_CAUSE]).collect();
+        assert_eq!(ce.iter().filter(|&&c| c == 3.0).count(), decayed.len());
+        assert!(ce.iter().all(|&c| c == 3.0 || c == 1.0 || c == 2.0), "{ce:?}");
     }
     let survivors = alive.iter().filter(|&&a| a).count() as f64;
     let want = n as f64 * (1.0 - p).powi(frames + 1);
@@ -123,9 +133,17 @@ fn tritium_decays_to_helium3_at_the_scaled_rate() {
     let decays = n as f64 - survivors;
     let u_c2 = wasm_kernel::physics::composition_api::U_C2_KJ_MOL;
     let per = (nuclides::mass_u(he3) - M_E_U - nuclides::mass_u(t)) * u_c2;
-    assert!((row[ledger::LG_REST_MASS] - decays * per).abs() < 1e-3, "{} vs {}", row[ledger::LG_REST_MASS], decays * per);
-    assert!(row[ledger::LG_ESCAPED] > decays * M_E_U * u_c2 && row[ledger::LG_PARTICLE_KE].abs() < 1e-6);
-    assert!((sum_less_pe(&st) - sum0).abs() < 1e-3, "ledger sum {} vs {sum0}", sum_less_pe(&st));
+    // Since task 3.9 a captured electron's rest energy stays (it joined an
+    // atom) and an ionisation's δ electron took one more away.
+    // The column also took the decays' potential-energy jumps (the DSF self
+    // term of each ³He⁺, `pe_jump`), with the opposite sign.
+    let x = st.interact.stats;
+    let jumps = st.ledger.jump.booked[wasm_kernel::physics::pe_jump::Target::RestMass as usize];
+    let want = decays * per + (x.captured as f64 - x.ionized as f64) * M_E_U * u_c2 - jumps;
+    eprintln!("3H: {} ionised, {} captured", x.ionized, x.captured);
+    assert!((row[ledger::LG_REST_MASS] - want).abs() < 1e-3, "{} vs {want}", row[ledger::LG_REST_MASS]);
+    assert!(row[ledger::LG_ESCAPED] > (decays - x.captured as f64) * M_E_U * u_c2);
+    assert!((ledger_sum(&st) - sum0).abs() < 1e-3, "ledger sum {} vs {sum0}", ledger_sum(&st));
     assert_eq!(st.decay_stats, DecayStats { steps: decays as u64, ..DecayStats::default() });
 }
 
@@ -133,11 +151,23 @@ fn api_events(st: &State) -> Vec<Vec<f64>> {
     wasm_kernel::physics::composition_api::events(st).chunks_exact(COMP_EVENT_STRIDE).map(|r| r.to_vec()).collect()
 }
 
-/// The ledger sum without the PE: the lone atoms feel no pair force, but a
-/// charged daughter changes the DSF self energy at the next force call,
-/// which the ledger does not book (task 3.1's known gap, "force-field change
-/// of an op"); every booked move must close.
-fn sum_less_pe(st: &State) -> f64 { ledger::sum_now(st) - st.pe }
+/// The charge `slot`'s Particle_Interactions of this frame added (task 3.9),
+/// from the Interaction_Events: +1 per ionisation, −1 per electron capture.
+/// The decay products of the other atoms may meet it. None when the frame's
+/// Interaction_Event log overflowed, so the count is not known.
+fn interacted(st: &State, slot: usize, overflow0: u64) -> Option<i16> {
+    use wasm_kernel::physics::interact::{self as ix, IX_SLOT, IX_STRIDE, IX_TYPE};
+    if st.interact.stats.overflow != overflow0 { return None; }
+    Some(ix::events(st).chunks_exact(IX_STRIDE).filter(|e| e[IX_SLOT] == slot as f64)
+        .map(|e| match e[IX_TYPE] as u8 { 1 => 1, 2 => -1, _ => 0 }).sum())
+}
+
+/// The ledger sum. A charged daughter changes the DSF self energy at the
+/// next force call; until task 3.9 the ledger did not book that (task 3.1's
+/// "force-field change of an op") and this test summed without the PE.
+/// Since task 3.9 the jump is booked into `rest_mass` (`pe_jump`), so the
+/// whole sum closes, and every booked move must.
+fn ledger_sum(st: &State) -> f64 { ledger::sum_now(st) }
 
 #[test]
 fn sodium22_branches_beta_plus_and_capture() {
@@ -148,14 +178,19 @@ fn sodium22_branches_beta_plus_and_capture() {
     let frames = 80;
     for _ in 0..frames {
         make(&mut st, 11, 11, 0);
+        let o0 = st.interact.stats.overflow;
         step_frame_inner(&mut st);
         let ev = rows(&st);
         assert_eq!(ev.len(), n, "p = 1: every ²²Na decays");
         for r in &ev {
             let slot = r[DE_SLOT] as usize;
+            // β⁺ leaves ²²Ne⁻, an Unbound_Anion, which sheds its extra
+            // electron at the same boundary (task 3.9, `detach`): both
+            // modes end neutral, less what the frame's interactions did.
+            let neutral = interacted(&st, slot, o0).is_none_or(|d| net_charge(&st, slot) - d == 0);
             match Mode::from_code(r[DE_MODE] as u8).unwrap() {
-                Mode::BetaPlus => { bp += 1; assert_eq!((st.comp.ne[slot], net_charge(&st, slot)), (11, -1), "²²Ne⁻"); }
-                Mode::EC => { ec += 1; assert_eq!((st.comp.ne[slot], net_charge(&st, slot)), (10, 0), "²²Ne"); }
+                Mode::BetaPlus => { bp += 1; assert!(neutral, "²²Ne⁻ → ²²Ne"); }
+                Mode::EC => { ec += 1; assert!(neutral, "²²Ne"); }
                 m => panic!("{m:?}"),
             }
             level += (r[DE_LEVEL_KEV] == 1274.53) as usize;
@@ -228,7 +263,7 @@ fn a_full_tier_only_nuclide_decays_ground_state_to_ground_state() {
     // One frame at s = 1 (p = 7e-19) starts the ledger, then every atom decays.
     step_frame_inner(&mut st);
     assert_eq!(st.n_decay, 0);
-    let sum0 = sum_less_pe(&st);
+    let sum0 = ledger_sum(&st);
     set_scale(&mut st, ALWAYS);
     step_frame_inner(&mut st);
     assert_eq!(st.beta_cache.n, filled, "the decay reuses the cached rows");
@@ -262,7 +297,7 @@ fn a_full_tier_only_nuclide_decays_ground_state_to_ground_state() {
     let s0 = ch.list[0].steps[0];
     let cdf = decay::beta_cdf(&st.beta_cache, &s0, None).unwrap();
     assert!(s0.mode == Mode::BetaMinus && cdf[0] == 0.0 && cdf[64] == 1.0 && cdf.windows(2).all(|w| w[0] <= w[1]));
-    assert!((sum_less_pe(&st) - sum0).abs() < 1e-3, "the ledger sum is kept");
+    assert!((ledger_sum(&st) - sum0).abs() < 1e-3, "the ledger sum is kept");
 }
 
 #[test]
@@ -299,10 +334,16 @@ fn beta_delayed_neutrons_fissile_and_capture_modes() {
     let mut st = lone(10, el_mass(10), 20);
     make(&mut st, 98, 154, 0);
     set_scale(&mut st, ALWAYS);
+    let o0 = st.interact.stats.overflow;
     step_frame_inner(&mut st);
     let ev = rows(&st);
     assert!(ev.len() == 20 && ev.iter().all(|r| r[DE_MODE] == 0.0 && r[DE_FLAGS] as u8 & DF_RENORMALISED != 0));
-    assert!(st.slots.iter().all(|&s| (st.comp.z[s], st.comp.n[s], net_charge(&st, s)) == (96, 152, -2)));
+    // The α leaves ²⁴⁸Cm²⁻, an Unbound_Anion, which sheds electrons at the
+    // same boundary (task 3.9) until it is bound: Cm⁻ unless Ning and Lu
+    // list Cm's anion unbound, then neutral Cm.
+    let unbound = wasm_kernel::physics::ionization::ea(96).1 == wasm_kernel::physics::ionization::EA_UNBOUND;
+    let want = if unbound { 0 } else { -1 };
+    assert!(st.slots.iter().all(|&s| (st.comp.z[s], st.comp.n[s], net_charge(&st, s) - interacted(&st, s, o0).unwrap()) == (96, 152, want)));
     // ⁷Be decays only by EC: a bare nucleus cannot, a neutral atom does.
     let mut st = lone(18, el_mass(18), 10);
     make(&mut st, 4, 3, 0);

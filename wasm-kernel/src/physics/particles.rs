@@ -61,10 +61,23 @@
 // An escaped particle is removed, and its kinetic energy and rest energy move
 // from `particle_ke` and `rest_mass` to `escaped` (`Ledger::transfer`, and
 // `Ledger::rest_leaves` for the rest energy since task 3.6, which the sum
-// never adds), so the ledger sum is unchanged to the rounding of `particle_ke`. In flight a
-// particle keeps its kinetic energy: the interactions, slowing-down and
-// capture are tasks 3.9, 3.22–3.24 and 3.27. No transport step draws a
-// random number, so CLI, Wasm and Worker agree bit for bit.
+// never adds), so the ledger sum is unchanged to the rounding of `particle_ke`.
+//
+// Interactions (task 3.9, `interact`). A charged particle tests, per
+// segment, the atoms whose closest approach falls in it: it ionises one
+// when Bohr's energy transfer exceeds the atom's ionization energy (it loses
+// that energy and spawns a δ electron, which is appended and walks in the
+// same pass), and an electron below q Hartree energies is captured by a
+// cation (the walk ends, `Fate::Absorbed`). An energy loss shortens the rest
+// of the frame's reach. A neutron tests the atoms near each segment for
+// capture (task 3.23, `capture`, while the Cross_Section_Scale is > 0): a
+// capture ends its walk and the record is removed (`Fate::Absorbed`).
+// Otherwise a particle keeps its kinetic energy in flight: the continuous
+// slowing-down and scattering are task 3.27's, proton capture task 3.24's.
+// The transport itself draws no random number (an electron capture draws its
+// photon's direction on the `Particle` stream, a neutron capture its
+// decision and γ rays on the `Capture` stream), so CLI, Wasm and Worker
+// agree bit for bit.
 //
 // Nucleons (task 3.21; Component 5 "Nucleons", Req 31.1). A neutron is
 // neutral: it takes no slowing-down, no scattering and no ionisation, here
@@ -86,6 +99,7 @@
 use super::composition::M_E_U;
 use super::composition_api::U_C2_KJ_MOL;
 use super::decay::KJ_PER_KEV;
+use super::interact::Hit;
 use super::ledger::Col;
 use super::nuclides;
 use super::types::{State, DT, N_SUB, R_CUT};
@@ -322,7 +336,9 @@ pub fn spawn(st: &mut State, kind: Kind, pos: [f64; 3], dir: [f64; 3], ke_kev: f
 pub fn inject(st: &mut State, s: &Spawn) -> Result<u32, SpawnError> {
     if !st.subatomic { return Err(SpawnError::LayerOff); }
     let id = spawn(st, s.kind, s.pos, s.dir, s.ke_kev)?;
-    st.ledger.supply(Col::RestMass, s.kind.rest_kj());
+    // The rest energy through the display-only part (task 3.9, the task 3.6
+    // `rest_out` rule): it never rounds a column the sum reads.
+    st.ledger.rest_supplied(s.kind.rest_kj());
     st.ledger.supply(Col::ParticleKe, s.ke_kev * KJ_PER_KEV);
     Ok(id)
 }
@@ -353,11 +369,23 @@ pub enum Fate {
     Escaped,
     /// At or below its stop threshold (`particle_stop::stop_kev`, task 3.21).
     Stopped,
+    /// Taken by an atom (an electron capture, task 3.9, `interact`; a
+    /// neutron capture, task 3.23, `capture`), which booked its energy.
+    Absorbed,
 }
 
 /// Move record `i` for one frame (see the module comment); `stop` the stop
-/// threshold (keV) of each kind.
-fn advance(p: &mut Particles, i: usize, b: &Bounds, stop: &[f64; 6]) -> Fate {
+/// threshold (keV) of each kind. With `couple` (a charged particle lives,
+/// `interact::begin`), a charged particle meets the atoms near each segment
+/// (`interact::segment`, task 3.9): an energy loss shortens the rest of the
+/// frame's reach (the time already spent at the old speed, the rest at the
+/// new), and a capture ends the walk. With `catches` (a neutron lives and
+/// the Cross_Section_Scale is > 0, `capture::begin`), a neutron tests the
+/// atoms near each segment for capture (`capture::segment`, task 3.23),
+/// which ends the walk. With no encounter the walk is the task 3.5 one, bit
+/// for bit.
+fn advance(st: &mut State, i: usize, b: &Bounds, stop: &[f64; 6], couple: bool, catches: bool) -> Fate {
+    let p = &st.particles;
     let kind = Kind::from_code(p.kind[i]).unwrap_or(Kind::Photon);
     // The interim stop rule (task 3.21): with no slowing yet, a proton or α
     // at or below its threshold stops where it is, before it moves. Task
@@ -365,48 +393,90 @@ fn advance(p: &mut Particles, i: usize, b: &Bounds, stop: &[f64; 6]) -> Fate {
     if p.ke[i] <= stop[kind as usize] { return Fate::Stopped; }
     let p0 = [p.pos[3 * i], p.pos[3 * i + 1], p.pos[3 * i + 2]];
     let u = [p.dir[3 * i], p.dir[3 * i + 1], p.dir[3 * i + 2]];
+    let first = p.len[i] == 0.0;
     let faces = kind.exits_at_faces();
     let wraps_on = |a: usize| b.periodic[a] && !faces;
     let left = (b.max_path - p.len[i]).max(0.0);
     let exit = b.exit_distance(&p0, &u, faces);
     let reach = frame_reach_pm(kind, p.ke[i]);
-    let step = reach.min(left).min(exit);
-    let escaped = left <= reach || exit <= reach;
+    let mut step = reach.min(left).min(exit);
+    let mut escaped = left <= reach || exit <= reach;
+    let meets = couple && kind.charge() != 0;
+    let captures = catches && kind == Kind::Neutron;
+    // Time accounting after an energy loss: the distance at the last speed
+    // change, the frame time left then, and the speed (pm/fs).
+    let (mut s_mark, mut t_left, mut speed) = (0.0, FRAME_FS, reach / FRAME_FS);
     // The 25 pm segments, each end taken from the frame's start point so the
     // walk adds no rounding; a periodic face crossed between two ends is a wrap.
-    let n_seg = (step / SEGMENT_PM).ceil() as u64;
     let mut image = [0.0f64; 3];
-    for k in 1..=n_seg {
+    let mut k = 0u64;
+    let mut ended: Option<Fate> = None;
+    // The capture candidates of this frame's walk (task 3.23, the draw keys).
+    let mut cand = 0u32;
+    loop {
+        let s_a = (k as f64 * SEGMENT_PM).min(step);
+        if !(s_a < step) { break; }
+        k += 1;
         let s = (k as f64 * SEGMENT_PM).min(step);
         for a in (0..3).filter(|&a| wraps_on(a)) {
             let m = ((p0[a] + u[a] * s - b.lo[a]) / b.ext[a]).floor();
             if m != image[a] {
-                p.stats.wraps += (m - image[a]).abs() as u64;
+                st.particles.stats.wraps += (m - image[a]).abs() as u64;
                 image[a] = m;
             }
         }
+        if captures {
+            if super::capture::segment(st, i, p0, u, s_a, s, first, &mut cand) {
+                ended = Some(Fate::Absorbed);
+                step = s;
+                break;
+            }
+            continue;
+        }
+        if !meets { continue; }
+        match super::interact::segment(st, i, p0, u, s_a, s, first) {
+            Hit::None => {}
+            Hit::Absorbed => { ended = Some(Fate::Absorbed); step = s; break; }
+            Hit::Slowed => {
+                t_left -= (s - s_mark) / speed;
+                s_mark = s;
+                let ke = st.particles.ke[i];
+                if ke <= stop[kind as usize] { ended = Some(Fate::Stopped); step = s; break; }
+                speed = frame_reach_pm(kind, ke) / FRAME_FS;
+                let r = s + speed * t_left.max(0.0);
+                step = r.min(left).min(exit);
+                escaped = left <= r || exit <= r;
+            }
+        }
     }
-    p.stats.segments += n_seg;
+    let p = &mut st.particles;
+    p.stats.segments += k;
     p.len[i] += step;
     // A photon ends on the face it leaves by; the others are wrapped into the box.
     for a in 0..3 {
         let x = p0[a] + u[a] * step;
         p.pos[3 * i + a] = if wraps_on(a) { b.wrap(a, x) } else { x };
     }
-    if escaped { Fate::Escaped } else { Fate::Flying }
+    match ended { Some(f) => f, None if escaped => Fate::Escaped, None => Fate::Flying }
 }
 
 /// Frame-pipeline step 8, after the Decay_Engine: move every live particle
-/// one frame, remove the escaped ones and book their energy as escaped, and
-/// make the stopped protons and α particles atoms (`particle_stop::settle`,
-/// task 3.21; see the module comment). Allocates nothing.
+/// one frame, with the Particle_Interactions of its charged ones (task 3.9,
+/// `interact`), remove the escaped ones and book their energy as escaped,
+/// and make the stopped protons and α particles atoms
+/// (`particle_stop::settle`, task 3.21; see the module comment). A particle
+/// an interaction spawns (a δ electron, a recombination photon) is appended
+/// and walks in the same pass. Allocates nothing.
 pub fn transport(st: &mut State) {
     if st.particles.n == 0 { return; }
     let b = Bounds::of(st);
     let stop = Kind::ALL.map(|k| super::particle_stop::stop_kev(st, k));
+    let couple = super::interact::begin(st);
+    let catches = super::capture::begin(st, couple);
     let mut keep = 0;
-    for i in 0..st.particles.n {
-        let gone = match advance(&mut st.particles, i, &b, &stop) {
+    let mut i = 0;
+    while i < st.particles.n {
+        let gone = match advance(st, i, &b, &stop, couple, catches) {
             Fate::Flying => false,
             Fate::Escaped => {
                 let p = &mut st.particles;
@@ -416,13 +486,22 @@ pub fn transport(st: &mut State) {
                 p.stats.escaped += 1;
                 true
             }
-            Fate::Stopped => super::particle_stop::settle(st, i),
+            Fate::Stopped => {
+                let settled = super::particle_stop::settle(st, i);
+                // The new atom can meet the particles still to walk.
+                if settled && couple { super::interact::rebuild_cells(st); }
+                settled
+            }
+            Fate::Absorbed => true,
         };
-        if gone { continue; }
-        if keep != i { st.particles.move_record(i, keep); }
-        keep += 1;
+        if !gone {
+            if keep != i { st.particles.move_record(i, keep); }
+            keep += 1;
+        }
+        i += 1;
     }
     st.particles.n = keep;
+    if couple || catches { super::interact::guard(st); }
 }
 
 #[cfg(test)]

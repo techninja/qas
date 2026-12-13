@@ -212,6 +212,54 @@ export function wasm_atoms_born() {
 }
 
 /**
+ * The last frame's Capture_Events (subatomic task 3.23, Req 31.5),
+ * `capture::CX_STRIDE` (22) f64 each: `[frame, particle, kind, slot, z0,
+ * n0, z1, n1, b_pm, e_rel_ev, sigma_b, p, s_kev, e_star_kev, n_gamma,
+ * first_photon, e1_kev, e2_kev, e3_kev, recoil_kev, medium_kev, flags]`
+ * (particle and first_photon per-run ids, −1 for none; flags 1 capped,
+ * 2 unspawned, 4 breakup, 8 split, 16 scaled, 32 element row). The
+ * `qas_sim --events` NC lines. Empty while the layer is off.
+ * @returns {Float64Array}
+ */
+export function wasm_capture_log() {
+    const ret = wasm.wasm_capture_log();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
+ * The Capture_Table row of (Z, N) (task 3.22, Sears 1992): `[sigma_b,
+ * channel, flags]` with channel 0 (n,γ), 1 (n,p), 2 (n,α), 3 fission and
+ * flags 1 upper limit, 2 no uncertainty stated, 4 a mono-isotopic
+ * element row; empty for a nuclide with no row. Reads the table only.
+ * @param {number} z
+ * @param {number} n
+ * @returns {Float64Array}
+ */
+export function wasm_capture_row(z, n) {
+    const ret = wasm.wasm_capture_row(z, n);
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
+ * The capture counters since the load (task 3.23, the capture part of
+ * the Observables, outside `st.obs`): `[xs_scale, captured, encounters,
+ * other_channel, limit, breakups, capped, unspawned, log_overflow]`,
+ * then the last Capture_Event (`wasm_capture_log` layout; zeros before
+ * the first capture). The `qas_sim` `[capture]` line.
+ * @returns {Float64Array}
+ */
+export function wasm_capture_stats() {
+    const ret = wasm.wasm_capture_stats();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
  * Clear Trap `trap_id` (single or group). The atoms keep their position
  * and velocity. An out-of-range or inactive id does nothing.
  * @param {number} trap_id
@@ -294,6 +342,15 @@ export function wasm_get_config() {
 }
 
 /**
+ * The Cross_Section_Scale.
+ * @returns {number}
+ */
+export function wasm_get_cross_section_scale() {
+    const ret = wasm.wasm_get_cross_section_scale();
+    return ret;
+}
+
+/**
  * The Decay_Clock factor.
  * @returns {number}
  */
@@ -361,6 +418,25 @@ export function wasm_init() {
  */
 export function wasm_inject_energy(mode, el_a, el_b, energy_kj) {
     wasm.wasm_inject_energy(mode, el_a, el_b, energy_kj);
+}
+
+/**
+ * The last frame's Interaction_Events (subatomic task 3.9, Req 12.5,
+ * 12.6, 13.4, 13.5), `interact::IX_STRIDE` (15) f64 each: `[frame, type,
+ * particle, kind, slot, z, q0, b_pm, deposit_kev, bind_kev, secondary,
+ * secondary_kev, recoil_kev, medium_kev, flags]` with type 1 ionization,
+ * 2 capture, 3 detachment (an Unbound_Anion's electron), 4 guard;
+ * particle and secondary are per-run particle ids (−1 for none), kind a
+ * particle kind code (−1 for a detachment), q0 the atom's charge before;
+ * flags 1 capped (the excess to `medium`), 2 unspawned, 4 non-finite.
+ * The `qas_sim --events` IX lines. Empty while the layer is off.
+ * @returns {Float64Array}
+ */
+export function wasm_interact_log() {
+    const ret = wasm.wasm_interact_log();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
 }
 
 /**
@@ -504,6 +580,20 @@ export function wasm_set_config(name) {
     if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
     }
+}
+
+/**
+ * Set the Cross_Section_Scale k (subatomic task 3.23, Req 31.4, 31.7;
+ * the CLI `--cross-section-scale`): every capture cross section is
+ * multiplied by k, nothing else changes; 0 turns capture off. Returns
+ * false, changing nothing, for a negative or non-finite k. The next
+ * scene load or `wasm_init` sets it back to 1 (the tabulated values).
+ * @param {number} k
+ * @returns {boolean}
+ */
+export function wasm_set_cross_section_scale(k) {
+    const ret = wasm.wasm_set_cross_section_scale(k);
+    return ret !== 0;
 }
 
 /**

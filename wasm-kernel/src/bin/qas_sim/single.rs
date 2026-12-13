@@ -58,6 +58,12 @@ pub struct RunParams {
     /// `--decay-scale`: the Decay_Clock factor after the load (subatomic task
     /// 3.2); `None` keeps the load's 1 and prints no `[decay]` line.
     pub decay_scale: Option<f64>,
+    /// `--decay-scale <frame>:<s>` (task 3.23): applied as `decayScale`
+    /// commands (`commands::add_decay_scales`); any prints the `[decay]` line.
+    pub decay_at: Vec<(u64, f64)>,
+    /// `--cross-section-scale`: the Cross_Section_Scale after the load (task
+    /// 3.23); `None` keeps the load's 1 and prints no `[capture]` line.
+    pub xs_scale: Option<f64>,
     pub seed:   Option<u64>,
     pub bath:   Option<f64>,
     pub gamma:  Option<f64>,
@@ -87,6 +93,8 @@ impl RunParams {
             align:  a.align,
             subatomic: a.subatomic,
             decay_scale: a.decay_scale,
+            decay_at: a.decay_at.clone(),
+            xs_scale: a.xs_scale,
             seed:   a.seed,
             bath:   a.bath,
             gamma:  a.gamma,
@@ -212,6 +220,7 @@ pub fn build_state(p: &RunParams) -> Result<(State, LoadedScene), String> {
     };
     if p.subatomic { st.subatomic = true; }
     if let Some(s) = p.decay_scale { decay::set_scale(&mut st, s); }
+    if let Some(k) = p.xs_scale { capture::set_scale(&mut st, k); }
     // Design error table: an Ewald box that needs more than the preset's
     // kmax is a scene load error; no run starts.
     st.elec_box_check().map_err(|e| format!("scene '{}' with config '{}': {e}", p.scene, st.cfg.name))?;
@@ -354,14 +363,18 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
     if p.output.comp      { output::print_comp(err, &st).map_err(io_err)?; }
     // `--decay-scale` (task 3.2, Req 9.4): the Decay_Clock factor next to the
     // run's decay count. Without the flag nothing is printed.
-    if p.decay_scale.is_some() {
+    if p.decay_scale.is_some() || !p.decay_at.is_empty() {
         let d = st.decay_stats;
         writeln!(err, "[decay] decay_scale={:e} decays={} log_overflow={} void_ec={}", st.decay_scale, d.steps,
                  d.overflow, d.void_ec).map_err(io_err)?;
     }
+    // `--cross-section-scale` (task 3.23, Req 31.7): the Cross_Section_Scale
+    // next to the run's capture counts. Without the flag nothing is printed.
+    if p.xs_scale.is_some() { writeln!(err, "{}", output::capture_summary(&st)).map_err(io_err)?; }
     // `--particles` (task 3.5): the Particle_System counters after the run.
     if p.output.particles {
         writeln!(err, "{}", output::particle_summary(&st)).map_err(io_err)?;
+        writeln!(err, "{}", output::interact_summary(&st)).map_err(io_err)?;
         output::print_born(err, &st).map_err(io_err)?;
     }
 
@@ -682,7 +695,7 @@ mod tests {
             let st = run_single_state(&p, &mut o, &mut e, &mut probe, &mut |_| {}).unwrap();
             let (o1, e1) = (String::from_utf8(o).unwrap(), String::from_utf8(e).unwrap());
             assert_eq!(o0, o1, "{scene}: stdout");
-            let new = |l: &&str| l.starts_with("P\t") || l.starts_with("[particle");
+            let new = |l: &&str| l.starts_with("P\t") || l.starts_with("[particle") || l.starts_with("[interact");
             let rest: Vec<&str> = e1.lines().filter(|l| !new(l)).collect();
             assert_eq!(rest, e0.lines().collect::<Vec<_>>(), "{scene}: the atoms, the hash, the other lines");
             let lines: Vec<&str> = e1.lines().filter(|l| l.starts_with("P\t")).collect();
@@ -700,6 +713,9 @@ mod tests {
             assert_eq!(got, want);
             assert!(e1.contains("[particles] spawned=1 dropped=0 escaped=0 live=1 segments=4 wraps=0 settled=0 no_slot=0\n"),
                     "{e1}");
+            // Task 3.9: a neutron meets no atom (only charged particles interact).
+            assert!(e1.contains("[interact] encounters=0 ionized=0 captured=0 detached=0 capped=0 unspawned=0 nonfinite=0 \
+                                 log_overflow=0 pe_probes=0\n"), "{e1}");
         }
     }
 
@@ -744,6 +760,48 @@ mod tests {
         let rest: String = e1.lines().filter(|l| !l.starts_with("[decay]")).map(|l| format!("{l}\n")).collect();
         assert_eq!(rest, e0, "a layer-off run is unchanged");
         assert!(e1.contains("[decay] decay_scale=1e30 decays=0 log_overflow=0 void_ec=0\n"));
+    }
+
+    /// subatomic-expansion task 3.23: `--cross-section-scale` with a thermal
+    /// neutron aimed at atom_builder's lone ¹H prints its `NC` line after the
+    /// frame's `CE` line (cause `nucleonCapture`, dE = −S_n) and the
+    /// `[capture]` line with the scale; without the flag neither appears and
+    /// the neutron flies on. A layer-off run with the flag is the plain run
+    /// but for the `[capture]` line.
+    #[test]
+    fn cross_section_scale_prints_the_capture_and_the_scale() {
+        let n = wasm_kernel::physics::particles::Spawn { kind: wasm_kernel::physics::particles::Kind::Neutron,
+                                                       pos: [999.8, 377.2, -0.4], dir: [1.0, 0.0, 0.0], ke_kev: 2.53e-5 };
+        let mut p = params("atom_builder", 3);
+        p.output.no_timing = true;
+        p.output.events = true;
+        p.commands = vec![commands::Timed { frame: 0, cmd: commands::Command::Particle(n) }];
+        let (_, err0, _) = run(&p);
+        assert!(!err0.contains("[capture]") && !err0.contains("NC\t") && !err0.contains("nucleonCapture"), "{err0}");
+        p.xs_scale = Some(1e12);
+        let (_, err, _) = run(&p);
+        let nc: Vec<&str> = err.lines().filter(|l| l.starts_with("NC\t")).collect();
+        assert!(nc.len() == 1 && nc[0].starts_with("NC\t0\t0\tneutron\t2\t1\t0\t1\t1\t"), "{err}");
+        let cols: Vec<&str> = nc[0].split('\t').collect();
+        assert_eq!(cols.len(), 1 + wasm_kernel::physics::capture::CX_STRIDE);
+        let s_n: f64 = cols[13].parse().unwrap();
+        assert!((s_n - 2224.566).abs() < 2e-3, "S_n {s_n}");
+        assert!(err.contains("\tnucleonCapture\t-2.14638"), "{err}");
+        assert!(err.contains("[capture] xs_scale=1e12 captured=1 encounters=1 other_channel=0 limit=0 breakups=0 capped=1 \
+                              unspawned=0 log_overflow=0\n"), "{err}");
+        let mut p = params("water_cluster", 10);
+        p.output.no_timing = true;
+        p.output.state_hash = true;
+        let (o0, e0, _) = run(&p);
+        p.xs_scale = Some(5e6);
+        p.decay_at = vec![(2, 1e22)];
+        commands::add_decay_scales(&mut p.commands, &p.decay_at.clone()); // as `main` does
+        let (o1, e1, _) = run(&p);
+        assert_eq!(o0, o1);
+        let rest: String = e1.lines().filter(|l| !l.starts_with("[capture]") && !l.starts_with("[decay]"))
+            .map(|l| format!("{l}\n")).collect();
+        assert_eq!(rest, e0, "a layer-off run is unchanged");
+        assert!(e1.contains("[capture] xs_scale=5e6 captured=0") && e1.contains("[decay] decay_scale=1e22 decays=0"), "{e1}");
     }
 
     /// subatomic-expansion task 1.9 (Req 3.7): `--tickle 5:3:+p` on the

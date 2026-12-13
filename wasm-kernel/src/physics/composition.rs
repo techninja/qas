@@ -456,6 +456,29 @@ pub fn load_compositions(st: &mut State, placed: &[usize], labels: &[crate::layo
 
 // ── Derive ────────────────────────────────────────────────────────────────────
 
+/// The MD mass (u) and Full_Tier row `derive` gives `slot` for the
+/// composition (z, n, ne), from its current element, mass and nuclide (the
+/// mass rule of `derive` below, which calls it). Pure: the
+/// Particle_Interactions (task 3.9) solve their kinematics with the mass an
+/// electron op will give the atom before they apply it.
+pub fn mass_of(st: &State, slot: usize, z: u8, n: i16, ne: u8) -> (f64, u16) {
+    let b = slot * ATOM_STRIDE;
+    let (old_el, was_unsupported) = (st.el_idx[slot], st.comp.unsupported[slot]);
+    let (el, unsupported) = match el_of_z(z) { Some(e) => (e, false), None => (UNSUPPORTED_EL, true) };
+    if n < 0 {
+        let keep = !unsupported && !was_unsupported && el == old_el;
+        let m = if keep { st.atoms[b + 9] } else { standard_mass(z) };
+        (m, natural_nuclide(z, m))
+    } else {
+        let nu = n as u16;
+        let cur = st.comp.nuclide[slot];
+        let same = cur != NO_NUCLIDE && full::z(cur) == z && full::n(cur) as u16 == nu;
+        let k = if same { cur } else { nuclides::find(z, nu).unwrap_or(NO_NUCLIDE) };
+        let neutral = if k == NO_NUCLIDE { super::liquid_drop::mass_u(z, nu) } else { nuclides::mass_u(k) };
+        (neutral + (ne as f64 - z as f64) * M_E_U, k)
+    }
+}
+
 /// Make `slot`'s derived identity follow its composition (Req 2.2, 2.4,
 /// 4.1, 4.4), before the next force evaluation and without allocation:
 /// * element: `el_of_z(z)`; a Z without a row is an Unsupported_Element,
@@ -484,18 +507,10 @@ pub fn derive(st: &mut State, slot: usize) {
     let b = slot * ATOM_STRIDE;
     let (old_el, was_unsupported) = (st.el_idx[slot], st.comp.unsupported[slot]);
     let (el, unsupported) = match el_of_z(z) { Some(e) => (e, false), None => (UNSUPPORTED_EL, true) };
-    let (mass, nuclide) = if n < 0 {
-        let keep = !unsupported && !was_unsupported && el == old_el;
-        let m = if keep { st.atoms[b + 9] } else { standard_mass(z) };
-        (m, natural_nuclide(z, m))
-    } else {
-        let nu = n as u16;
-        let cur = st.comp.nuclide[slot];
-        let same = cur != NO_NUCLIDE && full::z(cur) == z && full::n(cur) as u16 == nu;
-        let k = if same { cur } else { nuclides::find(z, nu).unwrap_or(NO_NUCLIDE) };
-        let neutral = if k == NO_NUCLIDE { super::liquid_drop::mass_u(z, nu) } else { nuclides::mass_u(k) };
-        (neutral + (ne as f64 - z as f64) * M_E_U, k)
-    };
+    let (mass, nuclide) = mass_of(st, slot, z, n, ne);
+    // Inside the Subatomic_Layer's frame boundary, note the change (task 3.9:
+    // the PE-jump stages and the Unbound_Anion check read it).
+    super::interact::note_change(st, slot);
     st.el_idx[slot] = el;
     let eb = el * EL_STRIDE;
     st.atoms[b + 9] = mass;

@@ -5,8 +5,9 @@
 //! through the periodic faces, and ends at one box diagonal (a photon at the
 //! first face, a 2-D domain at its z slab); an escape moves the particle's
 //! energy to the ledger's `escaped` column and keeps the ledger sum; the
-//! layer off refuses spawns and a switch-off drops the particles; and the
-//! particles change no atom.
+//! layer off refuses spawns and a switch-off drops the particles; and
+//! particles that meet no atom change none (their interactions, task 3.9,
+//! are `tests/particle_interact.rs`).
 //!
 //! Run with `cargo test --release --features cli --test particles`.
 use wasm_kernel::physics::composition_api::set_layer;
@@ -169,9 +170,13 @@ fn a_photon_leaves_at_the_first_face_and_a_2d_domain_at_its_slab() {
     assert_eq!((st.particles.n, st.particles.len[0]), (0, pt::SLAB_HALF_PM));
 }
 
-/// Through the pipeline: particles change no atom, every escape is booked
-/// to `escaped`, and the ledger sum stays that of the same run without them
-/// to the rounding of the rest-mass column (an α is 3.6·10¹¹ kJ/mol).
+/// Through the pipeline: particles that pass no atom closer than an
+/// ionising impact parameter (task 3.9) change no atom, every escape is
+/// booked to `escaped`, and the ledger sum stays that of the same run
+/// without them to the rounding of the rest-mass column (an α is
+/// 3.6·10¹¹ kJ/mol). The α starts at y = 1000 pm: from task 3.5's (700, 450)
+/// it passed the H₂ molecule at 24 pm and, since task 3.9, ionises it
+/// (`tests/particle_interact.rs`).
 #[test]
 fn escapes_are_booked_and_the_ledger_sum_stays_closed() {
     let run = |with: bool| {
@@ -181,7 +186,7 @@ fn escapes_are_booked_and_the_ledger_sum_stays_closed() {
         for f in 0..30u64 {
             if with && f == 2 {
                 for s in [spawn(Kind::Photon, [700.0, 450.0, 0.0], [1.0, -1.0, 0.3], 661.657),
-                          spawn(Kind::Alpha, [700.0, 450.0, 0.0], [0.2, 0.1, 1.0], 5000.0),
+                          spawn(Kind::Alpha, [700.0, 1000.0, 0.0], [0.2, 0.1, 1.0], 5000.0),
                           spawn(Kind::Electron, [1500.0, 300.0, 50.0], [-1.0, 0.4, 0.0], 100.0),
                           spawn(Kind::Positron, [10.0, 10.0, 10.0], [1.0, 1.0, 1.0], 250.0),
                           spawn(Kind::Proton, [1200.0, 900.0, -100.0], [0.0, -1.0, 0.0], 2000.0),

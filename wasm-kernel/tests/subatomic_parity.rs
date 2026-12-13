@@ -23,7 +23,11 @@
 //!   Decay_Clock factor from `SCALES` with its layer switch half the time (a
 //!   Commands_File `decayScale`), so atom_builder's ³H and the nuclides the
 //!   ops make decay, and spawns up to 3 Radiation_Particles (a Commands_File
-//!   `particle`) of any kind, from `KES`, in the box.
+//!   `particle`) of any kind, from `KES`, in the box. Half the cases also
+//!   set a Cross_Section_Scale from `XS_SCALES` (a Commands_File
+//!   `crossSectionScale`, task 3.23), so the neutrons are captured, and
+//!   every frame's Capture_Events (the `NC` lines) and the counters are
+//!   compared too; the CLI half compares the `NC` lines with the replay's.
 //! * `two_cli_runs_are_byte_identical` (32 cases, binary-spawning) runs
 //!   `qas_sim --atoms --events --comp --ledger --particles --state-hash
 //!   --commands` twice
@@ -72,12 +76,19 @@ enum Cmd {
     DecayScale(f64),
     /// The Commands_File `particle` (task 3.5).
     Particle(Spawn),
+    /// The Commands_File `crossSectionScale` (task 3.23).
+    XsScale(f64),
 }
 
 /// Decay_Clock factors a case may set with its layer switch (task 3.2): off,
 /// real half-lives, ³H in about 40 frames, and every radioactive atom at
 /// once.
 const SCALES: [f64; 4] = [0.0, 1.0, 1e22, 1e30];
+
+/// Cross_Section_Scales a case may set with its layer switch (task 3.23):
+/// off, the tabulated cross sections, a thermal neutron captured at every
+/// encounter with ¹H, and any neutron at any encounter with a capturing row.
+const XS_SCALES: [f64; 4] = [0.0, 1.0, 1e12, 1e20];
 
 /// Kinetic energies (keV) a case's particle may take (task 3.5): thermal (a
 /// neutron drifts 3.3 pm a frame), 1 eV, 1 keV, 100 keV and 5 MeV.
@@ -117,6 +128,8 @@ struct Raw {
     decay: Option<u64>,
     /// (frame, kind code, x, y, direction angle, `KES` index) of each spawn (task 3.5).
     particles: Vec<(u64, u8, u64, u64, u64, u64)>,
+    /// An `XS_SCALES` index set with the layer switch on (task 3.23).
+    xs: Option<u64>,
 }
 
 const SCALE: u64 = 1 << 10;
@@ -128,9 +141,9 @@ fn raw() -> impl Strategy<Value = Raw> {
     let k = || 0u64..SCALE;
     (any::<bool>(), k(), proptest::option::of(k()), proptest::option::of(any::<u64>()), proptest::option::of(k()),
      proptest::collection::vec((k(), k(), 0u8..6), 0..=8), k(), 1u64..=300, proptest::option::of(k()),
-     proptest::collection::vec((k(), 0u8..6, k(), k(), k(), k()), 0..=3))
-        .prop_map(|(other, scene, preset, seed, off, ops, on, frames, decay, particles)| Raw {
-            other, scene, preset, seed, off, ops, on, frames, decay, particles })
+     proptest::collection::vec((k(), 0u8..6, k(), k(), k(), k()), 0..=3), proptest::option::of(k()))
+        .prop_map(|(other, scene, preset, seed, off, ops, on, frames, decay, particles, xs)| Raw {
+            other, scene, preset, seed, off, ops, on, frames, decay, particles, xs })
 }
 
 const fn max_frames(n: usize) -> u64 { if n <= 64 { 300 } else if n <= 256 { 60 } else { 8 } }
@@ -160,6 +173,7 @@ fn build(r: &Raw) -> Case {
     let on = frame(r.on, first + 1);
     let mut cmds = vec![(on, Cmd::Layer(true))];
     if let Some(d) = r.decay { cmds.push((on, Cmd::DecayScale(SCALES[scaled(d, SCALES.len())]))); }
+    if let Some(x) = r.xs { cmds.push((on, Cmd::XsScale(XS_SCALES[scaled(x, XS_SCALES.len())]))); }
     cmds.append(&mut ops);
     // Off at or after the first op: the ops before it apply, the later ones are rejected.
     if let Some(off) = r.off {
@@ -209,6 +223,12 @@ struct Outcome {
     /// The `BORN` lines after the run (`--particles`, task 3.21): the atoms
     /// made from stopped protons and α particles.
     born: Vec<String>,
+    /// The `IX` lines of every frame (`--events`, task 3.9) and the counters.
+    ix: Vec<String>,
+    interact_stats: wasm_kernel::physics::interact::InteractStats,
+    /// The `NC` lines of every frame (`--events`, task 3.23) and the counters.
+    nc: Vec<String>,
+    capture_stats: wasm_kernel::physics::capture::CaptureStats,
     queue: Vec<PendingOp>,
     stats: CompStats,
     ext_work: u64,
@@ -243,8 +263,7 @@ fn state_hash(st: &State) -> u64 {
 /// The CLI's `CE` lines (`bin/qas_sim/output.rs::print_events`) of the last frame.
 fn ce_lines(st: &State) -> Vec<String> {
     api::events(st).chunks_exact(api::COMP_EVENT_STRIDE).map(|e| {
-        let cause = [Cause::User, Cause::Ionization, Cause::Capture, Cause::Decay, Cause::Deposition]
-            .get(e[api::CE_CAUSE] as usize).map_or("?", |c| c.name());
+        let cause = Cause::from_code(e[api::CE_CAUSE] as u8).map_or("?", |c| c.name());
         let int = |k: usize| e[k] as u64;
         format!("CE\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:e}", int(api::CE_FRAME), int(api::CE_SLOT), int(api::CE_Z0),
                 int(api::CE_N0), int(api::CE_NE0), int(api::CE_Z1), int(api::CE_N1), int(api::CE_NE1), cause,
@@ -269,6 +288,33 @@ fn de_lines(st: &State) -> Vec<String> {
                 int(DE_SUB), int(DE_SLOT), int(DE_Z0), int(DE_N0), int(DE_Z1), int(DE_N1), int(DE_PARENT),
                 int(DE_DAUGHTER), e[DE_Q_KEV], e[DE_LEVEL_KEV], int(DE_FLAGS), int(DE_N_PARTICLES),
                 int(DE_FIRST_PARTICLE), e[DE_NU_KEV], e[DE_RECOIL_KEV], e[DE_MEDIUM_KEV], int(DE_PARENT_PARTICLE))
+    }).collect()
+}
+
+/// The CLI's `IX` lines of the last frame (`output.rs::interact_line`, task 3.9).
+fn ix_lines(st: &State) -> Vec<String> {
+    use wasm_kernel::physics::interact::*;
+    events(st).chunks_exact(IX_STRIDE).map(|e| {
+        let int = |k: usize| e[k] as i64;
+        let ty = Ix::from_code(e[IX_TYPE] as u8).map_or("?", Ix::name);
+        format!("IX\t{}\t{ty}\t{}\t{}\t{}\t{}\t{}\t{:e}\t{:e}\t{:e}\t{}\t{:e}\t{:e}\t{:e}\t{}", int(IX_FRAME), int(IX_PARTICLE),
+                int(IX_KIND), int(IX_SLOT), int(IX_Z), int(IX_Q0), e[IX_B_PM], e[IX_DEPOSIT_KEV], e[IX_BIND_KEV],
+                int(IX_SECONDARY), e[IX_SECONDARY_KEV], e[IX_RECOIL_KEV], e[IX_MEDIUM_KEV], int(IX_FLAGS))
+    }).collect()
+}
+
+/// The CLI's `NC` lines of the last frame (`output.rs::capture_line`, task 3.23).
+fn nc_lines(st: &State) -> Vec<String> {
+    use wasm_kernel::physics::capture::*;
+    events(st).chunks_exact(CX_STRIDE).map(|e| {
+        let int = |k: usize| e[k] as i64;
+        let kind = Kind::from_code(e[CX_KIND] as u8).map_or("?", Kind::name);
+        let mut s = format!("NC\t{}\t{}\t{kind}", int(CX_FRAME), int(CX_PARTICLE));
+        for k in [CX_SLOT, CX_Z0, CX_N0, CX_Z1, CX_N1] { s += &format!("\t{}", int(k)); }
+        for k in CX_B_PM..=CX_E_STAR_KEV { s += &format!("\t{:e}", e[k]); }
+        s += &format!("\t{}\t{}", int(CX_N_GAMMA), int(CX_FIRST_PHOTON));
+        for k in CX_E_GAMMA..=CX_MEDIUM_KEV { s += &format!("\t{:e}", e[k]); }
+        s + &format!("\t{}", int(CX_FLAGS))
     }).collect()
 }
 
@@ -297,7 +343,7 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
     refresh_obs(&mut st);
     let (mut ce, mut events_bits, mut rejected, mut lg) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let (mut de, mut decay_bits) = (Vec::new(), Vec::new());
-    let (mut p, mut particle_rejected) = (Vec::new(), Vec::new());
+    let (mut p, mut particle_rejected, mut ix, mut nc) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut next = 0;
     for k in 0..c.frames {
         while let Some((_, cmd)) = c.cmds.get(next).filter(|t| t.0 <= k) {
@@ -309,6 +355,7 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
                 }
                 Cmd::Layer(on) => api::set_layer(&mut st, on),
                 Cmd::DecayScale(s) => { decay::set_scale(&mut st, s); }
+                Cmd::XsScale(k) => { wasm_kernel::physics::capture::set_scale(&mut st, k); }
                 Cmd::Particle(s) => {
                     if let Err(e) = pt::inject(&mut st, &s) {
                         particle_rejected.push(format!("[particle] frame {} {}: {}", st.frame_count, s.kind.name(), e.name()));
@@ -324,6 +371,8 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
         de.extend(de_lines(&st));
         decay_bits.push(bits(decay::events(&st)));
         p.extend(p_lines(&st));
+        ix.extend(ix_lines(&st));
+        nc.extend(nc_lines(&st));
     }
     let atoms = st.slots.iter().flat_map(|&i| bits(&st.atoms[i * ATOM_STRIDE..(i + 1) * ATOM_STRIDE])).collect();
     let out = Outcome {
@@ -343,6 +392,10 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
         p,
         particle_rejected,
         particle_stats: st.particles.stats,
+        ix,
+        interact_stats: st.interact.stats,
+        nc,
+        capture_stats: st.capture.stats,
         born: atom_add::born_rows(&st).chunks_exact(2).map(|r| format!("BORN\t{}\t{}", r[0] as u64, r[1] as u64)).collect(),
         queue: st.pending_ops[..st.n_pending].to_vec(),
         stats: st.comp_stats,
@@ -364,6 +417,7 @@ fn commands_json(c: &Case) -> String {
         Cmd::Tickle { slot, op } => format!(r#"{{"atFrame":{f},"type":"tickle","slot":{slot},"op":"{}"}}"#, op.name()),
         Cmd::Layer(on) => format!(r#"{{"atFrame":{f},"type":"subatomic","on":{on}}}"#),
         Cmd::DecayScale(s) => format!(r#"{{"atFrame":{f},"type":"decayScale","scale":{s:e}}}"#),
+        Cmd::XsScale(k) => format!(r#"{{"atFrame":{f},"type":"crossSectionScale","scale":{k:e}}}"#),
         Cmd::Particle(s) => format!(r#"{{"atFrame":{f},"type":"particle","kind":"{}","x":{:e},"y":{:e},"z":{:e},"dx":{:e},"dy":{:e},"dz":{:e},"ke":{:e}}}"#,
                                     s.kind.name(), s.pos[0], s.pos[1], s.pos[2], s.dir[0], s.dir[1], s.dir[2], s.ke_kev),
     };
@@ -419,7 +473,8 @@ proptest! {
                 for (name, same) in [("hash", a.hash == b.hash), ("atoms", a.atoms == b.atoms),
                                      ("composition", a.comp == b.comp), ("comp rows", a.comp_rows == b.comp_rows),
                                      ("events", a.events_bits == b.events_bits), ("rejections", a.rejected == b.rejected),
-                                     ("Decay_Log", a.decay_bits == b.decay_bits), ("particles", a.p == b.p)] {
+                                     ("Decay_Log", a.decay_bits == b.decay_bits), ("particles", a.p == b.p),
+                                     ("captures", a.nc == b.nc)] {
                     prop_assert!(same, "{name} differs between two in-process runs of {c:?}");
                 }
                 prop_assert!(a == b, "two in-process runs of {c:?} differ");
@@ -461,6 +516,8 @@ proptest! {
                 prop_assert_eq!(with_prefix(&err, "P\t"), m.p, "P lines: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "[particle]"), m.particle_rejected, "[particle] lines: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "BORN\t"), m.born, "BORN lines: qas_sim {:?}", args);
+                prop_assert_eq!(with_prefix(&err, "IX\t"), m.ix, "IX lines: qas_sim {:?}", args);
+                prop_assert_eq!(with_prefix(&err, "NC\t"), m.nc, "NC lines: qas_sim {:?}", args);
             }
         }
     }
@@ -473,7 +530,7 @@ proptest! {
 fn cases_cover_the_builder_and_a_mid_run_switch() {
     // 128 frames: a frame draw f maps to f / 8; atom draw a to a · 7 / 1024 on atom_builder's 7 atoms.
     let mk = |other, ops: Vec<(u64, u64, u8)>| Raw { other, scene: 3, preset: None, seed: None, off: Some(640), ops,
-                                                      on: 512, frames: 128, decay: None, particles: vec![] };
+                                                      on: 512, frames: 128, decay: None, particles: vec![], xs: None };
     let b = build(&mk(false, vec![(320, 147, 2), (80, 0, 4)]));
     assert_eq!((b.scene, b.frames), (BUILDER, 128));
     assert_eq!(b.cmds, vec![(5, Cmd::Layer(true)), (10, Cmd::Tickle { slot: 0, op: Op::AddN }),
@@ -497,7 +554,7 @@ fn generated_cases_apply_and_reject_ops_on_both_halves() {
     use proptest::test_runner::TestRunner;
     let mut runner = TestRunner::deterministic();
     let (mut builder, mut other, mut events, mut rejected, mut decays) = (0, 0, 0, 0, 0);
-    let (mut spawned, mut p_lines, mut born, mut free, mut breakups) = (0, 0, 0, 0, 0);
+    let (mut spawned, mut p_lines, mut born, mut free, mut breakups, mut captures) = (0, 0, 0, 0, 0, 0);
     for _ in 0..64 {
         let c = build(&raw().new_tree(&mut runner).unwrap().current());
         let Ok((m, _)) = replay(&c) else { continue };
@@ -512,11 +569,35 @@ fn generated_cases_apply_and_reject_ops_on_both_halves() {
         born += m.particle_stats.settled;
         free += m.decay_stats.free;
         breakups += m.decay_stats.breakup;
+        captures += m.capture_stats.captured;
     }
     eprintln!("64 cases: {builder} atom_builder and {other} other cases with events, {events} events, {rejected} rejected, \
                {decays} Decay_Events ({free} free neutrons, {breakups} breakup steps), {spawned} particles spawned, \
-               {p_lines} P lines, {born} atoms born");
+               {p_lines} P lines, {born} atoms born, {captures} neutron captures");
     assert!(builder >= 8 && other >= 8 && rejected > 0 && decays > 0, "{builder} / {other} / {rejected} / {decays}");
     assert!(breakups > 0, "the generated ops make unbound nuclei (task 3.19)");
     assert!(spawned > 0 && p_lines > 0, "{spawned} particles, {p_lines} P lines");
+}
+
+/// Task 3.23: a capture case through the binary and the replay. A thermal
+/// neutron at frame 0 meets atom_builder's lone ¹H 1.5 pm along its track at
+/// k = 10¹²: ¹H(n,γ)²H. Both CLI runs are byte-identical and their `NC`,
+/// `CE`, `P` and `LG` lines and hash equal the replay's.
+#[test]
+fn a_capture_case_matches_the_cli() {
+    let n = Spawn { kind: Kind::Neutron, pos: [999.8, 377.2, -0.4], dir: [1.0, 0.0, 0.0], ke_kev: 2.53e-5 };
+    let c = Case { scene: BUILDER, preset: None, seed: None, frames: 12,
+                   cmds: vec![(0, Cmd::XsScale(1e12)), (0, Cmd::Particle(n))] };
+    let (args, a, b) = cli_twice(&c);
+    assert!(a.status.success() && a.stdout == b.stdout && a.stderr == b.stderr, "qas_sim {args:?}");
+    let err = String::from_utf8(a.stderr).unwrap();
+    let (m, _) = replay(&c).unwrap();
+    assert_eq!(m.nc.len(), 1, "one capture: {:?}", m.nc);
+    assert!(m.nc[0].starts_with("NC\t0\t0\tneutron\t2\t1\t0\t1\t1\t"), "{}", m.nc[0]);
+    assert_eq!(m.capture_stats.captured, 1);
+    for (p, want) in [("NC\t", &m.nc), ("CE\t", &m.ce), ("P\t", &m.p), ("LG\t", &m.lg)] {
+        assert_eq!(&with_prefix(&err, p), want, "{p} lines");
+    }
+    assert_eq!(with_prefix(&err, "HASH\t"), vec![format!("HASH\t{:016x}", m.hash)]);
+    assert!(m.ce.iter().any(|l| l.contains("\tnucleonCapture\t")), "{:?}", m.ce);
 }

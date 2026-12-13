@@ -124,6 +124,69 @@ mod wasm_api {
     pub fn wasm_decay_log() -> Vec<f64> {
         STATE.with(|s| decay::events(&s.borrow()).to_vec())
     }
+    /// The last frame's Interaction_Events (subatomic task 3.9, Req 12.5,
+    /// 12.6, 13.4, 13.5), `interact::IX_STRIDE` (15) f64 each: `[frame, type,
+    /// particle, kind, slot, z, q0, b_pm, deposit_kev, bind_kev, secondary,
+    /// secondary_kev, recoil_kev, medium_kev, flags]` with type 1 ionization,
+    /// 2 capture, 3 detachment (an Unbound_Anion's electron), 4 guard;
+    /// particle and secondary are per-run particle ids (−1 for none), kind a
+    /// particle kind code (−1 for a detachment), q0 the atom's charge before;
+    /// flags 1 capped (the excess to `medium`), 2 unspawned, 4 non-finite.
+    /// The `qas_sim --events` IX lines. Empty while the layer is off.
+    #[wasm_bindgen]
+    pub fn wasm_interact_log() -> Vec<f64> {
+        STATE.with(|s| interact::events(&s.borrow()).to_vec())
+    }
+    /// Set the Cross_Section_Scale k (subatomic task 3.23, Req 31.4, 31.7;
+    /// the CLI `--cross-section-scale`): every capture cross section is
+    /// multiplied by k, nothing else changes; 0 turns capture off. Returns
+    /// false, changing nothing, for a negative or non-finite k. The next
+    /// scene load or `wasm_init` sets it back to 1 (the tabulated values).
+    #[wasm_bindgen]
+    pub fn wasm_set_cross_section_scale(k: f64) -> bool {
+        STATE.with(|st| capture::set_scale(&mut st.borrow_mut(), k))
+    }
+    /// The Cross_Section_Scale.
+    #[wasm_bindgen]
+    pub fn wasm_get_cross_section_scale() -> f64 {
+        STATE.with(|s| s.borrow().xs_scale)
+    }
+    /// The last frame's Capture_Events (subatomic task 3.23, Req 31.5),
+    /// `capture::CX_STRIDE` (22) f64 each: `[frame, particle, kind, slot, z0,
+    /// n0, z1, n1, b_pm, e_rel_ev, sigma_b, p, s_kev, e_star_kev, n_gamma,
+    /// first_photon, e1_kev, e2_kev, e3_kev, recoil_kev, medium_kev, flags]`
+    /// (particle and first_photon per-run ids, −1 for none; flags 1 capped,
+    /// 2 unspawned, 4 breakup, 8 split, 16 scaled, 32 element row). The
+    /// `qas_sim --events` NC lines. Empty while the layer is off.
+    #[wasm_bindgen]
+    pub fn wasm_capture_log() -> Vec<f64> {
+        STATE.with(|s| capture::events(&s.borrow()).to_vec())
+    }
+    /// The capture counters since the load (task 3.23, the capture part of
+    /// the Observables, outside `st.obs`): `[xs_scale, captured, encounters,
+    /// other_channel, limit, breakups, capped, unspawned, log_overflow]`,
+    /// then the last Capture_Event (`wasm_capture_log` layout; zeros before
+    /// the first capture). The `qas_sim` `[capture]` line.
+    #[wasm_bindgen]
+    pub fn wasm_capture_stats() -> Vec<f64> {
+        STATE.with(|s| {
+            let st = s.borrow();
+            let c = st.capture.stats;
+            let mut v = vec![st.xs_scale, c.captured as f64, c.encounters as f64, c.other_channel as f64,
+                             c.limit as f64, c.breakups as f64, c.capped as f64, c.unspawned as f64,
+                             c.overflow as f64];
+            v.extend_from_slice(&st.capture.last);
+            v
+        })
+    }
+    /// The Capture_Table row of (Z, N) (task 3.22, Sears 1992): `[sigma_b,
+    /// channel, flags]` with channel 0 (n,γ), 1 (n,p), 2 (n,α), 3 fission and
+    /// flags 1 upper limit, 2 no uncertainty stated, 4 a mono-isotopic
+    /// element row; empty for a nuclide with no row. Reads the table only.
+    #[wasm_bindgen]
+    pub fn wasm_capture_row(z: u8, n: u16) -> Vec<f64> {
+        capture::row(z, n).map_or_else(Vec::new, |r| vec![r.2, r.3 as f64, r.4 as f64])
+    }
     /// The live Radiation_Particles (subatomic task 3.5, Req 11.1, 34.1),
     /// `particles::PARTICLE_STRIDE` (6) f64 each, in ascending id: `[id, kind,
     /// x, y, z, ke_kev]` with kind 0 photon, 1 electron, 2 positron, 3 alpha,

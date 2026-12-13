@@ -381,6 +381,23 @@ pub struct State {
     /// `wasm_remove_atom`; `get_born_atoms` lists it for the Sim_Worker's ids.
     /// Not part of `state_hash` or the Snapshot.
     pub born:         Vec<u32>,
+    /// Particle_Interaction state (subatomic task 3.9, `physics::interact`):
+    /// the per-slot interaction stamps and frame-start velocities of the
+    /// Impulse_Channel cap, the `pe_jump` force buffer, the frame's
+    /// Interaction_Events and the counters. Preallocated here; not part of
+    /// `state_hash` or the Snapshot.
+    pub interact:     super::interact::Interact,
+    /// Cross_Section_Scale k (subatomic task 3.23, `physics::capture`): it
+    /// multiplies every capture cross section and nothing else. 1 (the
+    /// tabulated cross sections) after every load; 0 turns capture off.
+    pub xs_scale:     f64,
+    /// Neutron capture state (task 3.23): the frame's Capture_Events, the
+    /// counters and the last event. Preallocated here; not part of
+    /// `state_hash`, `st.obs` or the Snapshot.
+    pub capture:      super::capture::Capture,
+    /// Per slot, the Unbound_Breakup steps of the current frame (task 3.23,
+    /// `breakup::Marks`), so a capture's breakup continues the draw keys.
+    pub breakup_marks: super::breakup::Marks,
 }
 
 impl State {
@@ -462,6 +479,10 @@ impl State {
             beta_cache:   super::beta_spectrum::BetaCache::new(),
             particles:    super::particles::Particles::new(),
             born:         vec![super::atom_add::NOT_BORN; MAX_ATOMS],
+            interact:     super::interact::Interact::new(),
+            xs_scale:     1.0,
+            capture:      super::capture::Capture::new(),
+            breakup_marks: super::breakup::Marks::new(),
         }
     }
 

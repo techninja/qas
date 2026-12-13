@@ -16,7 +16,11 @@
 //   external     energy supplied from outside: the External_Work done since
 //                the ledger started (`st.ext_work`: Traps, Impulses, the
 //                momentum-keeping ΔKE of a mass change) plus the energy a
-//                user op supplied to `rest_mass` and `ionization`
+//                user op supplied to `rest_mass` and `ionization`, the rest
+//                and kinetic energy of injected Radiation_Particles, the
+//                energy an Unbound_Breakup step's Q floor borrowed (task
+//                3.19), and the potential-energy jump of the user ops at
+//                fixed positions (task 3.9, `pe_jump`)
 //
 // Every column but atom_ke and pe is cumulative since the ledger started:
 // the end of the first frame stepped with the layer on after a scene load,
@@ -27,9 +31,14 @@
 //
 // is what the system holds minus what came in, so it stays constant up to
 // the integrator's truncation error and whatever the kernel changes without
-// booking it (the frame-boundary force-field change of an op, the hard-core
-// backstop, a spark; see the task 3.1 notes in the design). `drift_max` is
-// the largest |sum − sum at the start| seen since the start.
+// booking it (the hard-core backstop, a spark, a page edit between frames;
+// see the task 3.1 and 3.9 notes in the design). Since task 3.9 the
+// frame-boundary force-field change of the Subatomic_Layer's own events (an
+// op, a decay, a breakup, a kernel-born atom, a Particle_Interaction) is
+// booked (`pe_jump`): a User op's into `external`, a decay's or breakup's
+// into `rest_mass`, every Particle_Interaction's and born atom's into
+// `ionization`. `drift_max` is the largest |sum − sum at the start| seen
+// since the start.
 //
 // Exact pairing. The rest-mass energy of one nucleon is 9·10¹⁰ kJ/mol, so
 // one f64 `external` column would round every later booking at 10⁻⁵
@@ -115,6 +124,18 @@ pub struct Ledger {
     /// `escaped` in the row but never added to the sum, so an α's
     /// 3.6·10¹⁴ kJ/mol rounds neither column the sum reads.
     pub rest_out: f64,
+    /// Rest energy of the Radiation_Particles the outside injected
+    /// (`particles::inject`, task 3.9): shown in `rest_mass` and `external`
+    /// in the row, never added to the sum, so many injected α particles
+    /// round neither column (the `rest_out` rule of task 3.6, for supply).
+    pub rest_in: f64,
+    /// Potential-energy jumps of User ops at fixed positions (task 3.9,
+    /// `pe_jump`): the outside did that work, so `external` shows it and the
+    /// sum subtracts it.
+    pub ext_pe: f64,
+    /// The frame boundary's PE jump waiting for the next frame's first force
+    /// call (`pe_jump`, task 3.9).
+    pub jump: super::pe_jump::Jump,
     /// The part of `external` that supplied each booked column.
     pub ext: [f64; N_COLS],
     /// Σ ΔKE of the O steps (`integrator::baoab_substeps` adds it while the
@@ -149,19 +170,23 @@ impl Ledger {
     /// The rest energy `kj` of particles that left moves from `rest_mass`
     /// to `escaped` (see `rest_out`); the sum is unchanged exactly.
     pub fn rest_leaves(&mut self, kj: f64) { self.rest_out += kj; }
+    /// The outside supplied the rest energy `kj` of an injected particle to
+    /// `rest_mass` (see `rest_in`); the sum is unchanged exactly.
+    pub fn rest_supplied(&mut self, kj: f64) { self.rest_in += kj; }
     /// The column's value as the row shows it.
     pub fn col(&self, col: Col) -> f64 {
         let c = self.cols[col as usize];
-        match col { Col::RestMass => c - self.rest_out, Col::Escaped => c + self.rest_out, _ => c }
+        match col { Col::RestMass => c - self.rest_out + self.rest_in, Col::Escaped => c + self.rest_out, _ => c }
     }
-    /// The `external` column: every supply and the External_Work since the start.
+    /// The `external` column: every supply, the injected rest energy, the
+    /// User ops' PE jumps and the External_Work since the start.
     pub fn external(&self, ext_work: f64) -> f64 {
-        self.ext.iter().sum::<f64>() + (ext_work - self.ext_work0)
+        self.ext.iter().sum::<f64>() + self.rest_in + self.ext_pe + (ext_work - self.ext_work0)
     }
     /// The ledger sum for atom KE `ke`, PE `pe` and External_Work `ext_work`,
     /// each booked column taken with its own supply (exact for user ops).
     pub fn sum(&self, ke: f64, pe: f64, ext_work: f64) -> f64 {
-        let mut s = ke + pe - self.thermostat - (ext_work - self.ext_work0);
+        let mut s = ke + pe - self.thermostat - self.ext_pe - (ext_work - self.ext_work0);
         for c in 0..N_COLS { s += self.cols[c] - self.ext[c]; }
         s
     }
@@ -210,7 +235,7 @@ pub fn end_frame(st: &mut State) {
     let sum = l.sum(ke, pe, w);
     let d = (sum - l.sum0).abs();
     if d.is_nan() || d > l.drift_max { l.drift_max = d; }
-    let (rest, escaped) = (l.col(Col::RestMass), l.col(Col::Escaped));
+    let (rest, escaped, external) = (l.col(Col::RestMass), l.col(Col::Escaped), l.external(w));
     let r = &mut l.row;
     r[LG_ATOM_KE] = ke;
     r[LG_PE] = pe;
@@ -218,7 +243,7 @@ pub fn end_frame(st: &mut State) {
     r[LG_REST_MASS] = rest;
     r[LG_ESCAPED] = escaped;
     r[LG_THERMOSTAT] = l.thermostat;
-    r[LG_EXTERNAL] = l.ext.iter().sum::<f64>() + (w - l.ext_work0);
+    r[LG_EXTERNAL] = external;
     r[LG_SUM] = sum;
     r[LG_DRIFT_MAX] = l.drift_max;
     r[LG_COMP_OVERFLOW] = cs.overflow as f64;

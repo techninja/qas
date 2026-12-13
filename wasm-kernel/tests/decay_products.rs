@@ -344,7 +344,9 @@ fn an_alpha_recoil_in_atom_builder_is_capped_and_the_run_stays_finite() {
     let (none, base, _) = run(false);
     assert!(none.is_empty() && ev.len() == DECAY_EVENT_STRIDE, "one α decay");
     let s = st.slots[2];
-    assert_eq!((st.comp.z[s], st.comp.n[s], st.comp.ne[s]), (82, 124, 84), "²⁰⁶Pb²⁻");
+    // ²⁰⁶Pb²⁻, an Unbound_Anion, sheds its second extra electron at the
+    // decay's boundary (task 3.9, `detach`): Pb⁻ is bound.
+    assert_eq!((st.comp.z[s], st.comp.n[s], st.comp.ne[s]), (82, 124, 83), "²⁰⁶Pb²⁻ → ²⁰⁶Pb⁻");
     let (recoil, medium) = (ev[DE_RECOIL_KEV], ev[DE_MEDIUM_KEV]);
     assert!(ev[DE_FLAGS] as u8 & DF_RECOIL_MEDIUM != 0 && (recoil * KJ_PER_KEV - RECOIL_KE_CAP).abs() < 1e-6);
     // Q_α 5407.53 keV: the α takes 5304.4 keV and the ~103 keV recoil goes to the medium but 20.7 eV.

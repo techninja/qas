@@ -73,6 +73,16 @@ pub struct Args {
     /// 9.1). Without it every load starts at 1, real half-lives. With it the
     /// run also prints a `[decay]` summary line.
     pub decay_scale:  Option<f64>,
+    /// `--decay-scale <frame>:<s>` (repeatable; subatomic task 3.23): the
+    /// Decay_Clock factor set after `frame` frames, like a Commands_File
+    /// `decayScale` entry (after the file's, `--tickle` and `--particle`
+    /// entries of that frame). It also prints the `[decay]` line.
+    pub decay_at:     Vec<(u64, f64)>,
+    /// `--cross-section-scale <k>`: the Cross_Section_Scale (finite, ≥ 0; 0
+    /// turns capture off) after scene load (subatomic task 3.23, Req 31.4).
+    /// Without it every load starts at 1, the tabulated cross sections. With
+    /// it the run also prints a `[capture]` summary line.
+    pub xs_scale:     Option<f64>,
     /// `--gamma <f>`: override γ (fs⁻¹, ≥ 0) after scene load.
     pub gamma:        Option<f64>,
     /// `--morse <f>`: override the Morse scale (> 0) after scene load.
@@ -377,8 +387,18 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             "--detail" => a.detail.extend(value_of(&mut it, "--detail")?.split(',')
                 .map(|d| d.trim().to_string()).filter(|d| !d.is_empty())),
             "--gamma"  => a.gamma  = Some(float_flag(&mut it, "--gamma", "a finite number >= 0", |x| x >= 0.0)?),
-            "--decay-scale" => a.decay_scale = Some(float_flag(&mut it, "--decay-scale", "a finite number >= 0",
-                                                               |x| x >= 0.0)?),
+            "--decay-scale" => {
+                let v = value_of(&mut it, "--decay-scale")?;
+                let bad = || ArgError::Msg(format!(
+                    "--decay-scale must be a finite number >= 0 or <frame>:<finite number >= 0>, got '{v}'"));
+                let num = |s: &str| s.parse::<f64>().ok().filter(|x| x.is_finite() && *x >= 0.0);
+                match v.split_once(':') {
+                    Some((f, s)) => a.decay_at.push((f.parse().map_err(|_| bad())?, num(s).ok_or_else(bad)?)),
+                    None => a.decay_scale = Some(num(v).ok_or_else(bad)?),
+                }
+            }
+            "--cross-section-scale" => a.xs_scale = Some(float_flag(&mut it, "--cross-section-scale",
+                                                                    "a finite number >= 0", |x| x >= 0.0)?),
             "--morse"  => a.morse  = Some(float_flag(&mut it, "--morse", "a finite number > 0", |x| x > 0.0)?),
             "--photon" => a.photon = Some(float_flag(&mut it, "--photon", "a finite number > 0", |x| x > 0.0)?),
             "--box-scale" => a.box_scale = Some(float_flag(&mut it, "--box-scale", "a finite number > 0", |x| x > 0.0)?),
@@ -527,6 +547,26 @@ mod tests {
         for v in ["-1", "inf", "NaN", "x"] {
             let e = parse(&["atom_builder", "10", "--decay-scale", v]).unwrap_err();
             assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--decay-scale must be")), "{v}: {e:?}");
+        }
+    }
+    /// subatomic-expansion task 3.23: `--decay-scale <frame>:<s>` is
+    /// repeatable and keeps option order; `--cross-section-scale <k>` takes
+    /// a finite k ≥ 0.
+    #[test]
+    fn timed_decay_scale_and_cross_section_scale_parse() {
+        let a = parse(&["atom_builder", "10", "--decay-scale", "4:1e22", "--decay-scale", "2", "--decay-scale", "0:0"])
+            .unwrap();
+        assert_eq!((a.decay_scale, a.decay_at.clone()), (Some(2.0), vec![(4, 1e22), (0, 0.0)]));
+        for v in ["-1:1", "x:1", "4:-1", "4:inf", "4:"] {
+            let e = parse(&["atom_builder", "10", "--decay-scale", v]).unwrap_err();
+            assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--decay-scale must be")), "{v}: {e:?}");
+        }
+        assert_eq!(parse(&["atom_builder", "10"]).unwrap().xs_scale, None);
+        assert_eq!(parse(&["atom_builder", "10", "--cross-section-scale", "5e6"]).unwrap().xs_scale, Some(5e6));
+        assert_eq!(parse(&["--cross-section-scale", "0", "atom_builder", "10"]).unwrap().xs_scale, Some(0.0));
+        for v in ["-1", "inf", "x"] {
+            let e = parse(&["atom_builder", "10", "--cross-section-scale", v]).unwrap_err();
+            assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--cross-section-scale must be")), "{v}: {e:?}");
         }
     }
     /// subatomic-expansion task 3.5: `--particles` is an output flag and

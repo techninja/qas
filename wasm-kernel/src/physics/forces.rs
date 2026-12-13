@@ -84,6 +84,20 @@ fn noble_wall_pair(st: &State, ei: usize, ej: usize) -> bool {
         && (st.el_table[ei * EL_STRIDE + 5] == 0.0 || st.el_table[ej * EL_STRIDE + 5] == 0.0)
 }
 
+/// The LJ term of the pair (ei, ej) acts with its physical sign (repulsive
+/// core): under `lj_sign_fix` (G15), and for every pair with an element
+/// appended by the subatomic set (He, Li, Be, B, Ne, and the
+/// Unsupported_Fallback on the Ne row; indices ≥ `N_ELEMENTS_V1`). Those
+/// pairs are non-bonding (`PAIR_NONBONDING`: no Morse, no Noble_Wall), so the
+/// legacy inverted LJ left them no repulsion at all and an ion such as ³He⁺
+/// fell onto its neighbours into the backstop (subatomic task 3.9, the task
+/// 3.6 ³He⁺ finding). Only the Subatomic_Layer makes such atoms, so no
+/// existing scene, golden entry or start hash meets this branch.
+#[inline]
+fn lj_fixed(st: &State, ei: usize, ej: usize) -> bool {
+    st.cfg.lj_sign_fix || ei.max(ej) >= N_ELEMENTS_V1
+}
+
 /// Add every force term to `atoms[6..9]` of the active atoms.
 ///
 /// Also sets `st.virial` = Σ r_ij·f_ij over the pair, overcoordination, LEPS,
@@ -392,7 +406,7 @@ pub fn accumulate_forces(st: &mut State) {
             };
             let one = 1.0 - bt;
             let (bw, dbw) = if one <= 0.0 { (0.0, 0.0) } else if one >= 1.0 { (1.0, 0.0) } else { (one, -dbt) };
-            let sgn = if st.cfg.lj_sign_fix { 1.0 } else { -1.0 };
+            let sgn = if lj_fixed(st, ei, ej) { 1.0 } else { -1.0 };
             let (e_lj, f_lj0) = if bw > 0.0 {
                 let (el_i, el_j) = (el_params(st, i, ei), el_params(st, j, ej));
                 let (sig_ij, eps_ij) = pair::lj_mix(st.cfg.nb_set, &el_i, &el_j);
@@ -457,11 +471,14 @@ pub fn accumulate_forces(st: &mut State) {
         let (sig_ij, eps_ij) = pair::lj_mix(st.cfg.nb_set, &el_i, &el_j);
         // NOTE: lj_force is −dE/dr (repulsive > 0) but is added with + here, so
         // the legacy LJ term acts with inverted sign. Kept for golden parity.
-        // `lj_sign_fix` (G15, `g15-lj`) applies it with the Morse sign instead.
+        // `lj_sign_fix` (G15, `g15-lj`) applies it with the Morse sign instead,
+        // and so does every pair with an element of the subatomic set
+        // (`lj_fixed`, task 3.9).
+        let lj_fix = lj_fixed(st, ei, ej);
         let f_lj = if lj_w > 0.0 {
             (pair::lj_force(r, sig_ij, eps_ij) * lj_w).clamp(-F_MAX, F_MAX)
         } else { 0.0 };
-        let f_pair = if st.cfg.lj_sign_fix { (-f_morse - f_lj).clamp(-F_MAX, F_MAX) }
+        let f_pair = if lj_fix { (-f_morse - f_lj).clamp(-F_MAX, F_MAX) }
                      else { (-f_morse + f_lj).clamp(-F_MAX, F_MAX) };
         st.atoms[i*ATOM_STRIDE+6] += nx*f_pair; st.atoms[i*ATOM_STRIDE+7] += ny*f_pair; st.atoms[i*ATOM_STRIDE+8] += nz*f_pair;
         st.atoms[j*ATOM_STRIDE+6] -= nx*f_pair; st.atoms[j*ATOM_STRIDE+7] -= ny*f_pair; st.atoms[j*ATOM_STRIDE+8] -= nz*f_pair;
@@ -480,7 +497,7 @@ pub fn accumulate_forces(st: &mut State) {
             // uses the force actually applied, so E_tot and P match the dynamics.
             // Under `lj_sign_fix` the applied force is +lj_force·lj_w, so the energy is +lj_w·lj_energy.
             if lj_w > 0.0 {
-                if st.cfg.lj_sign_fix { pe += lj_w * pair::lj_energy(r, sig_ij, eps_ij); }
+                if lj_fix { pe += lj_w * pair::lj_energy(r, sig_ij, eps_ij); }
                 else { pe -= lj_w * pair::lj_energy(r, sig_ij, eps_ij); }
             }
         }

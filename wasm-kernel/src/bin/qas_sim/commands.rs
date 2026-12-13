@@ -74,6 +74,17 @@
 //! [{"atFrame": 0, "type": "decayScale", "scale": 1e22}]
 //! ```
 //!
+//! The `--decay-scale <frame>:<s>` option adds the same entry, after the
+//! file's, the `--tickle` and the `--particle` entries of the same frame
+//! (`add_decay_scales`, task 3.23). A `crossSectionScale` entry sets the
+//! Cross_Section_Scale (task 3.23; `capture::set_scale`, the
+//! `wasm_set_cross_section_scale` call behind the worker `crossSectionScale`
+//! command; finite, ≥ 0):
+//!
+//! ```json
+//! [{"atFrame": 0, "type": "crossSectionScale", "scale": 5e6}]
+//! ```
+//!
 //! A `particle` entry spawns one Radiation_Particle (subatomic-expansion
 //! task 3.5; `particles::inject`, the `wasm_spawn_particle` call behind the
 //! worker `particle` command): `kind` is `photon`, `electron`, `positron`,
@@ -132,6 +143,8 @@ pub enum Command {
     Subatomic(bool),
     /// `wasm_set_decay_scale(s)`: the Decay_Clock factor (subatomic task 3.2).
     DecayScale(f64),
+    /// `wasm_set_cross_section_scale(k)`: the Cross_Section_Scale (subatomic task 3.23).
+    CrossSectionScale(f64),
     /// `wasm_spawn_particle(...)`: one Radiation_Particle (subatomic task 3.5).
     Particle(Spawn),
 }
@@ -254,10 +267,11 @@ pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
             Some("subatomic") => Command::Subatomic(
                 e.get("on").and_then(Value::as_bool).ok_or_else(|| bad(i, "'on' must be true or false"))?),
             Some("decayScale") => Command::DecayScale(num(e, "scale", i, |x| x >= 0.0)?),
+            Some("crossSectionScale") => Command::CrossSectionScale(num(e, "scale", i, |x| x >= 0.0)?),
             Some("particle") => Command::Particle(particle(e, i)?),
             other => return Err(bad(i, &format!(
                 "unknown type {other:?} (bath, gamma, config, spark, trap, impulse, tickle, subatomic, decayScale, \
-                 particle)"))),
+                 crossSectionScale, particle)"))),
         };
         out.push(Timed { frame, cmd });
     }
@@ -276,6 +290,13 @@ pub fn add_tickles(cmds: &mut Vec<Timed>, tickles: &[(u64, usize, Op)]) {
 /// option order (a stable sort by frame).
 pub fn add_particles(cmds: &mut Vec<Timed>, spawns: &[(u64, Spawn)]) {
     cmds.extend(spawns.iter().map(|&(frame, s)| Timed { frame, cmd: Command::Particle(s) }));
+    cmds.sort_by_key(|t| t.frame);
+}
+
+/// Add the `--decay-scale <frame>:<s>` options (subatomic task 3.23): each
+/// after the entries of its frame, in option order (a stable sort by frame).
+pub fn add_decay_scales(cmds: &mut Vec<Timed>, scales: &[(u64, f64)]) {
+    cmds.extend(scales.iter().map(|&(frame, s)| Timed { frame, cmd: Command::DecayScale(s) }));
     cmds.sort_by_key(|t| t.frame);
 }
 
@@ -312,6 +333,7 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         Command::Impulse { slot, dvx, dvy } => add_impulse(st, *slot, *dvx, *dvy),
         Command::Subatomic(on) => composition_api::set_layer(st, *on),
         Command::DecayScale(s) => { decay::set_scale(st, *s); }
+        Command::CrossSectionScale(k) => { capture::set_scale(st, *k); }
         Command::Tickle { .. } | Command::Particle(_) => {}
     }
     None
@@ -472,6 +494,25 @@ mod tests {
         }
         let (mut st, scene) = knallgas();
         assert_eq!((apply(&mut st, &scene, &c[1].cmd), st.decay_scale), (None, 1e22));
+    }
+
+    /// subatomic-expansion task 3.23: a `crossSectionScale` entry parses a
+    /// finite scale ≥ 0 and sets the Cross_Section_Scale; `--decay-scale
+    /// <frame>:<s>` entries follow the file's entries of their frame.
+    #[test]
+    fn cross_section_scale_entries_and_timed_decay_scales() {
+        let mut c = parse(r#"[{"atFrame":3,"type":"crossSectionScale","scale":5e6},{"atFrame":1,"type":"spark"}]"#).unwrap();
+        assert_eq!(c[1], Timed { frame: 3, cmd: Command::CrossSectionScale(5e6) });
+        for bad in [r#"[{"atFrame":1,"type":"crossSectionScale","scale":-1}]"#, r#"[{"atFrame":1,"type":"crossSectionScale"}]"#] {
+            assert!(parse(bad).unwrap_err().starts_with("--commands: entry 0: 'scale'"), "{bad}");
+        }
+        let (mut st, scene) = knallgas();
+        assert_eq!(st.xs_scale, 1.0);
+        assert_eq!((apply(&mut st, &scene, &c[1].cmd), st.xs_scale), (None, 5e6));
+        add_decay_scales(&mut c, &[(3, 1e22), (0, 0.0)]);
+        assert_eq!(c.iter().map(|t| (t.frame, t.cmd.clone())).collect::<Vec<_>>(),
+                   vec![(0, Command::DecayScale(0.0)), (1, Command::Spark), (3, Command::CrossSectionScale(5e6)),
+                        (3, Command::DecayScale(1e22))]);
     }
 
     /// A tickle queues the op with the layer on; with it off it changes

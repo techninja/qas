@@ -94,6 +94,34 @@ export function wasm_add_impulse(slot: number, dvx: number, dvy: number): void;
 export function wasm_atoms_born(): number;
 
 /**
+ * The last frame's Capture_Events (subatomic task 3.23, Req 31.5),
+ * `capture::CX_STRIDE` (22) f64 each: `[frame, particle, kind, slot, z0,
+ * n0, z1, n1, b_pm, e_rel_ev, sigma_b, p, s_kev, e_star_kev, n_gamma,
+ * first_photon, e1_kev, e2_kev, e3_kev, recoil_kev, medium_kev, flags]`
+ * (particle and first_photon per-run ids, −1 for none; flags 1 capped,
+ * 2 unspawned, 4 breakup, 8 split, 16 scaled, 32 element row). The
+ * `qas_sim --events` NC lines. Empty while the layer is off.
+ */
+export function wasm_capture_log(): Float64Array;
+
+/**
+ * The Capture_Table row of (Z, N) (task 3.22, Sears 1992): `[sigma_b,
+ * channel, flags]` with channel 0 (n,γ), 1 (n,p), 2 (n,α), 3 fission and
+ * flags 1 upper limit, 2 no uncertainty stated, 4 a mono-isotopic
+ * element row; empty for a nuclide with no row. Reads the table only.
+ */
+export function wasm_capture_row(z: number, n: number): Float64Array;
+
+/**
+ * The capture counters since the load (task 3.23, the capture part of
+ * the Observables, outside `st.obs`): `[xs_scale, captured, encounters,
+ * other_channel, limit, breakups, capped, unspawned, log_overflow]`,
+ * then the last Capture_Event (`wasm_capture_log` layout; zeros before
+ * the first capture). The `qas_sim` `[capture]` line.
+ */
+export function wasm_capture_stats(): Float64Array;
+
+/**
  * Clear Trap `trap_id` (single or group). The atoms keep their position
  * and velocity. An out-of-range or inactive id does nothing.
  */
@@ -141,6 +169,11 @@ export function wasm_get_align(): boolean;
 export function wasm_get_config(): string;
 
 /**
+ * The Cross_Section_Scale.
+ */
+export function wasm_get_cross_section_scale(): number;
+
+/**
  * The Decay_Clock factor.
  */
 export function wasm_get_decay_scale(): number;
@@ -172,6 +205,19 @@ export function wasm_init(): void;
  * el_a/el_b: element indices to target (255=any). energy_kj: kJ/mol per bond/atom.
  */
 export function wasm_inject_energy(mode: number, el_a: number, el_b: number, energy_kj: number): void;
+
+/**
+ * The last frame's Interaction_Events (subatomic task 3.9, Req 12.5,
+ * 12.6, 13.4, 13.5), `interact::IX_STRIDE` (15) f64 each: `[frame, type,
+ * particle, kind, slot, z, q0, b_pm, deposit_kev, bind_kev, secondary,
+ * secondary_kev, recoil_kev, medium_kev, flags]` with type 1 ionization,
+ * 2 capture, 3 detachment (an Unbound_Anion's electron), 4 guard;
+ * particle and secondary are per-run particle ids (−1 for none), kind a
+ * particle kind code (−1 for a detachment), q0 the atom's charge before;
+ * flags 1 capped (the excess to `medium`), 2 unspawned, 4 non-finite.
+ * The `qas_sim --events` IX lines. Empty while the layer is off.
+ */
+export function wasm_interact_log(): Float64Array;
 
 /**
  * The energy ledger's last row (subatomic task 3.1, `ledger::LEDGER_LEN`
@@ -229,6 +275,15 @@ export function wasm_set_charge(slot: number, charge: number): void;
  * active config is then unchanged.
  */
 export function wasm_set_config(name: string): void;
+
+/**
+ * Set the Cross_Section_Scale k (subatomic task 3.23, Req 31.4, 31.7;
+ * the CLI `--cross-section-scale`): every capture cross section is
+ * multiplied by k, nothing else changes; 0 turns capture off. Returns
+ * false, changing nothing, for a negative or non-finite k. The next
+ * scene load or `wasm_init` sets it back to 1 (the tabulated values).
+ */
+export function wasm_set_cross_section_scale(k: number): boolean;
 
 /**
  * Set the Decay_Clock factor s (subatomic task 3.2, D11, the CLI
@@ -373,18 +428,23 @@ export interface InitOutput {
     readonly wasm_add_atom: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly wasm_add_impulse: (a: number, b: number, c: number) => void;
     readonly wasm_atoms_born: () => number;
+    readonly wasm_capture_log: () => [number, number];
+    readonly wasm_capture_row: (a: number, b: number) => [number, number];
+    readonly wasm_capture_stats: () => [number, number];
     readonly wasm_clear_trap: (a: number) => void;
     readonly wasm_comp_events: () => [number, number];
     readonly wasm_decay_log: () => [number, number];
     readonly wasm_fire_ignition: () => number;
     readonly wasm_get_align: () => number;
     readonly wasm_get_config: () => [number, number];
+    readonly wasm_get_cross_section_scale: () => number;
     readonly wasm_get_decay_scale: () => number;
     readonly wasm_get_report_thresholds: () => [number, number];
     readonly wasm_get_scene_meta: (a: number, b: number) => [number, number];
     readonly wasm_get_subatomic: () => number;
     readonly wasm_init: () => void;
     readonly wasm_inject_energy: (a: number, b: number, c: number, d: number) => void;
+    readonly wasm_interact_log: () => [number, number];
     readonly wasm_ledger: () => [number, number];
     readonly wasm_list_configs: () => [number, number];
     readonly wasm_load_scene: (a: number, b: number) => number;
@@ -397,6 +457,7 @@ export interface InitOutput {
     readonly wasm_set_bounds: (a: number, b: number, c: number, d: number) => void;
     readonly wasm_set_charge: (a: number, b: number) => void;
     readonly wasm_set_config: (a: number, b: number) => [number, number];
+    readonly wasm_set_cross_section_scale: (a: number) => number;
     readonly wasm_set_decay_scale: (a: number) => number;
     readonly wasm_set_drag: (a: number, b: number, c: number) => void;
     readonly wasm_set_element_table: (a: number, b: number) => void;

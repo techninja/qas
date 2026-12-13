@@ -56,6 +56,8 @@ pub fn cell_params(spec: &MatrixSpec, cell: &Cell, no_timing: bool) -> Result<si
         align: false, // Matrix_Cells run without display aids (Req 15.6)
         subatomic: false, // the scene's and preset's flags decide
         decay_scale: None, // every load's real half-lives
+        decay_at: Vec::new(),
+        xs_scale: None, // every load's tabulated cross sections
         seed: if has(Axis::Seed) { cell.seed } else { None },
         bath: has(Axis::Bath).then_some(cell.bath),
         gamma: has(Axis::Gamma).then_some(cell.gamma),

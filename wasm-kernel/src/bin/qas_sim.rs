@@ -561,6 +561,7 @@ fn main() {
     }
     commands::add_tickles(&mut params.commands, &args.tickle);
     commands::add_particles(&mut params.commands, &args.particle);
+    commands::add_decay_scales(&mut params.commands, &args.decay_at);
     let n_frames = params.frames;
     let sep      = args.sep();
     let cfg      = params.preset;

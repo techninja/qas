@@ -11,7 +11,7 @@ use wasm_kernel::scenes::SCENES;
 pub use wasm_kernel::layout::EL_SYMS;
 
 pub fn print_usage() {
-    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger] [--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>] [--particles]");
+    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger] [--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>] [--particles] [--decay-scale [<frame>:]<s>] [--cross-section-scale <k>]");
     eprintln!("Built-in scenes: {}", SCENES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "));
 }
 
@@ -98,7 +98,8 @@ pub fn event_log(st: &State) -> String {
 /// then `CE\tframe\tslot\tz0\tn0\tne0\tz1\tn1\tne1\tcause\tdE_kj` per
 /// Composition_Event (subatomic task 1.9), then a `DE` line per Decay_Event
 /// (task 3.2, `decay_line`; a decay also writes its CE line, cause
-/// `decay`). A CE or DE line's frame is the event's
+/// `decay`), an `IX` line per Interaction_Event (task 3.9) and an `NC` line
+/// per Capture_Event (task 3.23, `capture_line`). A CE or DE line's frame is the event's
 /// own: the frame counter at the boundary the op applied at, which is the
 /// `atFrame` of its tickle (EV lines print the counter after the step).
 /// `dE_kj` is the shortest exponent form that reads back to the same f64
@@ -113,8 +114,7 @@ pub fn print_events(w: &mut dyn Write, st: &State) -> io::Result<()> {
     }
     use wasm_kernel::physics::composition_api::{self as api, Cause};
     for e in api::events(st).chunks_exact(api::COMP_EVENT_STRIDE) {
-        let cause = [Cause::User, Cause::Ionization, Cause::Capture, Cause::Decay, Cause::Deposition]
-            .get(e[api::CE_CAUSE] as usize).map_or("?", |c| c.name());
+        let cause = Cause::from_code(e[api::CE_CAUSE] as u8).map_or("?", |c| c.name());
         let int = |k: usize| e[k] as u64;
         writeln!(w, "CE\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:e}", int(api::CE_FRAME), int(api::CE_SLOT),
                  int(api::CE_Z0), int(api::CE_N0), int(api::CE_NE0), int(api::CE_Z1), int(api::CE_N1),
@@ -123,7 +123,55 @@ pub fn print_events(w: &mut dyn Write, st: &State) -> io::Result<()> {
     for e in wasm_kernel::physics::decay::events(st).chunks_exact(wasm_kernel::physics::decay::DECAY_EVENT_STRIDE) {
         writeln!(w, "{}", decay_line(e))?;
     }
+    for e in wasm_kernel::physics::interact::events(st).chunks_exact(wasm_kernel::physics::interact::IX_STRIDE) {
+        writeln!(w, "{}", interact_line(e))?;
+    }
+    for e in wasm_kernel::physics::capture::events(st).chunks_exact(wasm_kernel::physics::capture::CX_STRIDE) {
+        writeln!(w, "{}", capture_line(e))?;
+    }
     Ok(())
+}
+/// The `--events` line of one Capture_Event row (subatomic task 3.23,
+/// after the frame's IX lines):
+/// `NC\tframe\tparticle\tkind\tslot\tz0\tn0\tz1\tn1\tb_pm\te_rel_ev\tsigma_b\tp\ts_kev\te_star_kev\tn_gamma\tfirst_photon\te1_kev\te2_kev\te3_kev\trecoil_kev\tmedium_kev\tflags`,
+/// the `wasm_capture_log` row with the kind by name and the reals in the
+/// shortest form that reads back to the same f64 (`{:e}`), so the parity
+/// scripts compare it bit for bit. A capture also writes its CE line (cause
+/// `nucleonCapture`), and the bonds its recoil breaks print as EV lines.
+pub fn capture_line(e: &[f64]) -> String {
+    use wasm_kernel::physics::capture::*;
+    let int = |k: usize| e[k] as i64;
+    let kind = wasm_kernel::physics::particles::Kind::from_code(e[CX_KIND] as u8).map_or("?", |k| k.name());
+    let mut s = format!("NC\t{}\t{}\t{kind}", int(CX_FRAME), int(CX_PARTICLE));
+    for k in [CX_SLOT, CX_Z0, CX_N0, CX_Z1, CX_N1] { s += &format!("\t{}", int(k)); }
+    for k in CX_B_PM..=CX_E_STAR_KEV { s += &format!("\t{:e}", e[k]); }
+    s += &format!("\t{}\t{}", int(CX_N_GAMMA), int(CX_FIRST_PHOTON));
+    for k in CX_E_GAMMA..=CX_MEDIUM_KEV { s += &format!("\t{:e}", e[k]); }
+    s + &format!("\t{}", int(CX_FLAGS))
+}
+/// The `--cross-section-scale` summary after the run (task 3.23, Req 31.7):
+/// the Cross_Section_Scale next to the capture counters
+/// (`capture::CaptureStats`).
+pub fn capture_summary(st: &State) -> String {
+    let c = st.capture.stats;
+    format!("[capture] xs_scale={:e} captured={} encounters={} other_channel={} limit={} breakups={} capped={} \
+             unspawned={} log_overflow={}", st.xs_scale, c.captured, c.encounters, c.other_channel, c.limit, c.breakups,
+            c.capped, c.unspawned, c.overflow)
+}
+/// The `--events` line of one Interaction_Event row (subatomic task 3.9,
+/// after the frame's DE lines):
+/// `IX\tframe\ttype\tparticle\tkind\tslot\tz\tq0\tb_pm\tdeposit_kev\tbind_kev\tsecondary\tsecondary_kev\trecoil_kev\tmedium_kev\tflags`,
+/// the `wasm_interact_log` row with the type by name (`ionization`,
+/// `capture`, `detachment`, `guard`) and the reals in the shortest form that
+/// reads back to the same f64 (`{:e}`), so the parity scripts compare it
+/// bit for bit.
+pub fn interact_line(e: &[f64]) -> String {
+    use wasm_kernel::physics::interact::*;
+    let int = |k: usize| e[k] as i64;
+    let ty = Ix::from_code(e[IX_TYPE] as u8).map_or("?", Ix::name);
+    format!("IX\t{}\t{ty}\t{}\t{}\t{}\t{}\t{}\t{:e}\t{:e}\t{:e}\t{}\t{:e}\t{:e}\t{:e}\t{}", int(IX_FRAME), int(IX_PARTICLE),
+            int(IX_KIND), int(IX_SLOT), int(IX_Z), int(IX_Q0), e[IX_B_PM], e[IX_DEPOSIT_KEV], e[IX_BIND_KEV],
+            int(IX_SECONDARY), e[IX_SECONDARY_KEV], e[IX_RECOIL_KEV], e[IX_MEDIUM_KEV], int(IX_FLAGS))
 }
 /// The `--events` line of one Decay_Event row (subatomic task 3.2, Req 8.9):
 /// `DE\tframe\tsub\tslot\tz0\tn0\tz1\tn1\tparent\tdaughter\tmode\tq_kev\tlevel_kev\tflags\tn_particles\tfirst_particle\tnu_kev\trecoil_kev\tmedium_kev\tparent_particle`
@@ -180,6 +228,15 @@ pub fn particle_summary(st: &State) -> String {
     let s = st.particles.stats;
     format!("[particles] spawned={} dropped={} escaped={} live={} segments={} wraps={} settled={} no_slot={}",
             s.spawned, s.dropped, s.escaped, st.particles.n, s.segments, s.wraps, s.settled, s.no_slot)
+}
+/// The `--particles` summary of the Particle_Interactions after the run
+/// (task 3.9, `interact::InteractStats`), and the probes of the PE-jump
+/// booking (`pe_jump`).
+pub fn interact_summary(st: &State) -> String {
+    let s = st.interact.stats;
+    format!("[interact] encounters={} ionized={} captured={} detached={} capped={} unspawned={} nonfinite={} \
+             log_overflow={} pe_probes={}", s.encounters, s.ionized, s.captured, s.detached, s.capped, s.unspawned,
+            s.nonfinite, s.overflow, st.ledger.jump.probes)
 }
 /// `--particles` after the run (task 3.21): `BORN\tslot\tparticle_id` per
 /// live atom the kernel made from a stopped proton or α

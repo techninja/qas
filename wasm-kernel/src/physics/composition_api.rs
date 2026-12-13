@@ -186,14 +186,34 @@ impl CompError {
 
 /// What caused a Composition_Event (design Component 2): `User` (the
 /// queue), `Decay` (the Decay_Engine, task 3.2, which logs its own events);
-/// the Particle_System adds `Ionization` and `Capture` through `apply_op`
-/// (task 3.9).
+/// the Particle_Interactions of task 3.9 (`interact`) apply `Ionization` (a
+/// charged particle frees an electron), `Capture` (an ion takes a slow free
+/// electron) and `Detachment` (an Unbound_Anion sheds its extra electron)
+/// through `apply_op`. `NucleonCapture` (5, design Component 18) is a
+/// neutron capture (task 3.23, `capture`; proton capture is task 3.24): the
+/// caller sets the velocity from the merged momentum, so `apply_op` keeps
+/// it and books no External_Work, the nucleon's mass is the
+/// Radiation_Particle's, and the rest-mass column takes dE = −S.
+/// `Deposition` (4) is reserved and unused.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cause { User = 0, Ionization = 1, Capture = 2, Decay = 3, Deposition = 4 }
+pub enum Cause { User = 0, Ionization = 1, Capture = 2, Decay = 3, Deposition = 4, NucleonCapture = 5, Detachment = 6 }
 
 impl Cause {
-    pub fn name(self) -> &'static str { ["user", "ionization", "capture", "decay", "deposition"][self as usize] }
+    pub const ALL: [Cause; 7] = [Cause::User, Cause::Ionization, Cause::Capture, Cause::Decay, Cause::Deposition,
+                                 Cause::NucleonCapture, Cause::Detachment];
+    pub fn name(self) -> &'static str {
+        ["user", "ionization", "capture", "decay", "deposition", "nucleonCapture", "detachment"][self as usize]
+    }
+    /// The cause of a CE row's code, or None.
+    pub fn from_code(c: u8) -> Option<Cause> { Cause::ALL.get(c as usize).copied() }
+    /// An electron op whose electron comes from or goes to a
+    /// Radiation_Particle (task 3.9): the caller solves the atom's new
+    /// velocity from the interaction's momentum balance, so `apply_op` keeps
+    /// the velocity as it is and books no External_Work, and the electron's
+    /// rest energy stays in the ledger's rest-mass column (atom and particle
+    /// masses count there alike), so it books no rest-mass move either.
+    pub fn electron_to_particle(self) -> bool { matches!(self, Cause::Ionization | Cause::Capture | Cause::Detachment) }
 }
 
 /// One Composition_Event. N is the resolved neutron count (a Natural_Mode
@@ -340,18 +360,36 @@ pub fn apply_op(st: &mut State, slot: usize, op: Op, cause: Cause) -> Result<Com
         st.atoms[b + 9] = o.mass;
         st.comp.nuclide[slot] = o.nuclide;
     }
-    keep_momentum(st, slot, m0);
+    // A Particle_Interaction's caller sets the velocity itself (task 3.9),
+    // and so does a nucleon capture's (task 3.23), from the merged momentum.
+    let via_particle = cause.electron_to_particle() && !op.nucleon();
+    let capture = cause == Cause::NucleonCapture;
+    if !via_particle && !capture { keep_momentum(st, slot, m0); }
     let sign = if op.is_add() { 1.0 } else { -1.0 };
     // (M_after − M_before)·c² (`rest_kj`, the energy ledger's rest-mass
-    // move) and dE. An electron op changes the mass by ±m_e exactly.
+    // move) and dE. An electron op changes the mass by ±m_e exactly; when
+    // the electron goes to or comes from a Radiation_Particle, its rest
+    // energy stays in the column and nothing moves (task 3.9). A capture's
+    // nucleon is a Radiation_Particle, so its mass is the particle's
+    // (`Kind::rest_u`) and dE is −S of the atom masses exactly; the
+    // particle's rest energy leaves the column as the atom takes it, so the
+    // column moves by dE itself, summed in u.
     let (rest_kj, de_kj) = if op.nucleon() {
         let me = |c: (u8, u16, u8)| (c.2 as f64 - c.0 as f64) * M_E_U;
         let m_before = nuclear_mass(before.0, before.1, nuc0) + me(before);
         let m_after = nuclear_mass(after.0, after.1, st.comp.nuclide[slot]) + me(after);
-        let particle = if matches!(op, Op::AddP | Op::RemoveP) { M_P_U } else { M_N_U };
-        ((m_after - m_before) * U_C2_KJ_MOL, (m_after - m_before - sign * particle) * U_C2_KJ_MOL)
+        let proton = matches!(op, Op::AddP | Op::RemoveP);
+        let particle = match (proton, capture) {
+            (true, true) => super::particles::Kind::Proton.rest_u(),
+            (false, true) => super::particles::Kind::Neutron.rest_u(),
+            (true, false) => M_P_U,
+            (false, false) => M_N_U,
+        };
+        let de = (m_after - m_before - sign * particle) * U_C2_KJ_MOL;
+        (if capture { de } else { (m_after - m_before) * U_C2_KJ_MOL }, de)
     } else {
-        (sign * M_E_U * U_C2_KJ_MOL, electron_de_ev(before, op) * KJ_PER_EV)
+        let rest = if via_particle { 0.0 } else { sign * M_E_U * U_C2_KJ_MOL };
+        (rest, electron_de_ev(before, op) * KJ_PER_EV)
     };
     let ion_kj = if op.nucleon() { 0.0 } else { de_kj };
     super::ledger::book_op(&mut st.ledger, rest_kj, ion_kj, cause);
@@ -478,6 +516,7 @@ pub fn set_layer(st: &mut State, on: bool) {
         st.n_pending = 0;
         st.n_comp = 0;
         st.n_decay = 0;
+        st.interact.n_log = 0;
         super::particles::clear(st);
     }
 }

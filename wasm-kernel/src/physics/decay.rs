@@ -96,6 +96,9 @@ use super::rng::{self, Stream};
 use super::types::*;
 
 pub use super::breakup::{DF_BREAKUP, DF_Q_CARRIED};
+/// The γ cascade of the γ decay, which a capture's Compound_Nucleus sheds its
+/// excitation through (task 3.23, design Component 18).
+pub(super) use super::decay_products::{gamma_cascade, GammaKeys};
 pub use super::decay_modes::{DF_DELAYED, DF_EQUAL_WEIGHTS, DF_ILLUSTRATIVE, DF_RECOIL_MEDIUM, DF_RENORMALISED,
                              DF_SPLIT, DF_UNSPAWNED, DF_VACANCY};
 
@@ -235,6 +238,18 @@ pub fn beta_cdf<'a>(cache: &'a BetaCache, step: &Step, level: Option<&'static nu
                     -> Option<&'a [f64]> {
     if let Some(l) = level { return l.cdf().map(|c| &c[..]); }
     (step.beta_row != beta::NO_ROW).then(|| cache.cdf_row(step.beta_row as usize))
+}
+
+/// Whether `step` can change an atom this frame: a slot holds an unbound
+/// nucleus (Unbound_Breakup runs at every factor) or, with the clock on, a
+/// radioactive one. Asked only before a potential-energy probe (`pe_jump`,
+/// task 3.9), so it costs nothing otherwise.
+pub fn may_change(st: &State) -> bool {
+    let clock = st.decay_scale != 0.0;
+    st.slots.iter().any(|&s| {
+        breakup::sheds(st.comp.z[s], composition::neutrons(st, s)).is_some()
+            || (clock && lambda(st.comp.nuclide[s]) > 0.0)
+    })
 }
 
 /// Frame-pipeline step 8, after the Composition_API drain: decide and apply

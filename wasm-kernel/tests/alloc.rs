@@ -722,7 +722,9 @@ fn particle_system_steps_without_allocating() {
     });
     assert_eq!(n, 0, "particles: {n} allocations");
     let s = st.particles.stats;
-    assert!(refused > 0 && s.dropped == refused as u64 && s.escaped > 0 && s.wraps > 0, "{s:?}");
+    // Since task 3.9 the charged particles ionise atoms and their δ
+    // electrons meet the full buffer too, so more drops than refusals.
+    assert!(refused > 0 && s.dropped >= refused as u64 && s.escaped > 0 && s.wraps > 0, "{s:?}");
     assert_eq!(st.particles.n, 0);
 }
 
@@ -752,6 +754,56 @@ fn nucleon_particles_step_without_allocating() {
     assert_eq!(n, 0, "nucleon particles: {n} allocations");
     assert!(st.particles.stats.settled == 48 && st.decay_stats.free >= 12 && st.n_atoms == 55,
             "{:?} {:?} {}", st.particles.stats, st.decay_stats, st.n_atoms);
+}
+
+/// Subatomic task 3.9: Particle_Interactions, Unbound_Anion detachment and
+/// the PE-jump booking in the step loop. α particles and protons through the
+/// atoms (ionisation, δ electrons appended to the walk), slow electrons past
+/// the cations (capture, recombination photons), a hard electron kick (the
+/// cap), Cl⁻ − p (S²⁻ sheds an electron), Na⁺ − e and a ²¹⁰Po α decay (the
+/// jump booked at the next force call, with a probe between the decay and
+/// the detachment), and the guard allocate nothing.
+#[test]
+fn particle_interactions_step_without_allocating() {
+    use wasm_kernel::physics::composition::derive;
+    use wasm_kernel::physics::composition_api::{tickle, Op};
+    use wasm_kernel::physics::particles::{self as pt, Kind, Spawn};
+    use wasm_kernel::physics::{decay, interact, nuclides};
+    let mut st = loaded("atom_builder");
+    step_frame_inner(&mut st);
+    let s = st.slots.clone(); // H, H, H, ²H, ³H, Na⁺, Cl⁻
+    let n = count_allocs(|| {
+        for round in 0..3 {
+            for &slot in &s {
+                let b = slot * wasm_kernel::physics::ATOM_STRIDE;
+                let a = [st.atoms[b], st.atoms[b + 1], st.atoms[b + 2]];
+                for (kind, ke, dy) in [(Kind::Electron, 100.0, 0.05), (Kind::Alpha, 5000.0, 3.0), (Kind::Proton, 2000.0, 2.0),
+                                       (Kind::Electron, 1e-3, 15.0)] {
+                    let pos = [a[0] - 60.0, a[1] - dy, a[2]];
+                    let _ = pt::inject(&mut st, &Spawn { kind, pos, dir: [1.0, 0.0, 0.0], ke_kev: ke });
+                }
+            }
+            if round == 1 {
+                tickle(&mut st, s[6], Op::RemoveP).unwrap();
+                tickle(&mut st, s[5], Op::RemoveE).unwrap();
+            }
+            if round == 2 {
+                (st.comp.z[s[2]], st.comp.n[s[2]], st.comp.ne[s[2]]) = (84, 126, 84);
+                st.comp.nuclide[s[2]] = nuclides::find(84, 126).unwrap();
+                derive(&mut st, s[2]);
+                decay::set_scale(&mut st, 1e40);
+            }
+            // The boundary first, while the atoms sit where the tracks aim.
+            wasm_kernel::physics::subatomic_frame(&mut st);
+            for _ in 0..3 { step_frame_inner(&mut st); }
+            decay::set_scale(&mut st, 0.0);
+            interact::guard(&mut st);
+        }
+    });
+    assert_eq!(n, 0, "interactions: {n} allocations");
+    let x = st.interact.stats;
+    assert!(x.ionized > 0 && x.captured > 0 && x.detached > 0 && x.capped > 0 && st.ledger.jump.probes > 0,
+            "{x:?}, probes {}", st.ledger.jump.probes);
 }
 
 /// Subatomic task 3.19: Unbound_Breakup in the step loop. Ops that land on
@@ -789,4 +841,57 @@ fn unbound_breakup_steps_without_allocating() {
     });
     assert_eq!(n, 0, "breakups: {n} allocations");
     assert!(st.decay_stats.breakup > 100 && st.decay_stats.breakup_capped >= 3, "{:?}", st.decay_stats);
+}
+/// subatomic-expansion task 3.23: neutron capture in the transport walk on
+/// every atom of atom_builder (¹H to ²H with one photon, ¹²⁷I set by hand
+/// with a split 1–3 photon cascade and a capped recoil, ²H to ³H), the
+/// capture-made ¹²⁸I's decay, and a direct capture onto ⁴He whose ⁵He
+/// breaks up at once allocate nothing.
+#[test]
+fn neutron_capture_steps_without_allocating() {
+    use wasm_kernel::physics::capture::{self, Encounter};
+    use wasm_kernel::physics::composition::derive;
+    use wasm_kernel::physics::particles::{self as pt, Kind, Spawn};
+    use wasm_kernel::physics::{decay, nuclides};
+    let mut st = loaded("atom_builder");
+    step_frame_inner(&mut st);
+    capture::set_scale(&mut st, 1e12);
+    let s = st.slots.clone(); // H, H, H, ²H, ³H, Na⁺, Cl⁻
+    let set = |st: &mut State, slot: usize, z: u8, n: u16, e: u8| {
+        (st.comp.z[slot], st.comp.n[slot], st.comp.ne[slot]) = (z, n as i16, e);
+        st.comp.nuclide[slot] = nuclides::find(z, n).unwrap();
+        derive(st, slot);
+    };
+    let at = |st: &State, slot: usize| {
+        let b = slot * wasm_kernel::physics::ATOM_STRIDE;
+        [st.atoms[b], st.atoms[b + 1], st.atoms[b + 2]]
+    };
+    set(&mut st, s[6], 53, 74, 53);
+    let n = count_allocs(|| {
+        for round in 0..4 {
+            for &slot in &s {
+                let a = at(&st, slot);
+                let spawn = Spawn { kind: Kind::Neutron, pos: [a[0] - 1.0, a[1] + 2.0, a[2]], dir: [1.0, 0.0, 0.0], ke_kev: 2.53e-5 };
+                let _ = pt::inject(&mut st, &spawn);
+            }
+            if round == 1 { set(&mut st, s[6], 53, 74, 53); }
+            if round == 2 { decay::set_scale(&mut st, 1e30); }
+            wasm_kernel::physics::subatomic_frame(&mut st);
+            decay::set_scale(&mut st, 0.0);
+            if round == 3 {
+                set(&mut st, s[3], 2, 2, 2);
+                let a = at(&st, s[3]);
+                let spawn = Spawn { kind: Kind::Neutron, pos: [a[0] - 1.0, a[1], a[2]], dir: [1.0, 0.0, 0.0], ke_kev: 2.53e-5 };
+                pt::inject(&mut st, &spawn).unwrap();
+                let i = st.particles.n - 1;
+                let enc = Encounter { b_pm: 0.0, e_rel_ev: 0.0253, sigma_b: 0.0, row_flags: 0, p: 1.0 };
+                assert!(capture::absorb(&mut st, i, s[3], &enc));
+            }
+            st.particles.n = 0;
+            for _ in 0..2 { step_frame_inner(&mut st); }
+        }
+    });
+    assert_eq!(n, 0, "captures: {n} allocations");
+    let c = st.capture.stats;
+    assert!(c.captured >= 10 && c.capped > 0 && c.breakups == 1, "{c:?}");
 }

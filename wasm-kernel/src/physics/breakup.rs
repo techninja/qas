@@ -44,9 +44,11 @@
 //
 // Draws. A step's nucleon direction is `rng::isotropic` on (seed, Decay,
 // frame, 0, slot, k) with k = `K_BREAKUP` + 2·step (k and k + 1), counting
-// the steps of the slot within the frame across both calls of `run`. A
-// decay's own keys are k < 32 (`decay_products::K_*`) and a free particle's
-// have sub = 1, so no breakup key meets another.
+// the steps of the slot within the frame across both calls of `run` and the
+// breakup of a capture later at the same boundary (task 3.23, which starts
+// from `steps_taken`, the count `Marks` keeps). A decay's own keys are
+// k < 32 (`decay_products::K_*`) and a free particle's have sub = 1, so no
+// breakup key meets another.
 //
 // Cap. At most `MAX_BREAKUP_STEPS` steps per slot per frame, the queue's
 // `MAX_PENDING_OPS`: the most nucleons one boundary's ops can add. A nucleus
@@ -64,7 +66,7 @@ use super::decay_products::{self as dp, Body, StepIn};
 use super::ledger::Col;
 use super::nuclides::{self, full};
 use super::particles::Kind;
-use super::types::{State, ATOM_STRIDE};
+use super::types::{State, ATOM_STRIDE, MAX_ATOMS};
 
 /// Breakup steps one slot takes at most per frame (see the module comment).
 pub const MAX_BREAKUP_STEPS: u32 = super::composition_api::MAX_PENDING_OPS as u32;
@@ -107,12 +109,41 @@ fn maybe_unbound(st: &State, slot: usize) -> bool {
     }
 }
 
+/// Per slot, frame + 1 of the slot's last breakup step and the step count
+/// it reached in that frame (`State::breakup_marks`), so a capture later in
+/// the same boundary (task 3.23) continues the count and its keys.
+/// Preallocated by `State::new`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Marks { pub frame: Vec<u64>, pub steps: Vec<u32> }
+
+impl Default for Marks {
+    fn default() -> Self { Self::new() }
+}
+
+impl Marks {
+    pub fn new() -> Self { Marks { frame: vec![0; MAX_ATOMS], steps: vec![0; MAX_ATOMS] } }
+}
+
+/// The breakup steps `slot` has taken in this frame (0 for none): the step
+/// index its next breakup at this boundary starts from.
+pub fn steps_taken(st: &State, slot: usize) -> u32 {
+    let m = &st.breakup_marks;
+    if m.frame[slot] == st.frame_count + 1 { m.steps[slot] } else { 0 }
+}
+
 /// Take `slot` apart if it holds a Particle_Unbound_Nuclide, from step
 /// `first` of this frame (0 before its decay decision, the count the first
 /// call returned after a decay). Returns the next step index.
-pub fn run(st: &mut State, slot: usize, first: u32) -> u32 {
+pub fn run(st: &mut State, slot: usize, first: u32) -> u32 { run_with(st, slot, first, 0.0) }
+
+/// `run` whose first step owes `debt` (kJ/mol) already: a neutron capture
+/// that made an unbound nucleus (task 3.23) passes minus its excitation E*,
+/// which the outside lent it (`Ledger::supplied`), so the shed nucleon takes
+/// the capture's centre-of-mass kinetic energy (the 1 keV floor still
+/// applies). The step count is recorded in `State::breakup_marks`.
+pub fn run_with(st: &mut State, slot: usize, first: u32, debt: f64) -> u32 {
     if !maybe_unbound(st, slot) { return first; }
-    let (mut step, mut debt) = (first, 0.0);
+    let (mut step, mut debt) = (first, debt);
     while let Some(mode) = sheds(st.comp.z[slot], composition::neutrons(st, slot)) {
         if step >= MAX_BREAKUP_STEPS {
             st.decay_stats.breakup_capped += 1;
@@ -120,6 +151,10 @@ pub fn run(st: &mut State, slot: usize, first: u32) -> u32 {
         }
         debt = shed(st, slot, mode, step, debt);
         step += 1;
+    }
+    if step != first {
+        st.breakup_marks.frame[slot] = st.frame_count + 1;
+        st.breakup_marks.steps[slot] = step;
     }
     step
 }

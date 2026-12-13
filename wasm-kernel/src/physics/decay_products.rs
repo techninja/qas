@@ -311,12 +311,21 @@ pub fn cdf_of(row: Option<&[f64]>, t0_kev: f64, z1: u8, sign: f64) -> [f64; CDF_
 /// The atom as the emission changes it: the daughter's mass `m`, its
 /// momentum, and the kinetic energy `ke` it holds in the ledger's account,
 /// ½M_old|v_old|² until the first emission solves for the daughter (an
-/// IT's first photon then also takes the momentum-kept mass change).
-struct Recoil { m: f64, p: [f64; 3], ke: f64 }
+/// IT's first photon then also takes the momentum-kept mass change). A
+/// neutron capture (task 3.23, `capture`) starts it at the merged
+/// Compound_Nucleus: its mass, the summed momentum and |p|²/2m.
+pub(super) struct Recoil { pub m: f64, pub p: [f64; 3], pub ke: f64 }
 impl Recoil {
     /// After an emission: the daughter's kinetic energy |p|²/2m.
     fn settle(&mut self) { self.ke = dot(self.p, self.p) / (2.0 * self.m); }
 }
+
+/// Where photon j of a γ cascade draws its direction: `rng::isotropic` on
+/// (seed, `stream`, frame, `sub`, `slot`, `k` + 2j), k and k + 1. A decay's
+/// cascade is (Decay, 0, the atom's slot, `K_GAMMA`); a capture's (task
+/// 3.23) is (Capture, `capture::SUB_PHOTON`, the nucleon's id, 0).
+#[derive(Clone, Copy, Debug)]
+pub struct GammaKeys { pub stream: Stream, pub sub: u32, pub slot: u32, pub k: u32 }
 
 /// Running totals of one emission: the live products' kinetic energy, the
 /// escaped energy (neutrinos, unspawned products' kinetic energy) and the
@@ -475,25 +484,47 @@ fn beta_step(st: &mut State, t: &mut Tally, atom: &mut Recoil, lepton: Body, s: 
 }
 
 /// The γ cascade of `level` (one photon of the whole `cascade` energy when it
-/// lists none), each photon with its exact two-body recoil (D18 reuses this
-/// for a capture's excitation).
+/// lists none), each photon with its exact two-body recoil: every listed
+/// line but the last takes its energy plus its recoil E²/2Mc² as the
+/// transition (`gamma_cascade`).
 fn gammas(st: &mut State, t: &mut Tally, atom: &mut Recoil, level: Option<&'static DecayLevel>, slot: usize,
           pos: [f64; 3], cascade: f64) {
     let listed = level.map_or(&[][..], |l| l.gammas_kev());
     let n = listed.len().clamp(1, MAX_GAMMAS);
+    let mut lines = [0.0; MAX_GAMMAS];
+    for j in 0..n - 1 {
+        let e = listed[j] * KJ_PER_KEV;
+        lines[j] = e + e * e / (2.0 * atom.m * C_PM_PER_FS * C_PM_PER_FS);
+    }
+    let keys = GammaKeys { stream: Stream::Decay, sub: 0, slot: slot as u32, k: K_GAMMA };
+    gamma_cascade(st, t, atom, &lines[..n - 1], pos, cascade, keys);
+}
+
+/// A γ cascade (task 3.23 extracted it from the γ decay, `gammas`, for the
+/// capture's Compound_Nucleus; design Component 18, `decay::gamma_cascade`):
+/// `lines.len() + 1` photons shed `cascade` (kJ/mol) from `atom`. Photon j
+/// takes the transition energy `lines[j]` (at most what is left) and the
+/// last photon what is left, so the excitation ends at 0 exactly. Each is a
+/// two-body emission from the recoiling atom with exact energy and momentum
+/// balance (`massless`) along its keyed isotropic direction (`keys`, k + 2j);
+/// a transition with no room escapes. The photons are spawned through
+/// `Tally::put`, which the caller books. Returns each photon's energy (keV;
+/// 0 for none). At most `MAX_GAMMAS` photons; allocates nothing.
+pub(super) fn gamma_cascade(st: &mut State, t: &mut Tally, atom: &mut Recoil, lines: &[f64], pos: [f64; 3],
+                            cascade: f64, keys: GammaKeys) -> [f64; MAX_GAMMAS] {
+    let n = (lines.len() + 1).min(MAX_GAMMAS);
+    let mut out = [0.0; MAX_GAMMAS];
     let mut left = cascade;
     for j in 0..n {
         if !(left > 0.0) { break; }
-        let de = if j + 1 < n {
-            let e = listed[j] * KJ_PER_KEV;
-            (e + e * e / (2.0 * atom.m * C_PM_PER_FS * C_PM_PER_FS)).min(left)
-        } else { left };
+        let de = if j + 1 < n { lines[j].min(left) } else { left };
         left -= de;
-        let d = rng::isotropic(st.rng_seed, Stream::Decay, st.frame_count, 0, slot as u32, K_GAMMA + 2 * j as u32);
+        let d = rng::isotropic(st.rng_seed, keys.stream, st.frame_count, keys.sub, keys.slot, keys.k + 2 * j as u32);
         match massless(atom.p, atom.m, d, de + atom.ke) {
             Some(p) => {
                 atom.p = axpy(atom.p, -p, d);
                 t.put(st, Body::Particle(Kind::Photon), pos, d, p * C_PM_PER_FS);
+                out[j] = p * C_PM_PER_FS / KJ_PER_KEV;
                 atom.settle();
             }
             None => {
@@ -503,6 +534,7 @@ fn gammas(st: &mut State, t: &mut Tally, atom: &mut Recoil, level: Option<&'stat
             }
         }
     }
+    out
 }
 
 #[cfg(test)]

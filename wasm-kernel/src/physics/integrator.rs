@@ -19,7 +19,18 @@ pub fn baoab_substeps(st: &mut State) {
     // Trap forces go in before each force call; skipped with no active trap,
     // so the accumulators are untouched. Trapped atoms stay in B, A and O.
     if st.n_traps > 0 { super::traps::apply_traps(st); }
+    // Energy ledger (subatomic task 3.9, `pe_jump`): after a frame boundary
+    // whose Subatomic_Layer events changed an atom, this call also sums the
+    // PE at the new force field and the jump is booked. `pe_on` gates only
+    // the energy sums, so the forces are bit-identical; no event, no sum.
+    let jump = ledger_on && st.ledger.jump.pending();
+    if jump { st.pe_on = true; }
     accumulate_forces(st);
+    if jump {
+        st.pe_on = false;
+        let pe = st.pe;
+        super::pe_jump::book(st, pe);
+    }
 
     for sub in 0..N_SUB {
         // B: half velocity kick

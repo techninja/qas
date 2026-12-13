@@ -108,6 +108,9 @@ fn flag_stays_off(st: &State) -> Result<(), String> {
 /// * task 3.19 (done, in `decay_is_idle`): no Unbound_Breakup step, since
 ///   its counters `breakup` and `breakup_capped` are decay counters and the
 ///   composition stays the Natural_Mode load;
+/// * task 3.9 (done, `no_interactions`): no Particle_Interaction or
+///   Unbound_Anion detachment, and no PE jump booked (`ledger_is_reset`);
+/// * task 3.23 (done, `no_captures`): no nucleon capture and no breakup step;
 /// * task 5.2: every atom is in its ground level;
 /// * task 7.4: no X-ray photon was emitted.
 pub const LAYER_OFF_CHECKS: &[LayerCheck] = &[
@@ -118,7 +121,36 @@ pub const LAYER_OFF_CHECKS: &[LayerCheck] = &[
     LayerCheck { name: "no decay and no composition charge shift", check: decay_is_idle },
     LayerCheck { name: "no Radiation_Particle", check: no_particles },
     LayerCheck { name: "no atom made from a particle", check: no_born_atoms },
+    LayerCheck { name: "no Particle_Interaction", check: no_interactions },
+    LayerCheck { name: "no nucleon capture", check: no_captures },
 ];
+
+/// Task 3.23: no Capture_Event, every capture counter 0, no last event, no
+/// breakup step recorded, and the Cross_Section_Scale at its load value.
+fn no_captures(st: &State) -> Result<(), String> {
+    use wasm_kernel::physics::capture::CaptureStats;
+    let c = &st.capture;
+    let marked = st.breakup_marks.frame.iter().filter(|&&f| f != 0).count();
+    let got = (c.n_log, c.stats, c.last.iter().all(|&x| x == 0.0), marked, st.xs_scale);
+    if got != (0, CaptureStats::default(), true, 0, 1.0) {
+        return Err(format!("(n_log, stats, last empty, breakup marks, xs_scale) {got:?}"));
+    }
+    Ok(())
+}
+
+/// Task 3.9: no Interaction_Event, every interaction counter 0 and no atom
+/// stamped by the Impulse_Channel cap (the PE-jump booking is part of the
+/// ledger, which `ledger_is_reset` checks).
+fn no_interactions(st: &State) -> Result<(), String> {
+    use wasm_kernel::physics::interact::InteractStats;
+    let x = &st.interact;
+    let stamped = x.stamp.iter().chain(&x.comp_stamp).filter(|&&s| s != 0).count();
+    let got = (x.n_log, x.stats, stamped, x.edits, x.n_changed, x.in_frame);
+    if got != (0, InteractStats::default(), 0, 0, 0, false) {
+        return Err(format!("(n_log, stats, stamped, edits, n_changed, in_frame) {got:?}"));
+    }
+    Ok(())
+}
 
 /// Task 3.21: no slot records a Radiation_Particle id (`State::born`).
 fn no_born_atoms(st: &State) -> Result<(), String> {

@@ -11,6 +11,21 @@
 //! The subatomic layer (subatomic-expansion Req 6.1, design Component 3)
 //! reuses `Decay` and `Particle` and adds `Excite` and `Xray`; its draws are
 //! keyed (seed, stream, frame, 0, slot, k) at the frame boundary.
+//!
+//! The `Particle` stream's keys (task 3.9, `interact`): the slot key is the
+//! Radiation_Particle's per-run id, which never repeats. Sub 0, k 0–1: the
+//! recombination photon of an electron capture (`interact::K_RECOMB_DIR`;
+//! an electron is captured once). Sub 0, k 2–7: reserved for later
+//! per-particle interaction draws (task 3.27's annihilation photons). Sub
+//! 1 + the segment index, k 8–9: task 3.27's multiple scattering per 25 pm
+//! segment. No two uses share a key.
+//!
+//! The `Capture` stream's keys (task 3.23, `capture`): the slot key is the
+//! captured nucleon's per-run particle id. Sub 0: k 1 the γ count, k 2–3 the
+//! γ energy split, k 4 + c the capture decision at the c-th atom the
+//! particle meets within r_int in this frame's walk (k 0 is unused). Sub 1:
+//! k 2j and 2j + 1 the direction of the j-th capture γ. A particle is
+//! captured at most once, so no key repeats.
 
 /// Stream ids. The discriminant is part of the key, so an existing id must
 /// never be renumbered.
@@ -22,6 +37,9 @@ pub enum Stream {
     Excite = 6,
     /// Characteristic and bremsstrahlung X-rays (subatomic Req 16).
     Xray = 7,
+    /// Neutron and proton capture and the capture γ cascade (subatomic
+    /// task 3.23, Req 31.4, 31.9).
+    Capture = 8,
 }
 
 /// SplitMix64 finaliser (Stafford variant 13).
@@ -115,8 +133,20 @@ mod tests {
     fn stream_ids_are_fixed() {
         // The id is part of the key: renumbering one changes every draw.
         let ids = [Stream::Decay, Stream::Transfer, Stream::Tunnel, Stream::Particle,
-                   Stream::Ignition, Stream::Excite, Stream::Xray].map(|s| s as u32);
-        assert_eq!(ids, [1, 2, 3, 4, 5, 6, 7]);
+                   Stream::Ignition, Stream::Excite, Stream::Xray, Stream::Capture].map(|s| s as u32);
+        assert_eq!(ids, [1, 2, 3, 4, 5, 6, 7, 8]);
+    }
+
+    #[test]
+    fn capture_stream_has_fixed_reference_values() {
+        // subatomic-expansion task 3.23. Values computed independently with a
+        // BigInt reimplementation in Node (`.check/subatomic-3.23/rngRef.mjs`),
+        // which first reproduces the Decay, Tunnel, Excite and Xray pins above.
+        assert_eq!(draw(0, Stream::Capture, 0, 0, 0, 0), 0x6da6_6c7a_86b0_71b5);
+        assert_eq!(draw(42, Stream::Capture, 1000, 0, 17, 5), 0x0588_6488_c916_5dd2);
+        assert_eq!(draw(42, Stream::Capture, 1000, 0, 17, 6), 0xc9a0_198d_c13d_fa67);
+        assert_eq!(draw(42, Stream::Capture, 1000, 1, 17, 0), 0x24a5_9797_8d8e_f723);
+        assert_eq!(uniform(42, Stream::Capture, 1000, 0, 17, 5), 0.021612437624832892);
     }
 
     #[test]
@@ -168,7 +198,7 @@ mod tests {
     fn no_collisions_over_a_small_key_grid() {
         let mut v = Vec::new();
         for s in [Stream::Decay, Stream::Transfer, Stream::Tunnel, Stream::Particle,
-                  Stream::Ignition, Stream::Excite, Stream::Xray] {
+                  Stream::Ignition, Stream::Excite, Stream::Xray, Stream::Capture] {
             for frame in 0..8u64 { for sub in 0..4 { for slot in 0..8 { for k in 0..4 {
                 v.push(draw(0, s, frame, sub, slot, k));
             }}}}
