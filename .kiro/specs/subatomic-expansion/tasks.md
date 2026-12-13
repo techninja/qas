@@ -292,13 +292,13 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - Record the sizes of the JSON and `capture.inc` in the as-built notes, and the Wasm growth once a kernel file includes the table (task 3.23). The table is not fitted into a margin; only a gzip total above its Size_Ceiling is a flag (design D21)
     - _Requirements: 31.3, 7.4, 7.5, 26.5_
 
-  - [-] 3.23 Implement neutron capture
+  - [x] 3.23 Implement neutron capture
     - `wasm-kernel/src/physics/capture.rs`, with `Stream::Capture = 8` added to `rng.rs` with reference values. For each neutron, take the candidates within r_int = 100 pm of its segment from `st.cell_list` and capture with p = 1 − exp(−σ(E)·k/(π r_int²)), σ ∝ 1/v
     - On capture, merge the momentum into (Z, N + 1) through `apply_op(.., NucleonCapture)` (cause 5); shed E* = S_n plus the merge's lost kinetic energy through `decay::gamma_cascade` (extracted from the γ decay) as 1–3 photons
     - `st.xs_scale` with `wasm_set_cross_section_scale` and `--cross-section-scale`; captures counted in the Observables and printed as `CE` and `EV` lines; the Inspector shows the Cross_Section_Scale with an Illustrative_Marker
     - _Requirements: 31.4, 31.5, 31.6, 31.7, 6.1, 6.2_
 
-  - [~] 3.24 Implement proton capture and show the Coulomb barrier
+  - [x] 3.24 Implement proton capture and show the Coulomb barrier
     - `capture.rs`: V_C and the sharp-cutoff σ_pγ = f_γ·πR²·(1 − V_C/E_cm)·k above the barrier, zero below; the same merge and cascade, to (Z + 1, N)
     - `inspectorComp.js` shows the barrier for the selected atom and its ratio to the scene's kT while the layer is on
     - _Requirements: 32.1, 32.2, 32.3, 32.5_
@@ -313,7 +313,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 26: Capture decisions follow the cross-section model and the Coulomb barrier**
     - **Validates: Requirements 31.4, 31.9, 32.2, 32.5**
 
-  - [~] 3.27 Slow and scatter charged particles, and publish tracks and photon rays
+  - [-] 3.27 Slow and scatter charged particles, and publish tracks and photon rays
     - `scripts/tables/subatomic/stopping.js`: the dry-air ESTAR/PSTAR/ASTAR table into `reference/stopping.subatomic.v1.json`, `wasm-kernel/src/tables/stopping.inc` and `src/data/stopping.js`, with `check.js`
     - `particles.rs`: continuous slowing-down per 25 pm segment with `st.range_scale`; Highland multiple scattering on the `Particle` stream (k = 8…9 per segment); stop handling (positron annihilation, α or proton to an atom, electron capture or `medium`); the ledger's `medium` column
     - `st.track_verts` and `st.photon_rays` with overflow counters, and the `get_track_verts` and `get_photon_rays` exports. `simProtocolLayout.js` (`H.N_TRACK_VERTS = 19`, `H.N_PHOTON_RAYS = 23`), `simCoreSnapshot.js` and `simProtocolDecode.js` carry the two blocks, and the parity legs compare them

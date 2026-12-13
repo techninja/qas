@@ -317,7 +317,8 @@ For lighter targets the barrier is lower: 0.60 MeV for p + p, 2.19 MeV for p + �
 - **No approach.** +n and +p skip the approach and the barrier. A slow neutron would get in as the buttons show; a free proton at room temperature would not.
 - **Energy is recorded, not released.** The kernel books the separation energy as the Composition_Event's dE: −6826 keV for ¹²⁷I + n and −8166 keV for ¹²⁷I + p (the second includes the 13.6 eV by which m_p + m_e exceeds M(¹H)). No γ ray is emitted and the atom gets no recoil.
 - **The product.** The new nuclide's mass and stability come from the Full_Tier at once, so ¹²⁸I shows its half-life and branches. It does not decay in Phase A; from task 3.2 the Decay_Engine decays it while the layer is on, ground state to ground state, at its half-life times the Decay_Clock factor.
-- **The tooltip.** While the layer is on, the four nucleon buttons carry a tooltip that explains the direct placement, the slow neutron and the Coulomb barrier, computed for the selected atom ("about 10.6 MeV for ¹²⁷I"). It shows on hover, and on touch with a long press (500 ms), which does not fire the button; a tap still fires it.
+- **The tooltip.** While the layer is on, the four nucleon buttons carry a tooltip that explains the direct placement, the slow neutron and the Coulomb barrier, computed for the selected atom ("about 10.55 MeV for ¹²⁷I"), and says that the simulation's neutron and proton particles are captured the same way: a neutron at any energy, a proton only above the barrier. It shows on hover, and on touch with a long press (500 ms), which does not fire the button; a tap still fires it.
+- **The barrier line.** Under the neutron-capture line the Inspector shows the kernel's barrier for the selected atom and its ratio to the bath's kT: "Coulomb barrier for a proton: 10.55 MeV ≈ 4.1×10⁸ kT" for ¹²⁷I at 298 K, with the proton captures that changed the atom (task 3.24).
 
 ### What Phase B adds
 
@@ -326,7 +327,7 @@ For lighter targets the barrier is lower: 0.60 MeV for p + p, 2.19 MeV for p + �
 - **Nucleon particles** (task 3.21), with free-neutron decay at t½ = 609.8 s.
 - **The Capture_Table** (task 3.22), parsed from the NCNR table.
 - **Neutron capture** (task 3.23). The cross section falls as 1/v, σ(E) = σ_th·√(0.0253 eV/E), and the capture is followed by a γ cascade with exact two-body recoil.
-- **Proton capture** (task 3.24), over the sharp Coulomb barrier with an illustrative radiative share f_γ = 10⁻².
+- **Proton capture** (task 3.24, built), over the sharp Coulomb barrier with an illustrative radiative share f_γ = 10⁻²: σ_pγ = f_γ·πR²·(1 − V_C/E_cm) above the barrier and 0 at or below it, so no thermal proton is ever captured at any Cross_Section_Scale.
 - **The Neutron_Source** (task 3.32).
 - **The `neutron_activation` scene** (task 3.33). About 24 I₂ molecules are hit by moderated neutrons, flash γ rays, are kicked out of their molecules, turn radioactive and then turn into xenon. A Decay_Clock factor shortens ¹²⁸I's apparent half-life to about 5 s, and a Cross_Section_Scale makes captures happen within seconds. Both factors are shown as illustrative.
 - **Documentation.** Task 3.16 documents decay and task 3.34 documents capture and the tracks.
