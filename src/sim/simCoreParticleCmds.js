@@ -3,14 +3,17 @@
  * Req 11.1, 11.3, 34.1). `particle` spawns one Radiation_Particle with
  * `wasm_spawn_particle`, as the CLI `--particle` and the Commands_File
  * `particle` entry do; `particles` reads the live particles
- * (`get_particles`, the `qas_sim --particles` P lines), and `bornAtoms` the
- * atoms the kernel made from stopped protons and α particles (task 3.21).
+ * (`get_particles`, the `qas_sim --particles` P lines), `bornAtoms` the
+ * atoms the kernel made from stopped protons and α particles (task 3.21),
+ * `interactLog` the Particle_Interactions of the last frame (task 3.9), and
+ * the neutron capture commands of `simCoreCaptureCmds.js` (task 3.23).
  * With `atFrame: f` the core applies either before frame f+1 is stepped
  * (`simCore.js` `applyDue`). The Snapshot carries the same records in its
  * particle block (`simCoreSnapshot.js`). Relative imports only (worker scope has no import map).
  * @module sim/simCoreParticleCmds
  */
 import { PARTICLE_KINDS } from './simProtocolLayout.js';
+import { CAPTURE_COMMANDS, CAPTURE_READS } from './simCoreCaptureCmds.js';
 /**
  * `particle` replies for a refused spawn, by `wasm_spawn_particle`'s −code
  * (`particles::SpawnError`); a spawn that is not refused replies its id.
@@ -72,6 +75,26 @@ export const PARTICLE_COMMANDS = {
       out.push([r[k], r[k + 1], c.slotToId.get(r[k]) ?? -1]);
     return out;
   },
+  /**
+   * Read (task 3.9): the last frame's Interaction_Events, `INTERACT_STRIDE`
+   * numbers each (`INTERACT_COLUMNS`; `wasm_interact_log`, the `qas_sim
+   * --events` IX lines); empty for an older build. Stamped `atFrame: k`, it
+   * reads the interactions of the step to frame k.
+   */
+  interactLog: (c) => Array.from(c.wasm.wasm_interact_log?.() ?? []),
+  ...CAPTURE_COMMANDS, // neutron capture (task 3.23)
 };
 /** The reads of this module: not logged (`simCore.js` READS). */
-export const PARTICLE_READS = ['particles', 'bornAtoms'];
+export const PARTICLE_READS = ['particles', 'bornAtoms', 'interactLog', ...CAPTURE_READS];
+/** f64 per Interaction_Event (`interact::IX_STRIDE`, task 3.9). */
+export const INTERACT_STRIDE = 15;
+/** Interaction_Event columns in kernel order (`interact::IX_*`). */
+export const INTERACT_COLUMNS = Object.freeze(
+  'frame type particle kind slot z q0 b_pm deposit_kev bind_kev secondary secondary_kev recoil_kev medium_kev flags'.split(
+    ' ',
+  ),
+);
+/** Interaction_Event types by code (`interact::Ix`), the IX line spelling. */
+export const INTERACT_TYPES = Object.freeze([null, 'ionization', 'capture', 'detachment', 'guard']);
+/** Interaction_Event flag bits (`interact::IXF_*`). */
+export const INTERACT_FLAGS = Object.freeze({ CAPPED: 1, UNSPAWNED: 2, NONFINITE: 4 });
