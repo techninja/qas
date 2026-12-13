@@ -38,8 +38,16 @@ fn spawns() -> Vec<(u64, Spawn)> {
 /// interactions, probes).
 fn drift(frames: u64, gamma: f64, scale: f64, ops: &[(u64, usize, Op)], sp: &[(u64, Spawn)], every: Option<u64>,
          book: bool) -> (f64, u64, f64, u64, u64) {
+    drift_at(frames, gamma, scale, ops, sp, every, book, 0.0)
+}
+
+/// `drift` at Range_Scale `rs` (task 3.27; 0, the medium off, gives the task 3.9 rows).
+#[allow(clippy::too_many_arguments)]
+fn drift_at(frames: u64, gamma: f64, scale: f64, ops: &[(u64, usize, Op)], sp: &[(u64, Spawn)], every: Option<u64>,
+            book: bool, rs: f64) -> (f64, u64, f64, u64, u64) {
     let mut st = Box::new(State::new());
     assert!(load_scene_by_id_seeded(&mut st, "atom_builder", None));
+    st.range_scale = rs;
     set_gamma(&mut st, gamma);
     decay::set_scale(&mut st, scale);
     let mut sums: Vec<f64> = Vec::new();
@@ -91,6 +99,12 @@ fn drift(frames: u64, gamma: f64, scale: f64, ops: &[(u64, usize, Op)], sp: &[(u
         if around(k) { if s > ev_max { (ev_max, ev_at) = (s, k + 1) } } else { other_max = other_max.max(s) }
     }
     if book { eprintln!("    the largest step across an event ends frame {ev_at}"); }
+    if rs > 0.0 {
+        let p = st.particles.stats;
+        eprintln!("    medium on: {} atoms at the end, {} born from stopped protons and α particles, {} electrons \
+                   thermalised, {} positrons annihilated, medium {:.4e} kJ/mol", st.n_atoms, p.settled, p.thermalised,
+                  p.annihilated, ledger::row(&st).unwrap()[ledger::LG_MEDIUM]);
+    }
     eprintln!("    event frames {}: largest step across an event {ev_max:.4e}, elsewhere {other_max:.4e} kJ/mol",
               events.iter().filter(|&&e| e).count());
     let x = st.interact.stats;
@@ -120,4 +134,39 @@ fn ledger_drift_against_the_task_3_1_baselines() {
         let name = format!("atom_builder γ 0, 400 frames, proton and α beams, {}", if book { "booked" } else { "unbooked" });
         print(&name, drift(400, 0.0, 0.0, &[], &beam, Some(4), book));
     }
+    // Task 3.27: the same runs with the medium on (the default Range_Scale):
+    // the charged particles slow, scatter and stop, and the slowing's losses
+    // are booked to `medium` (the rows above have the medium off).
+    let rs = wasm_kernel::physics::stopping::RANGE_SCALE_DEFAULT;
+    print("medium on: atom_builder γ 0, 3000 frames, no event", drift_at(3000, 0.0, 0.0, &[], &[], None, true, rs));
+    for gamma in [0.0, 0.05] {
+        let name = format!("medium on: atom_builder γ {gamma}, 300 frames, parity ops + spawns, Decay_Clock 1e22, booked");
+        print(&name, drift_at(300, gamma, 1e22, OPS, &spawns(), None, true, rs));
+    }
+    print("medium on: atom_builder γ 0, 400 frames, proton and α beams, booked",
+          drift_at(400, 0.0, 0.0, &[], &beam, Some(4), true, rs));
+    // The slowing alone: charged particles in a box with no atom, so no
+    // atom force enters, 120 frames of spawns every 4 frames.
+    let mut st = Box::new(State::new());
+    st.subatomic = true;
+    (st.width_pm, st.height_pm, st.depth_pm, st.bath_temp) = (2000.0, 2000.0, 2000.0, 298.0);
+    let kinds = [(Kind::Electron, 100.0), (Kind::Positron, 50.0), (Kind::Electron, 1000.0), (Kind::Photon, 661.657)];
+    let mut sums = Vec::new();
+    for f in 0..120u64 {
+        if f % 4 == 0 {
+            for (k, &(kind, ke_kev)) in kinds.iter().enumerate() {
+                let a = (f as f64) * 0.37 + k as f64;
+                let _ = pt::inject(&mut st, &Spawn { kind, pos: [1000.0, 1000.0, 0.0], dir: [a.cos(), a.sin(), 0.3], ke_kev });
+            }
+        }
+        // With no atom `step_frame_inner` does nothing: the frame boundary alone.
+        subatomic_frame(&mut st);
+        st.frame_count += 1;
+        sums.push(ledger::row(&st).unwrap()[LG_SUM]);
+    }
+    let d = sums.iter().map(|s| (s - sums[0]).abs()).fold(0.0, f64::max);
+    let r = ledger::row(&st).unwrap();
+    eprintln!("medium on: no atoms, electrons, positrons and photons every 4 frames, 120 frames: drift {d:.4e} kJ/mol; \
+               medium {:.4e}, escaped {:.4e} kJ/mol; {} annihilated, {} thermalised",
+              r[ledger::LG_MEDIUM], r[ledger::LG_ESCAPED], st.particles.stats.annihilated, st.particles.stats.thermalised);
 }

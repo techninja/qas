@@ -1,0 +1,188 @@
+// QAS physics — the track vertices and Photon_Rays of one frame
+// (subatomic-expansion task 3.27; design Component 5 "Track vertices",
+// "Photon rays", Component 19, D19; Req 34.1, 35.1).
+//
+// Track vertices (Req 34.1). The transport (`particles::advance`) records
+// the path of every charged Radiation_Particle (electron, positron, α,
+// proton) as `[id, x, y, z, ke_kev, flags]` (`TRACK_STRIDE` 6, box
+// coordinates in pm, the kinetic energy at the vertex): its birth point
+// (`TV_START`) on its first walk; a segment end when `TRACK_EVERY` segments
+// have passed since the last vertex, or the energy has fallen below
+// `TRACK_KE_FRAC` of the last vertex's, or the direction has turned by more
+// than acos(`TRACK_COS_TURN`) since it (the decimation, `Walk::segment`);
+// each periodic-face crossing as a pair, the crossing point on the face it
+// leaves and the same point on the face it enters (`TV_BREAK`: do not join
+// it to the previous vertex); and the walk's last point, with `TV_END` when
+// the particle is gone or stopped (with `TV_ANNIHILATION` for a positron
+// that annihilated, `TV_CAPTURE` for a capture). A particle still flying at
+// the frame's end leaves its last point without `TV_END`, and the next
+// frame's vertices of the same id continue from it, so the Track_Renderer
+// joins a track across frames by id. An MeV particle walks its whole
+// (Range_Scale-shortened) track in its birth frame, so its vertices usually
+// arrive in one Snapshot: an α stopping in 500 pm leaves about 12 vertices
+// (more near its end, where the energy falls fastest), an electron
+// escaping at one box diagonal about 30. Neutral particles leave none
+// (Req 34.8, 34.12).
+//
+// Photon_Rays (Req 35.1). Every photon walk, which a photon finishes in its
+// birth frame, records `[x0, y0, z0, x1, y1, z1, e_ev, flags]`
+// (`RAY_STRIDE` 8): its emission point, where it left the box (or, from
+// Phase C, was absorbed or scattered), its energy in eV, and `PR_*` flags
+// for the end and `PR_ANNIHILATION` for a photon of a positron
+// annihilation (`particles::TAG_ANNIHILATION`).
+//
+// Caps. At most `MAX_TRACK_VERTS` = 1024 vertices and `MAX_PHOTON_RAYS` =
+// 256 rays per frame, preallocated; more are dropped and counted since the
+// load (`TrackStats::vert_overflow`, `ray_overflow`; the ledger row's
+// `track_overflow` and `ray_overflow`). A frame's vertices make at most
+// 1023 segments of the Track_Renderer's 16 384-segment ring (task 3.28).
+// The buffers are cleared at each frame boundary (`begin_frame`) and by a
+// switch-off (`particles::clear`). They are not in `state_hash`; the parity
+// legs compare them bit for bit. Nothing here allocates.
+use super::particles::Bounds;
+use super::types::State;
+
+/// Track vertices kept per frame.
+pub const MAX_TRACK_VERTS: usize = 1024;
+/// f64 per vertex: `[id, x, y, z, ke_kev, flags]`.
+pub const TRACK_STRIDE: usize = 6;
+/// Photon_Rays kept per frame.
+pub const MAX_PHOTON_RAYS: usize = 256;
+/// f64 per ray: `[x0, y0, z0, x1, y1, z1, e_ev, flags]`.
+pub const RAY_STRIDE: usize = 8;
+/// Vertex flags: the birth point; the last point of a particle gone or
+/// stopped; a vertex not joined to the one before (a periodic face); a
+/// positron's annihilation; an electron's or a proton's capture.
+pub const TV_START: u32 = 1;
+pub const TV_END: u32 = 2;
+pub const TV_BREAK: u32 = 4;
+pub const TV_ANNIHILATION: u32 = 8;
+pub const TV_CAPTURE: u32 = 16;
+/// Ray flags: the photon left the box; was absorbed; was scattered (Phase
+/// C); is one of an annihilation's two 511 keV photons.
+pub const PR_ESCAPED: u32 = 1;
+pub const PR_ABSORBED: u32 = 2;
+pub const PR_SCATTERED: u32 = 4;
+pub const PR_ANNIHILATION: u32 = 8;
+/// The decimation (see the module comment).
+pub const TRACK_EVERY: u32 = 4;
+pub const TRACK_KE_FRAC: f64 = 0.8;
+pub const TRACK_COS_TURN: f64 = 0.98;
+
+/// Counters since the load.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TrackStats { pub verts: u64, pub rays: u64, pub vert_overflow: u64, pub ray_overflow: u64 }
+
+/// This frame's vertices and rays (`State::tracks`), preallocated.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tracks { pub verts: Vec<f64>, pub n_verts: usize, pub rays: Vec<f64>, pub n_rays: usize, pub stats: TrackStats }
+
+impl Default for Tracks {
+    fn default() -> Self { Self::new() }
+}
+
+impl Tracks {
+    pub fn new() -> Self {
+        Tracks { verts: vec![0.0; MAX_TRACK_VERTS * TRACK_STRIDE], n_verts: 0, rays: vec![0.0; MAX_PHOTON_RAYS * RAY_STRIDE],
+                 n_rays: 0, stats: TrackStats::default() }
+    }
+}
+
+/// The start of the Subatomic_Layer's frame boundary, and a switch-off.
+pub fn begin_frame(st: &mut State) { (st.tracks.n_verts, st.tracks.n_rays) = (0, 0); }
+
+/// This frame's vertices, `TRACK_STRIDE` f64 each (`get_track_verts`).
+pub fn verts(st: &State) -> &[f64] { &st.tracks.verts[..st.tracks.n_verts * TRACK_STRIDE] }
+
+/// This frame's Photon_Rays, `RAY_STRIDE` f64 each (`get_photon_rays`).
+pub fn rays(st: &State) -> &[f64] { &st.tracks.rays[..st.tracks.n_rays * RAY_STRIDE] }
+
+/// Append a vertex, or count it dropped.
+pub fn vertex(st: &mut State, id: u32, p: [f64; 3], ke_kev: f64, flags: u32) {
+    let t = &mut st.tracks;
+    if t.n_verts >= MAX_TRACK_VERTS { t.stats.vert_overflow += 1; return; }
+    let o = t.n_verts * TRACK_STRIDE;
+    t.verts[o..o + TRACK_STRIDE].copy_from_slice(&[id as f64, p[0], p[1], p[2], ke_kev, flags as f64]);
+    t.n_verts += 1;
+    t.stats.verts += 1;
+}
+
+/// Append a Photon_Ray, or count it dropped.
+pub fn ray(st: &mut State, p0: [f64; 3], p1: [f64; 3], e_ev: f64, flags: u32) {
+    let t = &mut st.tracks;
+    if t.n_rays >= MAX_PHOTON_RAYS { t.stats.ray_overflow += 1; return; }
+    let o = t.n_rays * RAY_STRIDE;
+    t.rays[o..o + RAY_STRIDE].copy_from_slice(&[p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], e_ev, flags as f64]);
+    t.n_rays += 1;
+    t.stats.rays += 1;
+}
+
+/// The decimation state of one charged particle's walk.
+#[derive(Clone, Copy, Debug)]
+pub struct Walk { id: u32, since: u32, ke: f64, dir: [f64; 3] }
+
+impl Walk {
+    /// A walk of particle `id` starting with `ke_kev` along `dir`.
+    pub fn new(id: u32, ke_kev: f64, dir: [f64; 3]) -> Walk { Walk { id, since: 0, ke: ke_kev, dir } }
+    /// Record a vertex now and restart the decimation from it.
+    pub fn mark(&mut self, st: &mut State, p: [f64; 3], ke_kev: f64, dir: [f64; 3], flags: u32) {
+        vertex(st, self.id, p, ke_kev, flags);
+        (self.since, self.ke, self.dir) = (0, ke_kev, dir);
+    }
+    /// After a segment end at `p` (box coordinates) with `ke_kev` along `dir`:
+    /// a vertex when the decimation says so (see the module comment).
+    pub fn segment(&mut self, st: &mut State, p: [f64; 3], ke_kev: f64, dir: [f64; 3]) {
+        self.since += 1;
+        let turn = dir[0] * self.dir[0] + dir[1] * self.dir[1] + dir[2] * self.dir[2];
+        if self.since >= TRACK_EVERY || ke_kev < TRACK_KE_FRAC * self.ke || turn < TRACK_COS_TURN {
+            self.mark(st, p, ke_kev, dir, 0);
+        }
+    }
+    /// The crossing of periodic axis `a` from image `m0` to `m1` on the line
+    /// through `anchor` (unwrapped coordinates) along `u`: the point on the
+    /// face it leaves, then the same point on the face it enters
+    /// (`TV_BREAK`); the other axes take the crossing point's own image.
+    #[allow(clippy::too_many_arguments)]
+    pub fn wrap(&mut self, st: &mut State, b: &Bounds, anchor: [f64; 3], u: [f64; 3], a: usize, m0: f64, m1: f64,
+                ke_kev: f64) {
+        let face = b.lo[a] + b.ext[a] * m0.max(m1);
+        let t = if u[a] != 0.0 { (face - anchor[a]) / u[a] } else { 0.0 };
+        let c = [0, 1, 2].map(|k| anchor[k] + u[k] * t);
+        let image = |k: usize| if b.periodic[k] { ((c[k] - b.lo[k]) / b.ext[k]).floor() } else { 0.0 };
+        let at = |m: f64| [0, 1, 2].map(|k| c[k] - b.ext[k] * if k == a { m } else { image(k) });
+        vertex(st, self.id, at(m0), ke_kev, 0);
+        self.mark(st, at(m1), ke_kev, u, TV_BREAK);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_buffers_cap_and_count() {
+        let mut st = State::new();
+        for k in 0..MAX_TRACK_VERTS + 5 { vertex(&mut st, k as u32, [1.0, 2.0, 3.0], 4.0, TV_START); }
+        for _ in 0..MAX_PHOTON_RAYS + 3 { ray(&mut st, [0.0; 3], [1.0; 3], 511e3, PR_ESCAPED); }
+        assert_eq!((st.tracks.n_verts, st.tracks.n_rays), (MAX_TRACK_VERTS, MAX_PHOTON_RAYS));
+        assert_eq!(st.tracks.stats, TrackStats { verts: 1024, rays: 256, vert_overflow: 5, ray_overflow: 3 });
+        assert_eq!(&verts(&st)[6..12], &[1.0, 1.0, 2.0, 3.0, 4.0, 1.0]);
+        begin_frame(&mut st);
+        assert!(verts(&st).is_empty() && rays(&st).is_empty());
+    }
+
+    #[test]
+    fn a_wrap_leaves_on_one_face_and_enters_on_the_other() {
+        let mut st = State::new();
+        (st.width_pm, st.height_pm, st.depth_pm) = (2000.0, 1200.0, 400.0);
+        let b = Bounds::of(&st);
+        let mut w = Walk::new(7, 10.0, [1.0, 0.0, 0.0]);
+        w.wrap(&mut st, &b, [1990.0, 600.0, 0.0], [0.6, 0.8, 0.0], 0, 0.0, 1.0, 10.0);
+        let v = verts(&st);
+        let (t, y): (f64, f64) = (10.0 / 0.6, 600.0 + 0.8 * (10.0 / 0.6));
+        let x = 1990.0 + 0.6 * t;
+        assert!((x - 2000.0).abs() < 1e-9);
+        assert_eq!(&v[..6], &[7.0, x, y, 0.0, 10.0, 0.0]);
+        assert_eq!(&v[6..12], &[7.0, x - 2000.0, y, 0.0, 10.0, TV_BREAK as f64]);
+    }
+}

@@ -335,6 +335,9 @@ fn beta_delayed_neutrons_fissile_and_capture_modes() {
     make(&mut st, 98, 154, 0);
     set_scale(&mut st, ALWAYS);
     let o0 = st.interact.stats.overflow;
+    // The Cf atoms; since task 3.27 the medium stops the α particles and
+    // they become He²⁺ atoms in new slots.
+    let cf = st.slots.clone();
     step_frame_inner(&mut st);
     let ev = rows(&st);
     assert!(ev.len() == 20 && ev.iter().all(|r| r[DE_MODE] == 0.0 && r[DE_FLAGS] as u8 & DF_RENORMALISED != 0));
@@ -343,7 +346,7 @@ fn beta_delayed_neutrons_fissile_and_capture_modes() {
     // list Cm's anion unbound, then neutral Cm.
     let unbound = wasm_kernel::physics::ionization::ea(96).1 == wasm_kernel::physics::ionization::EA_UNBOUND;
     let want = if unbound { 0 } else { -1 };
-    assert!(st.slots.iter().all(|&s| (st.comp.z[s], st.comp.n[s], net_charge(&st, s) - interacted(&st, s, o0).unwrap()) == (96, 152, want)));
+    assert!(cf.iter().all(|&s| (st.comp.z[s], st.comp.n[s], net_charge(&st, s) - interacted(&st, s, o0).unwrap()) == (96, 152, want)));
     // ⁷Be decays only by EC: a bare nucleus cannot, a neutral atom does.
     let mut st = lone(18, el_mass(18), 10);
     make(&mut st, 4, 3, 0);

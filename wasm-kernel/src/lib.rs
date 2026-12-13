@@ -155,8 +155,10 @@ mod wasm_api {
     /// `capture::CX_STRIDE` (22) f64 each: `[frame, particle, kind, slot, z0,
     /// n0, z1, n1, b_pm, e_rel_ev, sigma_b, p, s_kev, e_star_kev, n_gamma,
     /// first_photon, e1_kev, e2_kev, e3_kev, recoil_kev, medium_kev, flags]`
-    /// (particle and first_photon per-run ids, −1 for none; flags 1 capped,
-    /// 2 unspawned, 4 breakup, 8 split, 16 scaled, 32 element row). The
+    /// (particle and first_photon per-run ids, −1 for none; for a proton,
+    /// kind 5, e_rel_ev is its centre-of-mass energy and sigma_b σ_pγ, task
+    /// 3.24; flags 1 capped, 2 unspawned, 4 breakup, 8 split, 16 scaled, 32
+    /// element row). The
     /// `qas_sim --events` NC lines. Empty while the layer is off.
     #[wasm_bindgen]
     pub fn wasm_capture_log() -> Vec<f64> {
@@ -164,9 +166,12 @@ mod wasm_api {
     }
     /// The capture counters since the load (task 3.23, the capture part of
     /// the Observables, outside `st.obs`): `[xs_scale, captured, encounters,
-    /// other_channel, limit, breakups, capped, unspawned, log_overflow]`,
-    /// then the last Capture_Event (`wasm_capture_log` layout; zeros before
-    /// the first capture). The `qas_sim` `[capture]` line.
+    /// other_channel, limit, breakups, capped, unspawned, log_overflow,
+    /// protons, below_barrier]` (`captured` counts both kinds, `protons` the
+    /// proton captures and `below_barrier` the proton encounters at or below
+    /// the Coulomb_Barrier, task 3.24), then the last Capture_Event
+    /// (`wasm_capture_log` layout; zeros before the first capture). The
+    /// `qas_sim` `[capture]` line.
     #[wasm_bindgen]
     pub fn wasm_capture_stats() -> Vec<f64> {
         STATE.with(|s| {
@@ -174,10 +179,18 @@ mod wasm_api {
             let c = st.capture.stats;
             let mut v = vec![st.xs_scale, c.captured as f64, c.encounters as f64, c.other_channel as f64,
                              c.limit as f64, c.breakups as f64, c.capped as f64, c.unspawned as f64,
-                             c.overflow as f64];
+                             c.overflow as f64, c.protons as f64, c.below_barrier as f64];
             v.extend_from_slice(&st.capture.last);
             v
         })
+    }
+    /// The Coulomb_Barrier (keV) of a proton on the nucleus of charge `z` and
+    /// mass number `a` (task 3.24, Req 32.1): V_C = 1.44 MeV·fm·Z/R with
+    /// R = 1.2·(1 + A^⅓) fm, 10 553 keV for ¹²⁷I. A proton is captured only
+    /// above it. Reads nothing; the Inspector's barrier line.
+    #[wasm_bindgen]
+    pub fn wasm_coulomb_barrier_kev(z: u8, a: u32) -> f64 {
+        capture::proton_barrier_kev(z, a)
     }
     /// The Capture_Table row of (Z, N) (task 3.22, Sears 1992): `[sigma_b,
     /// channel, flags]` with channel 0 (n,γ), 1 (n,p), 2 (n,α), 3 fission and
@@ -209,6 +222,62 @@ mod wasm_api {
     #[allow(clippy::too_many_arguments)]
     pub fn wasm_spawn_particle(kind: u8, x: f64, y: f64, z: f64, dx: f64, dy: f64, dz: f64, ke_kev: f64) -> f64 {
         STATE.with(|s| particles::inject_code(&mut s.borrow_mut(), kind, [x, y, z], [dx, dy, dz], ke_kev))
+    }
+    /// The last frame's track vertices (subatomic task 3.27, Req 34.1),
+    /// `tracks::TRACK_STRIDE` (6) f64 each: `[id, x, y, z, ke_kev, flags]`,
+    /// per charged Radiation_Particle in walk order, box coordinates in pm,
+    /// flags 1 start, 2 end, 4 break (a periodic face: not joined to the
+    /// vertex before), 8 annihilation, 16 capture; at most 1024 a frame
+    /// (more counted in the ledger's `track_overflow`). The Snapshot track
+    /// block (through the Sim_Worker) and the `qas_sim --tracks` TV lines.
+    /// Empty while the layer is off.
+    #[wasm_bindgen]
+    pub fn get_track_verts() -> Vec<f64> {
+        STATE.with(|s| tracks::verts(&s.borrow()).to_vec())
+    }
+    /// The last frame's Photon_Rays (task 3.27, Req 35.1),
+    /// `tracks::RAY_STRIDE` (8) f64 each: `[x0, y0, z0, x1, y1, z1, e_ev,
+    /// flags]`, the emission point, where the photon left the box, its
+    /// energy in eV and flags 1 escaped, 2 absorbed, 4 scattered, 8 one of an
+    /// annihilation's two photons; at most 256 a frame (more counted in
+    /// `ray_overflow`). The Snapshot ray block and the `--tracks` PR lines.
+    #[wasm_bindgen]
+    pub fn get_photon_rays() -> Vec<f64> {
+        STATE.with(|s| tracks::rays(&s.borrow()).to_vec())
+    }
+    /// Track vertices plus Photon_Rays of the last frame (task 3.27): the
+    /// Sim_Worker reads the two blocks only when this is not 0.
+    #[wasm_bindgen]
+    pub fn wasm_track_len() -> u32 {
+        STATE.with(|s| { let t = &s.borrow().tracks; (t.n_verts + t.n_rays) as u32 })
+    }
+    /// The track counters since the load (task 3.27): `[range_scale, verts,
+    /// rays, vert_overflow, ray_overflow, thermalised, annihilated]` (the
+    /// stopped electrons that joined the medium, the stopped positrons that
+    /// annihilated); the `qas_sim --tracks` `[tracks]` line.
+    #[wasm_bindgen]
+    pub fn wasm_track_stats() -> Vec<f64> {
+        STATE.with(|s| {
+            let st = s.borrow();
+            let (t, p) = (st.tracks.stats, st.particles.stats);
+            vec![st.range_scale, t.verts as f64, t.rays as f64, t.vert_overflow as f64, t.ray_overflow as f64,
+                 p.thermalised as f64, p.annihilated as f64]
+        })
+    }
+    /// Set the Range_Scale R_s (task 3.27, Req 34.2; the CLI
+    /// `--range-scale`): the chamber gas is dry air of density ρ·R_s, so
+    /// every charged-particle range is divided by R_s; 0 turns the slowing
+    /// and the scattering off. Returns false, changing nothing, for a
+    /// negative or non-finite r. The next scene load or `wasm_init` sets it
+    /// back to 7.25·10⁷ (a 5 MeV α stops in 500 pm).
+    #[wasm_bindgen]
+    pub fn wasm_set_range_scale(r: f64) -> bool {
+        STATE.with(|st| stopping::set_range_scale(&mut st.borrow_mut(), r))
+    }
+    /// The Range_Scale.
+    #[wasm_bindgen]
+    pub fn wasm_get_range_scale() -> f64 {
+        STATE.with(|s| s.borrow().range_scale)
     }
     /// Atoms the kernel made from stopped protons and α particles since the
     /// load (subatomic task 3.21, `particle_stop::settle`): a counter the

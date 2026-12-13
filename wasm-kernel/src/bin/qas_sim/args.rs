@@ -83,6 +83,14 @@ pub struct Args {
     /// Without it every load starts at 1, the tabulated cross sections. With
     /// it the run also prints a `[capture]` summary line.
     pub xs_scale:     Option<f64>,
+    /// `--range-scale <r>`: the Range_Scale (finite, ≥ 0; 0 turns the
+    /// charged particles' slowing and scattering off) after scene load
+    /// (subatomic task 3.27, Req 34.2). Without it every load starts at
+    /// 7.25·10⁷. With `--tracks` the `[tracks]` line shows it.
+    pub range_scale:  Option<f64>,
+    /// `--tracks`: per-frame `TV` (track vertex) and `PR` (Photon_Ray)
+    /// stderr lines and a `[tracks]` summary (subatomic task 3.27).
+    pub tracks:       bool,
     /// `--gamma <f>`: override γ (fs⁻¹, ≥ 0) after scene load.
     pub gamma:        Option<f64>,
     /// `--morse <f>`: override the Morse scale (> 0) after scene load.
@@ -360,6 +368,7 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             "--comp"         => a.comp = true,
             "--ledger"       => a.ledger = true,
             "--particles"    => a.particles = true,
+            "--tracks"       => a.tracks = true,
             "--trans"        => a.trans = true,
             "--obs"          => a.obs = true,
             "--align"        => a.align = true,
@@ -399,6 +408,8 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             }
             "--cross-section-scale" => a.xs_scale = Some(float_flag(&mut it, "--cross-section-scale",
                                                                     "a finite number >= 0", |x| x >= 0.0)?),
+            "--range-scale" => a.range_scale = Some(float_flag(&mut it, "--range-scale", "a finite number >= 0",
+                                                               |x| x >= 0.0)?),
             "--morse"  => a.morse  = Some(float_flag(&mut it, "--morse", "a finite number > 0", |x| x > 0.0)?),
             "--photon" => a.photon = Some(float_flag(&mut it, "--photon", "a finite number > 0", |x| x > 0.0)?),
             "--box-scale" => a.box_scale = Some(float_flag(&mut it, "--box-scale", "a finite number > 0", |x| x > 0.0)?),
@@ -567,6 +578,20 @@ mod tests {
         for v in ["-1", "inf", "x"] {
             let e = parse(&["atom_builder", "10", "--cross-section-scale", v]).unwrap_err();
             assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--cross-section-scale must be")), "{v}: {e:?}");
+        }
+    }
+    /// subatomic-expansion task 3.27: `--tracks` is an output flag and
+    /// `--range-scale <r>` takes a finite r ≥ 0.
+    #[test]
+    fn track_options_parse() {
+        let a = parse(&["atom_builder", "10"]).unwrap();
+        assert_eq!((a.tracks, a.range_scale), (false, None));
+        let a = parse(&["atom_builder", "10", "--tracks", "--range-scale", "0"]).unwrap();
+        assert_eq!((a.tracks, a.range_scale), (true, Some(0.0)));
+        assert_eq!(parse(&["--range-scale", "1e5", "atom_builder", "10"]).unwrap().range_scale, Some(1e5));
+        for v in ["-1", "nan", "x"] {
+            let e = parse(&["atom_builder", "10", "--range-scale", v]).unwrap_err();
+            assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--range-scale must be")), "{v}: {e:?}");
         }
     }
     /// subatomic-expansion task 3.5: `--particles` is an output flag and

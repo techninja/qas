@@ -398,6 +398,16 @@ pub struct State {
     /// Per slot, the Unbound_Breakup steps of the current frame (task 3.23,
     /// `breakup::Marks`), so a capture's breakup continues the draw keys.
     pub breakup_marks: super::breakup::Marks,
+    /// Range_Scale R_s (subatomic task 3.27, `physics::stopping`): the
+    /// implicit chamber gas is dry air of density ρ·R_s, so every
+    /// charged-particle range is divided by R_s. `RANGE_SCALE_DEFAULT`
+    /// (7.25·10⁷: a 5 MeV α stops in 500 pm) after every load; 0 turns the
+    /// medium off (no slowing, no scattering).
+    pub range_scale:  f64,
+    /// This frame's track vertices and Photon_Rays (task 3.27,
+    /// `physics::tracks`) and their counters. Preallocated here; not part of
+    /// `state_hash`; the Snapshot carries them through the Sim_Worker.
+    pub tracks:       super::tracks::Tracks,
 }
 
 impl State {
@@ -483,6 +493,8 @@ impl State {
             xs_scale:     1.0,
             capture:      super::capture::Capture::new(),
             breakup_marks: super::breakup::Marks::new(),
+            range_scale:  super::stopping::RANGE_SCALE_DEFAULT,
+            tracks:       super::tracks::Tracks::new(),
         }
     }
 

@@ -85,6 +85,11 @@
 //! [{"atFrame": 0, "type": "crossSectionScale", "scale": 5e6}]
 //! ```
 //!
+//! A `rangeScale` entry sets the Range_Scale (task 3.27;
+//! `stopping::set_range_scale`, the `wasm_set_range_scale` call behind the
+//! worker `rangeScale` command; finite, ≥ 0; 0 turns the slowing off):
+//! `{"atFrame": 0, "type": "rangeScale", "scale": 0}`.
+//!
 //! A `particle` entry spawns one Radiation_Particle (subatomic-expansion
 //! task 3.5; `particles::inject`, the `wasm_spawn_particle` call behind the
 //! worker `particle` command): `kind` is `photon`, `electron`, `positron`,
@@ -145,6 +150,8 @@ pub enum Command {
     DecayScale(f64),
     /// `wasm_set_cross_section_scale(k)`: the Cross_Section_Scale (subatomic task 3.23).
     CrossSectionScale(f64),
+    /// `wasm_set_range_scale(r)`: the Range_Scale (subatomic task 3.27).
+    RangeScale(f64),
     /// `wasm_spawn_particle(...)`: one Radiation_Particle (subatomic task 3.5).
     Particle(Spawn),
 }
@@ -268,10 +275,11 @@ pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
                 e.get("on").and_then(Value::as_bool).ok_or_else(|| bad(i, "'on' must be true or false"))?),
             Some("decayScale") => Command::DecayScale(num(e, "scale", i, |x| x >= 0.0)?),
             Some("crossSectionScale") => Command::CrossSectionScale(num(e, "scale", i, |x| x >= 0.0)?),
+            Some("rangeScale") => Command::RangeScale(num(e, "scale", i, |x| x >= 0.0)?),
             Some("particle") => Command::Particle(particle(e, i)?),
             other => return Err(bad(i, &format!(
                 "unknown type {other:?} (bath, gamma, config, spark, trap, impulse, tickle, subatomic, decayScale, \
-                 crossSectionScale, particle)"))),
+                 crossSectionScale, rangeScale, particle)"))),
         };
         out.push(Timed { frame, cmd });
     }
@@ -334,6 +342,7 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         Command::Subatomic(on) => composition_api::set_layer(st, *on),
         Command::DecayScale(s) => { decay::set_scale(st, *s); }
         Command::CrossSectionScale(k) => { capture::set_scale(st, *k); }
+        Command::RangeScale(r) => { stopping::set_range_scale(st, *r); }
         Command::Tickle { .. } | Command::Particle(_) => {}
     }
     None
@@ -509,6 +518,12 @@ mod tests {
         let (mut st, scene) = knallgas();
         assert_eq!(st.xs_scale, 1.0);
         assert_eq!((apply(&mut st, &scene, &c[1].cmd), st.xs_scale), (None, 5e6));
+        // Task 3.27: a `rangeScale` entry sets the Range_Scale (finite, ≥ 0).
+        let r = parse(r#"[{"atFrame":2,"type":"rangeScale","scale":0}]"#).unwrap();
+        assert_eq!(r[0], Timed { frame: 2, cmd: Command::RangeScale(0.0) });
+        assert!(parse(r#"[{"atFrame":1,"type":"rangeScale","scale":-1}]"#).unwrap_err().starts_with("--commands: entry 0: 'scale'"));
+        assert_eq!(st.range_scale, stopping::RANGE_SCALE_DEFAULT);
+        assert_eq!((apply(&mut st, &scene, &r[0].cmd), st.range_scale), (None, 0.0));
         add_decay_scales(&mut c, &[(3, 1e22), (0, 0.0)]);
         assert_eq!(c.iter().map(|t| (t.frame, t.cmd.clone())).collect::<Vec<_>>(),
                    vec![(0, Command::DecayScale(0.0)), (1, Command::Spark), (3, Command::CrossSectionScale(5e6)),

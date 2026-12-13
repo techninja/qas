@@ -229,6 +229,10 @@ struct Outcome {
     /// The `NC` lines of every frame (`--events`, task 3.23) and the counters.
     nc: Vec<String>,
     capture_stats: wasm_kernel::physics::capture::CaptureStats,
+    /// The `TV` and `PR` lines of every frame (`--tracks`, task 3.27) and the counters.
+    tv: Vec<String>,
+    pr: Vec<String>,
+    track_stats: wasm_kernel::physics::tracks::TrackStats,
     queue: Vec<PendingOp>,
     stats: CompStats,
     ext_work: u64,
@@ -318,6 +322,17 @@ fn nc_lines(st: &State) -> Vec<String> {
     }).collect()
 }
 
+/// The CLI's `TV` and `PR` lines of the last frame (`output.rs::print_tracks`, task 3.27).
+fn track_lines(st: &State) -> (Vec<String>, Vec<String>) {
+    use wasm_kernel::physics::tracks::{rays, verts, RAY_STRIDE, TRACK_STRIDE};
+    let f = st.frame_count;
+    (verts(st).chunks_exact(TRACK_STRIDE)
+        .map(|v| format!("TV\t{f}\t{}\t{:e}\t{:e}\t{:e}\t{:e}\t{}", v[0] as u64, v[1], v[2], v[3], v[4], v[5] as u64)).collect(),
+     rays(st).chunks_exact(RAY_STRIDE)
+        .map(|r| format!("PR\t{f}\t{:e}\t{:e}\t{:e}\t{:e}\t{:e}\t{:e}\t{:e}\t{}", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7] as u64))
+        .collect())
+}
+
 /// The CLI's `P` lines of the last frame (`output.rs::print_particles`, task 3.5).
 fn p_lines(st: &State) -> Vec<String> {
     (0..st.particles.n).map(|i| {
@@ -344,6 +359,7 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
     let (mut ce, mut events_bits, mut rejected, mut lg) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let (mut de, mut decay_bits) = (Vec::new(), Vec::new());
     let (mut p, mut particle_rejected, mut ix, mut nc) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut tv, mut pr) = (Vec::new(), Vec::new());
     let mut next = 0;
     for k in 0..c.frames {
         while let Some((_, cmd)) = c.cmds.get(next).filter(|t| t.0 <= k) {
@@ -373,6 +389,9 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
         p.extend(p_lines(&st));
         ix.extend(ix_lines(&st));
         nc.extend(nc_lines(&st));
+        let (v, r) = track_lines(&st);
+        tv.extend(v);
+        pr.extend(r);
     }
     let atoms = st.slots.iter().flat_map(|&i| bits(&st.atoms[i * ATOM_STRIDE..(i + 1) * ATOM_STRIDE])).collect();
     let out = Outcome {
@@ -396,6 +415,9 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
         interact_stats: st.interact.stats,
         nc,
         capture_stats: st.capture.stats,
+        tv,
+        pr,
+        track_stats: st.tracks.stats,
         born: atom_add::born_rows(&st).chunks_exact(2).map(|r| format!("BORN\t{}\t{}", r[0] as u64, r[1] as u64)).collect(),
         queue: st.pending_ops[..st.n_pending].to_vec(),
         stats: st.comp_stats,
@@ -427,7 +449,7 @@ fn commands_json(c: &Case) -> String {
 /// The argv of the case, with the Commands_File at `file`.
 fn argv(c: &Case, file: &str) -> Vec<String> {
     let mut a: Vec<String> = [c.scene, &c.frames.to_string(), "--atoms", "--events", "--comp", "--ledger", "--particles",
-                              "--state-hash", "--no-timing"]
+                              "--tracks", "--state-hash", "--no-timing"]
         .iter().map(|s| s.to_string()).collect();
     if let Some(s) = c.seed { a.extend(["--seed".into(), s.to_string()]); }
     if let Some(p) = c.preset { a.extend(["--config".into(), p.to_string()]); }
@@ -474,7 +496,8 @@ proptest! {
                                      ("composition", a.comp == b.comp), ("comp rows", a.comp_rows == b.comp_rows),
                                      ("events", a.events_bits == b.events_bits), ("rejections", a.rejected == b.rejected),
                                      ("Decay_Log", a.decay_bits == b.decay_bits), ("particles", a.p == b.p),
-                                     ("captures", a.nc == b.nc)] {
+                                     ("captures", a.nc == b.nc), ("track vertices", a.tv == b.tv),
+                                     ("Photon_Rays", a.pr == b.pr)] {
                     prop_assert!(same, "{name} differs between two in-process runs of {c:?}");
                 }
                 prop_assert!(a == b, "two in-process runs of {c:?} differ");
@@ -518,6 +541,8 @@ proptest! {
                 prop_assert_eq!(with_prefix(&err, "BORN\t"), m.born, "BORN lines: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "IX\t"), m.ix, "IX lines: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "NC\t"), m.nc, "NC lines: qas_sim {:?}", args);
+                prop_assert_eq!(with_prefix(&err, "TV\t"), m.tv, "TV lines: qas_sim {:?}", args);
+                prop_assert_eq!(with_prefix(&err, "PR\t"), m.pr, "PR lines: qas_sim {:?}", args);
             }
         }
     }
@@ -581,21 +606,25 @@ fn generated_cases_apply_and_reject_ops_on_both_halves() {
 
 /// Task 3.23: a capture case through the binary and the replay. A thermal
 /// neutron at frame 0 meets atom_builder's lone ¹H 1.5 pm along its track at
-/// k = 10¹²: ¹H(n,γ)²H. Both CLI runs are byte-identical and their `NC`,
-/// `CE`, `P` and `LG` lines and hash equal the replay's.
+/// k = 10¹²: ¹H(n,γ)²H. Task 3.24 adds a 20 MeV proton along +z through the
+/// Cl⁻, above its 4.78 MeV Coulomb_Barrier: ³⁵Cl⁻ + p → ³⁶Ar. Both CLI runs
+/// are byte-identical and their `NC`, `CE`, `P` and `LG` lines and hash
+/// equal the replay's.
 #[test]
 fn a_capture_case_matches_the_cli() {
     let n = Spawn { kind: Kind::Neutron, pos: [999.8, 377.2, -0.4], dir: [1.0, 0.0, 0.0], ke_kev: 2.53e-5 };
+    let p = Spawn { kind: Kind::Proton, pos: [838.08, 780.0, -150.0], dir: [0.0, 0.0, 1.0], ke_kev: 2e4 };
     let c = Case { scene: BUILDER, preset: None, seed: None, frames: 12,
-                   cmds: vec![(0, Cmd::XsScale(1e12)), (0, Cmd::Particle(n))] };
+                   cmds: vec![(0, Cmd::XsScale(1e12)), (0, Cmd::Particle(n)), (0, Cmd::Particle(p))] };
     let (args, a, b) = cli_twice(&c);
     assert!(a.status.success() && a.stdout == b.stdout && a.stderr == b.stderr, "qas_sim {args:?}");
     let err = String::from_utf8(a.stderr).unwrap();
     let (m, _) = replay(&c).unwrap();
-    assert_eq!(m.nc.len(), 1, "one capture: {:?}", m.nc);
+    assert_eq!(m.nc.len(), 2, "two captures: {:?}", m.nc);
     assert!(m.nc[0].starts_with("NC\t0\t0\tneutron\t2\t1\t0\t1\t1\t"), "{}", m.nc[0]);
-    assert_eq!(m.capture_stats.captured, 1);
-    for (p, want) in [("NC\t", &m.nc), ("CE\t", &m.ce), ("P\t", &m.p), ("LG\t", &m.lg)] {
+    assert!(m.nc[1].starts_with("NC\t0\t1\tproton\t6\t17\t18\t18\t18\t"), "{}", m.nc[1]);
+    assert_eq!((m.capture_stats.captured, m.capture_stats.protons), (2, 1));
+    for (p, want) in [("NC\t", &m.nc), ("CE\t", &m.ce), ("P\t", &m.p), ("LG\t", &m.lg), ("TV\t", &m.tv), ("PR\t", &m.pr)] {
         assert_eq!(&with_prefix(&err, p), want, "{p} lines");
     }
     assert_eq!(with_prefix(&err, "HASH\t"), vec![format!("HASH\t{:016x}", m.hash)]);

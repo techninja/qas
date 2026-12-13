@@ -313,10 +313,12 @@ fn an_alpha_recoil_in_atom_builder_is_capped_and_the_run_stays_finite() {
     // The ³H (slot 4) is made ²H first: a ³He⁺ in this scene drifts by
     // 10³ kJ/mol with no product and no recoil at all (a kernel force-field
     // property, `diag-po210.out`), which would hide the recoil's share.
+    // The medium is off (task 3.27), so `medium` holds the recoil's share alone.
     let def = find_scene("atom_builder").unwrap();
     let run = |decays: bool| {
         let mut st = Box::new(State::new());
         load_scene_def(&mut st, def);
+        st.range_scale = 0.0;
         decay::set_scale(&mut st, 0.0);
         step_frame_inner(&mut st);
         let (s, t) = (st.slots[2], st.slots[4]);

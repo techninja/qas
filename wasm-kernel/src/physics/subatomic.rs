@@ -25,8 +25,9 @@ fn staged(st: &mut State, target: Target, stage: impl FnOnce(&mut State)) {
 /// (`composition_api::drain`, task 1.9), decide and apply the decays and
 /// Unbound_Breakups (`decay::step`, tasks 3.2, 3.19), shed the Unbound_Anion
 /// electrons the ops and decays left (`detach::step`, task 3.9), move the
-/// Radiation_Particles with their Particle_Interactions and neutron
-/// captures (`particles::transport`, tasks 3.5, 3.9, 3.23) — then, from later tasks,
+/// Radiation_Particles with their Particle_Interactions, nucleon captures,
+/// slowing-down and scattering, recording the frame's track vertices and
+/// Photon_Rays (`particles::transport`, tasks 3.5, 3.9, 3.23, 3.24, 3.27) — then, from later tasks,
 /// `excitation::step`, `xray::step` — and the energy ledger's row
 /// (`ledger::end_frame`, task 3.1). Each stage that changes an atom marks
 /// the potential-energy jump it causes, which the next frame's first force
@@ -39,6 +40,7 @@ fn staged(st: &mut State, target: Target, stage: impl FnOnce(&mut State)) {
 pub fn subatomic_frame(st: &mut State) {
     super::interact::begin_frame(st);
     super::capture::begin_frame(st);
+    super::tracks::begin_frame(st);
     staged(st, Target::External, super::composition_api::drain);
     jump::prepare(st, Target::RestMass, super::decay::may_change);
     staged(st, Target::RestMass, super::decay::step);
@@ -49,6 +51,8 @@ pub fn subatomic_frame(st: &mut State) {
     // The transport changes atoms through its charged particles and, from
     // task 3.23, its neutron captures (whose (n,γ) changes no element or
     // charge, so its jump is the boundary's apply_boundary residue only).
+    // A proton capture (task 3.24) changes both, and its jump joins this
+    // stage's like a kernel-born H⁺'s.
     jump::prepare(st, Target::Ionization, |s| super::interact::charged_live(s) || super::capture::may_change(s));
     staged(st, Target::Ionization, super::particles::transport);
     super::interact::end_frame(st);

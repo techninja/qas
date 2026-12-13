@@ -5,8 +5,9 @@
 // Where (Req 12.1). Once per frame at the frame boundary, inside the
 // transport walk (`particles::transport`): every charged Radiation_Particle
 // (electron, positron, α, proton; a photon's interactions are Phase C's and
-// a neutron's capture is `capture`'s, task 3.23, through the same candidate
-// rule, `each_candidate`) tests, per 25 pm segment, the atoms whose
+// a neutron's or proton's capture is `capture`'s, tasks 3.23 and 3.24,
+// through the same candidate rule, `each_candidate`; a proton's capture test
+// runs before this segment's encounters) tests, per 25 pm segment, the atoms whose
 // closest approach to its straight track lies in that segment (`segment`).
 // The candidates come from the cell list (`st.cell_list`, rebuilt from the
 // current positions when a charged particle lives, `begin`), from the cells
@@ -356,8 +357,9 @@ fn secondary(st: &mut State, kind: Kind, at: [f64; 3], d: [f64; 3], t_kj: f64) -
     }
 }
 
-/// A unit vector perpendicular to unit `u` (a fixed construction, for b = 0).
-fn perpendicular(u: [f64; 3]) -> [f64; 3] {
+/// A unit vector perpendicular to unit `u` (a fixed construction, for b = 0;
+/// the scattering's azimuth origin, task 3.27).
+pub(super) fn perpendicular(u: [f64; 3]) -> [f64; 3] {
     let a = if u[0].abs() <= u[1].abs() && u[0].abs() <= u[2].abs() { [1.0, 0.0, 0.0] }
             else if u[1].abs() <= u[2].abs() { [0.0, 1.0, 0.0] } else { [0.0, 0.0, 1.0] };
     let w = axpy(a, -dot(a, u), u);
@@ -406,7 +408,7 @@ pub fn segment(st: &mut State, i: usize, p0: [f64; 3], u: [f64; 3], s_a: f64, s_
 /// birth point), from `st.cell_list`: `visit(st, slot, b, b_vec)`, where
 /// `b_vec` points from the track to the atom, until it returns true. The
 /// candidate rule of the charged particles' interactions (`segment`) and of
-/// neutron capture (task 3.23, `capture::segment`).
+/// neutron and proton capture (tasks 3.23, 3.24, `capture::segment`).
 pub(super) fn each_candidate(st: &mut State, p0: [f64; 3], u: [f64; 3], s_a: f64, s_b: f64, first: bool,
                              mut visit: impl FnMut(&mut State, usize, f64, [f64; 3]) -> bool) {
     let b = particles::Bounds::of(st);
@@ -447,6 +449,44 @@ pub(super) fn each_candidate(st: &mut State, p0: [f64; 3], u: [f64; 3], s_a: f64
             }
         }
     }
+}
+
+/// The active cation (charge Z − e ≥ 1) nearest to the point `at` within
+/// `R_INT_PM`, by the minimum image, from `st.cell_list`, as (slot,
+/// distance); the first in cell order on a tie. `skip`: on a particle's
+/// first walk its birth point, whose atom (within `R_SOURCE_PM`) is passed
+/// over, so a δ electron that stops at once is not handed back to the ion it
+/// left (task 3.27, the stopped electron's capture, `particle_stop::at_rest`).
+pub(super) fn nearest_cation(st: &State, at: [f64; 3], skip: Option<[f64; 3]>) -> Option<(usize, f64)> {
+    let cl = &st.cell_list;
+    let uni = st.cfg.cells_uniform;
+    let width = |e: f64| if uni { uniform_axis(e).1 } else { R_CUT };
+    let (ew, eh) = (st.width_pm.max(R_CUT), st.height_pm.max(R_CUT));
+    let ed = if st.depth_pm > 0.0 { st.depth_pm.max(R_CUT) } else { R_CUT };
+    let (nx, xs) = axis_cells(cl.nx, ew, width(ew), at[0], R_INT_PM, None);
+    let (ny, ys) = axis_cells(cl.ny, eh, width(eh), at[1], R_INT_PM, None);
+    let (nz, zs) = axis_cells(cl.nz, ed, width(ed), at[2], R_INT_PM, Some(ed));
+    let dist = |a: [f64; 3], p: [f64; 3]| {
+        let (dx, dy, dz) = mic(a[0] - p[0], a[1] - p[1], a[2] - p[2], st.width_pm, st.height_pm, st.depth_pm);
+        libm::sqrt(dx * dx + dy * dy + dz * dz)
+    };
+    let mut best: Option<(usize, f64)> = None;
+    for &cz in &zs[..nz] {
+        for &cy in &ys[..ny] {
+            for &cx in &xs[..nx] {
+                let mut j = cl.head[cx + cy * cl.nx + cz * cl.nx * cl.ny];
+                while j >= 0 {
+                    let slot = j as usize;
+                    j = cl.next[slot];
+                    if !st.active[slot] || (st.comp.z[slot] as i16) - (st.comp.ne[slot] as i16) < 1 { continue; }
+                    let d = dist(pos(st, slot), at);
+                    if !(d < R_INT_PM) || skip.is_some_and(|s| dist(pos(st, slot), s) < R_SOURCE_PM) { continue; }
+                    if best.is_none_or(|(_, b)| d < b) { best = Some((slot, d)); }
+                }
+            }
+        }
+    }
+    best
 }
 
 /// One encounter of record `i` (a charged `kind`) with `slot` at impact
@@ -533,8 +573,10 @@ fn ionise(st: &mut State, i: usize, kind: Kind, slot: usize, bp: f64, bv: [f64; 
 }
 
 /// Electron capture of record `i` (an electron moving along `u`) by the
-/// cation `slot` (see the module comment); true when it happened.
-fn capture(st: &mut State, i: usize, slot: usize, bp: f64, u: [f64; 3]) -> bool {
+/// cation `slot` (see the module comment); true when it happened. A stopped
+/// electron (task 3.27, `particle_stop::at_rest`) is tested with `bp` its
+/// distance to the nearest cation (`nearest_cation`).
+pub(super) fn capture(st: &mut State, i: usize, slot: usize, bp: f64, u: [f64; 3]) -> bool {
     let (z, n, ne) = (st.comp.z[slot], st.comp.n[slot], st.comp.ne[slot]);
     let q = z as i16 - ne as i16;
     if q < 1 { return false; }

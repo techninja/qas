@@ -157,8 +157,11 @@ fn a_hard_kick_is_capped_and_the_excess_goes_to_the_medium() {
 #[test]
 fn an_unbound_anion_sheds_its_electron_at_the_boundary() {
     // Cl⁻ − p is S²⁻ (Z 16, e 18): unbound, so the boundary sheds one
-    // electron, which leaves with the atom's velocity, and S⁻ is bound.
+    // electron, which leaves with the atom's velocity, and S⁻ is bound. The
+    // medium is off (task 3.27), else the slow electron stops at once and
+    // joins the medium (`tests/stopping.rs`).
     let mut st = builder();
+    st.range_scale = 0.0;
     for _ in 0..3 { step_frame_inner(&mut st); }
     api::tickle(&mut st, 6, Op::RemoveP).unwrap();
     step_frame_inner(&mut st);
@@ -240,8 +243,13 @@ fn the_booking_changes_no_trajectory() {
 fn a_decay_with_its_products_splits_the_jump_with_a_probe() {
     // The lone H made ²¹⁰Po: the α decay (rest_mass) leaves Pb²⁻, which
     // sheds an electron (ionization): two targets, so the boundary probes
-    // the PE between them, and the sum stays at the integrator's drift.
+    // the PE between them, and the sum stays at the integrator's drift. The
+    // medium is off (task 3.27), so the α leaves at its diagonal: stopped in
+    // the box (500 pm away) it adds a bare He²⁺ ion to the 7-atom scene, and
+    // the sum then drifts by 1.0·10³ kJ/mol over the 40 frames (measured),
+    // the fixed-charge force field's ion encounters of the task 3.9 notes.
     let mut st = builder();
+    st.range_scale = 0.0;
     step_frame_inner(&mut st);
     let (s, t) = (2, 4);
     (st.comp.z[s], st.comp.n[s], st.comp.ne[s], st.comp.nuclide[s]) = (84, 126, 84, nuclides::find(84, 126).unwrap());

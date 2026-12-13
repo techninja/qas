@@ -32,6 +32,9 @@ pub struct OutputFlags {
     /// `--particles`: per-frame `P` stderr lines of the live
     /// Radiation_Particles and a `[particles]` summary (subatomic task 3.5).
     pub particles:  bool,
+    /// `--tracks`: per-frame `TV` and `PR` stderr lines of the track
+    /// vertices and Photon_Rays and a `[tracks]` summary (subatomic task 3.27).
+    pub tracks:     bool,
     /// `--trans`: `TR` stderr lines.
     pub trans:      bool,
     pub state_hash: bool,
@@ -64,6 +67,9 @@ pub struct RunParams {
     /// `--cross-section-scale`: the Cross_Section_Scale after the load (task
     /// 3.23); `None` keeps the load's 1 and prints no `[capture]` line.
     pub xs_scale: Option<f64>,
+    /// `--range-scale`: the Range_Scale after the load (task 3.27); `None`
+    /// keeps the load's 7.25·10⁷.
+    pub range_scale: Option<f64>,
     pub seed:   Option<u64>,
     pub bath:   Option<f64>,
     pub gamma:  Option<f64>,
@@ -95,6 +101,7 @@ impl RunParams {
             decay_scale: a.decay_scale,
             decay_at: a.decay_at.clone(),
             xs_scale: a.xs_scale,
+            range_scale: a.range_scale,
             seed:   a.seed,
             bath:   a.bath,
             gamma:  a.gamma,
@@ -106,7 +113,8 @@ impl RunParams {
             frames: a.frames.unwrap_or(0),
             output: OutputFlags {
                 csv: a.csv, atoms: a.atoms, bo: a.bo, reaction: a.reaction, bonds: a.bonds, molecules: a.molecules,
-                events: a.events, comp: a.comp, ledger: a.ledger, particles: a.particles, trans: a.trans,
+                events: a.events, comp: a.comp, ledger: a.ledger, particles: a.particles, tracks: a.tracks,
+                trans: a.trans,
                 state_hash: a.state_hash, obs: a.obs, no_timing: a.no_timing,
             },
         }
@@ -221,6 +229,7 @@ pub fn build_state(p: &RunParams) -> Result<(State, LoadedScene), String> {
     if p.subatomic { st.subatomic = true; }
     if let Some(s) = p.decay_scale { decay::set_scale(&mut st, s); }
     if let Some(k) = p.xs_scale { capture::set_scale(&mut st, k); }
+    if let Some(r) = p.range_scale { stopping::set_range_scale(&mut st, r); }
     // Design error table: an Ewald box that needs more than the preset's
     // kmax is a scene load error; no run starts.
     st.elec_box_check().map_err(|e| format!("scene '{}' with config '{}': {e}", p.scene, st.cfg.name))?;
@@ -350,6 +359,7 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
         if p.output.events { output::print_events(err, &st).map_err(io_err)?; }
         if p.output.ledger { output::print_ledger(err, &st).map_err(io_err)?; }
         if p.output.particles { output::print_particles(err, &st).map_err(io_err)?; }
+        if p.output.tracks { output::print_tracks(err, &st).map_err(io_err)?; }
         if p.output.trans  { output::print_transitions(err, &st).map_err(io_err)?; }
     }
 
@@ -371,6 +381,8 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
     // `--cross-section-scale` (task 3.23, Req 31.7): the Cross_Section_Scale
     // next to the run's capture counts. Without the flag nothing is printed.
     if p.xs_scale.is_some() { writeln!(err, "{}", output::capture_summary(&st)).map_err(io_err)?; }
+    // `--tracks` (task 3.27): the track counters and the Range_Scale.
+    if p.output.tracks { writeln!(err, "{}", output::track_summary(&st)).map_err(io_err)?; }
     // `--particles` (task 3.5): the Particle_System counters after the run.
     if p.output.particles {
         writeln!(err, "{}", output::particle_summary(&st)).map_err(io_err)?;
@@ -719,6 +731,49 @@ mod tests {
         }
     }
 
+    /// subatomic-expansion task 3.27: `--tracks` prints the frame's `TV` and
+    /// `PR` lines, each value reading back to the kernel's buffers bit for
+    /// bit, and the `[tracks]` summary; without the flag the run prints
+    /// nothing new. A 20 keV positron at frame 1 stops and annihilates: its
+    /// last vertex is flagged end + annihilation (10) and its two photons'
+    /// rays annihilation + escaped (9). `--range-scale 0` keeps every charged
+    /// particle at its energy. A layer-off scene prints no TV or PR line.
+    #[test]
+    fn tracks_print_the_vertices_and_rays() {
+        use wasm_kernel::physics::particles::{Kind, Spawn};
+        use wasm_kernel::physics::tracks::{rays, verts};
+        let e = Spawn { kind: Kind::Positron, pos: [300.0, 900.0, 0.0], dir: [0.3, -1.0, 0.2], ke_kev: 20.0 };
+        for scene in ["atom_builder", "water_cluster"] {
+            let mut p = params(scene, 2);
+            p.output.no_timing = true;
+            p.output.state_hash = true;
+            p.commands = vec![commands::Timed { frame: 1, cmd: commands::Command::Particle(e) }];
+            let (_, e0, _) = run(&p);
+            assert!(!e0.contains("TV\t") && !e0.contains("PR\t") && !e0.contains("[tracks]"), "{e0}");
+            p.output.tracks = true;
+            let (mut o, mut err, mut probe) = (Vec::new(), Vec::new(), CellProbe::default());
+            let st = run_single_state(&p, &mut o, &mut err, &mut probe, &mut |_| {}).unwrap();
+            let e1 = String::from_utf8(err).unwrap();
+            let rest: Vec<&str> = e1.lines().filter(|l| !l.starts_with("TV\t") && !l.starts_with("PR\t") && !l.starts_with("[tracks]")).collect();
+            assert_eq!(rest, e0.lines().collect::<Vec<_>>(), "{scene}: the other lines");
+            let field = |l: &str| l.split('\t').skip(2).map(|s| s.parse::<f64>().unwrap().to_bits()).collect::<Vec<u64>>();
+            let tv: Vec<u64> = e1.lines().filter(|l| l.starts_with("TV\t2\t")).flat_map(field).collect();
+            let pr: Vec<u64> = e1.lines().filter(|l| l.starts_with("PR\t2\t")).flat_map(field).collect();
+            assert_eq!(tv, verts(&st).iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+            assert_eq!(pr, rays(&st).iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+            if scene == "water_cluster" { assert!(tv.is_empty() && pr.is_empty()); continue; }
+            let last = e1.lines().filter(|l| l.starts_with("TV\t")).last().unwrap();
+            assert!(last.ends_with("\t10"), "{last}");
+            assert_eq!(e1.lines().filter(|l| l.starts_with("PR\t2\t") && l.ends_with("\t9")).count(), 2, "{e1}");
+            assert!(e1.contains("[tracks] range_scale=7.25e7 verts=") && e1.contains(" annihilated=1\n"), "{e1}");
+            p.range_scale = Some(0.0);
+            let (_, e2, _) = run(&p);
+            let last = e2.lines().filter(|l| l.starts_with("TV\t")).last().unwrap();
+            let ke: f64 = last.split('\t').nth(6).unwrap().parse().unwrap();
+            assert!(ke > 19.9 && last.ends_with("\t2"), "the medium off: about 20 keV to its diagonal, {last}");
+        }
+    }
+
     /// subatomic-expansion task 3.2 (Req 8.9, 9.4): `--decay-scale 1e22` makes
     /// atom_builder's ³H decay at the first frame whose keyed draw is below
     /// p; `--events` prints its `DE` line (and its `CE` line, cause decay),
@@ -788,7 +843,7 @@ mod tests {
         assert!((s_n - 2224.566).abs() < 2e-3, "S_n {s_n}");
         assert!(err.contains("\tnucleonCapture\t-2.14638"), "{err}");
         assert!(err.contains("[capture] xs_scale=1e12 captured=1 encounters=1 other_channel=0 limit=0 breakups=0 capped=1 \
-                              unspawned=0 log_overflow=0\n"), "{err}");
+                              unspawned=0 log_overflow=0 protons=0 below_barrier=0\n"), "{err}");
         let mut p = params("water_cluster", 10);
         p.output.no_timing = true;
         p.output.state_hash = true;

@@ -110,7 +110,8 @@ fn flag_stays_off(st: &State) -> Result<(), String> {
 ///   composition stays the Natural_Mode load;
 /// * task 3.9 (done, `no_interactions`): no Particle_Interaction or
 ///   Unbound_Anion detachment, and no PE jump booked (`ledger_is_reset`);
-/// * task 3.23 (done, `no_captures`): no nucleon capture and no breakup step;
+/// * tasks 3.23 and 3.24 (done, `no_captures`): no neutron or proton capture,
+///   no below-barrier encounter and no breakup step;
 /// * task 5.2: every atom is in its ground level;
 /// * task 7.4: no X-ray photon was emitted.
 pub const LAYER_OFF_CHECKS: &[LayerCheck] = &[
@@ -123,7 +124,22 @@ pub const LAYER_OFF_CHECKS: &[LayerCheck] = &[
     LayerCheck { name: "no atom made from a particle", check: no_born_atoms },
     LayerCheck { name: "no Particle_Interaction", check: no_interactions },
     LayerCheck { name: "no nucleon capture", check: no_captures },
+    LayerCheck { name: "no track vertex or Photon_Ray", check: no_tracks },
 ];
+
+/// Task 3.27: no track vertex and no Photon_Ray in this frame or since the
+/// load, no stopped electron or positron counted, and the Range_Scale at its
+/// load value.
+fn no_tracks(st: &State) -> Result<(), String> {
+    use wasm_kernel::physics::tracks::TrackStats;
+    let t = &st.tracks;
+    let p = st.particles.stats;
+    let got = (t.n_verts, t.n_rays, t.stats, p.thermalised, p.annihilated, st.range_scale);
+    if got != (0, 0, TrackStats::default(), 0, 0, wasm_kernel::physics::stopping::RANGE_SCALE_DEFAULT) {
+        return Err(format!("(n_verts, n_rays, stats, thermalised, annihilated, range_scale) {got:?}"));
+    }
+    Ok(())
+}
 
 /// Task 3.23: no Capture_Event, every capture counter 0, no last event, no
 /// breakup step recorded, and the Cross_Section_Scale at its load value.

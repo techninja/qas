@@ -190,8 +190,8 @@ impl CompError {
 /// charged particle frees an electron), `Capture` (an ion takes a slow free
 /// electron) and `Detachment` (an Unbound_Anion sheds its extra electron)
 /// through `apply_op`. `NucleonCapture` (5, design Component 18) is a
-/// neutron capture (task 3.23, `capture`; proton capture is task 3.24): the
-/// caller sets the velocity from the merged momentum, so `apply_op` keeps
+/// neutron capture (`AddN`, task 3.23, `capture`) or a proton capture
+/// (`AddP`, task 3.24): the caller sets the velocity from the merged momentum, so `apply_op` keeps
 /// it and books no External_Work, the nucleon's mass is the
 /// Radiation_Particle's, and the rest-mass column takes dE = −S.
 /// `Deposition` (4) is reserved and unused.

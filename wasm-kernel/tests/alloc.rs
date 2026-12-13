@@ -739,6 +739,10 @@ fn nucleon_particles_step_without_allocating() {
     use wasm_kernel::physics::particles::{self as pt, Kind, Spawn};
     let mut st = loaded("atom_builder");
     step_frame_inner(&mut st);
+    // The medium off (task 3.27): the 1 eV protons fly on, as the counts
+    // below expect; `slowing_scattering_and_tracks_step_without_allocating`
+    // covers the medium.
+    st.range_scale = 0.0;
     let n = count_allocs(|| {
         for round in 0..4 {
             decay::set_scale(&mut st, if round % 2 == 0 { 1e30 } else { 1.0 });
@@ -771,6 +775,9 @@ fn particle_interactions_step_without_allocating() {
     use wasm_kernel::physics::{decay, interact, nuclides};
     let mut st = loaded("atom_builder");
     step_frame_inner(&mut st);
+    // The medium off (task 3.27): the slow electrons fly past the cations
+    // and are captured in flight, as the counts below expect.
+    st.range_scale = 0.0;
     let s = st.slots.clone(); // H, H, H, ²H, ³H, Na⁺, Cl⁻
     let n = count_allocs(|| {
         for round in 0..3 {
@@ -894,4 +901,77 @@ fn neutron_capture_steps_without_allocating() {
     assert_eq!(n, 0, "captures: {n} allocations");
     let c = st.capture.stats;
     assert!(c.captured >= 10 && c.capped > 0 && c.breakups == 1, "{c:?}");
+}
+
+/// Task 3.24: proton capture. 20 MeV protons through every atom of
+/// atom_builder at k = 10¹² (²He breakups, ³He, ⁴He, Mg, Ar and their γ
+/// cascades, the ionisation encounters after a missed capture) and 1 MeV ones
+/// below the heavier barriers, over 4 rounds with frames between: no
+/// allocation.
+#[test]
+fn proton_capture_steps_without_allocating() {
+    use wasm_kernel::physics::capture;
+    use wasm_kernel::physics::particles::{self as pt, Kind, Spawn};
+    let mut st = loaded("atom_builder");
+    step_frame_inner(&mut st);
+    capture::set_scale(&mut st, 1e12);
+    let s = st.slots.clone(); // H, H, H, ²H, ³H, Na⁺, Cl⁻
+    let at = |st: &State, slot: usize| {
+        let b = slot * wasm_kernel::physics::ATOM_STRIDE;
+        [st.atoms[b], st.atoms[b + 1], st.atoms[b + 2]]
+    };
+    let n = count_allocs(|| {
+        for round in 0..4 {
+            for &slot in &s {
+                let a = at(&st, slot);
+                let ke_kev = if round % 2 == 0 { 2e4 } else { 1e3 };
+                let spawn = Spawn { kind: Kind::Proton, pos: [a[0] + 1.0, a[1], a[2] - 60.0], dir: [0.0, 0.0, 1.0], ke_kev };
+                let _ = pt::inject(&mut st, &spawn);
+            }
+            wasm_kernel::physics::subatomic_frame(&mut st);
+            st.particles.n = 0;
+            for _ in 0..2 { step_frame_inner(&mut st); }
+        }
+    });
+    assert_eq!(n, 0, "proton captures: {n} allocations");
+    let c = st.capture.stats;
+    assert!(c.protons >= 7 && c.breakups > 0 && c.below_barrier > 0, "{c:?}");
+}
+
+/// Task 3.27: the slowing-down, the scattering, the stops (an α and a proton
+/// to atoms, electrons to a cation or the medium, a positron's annihilation)
+/// and the track vertices and Photon_Rays, with both buffers overflowing:
+/// 4 rounds of 120 electrons, 8 positrons, 8 α particles, 8 protons and 300
+/// photons on atom_builder, with frames between: no allocation. The log
+/// table of the Stopping_Table is filled before the counted region, as the
+/// first walk of a process does.
+#[test]
+fn slowing_scattering_and_tracks_step_without_allocating() {
+    use wasm_kernel::physics::particles::{self as pt, Kind, Spawn};
+    use wasm_kernel::physics::{stopping, tracks};
+    let mut st = loaded("atom_builder");
+    step_frame_inner(&mut st);
+    std::hint::black_box(stopping::range_g_cm2(Kind::Alpha, 5000.0));
+    let at = |k: u32| { let a = k as f64 * 0.61; [a.cos(), a.sin(), 0.2] };
+    let n = count_allocs(|| {
+        for round in 0..4u32 {
+            for k in 0..120u32 {
+                let ke_kev = if k % 2 == 0 { 1e3 } else { 30.0 };
+                let _ = pt::inject(&mut st, &Spawn { kind: Kind::Electron, pos: [1000.0, 600.0, 0.0], dir: at(k + round), ke_kev });
+            }
+            for (k, kind) in (0..32u32).map(|k| (k, [Kind::Positron, Kind::Alpha, Kind::Proton, Kind::Positron][k as usize % 4])) {
+                let ke_kev = if kind == Kind::Positron { 20.0 } else { 3e3 };
+                let _ = pt::inject(&mut st, &Spawn { kind, pos: [500.0, 300.0, 0.0], dir: at(k), ke_kev });
+            }
+            for k in 0..300u32 {
+                let _ = pt::inject(&mut st, &Spawn { kind: Kind::Photon, pos: [1500.0, 900.0, 0.0], dir: at(k), ke_kev: 10.0 });
+            }
+            for _ in 0..2 { step_frame_inner(&mut st); }
+        }
+    });
+    assert_eq!(n, 0, "slowing and tracks: {n} allocations");
+    let (t, p) = (st.tracks.stats, st.particles.stats);
+    assert!(t.vert_overflow > 0 && t.ray_overflow > 0 && p.annihilated > 0 && p.thermalised > 0 && p.settled > 0,
+            "{t:?} {p:?}");
+    let _ = tracks::verts(&st);
 }

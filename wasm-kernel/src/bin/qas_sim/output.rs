@@ -11,7 +11,7 @@ use wasm_kernel::scenes::SCENES;
 pub use wasm_kernel::layout::EL_SYMS;
 
 pub fn print_usage() {
-    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger] [--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>] [--particles] [--decay-scale [<frame>:]<s>] [--cross-section-scale <k>]");
+    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger] [--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>] [--particles] [--decay-scale [<frame>:]<s>] [--cross-section-scale <k>] [--range-scale <r>] [--tracks]");
     eprintln!("Built-in scenes: {}", SCENES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "));
 }
 
@@ -151,12 +151,12 @@ pub fn capture_line(e: &[f64]) -> String {
 }
 /// The `--cross-section-scale` summary after the run (task 3.23, Req 31.7):
 /// the Cross_Section_Scale next to the capture counters
-/// (`capture::CaptureStats`).
+/// (`capture::CaptureStats`; `protons` and `below_barrier` from task 3.24).
 pub fn capture_summary(st: &State) -> String {
     let c = st.capture.stats;
     format!("[capture] xs_scale={:e} captured={} encounters={} other_channel={} limit={} breakups={} capped={} \
-             unspawned={} log_overflow={}", st.xs_scale, c.captured, c.encounters, c.other_channel, c.limit, c.breakups,
-            c.capped, c.unspawned, c.overflow)
+             unspawned={} log_overflow={} protons={} below_barrier={}", st.xs_scale, c.captured, c.encounters,
+            c.other_channel, c.limit, c.breakups, c.capped, c.unspawned, c.overflow, c.protons, c.below_barrier)
 }
 /// The `--events` line of one Interaction_Event row (subatomic task 3.9,
 /// after the frame's DE lines):
@@ -220,6 +220,34 @@ pub fn print_particles(w: &mut dyn Write, st: &State) -> io::Result<()> {
         writeln!(w, "P\t{}\t{}\t{kind}\t{:e}\t{:e}\t{:e}\t{:e}", st.frame_count, r[0] as u64, r[2], r[3], r[4], r[5])?;
     }
     Ok(())
+}
+/// `--tracks` (subatomic task 3.27, Req 34.1, 35.1): after each frame a
+/// `TV\tframe\tid\tx\ty\tz\tke\tflags` line per track vertex and a
+/// `PR\tframe\tx0\ty0\tz0\tx1\ty1\tz1\te_ev\tflags` line per Photon_Ray
+/// (stderr), the `get_track_verts` and `get_photon_rays` rows in buffer
+/// order with the reals in the shortest form that reads back to the same
+/// f64 (`{:e}`), so the parity scripts compare them bit for bit. The frame
+/// is the counter after the step. With no charged particle and no photon
+/// (always, while the layer is off) nothing is printed.
+pub fn print_tracks(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    use wasm_kernel::physics::tracks::{rays, verts, RAY_STRIDE, TRACK_STRIDE};
+    for v in verts(st).chunks_exact(TRACK_STRIDE) {
+        writeln!(w, "TV\t{}\t{}\t{:e}\t{:e}\t{:e}\t{:e}\t{}", st.frame_count, v[0] as u64, v[1], v[2], v[3], v[4],
+                 v[5] as u64)?;
+    }
+    for r in rays(st).chunks_exact(RAY_STRIDE) {
+        writeln!(w, "PR\t{}\t{:e}\t{:e}\t{:e}\t{:e}\t{:e}\t{:e}\t{:e}\t{}", st.frame_count, r[0], r[1], r[2], r[3], r[4],
+                 r[5], r[6], r[7] as u64)?;
+    }
+    Ok(())
+}
+/// The `--tracks` summary after the run (task 3.27): the Range_Scale, the
+/// vertices and rays recorded and dropped since the load, and the stopped
+/// electrons that joined the medium and positrons that annihilated.
+pub fn track_summary(st: &State) -> String {
+    let (t, p) = (st.tracks.stats, st.particles.stats);
+    format!("[tracks] range_scale={:e} verts={} rays={} track_overflow={} ray_overflow={} thermalised={} annihilated={}",
+            st.range_scale, t.verts, t.rays, t.vert_overflow, t.ray_overflow, p.thermalised, p.annihilated)
 }
 /// The `--particles` summary after the run: the Particle_System counters,
 /// with the stopped particles that became atoms and the boundaries at which

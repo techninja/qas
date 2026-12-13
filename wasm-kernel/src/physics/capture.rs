@@ -1,5 +1,6 @@
-// QAS physics — neutron capture (subatomic-expansion task 3.23; design
-// Component 18, OD11, OD15; Req 31.4–31.7, 6.1, 6.2).
+// QAS physics — neutron and proton capture (subatomic-expansion tasks 3.23
+// and 3.24; design Component 18, OD11, OD15; Req 31.4–31.7, 32.1, 32.2, 32.5,
+// 6.1, 6.2).
 //
 // Where. Inside the transport walk (`particles::transport`, pipeline step 8),
 // for every live neutron and per 25 pm segment of its walk, as the charged
@@ -86,6 +87,47 @@
 // rounding of the solve. The PE jump of the composition change (none for an
 // (n,γ): the element and the charge stay) joins the transport stage's.
 //
+// Proton capture (task 3.24, Req 32.1, 32.2, 32.5; Property 26). A proton is
+// a charged particle, so its walk also runs the ionisation encounters of
+// task 3.9 (`interact::segment`). Order in a segment (decision): the capture
+// test first, on the kinetic energy the proton brings into the segment, then,
+// if it was not captured, the segment's ionisation encounters; a capture ends
+// the walk. With no capture the walk is task 3.9's bit for bit. At the c-th
+// candidate the proton's centre-of-mass kinetic energy relative to the atom
+// is the invariant E_cm = √s − m_p c² − M c² (`cm_kev`, the proton
+// relativistic, the atom Newtonian with its MD mass M), and the
+// Coulomb_Barrier of the two nuclei is
+//
+//   V_C = 1.44 MeV·fm·Z₁Z₂/R,  R = r₀(A₁^⅓ + A₂^⅓),  r₀ = 1.2 fm
+//
+// (`barrier_kev`; Z₁ = A₁ = 1: 10.553 MeV for ¹²⁷I, 0.600 MeV for ¹H). The
+// cross section is the sharp-cutoff classical fusion one times the
+// illustrative radiative share f_γ = 10⁻² (OD15):
+//
+//   σ_pγ(E_cm) = f_γ·πR²·(1 − V_C/E_cm) for E_cm > V_C, and 0 otherwise,
+//
+// (`sigma_pg_b`, in barns, 1 b = 100 fm²) and p = 1 − exp(−σ_pγ·k/(π r_int²))
+// with the same Cross_Section_Scale k. At or below the barrier nothing is
+// drawn and the encounter is counted (`CaptureStats::below_barrier`), so no
+// thermal proton is ever captured, at any k (Req 32.5; tunnelling is
+// deferred, Future Work 5). Above it the draw is uniform(seed, Capture,
+// frame, `SUB_PROTON`, proton id, `K_CANDIDATE` + c), and a capture merges
+// the proton through `apply_op(.., AddP, Cause::NucleonCapture)` into
+// (Z + 1, N) with the electrons unchanged, so the atom's charge rises by
+// one. E* = S_p + the merge's lost kinetic energy, S_p = (M(Z, N) + m_p −
+// M(Z + 1, N))·c² from the composition masses, leaves through the same
+// cascade, or the breakup when (Z + 1, N) is unbound (p + ¹H → ²He). The
+// count and split draws take sub `SUB_PROTON` with a neutron's k, and the
+// photon directions sub `SUB_PROTON_PHOTON`. E* − S_p is the merge's lost
+// kinetic energy in the simulation's mechanics, which closes the energy; it
+// differs from E_cm by the Newtonian merge at order T²/Mc² (53 keV below it
+// for a 20 MeV proton on ²H), which moves no decision.
+//
+// The PE jump of a proton capture (the new element and charge) is booked by
+// the transport stage's `ionization` target (`pe_jump`, task 3.9), as the
+// kernel-born H⁺ of a stopped proton is: either way the proton's charge
+// enters the force field there.
+//
 // Log and counters. Each capture writes one Capture_Event (`CX_*`,
 // `MAX_CAPTURE_LOG` per frame, more counted): the CLI `NC` lines under
 // `--events`, `wasm_capture_log`, the worker's `captureLog` read. The
@@ -96,17 +138,30 @@
 // allocates.
 use super::breakup;
 use super::composition;
-use super::composition_api::{self as api, Cause, Op};
+use super::composition_api::{self as api, Cause, Op, U_C2_KJ_MOL};
 use super::decay::{self, GammaKeys, KJ_PER_KEV};
 use super::decay_products::{p_of, Recoil, Tally, MAX_GAMMAS};
 use super::interact;
 use super::ledger::Col;
-use super::particles::{self, Kind, FRAME_FS};
+use super::particles::{self, Kind, C_PM_PER_FS, FRAME_FS};
 use super::qeq::KJ_PER_EV;
 use super::rng::{self, Stream};
 use super::types::*;
 
 include!("../tables/capture.inc");
+
+/// e²/4πε₀ as the design's 1.44 MeV·fm, in keV·fm (task 3.24).
+pub const E2_KEV_FM: f64 = 1440.0;
+/// r₀ (fm) of the touching radius R = r₀(A₁^⅓ + A₂^⅓).
+pub const R0_FM: f64 = 1.2;
+/// f_γ: the illustrative radiative share of the geometric cross section (OD15).
+pub const F_GAMMA: f64 = 1e-2;
+/// fm² per barn.
+pub const FM2_PER_BARN: f64 = 100.0;
+/// Sub key of a proton's decision, γ count and split draws (a neutron's are sub 0).
+pub const SUB_PROTON: u32 = 2;
+/// Sub key of a proton capture's photon directions (a neutron's are `SUB_PHOTON`).
+pub const SUB_PROTON_PHOTON: u32 = 3;
 
 /// Interaction radius r_int (pm): the largest impact parameter of a capture.
 pub const R_INT_PM: f64 = interact::R_INT_PM;
@@ -144,12 +199,14 @@ pub const CX_Z1: usize = 6;
 pub const CX_N1: usize = 7;
 /// Impact parameter (pm).
 pub const CX_B_PM: usize = 8;
-/// The neutron's kinetic energy in the atom's frame (eV).
+/// A neutron's kinetic energy in the atom's frame, or a proton's
+/// centre-of-mass kinetic energy E_cm (eV).
 pub const CX_E_REL_EV: usize = 9;
-/// The Capture_Table σ_th (b) and the probability the draw fell below.
+/// The Capture_Table σ_th or a proton's σ_pγ(E_cm) (b, without k), and the
+/// probability the draw fell below.
 pub const CX_SIGMA_B: usize = 10;
 pub const CX_P: usize = 11;
-/// The Separation_Energy S_n and the excitation E* (keV).
+/// The Separation_Energy S_n or S_p and the excitation E* (keV).
 pub const CX_S_KEV: usize = 12;
 pub const CX_E_STAR_KEV: usize = 13;
 /// Photons emitted, the id of the first (−1 for none) and their energies (keV).
@@ -177,8 +234,9 @@ pub const CXF_ELEMENT_ROW: u32 = 32;
 /// Counters since the load: the capture part of the Observables.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CaptureStats {
-    /// Atoms within r_int of a neutron's segment (every candidate).
+    /// Atoms within r_int of a neutron's or a proton's segment (every candidate).
     pub encounters: u64,
+    /// Captures of both kinds.
     pub captured: u64,
     /// Encounters with an `np`, `na` or `nf` row (absorbed by a channel v1 does not model).
     pub other_channel: u64,
@@ -192,6 +250,10 @@ pub struct CaptureStats {
     pub unspawned: u64,
     /// Capture_Events not logged (the frame's log was full).
     pub overflow: u64,
+    /// Proton captures (task 3.24), counted in `captured` too.
+    pub protons: u64,
+    /// Proton encounters at or below the Coulomb_Barrier: no draw, no capture.
+    pub below_barrier: u64,
 }
 
 /// Capture state (`State::capture`), preallocated by `State::new`.
@@ -250,8 +312,37 @@ pub fn lookup(z: u8, n: u16) -> Lookup {
 /// `k` the Cross_Section_Scale. 1 for E = 0 (σ grows without bound).
 pub fn probability(sigma_b: f64, e_ev: f64, k: f64) -> f64 {
     let sigma_pm2 = sigma_b * libm::sqrt(E_TH_EV / e_ev) * BARN_PM2;
+    p_area(sigma_pm2, k)
+}
+
+/// 1 − exp(−σ·k/(π r_int²)) for σ in pm².
+fn p_area(sigma_pm2: f64, k: f64) -> f64 {
     -libm::expm1(-sigma_pm2 * k / (core::f64::consts::PI * R_INT_PM * R_INT_PM))
 }
+
+/// R = r₀(A₁^⅓ + A₂^⅓) (fm): the distance at which two nuclei touch.
+pub fn radius_fm(a1: u32, a2: u32) -> f64 { R0_FM * (libm::cbrt(a1 as f64) + libm::cbrt(a2 as f64)) }
+
+/// The Coulomb_Barrier V_C = 1.44 MeV·fm·Z₁Z₂/R (keV) of two nuclei (Req 32.1).
+pub fn barrier_kev(z1: u32, a1: u32, z2: u32, a2: u32) -> f64 {
+    E2_KEV_FM * (z1 * z2) as f64 / radius_fm(a1, a2)
+}
+
+/// V_C (keV) of a proton on the nucleus (Z, A): 10 553 keV for ¹²⁷I, 600 keV for ¹H.
+pub fn proton_barrier_kev(z: u8, a: u32) -> f64 { barrier_kev(1, 1, z as u32, a) }
+
+/// σ_pγ(E_cm) = f_γ·πR²·(1 − V_C/E_cm) in barns for a proton of
+/// centre-of-mass kinetic energy `e_cm_kev` on (Z, A), and 0 at or below the
+/// barrier (Req 32.2, 32.5; without the Cross_Section_Scale).
+pub fn sigma_pg_b(z: u8, a: u32, e_cm_kev: f64) -> f64 {
+    let v_c = proton_barrier_kev(z, a);
+    if !(e_cm_kev > v_c) { return 0.0; }
+    let r = radius_fm(1, a);
+    F_GAMMA * core::f64::consts::PI * r * r * (1.0 - v_c / e_cm_kev) / FM2_PER_BARN
+}
+
+/// p = 1 − exp(−σ_pγ·k/(π r_int²)) of a proton encounter, σ_pγ in barns.
+pub fn proton_probability(sigma_b: f64, k: f64) -> f64 { p_area(sigma_b * BARN_PM2, k) }
 
 /// Set the Cross_Section_Scale (finite, ≥ 0); false, changing nothing,
 /// otherwise. 1 (the tabulated cross sections) after every load; 0 turns
@@ -274,13 +365,23 @@ pub fn neutron_live(st: &State) -> bool {
     (0..p.n).any(|i| p.kind[i] == Kind::Neutron as u8)
 }
 
-/// The transport may capture this frame: a neutron lives and k > 0. Asked
-/// before a potential-energy probe (`pe_jump`), so it costs nothing otherwise.
-pub fn may_change(st: &State) -> bool { st.xs_scale > 0.0 && neutron_live(st) }
+/// `kind` is captured here: a neutron or a proton (task 3.24).
+pub fn captures(kind: Kind) -> bool { matches!(kind, Kind::Neutron | Kind::Proton) }
 
-/// The start of a transport pass: true when neutrons may be captured, after
+/// A neutron or a proton lives.
+pub fn nucleon_live(st: &State) -> bool {
+    let p = &st.particles;
+    (0..p.n).any(|i| Kind::from_code(p.kind[i]).is_some_and(captures))
+}
+
+/// The transport may capture this frame: a neutron or a proton lives and
+/// k > 0. Asked before a potential-energy probe (`pe_jump`), so it costs
+/// nothing otherwise.
+pub fn may_change(st: &State) -> bool { st.xs_scale > 0.0 && nucleon_live(st) }
+
+/// The start of a transport pass: true when nucleons may be captured, after
 /// rebuilding the cell list from the current positions unless the
-/// interactions already did (`rebuilt`).
+/// interactions already did (`rebuilt`; a proton is charged, so they did).
 pub fn begin(st: &mut State, rebuilt: bool) -> bool {
     let on = may_change(st);
     if on && !rebuilt { interact::rebuild_cells(st); }
@@ -299,52 +400,104 @@ pub fn relative_ev(st: &State, i: usize, slot: usize, u: [f64; 3]) -> f64 {
     0.5 * Kind::Neutron.rest_u() * dot(dv, dv) / KJ_PER_EV
 }
 
-/// One encounter that captures: the impact parameter (pm), the relative
-/// kinetic energy (eV), the table's σ_th (b) with its flags, and the
+/// The centre-of-mass kinetic energy (keV) of live record `i` (a proton
+/// moving along `u`) and the atom `slot`: the invariant E_cm = √s − (m + M)
+/// with m the proton's rest energy (relativistic, its kinetic energy T and
+/// momentum p along `u`) and M the atom's MD mass (Newtonian, kinetic energy
+/// K and momentum P). In the stable form E_cm = D/(√((m + M)² + D) + m + M),
+/// D = s − (m + M)² = 2MT + 2mK + K² + 2TK − 2(p·P)c², so E_cm ≈ MT/(m + M)
+/// for an atom at rest and ½μ|v_p − v_atom|² for slow bodies.
+pub fn cm_kev(st: &State, i: usize, slot: usize, u: [f64; 3]) -> f64 {
+    let b = slot * ATOM_STRIDE;
+    let (m_u, v) = (st.atoms[b + 9], vel(st, slot));
+    let (m, big) = (Kind::Proton.rest_kj(), m_u * U_C2_KJ_MOL);
+    let t = st.particles.ke[i] * KJ_PER_KEV;
+    let k = 0.5 * m_u * dot(v, v);
+    let pp = p_of(m, t) * dot(u, v) * m_u * C_PM_PER_FS * C_PM_PER_FS;
+    let d = 2.0 * big * t + 2.0 * m * k + k * k + 2.0 * t * k - 2.0 * pp;
+    let sum = m + big;
+    d / (libm::sqrt(sum * sum + d) + sum) / KJ_PER_KEV
+}
+
+/// One encounter that captures: the impact parameter (pm), the collision
+/// energy (eV; a neutron's in the atom's frame, a proton's E_cm), σ (b; the
+/// table's σ_th with its flags, or σ_pγ(E_cm) with none), and the
 /// probability the draw fell below.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Encounter { pub b_pm: f64, pub e_rel_ev: f64, pub sigma_b: f64, pub row_flags: u8, pub p: f64 }
 
-/// The capture tests of live record `i` (a neutron) on its segment
-/// [s_a, s_b) of the track p0 + u·s (see the module comment); `cand` counts
-/// the candidates of this frame's walk. True when it was captured.
+/// The draw subs of a nucleon `kind`: (decision, γ count and split; photon
+/// directions). A neutron's are task 3.23's (0, `SUB_PHOTON`), a proton's
+/// (`SUB_PROTON`, `SUB_PROTON_PHOTON`).
+pub fn subs(kind: Kind) -> (u32, u32) {
+    if kind == Kind::Proton { (SUB_PROTON, SUB_PROTON_PHOTON) } else { (0, SUB_PHOTON) }
+}
+
+/// The capture tests of live record `i` (a neutron or a proton) on its
+/// segment [s_a, s_b) of the track p0 + u·s (see the module comment);
+/// `cand` counts the candidates of this frame's walk. True when it was
+/// captured.
 #[allow(clippy::too_many_arguments)]
 pub fn segment(st: &mut State, i: usize, p0: [f64; 3], u: [f64; 3], s_a: f64, s_b: f64, first: bool,
                cand: &mut u32) -> bool {
     let (k, id) = (st.xs_scale, st.particles.id[i]);
+    let proton = st.particles.kind[i] == Kind::Proton as u8;
+    let sub = if proton { SUB_PROTON } else { 0 };
     let mut caught = false;
     interact::each_candidate(st, p0, u, s_a, s_b, first, |st, slot, b_pm, _| {
         let c = *cand;
         *cand = c.wrapping_add(1);
         st.capture.stats.encounters += 1;
-        let (sigma_b, row_flags) = match lookup(st.comp.z[slot], composition::neutrons(st, slot)) {
-            Lookup::Sigma(s, f) if s > 0.0 => (s, f),
-            Lookup::Channel(_) => { st.capture.stats.other_channel += 1; return false; }
-            Lookup::Limit(_) => { st.capture.stats.limit += 1; return false; }
-            _ => return false,
-        };
-        let e_rel_ev = relative_ev(st, i, slot, u);
-        let p = probability(sigma_b, e_rel_ev, k);
-        let draw = rng::uniform(st.rng_seed, Stream::Capture, st.frame_count, 0, id, K_CANDIDATE.wrapping_add(c));
-        if !(draw < p) { return false; }
-        caught = absorb(st, i, slot, &Encounter { b_pm, e_rel_ev, sigma_b, row_flags, p });
+        let enc = if proton { proton_encounter(st, i, slot, u, b_pm, k) } else { neutron_encounter(st, i, slot, u, b_pm, k) };
+        let Some(enc) = enc else { return false };
+        let draw = rng::uniform(st.rng_seed, Stream::Capture, st.frame_count, sub, id, K_CANDIDATE.wrapping_add(c));
+        if !(draw < enc.p) { return false; }
+        caught = absorb(st, i, slot, &enc);
         caught
     });
     caught
 }
 
-/// The number of capture photons of a product of mass number `a` (see the
-/// module comment).
-pub fn gamma_count(st: &State, id: u32, a: u32) -> usize {
+/// The neutron rule at a candidate (task 3.23): its Encounter when the
+/// Capture_Table says it may capture, else None (counted by channel or limit).
+fn neutron_encounter(st: &mut State, i: usize, slot: usize, u: [f64; 3], b_pm: f64, k: f64) -> Option<Encounter> {
+    let (sigma_b, row_flags) = match lookup(st.comp.z[slot], composition::neutrons(st, slot)) {
+        Lookup::Sigma(s, f) if s > 0.0 => (s, f),
+        Lookup::Channel(_) => { st.capture.stats.other_channel += 1; return None; }
+        Lookup::Limit(_) => { st.capture.stats.limit += 1; return None; }
+        _ => return None,
+    };
+    let e_rel_ev = relative_ev(st, i, slot, u);
+    Some(Encounter { b_pm, e_rel_ev, sigma_b, row_flags, p: probability(sigma_b, e_rel_ev, k) })
+}
+
+/// The proton rule at a candidate (task 3.24; see the module comment): its
+/// Encounter when E_cm exceeds the Coulomb_Barrier, else None, counted in
+/// `below_barrier` with no draw.
+pub fn proton_encounter(st: &mut State, i: usize, slot: usize, u: [f64; 3], b_pm: f64, k: f64) -> Option<Encounter> {
+    let z = st.comp.z[slot];
+    let a = z as u32 + composition::neutrons(st, slot) as u32;
+    let e_cm = cm_kev(st, i, slot, u);
+    let sigma_b = sigma_pg_b(z, a, e_cm);
+    if !(sigma_b > 0.0) {
+        st.capture.stats.below_barrier += 1;
+        return None;
+    }
+    Some(Encounter { b_pm, e_rel_ev: e_cm * 1e3, sigma_b, row_flags: 0, p: proton_probability(sigma_b, k) })
+}
+
+/// The number of capture photons of a product of mass number `a`, drawn on
+/// sub `sub` (see the module comment).
+pub fn gamma_count(st: &State, sub: u32, id: u32, a: u32) -> usize {
     if a <= NO_EXCITED_A { return 1; }
-    let u = rng::uniform(st.rng_seed, Stream::Capture, st.frame_count, 0, id, K_COUNT);
+    let u = rng::uniform(st.rng_seed, Stream::Capture, st.frame_count, sub, id, K_COUNT);
     1 + ((3.0 * u) as usize).min(MAX_CAPTURE_GAMMAS - 1)
 }
 
 /// The transition energies (kJ/mol) of all but the last of `n` capture
-/// photons sharing `e_star` (see the module comment).
-fn shares(st: &State, id: u32, n: usize, e_star: f64) -> [f64; MAX_CAPTURE_GAMMAS - 1] {
-    let u = |k: u32| rng::uniform(st.rng_seed, Stream::Capture, st.frame_count, 0, id, k);
+/// photons sharing `e_star`, drawn on sub `sub` (see the module comment).
+fn shares(st: &State, sub: u32, id: u32, n: usize, e_star: f64) -> [f64; MAX_CAPTURE_GAMMAS - 1] {
+    let u = |k: u32| rng::uniform(st.rng_seed, Stream::Capture, st.frame_count, sub, id, k);
     match n {
         2 => [u(K_SHARE) * e_star, 0.0],
         3 => {
@@ -356,28 +509,36 @@ fn shares(st: &State, id: u32, n: usize, e_star: f64) -> [f64; MAX_CAPTURE_GAMMA
     }
 }
 
-/// Capture live record `i` (a neutron moving along its direction) on `slot`
-/// (see the module comment): the merge, the γ cascade or the breakup, the
-/// bookings and the Capture_Event. The caller removes the neutron's record
-/// (`particles::Fate::Absorbed`). False, changing nothing, when the merge is
-/// refused or a value is not finite.
+/// Capture live record `i` (a neutron or a proton moving along its
+/// direction) on `slot` (see the module comment): the merge into (Z, N + 1)
+/// or (Z + 1, N), the γ cascade or the breakup, the bookings and the
+/// Capture_Event. The caller removes the nucleon's record
+/// (`particles::Fate::Absorbed`). False, changing nothing, for another kind,
+/// when the merge is refused (Z = 118 + p) or a value is not finite.
 pub fn absorb(st: &mut State, i: usize, slot: usize, enc: &Encounter) -> bool {
     let b = slot * ATOM_STRIDE;
     let (z0, n0) = (st.comp.z[slot], composition::neutrons(st, slot));
     let (m_old, v_old) = (st.atoms[b + 9], vel(st, slot));
     let p = &st.particles;
     let (id, kind) = (p.id[i], p.kind[i]);
+    let (nucleon, op) = match Kind::from_code(kind) {
+        Some(Kind::Neutron) => (Kind::Neutron, Op::AddN),
+        Some(Kind::Proton) => (Kind::Proton, Op::AddP),
+        _ => return false,
+    };
+    let (sub, sub_photon) = subs(nucleon);
     let u = [p.dir[3 * i], p.dir[3 * i + 1], p.dir[3 * i + 2]];
     let t_n = p.ke[i] * KJ_PER_KEV;
-    let pa = axpy([m_old * v_old[0], m_old * v_old[1], m_old * v_old[2]], p_of(Kind::Neutron.rest_kj(), t_n), u);
+    let pa = axpy([m_old * v_old[0], m_old * v_old[1], m_old * v_old[2]], p_of(nucleon.rest_kj(), t_n), u);
     if !(pa.iter().all(|x| x.is_finite()) && t_n.is_finite()) { return false; }
-    let Ok(ev) = api::apply_op(st, slot, Op::AddN, Cause::NucleonCapture) else { return false };
+    let Ok(ev) = api::apply_op(st, slot, op, Cause::NucleonCapture) else { return false };
     let m_new = st.atoms[b + 9];
     let s_n = 0.0 - ev.de_kj;
     let ke_merged = dot(pa, pa) / (2.0 * m_new);
     let e_star = s_n + (0.5 * m_old * dot(v_old, v_old) + t_n - ke_merged);
     st.ledger.add(Col::ParticleKe, 0.0 - t_n);
     st.capture.stats.captured += 1;
+    if nucleon == Kind::Proton { st.capture.stats.protons += 1; }
     let (z1, n1) = (ev.after.0, ev.after.1);
     let pos = [st.atoms[b], st.atoms[b + 1], st.atoms[b + 2]];
     let mut flags = if st.xs_scale != 1.0 { CXF_SCALED } else { 0 }
@@ -393,12 +554,12 @@ pub fn absorb(st: &mut State, i: usize, slot: usize, enc: &Encounter) -> bool {
         breakup::run_with(st, slot, from, 0.0 - e_star);
         kicked
     } else {
-        n_gamma = gamma_count(st, id, z1 as u32 + n1 as u32);
+        n_gamma = gamma_count(st, sub, id, z1 as u32 + n1 as u32);
         if n_gamma > 1 { flags |= CXF_SPLIT; }
-        let lines = shares(st, id, n_gamma, e_star);
+        let lines = shares(st, sub, id, n_gamma, e_star);
         let mut atom = Recoil { m: m_new, p: pa, ke: ke_merged };
         let mut t = Tally::new();
-        let keys = GammaKeys { stream: Stream::Capture, sub: SUB_PHOTON, slot: id, k: 0 };
+        let keys = GammaKeys { stream: Stream::Capture, sub: sub_photon, slot: id, k: 0 };
         energies = decay::gamma_cascade(st, &mut t, &mut atom, &lines[..n_gamma - 1], pos, e_star, keys);
         st.ledger.add(Col::ParticleKe, t.live_ke);
         st.ledger.add(Col::Escaped, t.escaped);
@@ -450,5 +611,29 @@ mod tests {
         assert_eq!((probability(6.15, 0.0, 1.0), probability(6.15, 1.0, 0.0)), (1.0, 0.0));
         assert!(probability(0.3326, E_TH_EV, 1e300) == 1.0);
         assert_eq!((CX_FLAGS + 1, CX_E_GAMMA + 3, K_CANDIDATE, MAX_CAPTURE_GAMMAS), (CX_STRIDE, CX_RECOIL_KEV, 4, 3));
+    }
+
+    #[test]
+    fn the_coulomb_barrier_and_the_proton_cross_section() {
+        // V_C = 1440 keV·fm × Z / (1.2 fm × (1 + A^⅓)), by hand.
+        for (z, a, want) in [(53u8, 127u32, 10_553.34), (1, 1, 600.0), (1, 3, 491.35), (17, 35, 4776.32), (11, 23, 3434.04)] {
+            let r = 1.2 * (1.0 + (a as f64).cbrt());
+            let v = proton_barrier_kev(z, a);
+            assert!((v - 1440.0 * z as f64 / r).abs() < 1e-9 * v && (v - want).abs() < 0.01, "({z}, {a}): {v}");
+        }
+        assert_eq!(barrier_kev(1, 1, 53, 127), proton_barrier_kev(53, 127));
+        assert!((barrier_kev(1, 2, 1, 3) - 1440.0 / (1.2 * (2f64.cbrt() + 3f64.cbrt()))).abs() < 1e-9, "D + T");
+        // Zero at and below the barrier, f_γ·πR² far above it, (1 − V_C/E) between.
+        let v = proton_barrier_kev(53, 127);
+        assert_eq!([sigma_pg_b(53, 127, 0.0), sigma_pg_b(53, 127, v), sigma_pg_b(53, 127, f64::NAN)], [0.0; 3]);
+        let geo = F_GAMMA * core::f64::consts::PI * radius_fm(1, 127).powi(2) / FM2_PER_BARN;
+        assert!((geo - 0.016_43).abs() < 1e-5, "f_γ·πR² {geo} b");
+        assert!((sigma_pg_b(53, 127, 2.0 * v) - 0.5 * geo).abs() < 1e-15);
+        assert!(sigma_pg_b(53, 127, v * (1.0 + 1e-12)) > 0.0);
+        let x = 0.5 * geo * BARN_PM2 * 1e9 / (core::f64::consts::PI * 1e4);
+        assert!((proton_probability(0.5 * geo, 1e9) + libm::expm1(-x)).abs() < 1e-18);
+        assert_eq!((proton_probability(geo, 0.0), proton_probability(geo, 1e300)), (0.0, 1.0));
+        assert_eq!((subs(Kind::Neutron), subs(Kind::Proton)), ((0, SUB_PHOTON), (SUB_PROTON, SUB_PROTON_PHOTON)));
+        assert!(captures(Kind::Neutron) && captures(Kind::Proton) && !captures(Kind::Alpha) && !captures(Kind::Photon));
     }
 }

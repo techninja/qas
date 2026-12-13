@@ -54,7 +54,29 @@ export function get_n_atoms(): number;
  */
 export function get_particles(): Float64Array;
 
+/**
+ * The last frame's Photon_Rays (task 3.27, Req 35.1),
+ * `tracks::RAY_STRIDE` (8) f64 each: `[x0, y0, z0, x1, y1, z1, e_ev,
+ * flags]`, the emission point, where the photon left the box, its
+ * energy in eV and flags 1 escaped, 2 absorbed, 4 scattered, 8 one of an
+ * annihilation's two photons; at most 256 a frame (more counted in
+ * `ray_overflow`). The Snapshot ray block and the `--tracks` PR lines.
+ */
+export function get_photon_rays(): Float64Array;
+
 export function get_positions(): Float64Array;
+
+/**
+ * The last frame's track vertices (subatomic task 3.27, Req 34.1),
+ * `tracks::TRACK_STRIDE` (6) f64 each: `[id, x, y, z, ke_kev, flags]`,
+ * per charged Radiation_Particle in walk order, box coordinates in pm,
+ * flags 1 start, 2 end, 4 break (a periodic face: not joined to the
+ * vertex before), 8 annihilation, 16 capture; at most 1024 a frame
+ * (more counted in the ledger's `track_overflow`). The Snapshot track
+ * block (through the Sim_Worker) and the `qas_sim --tracks` TV lines.
+ * Empty while the layer is off.
+ */
+export function get_track_verts(): Float64Array;
 
 /**
  * Pointer to the Observables `[f64; OBS_LEN]` in wasm memory:
@@ -98,8 +120,10 @@ export function wasm_atoms_born(): number;
  * `capture::CX_STRIDE` (22) f64 each: `[frame, particle, kind, slot, z0,
  * n0, z1, n1, b_pm, e_rel_ev, sigma_b, p, s_kev, e_star_kev, n_gamma,
  * first_photon, e1_kev, e2_kev, e3_kev, recoil_kev, medium_kev, flags]`
- * (particle and first_photon per-run ids, −1 for none; flags 1 capped,
- * 2 unspawned, 4 breakup, 8 split, 16 scaled, 32 element row). The
+ * (particle and first_photon per-run ids, −1 for none; for a proton,
+ * kind 5, e_rel_ev is its centre-of-mass energy and sigma_b σ_pγ, task
+ * 3.24; flags 1 capped, 2 unspawned, 4 breakup, 8 split, 16 scaled, 32
+ * element row). The
  * `qas_sim --events` NC lines. Empty while the layer is off.
  */
 export function wasm_capture_log(): Float64Array;
@@ -115,9 +139,12 @@ export function wasm_capture_row(z: number, n: number): Float64Array;
 /**
  * The capture counters since the load (task 3.23, the capture part of
  * the Observables, outside `st.obs`): `[xs_scale, captured, encounters,
- * other_channel, limit, breakups, capped, unspawned, log_overflow]`,
- * then the last Capture_Event (`wasm_capture_log` layout; zeros before
- * the first capture). The `qas_sim` `[capture]` line.
+ * other_channel, limit, breakups, capped, unspawned, log_overflow,
+ * protons, below_barrier]` (`captured` counts both kinds, `protons` the
+ * proton captures and `below_barrier` the proton encounters at or below
+ * the Coulomb_Barrier, task 3.24), then the last Capture_Event
+ * (`wasm_capture_log` layout; zeros before the first capture). The
+ * `qas_sim` `[capture]` line.
  */
 export function wasm_capture_stats(): Float64Array;
 
@@ -134,6 +161,14 @@ export function wasm_clear_trap(trap_id: number): void;
  * task 3.17). Empty while the layer is off.
  */
 export function wasm_comp_events(): Float64Array;
+
+/**
+ * The Coulomb_Barrier (keV) of a proton on the nucleus of charge `z` and
+ * mass number `a` (task 3.24, Req 32.1): V_C = 1.44 MeV·fm·Z/R with
+ * R = 1.2·(1 + A^⅓) fm, 10 553 keV for ¹²⁷I. A proton is captured only
+ * above it. Reads nothing; the Inspector's barrier line.
+ */
+export function wasm_coulomb_barrier_kev(z: number, a: number): number;
 
 /**
  * The last frame's Decay_Events (subatomic task 3.2, Req 8.3, 8.9),
@@ -177,6 +212,11 @@ export function wasm_get_cross_section_scale(): number;
  * The Decay_Clock factor.
  */
 export function wasm_get_decay_scale(): number;
+
+/**
+ * The Range_Scale.
+ */
+export function wasm_get_range_scale(): number;
 
 /**
  * Bond_Reporter thresholds of the active preset as `[report_off, report_on]`.
@@ -326,6 +366,16 @@ export function wasm_set_k_iso(k_iso: number): void;
 export function wasm_set_pair_table(data: Float64Array | number[]): void;
 
 /**
+ * Set the Range_Scale R_s (task 3.27, Req 34.2; the CLI
+ * `--range-scale`): the chamber gas is dry air of density ρ·R_s, so
+ * every charged-particle range is divided by R_s; 0 turns the slowing
+ * and the scattering off. Returns false, changing nothing, for a
+ * negative or non-finite r. The next scene load or `wasm_init` sets it
+ * back to 7.25·10⁷ (a 5 MeV α stops in 500 pm).
+ */
+export function wasm_set_range_scale(r: number): boolean;
+
+/**
  * Turn the Subatomic_Layer on or off for the loaded scene
  * (subatomic-expansion D1, the CLI `--subatomic`). The next scene load
  * or `wasm_init` sets it again from the scene and the preset. Turning it
@@ -406,6 +456,20 @@ export function wasm_tickle(slot: number, op: number): number;
  */
 export function wasm_tickle_hint(slot: number, op: number): Float64Array;
 
+/**
+ * Track vertices plus Photon_Rays of the last frame (task 3.27): the
+ * Sim_Worker reads the two blocks only when this is not 0.
+ */
+export function wasm_track_len(): number;
+
+/**
+ * The track counters since the load (task 3.27): `[range_scale, verts,
+ * rays, vert_overflow, ray_overflow, thermalised, annihilated]` (the
+ * stopped electrons that joined the medium, the stopped positrons that
+ * annihilated); the `qas_sim --tracks` `[tracks]` line.
+ */
+export function wasm_track_stats(): Float64Array;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -420,7 +484,9 @@ export interface InitOutput {
     readonly get_composition: () => [number, number];
     readonly get_n_atoms: () => number;
     readonly get_particles: () => [number, number];
+    readonly get_photon_rays: () => [number, number];
     readonly get_positions: () => [number, number];
+    readonly get_track_verts: () => [number, number];
     readonly obs_ptr: () => number;
     readonly step_frame: () => number;
     readonly transitions_len: () => number;
@@ -433,12 +499,14 @@ export interface InitOutput {
     readonly wasm_capture_stats: () => [number, number];
     readonly wasm_clear_trap: (a: number) => void;
     readonly wasm_comp_events: () => [number, number];
+    readonly wasm_coulomb_barrier_kev: (a: number, b: number) => number;
     readonly wasm_decay_log: () => [number, number];
     readonly wasm_fire_ignition: () => number;
     readonly wasm_get_align: () => number;
     readonly wasm_get_config: () => [number, number];
     readonly wasm_get_cross_section_scale: () => number;
     readonly wasm_get_decay_scale: () => number;
+    readonly wasm_get_range_scale: () => number;
     readonly wasm_get_report_thresholds: () => [number, number];
     readonly wasm_get_scene_meta: (a: number, b: number) => [number, number];
     readonly wasm_get_subatomic: () => number;
@@ -465,6 +533,7 @@ export interface InitOutput {
     readonly wasm_set_group_trap: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => number;
     readonly wasm_set_k_iso: (a: number) => void;
     readonly wasm_set_pair_table: (a: number, b: number) => void;
+    readonly wasm_set_range_scale: (a: number) => number;
     readonly wasm_set_subatomic: (a: number) => void;
     readonly wasm_set_trap: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => number;
     readonly wasm_set_volume_scale: (a: number, b: number, c: number) => number;
@@ -472,6 +541,8 @@ export interface InitOutput {
     readonly wasm_spawn_particle: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
     readonly wasm_tickle: (a: number, b: number) => number;
     readonly wasm_tickle_hint: (a: number, b: number) => [number, number];
+    readonly wasm_track_len: () => number;
+    readonly wasm_track_stats: () => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

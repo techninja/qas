@@ -281,8 +281,12 @@ fn free_decay_electrons_follow_the_beta_spectrum() {
 }
 
 /// atom_builder for `frames` frames with `s` injected before frame 2's step; the ledger rows.
-fn convert(s: Option<Spawn>, frames: u64) -> (Box<State>, Vec<[f64; ledger::LEDGER_LEN]>) {
+fn convert(s: Option<Spawn>, frames: u64) -> (Box<State>, Vec<[f64; ledger::LEDGER_LEN]>) { convert_at(s, frames, None) }
+
+/// `convert` at Range_Scale `rs` (task 3.27; None keeps the load's default).
+fn convert_at(s: Option<Spawn>, frames: u64, rs: Option<f64>) -> (Box<State>, Vec<[f64; ledger::LEDGER_LEN]>) {
     let mut st = builder();
+    if let Some(r) = rs { st.range_scale = r; }
     let mut rows = Vec::new();
     for f in 0..frames {
         if f == 2 { if let Some(s) = s { pt::inject(&mut st, &s).unwrap(); } }
@@ -329,19 +333,30 @@ fn a_thermal_proton_becomes_an_h_plus_atom_and_the_ledger_stays_closed() {
 }
 
 #[test]
-fn a_thermal_alpha_becomes_he2_and_a_fast_proton_flies_on() {
+fn a_thermal_alpha_becomes_he2_and_a_1ev_proton_stops_in_the_medium() {
     let alpha = spawn(Kind::Alpha, [1700.0, 200.0, 0.0], [0.0, 0.0, 1.0], THERMAL_KEV);
     let (st, _) = convert(Some(alpha), 3);
     let (s, b) = (7, 7 * ATOM_STRIDE);
     assert_eq!((st.comp.z[s], st.comp.n[s], st.comp.ne[s], st.el_idx[s]), (2, 2, 0, 16), "bare ⁴He");
     assert_eq!((st.atoms[b + 9].to_bits(), st.atoms[b + 10]), (Kind::Alpha.rest_u().to_bits(), 2.0), "He²⁺");
-    // 1 eV is far above 3/2 kT: the proton stays a particle and drifts.
-    let (st, _) = convert(Some(spawn(Kind::Proton, [1700.0, 200.0, 0.0], [1.0, 0.0, 0.0], 1e-3)), 10);
+    // 1 eV is far above 3/2 kT: with the medium off (Range_Scale 0, task
+    // 3.27) the proton stays a particle and drifts. The medium stops it
+    // within its first segment (its air range is far below a pm at the
+    // default Range_Scale), and it becomes H⁺.
+    let p1 = spawn(Kind::Proton, [1700.0, 200.0, 0.0], [1.0, 0.0, 0.0], 1e-3);
+    let (st, _) = convert_at(Some(p1), 10, Some(0.0));
     assert_eq!((st.particles.n, st.n_atoms, st.particles.stats.settled), (1, 7, 0));
-    // The neutron, electron and positron never stop by this rule.
+    let (st, _) = convert(Some(p1), 10);
+    assert_eq!((st.particles.n, st.n_atoms, st.particles.stats.settled), (0, 8, 1));
+    // With the medium off the neutron, electron and positron never stop by
+    // this rule; with it only the neutron flies on (an electron at rest is
+    // captured or joins the medium, a positron annihilates; task 3.27).
     for kind in [Kind::Neutron, Kind::Electron, Kind::Positron] {
-        let (st, _) = convert(Some(spawn(kind, [1700.0, 200.0, 0.0], [1.0, 0.0, 0.0], 1e-9)), 4);
+        let s = spawn(kind, [1700.0, 200.0, 0.0], [1.0, 0.0, 0.0], 1e-9);
+        let (st, _) = convert_at(Some(s), 4, Some(0.0));
         assert_eq!((st.particles.n, st.n_atoms), (1, 7), "{kind:?}");
+        let (st, _) = convert(Some(s), 4);
+        assert_eq!((st.particles.n, st.n_atoms), (usize::from(kind == Kind::Neutron), 7), "{kind:?} in the medium");
     }
 }
 

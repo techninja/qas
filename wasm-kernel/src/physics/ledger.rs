@@ -94,9 +94,11 @@ pub const LG_DECAY_OVERFLOW: usize = 14;
 /// Radiation_Particles dropped at `MAX_PARTICLES` since the load
 /// (`particles::ParticleStats::dropped`, task 3.5).
 pub const LG_PARTICLE_OVERFLOW: usize = 15;
-/// Track vertices dropped (task 3.27; 0 until then).
+/// Track vertices dropped at `tracks::MAX_TRACK_VERTS` since the load
+/// (`tracks::TrackStats::vert_overflow`, task 3.27).
 pub const LG_TRACK_OVERFLOW: usize = 16;
-/// Photon_Rays dropped (task 3.27; 0 until then).
+/// Photon_Rays dropped at `tracks::MAX_PHOTON_RAYS` since the load
+/// (`tracks::TrackStats::ray_overflow`, task 3.27).
 pub const LG_RAY_OVERFLOW: usize = 17;
 /// Column names in row order (the CLI header, the parity readers).
 pub const LEDGER_NAMES: [&str; LEDGER_LEN] = [
@@ -224,6 +226,7 @@ pub fn end_frame(st: &mut State) {
     let ke = super::integrator::total_ke(st);
     let (pe, w, cs, decay_overflow) = (st.pe, st.ext_work, st.comp_stats, st.decay_stats.overflow);
     let particle_overflow = st.particles.stats.dropped;
+    let (track_overflow, ray_overflow) = (st.tracks.stats.vert_overflow, st.tracks.stats.ray_overflow);
     let l = &mut st.ledger;
     if !l.started {
         l.started = true;
@@ -252,6 +255,8 @@ pub fn end_frame(st: &mut State) {
     for k in LG_DECAY_OVERFLOW..LEDGER_LEN { r[k] = 0.0; }
     r[LG_DECAY_OVERFLOW] = decay_overflow as f64;
     r[LG_PARTICLE_OVERFLOW] = particle_overflow as f64;
+    r[LG_TRACK_OVERFLOW] = track_overflow as f64;
+    r[LG_RAY_OVERFLOW] = ray_overflow as f64;
 }
 
 #[cfg(test)]

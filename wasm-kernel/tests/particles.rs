@@ -83,6 +83,7 @@ fn ids_are_per_run_and_records_stay_in_ascending_id() {
 #[test]
 fn ballistic_motion_is_exact() {
     let mut st = bare();
+    st.range_scale = 0.0; // the medium off (task 3.27): the task 3.5 walk, bit for bit
     let dir = [1.0, 2.0, 0.5];
     let norm = (1.0f64 + 4.0 + 0.25).sqrt();
     let slow = [(Kind::Neutron, THERMAL_KEV), (Kind::Proton, 1e-3), (Kind::Alpha, 1e-2), (Kind::Electron, 1e-6)];
@@ -123,6 +124,7 @@ fn ballistic_motion_is_exact() {
 #[test]
 fn particles_wrap_and_escape_at_one_box_diagonal() {
     let mut st = bare();
+    st.range_scale = 0.0; // the medium off (task 3.27): nothing slows before the diagonal
     (st.width_pm, st.height_pm, st.depth_pm) = (2000.0, 1200.0, 400.0);
     let b = Bounds::of(&st);
     let reach = pt::frame_reach_pm(Kind::Proton, 1e-3);
@@ -176,12 +178,15 @@ fn a_photon_leaves_at_the_first_face_and_a_2d_domain_at_its_slab() {
 /// without them to the rounding of the rest-mass column (an α is
 /// 3.6·10¹¹ kJ/mol). The α starts at y = 1000 pm: from task 3.5's (700, 450)
 /// it passed the H₂ molecule at 24 pm and, since task 3.9, ionises it
-/// (`tests/particle_interact.rs`).
+/// (`tests/particle_interact.rs`). The medium is off (task 3.27), so every
+/// charged particle reaches its diagonal; `tests/stopping.rs` books the
+/// slowing.
 #[test]
 fn escapes_are_booked_and_the_ledger_sum_stays_closed() {
     let run = |with: bool| {
         let mut st = Box::new(State::new());
         assert!(load_scene_by_id_seeded(&mut st, "atom_builder", None));
+        st.range_scale = 0.0;
         let mut rows = Vec::new();
         for f in 0..30u64 {
             if with && f == 2 {

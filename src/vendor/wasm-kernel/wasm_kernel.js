@@ -122,10 +122,44 @@ export function get_particles() {
 }
 
 /**
+ * The last frame's Photon_Rays (task 3.27, Req 35.1),
+ * `tracks::RAY_STRIDE` (8) f64 each: `[x0, y0, z0, x1, y1, z1, e_ev,
+ * flags]`, the emission point, where the photon left the box, its
+ * energy in eV and flags 1 escaped, 2 absorbed, 4 scattered, 8 one of an
+ * annihilation's two photons; at most 256 a frame (more counted in
+ * `ray_overflow`). The Snapshot ray block and the `--tracks` PR lines.
+ * @returns {Float64Array}
+ */
+export function get_photon_rays() {
+    const ret = wasm.get_photon_rays();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
  * @returns {Float64Array}
  */
 export function get_positions() {
     const ret = wasm.get_positions();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
+ * The last frame's track vertices (subatomic task 3.27, Req 34.1),
+ * `tracks::TRACK_STRIDE` (6) f64 each: `[id, x, y, z, ke_kev, flags]`,
+ * per charged Radiation_Particle in walk order, box coordinates in pm,
+ * flags 1 start, 2 end, 4 break (a periodic face: not joined to the
+ * vertex before), 8 annihilation, 16 capture; at most 1024 a frame
+ * (more counted in the ledger's `track_overflow`). The Snapshot track
+ * block (through the Sim_Worker) and the `qas_sim --tracks` TV lines.
+ * Empty while the layer is off.
+ * @returns {Float64Array}
+ */
+export function get_track_verts() {
+    const ret = wasm.get_track_verts();
     var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
     return v1;
@@ -216,8 +250,10 @@ export function wasm_atoms_born() {
  * `capture::CX_STRIDE` (22) f64 each: `[frame, particle, kind, slot, z0,
  * n0, z1, n1, b_pm, e_rel_ev, sigma_b, p, s_kev, e_star_kev, n_gamma,
  * first_photon, e1_kev, e2_kev, e3_kev, recoil_kev, medium_kev, flags]`
- * (particle and first_photon per-run ids, −1 for none; flags 1 capped,
- * 2 unspawned, 4 breakup, 8 split, 16 scaled, 32 element row). The
+ * (particle and first_photon per-run ids, −1 for none; for a proton,
+ * kind 5, e_rel_ev is its centre-of-mass energy and sigma_b σ_pγ, task
+ * 3.24; flags 1 capped, 2 unspawned, 4 breakup, 8 split, 16 scaled, 32
+ * element row). The
  * `qas_sim --events` NC lines. Empty while the layer is off.
  * @returns {Float64Array}
  */
@@ -247,9 +283,12 @@ export function wasm_capture_row(z, n) {
 /**
  * The capture counters since the load (task 3.23, the capture part of
  * the Observables, outside `st.obs`): `[xs_scale, captured, encounters,
- * other_channel, limit, breakups, capped, unspawned, log_overflow]`,
- * then the last Capture_Event (`wasm_capture_log` layout; zeros before
- * the first capture). The `qas_sim` `[capture]` line.
+ * other_channel, limit, breakups, capped, unspawned, log_overflow,
+ * protons, below_barrier]` (`captured` counts both kinds, `protons` the
+ * proton captures and `below_barrier` the proton encounters at or below
+ * the Coulomb_Barrier, task 3.24), then the last Capture_Event
+ * (`wasm_capture_log` layout; zeros before the first capture). The
+ * `qas_sim` `[capture]` line.
  * @returns {Float64Array}
  */
 export function wasm_capture_stats() {
@@ -280,6 +319,20 @@ export function wasm_comp_events() {
     var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
     return v1;
+}
+
+/**
+ * The Coulomb_Barrier (keV) of a proton on the nucleus of charge `z` and
+ * mass number `a` (task 3.24, Req 32.1): V_C = 1.44 MeV·fm·Z/R with
+ * R = 1.2·(1 + A^⅓) fm, 10 553 keV for ¹²⁷I. A proton is captured only
+ * above it. Reads nothing; the Inspector's barrier line.
+ * @param {number} z
+ * @param {number} a
+ * @returns {number}
+ */
+export function wasm_coulomb_barrier_kev(z, a) {
+    const ret = wasm.wasm_coulomb_barrier_kev(z, a);
+    return ret;
 }
 
 /**
@@ -356,6 +409,15 @@ export function wasm_get_cross_section_scale() {
  */
 export function wasm_get_decay_scale() {
     const ret = wasm.wasm_get_decay_scale();
+    return ret;
+}
+
+/**
+ * The Range_Scale.
+ * @returns {number}
+ */
+export function wasm_get_range_scale() {
+    const ret = wasm.wasm_get_range_scale();
     return ret;
 }
 
@@ -692,6 +754,21 @@ export function wasm_set_pair_table(data) {
 }
 
 /**
+ * Set the Range_Scale R_s (task 3.27, Req 34.2; the CLI
+ * `--range-scale`): the chamber gas is dry air of density ρ·R_s, so
+ * every charged-particle range is divided by R_s; 0 turns the slowing
+ * and the scattering off. Returns false, changing nothing, for a
+ * negative or non-finite r. The next scene load or `wasm_init` sets it
+ * back to 7.25·10⁷ (a 5 MeV α stops in 500 pm).
+ * @param {number} r
+ * @returns {boolean}
+ */
+export function wasm_set_range_scale(r) {
+    const ret = wasm.wasm_set_range_scale(r);
+    return ret !== 0;
+}
+
+/**
  * Turn the Subatomic_Layer on or off for the loaded scene
  * (subatomic-expansion D1, the CLI `--subatomic`). The next scene load
  * or `wasm_init` sets it again from the scene and the preset. Turning it
@@ -820,6 +897,30 @@ export function wasm_tickle(slot, op) {
  */
 export function wasm_tickle_hint(slot, op) {
     const ret = wasm.wasm_tickle_hint(slot, op);
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
+ * Track vertices plus Photon_Rays of the last frame (task 3.27): the
+ * Sim_Worker reads the two blocks only when this is not 0.
+ * @returns {number}
+ */
+export function wasm_track_len() {
+    const ret = wasm.wasm_track_len();
+    return ret >>> 0;
+}
+
+/**
+ * The track counters since the load (task 3.27): `[range_scale, verts,
+ * rays, vert_overflow, ray_overflow, thermalised, annihilated]` (the
+ * stopped electrons that joined the medium, the stopped positrons that
+ * annihilated); the `qas_sim --tracks` `[tracks]` line.
+ * @returns {Float64Array}
+ */
+export function wasm_track_stats() {
+    const ret = wasm.wasm_track_stats();
     var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
     return v1;

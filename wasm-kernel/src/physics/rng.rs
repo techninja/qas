@@ -15,17 +15,22 @@
 //! The `Particle` stream's keys (task 3.9, `interact`): the slot key is the
 //! Radiation_Particle's per-run id, which never repeats. Sub 0, k 0–1: the
 //! recombination photon of an electron capture (`interact::K_RECOMB_DIR`;
-//! an electron is captured once). Sub 0, k 2–7: reserved for later
-//! per-particle interaction draws (task 3.27's annihilation photons). Sub
-//! 1 + the segment index, k 8–9: task 3.27's multiple scattering per 25 pm
-//! segment. No two uses share a key.
+//! an electron is captured once). Sub 0, k 2–3: the direction of a stopped
+//! positron's two annihilation photons (task 3.27,
+//! `particle_stop::K_ANNIHILATION_DIR`; a positron annihilates once); k 4–7
+//! stay reserved. Sub 1 + the segment index, k 8–9: the multiple-scattering
+//! angle at the end of each 25 pm segment of a frame's walk (task 3.27,
+//! `stopping::K_SCATTER`; a particle walks once a frame). No two uses share
+//! a key.
 //!
 //! The `Capture` stream's keys (task 3.23, `capture`): the slot key is the
-//! captured nucleon's per-run particle id. Sub 0: k 1 the γ count, k 2–3 the
-//! γ energy split, k 4 + c the capture decision at the c-th atom the
-//! particle meets within r_int in this frame's walk (k 0 is unused). Sub 1:
-//! k 2j and 2j + 1 the direction of the j-th capture γ. A particle is
-//! captured at most once, so no key repeats.
+//! captured nucleon's per-run particle id. A neutron's: sub 0, k 1 the γ
+//! count, k 2–3 the γ energy split, k 4 + c the capture decision at the c-th
+//! atom the particle meets within r_int in this frame's walk (k 0 is
+//! unused); sub 1, k 2j and 2j + 1 the direction of the j-th capture γ. A
+//! proton's (task 3.24) take the same k on sub 2 (`capture::SUB_PROTON`) and
+//! sub 3 (`SUB_PROTON_PHOTON`), so the two kinds share no (sub, k) even if
+//! an id were reused. A particle is captured at most once, so no key repeats.
 
 /// Stream ids. The discriminant is part of the key, so an existing id must
 /// never be renumbered.
@@ -38,7 +43,7 @@ pub enum Stream {
     /// Characteristic and bremsstrahlung X-rays (subatomic Req 16).
     Xray = 7,
     /// Neutron and proton capture and the capture γ cascade (subatomic
-    /// task 3.23, Req 31.4, 31.9).
+    /// tasks 3.23 and 3.24, Req 31.4, 31.9, 32.5).
     Capture = 8,
 }
 
@@ -147,6 +152,12 @@ mod tests {
         assert_eq!(draw(42, Stream::Capture, 1000, 0, 17, 6), 0xc9a0_198d_c13d_fa67);
         assert_eq!(draw(42, Stream::Capture, 1000, 1, 17, 0), 0x24a5_9797_8d8e_f723);
         assert_eq!(uniform(42, Stream::Capture, 1000, 0, 17, 5), 0.021612437624832892);
+        // Task 3.24: a proton's decision (sub 2) and photon direction (sub 3)
+        // keys, from `.check/subatomic-3.24/rngRef.mjs`, which first
+        // reproduces the task 3.23 pins above.
+        assert_eq!(draw(42, Stream::Capture, 1000, 2, 17, 5), 0x8796_519f_1192_4f5f);
+        assert_eq!(draw(42, Stream::Capture, 1000, 3, 17, 0), 0x1765_5620_78f5_d60e);
+        assert_eq!(uniform(42, Stream::Capture, 1000, 2, 17, 5), 0.5296374333716553);
     }
 
     #[test]

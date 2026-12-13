@@ -322,8 +322,9 @@ impl Recoil {
 
 /// Where photon j of a γ cascade draws its direction: `rng::isotropic` on
 /// (seed, `stream`, frame, `sub`, `slot`, `k` + 2j), k and k + 1. A decay's
-/// cascade is (Decay, 0, the atom's slot, `K_GAMMA`); a capture's (task
-/// 3.23) is (Capture, `capture::SUB_PHOTON`, the nucleon's id, 0).
+/// cascade is (Decay, 0, the atom's slot, `K_GAMMA`); a neutron capture's
+/// (task 3.23) is (Capture, `capture::SUB_PHOTON`, the nucleon's id, 0) and
+/// a proton capture's (task 3.24) (Capture, `capture::SUB_PROTON_PHOTON`, …).
 #[derive(Clone, Copy, Debug)]
 pub struct GammaKeys { pub stream: Stream, pub sub: u32, pub slot: u32, pub k: u32 }
 
