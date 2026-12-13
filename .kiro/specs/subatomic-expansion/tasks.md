@@ -186,7 +186,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - Design Component 6, D7
     - _Requirements: 13.3, 13.4, 30.9_
 
-  - [~] 3.2 Implement the Decay_Engine and Decay_Clock
+  - [x] 3.2 Implement the Decay_Engine and Decay_Clock
     - `wasm-kernel/src/physics/decay.rs`: per-Nuclide λ (from the Full_Tier, or the Detailed_Tier where it has a row) and per-frame `p = −expm1(−λ·s·Δt_frame)`; keyed draws on the `Decay` stream; modes α, β⁻, β⁺, EC, γ, and β-delayed n/p as two steps; `Decay_Log` (`MAX_DECAY_LOG = 256`) with overflow counting; `st.decay_scale`; CLI `--decay-scale` and Decay_Events in `--events`; `wasm_set_decay_scale`, `wasm_decay_log`
     - Unmodelled modes (spontaneous fission, cluster emission, double β) renormalised away per OD9, with `?` branches weighted as design Component 4's revision states; a Full_Tier-only Nuclide decays ground state to ground state with a load-time β CDF cache; a decay that changes (Z, N) clears `Composition.origin`
     - Design Component 4, D5, D11
@@ -202,13 +202,13 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 13: The Decay_Clock does not change a no-decay trajectory**
     - **Validates: Requirements 9.3**
 
-  - [~] 3.5 Implement the Particle_System and transport
+  - [x] 3.5 Implement the Particle_System and transport
     - `wasm-kernel/src/physics/particles.rs`: the capped SoA (`MAX_PARTICLES = 512`) with the kinds photon, electron, positron, alpha, neutron and proton and a per-run `id`; `spawn` (drops and counts on overflow), `transport` (ballistic 25 pm segments, periodic wrap, escape to the ledger), field-off default per OD2; no step-loop allocation
     - `get_particles` export; the Snapshot particle block `[id, kind, x, y, z, ke]` (`PARTICLE_STRIDE` 6) written by `simCoreSnapshot.js` with `H.N_PARTICLES` and decoded by `simProtocolDecode.js`
     - Design Component 5, D6
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 31.1, 34.1_
 
-  - [~] 3.6 Wire decay products to particles and close conservation
+  - [x] 3.6 Wire decay products to particles and close conservation
     - `decay.rs` emits the mode's particles (α → He nucleus, β⁻ electron + escaped antineutrino, β⁺ positron, γ photon, EC); daughter (Z, N) and recoil from exact momentum balance; antineutrino as escaped energy per OD5; ledger updated
     - _Requirements: 8.4, 8.5, 8.6, 8.7, 10.1, 10.2, 10.3, 10.4, 10.5_
 
@@ -272,7 +272,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 24: Electron operations book the Ionization_Table energies and round-trip to zero**
     - **Validates: Requirements 30.4, 30.5, 30.6, 30.7, 30.9, 30.10**
 
-  - [~] 3.19 Let unbound nuclei fall apart (Unbound_Breakup)
+  - [-] 3.19 Let unbound nuclei fall apart (Unbound_Breakup)
     - `decay.rs`: the breakup loop of design Component 14 at the start of `decay::step`. Each step emits an n or a p with two-body kinematics; an unlisted (Z, N) takes the liquid-drop mass, marked Illustrative; draws are on the `Decay` stream at k = 32 + 2·step; each step writes one Decay_Event
     - From this task on, `composition_api` and capture accept unbound compositions (`unbound` is no longer returned), and the Inspector shows the breakup as decay events ("⁴H → ³H + n")
     - _Requirements: 27.5, 27.6, 27.7, 8.2_
@@ -282,7 +282,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 27: Unbound nuclei fall apart at once and conserve nucleons and charge**
     - **Validates: Requirements 27.5, 27.6, 27.7**
 
-  - [~] 3.21 Add nucleon particle behaviour
+  - [x] 3.21 Add nucleon particle behaviour
     - `particles.rs`: a neutron travels without slowing, scattering or ionisation; a proton is a charged particle with z = 1, and once stopped it becomes an H⁺ atom through the frame-boundary add-atom path, as an α becomes He²⁺
     - `decay.rs`: free-neutron β⁻ decay with t½ = 609.8 s times the Decay_Clock factor, into a proton and an electron particle with the antineutrino escaped; the Decay_Log names particle decays
     - _Requirements: 31.1, 31.2, 11.1_

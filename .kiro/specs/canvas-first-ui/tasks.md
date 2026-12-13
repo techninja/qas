@@ -807,7 +807,7 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
       - The Live_Reload_Pill shown while the loader is up is the element at its own centre, and `liveReload.test.js` passes unchanged.
     - **Validates: Requirements 44.2, 44.3, 44.4, 44.5, 44.6, 44.8, 44.9, 44.10, 44.11, 44.12, 44.13, 44.14, 44.15, 44.16, 44.17, 44.18, 44.19, 44.20, 44.21, 44.22, 44.23**
 
-- [-] 37. Checkpoint - Tablet round 2 follow-up: startup loader and gate scope
+- [x] 37. Checkpoint - Tablet round 2 follow-up: startup loader and gate scope
   - Ensure all node and browser tests pass (`node scripts/test.js node`, `node scripts/test.js browser`). The Golden_Test, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical through `npm run check`: task 36 changes no Physics_Kernel file, and the worker posts `booting` only in its browser branch
   - After the tests pass, run the File_Size_Gate over the files changed since checkpoint 35 (`git diff --name-only` against its commit, plus uncommitted changes). The gate now runs without `.check/` and covers `node scripts/spec.js code lines`, `tests`, and `imports`, plus the docs line check through `check(process.cwd(), 'docs')`
     - Decompose each changed file over its limit with the design §17 method, and re-run the tests before committing

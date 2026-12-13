@@ -20,7 +20,7 @@ Each model section ends with what is exact and what is illustrative, and a table
 
 - **Element.** The kernel row of Z. The kernel has 21 rows: the 16 page elements (H, C, N, O, F, Na, Mg, P, S, Cl, Ar, K, Ca, Fe, Br, I) plus He, Li, Be, B and Ne at indices 16–20. A Z with no row takes the Unsupported_Fallback (below).
 - **Force-field columns.** Lennard-Jones ε and σ and the ReaxFF-style columns come from the element row, so chemistry follows the new element at once.
-- **Charge.** The net charge is Z − e. The partial-charge model keeps running: `derive` shifts the partial charge and the Formal_Charge only by the change in Z − e, so an electron op changes the charge by exactly one unit.
+- **Charge.** The net charge is Z − e. The partial-charge model keeps running: `derive` shifts the partial charge and the Formal_Charge only by the change in Z − e, so an electron op changes the charge by exactly one unit. Under a preset with fixed charges (such as `baseline`) the charge an op or a decay adds since the element was set also acts across the atom's bonded 1-2 and 1-3 pairs, whose Coulomb term the bond otherwise stands for (`charge_shift.rs`, task 3.2): Na⁺ − e pulls its bonded Cl⁻ harder, and Na⁺ + e drops the bond's ionic attraction. Under a Charge_Model preset every pair already counts.
 - **Mass, Natural_Mode.** An atom loaded from a scene has N = −1 and keeps its stored mass (the standard atomic weight, or an isotope mass such as the 2.014102 u of deuterium), so existing scenes keep their bytes.
 - **Mass, explicit N.** M_atom(Z, N) + (e − Z)·m_e, with the neutral-atom mass from the Nuclide_Table and m_e = 5.48579909065×10⁻⁴ u (CODATA 2018). A (Z, N) in neither tier takes Z + N u, marked Illustrative.
 - **Bonds.** A change of element drops the slot's seeded Morse parameters, which belonged to the old element's bonds.
@@ -56,13 +56,13 @@ Six operations change one atom by one unit: `+e -e +p -p +n -n` (codes 0–5). T
 | 4 | `zAboveMax` | Z would pass 118 |
 | 5, 6 | `nNegative`, `neNegative` | nothing left to remove |
 | 7 | `neOverflow` | more than 255 electrons |
-| 8 | `noNuclide` | (Z, N) outside the range NUBASE2020 lists for that Z |
+| 8 | `noNuclide` | not returned since task 3.19 (was: (Z, N) outside the range NUBASE2020 lists for that Z) |
 | 9 | `layerOff` | the Subatomic_Layer is off |
 | 10 | `queueFull` | 64 ops already waiting |
-| 11 | `unbound` | a listed Particle_Unbound_Nuclide, such as ⁴H |
+| 11 | `unbound` | not returned since task 3.19 (was: a listed Particle_Unbound_Nuclide, such as ⁴H) |
 | 12 | `unboundAnion` | + e would make an Unbound_Anion, such as N⁻, Ar⁻ or Cl²⁻ |
 
-- **Validation.** A nucleon op is accepted when the new Z is at most 118 and the new (Z, N) has a Full_Tier ground state that is not unbound. An electron op keeps (Z, N), so it skips the nuclide check; + e is refused when it would make an anion of charge −2 or lower, or the anion of an element whose anion Ning and Lu 2022 list as unbound. An invalid op changes nothing.
+- **Validation.** A nucleon op is accepted when the new Z is from 1 to 118 and N is not negative. A (Z, N) that cannot hold together is accepted too and falls apart at the same frame boundary (Unbound_Breakup, below); tasks 11.3 and 11.4 refused it. An electron op keeps (Z, N); + e is refused when it would make an anion of charge −2 or lower, or the anion of an element whose anion Ning and Lu 2022 list as unbound. An invalid op changes nothing.
 - **Momentum.** A mass change multiplies the velocity by m_old/m_new, so m·v is kept, and the kinetic-energy change is booked as External_Work.
 - **Round trips.** The first nucleon op on a Natural_Mode atom records its origin. An op that returns the atom to that (Z, N) restores Natural_Mode and the stored mass bit for bit, so ²H + p − p gives back the deuterium stored at 2.014102 u.
 - **Events.** Each applied op writes a Composition_Event `[frame, slot, z0, n0, ne0, z1, n1, ne1, cause, dE_kj]`. For a nucleon op dE is the binding energy released, from the Nuclide_Table masses: ¹H + n → ²H gives −2.2246 MeV and ²H + p → ³He⁺ gives −5.4935 MeV (the CLI prints these as −2.146×10⁸ and −5.300×10⁸ kJ/mol). For an electron op dE comes from the Ionization_Table (below).
@@ -182,26 +182,33 @@ Add neutrons to a nucleus and at some N the last neutron is no longer bound: the
 - **Not flagged.** The long-lived proton emitters, such as ¹⁰⁵Sb (1.12 s), are ordinary radioactive entries. ⁸Be is not flagged either, because it breaks into two α particles, not by nucleon emission.
 - **Outside the listed range.** For each Z the listed ground states form one run of N with no gaps, so any (Z, N) outside it is treated as unbound. NUBASE2020 lists iodine from ¹⁰⁶I to ¹⁴⁷I; ²He, ⁸H and ¹⁴⁸I are outside their ranges.
 
-### What a refused op says
+### Unbound_Breakup: the nucleus falls apart
 
-The kernel returns `unbound` (11) for a listed resonance and `noNuclide` (8) outside the range, with a hint (`nuclides::bound_hint`, `wasm_tickle_hint`): the listed and bound N ranges, the nearest bound N, and what the nucleus sheds. The Inspector turns it into a teaching reason:
+Since task 3.19 an op that makes an unbound nucleus is accepted (tasks 11.3 and 11.4 refused it). At the frame boundary that applies it, before any decay decision, the Decay_Engine sheds one nucleon per step until the atom holds a bound nuclide (`breakup.rs`). A decay whose daughter is unbound (⁹C β⁺ → ⁹B) breaks up at the same boundary too.
+
+- **Which nucleon.** A listed resonance sheds by its first direct mode: a neutron for n to 4n, a proton for p to 3p. A (Z, N) outside the listed range sheds towards it. So ³H + n gives ⁴H → ³H + n, ⁴He + n gives ⁵He → ⁴He + n, ⁸C goes to ⁴He in four proton steps, and ¹H with ten more neutrons goes to ³H in eight neutron steps. ²He, two protons, becomes ¹H + p: the atom keeps one proton as its nucleus.
+- **Each step.** A two-body emission of a neutron or proton particle, with exact momentum balance and the decay recoil cap, from Q = (M_parent − M_daughter − m_nucleon)·c². Each step writes a Decay_Event (mode `n` or `p`, flag 256 `BREAKUP`) and a Composition_Event (cause `decay`). The atom keeps its electrons.
+- **Masses.** A listed (Z, N) takes its AME2020 mass. A (Z, N) outside the listed range takes the Bethe–Weizsäcker liquid-drop formula with Rohlf's coefficients (a_V 15.75, a_S 17.8, a_C 0.711, a_A 23.7, a_P 11.18 MeV), anchored on the last listed isotope of its Z: the formula's separation energies are added to that isotope's mass. Such a step is flagged Illustrative. ²⁶C comes out at 26.11 u.
+- **Q floor.** A step whose own Q is below 1 keV still sheds its nucleon, with 1 keV. The liquid-drop formula calls ¹⁴⁸I bound by 2.0 MeV, and ⁶Be's first proton has no energy alone (Q = −0.59 MeV). Later steps of the same breakup repay the debt, so ⁶Be → ⁵Li + p → ⁴He + p shares its 1.37 MeV 2p Q-value. What no later step repays is supplied by the ledger's `external` column. Such steps carry flag 512.
+- **Limits.** At most 64 steps per atom per frame; a longer breakup, which only a composition set by hand can need, goes on at the next boundary. The breakup runs at every Decay_Clock factor, 0 included. The atom leaves Natural_Mode: after ³H + n → ³H it holds the Nuclide_Table mass of ³H.
+- **Draws.** Step s draws its direction from the `Decay` stream at k = 32 + 2s, clear of a decay's k < 32.
+
+The Inspector shows the breakup as decay events, then why, from the kernel's hint (`nuclides::bound_hint`, `wasm_tickle_hint`) and the worker's `breakups` read:
 
 | Case | Status line |
 | --- | --- |
-| past the last bound N | "⁴H is unbound: beyond the neutron drip line it sheds a neutron at once (try ³H)" |
-| before the first bound N | "⁸C is unbound: beyond the proton drip line it sheds two protons at once (try ⁹C)" |
-| between bound isotopes | "⁵He is unbound: though inside the neutron drip line, it sheds a neutron at once (try ⁴He)" |
-| ²He | "²He is unbound: two protons with no neutron can’t hold together (try ³He)" |
-| not listed, neutron-rich | "¹⁴⁸I is not known: NUBASE2020 lists ¹⁰⁶I to ¹⁴⁷I, so here it counts as past the neutron drip line (try ¹⁴⁷I)" |
-| Z above 118 | "No element beyond oganesson (Z = 118) is known" |
+| past the last bound N | "⁴H → ³H + n. ⁴H is unbound: beyond the neutron drip line it sheds a neutron at once" |
+| two steps | "⁵H → ⁴H + n → ³H + n. ⁵H is unbound: beyond the neutron drip line it sheds two neutrons at once" |
+| between bound isotopes | "⁵He → ⁴He + n. ⁵He is unbound: though inside the neutron drip line, it sheds a neutron at once" |
+| ²He | "²He → ¹H + p. ²He is unbound: two protons with no neutron can’t hold together (liquid-drop masses, illustrative)" |
+| not listed | "¹⁴⁸I → ¹⁴⁷I + n. ¹⁴⁸I is not known: NUBASE2020 lists ¹⁰⁶I to ¹⁴⁷I, so here it counts as past the neutron drip line and sheds neutrons at once (liquid-drop masses, illustrative)" |
+| Z above 118 (refused) | "No element beyond oganesson (Z = 118) is known" |
 
-The CLI prints the same facts on its `[tickle]` line, for example `unbound (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)`.
+The liquid-drop formula fails for the lightest nuclei. It gives ²He a Q of 31 MeV, while the measured two-proton system is unbound by well under 1 MeV, so the ²He proton flies off far too fast. The Illustrative note marks it.
 
 ### Where the model and nature differ
 
 19 of the 108 resonances lie between bound isotopes rather than past the drip line: ⁵He, ⁷He, ¹⁰Li, ¹³Be, ⁹B, ¹⁶B, ¹⁸B, ²¹C, ²⁴N, ²⁵O, ²⁶O, ²⁷O, ²⁸F, ³⁰F, ³³Ne, ³⁶Na, ³⁸Na, ²⁵P and ⁸⁵Tc. The wording says so. NUBASE2020's list ends where measurements end, not where binding ends. The neutron drip line is established experimentally only for the lightest elements, up to neon, so an unlisted neutron-rich nucleus such as ¹⁴⁸I is most likely bound and β⁻-radioactive, just not made yet. That is why the text says "counts as past the drip line": it states the sandbox's rule, not a measurement.
-
-In Phase B (task 3.19, Unbound_Breakup) the kernel accepts an unbound composition and the Decay_Engine emits the excess nucleons as particles at the same frame boundary, until the atom holds a bound nuclide. A (Z, N) outside the table then takes its mass from the Bethe–Weizsäcker liquid-drop formula, marked Illustrative (OD12).
 
 ---
 
@@ -309,7 +316,7 @@ For lighter targets the barrier is lower: 0.60 MeV for p + p, 2.19 MeV for p + �
 
 - **No approach.** +n and +p skip the approach and the barrier. A slow neutron would get in as the buttons show; a free proton at room temperature would not.
 - **Energy is recorded, not released.** The kernel books the separation energy as the Composition_Event's dE: −6826 keV for ¹²⁷I + n and −8166 keV for ¹²⁷I + p (the second includes the 13.6 eV by which m_p + m_e exceeds M(¹H)). No γ ray is emitted and the atom gets no recoil.
-- **The product.** The new nuclide's mass and stability come from the Full_Tier at once, so ¹²⁸I shows its half-life and branches, but it does not decay in Phase A.
+- **The product.** The new nuclide's mass and stability come from the Full_Tier at once, so ¹²⁸I shows its half-life and branches. It does not decay in Phase A; from task 3.2 the Decay_Engine decays it while the layer is on, ground state to ground state, at its half-life times the Decay_Clock factor.
 - **The tooltip.** While the layer is on, the four nucleon buttons carry a tooltip that explains the direct placement, the slow neutron and the Coulomb barrier, computed for the selected atom ("about 10.6 MeV for ¹²⁷I"). It shows on hover, and on touch with a long press (500 ms), which does not fire the button; a tap still fires it.
 
 ### What Phase B adds
@@ -346,10 +353,10 @@ Select an atom. The section shows a stability badge, the nuclide with its net ch
 ### Things to try in atom_builder (clouds on)
 
 1. Select the lone H and press − e: a bare proton, with no cloud and "H +1" on its marker.
-2. Press + p: refused, "²He is unbound…". Press + n, then + p: ³He²⁺, "He +2", still no cloud.
+2. Press + p: "²He → ¹H + p…", and the proton flies off. Press + n, then + p: ³He²⁺, "He +2", still no cloud.
 3. Press + e twice: He⁺ with a 1s cloud, then neutral He with its closed 1s² shell.
 4. Arm iodine in the Place tool's palette, tap to place it, select it and press + p: ¹²⁸Xe, stable, drawn in xenon's colour, named Xe and tagged Unsupported. Press − p, then + n: ¹²⁸I, "radioactive · β⁻ / β⁺+EC · t½ 24.99 min".
-5. Select the tritium and press + n: refused, "⁴H is unbound: beyond the neutron drip line it sheds a neutron at once (try ³H)".
+5. Select the tritium and press + n: "⁴H → ³H + n. ⁴H is unbound: beyond the neutron drip line it sheds a neutron at once". The atom is tritium again, and a 1.2 MeV neutron leaves the box.
 
 ### From the CLI
 
@@ -362,13 +369,12 @@ Build the CLI with `cargo build --release --features cli --bin qas_sim` in `wasm
 `--tickle <frame>:<slot>:<op>` queues an op by kernel slot, and `--subatomic` turns the layer on for any scene. `--comp` prints the final composition as tab-separated `COMP slot z n ne net flags` lines on stderr, and `--events` prints the `CE` Composition_Event lines. While the layer is on, `--atoms` appends `z n ne q nuclide unsupported` to each atom line. The run above prints (tabs shown as spaces):
 
 ```
-[tickle] frame 0 slot 4 +n: unbound (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)
 COMP 2 1 1 1 0 0
 COMP 3 2 1 1 1 0
-COMP 4 1 2 1 0 6
+COMP 4 1 2 1 0 4
 ```
 
-The lone H (slot 2) became ²H, the deuterium (slot 3) became ³He⁺, and the tritium (slot 4) is unchanged, flagged natural and radioactive (2 + 4).
+The lone H (slot 2) became ²H and the deuterium (slot 3) became ³He⁺. The tritium (slot 4) became ⁴H, which shed its neutron at the same boundary, so it is ³H again, flagged radioactive (4) and no longer natural. With `--events` the breakup prints as `DE 0 0 4 1 3 1 2 … n 1.5999992699753561e3 …`: Q = 1.6 MeV, of which the neutron takes 1.2 MeV and the capped recoil leaves 0.4 MeV in the medium.
 
 ---
 
