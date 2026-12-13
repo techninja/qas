@@ -222,7 +222,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 15: The particle buffer bounds itself without stopping the run**
     - **Validates: Requirements 11.3, 11.6**
 
-  - [~] 3.9 Couple radiation to molecular dynamics and close the ledger
+  - [x] 3.9 Couple radiation to molecular dynamics and close the ledger
     - `particles::interact` at the frame boundary: ionisation by a charged particle (deposit, `apply_op(.., Ionization)` when the deposit exceeds the atom's current ionization energy from the Ionization_Table of task 3.17), electron capture (`apply_op(.., Capture)`), momentum and energy through the Impulse_Channel, the per-atom KE cap, the ledger closure, and the non-finite guard
     - Design Components 5, 6, D7
     - _Requirements: 12.1, 12.5, 12.6, 13.1, 13.2, 13.3, 13.4, 13.5_
@@ -272,7 +272,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 24: Electron operations book the Ionization_Table energies and round-trip to zero**
     - **Validates: Requirements 30.4, 30.5, 30.6, 30.7, 30.9, 30.10**
 
-  - [-] 3.19 Let unbound nuclei fall apart (Unbound_Breakup)
+  - [x] 3.19 Let unbound nuclei fall apart (Unbound_Breakup)
     - `decay.rs`: the breakup loop of design Component 14 at the start of `decay::step`. Each step emits an n or a p with two-body kinematics; an unlisted (Z, N) takes the liquid-drop mass, marked Illustrative; draws are on the `Decay` stream at k = 32 + 2·step; each step writes one Decay_Event
     - From this task on, `composition_api` and capture accept unbound compositions (`unbound` is no longer returned), and the Inspector shows the breakup as decay events ("⁴H → ³H + n")
     - _Requirements: 27.5, 27.6, 27.7, 8.2_
@@ -287,12 +287,12 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - `decay.rs`: free-neutron β⁻ decay with t½ = 609.8 s times the Decay_Clock factor, into a proton and an electron particle with the antineutrino escaped; the Decay_Log names particle decays
     - _Requirements: 31.1, 31.2, 11.1_
 
-  - [~] 3.22 Build the Capture_Table
+  - [x] 3.22 Build the Capture_Table
     - `scripts/tables/subatomic/capture.js` parses the cached NIST NCNR table (Sears 1992) into `reference/capture.subatomic.v1.json` and `wasm-kernel/src/tables/capture.inc`, with uncertainties, `limit` flags, and the `np`/`na` channel marks for ³He, ⁶Li, ¹⁰B and ¹⁴N; `check.js` covers it
     - Record the sizes of the JSON and `capture.inc` in the as-built notes, and the Wasm growth once a kernel file includes the table (task 3.23). The table is not fitted into a margin; only a gzip total above its Size_Ceiling is a flag (design D21)
     - _Requirements: 31.3, 7.4, 7.5, 26.5_
 
-  - [~] 3.23 Implement neutron capture
+  - [-] 3.23 Implement neutron capture
     - `wasm-kernel/src/physics/capture.rs`, with `Stream::Capture = 8` added to `rng.rs` with reference values. For each neutron, take the candidates within r_int = 100 pm of its segment from `st.cell_list` and capture with p = 1 − exp(−σ(E)·k/(π r_int²)), σ ∝ 1/v
     - On capture, merge the momentum into (Z, N + 1) through `apply_op(.., NucleonCapture)` (cause 5); shed E* = S_n plus the merge's lost kinetic energy through `decay::gamma_cascade` (extracted from the γ decay) as 1–3 photons
     - `st.xs_scale` with `wasm_set_cross_section_scale` and `--cross-section-scale`; captures counted in the Observables and printed as `CE` and `EV` lines; the Inspector shows the Cross_Section_Scale with an Illustrative_Marker
