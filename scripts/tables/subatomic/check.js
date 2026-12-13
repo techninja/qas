@@ -25,6 +25,9 @@
  *      against its page text, the channel marks and the Full_Tier ground
  *      states; `capture.inc` against the JSON; the JSON against a rebuild
  *      from the cached NCNR page.
+ *   7. The Stopping_Table (task 3.27, `stopping.js`): sources, rows and the
+ *      Range_Scale rule; `stopping.inc` and `src/data/stopping.js` against
+ *      the JSON; the JSON against a rebuild from the cached NIST and PDG pages.
  *
  * Exits 1 on any problem, printing each with the entry id.
  * @module scripts/tables/subatomic/check
@@ -37,6 +40,7 @@ import { emitJs, JS_PATH } from './emitJs.js';
 import { emitRust } from './emitRust.js';
 import { checkFull } from './fullCheck.js';
 import { checkIon } from './ionTier.js';
+import { checkStopping } from './stopping.js';
 import { INC_PATH, JSON_PATH, ROOT, cached, readManifest, readSource } from './sources.js';
 import { FULL_JSON_PATH } from './sourcesFull.js';
 import { validate } from './validate.js';
@@ -81,11 +85,10 @@ else {
 }
 errs.push(...checkIon({ rel, firstDiff }));
 errs.push(...checkCapture({ rel, firstDiff }));
+errs.push(...checkStopping({ rel, firstDiff }));
 if (errs.length) {
   for (const e of errs) console.error(`  ✗ ${e}`);
-  console.error(
-    `check: ${errs.length} problem(s) in the Nuclide_Table, Ionization_Table or Capture_Table`,
-  );
+  console.error(`check: ${errs.length} problem(s) in the Reference_Tables`);
   process.exit(1);
 }
 console.log(`check: Nuclide_Table OK (${rel(JSON_PATH)} ↔ ${rel(INC_PATH)}, ${rel(JS_PATH)})`);
@@ -96,3 +99,6 @@ console.log(
   'check: Ionization_Table OK (ionization.subatomic.v1.json ↔ ionization.inc, ionization*.js)',
 );
 console.log('check: Capture_Table OK (capture.subatomic.v1.json ↔ capture.inc, the NCNR page)');
+console.log(
+  'check: Stopping_Table OK (stopping.subatomic.v1.json ↔ stopping.inc, src/data/stopping.js, the NIST and PDG pages)',
+);

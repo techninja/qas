@@ -22,7 +22,10 @@
  * `reference/ionization.subatomic.v1.json`, `ionization.inc` and
  * `src/data/ionization*.js`; and the Capture_Table (task 3.22, the NCNR
  * page of Sears 1992): `reference/capture.subatomic.v1.json` and
- * `capture.inc`. Exits 1 when a table fails its checks
+ * `capture.inc`; and the Stopping_Table (task 3.27, the NIST ESTAR, PSTAR
+ * and ASTAR text output for dry air, POSTed, and the PDG air page):
+ * `reference/stopping.subatomic.v1.json`, `stopping.inc` and
+ * `src/data/stopping.js`. Exits 1 when a table fails its checks
  * (missing source or uncertainty, missing daughter, broken conservation,
  * tier disagreement, an EA sanity rule, a capture row that differs from its
  * page text), writing nothing.
@@ -43,13 +46,16 @@ import { INC_PATH, JSON_PATH, cached, fetchSources, readManifest, readSource } f
 import * as F from './sourcesFull.js';
 import { CAPTURE_JSON_PATH, fetchNcnr, ncnrCached } from './sourcesCapture.js';
 import { ION_JSON_PATH, fetchNist, nistCached } from './sourcesIon.js';
+import { STOPPING_JSON_PATH, fetchStopping, stoppingCached } from './sourcesStopping.js';
+import { stoppingJsonFromSources, stoppingOutputs } from './stopping.js';
+import { validateStopping } from './stoppingValidate.js';
 import { validate } from './validate.js';
 const offline = process.argv.includes('--offline');
 const refresh = process.argv.includes('--refresh');
 const names = new Set(sourceFiles().map((f) => f.file));
 const files = [...sourceFiles(), ...F.fullSourceFiles().filter((f) => !names.has(f.file))];
 if (offline) {
-  if (!cached(files.map((f) => f.file)) || !nistCached() || !ncnrCached()) {
+  if (!cached(files.map((f) => f.file)) || !nistCached() || !ncnrCached() || !stoppingCached()) {
     console.error('build: --offline but sources are not cached; run without --offline once');
     process.exit(1);
   }
@@ -57,6 +63,7 @@ if (offline) {
   fetchSources(files, { refresh });
   fetchNist({ refresh });
   fetchNcnr({ refresh });
+  fetchStopping({ refresh });
 }
 const doc = assemble(readSource, readManifest());
 const fullText = fullJsonFromSources(readSource, readManifest(), doc);
@@ -65,11 +72,14 @@ const ionText = ionJsonFromSources();
 const ion = JSON.parse(ionText);
 const capText = captureJsonFromSources(full);
 const cap = JSON.parse(capText);
+const stopText = stoppingJsonFromSources();
+const stop = JSON.parse(stopText);
 const errs = [
   ...validate(doc),
   ...validateFull(full, doc),
   ...validateIon(ion),
   ...validateCapture(cap, groundStateKeys(full)),
+  ...validateStopping(stop),
 ];
 if (errs.length) {
   for (const e of errs) console.error(`  ✗ ${e}`);
@@ -89,6 +99,8 @@ writeFileSync(ION_JSON_PATH, ionText);
 for (const [path, text] of ionOutputs(ion)) writeFileSync(path, text);
 writeFileSync(CAPTURE_JSON_PATH, capText);
 for (const [path, text] of captureOutputs(cap)) writeFileSync(path, text);
+writeFileSync(STOPPING_JSON_PATH, stopText);
+for (const [path, text] of stoppingOutputs(stop)) writeFileSync(path, text);
 const radioactive = doc.nuclides.filter((e) => !e.stable).length;
 console.log(
   `build: ${doc.nuclides.length} nuclides (${radioactive} radioactive) → ${JSON_PATH}, ${INC_PATH}, ${JS_PATH}`,
@@ -101,6 +113,10 @@ console.log(
 const p = cap.counts;
 console.log(
   `build: Capture_Table ${p.nuclides} nuclides (${p.with_uncertainty} with an uncertainty, ${p.limits} limits; np ${p.channels.np}, na ${p.channels.na}, nf ${p.channels.nf}), ${p.natural_elements} natural rows → ${CAPTURE_JSON_PATH}, capture.inc`,
+);
+const q = stop.counts;
+console.log(
+  `build: Stopping_Table ${q.electron} electron, ${q.proton} proton, ${q.alpha} alpha rows; Range_Scale default ${stop.range_scale.default} → ${STOPPING_JSON_PATH}, stopping.inc, src/data/stopping.js`,
 );
 console.log(
   `build: Full_Tier ${c.entries} nuclides (${c.ground_states} ground states, ${c.isomers} isomers, ${c.unbound} unbound, ${c.modes} modes) → ${F.FULL_JSON_PATH}, ${F.FULL_BIN_PATH} (${out.bin.length} B), ${F.FULL_INC_PATH}, ${F.FULL_PAGE_PATH}`,
