@@ -6,9 +6,11 @@
  * events and changes nothing before them, so a version-1 snapshot is the
  * prefix of a version-2 one with the same counts. Order: header,
  * Observables, atoms, bonds, Transition_Pairs, events, then (v2)
- * compositions and Radiation_Particles.
+ * compositions, Radiation_Particles, track vertices and Photon_Rays (the
+ * last two since task 3.27, `simProtocolTracks.js`).
  * @module sim/simProtocolLayout
  */
+import { RAY_STRIDE, TRACK_STRIDE } from './simProtocolTracks.js';
 
 /** Header field offsets (float64 index). */
 export const H = Object.freeze({
@@ -31,7 +33,8 @@ export const H = Object.freeze({
   SPEED: 16,
   ALIGN: 17,
   CMD_SEQ: 18,
-  PAD: 19,
+  /** Track vertices (v2, task 3.27; the former unused `PAD`, 0 from an older writer). */
+  N_TRACK_VERTS: 19,
   /** Layout version; 0 (never written by a version-1 writer) reads as 1. */
   VERSION: 20,
   /** Radiation_Particle records (v2; `get_particles`, subatomic task 3.5). */
@@ -41,6 +44,8 @@ export const H = Object.freeze({
    * else 0, which is also what a writer before task 1.13 leaves.
    */
   SUBATOMIC: 22,
+  /** Photon_Rays (v2, task 3.27; 0 from an older writer). */
+  N_PHOTON_RAYS: 23,
 });
 export const HEADER_LEN = 24;
 /** Layout version the worker writes in `H.VERSION`. */
@@ -128,12 +133,12 @@ export const snapshotLenV1 = (nAtoms, nBonds, nTrans, nEvents) =>
 /**
  * Float64 length of a (version-2) snapshot with these counts.
  * @param {number} nAtoms @param {number} nBonds @param {number} nTrans @param {number} nEvents
- * @param {number} [nParticles]
+ * @param {number} [nParticles] @param {number} [nVerts] @param {number} [nRays]
  */
-export const snapshotLen = (nAtoms, nBonds, nTrans, nEvents, nParticles = 0) =>
-  snapshotLenV1(nAtoms, nBonds, nTrans, nEvents) +
-  nAtoms * COMP_STRIDE +
-  nParticles * PARTICLE_STRIDE;
+// prettier-ignore
+export const snapshotLen = (nAtoms, nBonds, nTrans, nEvents, nParticles = 0, nVerts = 0, nRays = 0) =>
+  snapshotLenV1(nAtoms, nBonds, nTrans, nEvents) + nAtoms * COMP_STRIDE + nParticles * PARTICLE_STRIDE +
+  nVerts * TRACK_STRIDE + nRays * RAY_STRIDE;
 
 /** Layout version of snapshot `buf`: `H.VERSION`, or 1 when unset. @param {Float64Array} buf */
 export const snapshotVersion = (buf) => (buf[H.VERSION] >= 2 ? buf[H.VERSION] : 1);

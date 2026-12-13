@@ -12,10 +12,13 @@ import {
   TRANS_STRIDE,
   EVENT_STRIDE,
   PARTICLE_STRIDE,
+  RAY_STRIDE,
+  TRACK_STRIDE,
   VERSION,
   snapshotLen,
 } from './simProtocol.js';
 import { WB } from './simCoreReads.js';
+import { takeTracks } from './simCoreTracks.js';
 
 const MAX_TRANSITIONS = 512;
 const NO_PARTICLES = new Float64Array(0);
@@ -41,6 +44,12 @@ function gather(wasm, memory) {
   return { kin, props, formal, slots, bonds, trans, nTrans, obs, comp, layer, parts };
 }
 
+/** The track vertices and Photon_Rays since the previous snapshot (task 3.27), and their counts. */
+function tracksOf(c) {
+  const t = takeTracks(c);
+  return { ...t, nv: t.verts.length / TRACK_STRIDE, nr: t.rays.length / RAY_STRIDE };
+}
+
 /** Write the snapshot header; `g` the kernel reads (layer state, particles). */
 function fillHeader(f, st, n, nb, nTrans, ne, off, on, g) {
   f[H.EPOCH] = st.epoch;
@@ -64,6 +73,8 @@ function fillHeader(f, st, n, nb, nTrans, ne, off, on, g) {
   f[H.VERSION] = VERSION;
   f[H.N_PARTICLES] = g.parts.length / PARTICLE_STRIDE;
   f[H.SUBATOMIC] = g.layer ? 1 : 0;
+  f[H.N_TRACK_VERTS] = g.tracks.nv;
+  f[H.N_PHOTON_RAYS] = g.tracks.nr;
 }
 
 /**
@@ -74,14 +85,15 @@ function fillHeader(f, st, n, nb, nTrans, ne, off, on, g) {
  */
 export function snapshot(c) {
   const { wasm, st, slotToId } = c;
-  const g = gather(wasm, c.memory);
+  const g = { ...gather(wasm, c.memory), tracks: tracksOf(c) };
   const n = g.slots.length;
   const nb = g.bonds.length / WB;
   const ne = c.events.length / EVENT_STRIDE;
   const ev = c.events;
   c.events = [];
   const [off, on] = wasm.wasm_get_report_thresholds?.() ?? [0.25, 0.55];
-  const len = snapshotLen(n, nb, g.nTrans, ne, g.parts.length / PARTICLE_STRIDE);
+  const np = g.parts.length / PARTICLE_STRIDE;
+  const len = snapshotLen(n, nb, g.nTrans, ne, np, g.tracks.nv, g.tracks.nr);
   /** @param {Float64Array} f */
   const fill = (f) => {
     fillHeader(f, st, n, nb, g.nTrans, ne, off, on, g);
@@ -110,7 +122,10 @@ export function snapshot(c) {
     }
     for (let k = 0; k < ev.length; k++) f[o + k] = ev[k];
     f.set(g.comp, o + ev.length); // the composition block, in atom-record order
-    f.set(g.parts, o + ev.length + g.comp.length); // then the Radiation_Particle block
+    o += ev.length + g.comp.length;
+    f.set(g.parts, o); // then the Radiation_Particle block
+    f.set(g.tracks.verts, o + g.parts.length); // the track vertices and Photon_Rays (task 3.27)
+    f.set(g.tracks.rays, o + g.parts.length + g.tracks.verts.length);
   };
   return { len, fill };
 }

@@ -1,0 +1,108 @@
+/**
+ * Sim_Worker core: the track vertices and Photon_Rays (subatomic-expansion
+ * task 3.27, Req 34.1, 35.1) and the Range_Scale command.
+ *
+ * The kernel keeps one frame's vertices and rays (`get_track_verts`,
+ * `get_photon_rays`); the worker may step several frames between two
+ * snapshots, and an MeV track appears whole in the frame its particle is
+ * born, so after every step `collectTracks` appends them to the core's
+ * record, reading the two exports only when `wasm_track_len` is not 0 (one
+ * call returning a number per step otherwise, as `wasm_atoms_born`). The
+ * snapshot hands the record over and clears it (`takeTracks`, as the bond
+ * events), keeping at most `MAX_SNAP_TRACK_VERTS` vertices and
+ * `MAX_SNAP_PHOTON_RAYS` rays; more are dropped and counted (`trackInfo`). A
+ * load starts a new epoch and drops the record. Merged into
+ * `simCoreParticleCmds.js`. Relative imports only (worker scope).
+ * @module sim/simCoreTracks
+ */
+import {
+  MAX_SNAP_PHOTON_RAYS,
+  MAX_SNAP_TRACK_VERTS,
+  RAY_STRIDE,
+  TRACK_STRIDE,
+} from './simProtocolTracks.js';
+
+/** The core's record for the current epoch. @param {any} c */
+function record(c) {
+  if (c.st.tracks?.epoch !== c.st.epoch)
+    c.st.tracks = { epoch: c.st.epoch, verts: [], rays: [], dropped: [0, 0] };
+  return c.st.tracks;
+}
+
+/** Append `flat` to `list` up to `cap` numbers; count the records dropped in `dropped[k]`. */
+function append(t, list, flat, cap, stride, k) {
+  const room = Math.max(0, Math.min(flat.length, cap - list.length));
+  for (let i = 0; i < room; i++) list.push(flat[i]);
+  t.dropped[k] += (flat.length - room) / stride;
+}
+
+/** After a step: keep the frame's vertices and rays for the next snapshot. @param {any} c */
+export function collectTracks(c) {
+  if (!(c.wasm.wasm_track_len?.() > 0)) return;
+  const t = record(c);
+  append(
+    t,
+    t.verts,
+    c.wasm.get_track_verts(),
+    MAX_SNAP_TRACK_VERTS * TRACK_STRIDE,
+    TRACK_STRIDE,
+    0,
+  );
+  append(t, t.rays, c.wasm.get_photon_rays(), MAX_SNAP_PHOTON_RAYS * RAY_STRIDE, RAY_STRIDE, 1);
+}
+
+/** For a snapshot: the vertices and rays since the previous one, handed over. @param {any} c */
+export function takeTracks(c) {
+  const t = record(c);
+  const out = { verts: t.verts, rays: t.rays };
+  [t.verts, t.rays] = [[], []];
+  return out;
+}
+
+/** The reads of this module: not logged (`simCore.js` READS). */
+export const TRACK_READS = ['trackVerts', 'photonRays', 'trackInfo'];
+
+/** @type {Record<string, (c: any, cmd: any) => any>} */
+export const TRACK_COMMANDS = {
+  /**
+   * Set the Range_Scale `scale` (finite, ≥ 0; 0 turns the charged
+   * particles' slowing and scattering off), as the CLI `--range-scale` and
+   * the Commands_File `rangeScale` entry do. It lasts until the next load or
+   * reset, which set it back to the default 7.25·10⁷. Returns `{ ok, scale }`:
+   * ok false, nothing changed, for a negative or non-finite scale.
+   */
+  rangeScale(c, cmd) {
+    const ok = c.wasm.wasm_set_range_scale(Number(cmd.scale));
+    return { ok, scale: c.wasm.wasm_get_range_scale() };
+  },
+  /**
+   * Read: the last frame's track vertices, `TRACK_STRIDE` numbers each (the
+   * `qas_sim --tracks` TV lines); stamped `atFrame: k`, those of the step to
+   * frame k. Empty while the layer is off or for an older build.
+   */
+  trackVerts: (c) => Array.from(c.wasm.get_track_verts?.() ?? []),
+  /** Read: the last frame's Photon_Rays, `RAY_STRIDE` numbers each (the PR lines). */
+  photonRays: (c) => Array.from(c.wasm.get_photon_rays?.() ?? []),
+  /**
+   * Read: `{ rangeScale, verts, rays, vertOverflow, rayOverflow,
+   * thermalised, annihilated, snapshotDropped: [verts, rays] }`, the
+   * kernel's counters since the load (`wasm_track_stats`) and the worker's
+   * drops at the snapshot caps since the load.
+   */
+  trackInfo(c) {
+    const s = Array.from(c.wasm.wasm_track_stats?.() ?? []);
+    const names = [
+      'rangeScale',
+      'verts',
+      'rays',
+      'vertOverflow',
+      'rayOverflow',
+      'thermalised',
+      'annihilated',
+    ];
+    return {
+      ...Object.fromEntries(names.map((k, i) => [k, s[i] ?? 0])),
+      snapshotDropped: [...record(c).dropped],
+    };
+  },
+};

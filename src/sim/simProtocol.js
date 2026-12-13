@@ -22,5 +22,6 @@
  * @module sim/simProtocol
  */
 export * from './simProtocolLayout.js';
+export * from './simProtocolTracks.js';
 export * from './simProtocolDecode.js';
 export * from './simTripleBuffer.js';

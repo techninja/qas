@@ -62,6 +62,8 @@ test('spawned particles round-trip through the Snapshot block, ascending id', ()
   ];
   const { core, replies } = withSpawns([NEUTRON, alpha, photon, slow, ...bad]);
   assert.deepEqual(replies, [0, 1, 2, 3, 'badKind', 'badDirection', 'badEnergy']);
+  // The medium off (task 3.27): nothing slows, so the α reaches its diagonal and the proton drifts.
+  core.submit({ type: 'rangeScale', scale: 0 });
   const before = snap(core);
   assert.equal(before.nParticles, 4, 'spawned at the boundary, not yet moved');
   core.submit({ type: 'step', n: 1 });
@@ -127,12 +129,13 @@ test(
   () => {
     const electron = { ...NEUTRON, kind: 'electron', ke: 1e-6, dy: 1 };
     const { core } = withSpawns([NEUTRON, electron]);
+    core.submit({ type: 'rangeScale', scale: 0 }); // the medium off: the slow electron drifts (task 3.27)
     /** @type {number[]} */
     let read = [];
     core.submit({ type: 'step', n: 3 });
     core.submit({ type: 'particles' }, (v) => (read = v));
     const spec = (m) => `0:${m.kind}:${m.x},${m.y},${m.z}:${m.dx},${m.dy},${m.dz}:${m.ke}`;
-    const args = ['atom_builder', '3', '--particles', '--no-timing', '--particle', spec(NEUTRON)];
+    const args = ['atom_builder', '3', '--particles', '--no-timing', '--range-scale', '0', '--particle', spec(NEUTRON)]; // prettier-ignore
     const cli = spawnSync(BIN, [...args, '--particle', spec(electron)], { encoding: 'utf8' });
     assert.equal(cli.status, 0, cli.stderr);
     const p = cli.stderr.split('\n').filter((l) => l.startsWith('P\t3\t'));

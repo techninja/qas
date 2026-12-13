@@ -16,6 +16,8 @@ import {
   PARTICLE_F,
   PARTICLE_KINDS,
   PARTICLE_STRIDE,
+  RAY_STRIDE,
+  TRACK_STRIDE,
   VERSION,
   createTripleBuffer,
   tripleWriter,
@@ -89,13 +91,40 @@ test('decode splits header, Observables and records', () => {
   assert.deepEqual([...s.events], [0, 0, -1]);
 });
 
-/** A version-2 snapshot of 2 atoms, 1 bond, 1 event, `np` particles; every value its index. */
-function v2(np) {
-  const f = new Float64Array(snapshotLen(2, 1, 0, 1, np)).map((_, i) => i);
+/**
+ * A version-2 snapshot of 2 atoms, 1 bond, 1 event, `np` particles, `nv`
+ * track vertices and `nr` Photon_Rays; every other value its index.
+ */
+function v2(np, nv = 0, nr = 0) {
+  const f = new Float64Array(snapshotLen(2, 1, 0, 1, np, nv, nr)).map((_, i) => i);
   Object.assign(f, { [H.N_ATOMS]: 2, [H.N_BONDS]: 1, [H.N_TRANS]: 0, [H.N_EVENTS]: 1 });
   Object.assign(f, { [H.SPEED]: 1, [H.VERSION]: VERSION, [H.N_PARTICLES]: np });
-  return f;
+  return Object.assign(f, { [H.N_TRACK_VERTS]: nv, [H.N_PHOTON_RAYS]: nr });
 }
+
+test('task 3.27: the track vertices and Photon_Rays follow the particles; free header slots', () => {
+  // 19 was the unused PAD and 23 the last header slot: neither collides with VERSION,
+  // N_PARTICLES or SUBATOMIC, and a writer from before the task left both at 0.
+  const used = Object.values(H);
+  assert.equal(new Set(used).size, used.length, 'no two header fields share an index');
+  assert.ok(Math.max(...used) < HEADER_LEN);
+  assert.deepEqual([H.N_TRACK_VERTS, H.N_PHOTON_RAYS, H.VERSION, H.N_PARTICLES, H.SUBATOMIC], [19, 23, 20, 21, 22]); // prettier-ignore
+  assert.deepEqual([TRACK_STRIDE, RAY_STRIDE], [6, 8]);
+  const f = v2(2, 3, 1);
+  const s = decodeSnapshot(f);
+  const at = snapshotLenV1(2, 1, 0, 1) + 2 * COMP_STRIDE + 2 * PARTICLE_STRIDE;
+  assert.deepEqual([s.nParticles, s.nTrackVerts, s.nPhotonRays], [2, 3, 1]);
+  assert.deepEqual([...s.trackVerts], [...f.subarray(at, at + 3 * TRACK_STRIDE)]);
+  assert.deepEqual([...s.photonRays], [...f.subarray(at + 3 * TRACK_STRIDE, f.length)]);
+  assert.equal(
+    s.particles.length,
+    2 * PARTICLE_STRIDE,
+    'the particle block ends where the tracks start',
+  );
+  // A v2 snapshot from before the task: both counts 0, both blocks empty.
+  const old = decodeSnapshot(v2(2));
+  assert.deepEqual([old.nTrackVerts, old.trackVerts.length, old.nPhotonRays, old.photonRays.length], [0, 0, 0, 0]); // prettier-ignore
+});
 
 test('version 2: one composition record per atom, then the particles, after the events', () => {
   assert.equal(VERSION, 2);
@@ -122,8 +151,13 @@ test('a version-1 snapshot decodes as before, with no composition or particles (
     f[H.N_PARTICLES] = 0;
     const s = decodeSnapshot(f);
     assert.deepEqual([s.version, s.comp, s.particles, s.nParticles], [1, null, null, 0]);
+    assert.deepEqual(
+      [s.trackVerts, s.photonRays, s.nTrackVerts, s.nPhotonRays],
+      [null, null, 0, 0],
+    );
+    const v2Only = ['version', 'comp', 'particles', 'nParticles', 'trackVerts', 'photonRays'];
     for (const [k, v] of Object.entries(s)) {
-      if (['version', 'comp', 'particles', 'nParticles'].includes(k)) continue;
+      if (v2Only.includes(k)) continue;
       const want = full[k];
       assert.deepEqual(ArrayBuffer.isView(v) ? [...v] : v, ArrayBuffer.isView(want) ? [...want] : want, k); // prettier-ignore
     }

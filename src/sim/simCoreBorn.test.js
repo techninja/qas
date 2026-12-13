@@ -42,6 +42,7 @@ const ids = (s) => Array.from({ length: s.nAtoms }, (_, k) => s.atoms[k * ATOM_S
 test('a stopped proton and α become atoms whose ids the Snapshot and the page mirror carry', () => {
   const core = createSimCore(kernel, () => out.memory);
   core.submit({ type: 'loadScene', id: 'atom_builder', idBase: BASE });
+  ask(core, { type: 'rangeScale', scale: 0 }); // the medium off (task 3.27): the 1 eV proton flies on
   const spawned = [
     ask(core, { type: 'particle', kind: 'proton', ...SLOW }),
     ask(core, { type: 'particle', kind: 'alpha', ...SLOW, x: 1500 }),

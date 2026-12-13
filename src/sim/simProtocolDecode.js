@@ -15,6 +15,7 @@ import {
   PARTICLE_STRIDE,
   snapshotVersion,
 } from './simProtocolLayout.js';
+import { RAY_STRIDE, TRACK_STRIDE } from './simProtocolTracks.js';
 
 /**
  * @typedef {object} Snapshot
@@ -49,13 +50,21 @@ import {
  *   ascending id (subatomic task 3.5); null in a version-1 snapshot.
  * @property {boolean} subatomic  The Subatomic_Layer is on (`H.SUBATOMIC`);
  *   false in a version-1 snapshot.
+ * @property {number} nTrackVerts  Track vertices since the previous snapshot (task 3.27).
+ * @property {Float64Array | null} trackVerts  stride TRACK_STRIDE, `[id, x, y, z,
+ *   ke, flags]` (`TRACK_F`, `TRACK_FLAG`), each frame's in step order; null in
+ *   a version-1 snapshot, empty from a writer before task 3.27.
+ * @property {number} nPhotonRays  Photon_Rays since the previous snapshot.
+ * @property {Float64Array | null} photonRays  stride RAY_STRIDE, `[x0, y0, z0, x1,
+ *   y1, z1, eEv, flags]` (`RAY_F`, `RAY_FLAG`); null in a version-1 snapshot.
  */
 
 /**
  * Decode a snapshot of version 1 or 2. The typed arrays are subarray views
  * into `buf`: copy them if the buffer can be overwritten before use. Every
  * field of a version-1 snapshot keeps its name and meaning; version 2 adds
- * `comp` and `particles`, which are null for a version-1 snapshot (Req 5.2).
+ * `comp`, `particles` and (task 3.27) `trackVerts` and `photonRays`, which
+ * are null for a version-1 snapshot (Req 5.2).
  * A later version that appends further blocks decodes as version 2.
  * @param {Float64Array} buf
  * @returns {Snapshot}
@@ -81,6 +90,9 @@ export function decodeSnapshot(buf) {
   const nParticles = v2 ? buf[H.N_PARTICLES] : 0;
   const comp = v2 ? take(nAtoms * COMP_STRIDE) : null;
   const particles = v2 ? take(nParticles * PARTICLE_STRIDE) : null;
+  const [nTrackVerts, nPhotonRays] = v2 ? [buf[H.N_TRACK_VERTS], buf[H.N_PHOTON_RAYS]] : [0, 0];
+  const trackVerts = v2 ? take(nTrackVerts * TRACK_STRIDE) : null;
+  const photonRays = v2 ? take(nPhotonRays * RAY_STRIDE) : null;
   const speed = buf[H.SPEED];
   return {
     epoch: buf[H.EPOCH],
@@ -110,5 +122,9 @@ export function decodeSnapshot(buf) {
     nParticles,
     particles,
     subatomic: v2 && buf[H.SUBATOMIC] === 1,
+    nTrackVerts,
+    trackVerts,
+    nPhotonRays,
+    photonRays,
   };
 }

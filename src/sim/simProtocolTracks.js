@@ -1,0 +1,38 @@
+/**
+ * Sim_Worker snapshot layout of the track vertices and Photon_Rays
+ * (subatomic-expansion task 3.27, Req 34.1, 35.1; design Components 9, 19).
+ * The two blocks follow the Radiation_Particle block of a version-2
+ * snapshot; `H.N_TRACK_VERTS` (19, the former `PAD`) and `H.N_PHOTON_RAYS`
+ * (23) count them, and a writer from before the task leaves both at 0, so
+ * `VERSION` stays 2. A snapshot carries the vertices and rays of every frame
+ * stepped since the previous snapshot, in step order, up to
+ * `MAX_SNAP_TRACK_VERTS` and `MAX_SNAP_PHOTON_RAYS` (more are dropped and
+ * counted by the worker). Relative imports only (worker scope).
+ * @module sim/simProtocolTracks
+ */
+
+/** Track vertex (`get_track_verts`, `tracks::TRACK_STRIDE`): id, x, y, z (pm), ke (keV), flags. */
+export const TRACK_STRIDE = 6;
+/** Field offsets inside a track vertex. */
+export const TRACK_F = Object.freeze({ ID: 0, X: 1, KE: 4, FLAGS: 5 });
+/**
+ * Track vertex flags (`tracks::TV_*`): the birth point; the last point of a
+ * particle gone or stopped; not joined to the previous vertex of its id (a
+ * periodic face); a positron's annihilation; a capture.
+ */
+export const TRACK_FLAG = Object.freeze({
+  START: 1,
+  END: 2,
+  BREAK: 4,
+  ANNIHILATION: 8,
+  CAPTURE: 16,
+});
+/** Photon_Ray (`get_photon_rays`, `tracks::RAY_STRIDE`): x0, y0, z0, x1, y1, z1 (pm), e (eV), flags. */
+export const RAY_STRIDE = 8;
+/** Field offsets inside a Photon_Ray. */
+export const RAY_F = Object.freeze({ X0: 0, X1: 3, E_EV: 6, FLAGS: 7 });
+/** Photon_Ray flags (`tracks::PR_*`): left the box; absorbed; scattered; an annihilation photon. */
+export const RAY_FLAG = Object.freeze({ ESCAPED: 1, ABSORBED: 2, SCATTERED: 4, ANNIHILATION: 8 });
+/** Vertices and rays a snapshot carries at most (the kernel's per-frame caps). */
+export const MAX_SNAP_TRACK_VERTS = 1024;
+export const MAX_SNAP_PHOTON_RAYS = 256;

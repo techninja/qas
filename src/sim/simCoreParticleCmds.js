@@ -5,8 +5,9 @@
  * `particle` entry do; `particles` reads the live particles
  * (`get_particles`, the `qas_sim --particles` P lines), `bornAtoms` the
  * atoms the kernel made from stopped protons and α particles (task 3.21),
- * `interactLog` the Particle_Interactions of the last frame (task 3.9), and
- * the neutron capture commands of `simCoreCaptureCmds.js` (task 3.23).
+ * `interactLog` the Particle_Interactions of the last frame (task 3.9), the
+ * neutron capture commands of `simCoreCaptureCmds.js` (task 3.23), and the
+ * track and Range_Scale commands of `simCoreTracks.js` (task 3.27).
  * With `atFrame: f` the core applies either before frame f+1 is stepped
  * (`simCore.js` `applyDue`). The Snapshot carries the same records in its
  * particle block (`simCoreSnapshot.js`). Relative imports only (worker scope has no import map).
@@ -14,6 +15,7 @@
  */
 import { PARTICLE_KINDS } from './simProtocolLayout.js';
 import { CAPTURE_COMMANDS, CAPTURE_READS } from './simCoreCaptureCmds.js';
+import { TRACK_COMMANDS, TRACK_READS } from './simCoreTracks.js';
 /**
  * `particle` replies for a refused spawn, by `wasm_spawn_particle`'s −code
  * (`particles::SpawnError`); a spawn that is not refused replies its id.
@@ -83,9 +85,10 @@ export const PARTICLE_COMMANDS = {
    */
   interactLog: (c) => Array.from(c.wasm.wasm_interact_log?.() ?? []),
   ...CAPTURE_COMMANDS, // neutron capture (task 3.23)
+  ...TRACK_COMMANDS, // tracks, Photon_Rays and the Range_Scale (task 3.27)
 };
 /** The reads of this module: not logged (`simCore.js` READS). */
-export const PARTICLE_READS = ['particles', 'bornAtoms', 'interactLog', ...CAPTURE_READS];
+export const PARTICLE_READS = ['particles', 'bornAtoms', 'interactLog', ...CAPTURE_READS, ...TRACK_READS]; // prettier-ignore
 /** f64 per Interaction_Event (`interact::IX_STRIDE`, task 3.9). */
 export const INTERACT_STRIDE = 15;
 /** Interaction_Event columns in kernel order (`interact::IX_*`). */
