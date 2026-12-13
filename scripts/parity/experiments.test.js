@@ -4,10 +4,10 @@
  * for generated scenes, seeds, presets, frame counts ≤ 300 and lists of
  * timestamped user commands. Compared per case: the final state hash and
  * the Product_Counts of all three legs, and the Product_Counts of the
- * snapshot mirrored into SimState. The Decay_Log and partial charges named
- * by Property 3 do not exist in the kernel yet (Phases B and C); their
- * tasks add them to `caseLegs.js` and here. The Composition_Events are
- * compared by Property 6 below.
+ * snapshot mirrored into SimState. The Composition_Events and, since
+ * subatomic task 3.2, the Decay_Log are compared by Property 6 below, whose
+ * cases set a Decay_Clock; the partial charges named by Property 3 are left
+ * to Phase C.
  *
  * User commands are the ones the page sends and `qas_sim --commands`
  * replays: bath (temperature and Morse scale), γ, preset change, and the
@@ -29,7 +29,11 @@
  * the mirrored final Snapshot; every Composition_Event, dE included (CE
  * lines, `wasm_comp_events` after each step, worker `compEvents` reads);
  * every frame's Energy-ledger row (LG lines, `wasm_ledger`, worker `ledger`
- * reads; task 3.1); and the rejection codes. The Wasm_Build leg runs a second time in this process,
+ * reads; task 3.1); every Decay_Event under the case's `decayScale` (DE
+ * lines, `wasm_decay_log`, worker `decayLog` reads; task 3.2); every frame's
+ * Radiation_Particle buffer after up to 3 generated `particle` spawns (P
+ * lines, `get_particles`, worker `particles` reads; task 3.5); and the
+ * rejection codes and spawn replies. The Wasm_Build leg runs a second time in this process,
  * whose module has run every earlier case, and must give the same result
  * (Property 7's Wasm half). Failures shrink (toward atom_builder, 1 frame,
  * fewer commands); a failing case prints its first difference.
@@ -49,6 +53,7 @@ import { caseArb, compCaseArb, sceneTable } from './caseArb.js';
 import { expectsApplied } from './caseCommands.js';
 import { compReplyMismatch, legsCompMismatch } from './compareComp.js';
 import { decodeRows } from './composition.js';
+import { particleReplyMismatch } from './particles.js';
 import { loadWasm } from '../validate/tests/parityWasm.js';
 const w = existsSync(BIN) ? await loadWasm() : null;
 const skip = !existsSync(BIN)
@@ -91,11 +96,18 @@ test(
   },
 );
 
-/** A child leg's hex rows as numbers; worker rows by load index → kernel slot. */
+/**
+ * A child leg's hex rows as numbers; worker rows by load index → kernel slot.
+ * A kernel-born atom's row (task 3.21) already holds its kernel slot, past
+ * the load slots since no case removes an atom.
+ */
 const plain = (leg, slots = null) => ({
-  comp: decodeRows(leg.comp).map((r) => (slots ? [slots[r[0]], ...r.slice(1)] : r)),
+  comp: decodeRows(leg.comp).map((r) => (slots ? [slots[r[0]] ?? r[0], ...r.slice(1)] : r)),
   events: decodeRows(leg.events),
   ledger: decodeRows(leg.ledger),
+  decays: decodeRows(leg.decays),
+  particles: decodeRows(leg.particles),
+  born: decodeRows(leg.born),
 });
 
 // Feature: subatomic-expansion, Property 6: CLI, Wasm, and Worker give bitwise-equal results
@@ -106,7 +118,7 @@ test(
   async (t) => {
     const slotsOf = new Map(scenes().map((s) => [s.id, s.slots]));
     const t0 = performance.now();
-    const stats = { runs: 0, events: 0, ledger: 0, rejected: 0, builder: 0 };
+    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, particles: 0, spawns: 0, rejected: 0, builder: 0, born: 0 }; // prettier-ignore
     await fc.assert(
       fc.asyncProperty(compCaseArb(scenes()), async (c) => {
         const { cli, wasm, worker } = await runCase(c);
@@ -128,14 +140,21 @@ test(
         assert.equal(legsCompMismatch(cli, legs), null, why);
         const replies = compReplyMismatch(c.commands, wasm.replies, worker.applied, cli.rejections);
         assert.equal(replies, null, `rejection codes: ${why}`);
+        const spawned = particleReplyMismatch(c.commands, wasm.replies, worker.applied, cli.particleRefusals); // prettier-ignore
+        assert.equal(spawned, null, `particle replies: ${why}`);
         assert.deepEqual(again.replies, wasm.replies, `Wasm_Build repeat replies: ${why}`);
         assert.deepEqual(worker.late, [], `applied off its frame: ${why}`);
         Object.assign(stats, {
           runs: stats.runs + 1,
           events: stats.events + cli.events.length,
           ledger: stats.ledger + cli.ledger.length,
+          decays: stats.decays + cli.decays.length,
+          breakups: stats.breakups + cli.decays.filter((r) => r[12] & 256).length, // task 3.19
+          particles: stats.particles + cli.particles.length,
+          spawns: stats.spawns + wasm.replies.filter((r, i) => c.commands[i].type === 'particle' && r >= 0).length, // prettier-ignore
           rejected: stats.rejected + cli.rejections.length,
           builder: stats.builder + (c.scene === 'atom_builder'),
+          born: stats.born + cli.born.length,
         });
       }),
       { numRuns: 32, seed: envSeed('QAS_P6_SEED') },
@@ -143,7 +162,10 @@ test(
     const s = ((performance.now() - t0) / 1000).toFixed(1);
     t.diagnostic(
       `Property 6: ${stats.runs} runs (${stats.builder} atom_builder) in ${s} s, ` +
-        `${stats.events} Composition_Events, ${stats.ledger} ledger rows, ${stats.rejected} rejected ops`,
+        `${stats.events} Composition_Events, ${stats.ledger} ledger rows, ` +
+        `${stats.decays} Decay_Events (${stats.breakups} breakup steps), ` +
+        `${stats.spawns} particles spawned, ${stats.particles} particle rows, ${stats.born} atoms born, ` +
+        `${stats.rejected} rejected ops`,
     );
   },
 );

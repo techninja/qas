@@ -11,12 +11,13 @@
  *
  * Generated, each at a frame in [0, frames): up to `max` ops, any of the six
  * on any atom active at load (the kernel rejects what is invalid: Z < 1, an
- * untabulated nuclide, an unbound anion, …), and with probability ½ a layer switch on at the
+ * unbound anion, …, and breaks up an unbound nucleus, task 3.19), and with probability ½ a layer switch on at the
  * first op's frame or earlier, and sometimes off again later.
  * @module scripts/parity/compArb
  */
 import fc from 'fast-check';
 import { TICKLE_OPS } from '../../src/sim/simCoreCompCmds.js';
+import { PARTICLE_KINDS } from '../../src/sim/simProtocolLayout.js';
 
 /** One `tickle` case command on scene `s` (from `sceneAtoms`) at a frame < frames. */
 export function tickle(s, frames) {
@@ -58,11 +59,14 @@ export function compositionCommands(s, frames, max = 4) {
  * Property 6 composition commands (task 1.15) on scene `s`: 1 to `max` ops,
  * always a switch on at or before the first op's frame (so a scene that
  * loads with the layer off turns it on mid-run; on atom_builder, which
- * loads with it on, the switch is a no-op), and in a quarter of the cases a
- * switch off at or after the first op (`fc.option` would add it in four
- * fifths, and the later ops would mostly be `layerOff`). Every draw shrinks
- * on its own, toward fewer ops, frame 0 and no switch off.
- * @param {{ slots: number[] }} s @param {number} frames @param {number} [max]
+ * loads with it on, the switch is a no-op), mostly a `decayScale` from
+ * `DECAY_SCALES` at the same frame (task 3.2), up to 3 `particle` spawns
+ * (task 3.5; the switch on comes before them too), and in a quarter of the
+ * cases a switch off at or after the first op (`fc.option` would add it in
+ * four fifths, and the later ops would mostly be `layerOff`), which drops the
+ * live particles and refuses the later spawns. Every draw shrinks on its
+ * own, toward fewer ops and spawns, frame 0, no Decay_Clock and no switch off.
+ * @param {{ slots: number[], box: number[] }} s @param {number} frames @param {number} [max]
  */
 export function layerOnCommands(s, frames, max = 8) {
   const off = fc.oneof(
@@ -75,11 +79,50 @@ export function layerOnCommands(s, frames, max = 8) {
       ops: fc.array(tickle(s, frames), { minLength: 1, maxLength: max }),
       on: fc.nat(frames - 1),
       off,
+      decay: fc.option(fc.constantFrom(...DECAY_SCALES), { nil: null }),
+      spawns: fc.array(particle(s, frames), { maxLength: 3 }),
     })
-    .map(({ ops, on, off }) => {
+    .map(({ ops, on, off, decay, spawns }) => {
       const first = Math.min(...ops.map((t) => t.atFrame));
-      const sw = [layerSwitch(Math.min(on, first), true)];
+      // On before the first op and the first spawn (task 3.5); off after the first op.
+      const sw = [layerSwitch(Math.min(on, ...[...ops, ...spawns].map((t) => t.atFrame)), true)];
+      // The Decay_Clock with the switch on (task 3.2), so ³H and the nuclides the ops make decay.
+      if (decay !== null) sw.push({ atFrame: sw[0].atFrame, type: 'decayScale', scale: decay });
       if (off !== null) sw.push(layerSwitch(Math.max(first, off), false));
-      return [...sw, ...ops];
+      return [...sw, ...ops, ...spawns];
     });
 }
+/** Uniform by value in [lo, hi] (`fc.double` crowds next to 0). */
+const num = (lo, hi) =>
+  fc.integer({ min: 0, max: 2 ** 32 - 1 }).map((i) => lo + ((hi - lo) * i) / (2 ** 32 - 1));
+/**
+ * One `particle` spawn (task 3.5) on scene `s` at a frame < frames: any
+ * kind, anywhere in the x–y box at |z| ≤ 100 pm, any direction, and a
+ * kinetic energy log-uniform in [10⁻⁵, 10⁴] keV (a thermal neutron drifts,
+ * a keV electron crosses the box in a frame), or in a quarter of the spawns
+ * the thermal 25.3 meV, at which a proton or α stops and becomes an atom
+ * (task 3.21). The kernel refuses a spawn while the layer is off and past
+ * capacity.
+ */
+export function particle(s, frames) {
+  return fc
+    .record({
+      atFrame: fc.nat(frames - 1),
+      kind: fc.constantFrom(...PARTICLE_KINDS),
+      x: num(0, s.box[0]),
+      y: num(0, s.box[1]),
+      z: num(-100, 100),
+      d: fc.tuple(num(-1, 1), num(-1, 1), num(-1, 1)),
+      ke: fc.oneof(
+        { arbitrary: num(-5, 4).map((e) => 10 ** e), weight: 3 },
+        { arbitrary: fc.constant(2.53e-5), weight: 1 },
+      ),
+    })
+    .map(({ d: [dx, dy, dz], ...p }) => ({ ...p, type: 'particle', dx, dy, dz }));
+}
+
+/**
+ * Decay_Clock factors of a Property 6 case (task 3.2): decays off, real
+ * half-lives, ³H in about 40 frames, every radioactive atom at once.
+ */
+export const DECAY_SCALES = [0, 1, 1e22, 1e30];

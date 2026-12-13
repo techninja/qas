@@ -40,12 +40,13 @@ test('tickle: CLI and Wasm_Build by slot, worker by id; a switch passes as is', 
 
 test('the legs agree on replies and rejections, or the first difference is named', () => {
   const cmds = [{ ...tickle, atFrame: 7 }, on, { ...tickle, atFrame: 3, slot: 2, op: '-n' }];
-  const wasm = [8, true, 0];
-  const cli = [[7, 9, '+p', 'noNuclide']];
-  assert.equal(compReplyMismatch(cmds, wasm, ['noNuclide', true, 'ok'], cli), null);
+  const wasm = [4, true, 0];
+  const cli = [[7, 9, '+p', 'zAboveMax']];
+  assert.equal(compReplyMismatch(cmds, wasm, ['zAboveMax', true, 'ok'], cli), null);
   assert.match(compReplyMismatch(cmds, wasm, ['ok', true, 'ok'], cli), /command 0 \(tickle\)/);
-  assert.match(compReplyMismatch(cmds, wasm, ['noNuclide', true, 'ok'], []), /rejected ops/);
-  // Task 11.4: code 11 is `unbound` on every leg.
+  assert.match(compReplyMismatch(cmds, wasm, ['zAboveMax', true, 'ok'], []), /rejected ops/);
+  // Codes 8 and 11 (task 11.4) keep their names, though the kernel no longer
+  // returns them (task 3.19: an op onto an unbound nucleus is queued).
   const unbound = [11, true, 0];
   const cliU = [[7, 9, '+p', 'unbound']];
   assert.equal(compReplyMismatch(cmds, unbound, ['unbound', true, 'ok'], cliU), null);
@@ -85,7 +86,7 @@ test('the CLI readers: composition columns, CE lines with dE bit for bit, reject
     'CE\t1\t3\t1\t0\t1\t1\t0\t0\tuser\t1.3120494786643467e3',
     'CE\t1\t4\t1\t0\t1\t1\t0\t0\tuser\tNaN',
     '[tickle] frame 1 slot 2 -p: zBelowOne',
-    '[tickle] frame 2 slot 4 +n: unbound (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)',
+    '[tickle] frame 2 slot 4 -n: nNegative',
     '[tickle] frame 2 slot 6 +e: unboundAnion',
   ].join('\n');
   assert.deepEqual(cp.cliComposition(err), [
@@ -102,7 +103,7 @@ test('the CLI readers: composition columns, CE lines with dE bit for bit, reject
   assert.ok(Number.isNaN(ev[2][9]), 'a NaN still reads (the reader is not limited to finite dE)');
   assert.deepEqual(cp.cliRejections(err), [
     [1, 2, '-p', 'zBelowOne'],
-    [2, 4, '+n', 'unbound'],
+    [2, 4, '-n', 'nNegative'],
     [2, 6, '+e', 'unboundAnion'],
   ]);
   assert.deepEqual(cp.cliComposition(a(1, 0, '')), [], 'layer off: no columns');
@@ -124,7 +125,7 @@ test('the op script stays inside the run and the atom count', () => {
     [600, 3],
   ]) {
     const s = cp.tickleScript(frames, n);
-    assert.equal(s.length, 8);
+    assert.equal(s.length, 13);
     for (const t of s)
       assert.ok(t.atFrame >= 0 && t.atFrame < frames && t.slot < n, `${frames} ${n}`);
     assert.deepEqual(cp.cliCompArgs(s).slice(0, 5), [
@@ -132,11 +133,26 @@ test('the op script stays inside the run and the atom count', () => {
       '--events',
       '--ledger',
       '--tickle',
-      `${s[0].atFrame}:${s[0].slot}:+p`,
+      `${s[0].atFrame}:${s[0].slot}:+n`,
     ]);
   }
   assert.deepEqual(
     cp.tickleScript(300, 7).map((t) => `${t.atFrame}:${t.slot}:${t.op}`),
-    ['37:3:+p', '75:0:+n', '112:5:+e', '150:6:-e', '187:4:+p', '225:1:-e', '262:0:-n', '262:2:-p'],
+    [
+      // Task 3.19: ⁴H, then ⁵H, on the ³H (before it decays at frame 59), and ²He on an H.
+      '9:4:+n',
+      '18:5:+n',
+      '28:4:+n',
+      '28:4:+n',
+      '37:3:+p',
+      '46:2:+p',
+      '75:0:+n',
+      '112:5:+e',
+      '150:6:-e',
+      '187:4:+p',
+      '225:1:-e',
+      '262:0:-n',
+      '262:2:-p',
+    ],
   );
 });

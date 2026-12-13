@@ -2,7 +2,7 @@
  * One parity case command on the three legs (canvas-first-ui task 5.2,
  * Req 13.4, 13.5). A case command is a Sim_Worker message with an
  * `atFrame`: `bath`, `gamma`, `config`, `spark`, `trap`, `impulse`,
- * `tickle` or `subatomic`.
+ * `tickle`, `subatomic`, `decayScale` or `particle`.
  *
  * Trap and Impulse Commands name their atoms twice, from one choice of the
  * case generator (`trapArb.js`): `slot` / `slots` are kernel slots at scene
@@ -31,9 +31,16 @@
  *   case/CLI: { atFrame, type: 'subatomic', on: true }
  *   worker:   ['subatomic', { on: true }]                → the layer state
  *   Wasm:     wasm_set_subatomic(true)                   → wasm_get_subatomic()
+ *   case/CLI: { atFrame, type: 'decayScale', scale: 1e22 }  (task 3.2)
+ *   worker:   ['decayScale', { scale: 1e22 }]            → { ok, scale }
+ *   Wasm:     wasm_set_decay_scale(1e22)                 → ok
+ *   case/CLI: { atFrame, type: 'particle', kind, x, y, z, dx, dy, dz, ke }  (task 3.5)
+ *   worker:   ['particle', { kind, x, …, ke }]           → the id or the reason
+ *   Wasm:     wasm_spawn_particle(code, x, …, ke)        → the id or −code
  * @module scripts/parity/caseCommands
  */
 import { TICKLE_OPS } from '../../src/sim/simCoreCompCmds.js';
+import { wasmSpawn } from './particles.js';
 
 /** The damping of a damped case trap, or nothing. */
 const damping = (m) => (m.c === undefined ? [] : [m.c, m.vx, m.vy]);
@@ -120,6 +127,10 @@ export function wasmApply(w, m) {
     case 'subatomic':
       w.wasm_set_subatomic(m.on === true);
       return w.wasm_get_subatomic();
+    case 'decayScale':
+      return w.wasm_set_decay_scale(m.scale);
+    case 'particle':
+      return wasmSpawn(w, m);
     default:
       throw new Error(`unknown command ${m.type}`);
   }

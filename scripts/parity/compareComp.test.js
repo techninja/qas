@@ -9,12 +9,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { cliCompBlock, legsCompMismatch, snapRows } from './compareComp.js';
-import { layerOnCommands } from './compArb.js';
+import {
+  cliCompBlock,
+  compMismatch,
+  compSummary,
+  legsCompMismatch,
+  snapRows,
+} from './compareComp.js';
+import { DECAY_SCALES, layerOnCommands } from './compArb.js';
+import { cliDecays, decayMismatch, decayRows } from './decay.js';
 import { cliLedger, LEDGER_LEN, ledgerMismatch, ledgerRows } from './ledger.js';
 
 test('Property 6 commands: one or more ops, the layer on at or before the first', () => {
-  const s = { slots: [0, 1, 2, 5, 6] };
+  const s = { slots: [0, 1, 2, 5, 6], box: [2000, 1200] };
   const arb = fc
     .integer({ min: 1, max: 300 })
     .chain((f) => fc.tuple(fc.constant(f), layerOnCommands(s, f)));
@@ -28,6 +35,12 @@ test('Property 6 commands: one or more ops, the layer on at or before the first'
       assert.ok(cmds[0].type === 'subatomic' && cmds[0].on === true && cmds[0].atFrame <= first);
       assert.ok(sw.length <= 2 && sw.slice(1).every((m) => !m.on && m.atFrame >= first));
       for (const m of ops) assert.equal(m.slot, s.slots[m.atom]);
+      // Task 3.2: at most one Decay_Clock, set with the switch on.
+      const dc = cmds.filter((m) => m.type === 'decayScale');
+      assert.ok(dc.length <= 1 && dc.every((m) => m.atFrame === cmds[0].atFrame && DECAY_SCALES.includes(m.scale)));
+      // Task 3.5: at most 3 spawns, none before the switch on.
+      const sp = cmds.filter((m) => m.type === 'particle');
+      assert.ok(sp.length <= 3 && sp.every((m) => m.atFrame >= cmds[0].atFrame));
     }),
   ); // prettier-ignore
 });
@@ -74,4 +87,36 @@ test('LG lines, ledger reads, and the first differing ledger column (task 3.1)',
   const legs = { wasm: { comp: [], events: [], ledger: [cli[0]] } };
   const want = /^wasm ledger row 1 \(1 vs 2 rows\)/;
   assert.match(legsCompMismatch({ comp: [], events: [], ledger: cli }, legs), want);
+});
+
+test('DE lines, Decay_Log reads, and the first differing decay column (tasks 3.2, 3.6, 3.21)', () => {
+  const row = [64, 0, 4, 1, 2, 2, 1, 2, 5, 1, 18.59202, 0, 0, 1, 0, 12.5, 0.0021, 0, -1];
+  const de =
+    'DE\t64\t0\t4\t1\t2\t2\t1\t2\t5\tbeta-\t1.859202e1\t0e0\t0\t1\t0\t1.25e1\t2.1e-3\t0e0\t-1';
+  const err = ['A\t64\t0\tH', de, 'HASH\t00ff'].join('\n');
+  assert.deepEqual(cliDecays(err), [row]);
+  // A free neutron's decay (task 3.21): slot −1, its particle id last.
+  const free =
+    'DE\t70\t0\t-1\t0\t1\t1\t0\t414\t9\tbeta-\t7.82347e2\t0e0\t1\t2\t3\t4.1e2\t3e-1\t0e0\t2';
+  assert.deepEqual(cliDecays(free)[0].slice(2, 4).concat(cliDecays(free)[0].slice(-1)), [-1, 0, 2]);
+  assert.deepEqual(decayRows(Float64Array.from([...row, ...row])), [row, row]);
+  assert.deepEqual(decayRows(new Float64Array(0)), [], 'an empty read');
+  assert.equal(decayMismatch([row], err), null);
+  const off = [[...row.slice(0, 9), 3, ...row.slice(10)]];
+  assert.equal(decayMismatch(off, err), 'decay row 0 (1 vs 1 rows) mode: 3 ≠ CLI 1');
+  const legs = { wasm: { comp: [], events: [], decays: [] } };
+  assert.match(
+    legsCompMismatch({ comp: [], events: [], decays: [row] }, legs),
+    /^wasm decays row 0 \(0 vs 1 rows\)/,
+  );
+  const leg = { comp: [[0, 1, 0, 1, 0, 0]], events: [], rejections: [], decays: off };
+  const cli = `A\t1\t0\tH\t0\t0\t0\t0\t0\t0\t0\t1\t0\t1\t0\t1H\t0\n${de}`;
+  assert.equal(compMismatch(leg, cli), 'decay row 0 (1 vs 1 rows) mode: 3 ≠ CLI 1');
+  assert.match(compSummary(leg), /, 1 decays \(0 breakup\), 0 particle rows, 0 born, 0 rejected$/);
+  const flagged = [...row.slice(0, 12), 256, ...row.slice(13)];
+  assert.match(compSummary({ ...leg, decays: [flagged, row] }), /, 2 decays \(1 breakup\), /);
+  // Task 3.21: the born atoms against the BORN lines.
+  const born = { ...leg, decays: [row], born: [[1, 0]] };
+  assert.equal(compMismatch(born, `${cli}\nBORN\t1\t0`), null);
+  assert.match(compMismatch(born, cli), /^born atoms: leg \[\[1,0\]\], CLI \[\]$/);
 });

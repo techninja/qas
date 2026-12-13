@@ -8,14 +8,20 @@
  * only when the leg runs, after the hooks are registered. For Property 6
  * (subatomic task 1.15) it also returns every Composition_Event (a
  * `compEvents` read stamped at each frame), every Energy-ledger row (a
- * `ledger` read stamped at each frame, task 3.1) and the final Snapshot's
- * composition through the page mirror (`atom.comp`), rows by load index.
+ * `ledger` read, task 3.1), every Decay_Event (a `decayLog` read, task 3.2),
+ * every frame's particle buffer (a `particles` read, task 3.5), the atoms
+ * the kernel made from stopped particles (a `bornAtoms` read, task 3.21)
+ * and the final Snapshot's composition through the page mirror
+ * (`atom.comp`), rows by load index, a born atom's by its kernel slot.
  * @module scripts/parity/caseLegWorker
  */
 import { workerCommand } from './caseCommands.js';
 import { mirrorSymbol } from './compareComp.js';
 import { encodeRows, eventRows } from './composition.js';
+import { decayRows } from './decay.js';
 import { ledgerRows } from './ledger.js';
+import { particleRows } from './particles.js';
+import { BORN_ID_BASE } from '../../src/sim/simCoreState.js';
 
 const root = new URL('../../', import.meta.url);
 /** Composition of an atom the Snapshot carries none for (a v1 snapshot). */
@@ -66,9 +72,17 @@ export async function workerLeg(c, log) {
   const reads = Array.from({ length: c.frames }, (_, k) =>
     client.request('compEvents', {}, { atFrame: k + 1 }),
   );
-  // The Energy-ledger row of the step to frame k (task 3.1), read the same way.
+  // The Energy-ledger row (task 3.1) and the Decay_Events (task 3.2) of the
+  // step to frame k, read the same way.
   const ledgerReads = Array.from({ length: c.frames }, (_, k) =>
     client.request('ledger', {}, { atFrame: k + 1 }),
+  );
+  const decayReads = Array.from({ length: c.frames }, (_, k) =>
+    client.request('decayLog', {}, { atFrame: k + 1 }),
+  );
+  // The particle buffer after the step to frame k (task 3.5), read the same way.
+  const particleReads = Array.from({ length: c.frames }, (_, k) =>
+    client.request('particles', {}, { atFrame: k + 1 }),
   );
   // The commands the page sends (wasmSetBath, wasmSetGamma, the preset selector,
   // the Spark button, trap and impulse by atom id), timestamped at their frame.
@@ -82,10 +96,13 @@ export async function workerLeg(c, log) {
     return client.request(type, args, { atFrame: m.atFrame });
   });
   const hashP = client.request('hash', {}, { atFrame: c.frames });
+  // The atoms the kernel made from stopped particles (task 3.21): kernel slot, particle id, page id.
+  const bornP = client.request('bornAtoms', {}, { atFrame: c.frames });
   client.send('pauseAt', { frame: c.frames });
   client.setSpeed(Infinity);
   bridge.wasmSetPaused(false);
   const hash = await hashP;
+  const born = await bornP;
   const applied = await Promise.all(replies);
   const products = await client.request('products');
   // Commands the worker applied at a frame other than their stamp.
@@ -94,6 +111,8 @@ export async function workerLeg(c, log) {
   );
   const events = (await Promise.all(reads)).flatMap(eventRows);
   const ledger = (await Promise.all(ledgerReads)).flatMap((r, k) => ledgerRows(k + 1, r));
+  const decays = (await Promise.all(decayReads)).flatMap(decayRows);
+  const particles = (await Promise.all(particleReads)).flatMap((r, k) => particleRows(k + 1, r));
   // Mirror the final snapshot into SimState through the page path and count again.
   await mirrorFrame(bridge, SimState, c.frames);
   // Named as the kernel counts them: a transmuted atom by its Z (subatomic task 1.14).
@@ -103,10 +122,15 @@ export async function workerLeg(c, log) {
     (x) => sym.get(x),
     SimState.bonds.map((b) => [b.a, b.b]),
   );
-  // Final Snapshot composition (Req 5.6) by load index; the caller maps it to slots.
+  // Final Snapshot composition (Req 5.6) by load index, the caller maps it to
+  // slots; a kernel-born atom (task 3.21) by its kernel slot, from its page id.
+  const bornSlot = new Map(born.map(([slot, , id]) => [id, slot]));
+  const unmirrored = born.find(([, p, id]) => id !== BORN_ID_BASE + p || !SimState.atoms.some((a) => a.id === id)); // prettier-ignore
+  if (unmirrored)
+    throw new Error(`kernel-born atom [slot, particle, id] ${unmirrored} not mirrored by its id`);
   const comp = SimState.atoms.map((a) => {
     const m = a.comp ?? NO_COMP;
-    return [a.id - idBase, m.z, m.n, m.ne, m.net, m.flags];
+    return [bornSlot.get(a.id) ?? a.id - idBase, m.z, m.n, m.ne, m.net, m.flags];
   });
   client.terminate();
   const snap = {
@@ -114,6 +138,9 @@ export async function workerLeg(c, log) {
     comp: encodeRows(comp),
     events: encodeRows(events),
     ledger: encodeRows(ledger),
+    decays: encodeRows(decays),
+    particles: encodeRows(particles),
+    born: encodeRows(born.map(([slot, pid]) => [slot, pid])),
   };
   return { hash, products, mirror, applied, late, ignition: ig ?? null, ...snap };
 }

@@ -11,7 +11,9 @@
 import { TICKLE_RESULTS } from '../../src/sim/simCoreCompCmds.js';
 import { COMP_STRIDE } from '../../src/sim/simProtocolLayout.js';
 import { cliComposition, cliEvents, cliRejections, sameRows } from './composition.js';
+import { decayMismatch } from './decay.js';
 import { ledgerMismatch } from './ledger.js';
+import { bornMismatch, particleMismatch } from './particles.js';
 
 /**
  * Final `[slot, z, n, ne, net, flags]` rows of the `qas_sim --comp` lines
@@ -40,14 +42,15 @@ const show = (r) => (r ? r.map((x) => (Object.is(x, -0) ? '-0' : String(x))).joi
 /**
  * The first difference of Property 6 (task 1.15) between the CLI leg and
  * each other leg, or null: the final composition rows (flags whole), every
- * Composition_Event and every ledger row (task 3.1), bitwise (NaN = NaN,
- * −0 ≠ 0).
- * @param {{ comp: number[][], events: number[][], ledger?: number[][] }} cli
- * @param {Record<string, { comp: number[][], events: number[][], ledger?: number[][] }>} legs  plain rows by leg name
+ * Composition_Event, every ledger row (task 3.1), every Decay_Event (task
+ * 3.2), every frame's particle rows (task 3.5) and the atoms the kernel made
+ * from stopped particles (task 3.21), bitwise (NaN = NaN, −0 ≠ 0).
+ * @param {Record<string, number[][]>} cli  plain rows by part
+ * @param {Record<string, Record<string, number[][]>>} legs  plain rows by leg name and part
  */
 export function legsCompMismatch(cli, legs) {
   for (const [name, leg] of Object.entries(legs))
-    for (const part of /** @type {const} */ (['comp', 'events', 'ledger'])) {
+    for (const part of ['comp', 'events', 'ledger', 'decays', 'particles', 'born']) {
       const [a, b] = [leg[part] ?? [], cli[part] ?? []];
       if (sameRows(a, b)) continue;
       const k = a.findIndex((r, i) => !sameRows([r], b[i] ? [b[i]] : []));
@@ -59,8 +62,10 @@ export function legsCompMismatch(cli, legs) {
 
 /**
  * The first difference between a leg and the CLI run, or null; with
- * `ledger` rows (task 3.1), those against the CLI's LG lines too.
- * @param {{ comp: number[][], events: number[][], rejections: any[][], ledger?: number[][] }} leg
+ * `ledger` rows (task 3.1), `decays` rows (task 3.2), `particles` rows
+ * (task 3.5) and `born` rows (task 3.21), those against the CLI's LG, DE, P
+ * and BORN lines too.
+ * @param {{ comp: number[][], events: number[][], rejections: any[][], ledger?: number[][], decays?: number[][], particles?: number[][], born?: number[][] }} leg
  * @param {string} cliErr  the CLI stderr
  * @returns {string | null}
  */
@@ -75,7 +80,10 @@ export function compMismatch(leg, cliErr) {
   const rej = cliRejections(cliErr);
   if (JSON.stringify(leg.rejections) !== JSON.stringify(rej))
     return `rejections: leg=${JSON.stringify(leg.rejections)} cli=${JSON.stringify(rej)}`;
-  return leg.ledger ? ledgerMismatch(leg.ledger, cliErr) : null;
+  const ledger = leg.ledger ? ledgerMismatch(leg.ledger, cliErr) : null;
+  const decays = ledger ?? (leg.decays ? decayMismatch(leg.decays, cliErr) : null);
+  const parts = decays ?? (leg.particles ? particleMismatch(leg.particles, cliErr) : null);
+  return parts ?? (leg.born ? bornMismatch(leg.born, cliErr) : null);
 }
 
 /**
@@ -88,17 +96,21 @@ export function compMismatch(leg, cliErr) {
  */
 export const mirrorSymbol = (a, drawSymbol) => drawSymbol(a);
 
-/** A one-line summary of a matched leg: atoms, events, ledger rows and rejections compared. */
+/**
+ * A one-line summary of a matched leg: atoms, events, ledger rows, decays
+ * (of them the Unbound_Breakup steps, flag 256, task 3.19), particle rows
+ * and rejections compared.
+ */
 export const compSummary = (
-  /** @type {{ comp: any[], events: any[], rejections: any[], ledger?: any[] }} */ leg,
+  /** @type {{ comp: any[], events: any[], rejections: any[], ledger?: any[], decays?: any[], particles?: any[], born?: any[] }} */ leg,
 ) =>
-  `comp ${leg.comp.length} atoms, ${leg.events.length} events, ${leg.ledger?.length ?? 0} ledger rows, ${leg.rejections.length} rejected`;
+  `comp ${leg.comp.length} atoms, ${leg.events.length} events, ${leg.ledger?.length ?? 0} ledger rows, ${leg.decays?.length ?? 0} decays (${(leg.decays ?? []).filter((r) => r[12] & 256).length} breakup), ${leg.particles?.length ?? 0} particle rows, ${leg.born?.length ?? 0} born, ${leg.rejections.length} rejected`;
 
 /**
  * The reply the Sim_Worker gives to case command `m` when the raw Wasm_Build
  * answered `wasmReply` (`wasmApply`): a tickle's reason name for its code
- * (`TICKLE_RESULTS`: 8 `noNuclide` outside the listed range, 11 `unbound`
- * for a listed resonance, task 11.4), the layer state for a switch;
+ * (`TICKLE_RESULTS`; 8 `noNuclide` and 11 `unbound` of task 11.4 are no
+ * longer returned since task 3.19), the layer state for a switch;
  * undefined for the other commands.
  */
 export function workerReplyOf(m, wasmReply) {

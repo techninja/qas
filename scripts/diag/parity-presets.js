@@ -14,8 +14,12 @@
  * builds, and the per-atom Z, N, e, net charge and Unsupported_Element
  * marker (`--atoms` columns vs `get_composition`), every Composition_Event
  * (CE lines vs `wasm_comp_events`, dE bit for bit), every frame's
- * Energy-ledger row (`--ledger` LG lines vs `wasm_ledger`, task 3.1) and the
- * rejected ops must be equal too. A layer-off scene runs exactly as before.
+ * Energy-ledger row (`--ledger` LG lines vs `wasm_ledger`, task 3.1), every
+ * Decay_Event under the Decay_Clock `parity/decay.js::DECAY_SCALE` (DE lines
+ * vs `wasm_decay_log`, task 3.2), every frame's Radiation_Particle buffer
+ * after the `parity/particles.js` spawns (`--particles` P lines vs
+ * `get_particles`, task 3.5) and the rejected ops must be equal too. A
+ * layer-off scene runs exactly as before.
  *
  *   node scripts/diag/parity-presets.js so-quench leps-oh diag-g36-no-taper ...
  *   node scripts/diag/parity-presets.js --all            (every --list-configs preset)
@@ -72,7 +76,7 @@ for (const p of presets) {
     }
     const args = [id, String(frames), '--state-hash', '--no-timing', '--config', p];
     if (sparkAt !== null) args.push('--spark-at', String(sparkAt));
-    if (wasm?.on) args.push(...cliCompArgs(wasm.script));
+    if (wasm?.on) args.push(...cliCompArgs(wasm.script, wasm.spawns));
     // `run` throws SimError (with code and stderr) on a non-zero exit.
     const cliRun = await run(args).catch((e) => {
       if (e?.name !== 'SimError') throw e;

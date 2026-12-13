@@ -1,0 +1,126 @@
+/**
+ * Radiation_Particle buffer parity (subatomic-expansion task 3.5, Req 6.3,
+ * 6.5, 34.1): the live particles after every frame of a layer-on run, bit
+ * for bit across the CLI (`qas_sim --particles` P lines), the raw Wasm_Build
+ * (`get_particles` after each step) and the Sim_Worker (a `particles` read
+ * stamped at each frame), and the spawn replies.
+ *
+ * A row is `[frame, id, kind, x, y, z, ke]`: the frame counter after the
+ * step, then the kernel's Snapshot record (kind by code, ke in keV). A spawn
+ * is a case command `{ atFrame, type: 'particle', kind, x, y, z, dx, dy, dz,
+ * ke }`: the Commands_File entry and the worker message as is, the CLI
+ * `--particle` option, and `wasm_spawn_particle` (`wasmSpawn`). Since task
+ * 3.21 a born row `[slot, particleId]` names an atom the kernel made from a
+ * stopped proton or α: the CLI `BORN` lines, `get_born_atoms`, and the
+ * Sim_Worker's `bornAtoms` read.
+ * @module scripts/parity/particles
+ */
+import { PARTICLE_KINDS, PARTICLE_STRIDE } from '../../src/sim/simProtocolLayout.js';
+import { particleReply } from '../../src/sim/simCoreParticleCmds.js';
+import { chunkRows, sameRows } from './rows.js';
+const P = (kind, x, y, z, dx, dy, dz, ke) => ({ type: 'particle', kind, x, y, z, dx, dy, dz, ke });
+/**
+ * The spawns of a layer-on parity run as [fraction of the run, spawn], in a
+ * box of at least 2000 × 1200 × 400 pm (atom_builder's): a thermal neutron
+ * (under `decay.js::DECAY_SCALE` it β⁻-decays at its first boundary into a
+ * proton and an electron, task 3.21), a 661.657 keV photon that leaves at
+ * a face, a 5 MeV α and a 100 keV electron that wrap and are spent within
+ * their frame, a 1 eV proton that wraps at x = 2000 pm and drifts, a
+ * 250 keV positron, and a thermal proton that stops at its first boundary
+ * and becomes an H⁺ atom in the next free slot (task 3.21; slot 7 on
+ * atom_builder). None meets another spawn's frame on runs of ≥ 16 frames.
+ */
+const SPAWNS = [
+  [1 / 16, P('neutron', 400, 1000, 0, 1, 0.2, 0, 2.53e-5)],
+  [3 / 16, P('photon', 700, 450, 0, 1, -1, 0.3, 661.657)],
+  [5 / 16, P('alpha', 836.08, 780, 0, 0.2, 0.1, 1, 5000)],
+  [7 / 16, P('electron', 1500, 300, 50, -1, 0.4, 0, 100)],
+  [9 / 16, P('proton', 1990, 600, 0, 1, 0, 0.1, 1e-3)],
+  [11 / 16, P('positron', 10, 10, 10, 1, 1, 1, 250)],
+  [13 / 16, P('proton', 1700, 200, 0, 0.6, 0.8, 0, 2.53e-5)],
+];
+/** The spawn script of a run of `frames` frames. @param {number} frames */
+export const particleScript = (frames) =>
+  SPAWNS.map(([f, s]) => ({ atFrame: Math.min(frames - 1, Math.floor(f * frames)), ...s }));
+/** `--particle` value of spawn `s`. */
+export const particleArg = (s) =>
+  `${s.atFrame}:${s.kind}:${s.x},${s.y},${s.z}:${s.dx},${s.dy},${s.dz}:${s.ke}`;
+/** `qas_sim` options: the P lines and each spawn. */
+export const cliParticleArgs = (/** @type {any[]} */ spawns) => [
+  '--particles',
+  ...spawns.flatMap((s) => ['--particle', particleArg(s)]),
+];
+/** Spawn `s` in the raw Wasm_Build: the id, or −code. */
+export const wasmSpawn = (w, s) =>
+  w.wasm_spawn_particle(PARTICLE_KINDS.indexOf(s.kind), s.x, s.y, s.z, s.dx, s.dy, s.dz, s.ke);
+/** Rows of one read at `frame` (`get_particles` or the worker's `particles`). */
+export const particleRows = (/** @type {number} */ frame, /** @type {ArrayLike<number>} */ flat) =>
+  chunkRows(flat ?? [], PARTICLE_STRIDE).map((r) => [frame, ...r]);
+/** The rows of the `P` lines, in print order. @param {string} err */
+export const cliParticles = (err) =>
+  err
+    .split('\n')
+    .filter((l) => l.startsWith('P\t'))
+    .map((l) => l.split('\t').slice(1))
+    .map((c) => [
+      Number(c[0]),
+      Number(c[1]),
+      PARTICLE_KINDS.indexOf(c[2]),
+      ...c.slice(3).map(Number),
+    ]);
+/** `[frame, kind, reason]` of each `[particle]` refusal line. @param {string} err */
+export const cliParticleRefusals = (err) =>
+  [...err.matchAll(/^\[particle\] frame (\d+) (\w+): (\w+)$/gm)].map((m) => [
+    Number(m[1]),
+    m[2],
+    m[3],
+  ]);
+/** `[slot, particleId]` rows of a `get_born_atoms` read (task 3.21). @param {ArrayLike<number>} flat */
+export const bornRows = (flat) => chunkRows(flat ?? [], 2);
+/** `[slot, particleId]` of each `BORN` line after the run (`--particles`, task 3.21). @param {string} err */
+export const cliBorn = (err) =>
+  err
+    .split('\n')
+    .filter((l) => l.startsWith('BORN\t'))
+    .map((l) => l.split('\t').slice(1).map(Number));
+/**
+ * The first difference between a leg's kernel-born atoms and the CLI's
+ * `BORN` lines, or null (task 3.21). @param {number[][]} rows @param {string} cliErr
+ */
+export function bornMismatch(rows, cliErr) {
+  const cli = cliBorn(cliErr);
+  return sameRows(rows, cli)
+    ? null
+    : `born atoms: leg ${JSON.stringify(rows)}, CLI ${JSON.stringify(cli)}`;
+}
+/**
+ * The first difference between a leg's particle rows and the CLI's, or null.
+ * @param {number[][]} rows @param {string} cliErr
+ */
+export function particleMismatch(rows, cliErr) {
+  const cli = cliParticles(cliErr);
+  if (sameRows(rows, cli)) return null;
+  const k = rows.findIndex((r, i) => !sameRows([r], cli[i] ? [cli[i]] : []));
+  const i = k < 0 ? Math.min(rows.length, cli.length) : k;
+  return `particle row ${i} (${rows.length} vs ${cli.length} rows): ${rows[i]?.join(' ')} ≠ CLI ${cli[i]?.join(' ')}`;
+}
+/**
+ * The first spawn-reply disagreement of a case, or null: a worker reply
+ * other than `particleReply` of the Wasm_Build's, or CLI `[particle]`
+ * refusals (apply order) other than the spawns the Wasm_Build refused.
+ * @param {any[]} cmds @param {any[]} wasmReplies @param {any[]} workerReplies @param {any[][]} cliRefusals
+ */
+export function particleReplyMismatch(cmds, wasmReplies, workerReplies, cliRefusals) {
+  const spawns = cmds.map((m, i) => [m, i]).filter(([m]) => m.type === 'particle');
+  for (const [m, i] of spawns)
+    if (workerReplies[i] !== particleReply(wasmReplies[i]))
+      return `command ${i} (particle ${m.kind}): worker ${workerReplies[i]}, Wasm_Build ${wasmReplies[i]}`;
+  const refused = spawns
+    .sort((a, b) => a[0].atFrame - b[0].atFrame || a[1] - b[1])
+    .filter(([, i]) => wasmReplies[i] < 0)
+    .map(([m, i]) => [m.atFrame, m.kind, particleReply(wasmReplies[i])]);
+  const same = JSON.stringify(refused) === JSON.stringify(cliRefusals);
+  return same
+    ? null
+    : `refused spawns: CLI ${JSON.stringify(cliRefusals)}, Wasm_Build ${JSON.stringify(refused)}`;
+}

@@ -12,13 +12,13 @@
  * A case is `{ scene, seed, preset, frames, autoTrigger, sparkAt, commands }`:
  * `seed` null = catalog seed, `preset` null = default, `sparkAt` the frame
  * the armed ignition fires (null: none), `commands` case commands (`bath`,
- * `gamma`, `config`, `spark`, `trap`, `impulse`, `tickle`, `subatomic`)
+ * `gamma`, `config`, `spark`, `trap`, `impulse`, `tickle`, `subatomic`, `decayScale`, `particle`)
  * with an `atFrame` < `frames`. `caseCommands.js` writes each one per leg:
  * trap, impulse and tickle by kernel slot for the CLI and the Wasm_Build, by
  * atom id for the Sim_Worker. The child legs are `caseLegWasm.js` and
  * `caseLegWorker.js`. Every leg also returns the final composition rows,
- * every Composition_Event (Property 6, subatomic task 1.15) and every
- * frame's Energy-ledger row (task 3.1).
+ * every Composition_Event (Property 6, subatomic task 1.15), every
+ * frame's Energy-ledger row (task 3.1) and particle buffer (task 3.5).
  *
  *   node scripts/parity/caseLegs.js worker|wasm '<case json>'   → `RESULT <json>`
  * @module scripts/parity/caseLegs
@@ -31,7 +31,9 @@ import { parseMolecules, run } from './cli.js';
 import { cliCommand } from './caseCommands.js';
 import { cliEvents, cliRejections } from './composition.js';
 import { cliCompBlock } from './compareComp.js';
+import { cliDecays } from './decay.js';
 import { cliLedger } from './ledger.js';
+import { cliBorn, cliParticleRefusals, cliParticles } from './particles.js';
 import { wasmLeg } from './caseLegWasm.js';
 import { workerLeg } from './caseLegWorker.js';
 const root = new URL('../../', import.meta.url);
@@ -43,12 +45,15 @@ export const BIN =
  * tickle (task 1.14); `comp` the final `[slot, z, n, ne, net, flags]` rows
  * (`--comp`) and `events` every Composition_Event (`--events` CE lines),
  * subatomic task 1.15; `ledger` every frame's Energy-ledger row (`--ledger`
- * LG lines, task 3.1). Everything is read from stderr.
- * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][]}>}
+ * LG lines, task 3.1); `decays` every Decay_Event (`--events` DE lines, task
+ * 3.2); `particles` every frame's particle rows (`--particles` P lines) and
+ * `particleRefusals` the `[particle]` lines (task 3.5); `born` the BORN
+ * lines (task 3.21). Everything is read from stderr.
+ * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][], decays: number[][], particles: number[][], particleRefusals: any[][], born: number[][]}>}
  */
 export async function cliLeg(c, bin = BIN) {
   const args = [c.scene, String(c.frames), '--state-hash', '--molecules', '--no-timing'];
-  args.push('--events', '--comp', '--ledger');
+  args.push('--events', '--comp', '--ledger', '--particles');
   if (c.seed !== null) args.push('--seed', String(c.seed));
   if (c.preset) args.push('--config', c.preset);
   if (c.sparkAt !== null) args.push('--spark-at', String(c.sparkAt));
@@ -68,6 +73,10 @@ export async function cliLeg(c, bin = BIN) {
       comp: cliCompBlock(err),
       events: cliEvents(err),
       ledger: cliLedger(err),
+      decays: cliDecays(err),
+      particles: cliParticles(err),
+      particleRefusals: cliParticleRefusals(err),
+      born: cliBorn(err),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -100,6 +109,7 @@ if (mode === 'wasm' || mode === 'worker') {
     log = installDomStubs();
   }
   const r = mode === 'wasm' ? await wasmLeg(c) : await workerLeg(c, log);
-  log('RESULT ' + JSON.stringify(r));
-  process.exit(0);
+  // Exit once the line is out: a pipe write is asynchronous on macOS, so
+  // exiting at once cut a RESULT line past 64 KiB (290 ledger rows, task 3.2).
+  process.stdout.write(`RESULT ${JSON.stringify(r)}\n`, () => process.exit(0));
 }

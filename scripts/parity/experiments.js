@@ -18,8 +18,12 @@
  * with `--atoms --events`). Its final per-atom Z, N, e, net charge and
  * Unsupported_Element marker (the mirrored Snapshot vs the `--atoms`
  * columns), every Composition_Event (dE bit for bit), every frame's
- * Energy-ledger row (worker `ledger` reads vs `--ledger` LG lines, task 3.1)
- * and the rejected ops must be equal too (the `comp` column).
+ * Energy-ledger row (worker `ledger` reads vs `--ledger` LG lines, task 3.1),
+ * every Decay_Event under the Decay_Clock `decay.js::DECAY_SCALE` (worker
+ * `decayLog` reads vs the `--events` DE lines, task 3.2), every frame's
+ * Radiation_Particle buffer after the `particles.js` spawns (worker
+ * `particles` reads vs the `--particles` P lines, task 3.5) and the rejected
+ * ops must be equal too (the `comp` column).
  *
  *   node scripts/parity/experiments.js [ids...] [--frames N] [--config <preset>]
  *
@@ -67,7 +71,13 @@ const cell = (ok, w) => (ok === null ? '-' : ok ? 'OK' : 'DIFF').padStart(w);
 function compCheck(w, cliOut) {
   if (!w.layer) return null;
   if (!w.subatomic) return 'the worker Snapshot has the Subatomic_Layer off';
-  return compMismatch({ ...w, events: decodeRows(w.events), ledger: decodeRows(w.ledger) }, cliOut);
+  const rows = {
+    events: decodeRows(w.events),
+    ledger: decodeRows(w.ledger),
+    decays: decodeRows(w.decays),
+    particles: decodeRows(w.particles),
+  };
+  return compMismatch({ ...w, ...rows }, cliOut);
 }
 
 async function main() {
@@ -97,7 +107,7 @@ async function main() {
     }
     const w = JSON.parse(line);
     const t1 = performance.now();
-    const c = cliRow(bin, id, N, w.sparkAt, config, w.layer ? cliCompArgs(w.script) : []);
+    const c = cliRow(bin, id, N, w.sparkAt, config, w.layer ? cliCompArgs(w.script, w.spawns) : []);
     const cliS = (performance.now() - t1) / 1000;
     const hashOk = c.hash !== null && c.hash === w.hash;
     const prodOk = canon(c.products) === canon(w.products) && canon(w.mirror) === canon(w.products);
@@ -114,7 +124,7 @@ async function main() {
       );
     else console.log(`  products ${canon(w.products)}`);
     if (comp) console.log(`  ${comp}`);
-    else if (w.layer) console.log(`  ${compSummary(w)}`);
+    else if (w.layer) console.log(`  ${compSummary({ ...w, decays: decodeRows(w.decays) })}`);
   }
   console.log(`${ids.length} experiments, ${bad} mismatched`);
   process.exit(bad ? 1 : 0);

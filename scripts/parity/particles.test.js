@@ -1,0 +1,96 @@
+/**
+ * Radiation_Particle parity helpers (subatomic-expansion task 3.5): the
+ * spawn script stays inside the run, a spawn is one `--particle` value and
+ * one `wasm_spawn_particle` call, the P-line reader returns the kernel rows
+ * bit for bit, a differing row or spawn reply is named, and the Property 6
+ * generator spawns any kind inside the box.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fc from 'fast-check';
+import { cliCommand, wasmApply, workerCommand } from './caseCommands.js';
+import { particle } from './compArb.js';
+import * as pp from './particles.js';
+
+test('the spawn script stays inside the run and maps to each leg', () => {
+  for (const frames of [1, 16, 300]) {
+    const s = pp.particleScript(frames);
+    assert.equal(s.length, 7);
+    assert.deepEqual([s[6].kind, s[6].ke], ['proton', 2.53e-5], 'a thermal proton that becomes H⁺');
+    assert.ok(s.every((p) => p.atFrame >= 0 && p.atFrame < frames && p.type === 'particle'));
+  }
+  const [n] = pp.particleScript(300);
+  assert.equal(pp.particleArg(n), '18:neutron:400,1000,0:1,0.2,0:0.0000253');
+  assert.deepEqual(pp.cliParticleArgs([n]), ['--particles', '--particle', pp.particleArg(n)]);
+  assert.deepEqual(cliCommand(n), n, 'the Commands_File entry is the case command');
+  assert.deepEqual(workerCommand(n, 100), ['particle', { kind: 'neutron', x: 400, y: 1000, z: 0, dx: 1, dy: 0.2, dz: 0, ke: 2.53e-5 }]); // prettier-ignore
+  const calls = [];
+  const w = { wasm_spawn_particle: (...a) => (calls.push(a), 7) };
+  assert.equal(wasmApply(w, n), 7);
+  assert.deepEqual(calls, [[4, 400, 1000, 0, 1, 0.2, 0, 2.53e-5]]);
+});
+
+test('the P lines read back to the kernel rows and a difference is named', () => {
+  const rows = pp.particleRows(3, [0, 4, 400.5, 1000, -0, 2.53e-5, 5, 3, 1e-310, 2, 3, 5000]);
+  assert.equal(rows.length, 2);
+  const err = [
+    'P\t3\t0\tneutron\t4.005e2\t1e3\t-0e0\t2.53e-5',
+    '[particle] frame 2 alpha: layerOff',
+    'P\t3\t5\talpha\t1e-310\t2e0\t3e0\t5e3',
+    '[particles] spawned=2 dropped=0 escaped=0 live=2 segments=2 wraps=0 settled=0 no_slot=0',
+  ].join('\n');
+  assert.deepEqual(pp.cliParticles(err), rows);
+  assert.equal(pp.particleMismatch(rows, err), null);
+  assert.deepEqual(pp.cliParticleRefusals(err), [[2, 'alpha', 'layerOff']]);
+  const moved = [rows[0], [3, 5, 3, 1e-310, 2, 3.0000000000000004, 5000]];
+  assert.match(pp.particleMismatch(moved, err), /^particle row 1 \(2 vs 2 rows\)/);
+  assert.match(
+    pp.particleMismatch([rows[0], [...rows[1].slice(0, 4), 0, 3, 5000]], err),
+    /particle row 1/,
+  );
+});
+
+test('the BORN lines read back to the kernel-born rows and a difference is named (task 3.21)', () => {
+  const err = ['[particles] spawned=3 dropped=0 escaped=1 live=0 segments=9 wraps=0 settled=2 no_slot=0', 'BORN\t7\t2', 'BORN\t9\t5'].join('\n'); // prettier-ignore
+  const rows = pp.bornRows([7, 2, 9, 5]);
+  assert.deepEqual(rows, [[7, 2], [9, 5]]); // prettier-ignore
+  assert.deepEqual(pp.cliBorn(err), rows);
+  assert.equal(pp.bornMismatch(rows, err), null);
+  assert.match(
+    pp.bornMismatch([[7, 2]], err),
+    /^born atoms: leg \[\[7,2\]\], CLI \[\[7,2\],\[9,5\]\]$/,
+  );
+  assert.deepEqual([pp.bornRows([]), pp.cliBorn('')], [[], []]);
+});
+
+test('spawn replies agree on every leg, or the first difference is named', () => {
+  const s = (atFrame, kind) => ({ atFrame, type: 'particle', kind });
+  const cmds = [
+    s(4, 'alpha'),
+    { atFrame: 1, type: 'subatomic', on: true },
+    s(0, 'photon'),
+    s(4, 'neutron'),
+  ];
+  const wasm = [1, true, -5, -6];
+  const cli = [[0, 'photon', 'layerOff'], [4, 'neutron', 'full']]; // prettier-ignore
+  assert.equal(pp.particleReplyMismatch(cmds, wasm, [1, true, 'layerOff', 'full'], cli), null);
+  assert.match(pp.particleReplyMismatch(cmds, wasm, [0, true, 'layerOff', 'full'], cli), /command 0 \(particle alpha\)/); // prettier-ignore
+  assert.match(
+    pp.particleReplyMismatch(cmds, wasm, [1, true, 'layerOff', 'full'], []),
+    /refused spawns/,
+  );
+});
+
+test('the generator spawns any kind inside the box with a finite energy', () => {
+  const sc = { box: [2000, 1200] };
+  fc.assert(
+    fc.property(particle(sc, 50), (m) => {
+      assert.equal(m.type, 'particle');
+      assert.ok(m.atFrame >= 0 && m.atFrame < 50);
+      assert.ok(m.x >= 0 && m.x <= 2000 && m.y >= 0 && m.y <= 1200 && Math.abs(m.z) <= 100);
+      assert.ok(m.ke >= 1e-5 * (1 - 1e-12) && m.ke <= 1e4 * (1 + 1e-12));
+      assert.ok([m.dx, m.dy, m.dz].every(Number.isFinite));
+    }),
+    { numRuns: 200 },
+  );
+});
