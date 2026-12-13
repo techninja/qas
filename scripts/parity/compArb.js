@@ -62,7 +62,8 @@ export function compositionCommands(s, frames, max = 4) {
  * loads with it on, the switch is a no-op), mostly a `decayScale` from
  * `DECAY_SCALES` at the same frame (task 3.2), up to 3 `particle` spawns
  * (task 3.5; the switch on comes before them too), half the time a
- * `crossSectionScale` from `XS_SCALES` with the switch (task 3.23), and in a quarter of the
+ * `crossSectionScale` from `XS_SCALES` with the switch (task 3.23; a spawned
+ * proton above a barrier is captured too, task 3.24), and in a quarter of the
  * cases a switch off at or after the first op (`fc.option` would add it in
  * four fifths, and the later ops would mostly be `layerOff`), which drops the
  * live particles and refuses the later spawns. Every draw shrinks on its

@@ -19,10 +19,10 @@ import { TICKLE_OPS, TICKLE_RESULTS } from '../../src/sim/simCoreCompCmds.js';
 import { COMP_F, COMP_STRIDE } from '../../src/sim/simProtocolLayout.js';
 import { wasmStateHash } from '../validate/tests/parityWasm.js';
 import { chunkRows } from './rows.js';
-import { DECAY_AT, DECAY_SCALE, decayRows } from './decay.js';
-import { bornRows, cliParticleArgs, particleRows, particleScript, wasmSpawn } from './particles.js';
-import { interactRows } from './interact.js';
-import { XS_SCALE, captureRows } from './capture.js';
+import { DECAY_AT, DECAY_SCALE } from './decay.js';
+import { bornRows, cliParticleArgs, particleScript, wasmSpawn } from './particles.js';
+import { XS_SCALE } from './capture.js';
+import { frameRows, readFrame } from './wasmFrame.js';
 import { tickleScript } from './opScript.js';
 export { decodeRows, encodeRows, sameRows } from './rows.js';
 export { tickleScript } from './opScript.js';
@@ -40,7 +40,7 @@ export const CAUSES = [
   'detachment',
 ];
 
-/** `qas_sim` options of a layer-on run: A, CE, DE, LG, P and NC lines, the ops, spawns, the two scales. */
+/** `qas_sim` options of a layer-on run: A, CE, DE, LG, P, NC, TV and PR lines, the ops, spawns, the two scales. */
 export const cliCompArgs = (
   /** @type {{ atFrame: number, slot: number, op: string }[]} */ script,
   /** @type {any[]} */ spawns = [],
@@ -105,8 +105,9 @@ export const eventRows = (flat) => chunkRows(flat, EVENT_STRIDE);
  * layer on, the Cross_Section_Scale `XS_SCALE` (3.23), the script by slot,
  * the spawns (3.5) and the Decay_Clock `DECAY_SCALE` at `DECAY_AT` before
  * their frame and the spark, as the CLI does. Returns the hash, the layer,
- * the final composition rows, every Composition_Event, ledger row,
- * Decay_Event, frame's particle rows, capture, the born atoms, the rejections.
+ * the final composition rows, every frame's rows of each part
+ * (`wasmFrame.js`: events, ledger, decays, particles, interactions,
+ * captures, track vertices and Photon_Rays), the born atoms, the rejections.
  * @param {any} w @param {string} id @param {number} frames @param {number | null} sparkAt
  */
 export function wasmCompRun(w, id, frames, sparkAt) {
@@ -116,8 +117,7 @@ export function wasmCompRun(w, id, frames, sparkAt) {
   const script = on ? tickleScript(frames, w.get_n_atoms()) : [];
   const spawns = on ? particleScript(frames) : [];
   if (on) w.wasm_set_cross_section_scale?.(XS_SCALE); // task 3.23
-  const [events, ledger, decays, particles, rejections, interacts] = [[], [], [], [], [], []]; // ledger: `[frame, ...wasm_ledger]`
-  const captures = [];
+  const [rows, rejections] = [frameRows(), []];
   for (let k = 0; k < frames; k++) {
     for (const t of script.filter((s) => s.atFrame === k)) {
       const code = w.wasm_tickle(t.slot, TICKLE_OPS.indexOf(t.op));
@@ -127,23 +127,9 @@ export function wasmCompRun(w, id, frames, sparkAt) {
     if (on && k === DECAY_AT) w.wasm_set_decay_scale(DECAY_SCALE); // the CLI's `--decay-scale f:s`
     if (k === sparkAt) w.wasm_fire_ignition();
     w.step_frame();
-    if (on) events.push(...eventRows(w.wasm_comp_events()));
-    if (on && w.wasm_ledger().length) ledger.push([k + 1, ...w.wasm_ledger()]);
-    if (on) decays.push(...decayRows(w.wasm_decay_log()));
-    if (on) particles.push(...particleRows(k + 1, w.get_particles()));
-    if (on) interacts.push(...interactRows(w.wasm_interact_log?.())); // task 3.9
-    if (on) captures.push(...captureRows(w.wasm_capture_log?.()));
+    if (on) readFrame(w, k + 1, rows);
   }
   const comp = on ? compRows(w.get_composition(), w.get_active_slots()) : [];
-  const rows = {
-    comp,
-    events,
-    ledger,
-    decays,
-    particles,
-    interacts,
-    captures,
-    born: bornRows(w.get_born_atoms()),
-  };
-  return { hash: wasmStateHash(w), on, script, spawns, ...rows, rejections };
+  const born = bornRows(w.get_born_atoms());
+  return { hash: wasmStateHash(w), on, script, spawns, comp, ...rows, born, rejections };
 }

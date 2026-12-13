@@ -1,6 +1,6 @@
 /**
- * Capture_Event parity (subatomic-expansion task 3.23, Req 31.4, 31.5, 6.5):
- * the neutron captures of a layer-on run, bit for bit across the CLI
+ * Capture_Event parity (subatomic-expansion tasks 3.23 and 3.24, Req 31.4,
+ * 31.5, 32.2, 6.5): the neutron and proton captures of a layer-on run, bit for bit across the CLI
  * (`qas_sim --events` NC lines), the raw Wasm_Build (`wasm_capture_log`
  * after each step) and the Sim_Worker (a `captureLog` read stamped at each
  * frame).
@@ -19,7 +19,8 @@ import { chunkRows, sameRows } from './rows.js';
 /**
  * The Cross_Section_Scale of a layer-on parity run: the script's frame-0
  * thermal neutron (`particles.js`) is captured by atom_builder's lone ¹H at
- * p = 1, ¹H(n,γ)²H with its 2223.25 keV photon.
+ * p = 1, ¹H(n,γ)²H with its 2223.25 keV photon, and its frame-0 20 MeV
+ * proton by the ²H above the Coulomb barrier at p = 0.999 (task 3.24).
  */
 export const XS_SCALE = 1e12;
 

@@ -117,7 +117,7 @@ test('DE lines, Decay_Log reads, and the first differing decay column (tasks 3.2
   assert.equal(compMismatch(leg, cli), 'decay row 0 (1 vs 1 rows) mode: 3 ≠ CLI 1');
   assert.match(
     compSummary(leg),
-    /, 1 decays \(0 breakup\), 0 particle rows, 0 interactions, 0 captures, 0 born, 0 rejected$/,
+    /, 1 decays \(0 breakup\), 0 particle rows, 0 interactions, 0 captures, 0 track vertices, 0 rays, 0 born, 0 rejected$/,
   );
   const flagged = [...row.slice(0, 12), 256, ...row.slice(13)];
   assert.match(compSummary({ ...leg, decays: [flagged, row] }), /, 2 decays \(1 breakup\), /);

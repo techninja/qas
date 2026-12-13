@@ -32,8 +32,10 @@
  * reads; task 3.1); every Decay_Event under the case's `decayScale` (DE
  * lines, `wasm_decay_log`, worker `decayLog` reads; task 3.2); every frame's
  * Radiation_Particle buffer after up to 3 generated `particle` spawns (P
- * lines, `get_particles`, worker `particles` reads; task 3.5); and the
- * rejection codes and spawn replies. The Wasm_Build leg runs a second time in this process,
+ * lines, `get_particles`, worker `particles` reads; task 3.5); every frame's
+ * track vertices and Photon_Rays (TV and PR lines, `get_track_verts` and
+ * `get_photon_rays`, worker `trackVerts` and `photonRays` reads; task 3.27);
+ * and the rejection codes and spawn replies. The Wasm_Build leg runs a second time in this process,
  * whose module has run every earlier case, and must give the same result
  * (Property 7's Wasm half). Failures shrink (toward atom_builder, 1 frame,
  * fewer commands); a failing case prints its first difference.
@@ -108,6 +110,8 @@ const plain = (leg, slots = null) => ({
   decays: decodeRows(leg.decays),
   particles: decodeRows(leg.particles),
   born: decodeRows(leg.born),
+  tracks: decodeRows(leg.tracks ?? []),
+  rays: decodeRows(leg.rays ?? []),
 });
 
 // Feature: subatomic-expansion, Property 6: CLI, Wasm, and Worker give bitwise-equal results
@@ -118,7 +122,7 @@ test(
   async (t) => {
     const slotsOf = new Map(scenes().map((s) => [s.id, s.slots]));
     const t0 = performance.now();
-    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, particles: 0, spawns: 0, rejected: 0, builder: 0, born: 0 }; // prettier-ignore
+    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, particles: 0, spawns: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0 }; // prettier-ignore
     await fc.assert(
       fc.asyncProperty(compCaseArb(scenes()), async (c) => {
         const { cli, wasm, worker } = await runCase(c);
@@ -155,6 +159,8 @@ test(
           rejected: stats.rejected + cli.rejections.length,
           builder: stats.builder + (c.scene === 'atom_builder'),
           born: stats.born + cli.born.length,
+          tracks: stats.tracks + cli.tracks.length, // task 3.27
+          rays: stats.rays + cli.rays.length,
         });
       }),
       { numRuns: 32, seed: envSeed('QAS_P6_SEED') },
@@ -165,7 +171,7 @@ test(
         `${stats.events} Composition_Events, ${stats.ledger} ledger rows, ` +
         `${stats.decays} Decay_Events (${stats.breakups} breakup steps), ` +
         `${stats.spawns} particles spawned, ${stats.particles} particle rows, ${stats.born} atoms born, ` +
-        `${stats.rejected} rejected ops`,
+        `${stats.tracks} track vertices, ${stats.rays} Photon_Rays, ${stats.rejected} rejected ops`,
     );
   },
 );

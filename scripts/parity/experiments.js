@@ -78,6 +78,8 @@ function compCheck(w, cliOut) {
     particles: decodeRows(w.particles),
     interacts: decodeRows(w.interacts ?? []), // task 3.9
     captures: decodeRows(w.captures ?? []), // task 3.23
+    tracks: decodeRows(w.tracks ?? []), // task 3.27
+    rays: decodeRows(w.rays ?? []),
   };
   return compMismatch({ ...w, ...rows }, cliOut);
 }

@@ -9,7 +9,8 @@
  * (subatomic task 1.15) it also returns every Composition_Event (a
  * `compEvents` read stamped at each frame), every Energy-ledger row (a
  * `ledger` read, task 3.1), every Decay_Event (a `decayLog` read, task 3.2),
- * every frame's particle buffer (a `particles` read, task 3.5), the atoms
+ * every frame's particle buffer (a `particles` read, task 3.5), track
+ * vertices and Photon_Rays (`trackVerts`, `photonRays`, task 3.27), the atoms
  * the kernel made from stopped particles (a `bornAtoms` read, task 3.21)
  * and the final Snapshot's composition through the page mirror
  * (`atom.comp`), rows by load index, a born atom's by its kernel slot.
@@ -21,6 +22,7 @@ import { encodeRows, eventRows } from './composition.js';
 import { decayRows } from './decay.js';
 import { ledgerRows } from './ledger.js';
 import { particleRows } from './particles.js';
+import { rayRows, trackRows } from './tracks.js';
 import { BORN_ID_BASE } from '../../src/sim/simCoreState.js';
 
 const root = new URL('../../', import.meta.url);
@@ -69,21 +71,13 @@ export async function workerLeg(c, log) {
   // The events of the step to frame k, read at k before that frame's
   // commands (a switch off at k drops them; the CLI printed them after the
   // step). Sent first: due requests apply in arrival order (subatomic task 1.15).
-  const reads = Array.from({ length: c.frames }, (_, k) =>
-    client.request('compEvents', {}, { atFrame: k + 1 }),
-  );
-  // The Energy-ledger row (task 3.1) and the Decay_Events (task 3.2) of the
-  // step to frame k, read the same way.
-  const ledgerReads = Array.from({ length: c.frames }, (_, k) =>
-    client.request('ledger', {}, { atFrame: k + 1 }),
-  );
-  const decayReads = Array.from({ length: c.frames }, (_, k) =>
-    client.request('decayLog', {}, { atFrame: k + 1 }),
-  );
-  // The particle buffer after the step to frame k (task 3.5), read the same way.
-  const particleReads = Array.from({ length: c.frames }, (_, k) =>
-    client.request('particles', {}, { atFrame: k + 1 }),
-  );
+  // The Energy-ledger row (task 3.1), the Decay_Events (3.2), the particle
+  // buffer (3.5), the track vertices and the Photon_Rays (3.27) of the step
+  // to frame k, read the same way.
+  const perFrame = (type) =>
+    Array.from({ length: c.frames }, (_, k) => client.request(type, {}, { atFrame: k + 1 }));
+  const kinds = ['compEvents', 'ledger', 'decayLog', 'particles', 'trackVerts', 'photonRays'];
+  const [reads, ledgerReads, decayReads, particleReads, trackReads, rayReads] = kinds.map(perFrame);
   // The commands the page sends (wasmSetBath, wasmSetGamma, the preset selector,
   // the Spark button, trap and impulse by atom id), timestamped at their frame.
   const replies = c.commands.map((m) => {
@@ -113,6 +107,8 @@ export async function workerLeg(c, log) {
   const ledger = (await Promise.all(ledgerReads)).flatMap((r, k) => ledgerRows(k + 1, r));
   const decays = (await Promise.all(decayReads)).flatMap(decayRows);
   const particles = (await Promise.all(particleReads)).flatMap((r, k) => particleRows(k + 1, r));
+  const tracks = (await Promise.all(trackReads)).flatMap((r, k) => trackRows(k + 1, r));
+  const rays = (await Promise.all(rayReads)).flatMap((r, k) => rayRows(k + 1, r));
   // Mirror the final snapshot into SimState through the page path and count again.
   await mirrorFrame(bridge, SimState, c.frames);
   // Named as the kernel counts them: a transmuted atom by its Z (subatomic task 1.14).
@@ -141,6 +137,8 @@ export async function workerLeg(c, log) {
     decays: encodeRows(decays),
     particles: encodeRows(particles),
     born: encodeRows(born.map(([slot, pid]) => [slot, pid])),
+    tracks: encodeRows(tracks),
+    rays: encodeRows(rays),
   };
   return { hash, products, mirror, applied, late, ignition: ig ?? null, ...snap };
 }

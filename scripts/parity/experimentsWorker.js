@@ -12,10 +12,11 @@
  * composition op script (`composition.js`) as `tickle` Commands by atom id
  * (`idBase` + load slot, as caseLegWorker.js), stamped at their frames, and
  * the spawn script (`particles.js`, task 3.5) as `particle` Commands, and a
- * `compEvents`, a `ledger`, a `decayLog` and a `particles` read stamped at
- * every frame 1…N, so every Composition_Event, Energy-ledger row (task 3.1),
- * Decay_Event (task 3.2, under the `decayScale` the CLI's `--decay-scale`
- * gives) and particle row of the run is collected. Its final composition comes from the last
+ * `compEvents`, a `ledger`, a `decayLog`, a `particles` read and (task 3.27)
+ * `trackVerts` and `photonRays` reads stamped at every frame 1…N, so every
+ * Composition_Event, Energy-ledger row (task 3.1), Decay_Event (task 3.2,
+ * under the `decayScale` the CLI's `--decay-scale` gives), particle row,
+ * track vertex and Photon_Ray of the run is collected. Its final composition comes from the last
  * Snapshot through the page mirror (`atom.comp`), Req 5.6, and a `bornAtoms` read at N gives
  * the atoms the kernel made from stopped particles, which the mirror must hold by their ids (3.21).
  *
@@ -31,6 +32,7 @@ import { interactRows } from './interact.js';
 import { XS_SCALE, captureRows } from './capture.js';
 import { ledgerRows } from './ledger.js';
 import { particleRows, particleScript } from './particles.js';
+import { rayRows, trackRows } from './tracks.js';
 import { BORN_ID_BASE } from '../../src/sim/simCoreState.js';
 
 const TIMED = new Set(['spark', 'photolysis', 'thermal_pulse']);
@@ -78,9 +80,10 @@ async function runOne(id, N, config) {
   for (const { atFrame, type, ...s } of spawns) client.request(type, s, { atFrame });
   // The Decay_Clock of the CLI's `--decay-scale f:s` (tasks 3.2, 3.23), after its frame's spawns.
   if (layer) client.request('decayScale', { scale: DECAY_SCALE }, { atFrame: DECAY_AT });
-  // Every frame's Composition_Events, ledger row (3.1), Decay_, Interaction_ (3.9) and Capture_Events (3.23).
+  // Every frame's Composition_Events, ledger row (3.1), Decay_, Interaction_ (3.9) and
+  // Capture_Events (3.23), track vertices and Photon_Rays (3.27).
   const [reads, ledgerReads, decayReads] = ['compEvents', 'ledger', 'decayLog'].map(perFrame);
-  const [interactReads, captureReads] = ['interactLog', 'captureLog'].map(perFrame);
+  const late = ['interactLog', 'captureLog', 'trackVerts', 'photonRays'].map(perFrame);
   const t0 = performance.now();
   const hashP = client.request('hash', {}, { atFrame: N });
   const bornP = layer ? client.request('bornAtoms', {}, { atFrame: N }) : Promise.resolve([]); // task 3.21
@@ -95,8 +98,9 @@ async function runOne(id, N, config) {
   const events = (await Promise.all(reads)).flatMap(eventRows);
   const ledger = (await Promise.all(ledgerReads)).flatMap((r, k) => ledgerRows(k + 1, r));
   const decays = (await Promise.all(decayReads)).flatMap(decayRows);
-  const interacts = (await Promise.all(interactReads)).flatMap(interactRows);
-  const captures = (await Promise.all(captureReads)).flatMap(captureRows);
+  // prettier-ignore
+  const rowsOf = [interactRows, captureRows, (r, k) => trackRows(k + 1, r), (r, k) => rayRows(k + 1, r)];
+  const [interacts, captures, tracks, rays] = await Promise.all(late.map(async (p, i) => (await Promise.all(p)).flatMap(rowsOf[i]))); // prettier-ignore
   const particles = (await Promise.all(particleReads)).flatMap((r, k) => particleRows(k + 1, r));
   // Mirror the final snapshot into SimState through the page path and count again.
   await new Promise((r) => setTimeout(r, 50));
@@ -134,12 +138,7 @@ async function runOne(id, N, config) {
         config: cfg?.config ?? null,
         ...compPart,
         comp,
-        events: encodeRows(events),
-        ledger: encodeRows(ledger),
-        decays: encodeRows(decays),
-        particles: encodeRows(particles),
-        interacts: encodeRows(interacts),
-        captures: encodeRows(captures),
+        ...Object.fromEntries(Object.entries({ events, ledger, decays, particles, interacts, captures, tracks, rays }).map(([k, r]) => [k, encodeRows(r)])), // prettier-ignore
         born: born.map(([slot, pid]) => [slot, pid]),
       }),
   );

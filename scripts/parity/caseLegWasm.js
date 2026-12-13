@@ -8,9 +8,10 @@
  * whole), every frame's Composition_Events (`wasm_comp_events` after each
  * step, as the CLI prints its CE lines), Energy-ledger row (`wasm_ledger`,
  * the LG lines; task 3.1), Decay_Events (`wasm_decay_log`, the DE lines;
- * task 3.2) and particle rows (`get_particles`, the P lines; task 3.5),
- * and the final kernel-born atoms (`get_born_atoms`, the BORN lines; task
- * 3.21), hex-encoded so the JSON hand-off
+ * task 3.2), particle rows (`get_particles`, the P lines; task 3.5) and
+ * track vertices and Photon_Rays (`get_track_verts`, `get_photon_rays`, the
+ * TV and PR lines; task 3.27), and the final kernel-born atoms
+ * (`get_born_atoms`, the BORN lines; task 3.21), hex-encoded so the JSON hand-off
  * keeps NaN and −0 (Property 6, subatomic task 1.15). The leg selects its
  * preset, or the default one, after `wasm_init` (which keeps the active
  * preset), so it gives the same result when it runs again in a process
@@ -23,6 +24,7 @@ import { snapRows } from './compareComp.js';
 import { decayRows } from './decay.js';
 import { ledgerRows } from './ledger.js';
 import { bornRows, particleRows } from './particles.js';
+import { rayRows, trackRows } from './tracks.js';
 
 /**
  * `[command, case index]` stable-sorted by frame (the order the worker and
@@ -48,7 +50,7 @@ export async function wasmLeg(c) {
   // Each command's return value by case index: a tickle's code, a switch's
   // layer state (subatomic task 1.14), compared with the worker's replies.
   const replies = c.commands.map(() => null);
-  const [events, ledger, decays, particles] = [[], [], [], []];
+  const [events, ledger, decays, particles, tracks, rays] = [[], [], [], [], [], []];
   let next = 0;
   for (let k = 0; k < c.frames; k++) {
     for (; next < cmds.length && cmds[next][0].atFrame <= k; next++)
@@ -59,6 +61,8 @@ export async function wasmLeg(c) {
     ledger.push(...ledgerRows(k + 1, w.wasm_ledger()));
     decays.push(...decayRows(w.wasm_decay_log()));
     particles.push(...particleRows(k + 1, w.get_particles()));
+    tracks.push(...trackRows(k + 1, w.get_track_verts?.())); // task 3.27
+    rays.push(...rayRows(k + 1, w.get_photon_rays?.()));
   }
   const comp = snapRows(w.get_composition(), w.get_active_slots());
   return {
@@ -71,5 +75,7 @@ export async function wasmLeg(c) {
     decays: encodeRows(decays),
     particles: encodeRows(particles),
     born: encodeRows(bornRows(w.get_born_atoms())),
+    tracks: encodeRows(tracks),
+    rays: encodeRows(rays),
   };
 }

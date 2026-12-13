@@ -16,7 +16,7 @@ import { interactMismatch } from './interact.js';
 import { ledgerMismatch } from './ledger.js';
 import { bornMismatch, particleMismatch } from './particles.js';
 import { captureMismatch } from './capture.js';
-
+import { rayMismatch, trackMismatch } from './tracks.js';
 /**
  * Final `[slot, z, n, ne, net, flags]` rows of the `qas_sim --comp` lines
  * (the Snapshot v2 composition record, printed with the layer on or off;
@@ -38,6 +38,7 @@ export function snapRows(rows, slots) {
   return Array.from(slots, (s, k) => [s, ...r.slice(k * COMP_STRIDE, (k + 1) * COMP_STRIDE)]);
 }
 
+const LEG_PARTS = ['comp', 'events', 'ledger', 'decays', 'particles', 'tracks', 'rays', 'born']; // Property 6's
 /** A row as text, keeping −0 and NaN visible. @param {number[] | undefined} r */
 const show = (r) => (r ? r.map((x) => (Object.is(x, -0) ? '-0' : String(x))).join(' ') : 'none');
 
@@ -45,14 +46,15 @@ const show = (r) => (r ? r.map((x) => (Object.is(x, -0) ? '-0' : String(x))).joi
  * The first difference of Property 6 (task 1.15) between the CLI leg and
  * each other leg, or null: the final composition rows (flags whole), every
  * Composition_Event, every ledger row (task 3.1), every Decay_Event (task
- * 3.2), every frame's particle rows (task 3.5) and the atoms the kernel made
- * from stopped particles (task 3.21), bitwise (NaN = NaN, −0 ≠ 0).
+ * 3.2), every frame's particle rows (task 3.5), track vertices and
+ * Photon_Rays (task 3.27) and the atoms the kernel made from stopped
+ * particles (task 3.21), bitwise (NaN = NaN, −0 ≠ 0).
  * @param {Record<string, number[][]>} cli  plain rows by part
  * @param {Record<string, Record<string, number[][]>>} legs  plain rows by leg name and part
  */
 export function legsCompMismatch(cli, legs) {
   for (const [name, leg] of Object.entries(legs))
-    for (const part of ['comp', 'events', 'ledger', 'decays', 'particles', 'born']) {
+    for (const part of LEG_PARTS) {
       const [a, b] = [leg[part] ?? [], cli[part] ?? []];
       if (sameRows(a, b)) continue;
       const k = a.findIndex((r, i) => !sameRows([r], b[i] ? [b[i]] : []));
@@ -63,10 +65,9 @@ export function legsCompMismatch(cli, legs) {
 }
 
 /**
- * The first difference between a leg and the CLI run, or null; with
- * `ledger` rows (task 3.1), `decays` rows (task 3.2), `particles` rows
- * (task 3.5) and `born` rows (task 3.21), those against the CLI's LG, DE, P
- * and BORN lines too.
+ * The first difference between a leg and the CLI run, or null; with the
+ * optional parts (`PART_CHECKS`, tasks 3.1–3.27), those against the CLI's
+ * LG, DE, P, IX, NC, TV, PR and BORN lines too.
  * @param {{ comp: number[][], events: number[][], rejections: any[][], ledger?: number[][], decays?: number[][], particles?: number[][], born?: number[][] }} leg
  * @param {string} cliErr  the CLI stderr
  * @returns {string | null}
@@ -82,13 +83,14 @@ export function compMismatch(leg, cliErr) {
   const rej = cliRejections(cliErr);
   if (JSON.stringify(leg.rejections) !== JSON.stringify(rej))
     return `rejections: leg=${JSON.stringify(leg.rejections)} cli=${JSON.stringify(rej)}`;
-  const ledger = leg.ledger ? ledgerMismatch(leg.ledger, cliErr) : null;
-  const decays = ledger ?? (leg.decays ? decayMismatch(leg.decays, cliErr) : null);
-  const parts = decays ?? (leg.particles ? particleMismatch(leg.particles, cliErr) : null);
-  const inter = parts ?? (leg.interacts ? interactMismatch(leg.interacts, cliErr) : null); // task 3.9
-  const caught = inter ?? (leg.captures ? captureMismatch(leg.captures, cliErr) : null); // task 3.23
-  return caught ?? (leg.born ? bornMismatch(leg.born, cliErr) : null);
+  for (const [part, check] of PART_CHECKS) {
+    const why = leg[part] ? check(leg[part], cliErr) : null;
+    if (why) return why;
+  }
+  return null;
 }
+/** Each optional part of a leg and its check against the CLI's lines (3.1, 3.2, 3.5, 3.9, 3.23, 3.27, 3.21). */
+const PART_CHECKS = Object.entries({ ledger: ledgerMismatch, decays: decayMismatch, particles: particleMismatch, interacts: interactMismatch, captures: captureMismatch, tracks: trackMismatch, rays: rayMismatch, born: bornMismatch }); // prettier-ignore
 
 /**
  * The symbol a mirrored page atom counts as in the Product_Counts, as the
@@ -108,7 +110,7 @@ export const mirrorSymbol = (a, drawSymbol) => drawSymbol(a);
 export const compSummary = (
   /** @type {{ comp: any[], events: any[], rejections: any[], ledger?: any[], decays?: any[], particles?: any[], born?: any[] }} */ leg,
 ) =>
-  `comp ${leg.comp.length} atoms, ${leg.events.length} events, ${leg.ledger?.length ?? 0} ledger rows, ${leg.decays?.length ?? 0} decays (${(leg.decays ?? []).filter((r) => r[12] & 256).length} breakup), ${leg.particles?.length ?? 0} particle rows, ${leg.interacts?.length ?? 0} interactions, ${leg.captures?.length ?? 0} captures, ${leg.born?.length ?? 0} born, ${leg.rejections.length} rejected`;
+  `comp ${leg.comp.length} atoms, ${leg.events.length} events, ${leg.ledger?.length ?? 0} ledger rows, ${leg.decays?.length ?? 0} decays (${(leg.decays ?? []).filter((r) => r[12] & 256).length} breakup), ${leg.particles?.length ?? 0} particle rows, ${leg.interacts?.length ?? 0} interactions, ${leg.captures?.length ?? 0} captures, ${leg.tracks?.length ?? 0} track vertices, ${leg.rays?.length ?? 0} rays, ${leg.born?.length ?? 0} born, ${leg.rejections.length} rejected`;
 
 /**
  * The reply the Sim_Worker gives to case command `m` when the raw Wasm_Build

@@ -15,18 +15,22 @@ import * as pp from './particles.js';
 test('the spawn script stays inside the run and maps to each leg', () => {
   for (const frames of [1, 16, 300]) {
     const s = pp.particleScript(frames);
-    assert.equal(s.length, 10);
+    assert.equal(s.length, 12);
     assert.deepEqual([s[6].kind, s[6].ke], ['proton', 2.53e-5], 'a thermal proton that becomes H⁺');
     // Task 3.9: an α at frame 0 that ionises, and the slow electron the H⁺ captures a frame later.
     assert.deepEqual([s[7].kind, s[7].atFrame, s[8].kind], ['alpha', 0, 'electron']);
     assert.equal(s[8].atFrame, Math.min(frames - 1, s[6].atFrame + 1));
     // Task 3.23: the thermal neutron the lone ¹H captures at frame 0, after the α.
     assert.deepEqual([s[9].kind, s[9].atFrame, s[9].ke, s[9].x], ['neutron', 0, 2.53e-5, 999.8]);
+    // Task 3.24: the 20 MeV proton the ²H captures at frame 0, above its barrier.
+    assert.deepEqual([s[10].kind, s[10].atFrame, s[10].ke, s[10].dz], ['proton', 0, 2e4, 1]);
+    // Task 3.27: a 20 keV positron that stops in the box and annihilates.
+    assert.deepEqual([s[11].kind, s[11].ke], ['positron', 20]);
     assert.ok(s.every((p) => p.atFrame >= 0 && p.atFrame < frames && p.type === 'particle'));
   }
   const [n] = pp.particleScript(300);
   assert.equal(pp.particleArg(n), '18:neutron:400,1000,0:1,0.2,0:0.0000253');
-  assert.deepEqual(pp.cliParticleArgs([n]), ['--particles', '--particle', pp.particleArg(n)]);
+  assert.deepEqual(pp.cliParticleArgs([n]), ['--particles', '--tracks', '--particle', pp.particleArg(n)]); // prettier-ignore
   assert.deepEqual(cliCommand(n), n, 'the Commands_File entry is the case command');
   assert.deepEqual(workerCommand(n, 100), ['particle', { kind: 'neutron', x: 400, y: 1000, z: 0, dx: 1, dy: 0.2, dz: 0, ke: 2.53e-5 }]); // prettier-ignore
   const calls = [];

@@ -34,6 +34,7 @@ import { cliCompBlock } from './compareComp.js';
 import { cliDecays } from './decay.js';
 import { cliLedger } from './ledger.js';
 import { cliBorn, cliParticleRefusals, cliParticles } from './particles.js';
+import { cliRays, cliTracks } from './tracks.js';
 import { wasmLeg } from './caseLegWasm.js';
 import { workerLeg } from './caseLegWorker.js';
 const root = new URL('../../', import.meta.url);
@@ -48,12 +49,13 @@ export const BIN =
  * LG lines, task 3.1); `decays` every Decay_Event (`--events` DE lines, task
  * 3.2); `particles` every frame's particle rows (`--particles` P lines) and
  * `particleRefusals` the `[particle]` lines (task 3.5); `born` the BORN
- * lines (task 3.21). Everything is read from stderr.
- * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][], decays: number[][], particles: number[][], particleRefusals: any[][], born: number[][]}>}
+ * lines (task 3.21); `tracks` and `rays` every frame's TV and PR lines
+ * (`--tracks`, task 3.27). Everything is read from stderr.
+ * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][], decays: number[][], particles: number[][], particleRefusals: any[][], born: number[][], tracks: number[][], rays: number[][]}>}
  */
 export async function cliLeg(c, bin = BIN) {
   const args = [c.scene, String(c.frames), '--state-hash', '--molecules', '--no-timing'];
-  args.push('--events', '--comp', '--ledger', '--particles');
+  args.push('--events', '--comp', '--ledger', '--particles', '--tracks');
   if (c.seed !== null) args.push('--seed', String(c.seed));
   if (c.preset) args.push('--config', c.preset);
   if (c.sparkAt !== null) args.push('--spark-at', String(c.sparkAt));
@@ -77,6 +79,8 @@ export async function cliLeg(c, bin = BIN) {
       particles: cliParticles(err),
       particleRefusals: cliParticleRefusals(err),
       born: cliBorn(err),
+      tracks: cliTracks(err),
+      rays: cliRays(err),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
