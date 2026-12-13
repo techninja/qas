@@ -46,26 +46,29 @@ mod wasm_api {
     /// 4 = add neutron, 5 = remove neutron (`composition_api::Op`). Returns 0
     /// when queued, else the `CompError` code with nothing queued: 1 bad slot,
     /// 2 bad op, 3 Z < 1, 4 Z above 118, 5 N < 0, 6 e < 0, 7 e > 255,
-    /// 8 (Z, N) outside the listed N range of Z, 9 Subatomic_Layer off,
-    /// 10 queue full, 11 a listed Particle_Unbound_Nuclide (task 11.4), 12 an
-    /// Unbound_Anion (task 3.17: N⁻, a noble-gas anion, any charge −2). The
-    /// next `step_frame` applies the queued ops in order at its frame boundary.
+    /// 9 Subatomic_Layer off, 10 queue full, 12 an Unbound_Anion (task 3.17:
+    /// N⁻, a noble-gas anion, any charge −2). Codes 8 and 11 (a (Z, N)
+    /// outside the listed range, a listed resonance; task 11.4) are no longer
+    /// returned: from task 3.19 such an op is queued, and Unbound_Breakup
+    /// takes the nucleus apart at the boundary that applies it. The next
+    /// `step_frame` applies the queued ops in order at its frame boundary.
     #[wasm_bindgen]
     pub fn wasm_tickle(slot: u32, op: u8) -> u8 {
         STATE.with(|s| composition_api::tickle_code(&mut s.borrow_mut(), slot as usize, op))
     }
-    /// What the Inspector's teaching reason names when `wasm_tickle(slot, op)`
-    /// returns 11 (unbound) or 8 (noNuclide) (task 11.4, Req 27.3):
+    /// What the Inspector explains when nucleon op `op` on `slot` lands on a
+    /// Particle_Unbound_Nuclide (task 3.19; task 11.4 gave it for the
+    /// rejection), read before `wasm_tickle` queues it:
     /// `[z, n, listedMin, listedMax, boundMin, boundMax, nearest, sheds]`,
     /// the target (Z, N) after the slot's queued ops, the listed and bound
     /// ground-state N ranges of Z, the nearest bound N, and +k neutrons or −k
-    /// protons shed (`composition_api::rejection_hint`), as f64 like
-    /// `wasm_comp_events`. Empty for any other outcome. Reads the tables only.
+    /// protons shed (`composition_api::unbound_hint`), as f64 like
+    /// `wasm_comp_events`. Empty for any other op. Reads the tables only.
     #[wasm_bindgen]
     pub fn wasm_tickle_hint(slot: u32, op: u8) -> Vec<f64> {
         let hint = |st: &State| {
             let op = composition_api::Op::from_code(op)?;
-            let (z, n, h) = composition_api::rejection_hint(st, slot as usize, op)?;
+            let (z, n, h) = composition_api::unbound_hint(st, slot as usize, op)?;
             let (l, b) = (h.listed, h.bound);
             Some(vec![z as f64, n as f64, l.0 as f64, l.1 as f64, b.0 as f64, b.1 as f64, h.nearest as f64,
                       h.sheds as f64])
@@ -91,6 +94,74 @@ mod wasm_api {
     #[wasm_bindgen]
     pub fn wasm_ledger() -> Vec<f64> {
         STATE.with(|s| ledger::row(&s.borrow()).map_or_else(Vec::new, |r| r.to_vec()))
+    }
+    /// Set the Decay_Clock factor s (subatomic task 3.2, D11, the CLI
+    /// `--decay-scale`): every decay constant is multiplied by s, nothing
+    /// else changes; 0 turns decays off. Returns false, changing nothing, for
+    /// a negative or non-finite s. The next scene load or `wasm_init` sets it
+    /// back to 1 (real half-lives).
+    #[wasm_bindgen]
+    pub fn wasm_set_decay_scale(s: f64) -> bool {
+        STATE.with(|st| decay::set_scale(&mut st.borrow_mut(), s))
+    }
+    /// The Decay_Clock factor.
+    #[wasm_bindgen]
+    pub fn wasm_get_decay_scale() -> f64 {
+        STATE.with(|s| s.borrow().decay_scale)
+    }
+    /// The last frame's Decay_Events (subatomic task 3.2, Req 8.3, 8.9),
+    /// `decay::DECAY_EVENT_STRIDE` (19) f64 each: `[frame, sub, slot, z0, n0,
+    /// z1, n1, parent, daughter, mode, q_kev, level_kev, flags, n_particles,
+    /// first_particle, nu_kev, recoil_kev, medium_kev, parent_particle]`
+    /// (task 3.21: a free neutron's decay has slot −1 and its particle id in
+    /// parent_particle, an atom's −1 there; parent and daughter
+    /// Full_Tier rows; mode 0 α, 1 β⁻, 2 β⁺, 3 EC, 4 γ, 5–8 1–4 n, 9–11 1–3 p,
+    /// 12 d, 13 t, 14 ³He, 15 p + α; flags `decay::DF_*`; the step's particles
+    /// have the consecutive ids from first_particle, −1 for none; task 3.6
+    /// added the neutrino, recoil and medium energies in keV), the `qas_sim
+    /// --events` DE lines. Empty while the layer is off or when nothing decayed.
+    #[wasm_bindgen]
+    pub fn wasm_decay_log() -> Vec<f64> {
+        STATE.with(|s| decay::events(&s.borrow()).to_vec())
+    }
+    /// The live Radiation_Particles (subatomic task 3.5, Req 11.1, 34.1),
+    /// `particles::PARTICLE_STRIDE` (6) f64 each, in ascending id: `[id, kind,
+    /// x, y, z, ke_kev]` with kind 0 photon, 1 electron, 2 positron, 3 alpha,
+    /// 4 neutron, 5 proton, positions in pm and the kinetic energy in keV.
+    /// The Snapshot particle block and the `qas_sim --particles` P lines.
+    /// Empty while the layer is off.
+    #[wasm_bindgen]
+    pub fn get_particles() -> Vec<f64> {
+        STATE.with(|s| particles::snapshot_rows(&s.borrow()))
+    }
+    /// Spawn one Radiation_Particle of `kind` (codes as `get_particles`) at
+    /// (x, y, z) pm, moving along (dx, dy, dz) (normalised here) with kinetic
+    /// energy `ke_kev` (subatomic task 3.5; the CLI `--particle`, the worker
+    /// `particle` command). The outside supplies its rest and kinetic energy
+    /// to the ledger. It moves from the next frame boundary on. Returns its
+    /// per-run id, or −code: 1 bad kind, 2 non-finite position, 3 zero or
+    /// non-finite direction, 4 energy not finite and > 0, 5 layer off,
+    /// 6 buffer full (dropped and counted in the ledger's `particle_overflow`).
+    #[wasm_bindgen]
+    #[allow(clippy::too_many_arguments)]
+    pub fn wasm_spawn_particle(kind: u8, x: f64, y: f64, z: f64, dx: f64, dy: f64, dz: f64, ke_kev: f64) -> f64 {
+        STATE.with(|s| particles::inject_code(&mut s.borrow_mut(), kind, [x, y, z], [dx, dy, dz], ke_kev))
+    }
+    /// Atoms the kernel made from stopped protons and α particles since the
+    /// load (subatomic task 3.21, `particle_stop::settle`): a counter the
+    /// Sim_Worker reads after each step, and reads `get_born_atoms` only
+    /// when it changes.
+    #[wasm_bindgen]
+    pub fn wasm_atoms_born() -> f64 {
+        STATE.with(|s| s.borrow().particles.stats.settled as f64)
+    }
+    /// `[slot, particle_id]` of every live atom the kernel made from a
+    /// Radiation_Particle, in slot order (subatomic task 3.21; the
+    /// `qas_sim --particles` BORN lines). The Sim_Worker gives such an atom
+    /// the page id `BORN_ID_BASE + particle_id` (`simCoreState.js`).
+    #[wasm_bindgen]
+    pub fn get_born_atoms() -> Vec<f64> {
+        STATE.with(|s| atom_add::born_rows(&s.borrow()))
     }
     /// Whether the Subatomic_Layer is on.
     #[wasm_bindgen]
@@ -197,29 +268,13 @@ mod wasm_api {
     ) -> usize {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
-            let slot = (0..MAX_ATOMS).find(|&k| !st.active[k]).unwrap_or(0);
-            let b = slot * ATOM_STRIDE;
-            let el_base = el_idx * EL_STRIDE;
-            st.atoms[b  ] = x;  st.atoms[b+1] = y;  st.atoms[b+2] = z;
-            st.atoms[b+3] = vx; st.atoms[b+4] = vy; st.atoms[b+5] = vz;
-            st.atoms[b+6] = 0.0; st.atoms[b+7] = 0.0; st.atoms[b+8] = 0.0;
-            st.atoms[b+9]  = mass;
-            st.atoms[b+10] = charge;
-            st.atoms[b+11] = st.el_table[el_base  ];
-            st.atoms[b+12] = st.el_table[el_base+1];
-            st.atoms[b+13] = t_eff;
-            st.reax[slot*REAX_STRIDE  ] = st.el_table[el_base+2];
-            st.reax[slot*REAX_STRIDE+1] = st.el_table[el_base+3];
-            st.reax[slot*REAX_STRIDE+2] = st.el_table[el_base+4];
-            st.el_idx[slot] = el_idx;
-            st.active[slot] = true;
-            st.cooldowns[slot] = 0;
-            st.rebuild_slots();
-            st.formal_dirty = true;
-            // Natural_Mode Atom_Composition (subatomic task 1.6); e follows an
-            // integer partial charge, as for a legacy JSON scene.
-            let q = composition::ion_charge(charge);
-            composition::init_natural(&mut st, slot, q);
+            // The lowest free slot (slot 0 when every slot is taken, as
+            // before); `atom_add::place` is the body this export has always
+            // run, shared with the atoms the kernel makes from stopped
+            // particles (subatomic task 3.21).
+            let slot = atom_add::free_slot(&st).unwrap_or(0);
+            let a = atom_add::NewAtom { pos: [x, y, z], vel: [vx, vy, vz], mass, charge, el: el_idx, t_eff };
+            atom_add::place(&mut st, slot, &a);
             slot
         })
     }
@@ -235,6 +290,7 @@ mod wasm_api {
             // queued Composition ops.
             traps::forget_atom(&mut st, slot);
             composition_api::forget_slot(&mut st, slot);
+            st.born[slot] = atom_add::NOT_BORN;
             st.rebuild_slots();
             st.formal_dirty = true;
             st.angles_dirty = true;

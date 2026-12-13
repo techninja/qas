@@ -59,18 +59,22 @@
 // charge −2 or lower, or the anion of an element Ning and Lu list as unbound
 // (N⁻, the noble gases, Be⁻, Mg⁻, …), is `UnboundAnion` (12).
 //
-// Two tiers (task 11.3, Req 26.10). A nucleon op is accepted when the new
-// (Z, N) has a Full_Tier ground state that is not a Particle_Unbound_Nuclide
-// and Z ≤ 118 (`nuclides::is_bound`, `max_z`): ¹²⁷I + p gives ¹²⁸Xe and
-// ¹²⁷I + n gives ¹²⁸I.
+// Two tiers (task 11.3, Req 26.10). A nucleon op takes the new (Z, N)'s
+// Full_Tier ground state when it has one: ¹²⁷I + p gives ¹²⁸Xe and ¹²⁷I + n
+// gives ¹²⁸I. Z above 118 is `ZAboveMax` (4).
 //
-// Unbound nuclides (task 11.4, Req 27.2–27.4). A listed resonance (⁴H, ⁵He,
-// ⁸C) is `Unbound` (11), a (Z, N) outside the listed N range of its Z (²He,
-// ¹⁴⁸I) is `NoNuclide` (8), and Z above 118 is `ZAboveMax` (4).
-// `rejection_hint` gives the target (Z, N) of such a rejection with its
+// Unbound nuclides (task 3.19, Req 27.5; tasks 11.3–11.4 refused them). A
+// nucleon op may land on a Particle_Unbound_Nuclide: a listed resonance
+// (⁴H, ⁵He, ⁸C) or a (Z, N) outside the listed N range of its Z (²He,
+// ¹⁴⁸I), whose mass is the liquid-drop estimate (`liquid_drop::mass_u`,
+// Illustrative). The op applies, and Unbound_Breakup (`breakup`) sheds the
+// excess nucleons at the same frame boundary, in `decay::step` after the
+// drain: ³H + n gives ⁴H, then ³H and a neutron. So `NoNuclide` (8) and
+// `Unbound` (11) are no longer returned; their codes stay reserved.
+// `unbound_hint` gives the target (Z, N) of an op that lands on one with its
 // `nuclides::BoundHint` (the listed and bound ranges, the nearest bound N and
-// what it sheds); `wasm_tickle_hint` and the CLI `[tickle]` line carry it to
-// the Inspector's teaching reason.
+// what it sheds); `wasm_tickle_hint` carries it to the Inspector, which
+// explains the breakup.
 use super::composition::{self, NO_NUCLIDE, N_NATURAL, M_E_U};
 use super::ionization;
 use super::nuclides::{self, full, BoundHint};
@@ -148,16 +152,17 @@ pub enum CompError {
     NeNegative = 6,
     /// e would exceed 255 (the `Composition::ne` range).
     NeOverflow = 7,
-    /// The new (Z, N) is outside the listed ground-state N range of its Z
-    /// (nucleon ops; `full::n_range`), so the kernel counts it as a
-    /// Particle_Unbound_Nuclide (Req 27.1).
+    /// Tasks 11.3–11.4: the new (Z, N) was outside the listed ground-state N
+    /// range of its Z. Not returned since task 3.19 (Unbound_Breakup); the
+    /// code stays reserved.
     NoNuclide = 8,
     /// The Subatomic_Layer is off (`tickle` only).
     LayerOff = 9,
     /// `st.pending_ops` is full (`tickle` only; counted).
     QueueFull = 10,
-    /// The new (Z, N) is a listed Particle_Unbound_Nuclide, a resonance such
-    /// as ⁴H (nucleon ops; `full::is_unbound`).
+    /// Task 11.4: the new (Z, N) was a listed Particle_Unbound_Nuclide such
+    /// as ⁴H. Not returned since task 3.19 (Unbound_Breakup); the code stays
+    /// reserved.
     Unbound = 11,
     /// +e would make an Unbound_Anion: charge −2 or lower, or the anion of an
     /// element the Ionization_Table lists as unbound, such as N⁻ (task 3.17,
@@ -179,9 +184,10 @@ impl CompError {
     }
 }
 
-/// What caused a Composition_Event (design Component 2). Only `User` (the
-/// queue) exists in Phase A; the Particle_System adds `Ionization` and
-/// `Capture` through `apply_op` (task 3.9).
+/// What caused a Composition_Event (design Component 2): `User` (the
+/// queue), `Decay` (the Decay_Engine, task 3.2, which logs its own events);
+/// the Particle_System adds `Ionization` and `Capture` through `apply_op`
+/// (task 3.9).
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cause { User = 0, Ionization = 1, Capture = 2, Decay = 3, Deposition = 4 }
@@ -241,11 +247,10 @@ fn current(st: &State, slot: usize) -> (u8, u16, u8) {
     (st.comp.z[slot], composition::neutrons(st, slot), st.comp.ne[slot])
 }
 
-/// The composition `op` makes of `c`, or why it is invalid (Req 3.6). An
-/// electron op keeps (Z, N), so the Nuclide_Table check applies to nucleon
-/// ops only: the new (Z, N) must have a bound Full_Tier ground state
-/// (Req 26.10). It is `NoNuclide` outside the listed N range of Z and
-/// `Unbound` for a listed Particle_Unbound_Nuclide (Req 27.2).
+/// The composition `op` makes of `c`, or why it is invalid (Req 3.6): Z
+/// from 1 to 118, N ≥ 0, e from 0 to 255, and no Unbound_Anion. Any such
+/// (Z, N) is accepted, a Particle_Unbound_Nuclide included (task 3.19, Req
+/// 27.5): Unbound_Breakup takes it apart at the boundary that applies it.
 pub fn target(c: (u8, u16, u8), op: Op) -> Result<(u8, u16, u8), CompError> {
     let (dz, dn, de) = op.delta();
     let (z, n, e) = (c.0 as i32 + dz, c.1 as i32 + dn, c.2 as i32 + de);
@@ -257,27 +262,20 @@ pub fn target(c: (u8, u16, u8), op: Op) -> Result<(u8, u16, u8), CompError> {
     if op == Op::AddE && ionization::makes_unbound_anion(c.0, c.0 as i16 - c.2 as i16) {
         return Err(CompError::UnboundAnion);
     }
-    let t = (z as u8, n as u16, e as u8);
-    if op.nucleon() {
-        match nuclides::find(t.0, t.1) {
-            None => return Err(CompError::NoNuclide),
-            Some(k) if full::is_unbound(k) => return Err(CompError::Unbound),
-            Some(_) => {}
-        }
-    }
-    Ok(t)
+    Ok((z as u8, n as u16, e as u8))
 }
 
-/// The target (Z, N) of `op` on `slot`, after the ops already queued for it,
-/// with its `BoundHint`, when the op is rejected as `Unbound` or `NoNuclide`
-/// (task 11.4); None for any other outcome. It is what the Inspector's
-/// teaching reason and the CLI `[tickle]` line name. Allocates nothing.
-pub fn rejection_hint(st: &State, slot: usize, op: Op) -> Option<(u8, u16, BoundHint)> {
+/// The target (Z, N) of nucleon op `op` on `slot`, after the ops already
+/// queued for it, with its `BoundHint`, when the op is valid and the target
+/// is a Particle_Unbound_Nuclide that Unbound_Breakup will take apart (task
+/// 3.19; task 11.4 gave it for the rejection). None for any other outcome.
+/// Read before the op is queued, it names what the Inspector explains.
+/// Allocates nothing.
+pub fn unbound_hint(st: &State, slot: usize, op: Op) -> Option<(u8, u16, BoundHint)> {
     live(st, slot).ok()?;
-    let c = projected(st, slot);
-    if !matches!(target(c, op), Err(CompError::Unbound | CompError::NoNuclide)) { return None; }
-    let (dz, dn, _) = op.delta();
-    let (z, n) = ((c.0 as i32 + dz) as u8, (c.1 as i32 + dn) as u16);
+    if !op.nucleon() { return None; }
+    let (z, n, _) = target(projected(st, slot), op).ok()?;
+    super::breakup::sheds(z, n)?;
     Some((z, n, nuclides::bound_hint(z, n)?))
 }
 
@@ -290,11 +288,12 @@ fn live(st: &State, slot: usize) -> Result<(), CompError> {
 /// Neutral-atom mass (u) of (Z, N) as `derive` takes it for an explicit N:
 /// the slot's nuclide `hint` when it is this (Z, N) (an isomer), else the
 /// ground state (`nuclides::mass_u`: Detailed_Tier first, then Full_Tier),
-/// else Z + N (Illustrative).
+/// else the liquid-drop estimate (`liquid_drop::mass_u`, Illustrative; task
+/// 3.19), the value `derive` gives the atom.
 fn nuclear_mass(z: u8, n: u16, hint: u16) -> f64 {
     let same = hint != NO_NUCLIDE && full::z(hint) == z && full::n(hint) as u16 == n;
     let k = if same { Some(hint) } else { nuclides::find(z, n) };
-    match k { Some(k) => nuclides::mass_u(k), None => (z as f64 + n as f64).max(1.0) }
+    match k { Some(k) => nuclides::mass_u(k), None => super::liquid_drop::mass_u(z, n) }
 }
 
 /// dE (eV) of electron op `op` on composition `c` (Req 30.4–30.6, 30.8): −e
@@ -373,6 +372,10 @@ fn keep_momentum(st: &mut State, slot: usize, m_old: f64) {
     for d in 3..6 { st.atoms[b + d] *= s; }
     st.ext_work += 0.5 * m_new * v2(&st.atoms) - ke0;
 }
+
+/// Log a Composition_Event another process made (the Decay_Engine, cause
+/// `Decay`, task 3.2), with the same per-frame buffer and overflow count.
+pub(crate) fn log_comp_event(st: &mut State, ev: &CompEvent) { log_event(st, ev); }
 
 fn log_event(st: &mut State, ev: &CompEvent) {
     if st.n_comp >= MAX_COMP_EVENTS { st.comp_stats.overflow += 1; return; }
@@ -459,15 +462,23 @@ pub fn forget_slot(st: &mut State, slot: usize) {
 }
 
 /// Turn the Subatomic_Layer on or off (`wasm_set_subatomic`). Off drops the
-/// queue and this frame's events, so nothing waits for a layer that no
-/// longer runs. Switching it on from off resets the energy ledger, which
-/// starts again at the end of the next frame (task 3.1).
+/// queue, this frame's Composition_Events and Decay_Events and every live
+/// Radiation_Particle (task 3.5; the id counter is kept), so nothing waits
+/// for a layer that no longer runs. Switching it on from off resets the
+/// energy ledger, which starts again at the end of the next frame (task
+/// 3.1), and fills the Decay_Engine's β cache for the atoms present (task 3.2).
 pub fn set_layer(st: &mut State, on: bool) {
-    if on && !st.subatomic { st.ledger = super::ledger::Ledger::default(); }
+    if on && !st.subatomic {
+        st.ledger = super::ledger::Ledger::default();
+        st.subatomic = true;
+        super::decay::prepare(st);
+    }
     st.subatomic = on;
     if !on {
         st.n_pending = 0;
         st.n_comp = 0;
+        st.n_decay = 0;
+        super::particles::clear(st);
     }
 }
 
@@ -501,19 +512,21 @@ mod tests {
         assert_eq!(target(h1, Op::AddN), Ok((1, 1, 1)));
         assert_eq!(target(h1, Op::RemoveP), Err(CompError::ZBelowOne));
         assert_eq!(target(h1, Op::RemoveN), Err(CompError::NNegative));
-        assert_eq!(target(h1, Op::AddP), Err(CompError::NoNuclide), "²He is outside the listed ³He–¹⁰He");
         assert_eq!(target((1, 0, 0), Op::RemoveE), Err(CompError::NeNegative));
         assert_eq!(target((1, 0, 255), Op::AddE), Err(CompError::NeOverflow));
         assert_eq!(target((118, 176, 118), Op::AddP), Err(CompError::ZAboveMax));
         assert_eq!(target((84, 126, 84), Op::AddP), Ok((85, 126, 84)), "²¹⁰Po → ²¹¹At (Full_Tier)");
-        assert_eq!(target((1, 2, 1), Op::AddN), Err(CompError::Unbound), "⁴H is a listed resonance");
-        assert_eq!(target((1, 6, 1), Op::AddN), Err(CompError::NoNuclide), "⁸H is past the listed ⁷H");
-        assert_eq!(target((53, 94, 53), Op::AddN), Err(CompError::NoNuclide), "¹⁴⁸I is past the listed range");
         assert_eq!(target((53, 74, 53), Op::AddP), Ok((54, 74, 53)), "¹²⁷I → ¹²⁸Xe");
         assert_eq!(target((6, 20, 6), Op::AddE), Ok((6, 20, 7)), "an electron op on an untabulated nucleus");
-        assert_eq!(target((6, 18, 6), Op::RemoveN), Err(CompError::Unbound), "²³C is a listed resonance");
-        assert_eq!(target((6, 3, 6), Op::RemoveN), Err(CompError::Unbound), "⁸C sheds two protons");
         assert_eq!(target((6, 17, 6), Op::RemoveN), Ok((6, 16, 6)), "²³C → ²²C");
+        // Task 3.19: Particle_Unbound_Nuclides are accepted (Unbound_Breakup takes them apart).
+        assert_eq!(target(h1, Op::AddP), Ok((2, 0, 1)), "²He, outside the listed ³He–¹⁰He");
+        assert_eq!(target((1, 2, 1), Op::AddN), Ok((1, 3, 1)), "⁴H, a listed resonance");
+        assert_eq!(target((1, 6, 1), Op::AddN), Ok((1, 7, 1)), "⁸H, past the listed ⁷H");
+        assert_eq!(target((53, 94, 53), Op::AddN), Ok((53, 95, 53)), "¹⁴⁸I, past the listed range");
+        assert_eq!(target((6, 18, 6), Op::RemoveN), Ok((6, 17, 6)), "²³C, a listed resonance");
+        assert_eq!(target((6, 3, 6), Op::RemoveN), Ok((6, 2, 6)), "⁸C, a 2p emitter");
+        assert_eq!(target((118, 177, 118), Op::AddN), Ok((118, 178, 118)), "²⁹⁶Og");
         // Task 3.17: unbound anions (Req 30.7).
         assert_eq!(target((7, 7, 7), Op::AddE), Err(CompError::UnboundAnion), "N⁻");
         assert_eq!(target((18, 22, 18), Op::AddE), Err(CompError::UnboundAnion), "Ar⁻");

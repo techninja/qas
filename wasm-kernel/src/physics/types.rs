@@ -356,6 +356,31 @@ pub struct State {
     /// the Subatomic_Layer is on; the reset value while it is off. Fixed
     /// size; not part of `state_hash`, `st.obs` or the Snapshot.
     pub ledger:       super::ledger::Ledger,
+    /// Decay_Clock factor s (subatomic task 3.2, D11, `physics::decay`): it
+    /// multiplies every decay constant and nothing else. 1 (real
+    /// half-lives) after every load; 0 turns decays off.
+    pub decay_scale:  f64,
+    /// This frame's Decay_Events, `MAX_DECAY_LOG × DECAY_EVENT_STRIDE` f64
+    /// (`decay::DE_*` columns); `n_decay` of them are valid. Cleared by
+    /// `decay::step`; never written with the layer off. Not in `state_hash`.
+    pub decay_log:    Vec<f64>,
+    pub n_decay:      usize,
+    /// Decay_Engine counters since the load (steps, log overflow, void EC).
+    pub decay_stats:  super::decay::DecayStats,
+    /// β spectra and phase-space factors of the Full_Tier β steps met so far
+    /// (`beta_spectrum::BetaCache`), preallocated here.
+    pub beta_cache:   super::beta_spectrum::BetaCache,
+    /// Radiation_Particles (subatomic task 3.5, D6, `physics::particles`):
+    /// the capped SoA, preallocated here, and its per-run id counter, which
+    /// only a new State (scene load, `wasm_init`) resets. Empty while the
+    /// layer is off; not part of `state_hash`.
+    pub particles:    super::particles::Particles,
+    /// Per slot, the id of the Radiation_Particle the atom was made from
+    /// (subatomic task 3.21: a stopped proton or α, `particle_stop::settle`),
+    /// or `atom_add::NOT_BORN`. Cleared by `atom_add::place` and
+    /// `wasm_remove_atom`; `get_born_atoms` lists it for the Sim_Worker's ids.
+    /// Not part of `state_hash` or the Snapshot.
+    pub born:         Vec<u32>,
 }
 
 impl State {
@@ -430,6 +455,13 @@ impl State {
             n_comp:       0,
             comp_stats:   super::composition_api::CompStats::default(),
             ledger:       super::ledger::Ledger::default(),
+            decay_scale:  1.0,
+            decay_log:    vec![0.0; super::decay::MAX_DECAY_LOG * super::decay::DECAY_EVENT_STRIDE],
+            n_decay:      0,
+            decay_stats:  super::decay::DecayStats::default(),
+            beta_cache:   super::beta_spectrum::BetaCache::new(),
+            particles:    super::particles::Particles::new(),
+            born:         vec![super::atom_add::NOT_BORN; MAX_ATOMS],
         }
     }
 

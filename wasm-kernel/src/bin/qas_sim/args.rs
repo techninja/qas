@@ -5,6 +5,7 @@
 
 use wasm_kernel::physics::{config_names, find_config, unknown_config_msg, KernelConfig, LepsBlock, SpinOrbit, DEFAULT_CONFIG};
 use wasm_kernel::physics::composition_api::Op;
+use wasm_kernel::physics::particles::{Kind, Spawn};
 
 /// Parsed command line.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -32,6 +33,10 @@ pub struct Args {
     /// `--ledger`: one `LG\tframe\t<18 columns>` stderr line per frame while
     /// the Subatomic_Layer is on: the energy ledger row (subatomic task 3.1).
     pub ledger:       bool,
+    /// `--particles`: one `P\tframe\tid\tkind\tx\ty\tz\tke` stderr line per
+    /// live Radiation_Particle after each frame while the Subatomic_Layer is
+    /// on, and a `[particles]` summary line after the run (subatomic task 3.5).
+    pub particles:    bool,
     /// `--trans`: one `TR\tframe\ti\tj\tbo` stderr line per Transition_Pair.
     pub trans:        bool,
     /// `--obs`: append `T_K P_bar ke_kj pe_kj etot_kj n_trans` to every frame row.
@@ -44,6 +49,10 @@ pub struct Args {
     /// Req 3.7): a Composition_API op (`+e -e +p -p +n -n`) on kernel slot
     /// `slot`, queued after `frame` frames like a Commands_File `tickle`.
     pub tickle:       Vec<(u64, usize, Op)>,
+    /// `--particle <frame>:<kind>:<x>,<y>,<z>:<dx>,<dy>,<dz>:<keV>`
+    /// (repeatable; subatomic task 3.5): spawn a Radiation_Particle after
+    /// `frame` frames, like a Commands_File `particle` entry.
+    pub particle:     Vec<(u64, Spawn)>,
     /// `--seed <u64>`: override the scene layout seed.
     pub seed:         Option<u64>,
     /// `--dump-init`: print the frame-0 state as JSON and exit.
@@ -59,6 +68,11 @@ pub struct Args {
     /// `--subatomic`: turn the Subatomic_Layer on after scene load
     /// (subatomic-expansion D1); without it the scene's and preset's flags decide.
     pub subatomic:    bool,
+    /// `--decay-scale <s>`: the Decay_Clock factor (finite, ≥ 0; 0 turns
+    /// decays off) after scene load (subatomic-expansion task 3.2, Req 8.9,
+    /// 9.1). Without it every load starts at 1, real half-lives. With it the
+    /// run also prints a `[decay]` summary line.
+    pub decay_scale:  Option<f64>,
     /// `--gamma <f>`: override γ (fs⁻¹, ≥ 0) after scene load.
     pub gamma:        Option<f64>,
     /// `--morse <f>`: override the Morse scale (> 0) after scene load.
@@ -274,6 +288,23 @@ pub fn parse_tickle(v: &str) -> Option<(u64, usize, Op)> {
     Some((frame, slot, Op::parse(parts.next()?)?))
 }
 
+/// `<frame>:<kind>:<x>,<y>,<z>:<dx>,<dy>,<dz>:<keV>` of `--particle`: an
+/// unsigned frame, a kind name (`photon`, `electron`, `positron`, `alpha`,
+/// `neutron`, `proton`) and finite numbers. The kernel decides the rest (a
+/// zero direction, an energy ≤ 0, the layer off, a full buffer).
+pub fn parse_particle(v: &str) -> Option<(u64, Spawn)> {
+    let mut parts = v.splitn(5, ':');
+    let frame = parts.next()?.parse().ok()?;
+    let kind = Kind::parse(parts.next()?)?;
+    let num = |s: &str| s.parse::<f64>().ok().filter(|x| x.is_finite());
+    let vec3 = |s: &str| -> Option<[f64; 3]> {
+        let v: Vec<f64> = s.split(',').map(num).collect::<Option<_>>()?;
+        <[f64; 3]>::try_from(v).ok()
+    };
+    let (pos, dir, ke_kev) = (vec3(parts.next()?)?, vec3(parts.next()?)?, num(parts.next()?)?);
+    Some((frame, Spawn { kind, pos, dir, ke_kev }))
+}
+
 fn value_of<'a>(it: &mut impl Iterator<Item = &'a str>, flag: &str) -> Result<&'a str, ArgError> {
     it.next().ok_or_else(|| ArgError::Msg(format!("{flag} requires a value")))
 }
@@ -318,6 +349,7 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             "--events"       => a.events = true,
             "--comp"         => a.comp = true,
             "--ledger"       => a.ledger = true,
+            "--particles"    => a.particles = true,
             "--trans"        => a.trans = true,
             "--obs"          => a.obs = true,
             "--align"        => a.align = true,
@@ -345,6 +377,8 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             "--detail" => a.detail.extend(value_of(&mut it, "--detail")?.split(',')
                 .map(|d| d.trim().to_string()).filter(|d| !d.is_empty())),
             "--gamma"  => a.gamma  = Some(float_flag(&mut it, "--gamma", "a finite number >= 0", |x| x >= 0.0)?),
+            "--decay-scale" => a.decay_scale = Some(float_flag(&mut it, "--decay-scale", "a finite number >= 0",
+                                                               |x| x >= 0.0)?),
             "--morse"  => a.morse  = Some(float_flag(&mut it, "--morse", "a finite number > 0", |x| x > 0.0)?),
             "--photon" => a.photon = Some(float_flag(&mut it, "--photon", "a finite number > 0", |x| x > 0.0)?),
             "--box-scale" => a.box_scale = Some(float_flag(&mut it, "--box-scale", "a finite number > 0", |x| x > 0.0)?),
@@ -367,6 +401,12 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
                 let v = value_of(&mut it, "--tickle")?;
                 a.tickle.push(parse_tickle(v).ok_or_else(|| ArgError::Msg(format!(
                     "--tickle must be <frame>:<slot>:<op> with op one of +e, -e, +p, -p, +n, -n, got '{v}'")))?);
+            }
+            "--particle" => {
+                let v = value_of(&mut it, "--particle")?;
+                a.particle.push(parse_particle(v).ok_or_else(|| ArgError::Msg(format!(
+                    "--particle must be <frame>:<kind>:<x>,<y>,<z>:<dx>,<dy>,<dz>:<keV> with kind one of photon, \
+                     electron, positron, alpha, neutron, proton and finite numbers, got '{v}'")))?);
             }
             "--pair-profile" => a.pair_profile = Some(value_of(&mut it, "--pair-profile")?.to_string()),
             "--path-profile" => a.path_profile = Some(value_of(&mut it, "--path-profile")?.to_string()),
@@ -477,6 +517,41 @@ mod tests {
         assert!(!parse(&["atom_builder", "10"]).unwrap().ledger);
         assert!(parse(&["atom_builder", "10", "--ledger"]).unwrap().ledger);
         assert!(parse(&["--ledger", "atom_builder", "10", "--comp"]).unwrap().ledger);
+    }
+    /// subatomic-expansion task 3.2: `--decay-scale <s>` takes a finite s ≥ 0.
+    #[test]
+    fn decay_scale_parses_a_finite_non_negative_factor() {
+        assert_eq!(parse(&["atom_builder", "10"]).unwrap().decay_scale, None);
+        assert_eq!(parse(&["atom_builder", "10", "--decay-scale", "1e22"]).unwrap().decay_scale, Some(1e22));
+        assert_eq!(parse(&["--decay-scale", "0", "atom_builder", "10"]).unwrap().decay_scale, Some(0.0));
+        for v in ["-1", "inf", "NaN", "x"] {
+            let e = parse(&["atom_builder", "10", "--decay-scale", v]).unwrap_err();
+            assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--decay-scale must be")), "{v}: {e:?}");
+        }
+    }
+    /// subatomic-expansion task 3.5: `--particles` is an output flag and
+    /// `--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>` is repeatable,
+    /// keeps option order and rejects a malformed value.
+    #[test]
+    fn particle_options_parse() {
+        let a = parse(&["atom_builder", "10"]).unwrap();
+        assert!(!a.particles && a.particle.is_empty());
+        let a = parse(&["atom_builder", "10", "--particles", "--particle", "3:alpha:100,-2.5,0:1,0,0:5000",
+                        "--particle", "0:neutron:1e3,600,10:0,1,-1:2.53e-5"]).unwrap();
+        assert!(a.particles);
+        assert_eq!(a.particle, vec![
+            (3, Spawn { kind: Kind::Alpha, pos: [100.0, -2.5, 0.0], dir: [1.0, 0.0, 0.0], ke_kev: 5000.0 }),
+            (0, Spawn { kind: Kind::Neutron, pos: [1e3, 600.0, 10.0], dir: [0.0, 1.0, -1.0], ke_kev: 2.53e-5 }),
+        ]);
+        // The kernel, not the parser, refuses a zero direction or an energy ≤ 0.
+        assert!(parse_particle("1:photon:0,0,0:0,0,0:-1").is_some());
+        for v in ["", "1", "1:alpha", "1:alpha:1,2,3:1,0,0", "1:muon:1,2,3:1,0,0:5", "x:alpha:1,2,3:1,0,0:5",
+                  "1:alpha:1,2:1,0,0:5", "1:alpha:1,2,3,4:1,0,0:5", "1:alpha:1,2,3:1,0,0:inf", "1:alpha:1,NaN,3:1,0,0:5",
+                  "1:alpha:1,2,3:1,0,0:5:6"] {
+            assert_eq!(parse_particle(v), None, "{v}");
+            let e = parse(&["atom_builder", "10", "--particle", v]).unwrap_err();
+            assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--particle must be")), "{v}: {e:?}");
+        }
     }
     /// subatomic-expansion task 1.9 (Req 3.7): `--tickle <frame>:<slot>:<op>`
     /// is repeatable, keeps option order, and rejects a malformed value.

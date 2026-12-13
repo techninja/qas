@@ -6,7 +6,8 @@
 //
 //   atom_ke      Σ ½m|v|² of the atoms at the end of the frame (`total_ke`)
 //   pe           the frame's potential energy (`st.pe`, the last substep)
-//   particle_ke  kinetic energy carried by Radiation_Particles (task 3.5)
+//   particle_ke  kinetic energy carried by Radiation_Particles (task 3.5:
+//                a user spawn supplies it, an escape moves it to escaped)
 //   rest_mass    Σ (M_after − M_before)·c² of the composition changes
 //   ionization   Σ IE paid − EA released by electron ops (Req 30.9)
 //   escaped      energy that left the box (photons, antineutrinos; 3.5, 3.6)
@@ -40,11 +41,21 @@
 // display; the sum is taken pairwise, not from the displayed columns.
 //
 // Phase B hooks. A process inside the system moves energy between two booked
-// columns (`transfer`: a decay from rest_mass to particle_ke, an escape from
-// particle_ke to escaped, a deposit to medium); a user tool that injects a
-// particle supplies it (`supply`); a Composition op with a cause other than
-// `User` books only its own side (`book_op`), and its caller books the
-// counterpart (task 3.9). Nothing here allocates.
+// columns (`transfer`: an escape from particle_ke to escaped, a deposit to
+// medium); a decay books each column's part (`add`, task 3.6); a user tool
+// that injects a particle supplies it (`supply`); an Unbound_Breakup step
+// raised to its Q floor has the outside supply the energy it lacks
+// (`supplied`, task 3.19); a Composition op with a
+// cause other than `User` books only its own side (`book_op`), and its caller
+// books the counterpart (task 3.9).
+//
+// Rest energy that leaves (task 3.6). A particle's rest energy is part of
+// `rest_mass` while it lives; when it escapes (or a decay product gets no
+// particle) the energy moves to `escaped`. An α carries 3.6·10¹⁴ kJ/mol, so
+// two columns that swapped it would each round at 0.06 kJ/mol and grow with
+// every α. The move is kept apart instead (`rest_out`): the row and `col`
+// show it, and the sum never adds it, so it cancels exactly. Nothing here
+// allocates.
 use super::composition_api::Cause;
 use super::types::State;
 
@@ -69,9 +80,10 @@ pub const LG_COMP_OVERFLOW: usize = 11;
 pub const LG_QUEUE_FULL: usize = 12;
 /// Queued ops dropped as stale (`CompStats::stale`).
 pub const LG_STALE: usize = 13;
-/// Decay_Log overflow (task 3.2; 0 until then).
+/// Decay_Events not logged since the load (`decay::DecayStats::overflow`, task 3.2).
 pub const LG_DECAY_OVERFLOW: usize = 14;
-/// Radiation_Particles dropped at `MAX_PARTICLES` (task 3.5; 0 until then).
+/// Radiation_Particles dropped at `MAX_PARTICLES` since the load
+/// (`particles::ParticleStats::dropped`, task 3.5).
 pub const LG_PARTICLE_OVERFLOW: usize = 15;
 /// Track vertices dropped (task 3.27; 0 until then).
 pub const LG_TRACK_OVERFLOW: usize = 16;
@@ -95,8 +107,14 @@ const N_COLS: usize = 5;
 pub struct Ledger {
     /// The first layer-on frame has ended since the reset.
     pub started: bool,
-    /// The booked columns, `Col` order.
+    /// The booked columns, `Col` order. `rest_mass` and `escaped` here leave
+    /// out `rest_out`; `col` and the row add it.
     pub cols: [f64; N_COLS],
+    /// Rest energy of the Radiation_Particles that left (an escape, or a
+    /// decay product with no particle; task 3.6), moved from `rest_mass` to
+    /// `escaped` in the row but never added to the sum, so an α's
+    /// 3.6·10¹⁴ kJ/mol rounds neither column the sum reads.
+    pub rest_out: f64,
     /// The part of `external` that supplied each booked column.
     pub ext: [f64; N_COLS],
     /// Σ ΔKE of the O steps (`integrator::baoab_substeps` adds it while the
@@ -123,7 +141,19 @@ impl Ledger {
     }
     /// Book `kj` into `col` alone; the caller books the counterpart.
     pub fn add(&mut self, col: Col, kj: f64) { self.cols[col as usize] += kj; }
-    pub fn col(&self, col: Col) -> f64 { self.cols[col as usize] }
+    /// The outside supplied `kj` (negative: took it back) that a process
+    /// spent through its own bookings, of which `col` is the source (an
+    /// Unbound_Breakup step raised to its Q floor, task 3.19); the sum is
+    /// unchanged to the rounding of those bookings.
+    pub fn supplied(&mut self, col: Col, kj: f64) { self.ext[col as usize] += kj; }
+    /// The rest energy `kj` of particles that left moves from `rest_mass`
+    /// to `escaped` (see `rest_out`); the sum is unchanged exactly.
+    pub fn rest_leaves(&mut self, kj: f64) { self.rest_out += kj; }
+    /// The column's value as the row shows it.
+    pub fn col(&self, col: Col) -> f64 {
+        let c = self.cols[col as usize];
+        match col { Col::RestMass => c - self.rest_out, Col::Escaped => c + self.rest_out, _ => c }
+    }
     /// The `external` column: every supply and the External_Work since the start.
     pub fn external(&self, ext_work: f64) -> f64 {
         self.ext.iter().sum::<f64>() + (ext_work - self.ext_work0)
@@ -167,7 +197,8 @@ pub fn row(st: &State) -> Option<&[f64; LEDGER_LEN]> {
 /// first frame, then write the row from this frame's KE and PE.
 pub fn end_frame(st: &mut State) {
     let ke = super::integrator::total_ke(st);
-    let (pe, w, cs) = (st.pe, st.ext_work, st.comp_stats);
+    let (pe, w, cs, decay_overflow) = (st.pe, st.ext_work, st.comp_stats, st.decay_stats.overflow);
+    let particle_overflow = st.particles.stats.dropped;
     let l = &mut st.ledger;
     if !l.started {
         l.started = true;
@@ -179,10 +210,13 @@ pub fn end_frame(st: &mut State) {
     let sum = l.sum(ke, pe, w);
     let d = (sum - l.sum0).abs();
     if d.is_nan() || d > l.drift_max { l.drift_max = d; }
+    let (rest, escaped) = (l.col(Col::RestMass), l.col(Col::Escaped));
     let r = &mut l.row;
     r[LG_ATOM_KE] = ke;
     r[LG_PE] = pe;
     for c in 0..N_COLS { r[LG_PARTICLE_KE + c] = l.cols[c]; }
+    r[LG_REST_MASS] = rest;
+    r[LG_ESCAPED] = escaped;
     r[LG_THERMOSTAT] = l.thermostat;
     r[LG_EXTERNAL] = l.ext.iter().sum::<f64>() + (w - l.ext_work0);
     r[LG_SUM] = sum;
@@ -191,6 +225,8 @@ pub fn end_frame(st: &mut State) {
     r[LG_QUEUE_FULL] = cs.queue_full as f64;
     r[LG_STALE] = cs.stale as f64;
     for k in LG_DECAY_OVERFLOW..LEDGER_LEN { r[k] = 0.0; }
+    r[LG_DECAY_OVERFLOW] = decay_overflow as f64;
+    r[LG_PARTICLE_OVERFLOW] = particle_overflow as f64;
 }
 
 #[cfg(test)]
@@ -226,6 +262,12 @@ mod tests {
         book_op(&mut l, 0.0, 1312.0, Cause::Ionization);
         l.add(Col::ParticleKe, -1312.0);
         assert!((l.sum(500.0, -1200.0, 3.0) - s0).abs() < 1e-4);
+        // An α's rest energy that leaves moves between the shown columns and
+        // keeps the sum bit for bit (task 3.6).
+        let (s2, rest, esc) = (l.sum(500.0, -1200.0, 3.0), l.col(Col::RestMass), l.col(Col::Escaped));
+        l.rest_leaves(3.6e14);
+        assert_eq!(l.sum(500.0, -1200.0, 3.0).to_bits(), s2.to_bits());
+        assert_eq!((l.col(Col::RestMass), l.col(Col::Escaped)), (rest - 3.6e14, esc + 3.6e14));
         // The thermostat and External_Work are sources: KE they add keeps the sum.
         let s1 = l.sum(500.0, -1200.0, 3.0);
         l.thermostat += 7.0;

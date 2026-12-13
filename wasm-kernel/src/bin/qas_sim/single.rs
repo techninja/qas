@@ -29,6 +29,9 @@ pub struct OutputFlags {
     /// `--ledger`: per-frame `LG` stderr lines while the Subatomic_Layer is
     /// on (`output::print_ledger`, subatomic task 3.1).
     pub ledger:     bool,
+    /// `--particles`: per-frame `P` stderr lines of the live
+    /// Radiation_Particles and a `[particles]` summary (subatomic task 3.5).
+    pub particles:  bool,
     /// `--trans`: `TR` stderr lines.
     pub trans:      bool,
     pub state_hash: bool,
@@ -52,6 +55,9 @@ pub struct RunParams {
     /// `--subatomic`: the Subatomic_Layer on after the scene load; `false`
     /// keeps the load's `scene.subatomic || cfg.subatomic`.
     pub subatomic: bool,
+    /// `--decay-scale`: the Decay_Clock factor after the load (subatomic task
+    /// 3.2); `None` keeps the load's 1 and prints no `[decay]` line.
+    pub decay_scale: Option<f64>,
     pub seed:   Option<u64>,
     pub bath:   Option<f64>,
     pub gamma:  Option<f64>,
@@ -80,6 +86,7 @@ impl RunParams {
             preset: a.kernel_config(),
             align:  a.align,
             subatomic: a.subatomic,
+            decay_scale: a.decay_scale,
             seed:   a.seed,
             bath:   a.bath,
             gamma:  a.gamma,
@@ -91,8 +98,8 @@ impl RunParams {
             frames: a.frames.unwrap_or(0),
             output: OutputFlags {
                 csv: a.csv, atoms: a.atoms, bo: a.bo, reaction: a.reaction, bonds: a.bonds, molecules: a.molecules,
-                events: a.events, comp: a.comp, ledger: a.ledger, trans: a.trans, state_hash: a.state_hash, obs: a.obs,
-                no_timing: a.no_timing,
+                events: a.events, comp: a.comp, ledger: a.ledger, particles: a.particles, trans: a.trans,
+                state_hash: a.state_hash, obs: a.obs, no_timing: a.no_timing,
             },
         }
     }
@@ -204,6 +211,7 @@ pub fn build_state(p: &RunParams) -> Result<(State, LoadedScene), String> {
         LoadedScene::Legacy(sc)
     };
     if p.subatomic { st.subatomic = true; }
+    if let Some(s) = p.decay_scale { decay::set_scale(&mut st, s); }
     // Design error table: an Ewald box that needs more than the preset's
     // kmax is a scene load error; no run starts.
     st.elec_box_check().map_err(|e| format!("scene '{}' with config '{}': {e}", p.scene, st.cfg.name))?;
@@ -332,6 +340,7 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
         if p.output.bo    { output::print_bo(err, &st).map_err(io_err)?; }
         if p.output.events { output::print_events(err, &st).map_err(io_err)?; }
         if p.output.ledger { output::print_ledger(err, &st).map_err(io_err)?; }
+        if p.output.particles { output::print_particles(err, &st).map_err(io_err)?; }
         if p.output.trans  { output::print_transitions(err, &st).map_err(io_err)?; }
     }
 
@@ -343,6 +352,18 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
     if p.output.bonds    { output::print_bond_summary(err, &st).map_err(io_err)?; }
     if p.output.molecules { output::print_molecules(err, &st).map_err(io_err)?; }
     if p.output.comp      { output::print_comp(err, &st).map_err(io_err)?; }
+    // `--decay-scale` (task 3.2, Req 9.4): the Decay_Clock factor next to the
+    // run's decay count. Without the flag nothing is printed.
+    if p.decay_scale.is_some() {
+        let d = st.decay_stats;
+        writeln!(err, "[decay] decay_scale={:e} decays={} log_overflow={} void_ec={}", st.decay_scale, d.steps,
+                 d.overflow, d.void_ec).map_err(io_err)?;
+    }
+    // `--particles` (task 3.5): the Particle_System counters after the run.
+    if p.output.particles {
+        writeln!(err, "{}", output::particle_summary(&st)).map_err(io_err)?;
+        output::print_born(err, &st).map_err(io_err)?;
+    }
 
     if matches!(st.cfg.charge_model, ChargeModel::Sqe { .. }) {
         let q = st.qeq;
@@ -638,6 +659,91 @@ mod tests {
                 assert_eq!(got, row.iter().map(|v| v.to_bits()).collect::<Vec<_>>());
             }
         }
+    }
+
+    /// subatomic-expansion task 3.5: a `--particle` thermal neutron on
+    /// atom_builder prints one `P` line per frame under `--particles`, each
+    /// value reading back to the kernel record's bits, and the `[particles]`
+    /// summary; the atoms, stdout and the hash are those of the plain run. On
+    /// a layer-off scene the spawn is refused and nothing else changes.
+    #[test]
+    fn particles_print_the_buffer_and_change_no_trajectory() {
+        use wasm_kernel::physics::particles::{Kind, Spawn};
+        let n = Spawn { kind: Kind::Neutron, pos: [100.0, 600.0, 0.0], dir: [1.0, 0.0, 0.0], ke_kev: 2.53e-5 };
+        for (scene, on) in [("atom_builder", true), ("water_cluster", false)] {
+            let mut p = params(scene, 5);
+            p.output.no_timing = true;
+            p.output.state_hash = true;
+            p.output.atoms = true;
+            let (o0, e0, _) = run(&p);
+            p.output.particles = true;
+            p.commands = vec![commands::Timed { frame: 1, cmd: commands::Command::Particle(n) }];
+            let (mut o, mut e, mut probe) = (Vec::new(), Vec::new(), CellProbe::default());
+            let st = run_single_state(&p, &mut o, &mut e, &mut probe, &mut |_| {}).unwrap();
+            let (o1, e1) = (String::from_utf8(o).unwrap(), String::from_utf8(e).unwrap());
+            assert_eq!(o0, o1, "{scene}: stdout");
+            let new = |l: &&str| l.starts_with("P\t") || l.starts_with("[particle");
+            let rest: Vec<&str> = e1.lines().filter(|l| !new(l)).collect();
+            assert_eq!(rest, e0.lines().collect::<Vec<_>>(), "{scene}: the atoms, the hash, the other lines");
+            let lines: Vec<&str> = e1.lines().filter(|l| l.starts_with("P\t")).collect();
+            if !on {
+                assert!(lines.is_empty() && e1.contains("[particle] frame 1 neutron: layerOff\n"), "{e1}");
+                continue;
+            }
+            assert_eq!(lines.len(), 4, "frames 2..=5: {e1}");
+            assert!(lines[0].starts_with("P\t2\t0\tneutron\t"), "{}", lines[0]);
+            let c: Vec<&str> = lines[3].split('\t').collect();
+            let got: Vec<u64> = c[2..].iter().enumerate()
+                .map(|(k, s)| if k == 1 { 4 } else { s.parse::<f64>().unwrap().to_bits() }).collect();
+            let want: Vec<u64> = st.particles.record(0).iter().enumerate()
+                .map(|(k, v)| if k == 1 { 4 } else { v.to_bits() }).collect();
+            assert_eq!(got, want);
+            assert!(e1.contains("[particles] spawned=1 dropped=0 escaped=0 live=1 segments=4 wraps=0 settled=0 no_slot=0\n"),
+                    "{e1}");
+        }
+    }
+
+    /// subatomic-expansion task 3.2 (Req 8.9, 9.4): `--decay-scale 1e22` makes
+    /// atom_builder's ³H decay at the first frame whose keyed draw is below
+    /// p; `--events` prints its `DE` line (and its `CE` line, cause decay),
+    /// and the run ends with the `[decay]` line. A layer-off scene runs as
+    /// without the flag, plus the `[decay]` line with no decay.
+    #[test]
+    fn decay_scale_prints_the_decay_events_and_the_factor() {
+        use wasm_kernel::physics::rng::{uniform, Stream};
+        let mut p = params("atom_builder", 120);
+        p.output.no_timing = true;
+        p.output.events = true;
+        let (_, err0, _) = run(&p);
+        assert!(!err0.contains("[decay]") && !err0.contains("DE\t"), "no flag, no decay output");
+        p.decay_scale = Some(1e22);
+        let (_, err, _) = run(&p);
+        let t = wasm_kernel::physics::nuclides::find(1, 2).unwrap();
+        let pr = decay::frame_probability(decay::lambda(t), 1e22);
+        let f = (0..120u64).find(|&f| uniform(0, Stream::Decay, f, 0, 4, 0) < pr).expect("³H decays within 120 frames");
+        let de: Vec<&str> = err.lines().filter(|l| l.starts_with("DE\t")).collect();
+        let he3 = wasm_kernel::physics::nuclides::find(2, 1).unwrap();
+        // Task 3.6: one electron (id 0), then the antineutrino, recoil and
+        // medium energies; task 3.21: parent_particle −1, an atom's decay.
+        let head = format!("DE\t{f}\t0\t4\t1\t2\t2\t1\t{t}\t{he3}\tbeta-\t1.859202e1\t0e0\t0\t1\t0\t");
+        assert!(de.len() == 1 && de[0].starts_with(&head), "{err}");
+        let tail: Vec<f64> = de[0][head.len()..].split('\t').map(|x| x.parse().unwrap()).collect();
+        assert!(tail.len() == 4 && tail[0] > 0.0 && tail[0] < 18.59202 && tail[1] > 0.0 && tail[2] == 0.0
+                && tail[3] == -1.0, "{tail:?}");
+        let ce: Vec<&str> = err.lines().filter(|l| l.starts_with("CE\t")).collect();
+        assert_eq!(ce.len(), 1);
+        assert!(ce[0].starts_with(&format!("CE\t{f}\t4\t1\t2\t1\t2\t1\t1\tdecay\t-")), "{}", ce[0]);
+        assert!(err.contains("[decay] decay_scale=1e22 decays=1 log_overflow=0 void_ec=0\n"), "{err}");
+        let mut p = params("water_cluster", 10);
+        p.output.no_timing = true;
+        p.output.state_hash = true;
+        let (o0, e0, _) = run(&p);
+        p.decay_scale = Some(1e30);
+        let (o1, e1, _) = run(&p);
+        assert_eq!(o0, o1);
+        let rest: String = e1.lines().filter(|l| !l.starts_with("[decay]")).map(|l| format!("{l}\n")).collect();
+        assert_eq!(rest, e0, "a layer-off run is unchanged");
+        assert!(e1.contains("[decay] decay_scale=1e30 decays=0 log_overflow=0 void_ec=0\n"));
     }
 
     /// subatomic-expansion task 1.9 (Req 3.7): `--tickle 5:3:+p` on the

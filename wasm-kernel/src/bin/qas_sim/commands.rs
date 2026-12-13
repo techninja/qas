@@ -53,9 +53,9 @@
 //! and the next frame applies it at its frame boundary. A rejected tickle
 //! (the Subatomic_Layer off, a bad slot, an invalid op, a full queue) changes
 //! nothing and prints `[tickle] frame <f> slot <s> <op>: <reason>` to stderr.
-//! An `unbound` or `noNuclide` reason (task 11.4) is followed by the
-//! `wasm_tickle_hint` facts of its target, in nuclide notation:
-//! `[tickle] frame 0 slot 3 +n: unbound (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)`.
+//! An op onto a Particle_Unbound_Nuclide is queued like any other (task
+//! 3.19; task 11.4 refused it as `unbound` or `noNuclide` with a hint), and
+//! its Unbound_Breakup prints as `DE` lines under `--events`.
 //!
 //! A `subatomic` entry turns the Subatomic_Layer on or off mid-run
 //! (`composition_api::set_layer`, the `wasm_set_subatomic` call behind the
@@ -65,6 +65,32 @@
 //! ```json
 //! [{"atFrame": 2, "type": "subatomic", "on": true}]
 //! ```
+//!
+//! A `decayScale` entry sets the Decay_Clock factor (subatomic-expansion task
+//! 3.2; `decay::set_scale`, the `wasm_set_decay_scale` call behind the worker
+//! `decayScale` command; finite, ≥ 0):
+//!
+//! ```json
+//! [{"atFrame": 0, "type": "decayScale", "scale": 1e22}]
+//! ```
+//!
+//! A `particle` entry spawns one Radiation_Particle (subatomic-expansion
+//! task 3.5; `particles::inject`, the `wasm_spawn_particle` call behind the
+//! worker `particle` command): `kind` is `photon`, `electron`, `positron`,
+//! `alpha`, `neutron` or `proton`, the position (`x`, `y`, `z`) is in pm, the
+//! direction (`dx`, `dy`, `dz`) need not be a unit vector, `ke` is the
+//! kinetic energy in keV:
+//!
+//! ```json
+//! [{"atFrame": 3, "type": "particle", "kind": "alpha", "x": 900, "y": 600, "z": 0,
+//!   "dx": 1, "dy": 0, "dz": 0, "ke": 5000}]
+//! ```
+//!
+//! The `--particle <frame>:<kind>:<x>,<y>,<z>:<dx>,<dy>,<dz>:<keV>` option
+//! adds the same entry, after the file's and the `--tickle` entries of the
+//! same frame, in option order (`add_particles`). A refused spawn (the layer
+//! off, a zero direction, an energy ≤ 0, a full buffer) prints
+//! `[particle] frame <f> <kind>: <reason>` to stderr.
 //!
 //! A command with `atFrame: f` is applied after `f` frames, before frame
 //! f+1 is stepped and before a `--spark-at f` ignition; commands of the same
@@ -76,6 +102,7 @@
 use super::single::LoadedScene;
 use serde_json::Value;
 use wasm_kernel::physics::composition_api::{self, Op};
+use wasm_kernel::physics::particles::{self, Kind, Spawn};
 use wasm_kernel::physics::*;
 
 /// One user command.
@@ -103,6 +130,10 @@ pub enum Command {
     Tickle { slot: usize, op: Op },
     /// `wasm_set_subatomic(on)`: the Subatomic_Layer on or off until the next load.
     Subatomic(bool),
+    /// `wasm_set_decay_scale(s)`: the Decay_Clock factor (subatomic task 3.2).
+    DecayScale(f64),
+    /// `wasm_spawn_particle(...)`: one Radiation_Particle (subatomic task 3.5).
+    Particle(Spawn),
 }
 
 /// A command and the frame it applies at.
@@ -181,6 +212,16 @@ fn impulses(e: &Value, i: usize) -> Result<Vec<Command>, String> {
     Ok(slots.into_iter().map(|s| Command::Impulse { slot: s as usize, dvx, dvy }).collect())
 }
 
+/// A `particle` entry: its kind name and finite numbers (the kernel decides
+/// the rest).
+fn particle(e: &Value, i: usize) -> Result<Spawn, String> {
+    let kind = e.get("kind").and_then(Value::as_str).and_then(Kind::parse)
+        .ok_or_else(|| bad(i, "'kind' must be one of photon, electron, positron, alpha, neutron, proton"))?;
+    let any = |_: f64| true;
+    let v = |k: [&str; 3]| -> Result<[f64; 3], String> { Ok([num(e, k[0], i, any)?, num(e, k[1], i, any)?, num(e, k[2], i, any)?]) };
+    Ok(Spawn { kind, pos: v(["x", "y", "z"])?, dir: v(["dx", "dy", "dz"])?, ke_kev: num(e, "ke", i, any)? })
+}
+
 /// Parse a command list, stable-sorted by frame (file order within a frame).
 pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
     let v: Value = serde_json::from_str(json).map_err(|e| format!("--commands: JSON parse error: {e}"))?;
@@ -212,8 +253,11 @@ pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
             },
             Some("subatomic") => Command::Subatomic(
                 e.get("on").and_then(Value::as_bool).ok_or_else(|| bad(i, "'on' must be true or false"))?),
+            Some("decayScale") => Command::DecayScale(num(e, "scale", i, |x| x >= 0.0)?),
+            Some("particle") => Command::Particle(particle(e, i)?),
             other => return Err(bad(i, &format!(
-                "unknown type {other:?} (bath, gamma, config, spark, trap, impulse, tickle, subatomic)"))),
+                "unknown type {other:?} (bath, gamma, config, spark, trap, impulse, tickle, subatomic, decayScale, \
+                 particle)"))),
         };
         out.push(Timed { frame, cmd });
     }
@@ -228,6 +272,13 @@ pub fn add_tickles(cmds: &mut Vec<Timed>, tickles: &[(u64, usize, Op)]) {
     cmds.sort_by_key(|t| t.frame);
 }
 
+/// Add the `--particle` options: each after the entries of its frame, in
+/// option order (a stable sort by frame).
+pub fn add_particles(cmds: &mut Vec<Timed>, spawns: &[(u64, Spawn)]) {
+    cmds.extend(spawns.iter().map(|&(frame, s)| Timed { frame, cmd: Command::Particle(s) }));
+    cmds.sort_by_key(|t| t.frame);
+}
+
 /// Read and parse a `--commands` file.
 pub fn load(path: &str) -> Result<Vec<Timed>, String> {
     let s = std::fs::read_to_string(path).map_err(|e| format!("Cannot read {path}: {e}"))?;
@@ -235,12 +286,15 @@ pub fn load(path: &str) -> Result<Vec<Timed>, String> {
 }
 
 /// Apply one command to the run state. Returns the stderr line of a rejected
-/// tickle, else None.
+/// tickle or particle, else None.
 pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<String> {
     if let Command::Tickle { slot, op } = cmd {
         let e = composition_api::tickle(st, *slot, *op).err()?;
-        let hint = composition_api::rejection_hint(st, *slot, *op).map_or_else(String::new, hint_text);
-        return Some(format!("[tickle] frame {} slot {slot} {}: {}{hint}", st.frame_count, op.name(), e.name()));
+        return Some(format!("[tickle] frame {} slot {slot} {}: {}", st.frame_count, op.name(), e.name()));
+    }
+    if let Command::Particle(s) = cmd {
+        let e = particles::inject(st, s).err()?;
+        return Some(format!("[particle] frame {} {}: {}", st.frame_count, s.kind.name(), e.name()));
     }
     match cmd {
         Command::Bath { t, morse } => set_bath(st, *t, *morse),
@@ -257,21 +311,12 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         Command::ClearTrap(trap_id) => clear_trap(st, *trap_id),
         Command::Impulse { slot, dvx, dvy } => add_impulse(st, *slot, *dvx, *dvy),
         Command::Subatomic(on) => composition_api::set_layer(st, *on),
-        Command::Tickle { .. } => {}
+        Command::DecayScale(s) => { decay::set_scale(st, *s); }
+        Command::Tickle { .. } | Command::Particle(_) => {}
     }
     None
 }
 
-/// The `[tickle]` line's suffix for an `unbound` or `noNuclide` rejection:
-/// ` (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)`, the
-/// `wasm_tickle_hint` row in nuclide notation (task 11.4).
-fn hint_text((z, n, h): (u8, u16, wasm_kernel::physics::nuclides::BoundHint)) -> String {
-    let at = |n: u16| format!("{}{}", z as u16 + n, composition::symbol(z));
-    let shed = format!("{}{}", h.sheds.unsigned_abs(), if h.sheds > 0 { 'n' } else { 'p' });
-    let (lo, hi, a, b, near) = (h.bound.0, h.bound.1, h.listed.0, h.listed.1, h.nearest);
-    format!(" ({} sheds {shed}, nearest bound {}, bound {}-{}, listed {}-{})",
-            at(n), at(near as u16), at(lo as u16), at(hi as u16), at(a as u16), at(b as u16))
-}
 
 #[cfg(test)]
 mod tests {
@@ -387,6 +432,48 @@ mod tests {
         }
     }
 
+    /// subatomic-expansion task 3.5: a `particle` entry parses its kind name
+    /// and numbers, the `--particle` options go after the entries of their
+    /// frame, and `apply` spawns through `particles::inject` or prints the
+    /// refusal.
+    #[test]
+    fn particle_entries_spawn_or_name_the_refusal() {
+        let mut c = parse(r#"[{"atFrame":2,"type":"particle","kind":"alpha","x":900,"y":600,"z":0,"dx":2,"dy":0,"dz":0,
+                              "ke":5000},{"atFrame":0,"type":"spark"}]"#).unwrap();
+        let a = Spawn { kind: Kind::Alpha, pos: [900.0, 600.0, 0.0], dir: [2.0, 0.0, 0.0], ke_kev: 5000.0 };
+        let n = Spawn { kind: Kind::Neutron, ke_kev: 2.53e-5, ..a };
+        assert_eq!(c, vec![Timed { frame: 0, cmd: Command::Spark }, Timed { frame: 2, cmd: Command::Particle(a) }]);
+        add_particles(&mut c, &[(2, n), (1, a)]);
+        assert_eq!(c.iter().map(|t| t.frame).collect::<Vec<_>>(), [0, 1, 2, 2]);
+        assert_eq!(c[3].cmd, Command::Particle(n));
+        for bad in [r#"[{"atFrame":1,"type":"particle","kind":"muon","x":0,"y":0,"z":0,"dx":1,"dy":0,"dz":0,"ke":1}]"#,
+                    r#"[{"atFrame":1,"type":"particle","kind":"alpha","x":0,"y":0,"dx":1,"dy":0,"dz":0,"ke":1}]"#,
+                    r#"[{"atFrame":1,"type":"particle","kind":"alpha","x":0,"y":0,"z":0,"dx":1,"dy":0,"dz":0}]"#] {
+            assert!(parse(bad).unwrap_err().starts_with("--commands: entry 0: '"), "{bad}");
+        }
+        let (mut st, scene) = knallgas();
+        let refused = apply(&mut st, &scene, &Command::Particle(a));
+        assert_eq!(refused.as_deref(), Some("[particle] frame 0 alpha: layerOff"));
+        composition_api::set_layer(&mut st, true);
+        assert_eq!(apply(&mut st, &scene, &Command::Particle(a)), None);
+        let zero = Spawn { dir: [0.0; 3], ..a };
+        assert_eq!(apply(&mut st, &scene, &Command::Particle(zero)).as_deref(), Some("[particle] frame 0 alpha: badDirection"));
+        assert_eq!((st.particles.n, st.particles.next_id, st.particles.dir[0]), (1, 1, 1.0));
+    }
+
+    /// subatomic-expansion task 3.2: a `decayScale` entry parses a finite
+    /// scale ≥ 0 and sets the Decay_Clock factor where it stands in the list.
+    #[test]
+    fn decay_scale_entries_set_the_decay_clock() {
+        let c = parse(r#"[{"atFrame":2,"type":"decayScale","scale":1e22},{"atFrame":0,"type":"decayScale","scale":0}]"#).unwrap();
+        assert_eq!(c, vec![Timed { frame: 0, cmd: Command::DecayScale(0.0) }, Timed { frame: 2, cmd: Command::DecayScale(1e22) }]);
+        for bad in [r#"[{"atFrame":1,"type":"decayScale","scale":-1}]"#, r#"[{"atFrame":1,"type":"decayScale"}]"#] {
+            assert!(parse(bad).unwrap_err().starts_with("--commands: entry 0: 'scale'"), "{bad}");
+        }
+        let (mut st, scene) = knallgas();
+        assert_eq!((apply(&mut st, &scene, &c[1].cmd), st.decay_scale), (None, 1e22));
+    }
+
     /// A tickle queues the op with the layer on; with it off it changes
     /// nothing and returns the stderr line naming the reason.
     #[test]
@@ -403,16 +490,14 @@ mod tests {
         assert_eq!(apply(&mut st, &scene, &bad), Some(format!("[tickle] frame 0 slot {MAX_ATOMS} +e: badSlot")));
         step_frame_inner(&mut st);
         assert_eq!((st.n_pending, st.n_comp), (0, 1));
-        // Task 11.4: an unbound or unlisted target names its teaching facts.
+        // Task 3.19: an unbound or unlisted target is queued (task 11.4 refused it).
         let h = st.slots.iter().copied().find(|&k| st.comp.z[k] == 1 && st.comp.n[k] < 0).unwrap();
         let line = |st: &mut State, op| apply(st, &scene, &Command::Tickle { slot: h, op }).unwrap_or_default();
-        assert_eq!(line(&mut st, Op::AddP),
-                   format!("[tickle] frame 1 slot {h} +p: noNuclide (2He sheds 1p, nearest bound 3He, bound 3He-8He, listed 3He-10He)"));
         assert_eq!(line(&mut st, Op::RemoveN), format!("[tickle] frame 1 slot {h} -n: nNegative"));
-        assert_eq!(line(&mut st, Op::AddN), "", "²H is queued");
-        assert_eq!(line(&mut st, Op::AddN), "", "³H is queued after it");
-        assert_eq!(line(&mut st, Op::AddN),
-                   format!("[tickle] frame 1 slot {h} +n: unbound (4H sheds 1n, nearest bound 3H, bound 1H-3H, listed 1H-7H)"));
+        assert_eq!(line(&mut st, Op::AddP), "", "²He is queued");
+        assert_eq!(line(&mut st, Op::RemoveP), "", "and back to ¹H");
+        for k in 0..3 { assert_eq!(line(&mut st, Op::AddN), "", "+n {k}: ²H, ³H, then ⁴H"); }
+        assert_eq!(st.n_pending, 5);
     }
 
     /// subatomic-expansion task 1.13: a `subatomic` entry parses by `on`,

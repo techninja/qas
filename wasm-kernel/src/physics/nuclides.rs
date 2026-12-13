@@ -150,20 +150,22 @@ pub fn mass_u(k: u16) -> f64 { detailed(k).map_or_else(|| full::mass_u(k), |e| e
 /// `?` mode).
 pub fn is_stable(k: u16) -> bool { detailed(k).map_or_else(|| full::is_stable(k), |e| e.is_stable()) }
 
-/// (Z, N) has a listed ground state that is not a Particle_Unbound_Nuclide:
-/// a nucleon op may land on it (Req 26.10).
+/// (Z, N) has a listed ground state that is not a Particle_Unbound_Nuclide
+/// (Req 26.10): a nucleus that holds together for a frame. Any other (Z, N)
+/// with 1 ≤ Z ≤ 118 falls apart by Unbound_Breakup (task 3.19).
 pub fn is_bound(z: u8, n: u16) -> bool { find(z, n).is_some_and(|k| !full::is_unbound(k)) }
 
 /// Largest Z in the table, 118 (Req 4.3: every Z up to it is representable).
 pub fn max_z() -> u8 { full::FULL_MAX_Z }
 
-/// What a teaching reason names for a (Z, N) a nucleon op cannot land on
-/// (task 11.4, Req 27.3; design Component 14), read from the Full_Tier so the
-/// page needs no table of its own.
+/// What a teaching reason names for a Particle_Unbound_Nuclide (task 11.4,
+/// Req 27.3; design Component 14), read from the Full_Tier so the page needs
+/// no table of its own. Until task 3.19 a nucleon op could not land on one;
+/// from then on Unbound_Breakup takes it apart, and the hint explains that.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BoundHint {
     /// The listed ground-state N range of Z (`full::n_range`); a (Z, N)
-    /// outside it is `noNuclide`.
+    /// outside it counts as unbound (Req 27.1).
     pub listed: (u8, u8),
     /// The smallest and largest N of a bound ground state of Z. Past them lie
     /// the proton and the neutron drip line.
@@ -188,12 +190,20 @@ fn direct_emission(code: u8) -> Option<i8> {
     }
 }
 
+/// The first direct nucleon emission mode of Full_Tier row `k` (+k
+/// neutrons, −k protons), or None. Every listed Particle_Unbound_Nuclide
+/// has one (tested); Unbound_Breakup sheds by its sign (task 3.19).
+pub fn direct_emission_of(k: u16) -> Option<i8> {
+    let first = full::first_mode(k);
+    (first..first + full::n_modes(k) as u16).find_map(|m| direct_emission(full::kind(m)))
+}
+
 /// The `BoundHint` of (Z, N), or None above Z 118. Scans the rows of Z only
-/// (at most 85); called for a rejected op, never in the step loop.
+/// (at most 85); called for the Inspector's teaching reason, never in the
+/// step loop.
 pub fn bound_hint(z: u8, n: u16) -> Option<BoundHint> {
     let listed = full::n_range(z)?;
-    let modes = |k: u16| full::first_mode(k)..full::first_mode(k) + full::n_modes(k) as u16;
-    let direct = find(z, n).and_then(|k| modes(k).find_map(|m| direct_emission(full::kind(m))));
+    let direct = find(z, n).and_then(direct_emission_of);
     let side = if 2 * n as u32 > listed.0 as u32 + listed.1 as u32 { 1 } else { -1 };
     let sheds = direct.unwrap_or(side);
     let dist = |m: u8| (m as i32 - n as i32).abs();

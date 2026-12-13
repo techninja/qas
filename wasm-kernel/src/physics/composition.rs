@@ -103,8 +103,18 @@ pub struct Composition {
     /// The state the slot left with its first Composition_API nucleon op
     /// (`composition_api::apply_op`), restored when a later nucleon op brings
     /// it back to that (Z, N) (Req 3.8). `Origin::default()` (z = 0): none.
-    /// Every loader clears it (`init_natural`, `apply_label`).
+    /// Every loader clears it (`init_natural`, `apply_label`); a decay that
+    /// changes (Z, N) clears it (task 3.2).
     pub origin: Vec<Origin>,
+    /// Net charge the slot gained through composition changes since its
+    /// element was set (task 3.2): `derive` adds each change of Z − e and
+    /// resets it to 0 when the element changes; every loader sets 0. A
+    /// fixed-charge preset counts its Coulomb energy across the 1-2/1-3
+    /// pairs that otherwise exclude Coulomb (`charge_shift`), so an ion made
+    /// by an op or a decay acts as an ion on its bonded partners too.
+    pub shift: Vec<i16>,
+    /// Slots with `shift ≠ 0`; while 0 the force loop skips `charge_shift`.
+    pub n_shifted: usize,
 }
 
 impl Composition {
@@ -117,7 +127,17 @@ impl Composition {
             unsupported: vec![false; MAX_ATOMS],
             net: vec![0; MAX_ATOMS],
             origin: vec![Origin::default(); MAX_ATOMS],
+            shift: vec![0; MAX_ATOMS],
+            n_shifted: 0,
         }
+    }
+
+    /// Set `shift[slot]`, keeping `n_shifted`.
+    pub fn set_shift(&mut self, slot: usize, v: i16) {
+        let (was, is) = (self.shift[slot] != 0, v != 0);
+        if is && !was { self.n_shifted += 1; }
+        if was && !is { self.n_shifted -= 1; }
+        self.shift[slot] = v;
     }
 }
 
@@ -373,6 +393,7 @@ pub fn init_natural(st: &mut State, slot: usize, net: i16) {
     c.unsupported[slot] = false;
     c.net[slot] = z as i16 - ne as i16;
     c.origin[slot] = Origin::default();
+    c.set_shift(slot, 0);
 }
 
 /// `init_natural` for every active slot, the net charge from an integer
@@ -401,6 +422,7 @@ pub fn apply_label(st: &mut State, slot: usize, l: &crate::layout::Label) -> boo
     (c.z[slot], c.n[slot], c.ne[slot]) = (z, n, ne);
     c.net[slot] = z as i16 - ne as i16;
     c.origin[slot] = Origin::default();
+    c.set_shift(slot, 0);
     derive(st, slot);
     true
 }
@@ -445,11 +467,15 @@ pub fn load_compositions(st: &mut State, placed: &[usize], labels: &[crate::layo
 ///   unchanged and supported, else `standard_mass(z)`; an explicit N takes
 ///   the Nuclide_Table neutral-atom mass (`nuclides::mass_u`: the
 ///   Detailed_Tier entry's, else the Full_Tier row's; the slot's isomer when
-///   it already holds one of this (Z, N)) plus (e − Z)·m_e, or Z + N u when
-///   (Z, N) is in neither tier;
+///   it already holds one of this (Z, N)) plus (e − Z)·m_e, or, when (Z, N)
+///   is in neither tier, the liquid-drop estimate (`liquid_drop::mass_u`,
+///   Illustrative; task 3.19, which breaks such a nucleus up at the next
+///   boundary; Z + N u before it);
 /// * net charge Z − e: the partial charge `atoms[b+10]` and the Formal_Charge
 ///   shift by its change since the last derive (`Composition::net`), so the
-///   existing partial-charge model keeps running on top of it (D3);
+///   existing partial-charge model keeps running on top of it (D3), and
+///   `Composition::shift` adds it (task 3.2; reset to 0 by an element
+///   change, whose new bonded terms are taken as built for its charge);
 /// * an element change drops the slot's per-pair Morse seeds, which belong to
 ///   the old element's bonds.
 pub fn derive(st: &mut State, slot: usize) {
@@ -467,7 +493,7 @@ pub fn derive(st: &mut State, slot: usize) {
         let cur = st.comp.nuclide[slot];
         let same = cur != NO_NUCLIDE && full::z(cur) == z && full::n(cur) as u16 == nu;
         let k = if same { cur } else { nuclides::find(z, nu).unwrap_or(NO_NUCLIDE) };
-        let neutral = if k == NO_NUCLIDE { (z as f64 + nu as f64).max(1.0) } else { nuclides::mass_u(k) };
+        let neutral = if k == NO_NUCLIDE { super::liquid_drop::mass_u(z, nu) } else { nuclides::mass_u(k) };
         (neutral + (ne as f64 - z as f64) * M_E_U, k)
     };
     st.el_idx[slot] = el;
@@ -482,11 +508,14 @@ pub fn derive(st: &mut State, slot: usize) {
         st.atoms[b + 10] += d as f64;
         st.formal[slot] = (st.formal[slot] as i16 + d).clamp(i8::MIN as i16, i8::MAX as i16) as i8;
     }
+    let el_changed = el != old_el || unsupported != was_unsupported;
     let c = &mut st.comp;
     c.net[slot] = net;
     c.nuclide[slot] = nuclide;
     c.unsupported[slot] = unsupported;
-    if el != old_el || unsupported != was_unsupported { forget_morse_seeds(st, slot); }
+    let shift = if el_changed { 0 } else { c.shift[slot].saturating_add(d) };
+    c.set_shift(slot, shift);
+    if el_changed { forget_morse_seeds(st, slot); }
 }
 
 /// Remove every per-pair Morse seed involving `slot`, compacting the list in place.

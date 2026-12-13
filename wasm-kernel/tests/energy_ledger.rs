@@ -207,9 +207,11 @@ fn the_overflow_counters_reach_the_row() {
     let mut st = loaded("atom_builder", "baseline", true);
     step_frame_inner(&mut st);
     let (h, na) = (st.slots[2], st.slots[5]);
-    // A stale op: +n queued on ¹H, then ¹H → ³H directly, so the queued +n would make ⁴H.
-    tickle(&mut st, h, Op::AddN).unwrap();
-    for _ in 0..2 { apply_op(&mut st, h, Op::AddN, Cause::User).unwrap(); }
+    // A stale op: −e queued on ¹H, then its electron taken directly (and a
+    // +n), so the queued −e finds none. (Until task 3.19 a queued +n made
+    // stale by ¹H → ³H did this; ⁴H is accepted now.)
+    tickle(&mut st, h, Op::RemoveE).unwrap();
+    for op in [Op::RemoveE, Op::AddN] { apply_op(&mut st, h, op, Cause::User).unwrap(); }
     // With the two H ops, 130 events in one frame: 2 past MAX_COMP_EVENTS.
     for k in 0..128 { apply_op(&mut st, na, if k % 2 == 0 { Op::AddE } else { Op::RemoveE }, Cause::User).unwrap(); }
     // 63 more queued ops fill the queue; the 64th is refused.

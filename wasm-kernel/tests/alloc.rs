@@ -664,3 +664,129 @@ fn full_tier_lookups_and_ops_allocate_nothing() {
     }
     assert!(st.comp_stats.stale == 0 && st.n_pending == 0 && !st.comp.unsupported[ar], "{:?}", st.comp_stats);
 }
+
+/// Decay_Engine (subatomic-expansion task 3.2): decays of Detailed_Tier and
+/// Full_Tier-only Nuclides at p = 1 (β⁻, β⁺/EC, α, the β-delayed two steps,
+/// an isomer), the lazy β-cache fill of Nuclides that appear mid-run, the
+/// Decay_Log overflow and the charge-shift Coulomb pass allocate nothing.
+#[test]
+fn decay_engine_steps_without_allocating() {
+    use wasm_kernel::physics::composition::derive;
+    use wasm_kernel::physics::{decay, nuclides::full};
+    let mut st = loaded("atom_builder");
+    decay::set_scale(&mut st, 1e40);
+    step_frame_inner(&mut st); // ³H → ³He⁺ at p = 1
+    let slots = st.slots.clone();
+    let targets: [(u8, u16, u8); 7] = [(53, 75, 0), (3, 6, 0), (11, 11, 0), (11, 13, 1), (98, 154, 0), (5, 3, 0), (1, 2, 0)];
+    let mut sink = 0usize;
+    let n = count_allocs(|| {
+        for round in 0..6 {
+            for (k, &s) in slots.iter().enumerate() {
+                let (z, nn, iso) = targets[(k + round) % targets.len()];
+                (st.comp.z[s], st.comp.n[s], st.comp.ne[s]) = (z, nn as i16, z);
+                st.comp.nuclide[s] = full::find_state(z, nn, iso).unwrap();
+                derive(&mut st, s);
+            }
+            step_frame_inner(&mut st);
+            sink += st.n_decay + decay::events(&st).len();
+        }
+    });
+    assert_eq!(n, 0, "decays: {n} allocations");
+    assert!(sink > 0 && st.decay_stats.steps > 30 && st.beta_cache.n > 0, "{:?}", st.decay_stats);
+}
+
+/// Particle_System (subatomic-expansion task 3.5, Req 11.3, 11.6): spawns
+/// of every kind up to `MAX_PARTICLES` and past it (dropped and counted),
+/// the transport with its wraps, escapes and in-order compaction, the
+/// ledger bookings and the switch-off clear allocate nothing.
+#[test]
+fn particle_system_steps_without_allocating() {
+    use wasm_kernel::physics::composition_api::set_layer;
+    use wasm_kernel::physics::particles::{self as pt, Kind, Spawn, MAX_PARTICLES};
+    let mut st = loaded("atom_builder");
+    step_frame_inner(&mut st);
+    let mut refused = 0usize;
+    let n = count_allocs(|| {
+        for round in 0..4 {
+            for k in 0..MAX_PARTICLES + 20 {
+                let kind = Kind::ALL[(k + round) % 6];
+                let ke = if kind == Kind::Neutron { 2.53e-5 } else { 10f64.powi((k % 5) as i32) };
+                let s = Spawn { kind, pos: [7.0 * k as f64, 1300.0 - 3.0 * k as f64, -150.0], dir: [1.0, 0.5, -0.25], ke_kev: ke };
+                refused += pt::inject(&mut st, &s).is_err() as usize;
+            }
+            for _ in 0..3 { step_frame_inner(&mut st); }
+        }
+        set_layer(&mut st, false);
+        set_layer(&mut st, true);
+        step_frame_inner(&mut st);
+    });
+    assert_eq!(n, 0, "particles: {n} allocations");
+    let s = st.particles.stats;
+    assert!(refused > 0 && s.dropped == refused as u64 && s.escaped > 0 && s.wraps > 0, "{s:?}");
+    assert_eq!(st.particles.n, 0);
+}
+
+/// Subatomic task 3.21: thermal protons and α particles that stop and
+/// become atoms through the add-atom path (in preallocated slots), free
+/// neutrons that decay at the boundary into a proton and an electron (the β
+/// cache row of the neutron filled on first use), a 1 eV proton that flies
+/// on, and the frames of the larger atom set that follow, allocate nothing.
+#[test]
+fn nucleon_particles_step_without_allocating() {
+    use wasm_kernel::physics::decay;
+    use wasm_kernel::physics::particles::{self as pt, Kind, Spawn};
+    let mut st = loaded("atom_builder");
+    step_frame_inner(&mut st);
+    let n = count_allocs(|| {
+        for round in 0..4 {
+            decay::set_scale(&mut st, if round % 2 == 0 { 1e30 } else { 1.0 });
+            for k in 0..24 {
+                let (kind, ke) = match k % 4 { 0 => (Kind::Proton, 2.53e-5), 1 => (Kind::Alpha, 1e-5),
+                                               2 => (Kind::Proton, 1e-3), _ => (Kind::Neutron, 2.53e-5) };
+                let pos = [80.0 * k as f64 + 20.0 * round as f64, 100.0 + 40.0 * round as f64, 0.0];
+                pt::inject(&mut st, &Spawn { kind, pos, dir: [0.3, 1.0, 0.0], ke_kev: ke }).unwrap();
+            }
+            for _ in 0..3 { step_frame_inner(&mut st); }
+        }
+    });
+    assert_eq!(n, 0, "nucleon particles: {n} allocations");
+    assert!(st.particles.stats.settled == 48 && st.decay_stats.free >= 12 && st.n_atoms == 55,
+            "{:?} {:?} {}", st.particles.stats, st.decay_stats, st.n_atoms);
+}
+
+/// Subatomic task 3.19: Unbound_Breakup in the step loop. Ops that land on
+/// listed resonances (⁴H, ⁵He, ⁵Li), on (Z, N) outside the listed range
+/// with liquid-drop masses (²He, ¹H + 6 n, Na + 12 n), a decay to an
+/// unbound daughter (⁹C β⁺ → ⁹B), and a breakup cut by the cap allocate
+/// nothing.
+#[test]
+fn unbound_breakup_steps_without_allocating() {
+    use wasm_kernel::physics::composition::derive;
+    use wasm_kernel::physics::composition_api::{tickle, Op};
+    use wasm_kernel::physics::{decay, nuclides};
+    let mut st = loaded("atom_builder");
+    step_frame_inner(&mut st);
+    let s = st.slots.clone(); // H, H, H, ²H, ³H, Na⁺, Cl⁻
+    let n = count_allocs(|| {
+        for round in 0..3 {
+            decay::set_scale(&mut st, if round == 1 { 1e40 } else { 0.0 });
+            tickle(&mut st, s[4], Op::AddN).unwrap(); // ⁴H
+            tickle(&mut st, s[0], Op::AddP).unwrap(); // ²He
+            for _ in 0..6 { tickle(&mut st, s[1], Op::AddN).unwrap(); } // ⁷H, then ⁹H: listed, then liquid drop
+            for _ in 0..12 { tickle(&mut st, s[5], Op::AddN).unwrap(); } // ³⁵Na, then ⁴⁷Na past the listed ³⁹Na
+            st.particles.n = 0;
+            step_frame_inner(&mut st);
+            // ⁹C, set by hand, decays at p = 1 in round 1; ¹H with 90 neutrons hits the cap.
+            (st.comp.z[s[2]], st.comp.n[s[2]], st.comp.ne[s[2]]) = (6, 3, 1);
+            st.comp.nuclide[s[2]] = nuclides::find(6, 3).unwrap();
+            derive(&mut st, s[2]);
+            (st.comp.z[s[3]], st.comp.n[s[3]], st.comp.ne[s[3]]) = (1, 90, 1);
+            st.comp.nuclide[s[3]] = wasm_kernel::physics::composition::NO_NUCLIDE;
+            derive(&mut st, s[3]);
+            st.particles.n = 0;
+            for _ in 0..2 { step_frame_inner(&mut st); }
+        }
+    });
+    assert_eq!(n, 0, "breakups: {n} allocations");
+    assert!(st.decay_stats.breakup > 100 && st.decay_stats.breakup_capped >= 3, "{:?}", st.decay_stats);
+}

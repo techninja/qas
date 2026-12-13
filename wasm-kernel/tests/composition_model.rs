@@ -226,10 +226,13 @@ fn explicit_n_takes_the_nuclide_mass() {
     assert!(nuclides::detailed(c15).is_none());
     assert_eq!((st.el_idx[h], m(&st, h), st.comp.nuclide[h]), (1, full::mass_u(c15), c15));
     assert_eq!(m(&st, h), 15.010599256);
-    // (Z, N) in neither tier (C is listed to ²³C): the mass number in u.
+    // (Z, N) in neither tier (C is listed to ²³C): the liquid-drop estimate
+    // anchored on ²³C (task 3.19; the mass number in u before it).
     set_comp(&mut st, h, 6, 20, 6);
     derive(&mut st, h);
-    assert_eq!((st.el_idx[h], m(&st, h), st.comp.nuclide[h]), (1, 26.0, NO_NUCLIDE));
+    let ld = wasm_kernel::physics::liquid_drop::mass_u(6, 20);
+    assert_eq!((st.el_idx[h], m(&st, h), st.comp.nuclide[h]), (1, ld, NO_NUCLIDE));
+    assert!((ld - 26.11).abs() < 0.01, "²⁶C ≈ 26.11 u: {ld}");
     // An isomer the slot already holds is kept; another N leaves it.
     let iso = nuclides::find_state(11, 13, 1).unwrap();
     set_comp(&mut st, na, 11, 13, 11);

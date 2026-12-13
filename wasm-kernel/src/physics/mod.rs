@@ -34,6 +34,17 @@ pub mod composition;
 pub mod composition_api;
 pub mod ionization;
 pub mod ledger;
+pub mod beta_spectrum;
+pub mod decay_modes;
+pub mod decay;
+pub mod decay_products;
+pub mod charge_shift;
+pub mod particles;
+pub mod atom_add;
+pub mod particle_stop;
+pub mod free_decay;
+pub mod liquid_drop;
+pub mod breakup;
 pub use subatomic::subatomic_frame;
 pub use traps::{set_trap, set_group_trap, set_trap_damped, set_group_trap_damped, clear_trap, apply_traps,
                 Damping};

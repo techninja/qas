@@ -98,8 +98,16 @@ fn flag_stays_off(st: &State) -> Result<(), String> {
 ///   no Composition_Event exists and the Composition_API counters are 0;
 /// * task 3.1 (done, `ledger_is_reset`): the Energy ledger keeps its reset
 ///   value and publishes no row;
-/// * task 3.2: the Decay_Log is empty and the decay counters are 0;
-/// * task 3.5: the Particle_System holds no particle and its overflow is 0;
+/// * task 3.2 (done, `decay_is_idle`): the Decay_Log is empty, the decay
+///   counters are 0 and no slot carries a composition charge shift;
+/// * task 3.5 (done, `no_particles`): the Particle_System holds no particle,
+///   has spawned none and keeps its load counters;
+/// * task 3.21 (done, `no_born_atoms`): no atom slot records a
+///   Radiation_Particle it was made from, and no free decay happened (the
+///   decay counters of `decay_is_idle` include `free`);
+/// * task 3.19 (done, in `decay_is_idle`): no Unbound_Breakup step, since
+///   its counters `breakup` and `breakup_capped` are decay counters and the
+///   composition stays the Natural_Mode load;
 /// * task 5.2: every atom is in its ground level;
 /// * task 7.4: no X-ray photon was emitted.
 pub const LAYER_OFF_CHECKS: &[LayerCheck] = &[
@@ -107,7 +115,40 @@ pub const LAYER_OFF_CHECKS: &[LayerCheck] = &[
     LayerCheck { name: "composition stays the Natural_Mode load", check: composition_is_natural },
     LayerCheck { name: "no Composition op queued or applied", check: no_composition_ops },
     LayerCheck { name: "the Energy ledger keeps its reset value", check: ledger_is_reset },
+    LayerCheck { name: "no decay and no composition charge shift", check: decay_is_idle },
+    LayerCheck { name: "no Radiation_Particle", check: no_particles },
+    LayerCheck { name: "no atom made from a particle", check: no_born_atoms },
 ];
+
+/// Task 3.21: no slot records a Radiation_Particle id (`State::born`).
+fn no_born_atoms(st: &State) -> Result<(), String> {
+    use wasm_kernel::physics::atom_add::NOT_BORN;
+    match st.born.iter().position(|&b| b != NOT_BORN) {
+        Some(s) => Err(format!("slot {s} was born from particle {}", st.born[s])),
+        None => Ok(()),
+    }
+}
+
+/// Task 3.5: no live particle, no id taken and every Particle_System counter 0.
+fn no_particles(st: &State) -> Result<(), String> {
+    use wasm_kernel::physics::particles::ParticleStats;
+    let p = &st.particles;
+    let got = (p.n, p.next_id, p.stats);
+    if got != (0, 0, ParticleStats::default()) { return Err(format!("(n, next_id, stats) {got:?}")); }
+    Ok(())
+}
+
+/// Task 3.2: the Decay_Log is empty, every Decay_Engine counter is 0, the
+/// Decay_Clock keeps its load value, the β cache is untouched and no slot
+/// carries a composition charge shift (so `charge_shift` never runs).
+fn decay_is_idle(st: &State) -> Result<(), String> {
+    use wasm_kernel::physics::decay::DecayStats;
+    let got = (st.n_decay, st.decay_stats, st.decay_scale, st.beta_cache.n, st.comp.n_shifted);
+    if got != (0, DecayStats::default(), 1.0, 0, 0) {
+        return Err(format!("(n_decay, decay_stats, decay_scale, beta_cache.n, n_shifted) {got:?}"));
+    }
+    Ok(())
+}
 
 /// Task 3.1: nothing is booked, no thermostat energy is tracked and no row
 /// is written (`State::ledger` equals `Ledger::default()`).

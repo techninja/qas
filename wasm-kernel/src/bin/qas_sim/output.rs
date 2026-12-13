@@ -11,7 +11,7 @@ use wasm_kernel::scenes::SCENES;
 pub use wasm_kernel::layout::EL_SYMS;
 
 pub fn print_usage() {
-    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger]");
+    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger] [--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>] [--particles]");
     eprintln!("Built-in scenes: {}", SCENES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "));
 }
 
@@ -96,7 +96,9 @@ pub fn event_log(st: &State) -> String {
 }
 /// `--events`: `EV\tframe\ti\tj\tFORMED|BROKEN` per bond event (stderr),
 /// then `CE\tframe\tslot\tz0\tn0\tne0\tz1\tn1\tne1\tcause\tdE_kj` per
-/// Composition_Event (subatomic task 1.9). A CE line's frame is the event's
+/// Composition_Event (subatomic task 1.9), then a `DE` line per Decay_Event
+/// (task 3.2, `decay_line`; a decay also writes its CE line, cause
+/// `decay`). A CE or DE line's frame is the event's
 /// own: the frame counter at the boundary the op applied at, which is the
 /// `atFrame` of its tickle (EV lines print the counter after the step).
 /// `dE_kj` is the shortest exponent form that reads back to the same f64
@@ -118,7 +120,28 @@ pub fn print_events(w: &mut dyn Write, st: &State) -> io::Result<()> {
                  int(api::CE_Z0), int(api::CE_N0), int(api::CE_NE0), int(api::CE_Z1), int(api::CE_N1),
                  int(api::CE_NE1), cause, e[api::CE_DE])?;
     }
+    for e in wasm_kernel::physics::decay::events(st).chunks_exact(wasm_kernel::physics::decay::DECAY_EVENT_STRIDE) {
+        writeln!(w, "{}", decay_line(e))?;
+    }
     Ok(())
+}
+/// The `--events` line of one Decay_Event row (subatomic task 3.2, Req 8.9):
+/// `DE\tframe\tsub\tslot\tz0\tn0\tz1\tn1\tparent\tdaughter\tmode\tq_kev\tlevel_kev\tflags\tn_particles\tfirst_particle\tnu_kev\trecoil_kev\tmedium_kev\tparent_particle`
+/// (the energies after first_particle since task 3.6; parent_particle since
+/// task 3.21: −1 for an atom's decay, the neutron's id for a free neutron's,
+/// whose slot is −1),
+/// the `wasm_decay_log` row with the mode by name (`alpha`, `beta-`, `beta+`,
+/// `EC`, `gamma`, `n`, `p`, …) and the energies in the shortest form that
+/// reads back to the same f64 (`{:e}`), so the parity scripts compare it bit
+/// for bit. Parent and daughter are Full_Tier rows (65535: neither tier).
+pub fn decay_line(e: &[f64]) -> String {
+    use wasm_kernel::physics::decay::*;
+    let int = |k: usize| e[k] as i64;
+    let mode = wasm_kernel::physics::decay_modes::Mode::from_code(e[DE_MODE] as u8).map_or("?", |m| m.name());
+    format!("DE\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{mode}\t{:e}\t{:e}\t{}\t{}\t{}\t{:e}\t{:e}\t{:e}\t{}", int(DE_FRAME),
+            int(DE_SUB), int(DE_SLOT), int(DE_Z0), int(DE_N0), int(DE_Z1), int(DE_N1), int(DE_PARENT),
+            int(DE_DAUGHTER), e[DE_Q_KEV], e[DE_LEVEL_KEV], int(DE_FLAGS), int(DE_N_PARTICLES),
+            int(DE_FIRST_PARTICLE), e[DE_NU_KEV], e[DE_RECOIL_KEV], e[DE_MEDIUM_KEV], int(DE_PARENT_PARTICLE))
 }
 /// `--ledger` (subatomic task 3.1): `LG\tframe\t<18 columns>` (stderr) after
 /// each frame while the Subatomic_Layer is on, the energy ledger row
@@ -133,6 +156,39 @@ pub fn print_ledger(w: &mut dyn Write, st: &State) -> io::Result<()> {
     write!(w, "LG\t{}", st.frame_count)?;
     for v in row { write!(w, "\t{v:e}")?; }
     writeln!(w)
+}
+/// `--particles` (subatomic task 3.5): `P\tframe\tid\tkind\tx\ty\tz\tke`
+/// (stderr) per live Radiation_Particle after each frame, in ascending id:
+/// the `get_particles` row (`particles::PARTICLE_STRIDE`) with the kind by
+/// name and the position (pm) and kinetic energy (keV) in the shortest form
+/// that reads back to the same f64 (`{:e}`), so the parity scripts compare
+/// the buffer bit for bit. The frame is the counter after the step. With no
+/// particle (always, while the layer is off) nothing is printed.
+pub fn print_particles(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    use wasm_kernel::physics::particles::Kind;
+    for i in 0..st.particles.n {
+        let r = st.particles.record(i);
+        let kind = Kind::from_code(r[1] as u8).map_or("?", Kind::name);
+        writeln!(w, "P\t{}\t{}\t{kind}\t{:e}\t{:e}\t{:e}\t{:e}", st.frame_count, r[0] as u64, r[2], r[3], r[4], r[5])?;
+    }
+    Ok(())
+}
+/// The `--particles` summary after the run: the Particle_System counters,
+/// with the stopped particles that became atoms and the boundaries at which
+/// one found no free slot (task 3.21).
+pub fn particle_summary(st: &State) -> String {
+    let s = st.particles.stats;
+    format!("[particles] spawned={} dropped={} escaped={} live={} segments={} wraps={} settled={} no_slot={}",
+            s.spawned, s.dropped, s.escaped, st.particles.n, s.segments, s.wraps, s.settled, s.no_slot)
+}
+/// `--particles` after the run (task 3.21): `BORN\tslot\tparticle_id` per
+/// live atom the kernel made from a stopped proton or α
+/// (`atom_add::born_rows`, the `get_born_atoms` rows), in slot order.
+pub fn print_born(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    for r in wasm_kernel::physics::atom_add::born_rows(st).chunks_exact(2) {
+        writeln!(w, "BORN\t{}\t{}", r[0] as u64, r[1] as u64)?;
+    }
+    Ok(())
 }
 /// `--trans`: `TR\tframe\ti\tj\tbo` per Transition_Pair (stderr, Req 9.5).
 pub fn print_transitions(w: &mut dyn Write, st: &State) -> io::Result<()> {

@@ -23,6 +23,14 @@ export function get_bond_events(): Int32Array;
 export function get_bonds(): Float64Array;
 
 /**
+ * `[slot, particle_id]` of every live atom the kernel made from a
+ * Radiation_Particle, in slot order (subatomic task 3.21; the
+ * `qas_sim --particles` BORN lines). The Sim_Worker gives such an atom
+ * the page id `BORN_ID_BASE + particle_id` (`simCoreState.js`).
+ */
+export function get_born_atoms(): Float64Array;
+
+/**
  * Atom_Composition per active slot in slot order (the order of
  * `get_atom_props`), `composition::SNAP_COMP_STRIDE` (5) f64 each:
  * `[z, n, ne, net, flags]` (subatomic task 1.11, Req 2.7, 5.1). `n` is
@@ -35,6 +43,16 @@ export function get_bonds(): Float64Array;
 export function get_composition(): Float64Array;
 
 export function get_n_atoms(): number;
+
+/**
+ * The live Radiation_Particles (subatomic task 3.5, Req 11.1, 34.1),
+ * `particles::PARTICLE_STRIDE` (6) f64 each, in ascending id: `[id, kind,
+ * x, y, z, ke_kev]` with kind 0 photon, 1 electron, 2 positron, 3 alpha,
+ * 4 neutron, 5 proton, positions in pm and the kinetic energy in keV.
+ * The Snapshot particle block and the `qas_sim --particles` P lines.
+ * Empty while the layer is off.
+ */
+export function get_particles(): Float64Array;
 
 export function get_positions(): Float64Array;
 
@@ -68,6 +86,14 @@ export function wasm_add_atom(x: number, y: number, z: number, vx: number, vy: n
 export function wasm_add_impulse(slot: number, dvx: number, dvy: number): void;
 
 /**
+ * Atoms the kernel made from stopped protons and α particles since the
+ * load (subatomic task 3.21, `particle_stop::settle`): a counter the
+ * Sim_Worker reads after each step, and reads `get_born_atoms` only
+ * when it changes.
+ */
+export function wasm_atoms_born(): number;
+
+/**
  * Clear Trap `trap_id` (single or group). The atoms keep their position
  * and velocity. An out-of-range or inactive id does nothing.
  */
@@ -80,6 +106,21 @@ export function wasm_clear_trap(trap_id: number): void;
  * task 3.17). Empty while the layer is off.
  */
 export function wasm_comp_events(): Float64Array;
+
+/**
+ * The last frame's Decay_Events (subatomic task 3.2, Req 8.3, 8.9),
+ * `decay::DECAY_EVENT_STRIDE` (19) f64 each: `[frame, sub, slot, z0, n0,
+ * z1, n1, parent, daughter, mode, q_kev, level_kev, flags, n_particles,
+ * first_particle, nu_kev, recoil_kev, medium_kev, parent_particle]`
+ * (task 3.21: a free neutron's decay has slot −1 and its particle id in
+ * parent_particle, an atom's −1 there; parent and daughter
+ * Full_Tier rows; mode 0 α, 1 β⁻, 2 β⁺, 3 EC, 4 γ, 5–8 1–4 n, 9–11 1–3 p,
+ * 12 d, 13 t, 14 ³He, 15 p + α; flags `decay::DF_*`; the step's particles
+ * have the consecutive ids from first_particle, −1 for none; task 3.6
+ * added the neutrino, recoil and medium energies in keV), the `qas_sim
+ * --events` DE lines. Empty while the layer is off or when nothing decayed.
+ */
+export function wasm_decay_log(): Float64Array;
 
 /**
  * Fire the loaded built-in scene's own ignition through
@@ -98,6 +139,11 @@ export function wasm_get_align(): boolean;
  * Name of the active KernelConfig_Preset.
  */
 export function wasm_get_config(): string;
+
+/**
+ * The Decay_Clock factor.
+ */
+export function wasm_get_decay_scale(): number;
 
 /**
  * Bond_Reporter thresholds of the active preset as `[report_off, report_on]`.
@@ -184,6 +230,15 @@ export function wasm_set_charge(slot: number, charge: number): void;
  */
 export function wasm_set_config(name: string): void;
 
+/**
+ * Set the Decay_Clock factor s (subatomic task 3.2, D11, the CLI
+ * `--decay-scale`): every decay constant is multiplied by s, nothing
+ * else changes; 0 turns decays off. Returns false, changing nothing, for
+ * a negative or non-finite s. The next scene load or `wasm_init` sets it
+ * back to 1 (real half-lives).
+ */
+export function wasm_set_decay_scale(s: number): boolean;
+
 export function wasm_set_drag(drag_slot: number, x: number, y: number): void;
 
 /**
@@ -257,27 +312,42 @@ export function wasm_set_volume_scale(sx: number, sy: number, sz: number): boole
 export function wasm_spark(cx_pm: number, cy_pm: number): void;
 
 /**
+ * Spawn one Radiation_Particle of `kind` (codes as `get_particles`) at
+ * (x, y, z) pm, moving along (dx, dy, dz) (normalised here) with kinetic
+ * energy `ke_kev` (subatomic task 3.5; the CLI `--particle`, the worker
+ * `particle` command). The outside supplies its rest and kinetic energy
+ * to the ledger. It moves from the next frame boundary on. Returns its
+ * per-run id, or −code: 1 bad kind, 2 non-finite position, 3 zero or
+ * non-finite direction, 4 energy not finite and > 0, 5 layer off,
+ * 6 buffer full (dropped and counted in the ledger's `particle_overflow`).
+ */
+export function wasm_spawn_particle(kind: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, ke_kev: number): number;
+
+/**
  * Queue a Composition_API op on atom `slot` for the next frame boundary
  * (subatomic task 1.9, Req 3.1, 3.6; the CLI `--tickle`). `op`: 0 = add
  * electron, 1 = remove electron, 2 = add proton, 3 = remove proton,
  * 4 = add neutron, 5 = remove neutron (`composition_api::Op`). Returns 0
  * when queued, else the `CompError` code with nothing queued: 1 bad slot,
  * 2 bad op, 3 Z < 1, 4 Z above 118, 5 N < 0, 6 e < 0, 7 e > 255,
- * 8 (Z, N) outside the listed N range of Z, 9 Subatomic_Layer off,
- * 10 queue full, 11 a listed Particle_Unbound_Nuclide (task 11.4), 12 an
- * Unbound_Anion (task 3.17: N⁻, a noble-gas anion, any charge −2). The
- * next `step_frame` applies the queued ops in order at its frame boundary.
+ * 9 Subatomic_Layer off, 10 queue full, 12 an Unbound_Anion (task 3.17:
+ * N⁻, a noble-gas anion, any charge −2). Codes 8 and 11 (a (Z, N)
+ * outside the listed range, a listed resonance; task 11.4) are no longer
+ * returned: from task 3.19 such an op is queued, and Unbound_Breakup
+ * takes the nucleus apart at the boundary that applies it. The next
+ * `step_frame` applies the queued ops in order at its frame boundary.
  */
 export function wasm_tickle(slot: number, op: number): number;
 
 /**
- * What the Inspector's teaching reason names when `wasm_tickle(slot, op)`
- * returns 11 (unbound) or 8 (noNuclide) (task 11.4, Req 27.3):
+ * What the Inspector explains when nucleon op `op` on `slot` lands on a
+ * Particle_Unbound_Nuclide (task 3.19; task 11.4 gave it for the
+ * rejection), read before `wasm_tickle` queues it:
  * `[z, n, listedMin, listedMax, boundMin, boundMax, nearest, sheds]`,
  * the target (Z, N) after the slot's queued ops, the listed and bound
  * ground-state N ranges of Z, the nearest bound N, and +k neutrons or −k
- * protons shed (`composition_api::rejection_hint`), as f64 like
- * `wasm_comp_events`. Empty for any other outcome. Reads the tables only.
+ * protons shed (`composition_api::unbound_hint`), as f64 like
+ * `wasm_comp_events`. Empty for any other op. Reads the tables only.
  */
 export function wasm_tickle_hint(slot: number, op: number): Float64Array;
 
@@ -291,8 +361,10 @@ export interface InitOutput {
     readonly get_atom_props: () => [number, number];
     readonly get_bond_events: () => [number, number];
     readonly get_bonds: () => [number, number];
+    readonly get_born_atoms: () => [number, number];
     readonly get_composition: () => [number, number];
     readonly get_n_atoms: () => number;
+    readonly get_particles: () => [number, number];
     readonly get_positions: () => [number, number];
     readonly obs_ptr: () => number;
     readonly step_frame: () => number;
@@ -300,11 +372,14 @@ export interface InitOutput {
     readonly transitions_ptr: () => number;
     readonly wasm_add_atom: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly wasm_add_impulse: (a: number, b: number, c: number) => void;
+    readonly wasm_atoms_born: () => number;
     readonly wasm_clear_trap: (a: number) => void;
     readonly wasm_comp_events: () => [number, number];
+    readonly wasm_decay_log: () => [number, number];
     readonly wasm_fire_ignition: () => number;
     readonly wasm_get_align: () => number;
     readonly wasm_get_config: () => [number, number];
+    readonly wasm_get_decay_scale: () => number;
     readonly wasm_get_report_thresholds: () => [number, number];
     readonly wasm_get_scene_meta: (a: number, b: number) => [number, number];
     readonly wasm_get_subatomic: () => number;
@@ -322,6 +397,7 @@ export interface InitOutput {
     readonly wasm_set_bounds: (a: number, b: number, c: number, d: number) => void;
     readonly wasm_set_charge: (a: number, b: number) => void;
     readonly wasm_set_config: (a: number, b: number) => [number, number];
+    readonly wasm_set_decay_scale: (a: number) => number;
     readonly wasm_set_drag: (a: number, b: number, c: number) => void;
     readonly wasm_set_element_table: (a: number, b: number) => void;
     readonly wasm_set_gamma: (a: number) => void;
@@ -332,6 +408,7 @@ export interface InitOutput {
     readonly wasm_set_trap: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => number;
     readonly wasm_set_volume_scale: (a: number, b: number, c: number) => number;
     readonly wasm_spark: (a: number, b: number) => void;
+    readonly wasm_spawn_particle: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
     readonly wasm_tickle: (a: number, b: number) => number;
     readonly wasm_tickle_hint: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;

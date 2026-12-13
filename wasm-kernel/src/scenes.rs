@@ -1052,6 +1052,8 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
     crate::physics::sqe::initial_solve(st);
     // `eeqbc-*`: equilibrated EEQBC charges before frame 0 (no-op otherwise).
     crate::physics::eeqbc::initial_solve(st);
+    // Subatomic_Layer on: the Decay_Engine's load-time β cache (task 3.2).
+    if st.subatomic { crate::physics::decay::prepare(st); }
 }
 
 /// Approximate atom count for metadata (exact for Explicit, estimated for Fill).

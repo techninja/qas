@@ -17,14 +17,27 @@
 //!   active atom column, the element ids, the Atom_Composition, the Snapshot
 //!   composition rows, every frame's Composition_Events, the queue, the
 //!   Composition_API counters, External_Work, the Observables, every frame's
-//!   Energy-ledger row (task 3.1) and the hash.
+//!   Energy-ledger row (task 3.1), every frame's Decay_Log and the decay
+//!   counters (task 3.2), every frame's Radiation_Particle buffer and the
+//!   Particle_System counters (task 3.5) and the hash. A case sets a
+//!   Decay_Clock factor from `SCALES` with its layer switch half the time (a
+//!   Commands_File `decayScale`), so atom_builder's ³H and the nuclides the
+//!   ops make decay, and spawns up to 3 Radiation_Particles (a Commands_File
+//!   `particle`) of any kind, from `KES`, in the box.
 //! * `two_cli_runs_are_byte_identical` (32 cases, binary-spawning) runs
-//!   `qas_sim --atoms --events --comp --ledger --state-hash --commands` twice
+//!   `qas_sim --atoms --events --comp --ledger --particles --state-hash
+//!   --commands` twice
 //!   and compares the exit status, stdout and stderr byte for byte. It also
 //!   checks the CLI against the in-process replay: the state hash, the `COMP`
-//!   rows, the `CE` lines (dE in the CLI's `{:e}` form), the `LG` lines and the `[tickle]`
-//!   rejections, with the hint of an `unbound` or `noNuclide` one (task
-//!   11.4). That ties the CLI half of Property 6 to the kernel.
+//!   rows, the `CE` lines (dE in the CLI's `{:e}` form), the `LG` lines, the
+//!   `DE` lines (task 3.2), the `P` lines and the `[particle]` refusals (task
+//!   3.5), the `BORN` lines of the atoms made from stopped protons and α
+//!   particles (a `KES` thermal one stops at once; task 3.21, which also
+//!   decays the free neutrons under the case's factor) and the `[tickle]`
+//!   rejections. An op onto a Particle_Unbound_Nuclide is applied and broken
+//!   up at its boundary (task 3.19; task 11.4 refused it with a hint), so
+//!   the breakup's `DE` lines and neutrons and protons are compared with the
+//!   rest. That ties the CLI half of Property 6 to the kernel.
 //!
 //! A case whose preset rejects the scene's box at load must be rejected the
 //! same way by both CLI runs and by the replay. A failure shrinks to the
@@ -40,10 +53,10 @@
 use proptest::prelude::*;
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use wasm_kernel::physics::composition::{snapshot_rows, symbol, Composition};
+use wasm_kernel::physics::composition::{snapshot_rows, Composition};
 use wasm_kernel::physics::composition_api::{self as api, Cause, CompStats, Op, PendingOp};
-use wasm_kernel::physics::nuclides::BoundHint;
 use wasm_kernel::physics::config::PRESETS;
+use wasm_kernel::physics::particles::{self as pt, Kind, Spawn};
 use wasm_kernel::physics::*;
 use wasm_kernel::scenes::{load_scene_by_id_seeded, SCENES};
 
@@ -55,7 +68,20 @@ const BUILDER: &str = "atom_builder";
 enum Cmd {
     Tickle { slot: usize, op: Op },
     Layer(bool),
+    /// The Commands_File `decayScale` (task 3.2).
+    DecayScale(f64),
+    /// The Commands_File `particle` (task 3.5).
+    Particle(Spawn),
 }
+
+/// Decay_Clock factors a case may set with its layer switch (task 3.2): off,
+/// real half-lives, ³H in about 40 frames, and every radioactive atom at
+/// once.
+const SCALES: [f64; 4] = [0.0, 1.0, 1e22, 1e30];
+
+/// Kinetic energies (keV) a case's particle may take (task 3.5): thermal (a
+/// neutron drifts 3.3 pm a frame), 1 eV, 1 keV, 100 keV and 5 MeV.
+const KES: [f64; 5] = [2.53e-5, 1e-3, 1.0, 100.0, 5000.0];
 
 #[derive(Clone, Debug)]
 struct Case {
@@ -87,6 +113,10 @@ struct Raw {
     ops: Vec<(u64, u64, u8)>,
     on: u64,
     frames: u64,
+    /// A `SCALES` index set with the layer switch on (task 3.2).
+    decay: Option<u64>,
+    /// (frame, kind code, x, y, direction angle, `KES` index) of each spawn (task 3.5).
+    particles: Vec<(u64, u8, u64, u64, u64, u64)>,
 }
 
 const SCALE: u64 = 1 << 10;
@@ -97,9 +127,10 @@ fn scaled(k: u64, n: usize) -> usize { (k.min(SCALE - 1) * n as u64 / SCALE) as 
 fn raw() -> impl Strategy<Value = Raw> {
     let k = || 0u64..SCALE;
     (any::<bool>(), k(), proptest::option::of(k()), proptest::option::of(any::<u64>()), proptest::option::of(k()),
-     proptest::collection::vec((k(), k(), 0u8..6), 0..=8), k(), 1u64..=300)
-        .prop_map(|(other, scene, preset, seed, off, ops, on, frames)| Raw { other, scene, preset, seed, off, ops, on,
-                                                                          frames })
+     proptest::collection::vec((k(), k(), 0u8..6), 0..=8), k(), 1u64..=300, proptest::option::of(k()),
+     proptest::collection::vec((k(), 0u8..6, k(), k(), k(), k()), 0..=3))
+        .prop_map(|(other, scene, preset, seed, off, ops, on, frames, decay, particles)| Raw {
+            other, scene, preset, seed, off, ops, on, frames, decay, particles })
 }
 
 const fn max_frames(n: usize) -> u64 { if n <= 64 { 300 } else if n <= 256 { 60 } else { 8 } }
@@ -126,11 +157,21 @@ fn build(r: &Raw) -> Case {
                                                                 op: Op::from_code(op).unwrap() }))
         .collect();
     let first = ops.iter().map(|o| o.0).min().unwrap();
-    let mut cmds = vec![(frame(r.on, first + 1), Cmd::Layer(true))];
+    let on = frame(r.on, first + 1);
+    let mut cmds = vec![(on, Cmd::Layer(true))];
+    if let Some(d) = r.decay { cmds.push((on, Cmd::DecayScale(SCALES[scaled(d, SCALES.len())]))); }
     cmds.append(&mut ops);
     // Off at or after the first op: the ops before it apply, the later ones are rejected.
     if let Some(off) = r.off {
         cmds.push((frame(off, c.frames).max(first), Cmd::Layer(false)));
+    }
+    // Spawns anywhere in the box, in the x–y plane tilted up, at any frame:
+    // one before the switch on or after the switch off is refused (`layerOff`).
+    for &(f, kind, x, y, a, e) in &r.particles {
+        let th = std::f64::consts::TAU * scaled(a, 360) as f64 / 360.0;
+        let pos = [st.width_pm * scaled(x, 1000) as f64 / 1000.0, st.height_pm * scaled(y, 1000) as f64 / 1000.0, 0.0];
+        let s = Spawn { kind: Kind::from_code(kind).unwrap(), pos, dir: [th.cos(), th.sin(), 0.25], ke_kev: KES[scaled(e, KES.len())] };
+        cmds.push((frame(f, c.frames), Cmd::Particle(s)));
     }
     cmds.sort_by_key(|c| c.0); // stable: the Commands_File order within a frame
     c.cmds = cmds;
@@ -155,6 +196,19 @@ struct Outcome {
     rejected: Vec<String>,
     /// The `LG` lines of every frame (`--ledger`, task 3.1).
     lg: Vec<String>,
+    /// The `DE` lines of every frame (`--events`, task 3.2) and the
+    /// Decay_Log bits.
+    de: Vec<String>,
+    decay_bits: Vec<Vec<u64>>,
+    decay_stats: decay::DecayStats,
+    /// The `P` lines of every frame (`--particles`, task 3.5), the
+    /// `[particle]` refusals and the counters.
+    p: Vec<String>,
+    particle_rejected: Vec<String>,
+    particle_stats: pt::ParticleStats,
+    /// The `BORN` lines after the run (`--particles`, task 3.21): the atoms
+    /// made from stopped protons and α particles.
+    born: Vec<String>,
     queue: Vec<PendingOp>,
     stats: CompStats,
     ext_work: u64,
@@ -205,22 +259,34 @@ fn lg_line(st: &State) -> Option<String> {
     Some(format!("LG\t{}{}", st.frame_count, row.iter().map(|v| format!("\t{v:e}")).collect::<String>()))
 }
 
+/// The CLI's `DE` lines of the last frame (`output.rs::decay_line`, task 3.2).
+fn de_lines(st: &State) -> Vec<String> {
+    use decay::*;
+    decay::events(st).chunks_exact(DECAY_EVENT_STRIDE).map(|e| {
+        let int = |k: usize| e[k] as i64;
+        let mode = wasm_kernel::physics::decay_modes::Mode::from_code(e[DE_MODE] as u8).map_or("?", |m| m.name());
+        format!("DE\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{mode}\t{:e}\t{:e}\t{}\t{}\t{}\t{:e}\t{:e}\t{:e}\t{}", int(DE_FRAME),
+                int(DE_SUB), int(DE_SLOT), int(DE_Z0), int(DE_N0), int(DE_Z1), int(DE_N1), int(DE_PARENT),
+                int(DE_DAUGHTER), e[DE_Q_KEV], e[DE_LEVEL_KEV], int(DE_FLAGS), int(DE_N_PARTICLES),
+                int(DE_FIRST_PARTICLE), e[DE_NU_KEV], e[DE_RECOIL_KEV], e[DE_MEDIUM_KEV], int(DE_PARENT_PARTICLE))
+    }).collect()
+}
+
+/// The CLI's `P` lines of the last frame (`output.rs::print_particles`, task 3.5).
+fn p_lines(st: &State) -> Vec<String> {
+    (0..st.particles.n).map(|i| {
+        let r = st.particles.record(i);
+        let kind = Kind::from_code(r[1] as u8).map_or("?", Kind::name);
+        format!("P\t{}\t{}\t{kind}\t{:e}\t{:e}\t{:e}\t{:e}", st.frame_count, r[0] as u64, r[2], r[3], r[4], r[5])
+    }).collect()
+}
+
 /// The CLI's `COMP` lines (`output.rs::print_comp`).
 fn comp_lines(st: &State) -> Vec<String> {
     st.slots.iter().zip(snapshot_rows(st).chunks_exact(5))
         .map(|(i, r)| format!("COMP\t{i}\t{}\t{}\t{}\t{}\t{}", r[0], r[1], r[2], r[3], r[4])).collect()
 }
 
-/// The `[tickle]` line's hint of an `unbound` or `noNuclide` rejection (task
-/// 11.4), written here from `api::rejection_hint` as the CLI's
-/// `commands.rs::hint_text` writes it: ` (4H sheds 1n, nearest bound 3H,
-/// bound 1H-3H, listed 1H-7H)`.
-fn hint_suffix((z, n, h): (u8, u16, BoundHint)) -> String {
-    let at = |n: u8| format!("{}{}", z as u16 + n as u16, symbol(z));
-    let shed = if h.sheds > 0 { format!("{}n", h.sheds) } else { format!("{}p", -h.sheds) };
-    format!(" ({}{} sheds {shed}, nearest bound {}, bound {}-{}, listed {}-{})", z as u16 + n, symbol(z),
-            at(h.nearest), at(h.bound.0), at(h.bound.1), at(h.listed.0), at(h.listed.1))
-}
 /// Replay `c` in-process; Err is the load rejection.
 fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
     let mut st = Box::new(State::new());
@@ -230,17 +296,24 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
     st.elec_box_check().map_err(|e| format!("scene '{}' with config '{}': {e}", c.scene, st.cfg.name))?;
     refresh_obs(&mut st);
     let (mut ce, mut events_bits, mut rejected, mut lg) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut de, mut decay_bits) = (Vec::new(), Vec::new());
+    let (mut p, mut particle_rejected) = (Vec::new(), Vec::new());
     let mut next = 0;
     for k in 0..c.frames {
         while let Some((_, cmd)) = c.cmds.get(next).filter(|t| t.0 <= k) {
             match *cmd {
                 Cmd::Tickle { slot, op } => {
                     if let Err(e) = api::tickle(&mut st, slot, op) {
-                        let hint = api::rejection_hint(&st, slot, op).map_or_else(String::new, hint_suffix);
-                        rejected.push(format!("[tickle] frame {} slot {slot} {}: {}{hint}", st.frame_count, op.name(), e.name()));
+                        rejected.push(format!("[tickle] frame {} slot {slot} {}: {}", st.frame_count, op.name(), e.name()));
                     }
                 }
                 Cmd::Layer(on) => api::set_layer(&mut st, on),
+                Cmd::DecayScale(s) => { decay::set_scale(&mut st, s); }
+                Cmd::Particle(s) => {
+                    if let Err(e) = pt::inject(&mut st, &s) {
+                        particle_rejected.push(format!("[particle] frame {} {}: {}", st.frame_count, s.kind.name(), e.name()));
+                    }
+                }
             }
             next += 1;
         }
@@ -248,6 +321,9 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
         ce.extend(ce_lines(&st));
         events_bits.push(bits(api::events(&st)));
         lg.extend(lg_line(&st));
+        de.extend(de_lines(&st));
+        decay_bits.push(bits(decay::events(&st)));
+        p.extend(p_lines(&st));
     }
     let atoms = st.slots.iter().flat_map(|&i| bits(&st.atoms[i * ATOM_STRIDE..(i + 1) * ATOM_STRIDE])).collect();
     let out = Outcome {
@@ -261,6 +337,13 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
         events_bits,
         rejected,
         lg,
+        de,
+        decay_bits,
+        decay_stats: st.decay_stats,
+        p,
+        particle_rejected,
+        particle_stats: st.particles.stats,
+        born: atom_add::born_rows(&st).chunks_exact(2).map(|r| format!("BORN\t{}\t{}", r[0] as u64, r[1] as u64)).collect(),
         queue: st.pending_ops[..st.n_pending].to_vec(),
         stats: st.comp_stats,
         ext_work: st.ext_work.to_bits(),
@@ -280,14 +363,17 @@ fn commands_json(c: &Case) -> String {
     let entry = |(f, cmd): &(u64, Cmd)| match cmd {
         Cmd::Tickle { slot, op } => format!(r#"{{"atFrame":{f},"type":"tickle","slot":{slot},"op":"{}"}}"#, op.name()),
         Cmd::Layer(on) => format!(r#"{{"atFrame":{f},"type":"subatomic","on":{on}}}"#),
+        Cmd::DecayScale(s) => format!(r#"{{"atFrame":{f},"type":"decayScale","scale":{s:e}}}"#),
+        Cmd::Particle(s) => format!(r#"{{"atFrame":{f},"type":"particle","kind":"{}","x":{:e},"y":{:e},"z":{:e},"dx":{:e},"dy":{:e},"dz":{:e},"ke":{:e}}}"#,
+                                    s.kind.name(), s.pos[0], s.pos[1], s.pos[2], s.dir[0], s.dir[1], s.dir[2], s.ke_kev),
     };
     format!("[{}]", c.cmds.iter().map(entry).collect::<Vec<_>>().join(","))
 }
 
 /// The argv of the case, with the Commands_File at `file`.
 fn argv(c: &Case, file: &str) -> Vec<String> {
-    let mut a: Vec<String> = [c.scene, &c.frames.to_string(), "--atoms", "--events", "--comp", "--ledger", "--state-hash",
-                              "--no-timing"]
+    let mut a: Vec<String> = [c.scene, &c.frames.to_string(), "--atoms", "--events", "--comp", "--ledger", "--particles",
+                              "--state-hash", "--no-timing"]
         .iter().map(|s| s.to_string()).collect();
     if let Some(s) = c.seed { a.extend(["--seed".into(), s.to_string()]); }
     if let Some(p) = c.preset { a.extend(["--config".into(), p.to_string()]); }
@@ -332,7 +418,8 @@ proptest! {
             (Ok((a, _)), Ok((b, _))) => {
                 for (name, same) in [("hash", a.hash == b.hash), ("atoms", a.atoms == b.atoms),
                                      ("composition", a.comp == b.comp), ("comp rows", a.comp_rows == b.comp_rows),
-                                     ("events", a.events_bits == b.events_bits), ("rejections", a.rejected == b.rejected)] {
+                                     ("events", a.events_bits == b.events_bits), ("rejections", a.rejected == b.rejected),
+                                     ("Decay_Log", a.decay_bits == b.decay_bits), ("particles", a.p == b.p)] {
                     prop_assert!(same, "{name} differs between two in-process runs of {c:?}");
                 }
                 prop_assert!(a == b, "two in-process runs of {c:?} differ");
@@ -369,7 +456,11 @@ proptest! {
                 prop_assert_eq!(with_prefix(&err, "COMP\t"), comp, "COMP rows: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "CE\t"), m.ce, "CE lines: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "LG\t"), m.lg, "LG lines: qas_sim {:?}", args);
+                prop_assert_eq!(with_prefix(&err, "DE\t"), m.de, "DE lines: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "[tickle]"), m.rejected, "rejections: qas_sim {:?}", args);
+                prop_assert_eq!(with_prefix(&err, "P\t"), m.p, "P lines: qas_sim {:?}", args);
+                prop_assert_eq!(with_prefix(&err, "[particle]"), m.particle_rejected, "[particle] lines: qas_sim {:?}", args);
+                prop_assert_eq!(with_prefix(&err, "BORN\t"), m.born, "BORN lines: qas_sim {:?}", args);
             }
         }
     }
@@ -382,7 +473,7 @@ proptest! {
 fn cases_cover_the_builder_and_a_mid_run_switch() {
     // 128 frames: a frame draw f maps to f / 8; atom draw a to a · 7 / 1024 on atom_builder's 7 atoms.
     let mk = |other, ops: Vec<(u64, u64, u8)>| Raw { other, scene: 3, preset: None, seed: None, off: Some(640), ops,
-                                                      on: 512, frames: 128 };
+                                                      on: 512, frames: 128, decay: None, particles: vec![] };
     let b = build(&mk(false, vec![(320, 147, 2), (80, 0, 4)]));
     assert_eq!((b.scene, b.frames), (BUILDER, 128));
     assert_eq!(b.cmds, vec![(5, Cmd::Layer(true)), (10, Cmd::Tickle { slot: 0, op: Op::AddN }),
@@ -405,7 +496,8 @@ fn generated_cases_apply_and_reject_ops_on_both_halves() {
     use proptest::strategy::ValueTree;
     use proptest::test_runner::TestRunner;
     let mut runner = TestRunner::deterministic();
-    let (mut builder, mut other, mut events, mut rejected) = (0, 0, 0, 0);
+    let (mut builder, mut other, mut events, mut rejected, mut decays) = (0, 0, 0, 0, 0);
+    let (mut spawned, mut p_lines, mut born, mut free, mut breakups) = (0, 0, 0, 0, 0);
     for _ in 0..64 {
         let c = build(&raw().new_tree(&mut runner).unwrap().current());
         let Ok((m, _)) = replay(&c) else { continue };
@@ -414,7 +506,17 @@ fn generated_cases_apply_and_reject_ops_on_both_halves() {
         }
         events += m.ce.len();
         rejected += m.rejected.len();
+        decays += m.de.len();
+        spawned += m.particle_stats.spawned;
+        p_lines += m.p.len();
+        born += m.particle_stats.settled;
+        free += m.decay_stats.free;
+        breakups += m.decay_stats.breakup;
     }
-    eprintln!("64 cases: {builder} atom_builder and {other} other cases with events, {events} events, {rejected} rejected");
-    assert!(builder >= 8 && other >= 8 && rejected > 0, "{builder} / {other} / {rejected}");
+    eprintln!("64 cases: {builder} atom_builder and {other} other cases with events, {events} events, {rejected} rejected, \
+               {decays} Decay_Events ({free} free neutrons, {breakups} breakup steps), {spawned} particles spawned, \
+               {p_lines} P lines, {born} atoms born");
+    assert!(builder >= 8 && other >= 8 && rejected > 0 && decays > 0, "{builder} / {other} / {rejected} / {decays}");
+    assert!(breakups > 0, "the generated ops make unbound nuclei (task 3.19)");
+    assert!(spawned > 0 && p_lines > 0, "{spawned} particles, {p_lines} P lines");
 }

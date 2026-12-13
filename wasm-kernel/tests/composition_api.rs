@@ -15,10 +15,11 @@
 //! * Two tiers (task 11.3): ¹²⁷I + p → ¹²⁸Xe, ¹²⁷I + n → ¹²⁸I and ¹²⁸I − n →
 //!   ¹²⁷I are accepted with Full_Tier masses and dE where the Detailed_Tier has
 //!   no entry.
-//! * Unbound nuclides (task 11.4): a listed resonance is `unbound`, a target
-//!   outside the listed N range `noNuclide`, Z above 118 `zAboveMax`, and the
-//!   rejection hint names the target, the nearest bound isotope and what it
-//!   sheds, after the slot's queued ops.
+//! * Unbound nuclides (task 3.19; task 11.4 refused them): an op onto a
+//!   listed resonance or a target outside the listed N range is queued, Z
+//!   above 118 is `zAboveMax`, and the hint names the target, the nearest
+//!   bound isotope and what it sheds, after the slot's queued ops; the
+//!   boundary that applies the op breaks the nucleus up.
 //!
 //! Run: `cargo test --release --features cli --test composition_api`
 use wasm_kernel::layout::el_mass;
@@ -279,11 +280,6 @@ fn invalid_ops_change_nothing_and_name_the_reason() {
         (false, h, Op::RemoveN, CompError::NNegative),
         (true, hp, Op::RemoveE, CompError::NeNegative),
         (false, na, Op::AddE, CompError::NeOverflow),
-        // ²He and ²⁹⁶Og lie outside the listed N range of their Z (task 11.4).
-        (false, h, Op::AddP, CompError::NoNuclide),
-        (false, ar, Op::AddN, CompError::NoNuclide),
-        // ⁴H is a listed resonance: its own code.
-        (false, t, Op::AddN, CompError::Unbound),
         // Task 3.17: Ar⁻ has no bound state, and no atom holds a second extra electron (Cl²⁻).
         (true, ar0, Op::AddE, CompError::UnboundAnion),
         (false, cl, Op::AddE, CompError::UnboundAnion),
@@ -299,6 +295,12 @@ fn invalid_ops_change_nothing_and_name_the_reason() {
     }
     assert_eq!(nuclides::max_z(), 118);
     assert!(nuclides::find(1, 3).is_some_and(full::is_unbound));
+    // Task 3.19: ²He and ²⁹⁶Og (outside the listed N range of their Z) and
+    // ⁴H (a listed resonance), which tasks 11.3–11.4 refused, are accepted;
+    // Unbound_Breakup takes them apart (tests/breakup.rs).
+    for (slot, op) in [(h, Op::AddP), (ar, Op::AddN), (t, Op::AddN)] {
+        assert!(api::target(comp_of(&st, slot), op).is_ok(), "slot {slot} {op:?}");
+    }
     // Codes of the queue entry point: bad op code, layer off, queue full (counted).
     let before = snapshot(&st);
     assert_eq!(tickle_code(&mut st, h, 6), CompError::BadOp.code());
@@ -313,12 +315,13 @@ fn invalid_ops_change_nothing_and_name_the_reason() {
     assert_eq!((st.n_pending, st.comp_stats.queue_full), (MAX_PENDING_OPS, 1));
 }
 
-/// Task 11.4 (Req 27.2–27.4): the rejection hint of an `unbound` or
-/// `noNuclide` op names the target after the slot's queued ops, the listed
-/// and bound N ranges, the nearest bound N and what the nucleus sheds; any
-/// other outcome has none, and reading it changes nothing.
+/// Task 3.19 (task 11.4 gave it for the rejection, Req 27.3): the hint of an
+/// op onto a Particle_Unbound_Nuclide names the target after the slot's
+/// queued ops, the listed and bound N ranges, the nearest bound N and what
+/// the nucleus sheds; any other op has none, and reading it changes nothing.
+/// The op is queued, and its boundary breaks the nucleus up.
 #[test]
-fn rejection_hints_name_the_target_and_its_nearest_bound_isotope() {
+fn unbound_hints_name_the_target_the_breakup_takes_apart() {
     let at = |x: f64, el: usize| A { x, y: 1200.0, z: 0.0, mass: el_mass(el), charge: 0.0, el };
     let mut st = layer_on(leak_scene(vec![at(300.0, EL_H), at(1200.0, EL_I), at(2100.0, EL_I)], vec![]));
     let s: Vec<usize> = st.slots.clone();
@@ -330,21 +333,28 @@ fn rejection_hints_name_the_target_and_its_nearest_bound_isotope() {
     derive(&mut st, i);
     derive(&mut st, i2);
     let before = snapshot(&st);
-    assert_eq!(api::rejection_hint(&st, h, Op::RemoveN), None, "¹H − n is nNegative");
-    assert_eq!(tickle(&mut st, h, Op::RemoveN), Err(CompError::NNegative));
-    assert_eq!(api::rejection_hint(&st, h, Op::AddN), None, "accepted");
-    let he2 = api::rejection_hint(&st, h, Op::AddP).unwrap();
-    assert_eq!(he2, (2, 0, hint((1, 8), (1, 6), 1, -1)), "²He: noNuclide, ³He nearest");
-    let (_, _, i148) = api::rejection_hint(&st, i, Op::AddN).unwrap();
-    assert_eq!((tickle(&mut st, i, Op::AddN), i148.listed, i148.nearest, i148.sheds), (Err(CompError::NoNuclide), (53, 94), 94, 1));
-    let (_, _, i105) = api::rejection_hint(&st, i2, Op::RemoveN).unwrap();
-    assert_eq!((tickle(&mut st, i2, Op::RemoveN), i105.sheds), (Err(CompError::NoNuclide), -1));
+    assert_eq!(api::unbound_hint(&st, h, Op::RemoveN), None, "¹H − n is nNegative");
+    assert_eq!(api::unbound_hint(&st, h, Op::AddN), None, "²H is bound");
+    assert_eq!(api::unbound_hint(&st, h, Op::AddE), None, "an electron op");
+    let he2 = api::unbound_hint(&st, h, Op::AddP).unwrap();
+    assert_eq!(he2, (2, 0, hint((1, 8), (1, 6), 1, -1)), "²He: outside the listed range, ³He nearest");
+    let (_, _, i148) = api::unbound_hint(&st, i, Op::AddN).unwrap();
+    assert_eq!((i148.listed, i148.nearest, i148.sheds), ((53, 94), 94, 1));
+    let (_, _, i105) = api::unbound_hint(&st, i2, Op::RemoveN).unwrap();
+    assert_eq!(i105.sheds, -1);
+    assert_eq!(api::unbound_hint(&st, MAX_ATOMS, Op::AddN), None, "bad slot");
     assert!(snapshot(&st) == before, "reading a hint changes nothing");
+    assert_eq!((tickle(&mut st, i, Op::AddN), tickle(&mut st, i2, Op::RemoveN)), (Ok(()), Ok(())));
     // After two queued +n the slot projects to ³H, so a third names ⁴H.
     for _ in 0..2 { tickle(&mut st, h, Op::AddN).unwrap(); }
-    assert_eq!(tickle(&mut st, h, Op::AddN), Err(CompError::Unbound));
-    assert_eq!(api::rejection_hint(&st, h, Op::AddN), Some((1, 3, hint((0, 6), (0, 2), 2, 1))), "⁴H sheds a neutron, ³H nearest");
-    assert_eq!(api::rejection_hint(&st, MAX_ATOMS, Op::AddN), None, "bad slot");
+    assert_eq!(api::unbound_hint(&st, h, Op::AddN), Some((1, 3, hint((0, 6), (0, 2), 2, 1))), "⁴H sheds a neutron, ³H nearest");
+    assert_eq!(tickle(&mut st, h, Op::AddN), Ok(()));
+    // The boundary applies the ops, then breaks up ⁴H, ¹⁴⁸I and ¹⁰⁵I (to ¹⁰⁴Te).
+    step_frame_inner(&mut st);
+    assert_eq!((comp_of(&st, h), comp_of(&st, i), comp_of(&st, i2)), ((1, 2, 1), (53, 94, 53), (52, 52, 53)));
+    let modes: Vec<(f64, f64)> = decay::events(&st).chunks_exact(decay::DECAY_EVENT_STRIDE)
+        .map(|r| (r[decay::DE_SLOT], r[decay::DE_MODE])).collect();
+    assert_eq!(modes, vec![(h as f64, 5.0), (i as f64, 5.0), (i2 as f64, 9.0)], "n, n, p");
 }
 
 /// Req 3.4: m·v is unchanged by a mass change and ΔKE is External_Work,
@@ -396,17 +406,19 @@ fn the_queue_applies_ops_at_the_frame_boundary_in_queue_order() {
     assert_eq!(tickle(&mut st, s[3], Op::AddP), Ok(()));
     assert_eq!(tickle(&mut st, s[1], Op::AddN), Ok(()));
     assert_eq!(tickle(&mut st, s[1], Op::AddN), Ok(()), "²H → ³H after the queued op");
-    assert_eq!(tickle(&mut st, s[1], Op::AddN), Err(CompError::Unbound), "⁴H");
+    assert_eq!(tickle(&mut st, s[1], Op::AddN), Ok(()), "⁴H (task 3.19: queued, then broken up)");
     assert_eq!(tickle(&mut st, s[2], Op::RemoveE), Ok(()));
     assert_eq!(tickle(&mut st, s[2], Op::RemoveE), Err(CompError::NeNegative), "the queued op took the electron");
-    assert!(st.comp == comp0 && st.n_pending == 4 && st.n_comp == 0, "nothing applies before the boundary");
+    assert!(st.comp == comp0 && st.n_pending == 5 && st.n_comp == 0, "nothing applies before the boundary");
     step_frame_inner(&mut st);
-    assert_eq!((st.n_pending, st.n_comp, st.comp_stats), (0, 4, CompStats::default()));
-    let rows: Vec<(f64, f64, f64, f64)> = api::events(&st).chunks_exact(COMP_EVENT_STRIDE)
-        .map(|e| (e[0], e[1], e[5], e[6])).collect();
-    let f = 3.0;
-    assert_eq!(rows, vec![(f, s[3] as f64, 2.0, 1.0), (f, s[1] as f64, 1.0, 1.0), (f, s[1] as f64, 1.0, 2.0),
-                          (f, s[2] as f64, 1.0, 0.0)]);
+    assert_eq!((st.n_pending, st.n_comp, st.comp_stats), (0, 6, CompStats::default()));
+    let rows: Vec<(f64, f64, f64, f64, f64)> = api::events(&st).chunks_exact(COMP_EVENT_STRIDE)
+        .map(|e| (e[0], e[1], e[5], e[6], e[8])).collect();
+    let (f, user, decay) = (3.0, Cause::User as u8 as f64, Cause::Decay as u8 as f64);
+    assert_eq!(rows, vec![(f, s[3] as f64, 2.0, 1.0, user), (f, s[1] as f64, 1.0, 1.0, user),
+                          (f, s[1] as f64, 1.0, 2.0, user), (f, s[1] as f64, 1.0, 3.0, user),
+                          (f, s[2] as f64, 1.0, 0.0, user), (f, s[1] as f64, 1.0, 2.0, decay)],
+               "the ops in queue order, then ⁴H → ³H + n");
     assert_eq!((comp_of(&st, s[3]), comp_of(&st, s[1]), comp_of(&st, s[2])), ((2, 1, 1), (1, 2, 1), (1, 0, 0)));
     step_frame_inner(&mut st);
     assert_eq!(st.n_comp, 0, "the log holds one frame");

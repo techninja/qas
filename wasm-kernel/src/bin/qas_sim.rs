@@ -560,6 +560,7 @@ fn main() {
         params.commands = commands::load(path).unwrap_or_else(|e| { eprintln!("{e}"); process::exit(1); });
     }
     commands::add_tickles(&mut params.commands, &args.tickle);
+    commands::add_particles(&mut params.commands, &args.particle);
     let n_frames = params.frames;
     let sep      = args.sep();
     let cfg      = params.preset;

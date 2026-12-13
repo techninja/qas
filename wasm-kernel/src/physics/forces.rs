@@ -564,6 +564,15 @@ pub fn accumulate_forces(st: &mut State) {
             }
         }
     }
+    // Subatomic task 3.2: under a fixed-charge preset, the Coulomb of the
+    // charge an op or a decay gave an atom also acts across its excluded
+    // (bonded) pairs (`charge_shift`). No slot has a shift unless the
+    // Subatomic_Layer changed a composition, so every other run skips it.
+    if st.comp.n_shifted > 0 && !qeq_on && !ls {
+        let (w, e) = super::charge_shift::excluded_pairs(st, &pair_list, &geom, &excl, elec_k, ewald.is_some());
+        w_vir += w;
+        if pe_on { pe += e; }
+    }
     // DSF self term −K(erfc(αR_c)/(2R_c) + α/√π)·Σqᵢ² (energy only).
     if let (Some(k), true) = (elec_k, pe_on) {
         let _t = super::phase::span(super::phase::Phase::Elec);
