@@ -21,6 +21,10 @@
  *      marks and the EA sanity rules; `ionization.inc` and the page modules
  *      against the JSON; the JSON against a rebuild from the cached NIST CSV
  *      and the committed Ning–Lu transcription.
+ *   6. The Capture_Table (task 3.22, `capture.js`): sources, each row
+ *      against its page text, the channel marks and the Full_Tier ground
+ *      states; `capture.inc` against the JSON; the JSON against a rebuild
+ *      from the cached NCNR page.
  *
  * Exits 1 on any problem, printing each with the entry id.
  * @module scripts/tables/subatomic/check
@@ -28,6 +32,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { assemble, serialize, sourceFiles } from './assemble.js';
+import { checkCapture } from './capture.js';
 import { emitJs, JS_PATH } from './emitJs.js';
 import { emitRust } from './emitRust.js';
 import { checkFull } from './fullCheck.js';
@@ -75,9 +80,12 @@ else {
   errs.push(...checkFull(doc, { rel, firstDiff }));
 }
 errs.push(...checkIon({ rel, firstDiff }));
+errs.push(...checkCapture({ rel, firstDiff }));
 if (errs.length) {
   for (const e of errs) console.error(`  ✗ ${e}`);
-  console.error(`check: ${errs.length} problem(s) in the Nuclide_Table or Ionization_Table`);
+  console.error(
+    `check: ${errs.length} problem(s) in the Nuclide_Table, Ionization_Table or Capture_Table`,
+  );
   process.exit(1);
 }
 console.log(`check: Nuclide_Table OK (${rel(JSON_PATH)} ↔ ${rel(INC_PATH)}, ${rel(JS_PATH)})`);
@@ -87,3 +95,4 @@ console.log(
 console.log(
   'check: Ionization_Table OK (ionization.subatomic.v1.json ↔ ionization.inc, ionization*.js)',
 );
+console.log('check: Capture_Table OK (capture.subatomic.v1.json ↔ capture.inc, the NCNR page)');

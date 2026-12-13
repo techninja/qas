@@ -20,14 +20,19 @@
  * `src/data/nuclidesFull.json`; and the Ionization_Table (task 3.17, the
  * NIST ASD CSV and the committed Ning–Lu transcription):
  * `reference/ionization.subatomic.v1.json`, `ionization.inc` and
- * `src/data/ionization*.js`. Exits 1 when a table fails its checks
+ * `src/data/ionization*.js`; and the Capture_Table (task 3.22, the NCNR
+ * page of Sears 1992): `reference/capture.subatomic.v1.json` and
+ * `capture.inc`. Exits 1 when a table fails its checks
  * (missing source or uncertainty, missing daughter, broken conservation,
- * tier disagreement, an EA sanity rule), writing nothing.
+ * tier disagreement, an EA sanity rule, a capture row that differs from its
+ * page text), writing nothing.
  * @module scripts/tables/subatomic/build
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { assemble, serialize, sourceFiles } from './assemble.js';
+import { captureJsonFromSources, captureOutputs, groundStateKeys } from './capture.js';
+import { validateCapture } from './captureValidate.js';
 import { emitJs, JS_PATH } from './emitJs.js';
 import { emitRust } from './emitRust.js';
 import { fullJsonFromSources, fullOutputs } from './fullTier.js';
@@ -36,6 +41,7 @@ import { ionJsonFromSources, ionOutputs } from './ionTier.js';
 import { validateIon } from './ionValidate.js';
 import { INC_PATH, JSON_PATH, cached, fetchSources, readManifest, readSource } from './sources.js';
 import * as F from './sourcesFull.js';
+import { CAPTURE_JSON_PATH, fetchNcnr, ncnrCached } from './sourcesCapture.js';
 import { ION_JSON_PATH, fetchNist, nistCached } from './sourcesIon.js';
 import { validate } from './validate.js';
 const offline = process.argv.includes('--offline');
@@ -43,20 +49,28 @@ const refresh = process.argv.includes('--refresh');
 const names = new Set(sourceFiles().map((f) => f.file));
 const files = [...sourceFiles(), ...F.fullSourceFiles().filter((f) => !names.has(f.file))];
 if (offline) {
-  if (!cached(files.map((f) => f.file)) || !nistCached()) {
+  if (!cached(files.map((f) => f.file)) || !nistCached() || !ncnrCached()) {
     console.error('build: --offline but sources are not cached; run without --offline once');
     process.exit(1);
   }
 } else {
   fetchSources(files, { refresh });
   fetchNist({ refresh });
+  fetchNcnr({ refresh });
 }
 const doc = assemble(readSource, readManifest());
 const fullText = fullJsonFromSources(readSource, readManifest(), doc);
 const full = JSON.parse(fullText);
 const ionText = ionJsonFromSources();
 const ion = JSON.parse(ionText);
-const errs = [...validate(doc), ...validateFull(full, doc), ...validateIon(ion)];
+const capText = captureJsonFromSources(full);
+const cap = JSON.parse(capText);
+const errs = [
+  ...validate(doc),
+  ...validateFull(full, doc),
+  ...validateIon(ion),
+  ...validateCapture(cap, groundStateKeys(full)),
+];
 if (errs.length) {
   for (const e of errs) console.error(`  ✗ ${e}`);
   console.error(`build: ${errs.length} problem(s); nothing written`);
@@ -73,6 +87,8 @@ writeFileSync(F.FULL_INC_PATH, out.inc);
 writeFileSync(F.FULL_PAGE_PATH, out.page);
 writeFileSync(ION_JSON_PATH, ionText);
 for (const [path, text] of ionOutputs(ion)) writeFileSync(path, text);
+writeFileSync(CAPTURE_JSON_PATH, capText);
+for (const [path, text] of captureOutputs(cap)) writeFileSync(path, text);
 const radioactive = doc.nuclides.filter((e) => !e.stable).length;
 console.log(
   `build: ${doc.nuclides.length} nuclides (${radioactive} radioactive) → ${JSON_PATH}, ${INC_PATH}, ${JS_PATH}`,
@@ -81,6 +97,10 @@ const c = full.counts;
 const k = ion.counts;
 console.log(
   `build: Ionization_Table ${k.nist_values} NIST values of ${k.stages} stages (${k.estimated} estimated), EA ${k.ea_bound} bound, ${k.ea_unbound} unbound, ${k.ea_unlisted} unlisted → ${ION_JSON_PATH}, ionization.inc, src/data/ionization*.js`,
+);
+const p = cap.counts;
+console.log(
+  `build: Capture_Table ${p.nuclides} nuclides (${p.with_uncertainty} with an uncertainty, ${p.limits} limits; np ${p.channels.np}, na ${p.channels.na}, nf ${p.channels.nf}), ${p.natural_elements} natural rows → ${CAPTURE_JSON_PATH}, capture.inc`,
 );
 console.log(
   `build: Full_Tier ${c.entries} nuclides (${c.ground_states} ground states, ${c.isomers} isomers, ${c.unbound} unbound, ${c.modes} modes) → ${F.FULL_JSON_PATH}, ${F.FULL_BIN_PATH} (${out.bin.length} B), ${F.FULL_INC_PATH}, ${F.FULL_PAGE_PATH}`,
