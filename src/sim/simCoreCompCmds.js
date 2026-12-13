@@ -11,12 +11,16 @@
  * @module sim/simCoreCompCmds
  */
 
+import { watchBreakup } from './simCoreBreakup.js';
 /** Op names in kernel code order (`composition_api::Op`: 0 … 5). */
 export const TICKLE_OPS = ['+e', '-e', '+p', '-p', '+n', '-n'];
 
 /**
  * Result names by `wasm_tickle` code (`composition_api::CompError`; 0 =
- * queued). Anything else from the kernel reads as `unknown`.
+ * queued). Anything else from the kernel reads as `unknown`. Since task 3.19
+ * the kernel no longer returns 8 `noNuclide` or 11 `unbound`: an op onto a
+ * Particle_Unbound_Nuclide is queued and broken up; the names stay so the
+ * codes keep their places.
  */
 export const TICKLE_RESULTS = [
   'ok',
@@ -34,15 +38,12 @@ export const TICKLE_RESULTS = [
   'unboundAnion',
 ];
 
-/** The results whose target the kernel describes (`wasm_tickle_hint`, task 11.4). */
-const HINTED = new Set(['unbound', 'noNuclide']);
-
 /**
  * @typedef {{ z: number, n: number, listed: number[], bound: number[], nearest: number,
  *   sheds: number }} TickleHint
  *   The target (Z, N) after the atom's queued ops, the listed and the bound
  *   ground-state N range of Z, the nearest bound N, and the +k neutrons or
- *   −k protons it sheds.
+ *   −k protons it sheds: an op onto a Particle_Unbound_Nuclide (task 3.19).
  */
 
 /**
@@ -70,20 +71,25 @@ export const COMP_COMMANDS = {
    * Returns `'ok'` when queued, else the reason (`TICKLE_RESULTS`): an
    * unknown op is `badOp` and an id with no slot `badSlot`, both without a
    * kernel call; the kernel answers the rest (`layerOff` while the
-   * Subatomic_Layer is off, `zBelowOne`, `noNuclide`, `unbound`,
-   * `unboundAnion` for + e on N or Cl⁻ (task 3.17), …). With
-   * `why: true` (the Inspector, task 11.4) it returns `{ result, hint }`:
-   * the `TickleHint` of an `unbound` or `noNuclide` result, read at the same
-   * boundary, else null.
+   * Subatomic_Layer is off, `zBelowOne`, `unboundAnion` for + e on N or
+   * Cl⁻ (task 3.17), …). With `why: true` (the Inspector) it returns
+   * `{ result, hint, frame }`: for a queued op onto a
+   * Particle_Unbound_Nuclide (task 3.19) the target's `TickleHint`, read
+   * before the op is queued, else null, and the frame it was queued at. Such
+   * an op also watches the atom, so the `breakups` read stamped `frame + 1`
+   * returns its breakup (`simCoreBreakup.js`).
    */
   tickle(c, cmd) {
     const op = TICKLE_OPS.indexOf(cmd.op);
     const slot = op < 0 ? undefined : c.slotOf(cmd.id);
+    const why =
+      cmd.why === true && slot !== undefined ? decodeHint(c.wasm.wasm_tickle_hint(slot, op)) : null;
     let result = 'badOp';
     if (op >= 0) result = slot === undefined ? 'badSlot' : tickleResult(c, slot, op);
     if (cmd.why !== true) return result;
-    const hint = HINTED.has(result) ? decodeHint(c.wasm.wasm_tickle_hint(slot, op)) : null;
-    return { result, hint };
+    const hint = result === 'ok' ? why : null;
+    if (hint) watchBreakup(c, slot, cmd.id);
+    return { result, hint, frame: c.st.frame };
   },
   /**
    * Turn the Subatomic_Layer on (`on: true`) or off for the loaded scene

@@ -13,6 +13,8 @@ import {
   OBS_LEN,
   ATOM_STRIDE,
   COMP_STRIDE,
+  PARTICLE_F,
+  PARTICLE_KINDS,
   PARTICLE_STRIDE,
   VERSION,
   createTripleBuffer,
@@ -97,7 +99,11 @@ function v2(np) {
 
 test('version 2: one composition record per atom, then the particles, after the events', () => {
   assert.equal(VERSION, 2);
-  assert.equal(snapshotLen(2, 1, 0, 1, 3) - snapshotLenV1(2, 1, 0, 1), 2 * COMP_STRIDE + 15);
+  // Task 3.5: the particle record is [id, kind, x, y, z, ke] (task 1.11 left 5 with no id).
+  assert.equal(PARTICLE_STRIDE, 6);
+  assert.deepEqual(PARTICLE_F, { ID: 0, KIND: 1, X: 2, KE: 5 });
+  assert.equal(PARTICLE_KINDS.length, 6);
+  assert.equal(snapshotLen(2, 1, 0, 1, 3) - snapshotLenV1(2, 1, 0, 1), 2 * COMP_STRIDE + 18);
   const f = v2(3);
   const s = decodeSnapshot(f);
   const at = snapshotLenV1(2, 1, 0, 1);

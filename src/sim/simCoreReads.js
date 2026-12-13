@@ -29,7 +29,7 @@ export const EL_SYMBOLS = [
 /**
  * Every kernel element index → symbol (`layout::EL_SYMS`): the 16 above,
  * then He, Li, Be, B, Ne (subatomic task 1.4), which only a Composition_API
- * op can put in a scene. Product_Counts name atoms by it, as `qas_sim
+ * op or a stopped α (task 3.21) can put in a scene. Product_Counts name atoms by it, as `qas_sim
  * --molecules` does (task 1.14), except an Unsupported_Element, which sits on
  * the Ne host row and is named by its composition Z (task 11.7, Req 28.6).
  */

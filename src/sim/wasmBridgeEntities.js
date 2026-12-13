@@ -4,7 +4,7 @@
  */
 
 import { getBondParams, computePaulingIonicPercent } from '#data/bondHelpers.js';
-import { EL_SYMBOLS } from '#sim/elementTable.js';
+import { KERNEL_SYMBOLS } from '#sim/simCoreReads.js';
 import { bridge } from '#sim/wasmBridgeState.js';
 
 /** Atomic number by symbol, in kernel element order. */
@@ -25,14 +25,24 @@ const ZOF = {
   Fe: 26,
   Br: 35,
   I: 53,
+  He: 2,
+  Li: 3,
+  Be: 4,
+  B: 5,
+  Ne: 10,
 };
 
-/** Atom object for a new id in a snapshot. */
+/**
+ * Atom object for a new id in a snapshot: a scene or page atom, or one the
+ * kernel made from a stopped proton or α (subatomic task 3.21, an H⁺ or a
+ * He²⁺, whose id the worker gave it). `el` is the kernel element index, so
+ * He and the other rows past the 16 of `elementTable.js` are named too.
+ */
 export function newAtom(id, el, mass, charge) {
   // Like the pre-worker scene mirror there is no `electrons` field, so scene
   // atoms keep their look (drawAtom draws orbital splats only when
   // electrons > 0) and their render cost. `neutrons` feeds the inspector.
-  const symbol = EL_SYMBOLS[el] ?? '?';
+  const symbol = KERNEL_SYMBOLS[el] ?? '?';
   return {
     id,
     symbol,

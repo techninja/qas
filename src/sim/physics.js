@@ -47,7 +47,7 @@ function dispatchEht(now) {
   const largest = ehtClusters(SimState.bonds, trans)[0];
   if (!largest) return;
   const atoms = SimState.atoms
-    .filter((a) => largest.has(a.id) && ELEMENTS[a.symbol].maxBonds > 0)
+    .filter((a) => largest.has(a.id) && ELEMENTS[a.symbol]?.maxBonds > 0)
     .slice(0, 8)
     .map(({ id, symbol, x, y, z }) => ({ id, symbol, x, y, z }));
   if (atoms.length < 2) return;
@@ -63,10 +63,14 @@ function animate() {
     atom.phase +=
       (SimState.bathTemp <= 5 ? 0.015 : 0.04 + Math.min(0.28, tempRatio * 0.03)) +
       (1 / Math.sqrt(atom.mass)) * 0.04;
+    // An element the page table lacks (the He²⁺ a stopped α becomes, subatomic
+    // task 3.21) keeps its charge: its composition is what the page shows.
+    const el = ELEMENTS[atom.symbol];
+    if (!el) continue;
     if (SimState.bathTemp > 3800 && atom.symbol !== 'Ar') {
       if (atom.charge <= 0) {
         atom.charge = 1;
-        atom.electrons = Math.max(0, ELEMENTS[atom.symbol].Z - 1);
+        atom.electrons = Math.max(0, el.Z - 1);
       }
     } else if (
       SimState.bathTemp < 2800 &&
@@ -75,7 +79,7 @@ function animate() {
     ) {
       if (atom.charge > 0 && atom.symbol !== 'H') {
         atom.charge = 0;
-        atom.electrons = ELEMENTS[atom.symbol].Z;
+        atom.electrons = el.Z;
       }
     }
   }

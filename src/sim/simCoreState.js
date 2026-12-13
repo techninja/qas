@@ -1,11 +1,20 @@
 /**
- * Sim_Worker core: initial loop state and bond-event collection (split from
- * simCore.js). Relative imports only (worker scope has no import map).
+ * Sim_Worker core: initial loop state, bond-event collection, the ids of
+ * kernel-born atoms and the watched breakups (split from simCore.js).
+ * Relative imports only (worker scope has no import map).
  * @module sim/simCoreState
  */
 import { EVENT_STRIDE, MAX_EVENTS } from './simProtocol.js';
+import { captureBreakups } from './simCoreBreakup.js';
 
 const KERNEL_EVENT_STRIDE = 3;
+/**
+ * Page id of an atom the kernel made from Radiation_Particle `pid` (a
+ * stopped proton or α, subatomic task 3.21): `BORN_ID_BASE + pid`. The page
+ * ids (`SimState.nextId`, 2¹⁶ per scene load) stay far below it, and f64
+ * holds it exactly.
+ */
+export const BORN_ID_BASE = 2 ** 48;
 
 /** Fresh loop state; reads the kernel's config list and active config. */
 export function initialState(wasm) {
@@ -25,6 +34,7 @@ export function initialState(wasm) {
     align: false,
     config: '',
     configs: /** @type {string[]} */ ([]),
+    born: 0,
   };
   try {
     st.configs = JSON.parse(wasm.wasm_list_configs?.() ?? '[]');
@@ -34,6 +44,37 @@ export function initialState(wasm) {
   st.config = wasm.wasm_get_config?.() ?? '';
   st.align = Boolean(wasm.wasm_get_align?.());
   return st;
+}
+
+/**
+ * Give every atom the kernel made since the last check its page id (task
+ * 3.21): the kernel counts them (`wasm_atoms_born`), so the list is read
+ * only when the count changes. A born slot without an id gets
+ * `BORN_ID_BASE + particle id`, a pure function of the kernel state, so the
+ * Snapshot, the bond events and every id Command name it the same way in
+ * every run. `c.st.born` is the count seen, reset by a load.
+ */
+export function adoptBorn(c) {
+  const n = c.wasm.wasm_atoms_born?.() ?? 0;
+  if (n === c.st.born) return;
+  c.st.born = n;
+  const rows = c.wasm.get_born_atoms();
+  for (let k = 0; k + 1 < rows.length; k += 2) {
+    if (c.slotToId.has(rows[k])) continue;
+    const id = BORN_ID_BASE + rows[k + 1];
+    c.slotToId.set(rows[k], id);
+    c.idToSlot.set(id, rows[k]);
+  }
+}
+
+/**
+ * After a step: adopt the kernel-born atoms, keep the watched breakups
+ * (task 3.19), then collect the `n` bond events.
+ */
+export function afterStep(c, n) {
+  adoptBorn(c);
+  captureBreakups(c);
+  if (n > 0) collectEvents(c, n);
 }
 
 /** Record the kernel's bond events of the last step (ids, not slots). */

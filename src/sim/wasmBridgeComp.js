@@ -27,6 +27,18 @@ export function wasmSetSubatomic(on) {
   return seq;
 }
 
+/**
+ * The Unbound_Breakup steps of atom `id` after the op a `why` tickle queued
+ * at worker frame `frame` (task 3.19; `simCoreBreakup.js`): the `breakups`
+ * read stamped `frame + 1`, so it resolves after the step that applies the
+ * op. Resolves [] without a worker.
+ * @param {number} id @param {number} frame
+ * @returns {Promise<import('#sim/simCoreBreakup.js').BreakupStep[]>}
+ */
+export function wasmBreakups(id, frame) {
+  if (!bridge.client) return Promise.resolve([]);
+  return bridge.client.request('breakups', { id }, { atFrame: frame + 1 });
+}
 /** Whether the page shows the Subatomic_Layer on: the newest Snapshot's state, or a pending switch. */
 export function subatomicOn() {
   if (pending && (SimState.cmdSeq ?? 0) < pending.seq) return pending.on;

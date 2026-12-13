@@ -79,7 +79,8 @@ test('op names and result codes follow the kernel enums', () => {
   assert.equal(TICKLE_RESULTS[kernel.wasm_tickle(3, 6)], 'badOp');
   assert.equal(TICKLE_RESULTS[kernel.wasm_tickle(511, 0)], 'badSlot');
   assert.equal(TICKLE_RESULTS[kernel.wasm_tickle(1, 3)], 'zBelowOne');
-  assert.equal(TICKLE_RESULTS[kernel.wasm_tickle(1, 2)], 'noNuclide');
+  // ¹H + p (²He) is queued since task 3.19 (task 11.4: noNuclide); it breaks up at the boundary.
+  assert.equal(TICKLE_RESULTS[kernel.wasm_tickle(1, 2)], 'ok');
   assert.equal(TICKLE_RESULTS[kernel.wasm_tickle(3, 2)], 'ok');
 });
 

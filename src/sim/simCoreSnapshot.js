@@ -11,12 +11,14 @@ import {
   BOND_STRIDE,
   TRANS_STRIDE,
   EVENT_STRIDE,
+  PARTICLE_STRIDE,
   VERSION,
   snapshotLen,
 } from './simProtocol.js';
 import { WB } from './simCoreReads.js';
 
 const MAX_TRANSITIONS = 512;
+const NO_PARTICLES = new Float64Array(0);
 
 /** Kernel reads for a snapshot. */
 function gather(wasm, memory) {
@@ -34,11 +36,13 @@ function gather(wasm, memory) {
   // [z, n, ne, net, flags] per active slot, every snapshot (~6 µs at 384 atoms, task 1.11).
   const comp = wasm.get_composition();
   const layer = wasm.wasm_get_subatomic?.() === true; // the Inspector's buttons (task 1.13)
-  return { kin, props, formal, slots, bonds, trans, nTrans, obs, comp, layer };
+  // [id, kind, x, y, z, ke] per live Radiation_Particle, ascending id (task 3.5); none while off.
+  const parts = wasm.get_particles?.() ?? NO_PARTICLES;
+  return { kin, props, formal, slots, bonds, trans, nTrans, obs, comp, layer, parts };
 }
 
-/** Write the snapshot header. */
-function fillHeader(f, st, n, nb, nTrans, ne, off, on, layer) {
+/** Write the snapshot header; `g` the kernel reads (layer state, particles). */
+function fillHeader(f, st, n, nb, nTrans, ne, off, on, g) {
   f[H.EPOCH] = st.epoch;
   f[H.FRAME] = st.frame;
   f[H.N_ATOMS] = n;
@@ -58,8 +62,8 @@ function fillHeader(f, st, n, nb, nTrans, ne, off, on, layer) {
   f[H.ALIGN] = st.align ? 1 : 0;
   f[H.CMD_SEQ] = st.cmdSeq;
   f[H.VERSION] = VERSION;
-  f[H.N_PARTICLES] = 0; // Radiation_Particles: Phase B
-  f[H.SUBATOMIC] = layer ? 1 : 0;
+  f[H.N_PARTICLES] = g.parts.length / PARTICLE_STRIDE;
+  f[H.SUBATOMIC] = g.layer ? 1 : 0;
 }
 
 /**
@@ -77,10 +81,10 @@ export function snapshot(c) {
   const ev = c.events;
   c.events = [];
   const [off, on] = wasm.wasm_get_report_thresholds?.() ?? [0.25, 0.55];
-  const len = snapshotLen(n, nb, g.nTrans, ne);
+  const len = snapshotLen(n, nb, g.nTrans, ne, g.parts.length / PARTICLE_STRIDE);
   /** @param {Float64Array} f */
   const fill = (f) => {
-    fillHeader(f, st, n, nb, g.nTrans, ne, off, on, g.layer);
+    fillHeader(f, st, n, nb, g.nTrans, ne, off, on, g);
     let o = HEADER_LEN;
     f.set(g.obs, o);
     o += OBS_LEN;
@@ -106,6 +110,7 @@ export function snapshot(c) {
     }
     for (let k = 0; k < ev.length; k++) f[o + k] = ev[k];
     f.set(g.comp, o + ev.length); // the composition block, in atom-record order
+    f.set(g.parts, o + ev.length + g.comp.length); // then the Radiation_Particle block
   };
   return { len, fill };
 }

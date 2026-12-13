@@ -9,25 +9,38 @@
  * with the same scene, seed, preset and timestamped commands steps the same
  * sequence as the CLI (`qas_sim --spark-at N` fires before frame N+1).
  *
- * Command handlers live in `simCoreSceneCmds.js` / `simCoreControlCmds.js` /
- * `simCoreCompCmds.js`, the snapshot builder in `simCoreSnapshot.js`,
- * read-only queries in `simCoreReads.js`; they share the context object `c`
- * built here.
+ * Command handlers live in `simCoreSceneCmds.js` / `simCoreControlCmds.js` and,
+ * for the Subatomic_Layer, `simCoreCompCmds.js` / `simCoreDecayCmds.js` /
+ * `simCoreParticleCmds.js`, the snapshot builder in `simCoreSnapshot.js`,
+ * read-only queries in `simCoreReads.js`; they share the context object `c`.
  * Relative imports only (worker scope has no import map).
  * @module sim/simCore
  */
 import { SCENE_COMMANDS, stripLarge } from './simCoreSceneCmds.js';
 import { CONTROL_COMMANDS } from './simCoreControlCmds.js';
 import { COMP_COMMANDS } from './simCoreCompCmds.js';
+import { DECAY_COMMANDS, DECAY_READS } from './simCoreDecayCmds.js';
+import { PARTICLE_COMMANDS, PARTICLE_READS } from './simCoreParticleCmds.js';
 import { snapshot } from './simCoreSnapshot.js';
 import { products, stateHash, status } from './simCoreReads.js';
-import { initialState, collectEvents } from './simCoreState.js';
+import { initialState, afterStep } from './simCoreState.js';
 export { EL_SYMBOLS } from './simCoreReads.js';
 
 const MAX_LOG = 20000;
 /** Commands that read state only; they are not recorded in the event log. */
-const READS = new Set(['hash', 'products', 'eventLog', 'listConfigs', 'status', 'compEvents']);
-const COMMANDS = { ...SCENE_COMMANDS, ...CONTROL_COMMANDS, ...COMP_COMMANDS };
+const READS = new Set([
+  'hash',
+  'products',
+  'eventLog',
+  'listConfigs',
+  'status',
+  'compEvents',
+  'ledger',
+  ...DECAY_READS,
+  ...PARTICLE_READS,
+]);
+const LAYER_COMMANDS = { ...COMP_COMMANDS, ...DECAY_COMMANDS, ...PARTICLE_COMMANDS };
+const COMMANDS = { ...SCENE_COMMANDS, ...CONTROL_COMMANDS, ...LAYER_COMMANDS };
 
 /**
  * @typedef {{ type: string, atFrame?: number, [k: string]: any }} Command
@@ -60,7 +73,7 @@ export function createSimCore(wasm, memory) {
       deferred.length = 0;
       c.log.length = 0;
       c.events = [];
-      Object.assign(st, { frame: 0, formed: 0, broken: 0, pauseAt: -1, sparkAt: -1 });
+      Object.assign(st, { frame: 0, formed: 0, broken: 0, pauseAt: -1, sparkAt: -1, born: 0 });
       st.epoch++;
     },
     stepOnce,
@@ -112,8 +125,7 @@ export function createSimCore(wasm, memory) {
       wasm.wasm_fire_ignition();
       st.sparkAt = -1;
     }
-    const n = wasm.step_frame();
-    if (n > 0) collectEvents(c, n);
+    afterStep(c, wasm.step_frame()); // kernel-born atoms' ids (task 3.21), bond events
     st.frame++;
     if (st.pauseAt >= 0 && st.frame >= st.pauseAt) {
       st.paused = true;

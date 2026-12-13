@@ -43,9 +43,10 @@ import {
  * @property {number} version  Layout version (1 or 2).
  * @property {Float64Array | null} comp  stride COMP_STRIDE, one record per atom
  *   record in the same order; null in a version-1 snapshot.
- * @property {number} nParticles  0 in a version-1 snapshot.
- * @property {Float64Array | null} particles  stride PARTICLE_STRIDE; null in a
- *   version-1 snapshot.
+ * @property {number} nParticles  Live Radiation_Particles; 0 in a version-1 snapshot.
+ * @property {Float64Array | null} particles  stride PARTICLE_STRIDE, `[id, kind,
+ *   x, y, z, ke]` (`PARTICLE_F`, kinds `PARTICLE_KINDS`, ke in keV) in
+ *   ascending id (subatomic task 3.5); null in a version-1 snapshot.
  * @property {boolean} subatomic  The Subatomic_Layer is on (`H.SUBATOMIC`);
  *   false in a version-1 snapshot.
  */

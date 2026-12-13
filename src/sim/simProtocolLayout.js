@@ -34,7 +34,7 @@ export const H = Object.freeze({
   PAD: 19,
   /** Layout version; 0 (never written by a version-1 writer) reads as 1. */
   VERSION: 20,
-  /** Radiation_Particle records (v2; 0 until Phase B emits particles). */
+  /** Radiation_Particle records (v2; `get_particles`, subatomic task 3.5). */
   N_PARTICLES: 21,
   /**
    * 1 while the Subatomic_Layer is on (`wasm_get_subatomic`; v2, task 1.13),
@@ -93,8 +93,24 @@ export const COMP_FLAG = Object.freeze({
   /** The nuclide's mass or half-life is estimated (AME2020/NUBASE2020 `#`). */
   ESTIMATED: 32,
 });
-/** Radiation_Particle record (v2, Phase B): kind, x, y, z, ke. */
-export const PARTICLE_STRIDE = 5;
+/**
+ * Radiation_Particle record (v2; `get_particles`, `particles::PARTICLE_STRIDE`,
+ * subatomic task 3.5): id (per run), kind, x, y, z (pm), ke (keV), in
+ * ascending id. Task 1.11's placeholder had stride 5 without the id; no
+ * writer ever filled it, so every v2 snapshot decodes the same.
+ */
+export const PARTICLE_STRIDE = 6;
+/** Field offsets inside a particle record. */
+export const PARTICLE_F = Object.freeze({ ID: 0, KIND: 1, X: 2, KE: 5 });
+/** Particle kind names by kernel code (`particles::Kind`). */
+export const PARTICLE_KINDS = Object.freeze([
+  'photon',
+  'electron',
+  'positron',
+  'alpha',
+  'neutron',
+  'proton',
+]);
 
 /**
  * Float64 length of a version-1 snapshot, which is also the length of a
