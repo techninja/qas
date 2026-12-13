@@ -25,7 +25,15 @@ const ATOMS = {
   4: [20, 294.214, [118, 176, 118, 0, F.UNSUPPORTED | F.RADIOACTIVE]], // ²⁹⁴Og
   5: [9, 35.45, [17, 18, 18, -1, F.NATURAL]], // Cl⁻
 };
-const KEYS = ['atoms', 'bonds', 'selectedMoleculeIds', 'selectedAtomId', 'paused', 'subatomic'];
+const KEYS = [
+  'atoms',
+  'bonds',
+  'selectedMoleculeIds',
+  'selectedAtomId',
+  'paused',
+  'subatomic',
+  'bathTemp',
+];
 const $ = (id) => document.getElementById(id);
 const text = (id) => $(id).textContent.trim();
 const shown = (id) => $(id).getClientRects().length > 0;
@@ -109,7 +117,7 @@ describe('Inspector ionization line', () => {
     expect(text('inspCompWhy')).to.equal('N⁻ is unbound: nitrogen doesn’t hold an extra electron');
   });
 
-  it('shows the capture cross section with the Cross_Section_Scale and its marker (task 3.23)', async () => {
+  it('shows the capture cross section with its scale and marker, and the proton’s barrier (tasks 3.23, 3.24)', async () => {
     const rows = { '17:18': [43.6, 'ng'], '7:7': [1.91, 'np'] };
     const info = (scale, z, n) => {
       const [sigma, channel] = rows[`${z}:${n}`] ?? [];
@@ -117,11 +125,16 @@ describe('Inspector ionization line', () => {
     };
     let scale = 5e6;
     bridge.client.request = (type, a) => Promise.resolve(type === 'captureInfo' ? info(scale, a.z, a.n) : []);
+    SimState.bathTemp = 298;
     inspect(5);
     await settle();
     inspect(5);
     expect([text('inspCapture'), shown('inspCaptureTag')]).to.deep.equal(['n capture: σ 43.6 b × 5×10⁶ · 3 captures', true]);
     expect($('inspCaptureTag').getAttribute('title')).to.match(/cross-section scale/);
+    // Task 3.24: the proton's Coulomb barrier on ³⁵Cl and its ratio to the bath's kT.
+    expect([text('inspBarrier'), shown('inspBarrierTag')]).to.deep.equal(['Coulomb barrier for a proton: 4.78 MeV ≈ 1.9×10⁸ kT', true]);
+    expect($('inspBarrier').getAttribute('title')).to.match(/kT = 0\.0257 eV at the bath’s 298 K/);
+    expect($('inspBarrierTag').getAttribute('title')).to.match(/no proton tunnels/);
     scale = 1;
     inspect(2);
     await settle();

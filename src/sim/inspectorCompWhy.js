@@ -1,7 +1,8 @@
 /**
  * Teaching text of the Inspector's composition buttons (subatomic-expansion
- * tasks 11.4 and 3.19, Req 27.3–27.5, 32.4; design Component 14): what
- * happened to a nucleus that cannot hold together, and the ±p / ±n tooltip.
+ * tasks 11.4, 3.19 and 3.24, Req 27.3–27.5, 32.4; design Component 14): what
+ * happened to a nucleus that cannot hold together, and the ±p / ±n tooltip
+ * with the Coulomb barrier the Inspector's barrier line shows too.
  *
  * From task 3.19 an op onto a Particle_Unbound_Nuclide (a listed resonance
  * such as ⁴H, or a (Z, N) outside the listed range of Z such as ¹⁴⁸I) is
@@ -85,19 +86,23 @@ export function breakupText(steps, hint) {
  */
 export const coulombBarrierMeV = (z, a) => (1.44 * z) / (1.2 * (1 + Math.cbrt(a)));
 
+/** A barrier in MeV as the tooltip and the Inspector line show it: "10.55 MeV". @param {number} mev */
+export const barrierText = (mev) => `${mev.toFixed(2)} MeV`;
+
 /**
  * The ±p / ±n button tooltip for the atom whose composition is `c` (Req
  * 32.4): the buttons place the nucleon directly; in nature a slow neutron
- * needs no energy, and a free proton needs the Coulomb barrier energy.
+ * needs no energy, and a free proton needs the Coulomb barrier energy. Since
+ * task 3.24 the simulation's own particles follow that rule.
  * @param {{ z: number, n: number }} c
  */
 export function nucleonTip(c) {
-  const v = coulombBarrierMeV(c.z, c.z + c.n);
-  const mev = v >= 10 ? v.toFixed(1) : v.toFixed(2);
+  const v = barrierText(coulombBarrierMeV(c.z, c.z + c.n));
   return (
     'These buttons place or remove the nucleon directly, as an editor would. In nature a slow ' +
     'neutron has no charge, so nothing pushes it away and it is captured readily. A free proton ' +
-    `must climb the Coulomb barrier, about ${mev} MeV for ${nuclideText(c.z, c.n)}, and at room ` +
-    'temperature it has about 0.026 eV, so it never fuses. Real captures are not simulated yet.'
+    `must climb the Coulomb barrier, about ${v} for ${nuclideText(c.z, c.n)}, and at room ` +
+    'temperature it has about 0.026 eV, so it never fuses. Neutron and proton particles in the ' +
+    'simulation are captured the same way: a neutron at any energy, a proton only above the barrier.'
   );
 }

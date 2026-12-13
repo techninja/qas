@@ -29,6 +29,15 @@ test('the line names σ, the scale and the channel', () => {
   assert.equal(text(row(680.9, 'nf')), 'absorbs neutrons by fission, not simulated yet');
 }); // prettier-ignore
 
+test('a proton capture names the proton (task 3.24)', () => {
+  const l = { kind: 5, z0: 17, n0: 18, z1: 18, n1: 18, n_gamma: 1, e_star_kev: 27940.9 };
+  assert.equal(lastText(l), '³⁵Cl + p → ³⁶Ar, 27.94 MeV in 1 γ');
+  assert.equal(
+    lastText({ ...l, z0: 1, n0: 0, z1: 2, n1: 0, n_gamma: 0 }),
+    '¹H + p → ²He, breaks up',
+  );
+});
+
 test('the last capture shows when it changed the shown atom', () => {
   const last = { z0: 53, n0: 74, z1: 53, n1: 75, n_gamma: 2, e_star_kev: 6826.13, here: true };
   assert.equal(lastText(last), '¹²⁷I + n → ¹²⁸I, 6.83 MeV in 2 γ');

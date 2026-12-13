@@ -201,6 +201,9 @@ test('the ±p / ±n tooltip: placed directly, the Coulomb barrier for a proton, 
   const tip = nucleonTip({ z: 53, n: 74 });
   assert.match(tip, /^These buttons place or remove the nucleon directly/);
   assert.match(tip, /slow neutron has no charge/);
-  assert.match(tip, /Coulomb barrier, about 10\.6 MeV for ¹²⁷I/);
+  // The Inspector's barrier line prints the same 10.55 MeV (task 3.24).
+  assert.match(tip, /Coulomb barrier, about 10\.55 MeV for ¹²⁷I/);
+  assert.match(tip, /a neutron at any energy, a proton only above the barrier\.$/);
+  assert.doesNotMatch(tip, /not simulated/);
   assert.match(nucleonTip({ z: 1, n: 0 }), /about 0\.60 MeV for ¹H/);
 });

@@ -2,8 +2,9 @@
  * The Inspector's neutron-capture line (subatomic-expansion task 3.23, Req
  * 31.7): the selected nuclide's thermal absorption cross section from the
  * Capture_Table (Sears 1992), the Cross_Section_Scale next to it with an
- * Illustrative_Marker when it is not 1, the captures since the load, and
- * the last capture when it changed this atom. The record comes from the
+ * Illustrative_Marker when it is not 1, the neutron captures since the load,
+ * and the last neutron capture when it changed this atom (proton captures,
+ * task 3.24, are the barrier line's, `inspectorCompBarrier.js`). The record comes from the
  * Sim_Worker's `captureInfo` read (`simCoreCaptureCmds.js`), fetched when the
  * shown nuclide changes and at most once a second; `captureView` is pure, so
  * node tests drive it. The scene card comes with task 3.33.
@@ -23,6 +24,8 @@ export const SIGMA_TITLE =
   'Thermal (2200 m/s, 0.0253 eV) neutron absorption cross section, V. F. Sears, Neutron News 3 ' +
   '(1992), via NIST NCNR; σ falls as 1/v, so slower neutrons are captured more often.';
 const CHANNEL = { np: '(n,p)', na: '(n,α)', nf: 'fission' };
+/** The proton's kind code in a Capture_Event (`PARTICLE_KINDS`). */
+export const PROTON = 5;
 /** Refetch the record at most this often (ms). */
 const REFRESH_MS = 1000;
 
@@ -57,9 +60,9 @@ export function captureView(info) {
   else if (row.channel !== 'ng')
     text = `absorbs neutrons by ${CHANNEL[row.channel]}, not simulated yet`;
   else text = `n capture: σ ${barnText(row.sigma)}${scaled ? ` × ${scaleText(k)}` : ''}`;
-  const count = info.captured ? ` · ${info.captured} capture${info.captured === 1 ? '' : 's'}` : '';
+  const count = countText((info.captured ?? 0) - (info.protons ?? 0));
   const l = info.last;
-  const last = l?.here ? `; last ${lastText(l)}` : '';
+  const last = l?.here && l.kind !== PROTON ? `; last ${lastText(l)}` : '';
   const kText = scaled ? `cross sections ×${scaleText(k)}` : 'tabulated cross sections';
   return {
     text: `${text}${count}${last}`,
@@ -69,10 +72,17 @@ export function captureView(info) {
   };
 }
 
-/** "¹²⁷I + n → ¹²⁸I, 6.83 MeV in 2 γ" of a Capture_Event record. @param {any} l */
+/** " · 3 captures", or '' for none. @param {number} k */
+export const countText = (k) => (k > 0 ? ` · ${k} capture${k === 1 ? '' : 's'}` : '');
+
+/**
+ * "¹²⁷I + n → ¹²⁸I, 6.83 MeV in 2 γ" or "¹²⁷I + p → ¹²⁸Xe, 28.01 MeV in 3 γ"
+ * of a Capture_Event record. @param {any} l
+ */
 export function lastText(l) {
   const out = l.n_gamma ? `${(l.e_star_kev / 1e3).toFixed(2)} MeV in ${l.n_gamma} γ` : 'breaks up';
-  return `${nuclideText(l.z0, l.n0)} + n → ${nuclideText(l.z1, l.n1)}, ${out}`;
+  const nucleon = l.kind === PROTON ? 'p' : 'n';
+  return `${nuclideText(l.z0, l.n0)} + ${nucleon} → ${nuclideText(l.z1, l.n1)}, ${out}`;
 }
 
 /** @type {{ key: string, at: number, info: any, busy: boolean }} */
@@ -100,5 +110,13 @@ export function captureLine(id, c, again) {
         again();
       });
   }
-  return captureView(cache.key === key ? cache.info : null);
+  return captureView(captureRecord(id, c));
 }
+
+/**
+ * The last `captureInfo` record of the shown atom, or null (none yet, or
+ * another atom's); `captureLine` fetches it.
+ * @param {number} id @param {{ z: number, n: number }} c
+ */
+export const captureRecord = (id, c) =>
+  SimState.subatomic === true && cache.key === `${id}:${c.z}:${c.n}` ? cache.info : null;
