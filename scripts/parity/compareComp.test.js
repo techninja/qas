@@ -16,7 +16,7 @@ import {
   legsCompMismatch,
   snapRows,
 } from './compareComp.js';
-import { DECAY_SCALES, layerOnCommands } from './compArb.js';
+import { DECAY_SCALES, XS_SCALES, layerOnCommands } from './compArb.js';
 import { cliDecays, decayMismatch, decayRows } from './decay.js';
 import { cliLedger, LEDGER_LEN, ledgerMismatch, ledgerRows } from './ledger.js';
 
@@ -41,6 +41,9 @@ test('Property 6 commands: one or more ops, the layer on at or before the first'
       // Task 3.5: at most 3 spawns, none before the switch on.
       const sp = cmds.filter((m) => m.type === 'particle');
       assert.ok(sp.length <= 3 && sp.every((m) => m.atFrame >= cmds[0].atFrame));
+      // Task 3.23: at most one Cross_Section_Scale, set with the switch on.
+      const xs = cmds.filter((m) => m.type === 'crossSectionScale');
+      assert.ok(xs.length <= 1 && xs.every((m) => m.atFrame === cmds[0].atFrame && XS_SCALES.includes(m.scale)));
     }),
   ); // prettier-ignore
 });
@@ -112,7 +115,10 @@ test('DE lines, Decay_Log reads, and the first differing decay column (tasks 3.2
   const leg = { comp: [[0, 1, 0, 1, 0, 0]], events: [], rejections: [], decays: off };
   const cli = `A\t1\t0\tH\t0\t0\t0\t0\t0\t0\t0\t1\t0\t1\t0\t1H\t0\n${de}`;
   assert.equal(compMismatch(leg, cli), 'decay row 0 (1 vs 1 rows) mode: 3 ≠ CLI 1');
-  assert.match(compSummary(leg), /, 1 decays \(0 breakup\), 0 particle rows, 0 born, 0 rejected$/);
+  assert.match(
+    compSummary(leg),
+    /, 1 decays \(0 breakup\), 0 particle rows, 0 interactions, 0 captures, 0 born, 0 rejected$/,
+  );
   const flagged = [...row.slice(0, 12), 256, ...row.slice(13)];
   assert.match(compSummary({ ...leg, decays: [flagged, row] }), /, 2 decays \(1 breakup\), /);
   // Task 3.21: the born atoms against the BORN lines.

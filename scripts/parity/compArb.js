@@ -61,7 +61,8 @@ export function compositionCommands(s, frames, max = 4) {
  * loads with the layer off turns it on mid-run; on atom_builder, which
  * loads with it on, the switch is a no-op), mostly a `decayScale` from
  * `DECAY_SCALES` at the same frame (task 3.2), up to 3 `particle` spawns
- * (task 3.5; the switch on comes before them too), and in a quarter of the
+ * (task 3.5; the switch on comes before them too), half the time a
+ * `crossSectionScale` from `XS_SCALES` with the switch (task 3.23), and in a quarter of the
  * cases a switch off at or after the first op (`fc.option` would add it in
  * four fifths, and the later ops would mostly be `layerOff`), which drops the
  * live particles and refuses the later spawns. Every draw shrinks on its
@@ -81,13 +82,16 @@ export function layerOnCommands(s, frames, max = 8) {
       off,
       decay: fc.option(fc.constantFrom(...DECAY_SCALES), { nil: null }),
       spawns: fc.array(particle(s, frames), { maxLength: 3 }),
+      xs: fc.option(fc.constantFrom(...XS_SCALES), { nil: null }),
     })
-    .map(({ ops, on, off, decay, spawns }) => {
+    .map(({ ops, on, off, decay, spawns, xs }) => {
       const first = Math.min(...ops.map((t) => t.atFrame));
       // On before the first op and the first spawn (task 3.5); off after the first op.
       const sw = [layerSwitch(Math.min(on, ...[...ops, ...spawns].map((t) => t.atFrame)), true)];
       // The Decay_Clock with the switch on (task 3.2), so ³H and the nuclides the ops make decay.
       if (decay !== null) sw.push({ atFrame: sw[0].atFrame, type: 'decayScale', scale: decay });
+      // The Cross_Section_Scale with it (task 3.23), so the neutrons are captured.
+      if (xs !== null) sw.push({ atFrame: sw[0].atFrame, type: 'crossSectionScale', scale: xs });
       if (off !== null) sw.push(layerSwitch(Math.max(first, off), false));
       return [...sw, ...ops, ...spawns];
     });
@@ -126,3 +130,10 @@ export function particle(s, frames) {
  * half-lives, ³H in about 40 frames, every radioactive atom at once.
  */
 export const DECAY_SCALES = [0, 1, 1e22, 1e30];
+
+/**
+ * Cross_Section_Scales of a Property 6 case (task 3.23): capture off, the
+ * tabulated cross sections, every thermal neutron at an ¹H, every neutron
+ * at any capturing atom.
+ */
+export const XS_SCALES = [0, 1, 1e12, 1e20];

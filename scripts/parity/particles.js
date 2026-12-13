@@ -28,7 +28,16 @@ const P = (kind, x, y, z, dx, dy, dz, ke) => ({ type: 'particle', kind, x, y, z,
  * their frame, a 1 eV proton that wraps at x = 2000 pm and drifts, a
  * 250 keV positron, and a thermal proton that stops at its first boundary
  * and becomes an H⁺ atom in the next free slot (task 3.21; slot 7 on
- * atom_builder). None meets another spawn's frame on runs of ≥ 16 frames.
+ * atom_builder). Task 3.9 adds, at frame 0, a 5 MeV α along y = 380 pm that
+ * passes atom_builder's lone H at well under a pm and ionises it (a δ
+ * electron of 2.7 keV), and, one frame after the thermal proton, a 1 eV
+ * electron along y = 200 pm that the new H⁺ captures (a recombination
+ * photon). Task 3.23 adds, at frame 0 after that α, a thermal neutron along
+ * +x 1.5 pm before the lone H's frame-0 boundary position, 3 pm off its
+ * track: at the `capture.js::XS_SCALE` it is captured there, ¹H(n,γ)²H with
+ * one 2223.25 keV photon (the Decay_Clock waits for `decay.js::DECAY_AT`).
+ * A spawn is [fraction of the run, spawn, frames after it]. None meets
+ * another spawn's frame on runs of ≥ 16 frames but the frame-0 pair.
  */
 const SPAWNS = [
   [1 / 16, P('neutron', 400, 1000, 0, 1, 0.2, 0, 2.53e-5)],
@@ -38,10 +47,16 @@ const SPAWNS = [
   [9 / 16, P('proton', 1990, 600, 0, 1, 0, 0.1, 1e-3)],
   [11 / 16, P('positron', 10, 10, 10, 1, 1, 1, 250)],
   [13 / 16, P('proton', 1700, 200, 0, 0.6, 0.8, 0, 2.53e-5)],
+  [0, P('alpha', 600, 380, 0, 1, 0, 0, 5000)],
+  [13 / 16, P('electron', 1650, 200, 0, 1, 0, 0, 1e-3), 1],
+  [0, P('neutron', 999.8, 377.2, -0.4, 1, 0, 0, 2.53e-5)],
 ];
 /** The spawn script of a run of `frames` frames. @param {number} frames */
 export const particleScript = (frames) =>
-  SPAWNS.map(([f, s]) => ({ atFrame: Math.min(frames - 1, Math.floor(f * frames)), ...s }));
+  SPAWNS.map(([f, s, after = 0]) => ({
+    atFrame: Math.min(frames - 1, Math.floor(Number(f) * frames) + Number(after)),
+    ...s,
+  }));
 /** `--particle` value of spawn `s`. */
 export const particleArg = (s) =>
   `${s.atFrame}:${s.kind}:${s.x},${s.y},${s.z}:${s.dx},${s.dy},${s.dz}:${s.ke}`;

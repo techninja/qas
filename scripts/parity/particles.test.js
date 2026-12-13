@@ -15,8 +15,13 @@ import * as pp from './particles.js';
 test('the spawn script stays inside the run and maps to each leg', () => {
   for (const frames of [1, 16, 300]) {
     const s = pp.particleScript(frames);
-    assert.equal(s.length, 7);
+    assert.equal(s.length, 10);
     assert.deepEqual([s[6].kind, s[6].ke], ['proton', 2.53e-5], 'a thermal proton that becomes H⁺');
+    // Task 3.9: an α at frame 0 that ionises, and the slow electron the H⁺ captures a frame later.
+    assert.deepEqual([s[7].kind, s[7].atFrame, s[8].kind], ['alpha', 0, 'electron']);
+    assert.equal(s[8].atFrame, Math.min(frames - 1, s[6].atFrame + 1));
+    // Task 3.23: the thermal neutron the lone ¹H captures at frame 0, after the α.
+    assert.deepEqual([s[9].kind, s[9].atFrame, s[9].ke, s[9].x], ['neutron', 0, 2.53e-5, 999.8]);
     assert.ok(s.every((p) => p.atFrame >= 0 && p.atFrame < frames && p.type === 'particle'));
   }
   const [n] = pp.particleScript(300);

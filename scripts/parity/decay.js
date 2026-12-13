@@ -15,12 +15,24 @@ import { DECAY_COLUMNS, DECAY_MODES, DECAY_STRIDE } from '../../src/sim/simCoreD
 import { chunkRows, sameRows } from './rows.js';
 
 /**
- * The Decay_Clock factor of a parity run on a layer-on scene: atom_builder's
+ * The Decay_Clock factor of a parity run on a layer-on scene (from frame
+ * `DECAY_AT`): atom_builder's
  * ³H (t½ 12.32 y) then decays with p = 0.026 per frame, so a 300-frame run
  * sees it (at the boundary of frame 59, seed 0); no other atom of the scene is
  * radioactive until the op script makes one.
  */
 export const DECAY_SCALE = 1e22;
+
+/**
+ * The frame the parity run sets `DECAY_SCALE` at (task 3.23; until then the
+ * load's real half-lives): at 10²² a free neutron decays at its first
+ * boundary, so the script's frame-0 thermal neutron would never reach the ¹H
+ * that captures it. The ³H's draws of frames 0–3 are above its p, so no
+ * decay of the script moves. The CLI's `--decay-scale <frame>:<s>`, the
+ * Wasm_Build's `wasm_set_decay_scale` before that frame's step and the
+ * worker's `decayScale` stamped at it.
+ */
+export const DECAY_AT = 4;
 
 /** Decay_Event rows of a flat `wasm_decay_log` / `decayLog` read. @param {ArrayLike<number>} flat */
 export const decayRows = (flat) => chunkRows(flat, DECAY_STRIDE);

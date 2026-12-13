@@ -76,6 +76,8 @@ function compCheck(w, cliOut) {
     ledger: decodeRows(w.ledger),
     decays: decodeRows(w.decays),
     particles: decodeRows(w.particles),
+    interacts: decodeRows(w.interacts ?? []), // task 3.9
+    captures: decodeRows(w.captures ?? []), // task 3.23
   };
   return compMismatch({ ...w, ...rows }, cliOut);
 }

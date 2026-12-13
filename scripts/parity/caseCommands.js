@@ -2,7 +2,7 @@
  * One parity case command on the three legs (canvas-first-ui task 5.2,
  * Req 13.4, 13.5). A case command is a Sim_Worker message with an
  * `atFrame`: `bath`, `gamma`, `config`, `spark`, `trap`, `impulse`,
- * `tickle`, `subatomic`, `decayScale` or `particle`.
+ * `tickle`, `subatomic`, `decayScale`, `crossSectionScale` or `particle`.
  *
  * Trap and Impulse Commands name their atoms twice, from one choice of the
  * case generator (`trapArb.js`): `slot` / `slots` are kernel slots at scene
@@ -34,6 +34,9 @@
  *   case/CLI: { atFrame, type: 'decayScale', scale: 1e22 }  (task 3.2)
  *   worker:   ['decayScale', { scale: 1e22 }]            → { ok, scale }
  *   Wasm:     wasm_set_decay_scale(1e22)                 → ok
+ *   case/CLI: { atFrame, type: 'crossSectionScale', scale: 1e12 }  (task 3.23)
+ *   worker:   ['crossSectionScale', { scale: 1e12 }]     → { ok, scale }
+ *   Wasm:     wasm_set_cross_section_scale(1e12)         → ok
  *   case/CLI: { atFrame, type: 'particle', kind, x, y, z, dx, dy, dz, ke }  (task 3.5)
  *   worker:   ['particle', { kind, x, …, ke }]           → the id or the reason
  *   Wasm:     wasm_spawn_particle(code, x, …, ke)        → the id or −code
@@ -129,6 +132,8 @@ export function wasmApply(w, m) {
       return w.wasm_get_subatomic();
     case 'decayScale':
       return w.wasm_set_decay_scale(m.scale);
+    case 'crossSectionScale':
+      return w.wasm_set_cross_section_scale(m.scale);
     case 'particle':
       return wasmSpawn(w, m);
     default:

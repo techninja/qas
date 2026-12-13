@@ -11,10 +11,11 @@
  * H, H, H, ²H, ³H, Na⁺, Cl⁻) it makes ⁴H, which sheds its neutron at once
  * (task 3.19), then ⁵H, which sheds two in two steps; ²⁴Na⁺ (β⁻, 2 γ and a
  * capped recoil to ²⁴Mg²⁺, task 3.6); ³He⁺; ²He, which sheds a proton back
- * to ¹H; ²H, Mg⁺, Cl; ⁴He⁺ or, once the ³H has decayed to ³He⁺, ⁴Li, which
- * sheds a proton back to ³He⁺; H⁺; undoes the ²H; and refuses ¹H − p
- * (zBelowOne). On another scene each slot is taken modulo its atom count,
- * and the kernel rejects what is invalid.
+ * to ¹H; S²⁻ from the Cl⁻, an Unbound_Anion that sheds an electron at once
+ * (task 3.9) to S⁻; ²H, Mg⁺, S; ⁴He⁺ or, once the ³H has decayed to ³He⁺,
+ * ⁴Li, which sheds a proton back to ³He⁺; H⁺; undoes the ²H; and refuses
+ * ¹H − p (zBelowOne). On another scene each slot is taken modulo its atom
+ * count, and the kernel rejects what is invalid.
  */
 const SCRIPT = [
   [1 / 32, 4, '+n'],
@@ -23,6 +24,7 @@ const SCRIPT = [
   [3 / 32, 4, '+n'],
   [1 / 8, 3, '+p'],
   [5 / 32, 2, '+p'],
+  [7 / 32, 6, '-p'],
   [2 / 8, 0, '+n'],
   [3 / 8, 5, '+e'],
   [4 / 8, 6, '-e'],

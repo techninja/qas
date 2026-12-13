@@ -125,7 +125,7 @@ test('the op script stays inside the run and the atom count', () => {
     [600, 3],
   ]) {
     const s = cp.tickleScript(frames, n);
-    assert.equal(s.length, 13);
+    assert.equal(s.length, 14);
     for (const t of s)
       assert.ok(t.atFrame >= 0 && t.atFrame < frames && t.slot < n, `${frames} ${n}`);
     assert.deepEqual(cp.cliCompArgs(s).slice(0, 5), [
@@ -146,6 +146,8 @@ test('the op script stays inside the run and the atom count', () => {
       '28:4:+n',
       '37:3:+p',
       '46:2:+p',
+      // Task 3.9: Cl⁻ − p is S²⁻, which sheds an electron at the boundary.
+      '65:6:-p',
       '75:0:+n',
       '112:5:+e',
       '150:6:-e',

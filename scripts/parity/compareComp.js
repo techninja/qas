@@ -12,8 +12,10 @@ import { TICKLE_RESULTS } from '../../src/sim/simCoreCompCmds.js';
 import { COMP_STRIDE } from '../../src/sim/simProtocolLayout.js';
 import { cliComposition, cliEvents, cliRejections, sameRows } from './composition.js';
 import { decayMismatch } from './decay.js';
+import { interactMismatch } from './interact.js';
 import { ledgerMismatch } from './ledger.js';
 import { bornMismatch, particleMismatch } from './particles.js';
+import { captureMismatch } from './capture.js';
 
 /**
  * Final `[slot, z, n, ne, net, flags]` rows of the `qas_sim --comp` lines
@@ -83,7 +85,9 @@ export function compMismatch(leg, cliErr) {
   const ledger = leg.ledger ? ledgerMismatch(leg.ledger, cliErr) : null;
   const decays = ledger ?? (leg.decays ? decayMismatch(leg.decays, cliErr) : null);
   const parts = decays ?? (leg.particles ? particleMismatch(leg.particles, cliErr) : null);
-  return parts ?? (leg.born ? bornMismatch(leg.born, cliErr) : null);
+  const inter = parts ?? (leg.interacts ? interactMismatch(leg.interacts, cliErr) : null); // task 3.9
+  const caught = inter ?? (leg.captures ? captureMismatch(leg.captures, cliErr) : null); // task 3.23
+  return caught ?? (leg.born ? bornMismatch(leg.born, cliErr) : null);
 }
 
 /**
@@ -104,7 +108,7 @@ export const mirrorSymbol = (a, drawSymbol) => drawSymbol(a);
 export const compSummary = (
   /** @type {{ comp: any[], events: any[], rejections: any[], ledger?: any[], decays?: any[], particles?: any[], born?: any[] }} */ leg,
 ) =>
-  `comp ${leg.comp.length} atoms, ${leg.events.length} events, ${leg.ledger?.length ?? 0} ledger rows, ${leg.decays?.length ?? 0} decays (${(leg.decays ?? []).filter((r) => r[12] & 256).length} breakup), ${leg.particles?.length ?? 0} particle rows, ${leg.born?.length ?? 0} born, ${leg.rejections.length} rejected`;
+  `comp ${leg.comp.length} atoms, ${leg.events.length} events, ${leg.ledger?.length ?? 0} ledger rows, ${leg.decays?.length ?? 0} decays (${(leg.decays ?? []).filter((r) => r[12] & 256).length} breakup), ${leg.particles?.length ?? 0} particle rows, ${leg.interacts?.length ?? 0} interactions, ${leg.captures?.length ?? 0} captures, ${leg.born?.length ?? 0} born, ${leg.rejections.length} rejected`;
 
 /**
  * The reply the Sim_Worker gives to case command `m` when the raw Wasm_Build

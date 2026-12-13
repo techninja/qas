@@ -26,7 +26,9 @@ import { PHASE_A_EXPERIMENTS } from '../../src/data/experimentCatalogPhaseA.js';
 import { SUBATOMIC_EXPERIMENTS } from '../../src/data/experimentCatalogSubatomic.js';
 import { encodeRows, eventRows, tickleScript } from './composition.js';
 import { mirrorSymbol } from './compareComp.js';
-import { DECAY_SCALE, decayRows } from './decay.js';
+import { DECAY_AT, DECAY_SCALE, decayRows } from './decay.js';
+import { interactRows } from './interact.js';
+import { XS_SCALE, captureRows } from './capture.js';
 import { ledgerRows } from './ledger.js';
 import { particleRows, particleScript } from './particles.js';
 import { BORN_ID_BASE } from '../../src/sim/simCoreState.js';
@@ -61,28 +63,24 @@ async function runOne(id, N, config) {
   const ig = SimState.currentIgnition;
   const sparkAt = entry?.trigger && TIMED.has(ig?.type) ? (ig.frame ?? 10) : null;
   const script = layer ? tickleScript(N, SimState.atoms.length) : [];
-  // The Decay_Clock of the CLI's `--decay-scale` (task 3.2), before the first step.
-  if (layer) client.request('decayScale', { scale: DECAY_SCALE }, { atFrame: 0 });
+  // The CLI's `--cross-section-scale` (task 3.23), before the first step.
+  if (layer) client.request('crossSectionScale', { scale: XS_SCALE }, { atFrame: 0 });
   const replies = script.map((t) =>
     client.request('tickle', { id: idBase + t.slot, op: t.op }, { atFrame: t.atFrame }),
   );
-  // The particle buffer after every frame (task 3.5), read before that
-  // frame's spawns as the CLI prints its P lines; then the spawns of the
-  // CLI's `--particle` options, after the tickles of their frame.
-  const particleReads = layer
-    ? Array.from({ length: N }, (_, k) => client.request('particles', {}, { atFrame: k + 1 }))
-    : [];
+  /** A read of `type` stamped at every frame 1…N (none on a layer-off entry). */
+  const perFrame = (type) =>
+    layer ? Array.from({ length: N }, (_, k) => client.request(type, {}, { atFrame: k + 1 })) : [];
+  // The particle buffer after every frame (task 3.5), read before that frame's spawns as the
+  // CLI prints its P lines; then the CLI's `--particle` spawns, after their frame's tickles.
+  const particleReads = perFrame('particles');
   const spawns = layer ? particleScript(N) : [];
   for (const { atFrame, type, ...s } of spawns) client.request(type, s, { atFrame });
-  const reads = layer
-    ? Array.from({ length: N }, (_, k) => client.request('compEvents', {}, { atFrame: k + 1 }))
-    : [];
-  const ledgerReads = layer // the Energy-ledger row of every frame (task 3.1)
-    ? Array.from({ length: N }, (_, k) => client.request('ledger', {}, { atFrame: k + 1 }))
-    : [];
-  const decayReads = layer // the Decay_Events of every frame (task 3.2)
-    ? Array.from({ length: N }, (_, k) => client.request('decayLog', {}, { atFrame: k + 1 }))
-    : [];
+  // The Decay_Clock of the CLI's `--decay-scale f:s` (tasks 3.2, 3.23), after its frame's spawns.
+  if (layer) client.request('decayScale', { scale: DECAY_SCALE }, { atFrame: DECAY_AT });
+  // Every frame's Composition_Events, ledger row (3.1), Decay_, Interaction_ (3.9) and Capture_Events (3.23).
+  const [reads, ledgerReads, decayReads] = ['compEvents', 'ledger', 'decayLog'].map(perFrame);
+  const [interactReads, captureReads] = ['interactLog', 'captureLog'].map(perFrame);
   const t0 = performance.now();
   const hashP = client.request('hash', {}, { atFrame: N });
   const bornP = layer ? client.request('bornAtoms', {}, { atFrame: N }) : Promise.resolve([]); // task 3.21
@@ -97,6 +95,8 @@ async function runOne(id, N, config) {
   const events = (await Promise.all(reads)).flatMap(eventRows);
   const ledger = (await Promise.all(ledgerReads)).flatMap((r, k) => ledgerRows(k + 1, r));
   const decays = (await Promise.all(decayReads)).flatMap(decayRows);
+  const interacts = (await Promise.all(interactReads)).flatMap(interactRows);
+  const captures = (await Promise.all(captureReads)).flatMap(captureRows);
   const particles = (await Promise.all(particleReads)).flatMap((r, k) => particleRows(k + 1, r));
   // Mirror the final snapshot into SimState through the page path and count again.
   await new Promise((r) => setTimeout(r, 50));
@@ -138,6 +138,8 @@ async function runOne(id, N, config) {
         ledger: encodeRows(ledger),
         decays: encodeRows(decays),
         particles: encodeRows(particles),
+        interacts: encodeRows(interacts),
+        captures: encodeRows(captures),
         born: born.map(([slot, pid]) => [slot, pid]),
       }),
   );
