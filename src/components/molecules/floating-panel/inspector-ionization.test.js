@@ -108,4 +108,25 @@ describe('Inspector ionization line', () => {
     await settle();
     expect(text('inspCompWhy')).to.equal('N⁻ is unbound: nitrogen doesn’t hold an extra electron');
   });
+
+  it('shows the capture cross section with the Cross_Section_Scale and its marker (task 3.23)', async () => {
+    const rows = { '17:18': [43.6, 'ng'], '7:7': [1.91, 'np'] };
+    const info = (scale, z, n) => {
+      const [sigma, channel] = rows[`${z}:${n}`] ?? [];
+      return { scale, captured: scale > 1 ? 3 : 0, row: sigma ? { sigma, channel, limit: false } : null, last: null };
+    };
+    let scale = 5e6;
+    bridge.client.request = (type, a) => Promise.resolve(type === 'captureInfo' ? info(scale, a.z, a.n) : []);
+    inspect(5);
+    await settle();
+    inspect(5);
+    expect([text('inspCapture'), shown('inspCaptureTag')]).to.deep.equal(['n capture: σ 43.6 b × 5×10⁶ · 3 captures', true]);
+    expect($('inspCaptureTag').getAttribute('title')).to.match(/cross-section scale/);
+    scale = 1;
+    inspect(2);
+    await settle();
+    inspect(2);
+    expect([text('inspCapture'), shown('inspCaptureTag')]).to.deep.equal(['absorbs neutrons by (n,p), not simulated yet', false]);
+    delete bridge.client.request;
+  }); // prettier-ignore
 });

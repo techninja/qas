@@ -233,7 +233,9 @@ describe('Inspector composition', () => {
     btn('+n').click();
     await settle();
     expect(whys.at(-1), 'the Inspector asks why').to.equal(true);
-    expect(requests.at(-1)).to.deep.equal(['breakups', { id: 8 }, { atFrame: 42 }]);
+    // The last `breakups` read (the capture line asks `captureInfo` too, task 3.23).
+    const reads = requests.filter((r) => r[0] === 'breakups');
+    expect(reads.at(-1)).to.deep.equal(['breakups', { id: 8 }, { atFrame: 42 }]);
     const shed =
       '⁴H → ³H + n. ⁴H is unbound: beyond the neutron drip line it sheds a neutron at once';
     expect(text('inspCompWhy')).to.equal(shed);

@@ -21,6 +21,7 @@ import {
   UNSUPPORTED_WHY,
   compositionView,
 } from '#sim/inspectorComp.js';
+import { captureLine } from '#sim/inspectorCompCapture.js';
 
 /** Id of the atom the composition section shows, or null (the buttons act on it). */
 let shownId = /** @type {number | null} */ (null);
@@ -66,8 +67,10 @@ function clearComp() {
   shownComp = null;
   for (const id of ['inspNuclide', 'inspNetCharge', 'inspStability', 'inspIonization'])
     setText(id, '—');
+  for (const id of ['inspCapture', 'inspProtonCount', 'inspNeutronCount', 'inspElectronCount'])
+    setText(id, '—');
   tag('inspIonTag', false, '');
-  for (const id of ['inspProtonCount', 'inspNeutronCount', 'inspElectronCount']) setText(id, '—');
+  tag('inspCaptureTag', false, '');
   setAttr($('inspStability'), 'data-tone', 'unknown');
   setAttr($('inspStability'), 'title', 'No composition in this snapshot');
   tag('inspStabilityTag', false, '');
@@ -131,5 +134,11 @@ export function renderCompCard(atom) {
   setText('inspIonization', v.ionization);
   setAttr($('inspIonization'), 'title', v.ionizationTitle);
   tag('inspIonTag', v.ionIllustrative, v.ionWhy);
+  // Neutron capture and the Cross_Section_Scale (task 3.23), from the worker.
+  const again = () => shownId === atom.id && renderCompCard({ ...atom, comp: shownComp ?? c });
+  const cap = captureLine(atom.id, c, again);
+  setText('inspCapture', cap.text);
+  setAttr($('inspCapture'), 'title', cap.title);
+  tag('inspCaptureTag', cap.illustrative, cap.why);
   return true;
 }
