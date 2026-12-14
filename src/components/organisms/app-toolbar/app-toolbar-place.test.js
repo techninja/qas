@@ -46,7 +46,7 @@ describe('app-toolbar Place_Tool and Element_Palette', () => {
   it('draws the Build group, after Push/pull, with the Place_Tool in it (Req 38.11, 37.7)', () => {
     const groups = [...root.querySelectorAll('.tb-tools > [role="group"]')];
     const names = groups.map((g) => g.getAttribute('aria-label')).join();
-    expect(names).to.equal('Explore,Push/pull,Build');
+    expect(names).to.equal('Explore,Push/pull,Build,Radiation', 'Radiation: subatomic task 3.13');
     const place = item(root, 'place');
     expect(groups[2].contains(place)).to.equal(true);
     expect(place.getAttribute('aria-label')).to.equal(

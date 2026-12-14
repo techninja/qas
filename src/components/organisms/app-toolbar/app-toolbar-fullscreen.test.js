@@ -9,7 +9,7 @@ import { expect } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { fullscreenApi } from '#utils/fullscreenApi.js';
 import { bindFullscreen, toggleFullscreen } from '#pages/sandbox/sandboxFullscreen.js';
-import { item, mount, record, settle, setup, unmount } from './appToolbarTestKit.js';
+import { item, mount, mountAt, record, settle, setup, unmount } from './appToolbarTestKit.js';
 
 /** Icon name and accessible name of the toggle. @param {Element} root */
 const face = (root) => {
@@ -30,7 +30,8 @@ describe('app-toolbar fullscreen', () => {
   });
 
   it('is omitted without the Fullscreen API and shown with either form', async () => {
-    const { el, root } = await mount({ fullscreen: false });
+    // 1600 px: the whole row fits (at 1280 px the Fullscreen_Toggle is in More since subatomic 3.28).
+    const { el, root } = await mountAt(1600, { fullscreen: false }, 900);
     expect(item(root, 'fullscreen'), 'not rendered before the page binds').to.equal(null);
     unbind = bindFullscreen(el, fullscreenApi({}));
     await settle();
@@ -64,7 +65,8 @@ describe('app-toolbar fullscreen', () => {
   });
 
   it('activates on Enter and Space', async () => {
-    const { el, root } = await mount();
+    const { el, root } = await mountAt(1600, undefined, 900); // on the row
+
     const actions = record(el, 'toolbar-action');
     item(root, 'fullscreen').focus();
     await sendKeys({ press: 'Enter' });

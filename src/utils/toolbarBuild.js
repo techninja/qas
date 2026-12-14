@@ -15,9 +15,9 @@
  * @module utils/toolbarBuild
  */
 import { ERASE } from '#sim/trapToolRegistry.js';
-import { PLACE_ITEM, PLACE_KEY } from '#utils/toolbarPlace.js';
+import { PLACE_ITEM, PLACE_KEY, toolPopoverId } from '#utils/toolbarPlace.js';
 
-export { PLACE_ITEM, PLACE_KEY };
+export { PLACE_ITEM, PLACE_KEY, toolPopoverId };
 
 /** @typedef {import('./toolbarItems.js').ToolbarItem} ToolbarItem */
 /** @typedef {import('./toolbarItems.js').ItemFace} ItemFace */

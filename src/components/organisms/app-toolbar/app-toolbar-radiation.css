@@ -1,0 +1,105 @@
+/* app-toolbar source palette (subatomic-expansion task 3.13; Req 17.4; design
+   Component 10): the Radioactive_Source's popover. It takes the
+   Element_Palette's place and looks (app-toolbar-palette.css: .tb-palette,
+   .tb-pal-row, .tb-pal-el, .tb-pal-hint) and the Centre_Place button's shape
+   for its stop control (app-toolbar-palette-centre.css: .tb-pal-centre).
+   Here: the chosen kind's ring and the stop control in the Radiation tint,
+   the note's width, and the Photon_Ray section (subatomic task 3.29). */
+app-toolbar {
+  /* With the Neutron_Source's row (subatomic task 3.32, seven 44 px toggles,
+     332 px) the text takes that width, and the palette scrolls inside the
+     viewport under the bar instead of running past a 768 px screen. */
+  & .tb-src-palette {
+    max-height: calc(100dvh - 5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  & .tb-src-palette .tb-pal-hint {
+    max-width: 20.75rem;
+  }
+
+  & .tb-src-palette .tb-pal-el[aria-pressed='true'] {
+    border-color: transparent;
+    box-shadow:
+      0 0 0 2px #facc15,
+      inset 0 0 0 1px rgb(2 6 23);
+  }
+
+  & .tb-src-palette .tb-pal-num {
+    font-size: 8px;
+  }
+
+  & .tb-src-stop {
+    border-color: rgb(250 204 21 / 45%);
+    background: rgb(250 204 21 / 12%);
+    color: rgb(254 240 138);
+  }
+
+  & .tb-src-stop:hover {
+    background: rgb(250 204 21 / 22%);
+  }
+
+  & .tb-src-stop[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  /* The Photon_Ray section (task 3.29): a caption over the two toggles, the
+     colour legend and the help, set off from the sources by a rule. */
+  & .tb-ray-cap {
+    margin: 0.125rem 0 0;
+    padding-top: 0.375rem;
+    border-top: 1px solid rgb(148 163 184 / 20%);
+  }
+  & .tb-ray-opt {
+    border-color: rgb(148 163 184 / 35%);
+    background: rgb(15 23 42);
+    color: rgb(203 213 225);
+  }
+  & .tb-ray-opt:hover {
+    background: rgb(250 204 21 / 14%);
+  }
+  & .tb-ray-opt[aria-pressed='true'] {
+    border-color: transparent;
+    background: rgb(250 204 21 / 14%);
+    box-shadow: 0 0 0 2px #facc15;
+    color: rgb(254 240 138);
+  }
+  & .tb-ray-nts {
+    font-size: 9px;
+    font-weight: 400;
+    opacity: 0.75;
+  }
+  & .tb-ray-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    max-width: 20.75rem;
+    margin: 0;
+    padding: 0 0.25rem;
+    color: rgb(148 163 184);
+    font-size: 11px;
+    line-height: 1.3;
+    list-style: none;
+  }
+  & .tb-ray-legend b {
+    color: rgb(226 232 240);
+    font-weight: 600;
+  }
+  /* A band's swatch: its colours, masked to its line style. */
+  & .tb-ray-sw {
+    display: inline-block;
+    width: 1.75rem;
+    height: 0.5rem;
+    margin-right: 0.375rem;
+    background: var(--sw);
+    vertical-align: middle;
+  }
+  & .tb-ray-sw[data-style='dash'] {
+    mask-image: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 8px);
+  }
+  & .tb-ray-sw[data-style='double'] {
+    mask-image: linear-gradient(#000 0 2px, transparent 2px 6px, #000 6px);
+  }
+}

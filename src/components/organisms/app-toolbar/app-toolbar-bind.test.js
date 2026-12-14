@@ -30,6 +30,9 @@ const OWN = [
   'slingshot',
   'place',
   'erase',
+  'source', // the Radiation Tools (subatomic task 3.13)
+  'geiger',
+  'chamber', // the Cloud_Chamber_View toggle: sandboxCloudChamber.js binds it (task 3.28)
   'lab',
   'autohide',
   'labels',

@@ -3,11 +3,11 @@
  * portrait tablet): the Default_Tools, the Slingshot Tool included, stay one
  * row of 44 px buttons inside the mount with no sideways scroll (the
  * Toolbar_Overflow takes what does not fit), the active-tool label stays in
- * the accessibility tree, a 1440 px viewport keeps the full bar with no
- * overflow, a 1280 px one moves only the three least-used controls (since
- * Erase and Undo, task 30.2, less the retired Spawn item, task 34.1), and a
- * 1024 px one only the nine least-used controls (Req 2.1, 4.5, 17.1, 17.5,
- * 29.1, 29.3).
+ * the accessibility tree, a 1600 px viewport keeps the full bar with no
+ * overflow, a 1280 px one moves only the six least-used controls (since
+ * Erase and Undo, task 30.2, less the retired Spawn item, task 34.1, plus
+ * the Radiation group, subatomic tasks 3.13 and 3.28), and a 1024 px one only the
+ * twelve least-used controls (Req 2.1, 4.5, 17.1, 17.5, 29.1, 29.3).
  */
 import { expect } from '@open-wc/testing';
 import { TOOLBAR_BUTTONS as ALL_BUTTONS } from '#utils/toolbarItems.js';
@@ -63,8 +63,9 @@ describe('app-toolbar on a narrow viewport', () => {
     expect(shown(sling.querySelector('app-icon .icon')), 'Slingshot icon on screen').to.equal(true);
   });
 
-  it('shows the full bar with its labels and no overflow on a 1440 px viewport', async () => {
-    const { el, root } = await mountAt(1440, undefined, 900);
+  it('shows the full bar with its labels and no overflow on a 1600 px viewport', async () => {
+    // 1440 px until the Radiation group's two Tools (subatomic task 3.13) moved Labels and Autohide.
+    const { el, root } = await mountAt(1600, undefined, 900);
     expect(box(root).height).to.be.at.most(52);
     expect(shown(root.querySelector('[data-tb-status]'))).to.equal(true);
     expect([el.overflow, root.querySelector('[data-tb-more-btn]')]).to.deep.equal(['', null]);
@@ -73,21 +74,27 @@ describe('app-toolbar on a narrow viewport', () => {
     );
   });
 
-  it('moves only the three least-used controls into the overflow on a 1280 px viewport (tasks 30.2, 34.1)', async () => {
+  it('moves only the six least-used controls into the overflow on a 1280 px viewport (tasks 30.2, 34.1, 3.13, 3.28)', async () => {
     // The Place_Tool's button and the Build group's separator took the 1280 px row past its room
     // (Labels and Autohide moved, task 30.1); Erase and Undo (task 30.2) moved the drawer and
-    // clouds; the retired Spawn item's room (task 34.1) brings clouds back.
+    // clouds; the retired Spawn item's room (task 34.1) brings clouds back; the Radiation group
+    // (subatomic task 3.13) moves clouds and the Hide_All_Toggle; its Cloud_Chamber_View toggle
+    // (task 3.28) the Fullscreen_Toggle.
     const { el, root } = await mountAt(1280, undefined, 800);
     expect(box(root).height).to.be.at.most(52);
-    expect(el.overflow).to.equal('developer labels autohide');
+    expect(el.overflow).to.equal('developer clouds panels fullscreen labels autohide');
   });
 
-  it('keeps its labels on a 1024 px viewport with only the nine least-used controls in the overflow', async () => {
+  it('keeps its labels on a 1024 px viewport with only the twelve least-used controls in the overflow', async () => {
     // The 1024 px bar was 1 px from full before the Cloud_Mode button (task 21.5): 1015 of 1016 px.
     // Task 29.1 added Explore, Fit_View, and the Labels toggle (the first to overflow); the
     // Brand_Button (task 29.2) moved the Fullscreen_Toggle and audio out too; the Place_Tool
-    // (task 30.1), Clear; Erase and Undo (task 30.2), Reset.
+    // (task 30.1), Clear; Erase and Undo (task 30.2), Reset; the Radiation group (subatomic task
+    // 3.13), Cool and Spark; its Cloud_Chamber_View toggle (task 3.28), Heat.
     const over = [
+      'hot',
+      'cold',
+      'spark',
       'reset',
       'clear',
       'audio',

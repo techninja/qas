@@ -1,13 +1,16 @@
 /**
  * Interaction_Contexts (canvas-first-ui task 29.1; Req 38.9–38.11, 38.19;
- * design §31): the three labelled, tinted Toolbar groups that hold the Tools
- * and their controls, in the order Explore, Push/pull, Build. Each Tool
+ * design §31): the labelled, tinted Toolbar groups that hold the Tools
+ * and their controls, in the order Explore, Push/pull, Build, Radiation. Each Tool
  * belongs to exactly one context. `contextOf` is null for a non-Tool control
  * (Lab, temperature, Spark, reset and clear, audio, pause and step,
  * the drawer, the view toggles), which follows the groups in its existing
- * `sep` group. The Build context holds the Place_Tool (`place`, task 30.1);
- * its `erase` and `undo` render nothing until task 30.2 adds those items
- * (a key with no item is skipped, and an empty group is not drawn).
+ * `sep` group. The Build context holds the Place_Tool, the Erase_Tool and
+ * Edit_Undo (tasks 30.1, 30.2). The Radiation context (subatomic-expansion
+ * task 3.13, Req 17.1) holds the Radioactive_Source, the Geiger_Counter and
+ * the Cloud_Chamber_View toggle (task 3.28, Req 34.9), in the yellow of the
+ * radiation trefoil; its other instruments come with
+ * their tasks (a key with no item is skipped, and an empty group is not drawn).
  * The `LEAD_KEYS` items, the Brand_Button (task 29.2, Req 39.1), come before
  * the groups, at the start of the Toolbar, with a separator after them.
  *
@@ -32,6 +35,12 @@ export const CONTEXTS = Object.freeze(
       items: ['tweezer', 'afm', 'hand', 'slingshot'],
     },
     { key: 'build', label: 'Build', tint: '#34d399', items: ['place', 'erase', 'undo'] },
+    {
+      key: 'radiation',
+      label: 'Radiation',
+      tint: '#facc15',
+      items: ['source', 'geiger', 'chamber'],
+    },
   ].map((c) => Object.freeze({ ...c, items: Object.freeze(c.items) })),
 );
 

@@ -109,9 +109,10 @@ describe('app-toolbar labels and Interaction_Contexts', () => {
       ['Explore', ['explore', 'fit']],
       ['Push/pull', ['tweezer', 'afm', 'hand', 'slingshot']],
       ['Build', ['place', 'erase', 'undo']], // tasks 30.1, 30.2
+      ['Radiation', ['source', 'geiger', 'chamber']], // subatomic tasks 3.13, 3.28
     ]);
     const tint = (g) => getComputedStyle(g).getPropertyValue('--tb-tint').trim();
-    expect(groups().map(tint)).to.deep.equal(['#60a5fa', '#fb923c', '#34d399']);
+    expect(groups().map(tint)).to.deep.equal(['#60a5fa', '#fb923c', '#34d399', '#facc15']);
     const [ex, pp] = groups();
     // Explore is set off from the Brand_Button that leads the row (task 29.2).
     expect([ex.hasAttribute('data-sep'), pp.hasAttribute('data-sep')]).to.deep.equal([true, true]);
@@ -124,6 +125,7 @@ describe('app-toolbar labels and Interaction_Contexts', () => {
       [true, 'Explore'],
       [true, 'Push/pull'],
       [true, 'Build'],
+      [true, 'Radiation'],
     ]);
     expect(
       caps().every((c) => c.getAttribute('aria-hidden') === 'true'),
@@ -139,18 +141,20 @@ describe('app-toolbar labels and Interaction_Contexts', () => {
       false,
       false,
       false,
+      false,
     ]);
     expect(groups().map((g) => g.getAttribute('aria-label'))).to.deep.equal([
       'Explore',
       'Push/pull',
       'Build',
+      'Radiation',
     ]);
   });
 
   it('keeps 44 px targets, keyboard operation, and names for Explore, Fit_View, Labels, Erase, and Undo', async () => {
-    // 1440 px, so Labels stays on the row (at 1280 px it overflows since Erase and Undo, task 30.2).
+    // 1600 px, so Labels stays on the row (1440 px until the Radiation group, subatomic 3.13).
     const { el, root, trapTool } = await at(true);
-    await setWidth(el, 1440, 900);
+    await setWidth(el, 1600, 900);
     const actions = record(el, 'toolbar-action');
     for (const k of ['explore', 'fit', 'labels', 'erase', 'undo']) {
       const b = item(root, k);

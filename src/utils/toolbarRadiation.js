@@ -1,0 +1,71 @@
+/**
+ * The Radiation Interaction_Context's Toolbar items (subatomic-expansion tasks
+ * 3.13 and 3.28; Req 17.1, 17.8, 34.9; design Components 10, 19), kept beside
+ * toolbarItems.js, which is at its 150-line limit. Pure.
+ *
+ * - `source`: the Radioactive_Source, a `tool` that also opens its source
+ *   palette (`toolbarPlace.js` `TOOL_POPOVERS`): pick α, β⁻, β⁺ or γ, or a
+ *   Neutron_Source kind (task 3.32: thermal or Am-Be neutrons, a proton
+ *   beam), then a tap places an emitter and a drag aims a beam
+ *   (`sandboxFieldRadiation.js`).
+ * - `geiger`: the Geiger_Counter, a `tool`: a tap places its detector region,
+ *   which shows the count rate.
+ * - `chamber`: the Cloud_Chamber_View, a `toggle`, `aria-pressed` while the
+ *   ToolbarView's `cloudChamber` is on (`sandboxCloudChamber.js`): only the
+ *   Ionisation_Tracks and the box outline on a near-black chamber.
+ * All three need the Subatomic_Layer. While the scene has it off, the
+ * ToolbarView's `radiationWhy` holds the reason and `radiationFace` gives them
+ * the explanatory disabled face of canvas-first-ui task 31.2: `aria-disabled`,
+ * still focusable and tappable, the reason in the name, and a tap shows that
+ * name as the tooltip (`appToolbarTip.js`) instead of selecting or toggling.
+ * `contextOf` puts them in the Radiation group (`toolbarContexts.js`).
+ * @module utils/toolbarRadiation
+ */
+import { GEIGER, SOURCE } from '#sim/trapToolRegistry.js';
+/** @typedef {import('./toolbarItems.js').ToolbarItem} ToolbarItem */
+/** @typedef {import('./toolbarItems.js').ItemFace} ItemFace */
+/** The item keys: the two Tool ids and the view toggle. */
+export const SOURCE_KEY = SOURCE;
+export const GEIGER_KEY = GEIGER;
+export const CHAMBER_KEY = 'chamber';
+
+/** @type {Readonly<ToolbarItem>} */
+export const SOURCE_ITEM = Object.freeze({
+  key: SOURCE_KEY,
+  kind: 'tool',
+  icon: 'source',
+  label:
+    'Radioactive source: pick α, β or γ, neutrons or a proton beam, tap to place it, drag to aim a beam',
+});
+/** @type {Readonly<ToolbarItem>} */
+export const GEIGER_ITEM = Object.freeze({
+  key: GEIGER_KEY,
+  kind: 'tool',
+  icon: 'geiger',
+  label: 'Geiger counter: tap to place a detector and read its count rate',
+});
+/** @type {Readonly<ToolbarItem>} */
+export const CHAMBER_ITEM = Object.freeze({
+  key: CHAMBER_KEY,
+  kind: 'toggle',
+  icon: 'chamber',
+  label: 'Cloud chamber view: show only the particle tracks',
+});
+/** The Radiation context's items in Toolbar order. @type {readonly ToolbarItem[]} */
+export const RADIATION_ITEMS = Object.freeze([SOURCE_ITEM, GEIGER_ITEM, CHAMBER_ITEM]);
+/** True for an item of the Radiation context. @param {string} key */
+export const isRadiationKey = (key) => RADIATION_ITEMS.some((it) => it.key === key);
+/**
+ * The face `f` of the item `key` with the Radiation state of `v` applied:
+ * the Cloud_Chamber_View toggle is pressed while `cloudChamber` is on, and
+ * every Radiation item is disabled, and says why, while `radiationWhy` is set.
+ * @param {ItemFace} f @param {string} key
+ * @param {{ radiationWhy?: string, cloudChamber?: boolean }} v
+ * @returns {ItemFace}
+ */
+export function radiationFace(f, key, v) {
+  if (!isRadiationKey(key)) return f;
+  const g = key === CHAMBER_KEY ? { ...f, pressed: Boolean(v.cloudChamber) } : f;
+  if (!v.radiationWhy) return g;
+  return { ...g, disabled: true, label: `${g.label}, unavailable. ${v.radiationWhy}` };
+}

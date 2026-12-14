@@ -33,8 +33,9 @@
  * (`sandboxFieldPlace.js`), anything else is as under Explore. Nor does the
  * Erase_Tool (`erase`, task 30.2, Req 37.4–37.6): a tap on an atom removes it
  * through removeAtom, a second tap on its molecule within the Erase_Window
- * the rest of the molecule (`sandboxFieldErase.js`). Every TOOL_IDS value is
- * a valid persisted `ui.tool`.
+ * the rest of the molecule (`sandboxFieldErase.js`). Nor do the Radiation
+ * Tools (subatomic task 3.13): the Radioactive_Source and the Geiger_Counter
+ * (`sandboxFieldRadiation.js`). Every TOOL_IDS value is a valid `ui.tool`.
  * @module sim/trapToolRegistry
  */
 import { uiGet } from '#utils/uiPersist.js';
@@ -89,16 +90,24 @@ export const ERASE = 'erase';
 /** The Erase_Tool entry: a selectable Tool with no Trap. @type {Readonly<ToolDef>} */
 export const ERASE_TOOL = Object.freeze({ id: ERASE, name: 'Erase_Tool', label: 'Erase' });
 
+/** The Radioactive_Source id: a tap places an emitter, a drag aims its beam (task 3.13). */
+export const SOURCE = 'source';
+/** The Geiger_Counter id: a tap places the detector region (task 3.13). */
+export const GEIGER = 'geiger';
+
 /** The selectable Tools that hold no Trap, by id. @type {Readonly<Record<string, ToolDef>>} */
 const NO_TRAP = Object.freeze({
   [EXPLORE]: EXPLORE_TOOL,
   [SLINGSHOT]: SLINGSHOT_TOOL,
   [PLACE]: PLACE_TOOL,
   [ERASE]: ERASE_TOOL,
+  [SOURCE]: Object.freeze({ id: SOURCE, name: 'Radioactive_Source', label: 'Radioactive source' }),
+  [GEIGER]: Object.freeze({ id: GEIGER, name: 'Geiger_Counter', label: 'Geiger counter' }),
 });
 
 /** Every selectable Tool id in Toolbar order, each a valid persisted `ui.tool`. */
-export const TOOL_IDS = Object.freeze([EXPLORE, ...Object.keys(TOOLS), SLINGSHOT, PLACE, ERASE]);
+const LATER = [SLINGSHOT, PLACE, ERASE, SOURCE, GEIGER];
+export const TOOL_IDS = Object.freeze([EXPLORE, ...Object.keys(TOOLS), ...LATER]);
 
 /**
  * The Tool when no `ui.tool` is persisted and the caller passes no device
@@ -116,7 +125,8 @@ export function toolOf(id) {
 }
 
 /**
- * The entry of any selectable Tool (a grab Tool, the Slingshot, Explore, Place, or Erase), or null.
+ * The entry of any selectable Tool (a grab Tool, the Slingshot, Explore, Place, Erase, or a
+ * Radiation Tool), or null.
  * @param {unknown} id @returns {ToolDef | null}
  */
 export const toolDef = (id) =>

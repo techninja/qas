@@ -14,9 +14,10 @@
  * (`data-labels`, Req 38.10); the non-Tool controls follow in their `sep`
  * groups. The Brand_Button leads the row, before the groups, and opens the
  * About_Sheet under the bar (task 29.2, appToolbarBrand.js); the Panels_Menu
- * item opens `#toolbarPanes` under the bar's end (task 29.3), and the
+ * item opens `#toolbarPanes` under the bar's end (task 29.3), the
  * Place_Tool its Element_Palette, `#toolbarPalette`, under the bar's middle
- * (task 30.1). Beside the bar,
+ * (task 30.1), and the Radioactive_Source its source palette,
+ * `#toolbarSourcePalette`, there too (subatomic task 3.13). Beside the bar,
  * not in it (so they show while it is faded out): the Toolbar_Handle with
  * the Tool_Chip (appToolbarChip.js) and the long-press tooltip
  * (appToolbarTip.js).
@@ -29,7 +30,8 @@ import { contextGroups } from '#utils/toolbarContexts.js';
 import { itemText } from '#utils/toolbarText.js';
 import { isDocked } from '#utils/toolbarState.js';
 import { PANES_ID, PANES_KEY } from '#utils/toolbarPanes.js';
-import { PALETTE_ID, PLACE_KEY } from '#utils/toolbarPlace.js';
+import { PALETTE_ID, PLACE_KEY, SOURCE_PALETTE_ID } from '#utils/toolbarPlace.js';
+import { SOURCE_KEY } from '#utils/toolbarRadiation.js';
 import { MORE_ID, MORE_KEY, tabStops } from './appToolbarOverflow.js';
 import { glyph, item, label, more, slot } from './appToolbarButtons.js';
 import { BRAND_KEY, aboutSheet, brandButton } from './appToolbarBrand.js';
@@ -131,6 +133,14 @@ export function toolbarTemplate(host, h) {
         role="group"
         aria-label="Element palette"
         hidden="${host.popover !== PLACE_KEY}"
+      ></div>
+      <div
+        class="tb-palette tb-src-palette"
+        id="${SOURCE_PALETTE_ID}"
+        data-tb-source
+        role="group"
+        aria-label="Source palette"
+        hidden="${host.popover !== SOURCE_KEY}"
       ></div>
     </div>
     ${handleTemplate(host, h, pos, docked)}

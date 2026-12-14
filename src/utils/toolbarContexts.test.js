@@ -25,6 +25,7 @@ test('the contexts are Explore, Push/pull, and Build, in order, with their label
       ['explore', 'Explore', '#60a5fa', ['explore', 'fit']],
       ['pushpull', 'Push/pull', '#fb923c', ['tweezer', 'afm', 'hand', 'slingshot']],
       ['build', 'Build', '#34d399', ['place', 'erase', 'undo']],
+      ['radiation', 'Radiation', '#facc15', ['source', 'geiger', 'chamber']], // subatomic 3.13, 3.28
     ],
   );
   assert.ok(Object.isFrozen(CONTEXTS) && CONTEXTS.every((c) => Object.isFrozen(c.items)));
@@ -39,7 +40,7 @@ test('every Tool is in exactly one context; a non-Tool control is in none (Req 3
   const inContext = TOOLBAR_ITEMS.filter((it) => contextOf(it.key)).map((it) => it.key);
   assert.deepEqual(inContext, [
     ...['explore', 'fit', 'tweezer', 'afm', 'hand', 'slingshot'],
-    ...['place', 'erase', 'undo'],
+    ...['place', 'erase', 'undo', 'source', 'geiger', 'chamber'],
   ]);
   for (const k of ['lab', 'pause', 'developer', 'bogus', '', null])
     assert.equal(contextOf(k), null);
@@ -50,7 +51,7 @@ test('the row draws the groups in the item order, a separator before each later 
   assert.deepEqual(keys(row), keys(TOOLBAR_ITEMS), 'drawn order = roving order');
   assert.deepEqual(
     row.filter((it) => it.sep).map((it) => it.key),
-    ['explore', 'tweezer', 'place', 'lab', 'hot', 'reset', 'audio', 'developer'],
+    ['explore', 'tweezer', 'place', 'source', 'lab', 'hot', 'reset', 'audio', 'developer'],
     'the Explore group is set off from the Brand_Button that leads (task 29.2)',
   );
   const { lead, groups, rest } = contextGroups(TOOLBAR_ITEMS);
@@ -61,8 +62,9 @@ test('the row draws the groups in the item order, a separator before each later 
       ['explore', ['explore', 'fit']],
       ['pushpull', ['tweezer', 'afm', 'hand', 'slingshot']],
       ['build', ['place', 'erase', 'undo']],
+      ['radiation', ['source', 'geiger', 'chamber']],
     ],
-    'Build holds Place (task 30.1), Erase, and Undo (task 30.2)',
+    'Build holds Place (task 30.1), Erase, and Undo (task 30.2); Radiation its Tools (3.13) and the chamber (3.28)',
   );
   assert.equal(rest[0].key, 'lab');
   // Out-of-order input is drawn in context order; the given items are not changed.

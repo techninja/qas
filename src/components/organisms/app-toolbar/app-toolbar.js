@@ -4,7 +4,7 @@
  * Icon_Set glyphs and shows the active Tool.
  *
  *   <app-toolbar drawer="developerDrawer">
- *     <div data-tb-popover="place">…Element_Palette…</div> (also `brand`, `panes`)
+ *     <div data-tb-popover="place">…Element_Palette…</div> (also `brand`, `panes`, `source`)
  *   </app-toolbar>
  *
  * - Tools: the Explore_Tool, the grab Tools, and the Slingshot select
@@ -20,7 +20,8 @@
  *   a popover holding the `data-tb-popover="brand"` child (appToolbarBrand.js).
  * - State the page mirrors in: `paused`, `audio`, `audioArmed`, `drawerOpen`, `panelsHidden`,
  *   `panelsClosed`, `fullscreen`, `fullscreenSupported` (false omits the Fullscreen_Toggle),
- *   `cloudMode` (the Cloud_Mode face), `cloudsWhy` (why it is disabled, 31.2), and `canUndo`.
+ *   `cloudMode` (the Cloud_Mode face), `cloudsWhy` (why it is disabled, 31.2), `canUndo`,
+ *   `radiationWhy` (Radiation controls disabled, subatomic 3.13), `cloudChamber` (3.28).
  * - Position, autohide, and a set Toolbar_Labels setting persist as
  *   `ui.toolbar` `{ x, y, autohide, labels? }`; `x < 0` is docked (centred
  *   on the top edge, the first-load default). The labels show by default
@@ -90,10 +91,9 @@ export default define({
   /** Hide after `idleMs` with no pointer input (Req 2.3); persisted. */
   autohide: { value: TOOLBAR_DEFAULTS.autohide, observe: (host) => reveal(host) },
   idleMs: AUTOHIDE_MS,
-  /** False while autohidden. */
-  shown: true,
+  shown: true, // false while autohidden
   dragging: false,
-  /** Open popover (`brand`, `panes`, `place`, `more` the overflow), '' when closed. */
+  /** Open popover (`brand`, `panes`, `place`, `source`, `more` the overflow), '' when closed. */
   popover: '',
   /** Space-separated keys of the controls in the Toolbar_Overflow ('' = all on the row). */
   overflow: '',
@@ -103,8 +103,7 @@ export default define({
   tool: DEFAULT_TOOL,
   /** The Device_Default_Tool the Tool_Chip returns to; the page sets it (Req 28, 38.17). */
   defaultTool: DEFAULT_TOOL,
-  /** The Element_Palette's chosen element, on the Tool_Chip with the Place_Tool (task 30). */
-  element: '',
+  element: '', // the Element_Palette's chosen element, on the Tool_Chip with the Place_Tool (30)
   canUndo: false, // Edit_Undo has an edit to undo: the Undo button is enabled (task 30.2)
   /** The Primary_Pointer is fine; the page sets it once (`devicePointer`, Req 28.7). */
   pointerFine: true,
@@ -125,8 +124,9 @@ export default define({
   fullscreen: false,
   cloudMode: DEFAULT_CLOUD_MODE, // the Cloud_Mode drawn: the `clouds` button face (Req 30.24)
   cloudsWhy: '', // why clouds cannot draw, '' while they can: disables `clouds` (Req 41.2)
-  /** Id of the drawer the developer button opens (its `aria-controls`). */
-  drawer: '',
+  radiationWhy: '', // why the Radiation Tools cannot run (layer off): disables them (3.13)
+  cloudChamber: false, // the Cloud_Chamber_View is on: the `chamber` toggle is pressed (3.28)
+  drawer: '', // id of the drawer the developer button opens (its `aria-controls`)
   /** A `createTrapTool()` instance; one is created on connect when unset. */
   trapTool: {
     value: null,

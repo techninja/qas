@@ -102,7 +102,15 @@ test('registry: tweezer cap in piconewtons, AFM cap in the 1–4 nN rupture rang
   assert.ok(Math.sqrt(H.k / 1.008) * DT_FS <= 0.1, `ω·DT ${Math.sqrt(H.k / 1.008) * DT_FS}`);
   assert.equal(H.zeta, 1);
   assert.ok(!('zeta' in T) && !('zeta' in A), 'the tweezer and the AFM_Tip are undamped');
-  assert.deepEqual(TOOL_IDS, ['explore', 'tweezer', 'afm', 'hand', 'slingshot', 'place', 'erase']);
+  assert.deepEqual(TOOL_IDS, [
+    ...['explore', 'tweezer', 'afm', 'hand', 'slingshot', 'place', 'erase'],
+    ...['source', 'geiger'], // the Radiation Tools (subatomic task 3.13)
+  ]);
+  for (const [id, name] of [
+    ['source', 'Radioactive_Source'],
+    ['geiger', 'Geiger_Counter'],
+  ])
+    assert.deepEqual([toolDef(id)?.name, toolOf(id)], [name, null], 'selectable, no Trap');
   assert.equal(toolDef('slingshot'), SLINGSHOT_TOOL);
   // Explore (task 29.1), Place (task 30.1), and Erase (task 30.2): selectable, with no Trap.
   assert.deepEqual([toolDef('explore'), toolOf('explore')], [EXPLORE_TOOL, null]);

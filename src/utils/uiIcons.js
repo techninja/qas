@@ -21,6 +21,7 @@
  * @module utils/uiIcons
  */
 import { GALLERY_ICONS } from './uiIconsGallery.js';
+import { RADIATION_ICONS } from './uiIconsRadiation.js';
 
 export const UI_ICONS = Object.freeze({
   /** Brand_Button (task 29.2): the caret beside the Ψ² mark; the About_Sheet opens under it. */
@@ -47,6 +48,7 @@ export const UI_ICONS = Object.freeze({
   erase: 'eraser',
   /** Edit_Undo (task 30.2): an arrow turning back, undo the last add or erase. */
   undo: 'undo-2',
+  ...RADIATION_ICONS, // the Radiation context (subatomic task 3.13, uiIconsRadiation.js)
 
   // ── Default_Tools: controls ──────────────────────────────────────────
   /** Lab_Gallery opener (was the 🧪 Lab button). */

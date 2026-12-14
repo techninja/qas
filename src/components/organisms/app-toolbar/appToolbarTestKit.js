@@ -50,6 +50,7 @@ export async function setup() {
     'app-toolbar-brand',
     'app-toolbar-palette',
     'app-toolbar-palette-centre',
+    'app-toolbar-radiation',
     'app-toolbar-audio',
   ];
   await Promise.all(sheets.map(load)); // appended in components.css order

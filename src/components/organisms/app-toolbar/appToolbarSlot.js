@@ -3,8 +3,9 @@
  * host's own children are moved into their popovers by their
  * `data-tb-popover` key: `brand` into the About_Sheet's body
  * (`[data-tb-about-body]`, appToolbarBrand.js, task 29.2), `panes` into the
- * Panels_Menu (`[data-tb-panes]`, task 29.3), and `place` into the
- * Element_Palette (`[data-tb-palette]`, task 30.1):
+ * Panels_Menu (`[data-tb-panes]`, task 29.3), `place` into the
+ * Element_Palette (`[data-tb-palette]`, task 30.1), and `source` into the
+ * Radioactive_Source's palette (`[data-tb-source]`, subatomic task 3.13):
  *
  *   <app-toolbar><div data-tb-popover="place">…palette…</div></app-toolbar>
  *
@@ -39,7 +40,8 @@ const popoverOf = (n) => (n instanceof Element ? n.getAttribute('data-tb-popover
  * Move the host's content children into their popover, or hold them until
  * the popovers have rendered: `brand` into the About_Sheet, `panes` into
  * the Panels_Menu (task 29.3), `place` into the Element_Palette (task
- * 30.1). Any other child is removed, with one warning naming its key.
+ * 30.1), `source` into the source palette (subatomic task 3.13). Any other
+ * child is removed, with one warning naming its key.
  * @param {HTMLElement} host
  */
 export function adopt(host) {
@@ -49,13 +51,14 @@ export function adopt(host) {
   const about = root?.querySelector(':scope > [data-tb-about] > [data-tb-about-body]');
   const panes = root?.querySelector(':scope > [data-tb-panes]');
   const place = root?.querySelector(':scope > [data-tb-palette]');
-  if (!about || !panes || !place) {
+  const source = root?.querySelector(':scope > [data-tb-source]');
+  if (!about || !panes || !place || !source) {
     pending.set(host, keep);
     return;
   }
   pending.delete(host);
   /** @type {Record<string, Element>} */
-  const into = { brand: about, panes, place };
+  const into = { brand: about, panes, place, source };
   for (const n of keep) {
     const key = popoverOf(n);
     const box = key !== null && Object.hasOwn(into, key) ? into[key] : null;

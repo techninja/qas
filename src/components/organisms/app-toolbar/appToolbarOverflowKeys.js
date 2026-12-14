@@ -14,6 +14,12 @@
  *   the row and the Force_Hand, the Slingshot, and Explore stay with them.
  *   Edit_Undo (`undo`, task 30.2), the one Build control that may move,
  *   ranks after them, so the Build group splits only where nothing else can.
+ *   The Radiation Tools (subatomic task 3.13) are loose too and rank first
+ *   of the context controls, after the Cloud_Chamber_View toggle (`chamber`,
+ *   task 3.28), then the Geiger_Counter and the Radioactive_Source: on a
+ *   phone row the whole Radiation group goes into the "more" menu before
+ *   Fit_View, and on a tablet it stays whole while any non-Tool control can
+ *   make room.
  *   The Brand_Button (task 29.2) moves after every other non-Tool control
  *   and before Fit_View, so only a phone row loses it; it then leads the
  *   "more" menu. The Panels_Menu item (`panes`, shown only while a panel is
@@ -32,13 +38,13 @@ export const MORE_ID = 'toolbarMore';
 
 /** The order controls move into the overflow: the first key moves first. */
 export const OVERFLOW_ORDER = Object.freeze(
-  'labels autohide developer clouds panels panes fullscreen audio clear reset spark cold hot lab step brand fit tweezer afm undo'.split(
+  'labels autohide developer clouds panels panes fullscreen audio clear reset spark cold hot lab step brand chamber geiger source fit tweezer afm undo'.split(
     ' ',
   ),
 );
 
-/** The Tools that may move into the overflow, last of all (task 30.1). */
-export const LOOSE_TOOLS = Object.freeze(['tweezer', 'afm']);
+/** The Tools that may move into the overflow, last of all (tasks 30.1, subatomic 3.13). */
+export const LOOSE_TOOLS = Object.freeze(['geiger', 'source', 'tweezer', 'afm']);
 
 /** @typedef {{ key: string, kind?: string, sep?: boolean }} RowItem */
 /**

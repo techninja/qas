@@ -4,22 +4,22 @@
  *
  * Kinds:
  * - `tool`    a selectable Tool (a TOOL_IDS id in `#sim/trapTool.js`), `aria-pressed` while
- *             active (Req 4.3, 4.5); the Place_Tool also opens its palette (`aria-expanded`).
- * - `action`  a button firing `toolbar-action` with its key; pause, the
- *             Fullscreen_Toggle and the Cloud_Mode button (toolbarClouds.js)
- *             swap icon and name with the state, not `aria-pressed` (Req 25.5).
+ *             active (Req 4.3, 4.5); a TOOL_POPOVERS Tool also opens its palette (`aria-expanded`).
+ * - `action`  a button firing `toolbar-action` with its key; pause, the Fullscreen_Toggle and
+ *             the Cloud_Mode button swap icon and name with the state, not `aria-pressed`.
  * - `toggle`  an action whose on/off state is `aria-pressed`.
  * - `popover` an action that also opens the toolbar popover (`aria-expanded`).
  * - `drawer`  an action that opens a drawer (`aria-expanded`).
  * Every `icon` is a key of `UI_ICONS`; `sep` starts a new visual group; `requires` names a
  * ToolbarView flag the item shows only while true (`shownItems`): `fullscreenSupported`, or
  * `panelsClosed` for the Panels_Menu (`toolbarPanes.js`). The Brand_Button leads, then the
- * Interaction_Context items (`toolbarContexts.js`; Build's: toolbarBuild.js) in context order.
+ * Interaction_Context items (toolbarContexts.js; toolbarBuild.js, toolbarRadiation.js).
  * @module utils/toolbarItems
  */
 import { CLOUD_ICONS, CLOUD_LABELS, cloudFace } from '#utils/toolbarClouds.js';
 import { PANES_ITEM } from '#utils/toolbarPanes.js';
-import { BUILD_ITEMS, PLACE_KEY, buildFace } from '#utils/toolbarBuild.js';
+import { BUILD_ITEMS, buildFace, toolPopoverId } from '#utils/toolbarBuild.js';
+import { RADIATION_ITEMS, radiationFace } from '#utils/toolbarRadiation.js';
 import { AUDIO_ITEM, audioFace } from '#utils/toolbarAudio.js';
 
 export { CLOUD_ICONS, CLOUD_LABELS };
@@ -34,13 +34,13 @@ export { CLOUD_ICONS, CLOUD_LABELS };
  * is closed (Req 40.5); `fullscreen(Supported)` the Fullscreen_Toggle state (Req 25);
  * `cloudMode` the Cloud_Mode drawn (Req 31.25; absent or unknown: Combined); `labels` whether
  * the Toolbar_Labels show (Req 38.1); `defaultTool` and `element` feed the Tool_Chip;
- * `canUndo` enables Edit_Undo (task 30.2); `cloudsWhy` disables Cloud_Mode (Req 41.2);
- * `audioArmed` gives the Audio toggle its armed face while `audio` is off (toolbarAudio.js).
+ * `canUndo` enables Edit_Undo (task 30.2); `cloudsWhy` disables Cloud_Mode (Req 41.2) and
+ * `radiationWhy` the Radiation Tools; `audioArmed` gives Audio its armed face (toolbarAudio.js).
  * @typedef {{ tool: string, audio: boolean, paused: boolean, autohide: boolean,
  *   popover: string, drawerOpen: boolean, panelsHidden?: boolean, fullscreen?: boolean,
  *   fullscreenSupported?: boolean, cloudMode?: string, labels?: boolean, canUndo?: boolean,
  *   defaultTool?: string, element?: string, panelsClosed?: boolean,
- *   cloudsWhy?: string, audioArmed?: boolean }} ToolbarView
+ *   cloudsWhy?: string, audioArmed?: boolean, radiationWhy?: string }} ToolbarView
  */
 /**
  * @typedef {{ icon: string, label: string, pressed?: boolean, expanded?: boolean,
@@ -68,6 +68,7 @@ export const TOOLBAR_ITEMS = Object.freeze(
       label: 'Slingshot: drag an atom to pull back, release to fire it',
     },
     ...BUILD_ITEMS,
+    ...RADIATION_ITEMS,
     { key: 'lab', kind: 'action', icon: 'lab', label: 'Lab experiments', sep: true },
     { key: 'hot', kind: 'action', icon: 'hot', label: 'Heat the bath', sep: true },
     { key: 'cold', kind: 'action', icon: 'cold', label: 'Cool the bath to room temperature' },
@@ -130,7 +131,7 @@ export function toolbarFace(item, v) {
   /** @type {ItemFace} */
   const f = { icon: item.icon, label: item.label, disabled: false };
   if (item.kind === 'tool') f.pressed = v.tool === item.key;
-  if (item.kind === 'popover' || item.key === PLACE_KEY) f.expanded = v.popover === item.key;
+  if (item.kind === 'popover' || toolPopoverId(item.key)) f.expanded = v.popover === item.key;
   if (item.kind === 'drawer') f.expanded = Boolean(v.drawerOpen);
   const [flag, on, off] = TOGGLES[item.key] ?? [];
   if (flag) return { ...f, pressed: Boolean(v[flag]), icon: v[flag] ? on : off };
@@ -143,7 +144,7 @@ export function toolbarFace(item, v) {
       return { ...f, ...cloudFace(v.cloudMode, v.cloudsWhy) };
     case 'step':
       return v.paused ? f : { ...f, disabled: true, label: `${item.label} (pause first)` };
-    default: // the Build items' faces (toolbarBuild.js) and the Audio toggle's (toolbarAudio.js)
-      return buildFace(audioFace(f, item.key, v), item.key, v);
+    default: // the Build, Radiation, and Audio faces (toolbarBuild.js, -Radiation.js, -Audio.js)
+      return radiationFace(buildFace(audioFace(f, item.key, v), item.key, v), item.key, v);
   }
 }

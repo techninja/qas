@@ -68,14 +68,14 @@ describe('Panels_Menu', () => {
     const b = paneItem();
     const attrs = ['aria-label', 'aria-controls', 'aria-expanded'].map((a) => b.getAttribute(a));
     expect(attrs).to.deep.equal(['Panels menu: reopen a closed panel', 'toolbarPanes', 'false']);
+    // 1600 px: the whole row fits (1440 px until the Radiation group, subatomic task 3.13; at
+    // 1280 px the Hide_All_Toggle and the item, ranked right after it, overflow).
+    await setWidth(el, 1600, 900);
     expect(Math.min(box(b).width, box(b).height)).to.be.at.least(44);
-    // 1440 px: the whole row fits (at 1280 px the Hide_All_Toggle overflows since Erase and
-    // Undo, task 30.2, and the item, ranked right after it, stays on the row).
-    await setWidth(el, 1440, 900);
     const row = keysIn(root.querySelector('.tb-tools'));
     expect(
       [row[row.indexOf('panels') + 1], el.overflow.includes('panes')],
-      'on the 1440 px row',
+      'on the 1600 px row',
     ).to.deep.equal(['panes', false]);
     await setWidth(el, 1280, 800);
   });
@@ -124,6 +124,8 @@ describe('Panels_Menu', () => {
   });
 
   it('closes from the keyboard and from the menu, handing focus to the item', async () => {
+    // On the row: at 1280 px the item sits in "more" since the Radiation group (subatomic 3.13).
+    await setWidth(el, 1600, 900);
     panel('energy').querySelector('[data-fp-close]').focus();
     await sendKeys({ press: 'Enter' });
     await settle();
@@ -139,6 +141,7 @@ describe('Panels_Menu', () => {
       '',
       paneItem(),
     ]);
+    await setWidth(el, 1280, 800);
   });
 
   it('keeps H and the Hide_All_Toggle working; a closed panel stays closed, a reopen shows at once', async () => {

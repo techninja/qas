@@ -27,8 +27,8 @@ describe('app-toolbar keyboard', () => {
   const focused = () => /** @type {HTMLElement} */ (document.activeElement)?.dataset?.toolbarItem;
 
   it('keeps one tab stop and moves it with the arrow keys, Home, and End', async () => {
-    // 1440 px: the whole row fits with no overflow (at 1280 px Labels and Autohide overflow, task 30.1).
-    const { root } = await mountAt(1440, undefined, 900);
+    // 1600 px: the whole row fits with no overflow (1440 px until the Radiation group, task 3.13).
+    const { root } = await mountAt(1600, undefined, 900);
     expect(tabStops(root).map((b) => b.dataset.toolbarItem)).to.deep.equal([FIRST]);
     expect(FIRST, 'the Brand_Button leads (task 29.2)').to.equal('brand');
     item(root, FIRST).focus();
@@ -50,6 +50,12 @@ describe('app-toolbar keyboard', () => {
     expect(focused(), 'the Erase_Tool (task 30.2)').to.equal('erase');
     await sendKeys({ press: 'ArrowRight' });
     expect(focused(), 'Undo, a stop while disabled too (aria-disabled)').to.equal('undo');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(focused(), 'into the Radiation group (subatomic task 3.13)').to.equal('source');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(focused()).to.equal('geiger');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(focused(), 'the Cloud_Chamber_View toggle (task 3.28)').to.equal('chamber');
     await sendKeys({ press: 'ArrowRight' });
     expect(focused()).to.equal('lab');
     await sendKeys({ press: 'End' });
@@ -118,12 +124,19 @@ describe('app-toolbar keyboard', () => {
     await sendKeys({ press: 'Enter' });
     await settle();
     // The Brand_Button (task 29.2), Place (task 30.1), Erase, and Undo (task 30.2) took row
-    // places; the retired Spawn item gave one back (task 34.1), so Cool is on the row: Spark leads.
+    // places; the retired Spawn item gave one back (task 34.1); the Radiation group's two Tools
+    // (subatomic task 3.13) moved Heat and Cool, and its chamber toggle (task 3.28) Lab, so Lab leads.
     expect([pop.hidden, more.getAttribute('aria-expanded'), focused()]).to.deep.equal([
       false,
       'true',
-      'spark',
+      'lab',
     ]);
+    await sendKeys({ press: 'ArrowDown' });
+    expect(focused()).to.equal('hot');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(focused()).to.equal('cold');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(focused()).to.equal('spark');
     await sendKeys({ press: 'ArrowDown' });
     expect(focused()).to.equal('reset');
     await sendKeys({ press: 'ArrowDown' });
@@ -137,8 +150,8 @@ describe('app-toolbar keyboard', () => {
     await sendKeys({ press: 'End' });
     expect(focused()).to.equal('autohide');
     await sendKeys({ press: 'ArrowDown' });
-    expect(focused(), 'wraps inside the popover').to.equal('spark');
-    for (let i = 0; i < 4; i++) await sendKeys({ press: 'ArrowDown' });
+    expect(focused(), 'wraps inside the popover').to.equal('lab');
+    for (let i = 0; i < 7; i++) await sendKeys({ press: 'ArrowDown' });
     await sendKeys({ press: 'Enter' });
     await settle();
     expect(actions).to.deep.equal([{ action: 'developer' }]);
@@ -148,7 +161,7 @@ describe('app-toolbar keyboard', () => {
     expect(
       tabStops(root).map((b) => b.dataset.toolbarItem ?? 'more'),
       'the row stop is the more button',
-    ).to.deep.equal(['more', 'spark']);
+    ).to.deep.equal(['more', 'lab']);
     await sendKeys({ press: 'Escape' });
     await settle();
     expect([pop.hidden, document.activeElement]).to.deep.equal([true, more]);

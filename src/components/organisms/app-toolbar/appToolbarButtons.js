@@ -18,7 +18,7 @@ import { html } from 'hybrids';
 import { toolbarFace } from '#utils/toolbarItems.js';
 import { itemText } from '#utils/toolbarText.js';
 import { PANES_ID, PANES_KEY } from '#utils/toolbarPanes.js';
-import { PALETTE_ID } from '#utils/toolbarPlace.js';
+import { toolPopoverId } from '#utils/toolbarPlace.js';
 import { MORE_ID, MORE_KEY } from './appToolbarOverflowKeys.js';
 
 /** @typedef {import('#utils/toolbarItems.js').ToolbarItem} ToolbarItem */
@@ -38,7 +38,9 @@ export function item(host, it, h, tab) {
   const f = toolbarFace(it, host);
   const text = html`${label(itemText(it.key, host))}<span class="tb-text">${f.label}</span>`;
   if (f.pressed !== undefined) {
-    // The Place_Tool is also expanded while its Element_Palette is open (task 30.1).
+    // A Tool with a palette (the Place_Tool, task 30.1; the Radioactive_Source, subatomic
+    // task 3.13) is also expanded while it is open; a Radiation Tool is disabled, and says
+    // why, while the scene has the Subatomic_Layer off (toolbarRadiation.js).
     const pops = f.expanded !== undefined;
     return html`
       <button
@@ -50,9 +52,10 @@ export function item(host, it, h, tab) {
         aria-label="${f.label}"
         title="${f.label}"
         aria-pressed="${String(f.pressed)}"
+        aria-disabled="${f.disabled ? 'true' : null}"
         data-armed="${f.armed}"
         aria-expanded="${pops ? String(f.expanded) : null}"
-        aria-controls="${pops ? PALETTE_ID : null}"
+        aria-controls="${pops ? toolPopoverId(it.key) : null}"
         onclick="${h.click}"
       >
         ${glyph(f.icon)}${text}
