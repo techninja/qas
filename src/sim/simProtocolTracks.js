@@ -27,6 +27,15 @@ export const TRACK_FLAG = Object.freeze({
   ANNIHILATION: 8,
   CAPTURE: 16,
 });
+/**
+ * The particle kind code (`PARTICLE_KINDS`: 1 electron, 2 positron, 3 α, 5
+ * proton) sits in a vertex's flags above the event bits (`tracks::TV_KIND_SHIFT`,
+ * task 3.28), so a track born and ended within one frame, which the particle
+ * block never lists, still has its kind.
+ */
+export const TRACK_KIND_SHIFT = 8;
+/** The kind code of a vertex with `flags`. @param {number} flags */
+export const trackKind = (flags) => (flags >>> TRACK_KIND_SHIFT) & 0xff;
 /** Photon_Ray (`get_photon_rays`, `tracks::RAY_STRIDE`): x0, y0, z0, x1, y1, z1 (pm), e (eV), flags. */
 export const RAY_STRIDE = 8;
 /** Field offsets inside a Photon_Ray. */

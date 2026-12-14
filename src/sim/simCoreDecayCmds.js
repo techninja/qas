@@ -12,7 +12,7 @@
  */
 import { BREAKUP_COMMANDS } from './simCoreBreakup.js';
 /** The reads here, which the event log does not record (`simCore.js` READS). */
-export const DECAY_READS = ['decayLog', 'breakups'];
+export const DECAY_READS = ['decayLog', 'decayInfo', 'breakups'];
 
 /** f64 per Decay_Event (`decay::DECAY_EVENT_STRIDE`). */
 export const DECAY_STRIDE = 19;
@@ -105,5 +105,11 @@ export const DECAY_COMMANDS = {
    * decayed. Stamped `atFrame: k`, it reads the events of the step to frame k.
    */
   decayLog: (c) => Array.from(c.wasm.wasm_decay_log()),
+  /**
+   * Read: `{ scale }`, the Decay_Clock factor now: 1 after a load (the real
+   * half-lives), a scene's own from its load (task 3.11, `scenes.rs`
+   * `SCENE_LAYERS`), or the last `decayScale`.
+   */
+  decayInfo: (c) => ({ scale: c.wasm.wasm_get_decay_scale() }),
   ...BREAKUP_COMMANDS,
 };

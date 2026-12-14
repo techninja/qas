@@ -18,7 +18,7 @@ import {
   snapshotLen,
 } from './simProtocol.js';
 import { WB } from './simCoreReads.js';
-import { takeTracks } from './simCoreTracks.js';
+import { takeTracks, trackDelivery } from './simCoreTracks.js';
 
 const MAX_TRANSITIONS = 512;
 const NO_PARTICLES = new Float64Array(0);
@@ -78,14 +78,16 @@ function fillHeader(f, st, n, nb, nTrans, ne, off, on, g) {
 }
 
 /**
- * Build the next snapshot: returns its length and a fill function that
- * writes it into a Float64Array of at least that length. Bond events since
- * the previous snapshot are handed over and cleared.
+ * Build the next snapshot: returns its length, a fill function that writes
+ * it into a Float64Array of at least that length, and its Track_Delivery
+ * (`tracks`, null without vertices or rays). Bond events since the previous
+ * snapshot are handed over and cleared.
  * @param {any} c  Core context.
  */
 export function snapshot(c) {
   const { wasm, st, slotToId } = c;
   const g = { ...gather(wasm, c.memory), tracks: tracksOf(c) };
+  const tracks = trackDelivery(c, g.tracks); // the same blocks for the ordered channel (3.28)
   const n = g.slots.length;
   const nb = g.bonds.length / WB;
   const ne = c.events.length / EVENT_STRIDE;
@@ -127,5 +129,5 @@ export function snapshot(c) {
     f.set(g.tracks.verts, o + g.parts.length); // the track vertices and Photon_Rays (task 3.27)
     f.set(g.tracks.rays, o + g.parts.length + g.tracks.verts.length);
   };
-  return { len, fill };
+  return { len, fill, tracks };
 }

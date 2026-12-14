@@ -26,6 +26,7 @@ import { bindControls } from '#sim/wasmBridgeControls.js';
 import { createSimClient, workerPort } from '#sim/simClient.js';
 import { bridge, dropPending, syncPaused } from '#sim/wasmBridgeState.js';
 import { stepPhysicsWasm } from '#sim/wasmBridgeMirror.js';
+import { notifyTrackDelivery } from '#sim/snapshotTick.js';
 export { createControls, bindControls, wasmControls } from '#sim/wasmBridgeControls.js';
 export { createViews, OBS, OBS_LEN, TRANSITION_STRIDE } from '#sim/wasmBridgeViews.js';
 export * from '#sim/wasmBridgeCommands.js';
@@ -72,6 +73,7 @@ export async function initWasm(onReady, hooks = {}) {
   try {
     const client = createSimClient(workerPort(await spawnWorker()), { onStage });
     bridge.client = client;
+    client.onTracks(notifyTrackDelivery); // every Snapshot's tracks, none skipped (task 3.28)
     bindControls(client.kernelProxy(), {
       step: () => {
         syncPaused();

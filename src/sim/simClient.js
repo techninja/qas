@@ -54,6 +54,8 @@ export function createSimClient(port, opts = {}) {
     },
     /** @type {Set<(s: any) => void>} */
     statsListeners: new Set(),
+    /** @type {Set<(d: import('./simCoreTracks.js').TrackDelivery) => void>} */
+    trackListeners: new Set(),
     local: { config: '', configs: /** @type {string[]} */ ([]), align: false, configPending: 0 },
     /** @type {(s: any) => void} */
     readyResolve: () => {},
@@ -123,6 +125,8 @@ export function createSimClient(port, opts = {}) {
     stats: () => s.stats,
     /** @param {(s: any) => void} cb */
     onStats: (cb) => (s.statsListeners.add(cb), () => s.statsListeners.delete(cb)),
+    /** Every Track_Delivery of the current epoch, in order (task 3.28). @param {(d: any) => void} cb */
+    onTracks: (cb) => (s.trackListeners.add(cb), () => s.trackListeners.delete(cb)),
     configs: () => local.configs.slice(),
     config: () => local.config,
     align: () => local.align,

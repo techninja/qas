@@ -59,6 +59,37 @@ export function takeTracks(c) {
   return out;
 }
 
+/**
+ * @typedef {{ epoch: number, frame: number, n: number, trackVerts: Float64Array,
+ *   nTrackVerts: number, photonRays: Float64Array, nPhotonRays: number }} TrackDelivery
+ */
+/**
+ * The Track_Delivery of a snapshot whose taken record `t` (`takeTracks`,
+ * with its counts `nv` and `nr`) holds vertices or rays (task 3.28): the
+ * same two blocks as the snapshot, as typed arrays the publisher posts on
+ * the ordered message channel (`simWorkerPublish.js`), so the page reads
+ * every snapshot's vertices even when its newest-snapshot read skips one.
+ * Null, allocating nothing, when both are empty. `n` numbers the epoch's
+ * deliveries from 0, so the page can tell a lost one. Display data only:
+ * no reply, no log, no kernel call, and the snapshot blocks are unchanged.
+ * @param {any} c @param {{ verts: number[], rays: number[], nv: number, nr: number }} t
+ * @returns {TrackDelivery | null}
+ */
+export function trackDelivery(c, t) {
+  if (t.nv + t.nr === 0) return null;
+  const st = c.st;
+  if (st.trackDeliveries?.epoch !== st.epoch) st.trackDeliveries = { epoch: st.epoch, n: 0 };
+  return {
+    epoch: st.epoch,
+    frame: st.frame,
+    n: st.trackDeliveries.n++,
+    trackVerts: Float64Array.from(t.verts),
+    nTrackVerts: t.nv,
+    photonRays: Float64Array.from(t.rays),
+    nPhotonRays: t.nr,
+  };
+}
+
 /** The reads of this module: not logged (`simCore.js` READS). */
 export const TRACK_READS = ['trackVerts', 'photonRays', 'trackInfo'];
 

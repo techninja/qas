@@ -8,7 +8,7 @@ import { tripleReader } from './simProtocol.js';
 /**
  * Apply one worker message to the client state `s`.
  * @param {any} s  Client state: pending, reader, posted, postedCount, stats,
- *   statsListeners, local, readyResolve, readyReject, isReady, onStage, shared.
+ *   statsListeners, trackListeners, local, readyResolve, readyReject, isReady, onStage, shared.
  * @param {{ post: (m: any) => void }} port
  * @param {(msg: string) => void} onError
  * @param {any} m
@@ -42,6 +42,10 @@ export function onWorkerMessage(s, port, onError, m) {
       s.posted = new Float64Array(m.buf);
       s.postedCount++;
       port.post({ type: 'snapAck' });
+      break;
+    case 'tracks': // a snapshot's track blocks, every one in order (subatomic task 3.28)
+      if (m.epoch !== s.epoch) break;
+      for (const cb of s.trackListeners) cb(m);
       break;
     case 'stats':
       s.stats = { status: m.status, products: m.products };

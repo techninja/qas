@@ -42,3 +42,36 @@ export function notifySnapshot(snap) {
 
 /** Number of listeners (tests). */
 export const snapshotListenerCount = () => listeners.size;
+
+/** @typedef {(d: import('#sim/simCoreTracks.js').TrackDelivery) => void} TrackListener */
+/** @type {Set<TrackListener>} */
+const trackListeners = new Set();
+
+/**
+ * Run `fn` for every Track_Delivery (subatomic task 3.28): the track
+ * vertices and Photon_Rays of each Snapshot the worker published, every one
+ * in order, including a Snapshot the newest-only mirror above never read.
+ * The Track_Buffer and the Geiger_Counter read their vertices here, so none
+ * is lost. While the Subatomic_Layer is off no delivery arrives.
+ * @param {TrackListener} fn
+ * @returns {() => void} unsubscribe
+ */
+export function onTrackDelivery(fn) {
+  trackListeners.add(fn);
+  return () => void trackListeners.delete(fn);
+}
+
+/**
+ * Run the Track_Delivery listeners (the client's `onTracks`, wired at boot
+ * in wasmBridge.js); a throwing listener is logged and skipped.
+ * @param {import('#sim/simCoreTracks.js').TrackDelivery} d
+ */
+export function notifyTrackDelivery(d) {
+  for (const fn of trackListeners) {
+    try {
+      fn(d);
+    } catch (e) {
+      console.warn('[qas] track delivery listener failed:', e);
+    }
+  }
+}

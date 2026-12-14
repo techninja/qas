@@ -3,7 +3,8 @@
  * task 3.2, Req 8.3, 8.9, 9.1) on the real vendored wasm: the worker sets
  * the Decay_Clock as `qas_sim --decay-scale` does, atom_builder's ³H decays
  * β⁻ to ³He⁺ at the same frame, and the read returns the CLI `DE` line bit
- * for bit. Reads (`decayLog`, `ledger`) stay out of the event log.
+ * for bit. The `decayInfo` read gives the factor a scene load sets (task
+ * 3.11). Reads (`decayLog`, `decayInfo`, `ledger`) stay out of the event log.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,8 +42,29 @@ test('the Decay_Event layout and names follow the kernel', () => {
     assert.equal(name === 'stride' ? DECAY_STRIDE : DECAY_COLUMNS.indexOf(name), k, name);
   assert.deepEqual(
     [DECAY_MODES[5], DECAY_MODES[9], DECAY_READS],
-    ['n', 'p', ['decayLog', 'breakups']],
+    ['n', 'p', ['decayLog', 'decayInfo', 'breakups']],
   );
+});
+
+test('decayInfo reads the Decay_Clock a scene load sets (task 3.11)', () => {
+  const core = createSimCore(kernel, () => out.memory);
+  const info = () => {
+    let v;
+    core.submit({ type: 'decayInfo' }, (r) => (v = r));
+    return v;
+  };
+  const clocks = [];
+  for (const id of ['atom_builder', 'tritium_decay', 'decay_chain']) {
+    core.submit({ type: 'loadScene', id, idBase: 100 });
+    clocks.push(info());
+  }
+  assert.deepEqual(clocks, [{ scale: 1 }, { scale: 4.32e20 }, { scale: 1.33e19 }]);
+  core.submit({ type: 'decayScale', scale: 0 });
+  assert.deepEqual(info(), { scale: 0 }, 'a decayScale replaces the scene clock');
+  /** @type {string[]} */
+  let logged = [];
+  core.submit({ type: 'eventLog' }, (v) => (logged = v.map((/** @type {any} */ e) => e.cmd.type)));
+  assert.ok(!logged.includes('decayInfo'), 'the read is not logged');
 });
 
 test('decayScale sets the Decay_Clock and decayLog reads the CLI DE line bit for bit', () => {

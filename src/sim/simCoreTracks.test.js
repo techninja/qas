@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import * as kernel from '../vendor/wasm-kernel/wasm_kernel.js';
 import { createSimCore } from './simCore.js';
 import { RAY_F, RAY_FLAG, RAY_STRIDE, TRACK_F, TRACK_FLAG, TRACK_STRIDE } from './simProtocol.js';
+import { TRACK_KIND_SHIFT, trackKind } from './simProtocol.js';
 import { createTripleBuffer, decodeSnapshot, tripleReader, tripleWriter } from './simProtocol.js';
 
 const WASM = fileURLToPath(new URL('../vendor/wasm-kernel/wasm_kernel_bg.wasm', import.meta.url));
@@ -99,7 +100,12 @@ test('rangeScale sets the Range_Scale until the next load; trackInfo counts', ()
   const v = ask(core, { type: 'trackVerts' });
   const last = v.slice(-TRACK_STRIDE);
   assert.ok(last[TRACK_F.KE] > 4990, 'the medium off: the α keeps its energy to its diagonal');
-  assert.equal(last[TRACK_F.FLAGS], TRACK_FLAG.END);
+  assert.equal(
+    last[TRACK_F.FLAGS],
+    TRACK_FLAG.END | (3 << TRACK_KIND_SHIFT),
+    'an α end (task 3.28)',
+  );
+  assert.equal(trackKind(last[TRACK_F.FLAGS]), 3);
   /** @type {string[]} */
   const logged = ask(core, { type: 'eventLog' }).map((/** @type {any} */ e) => e.cmd.type);
   assert.ok(logged.includes('rangeScale') && !logged.includes('trackInfo'), 'reads are not logged');

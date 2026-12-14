@@ -3,7 +3,12 @@
  *
  * Snapshots go into a SharedArrayBuffer triple buffer when the page is
  * cross-origin isolated, or are posted as a transferable ArrayBuffer, one in
- * flight at a time. Relative imports only (worker scope has no import map).
+ * flight at a time. Either way the page reads only the newest snapshot, so
+ * one published between two page frames is never read; a snapshot with
+ * track vertices or Photon_Rays is therefore followed by a `tracks` message
+ * with the same two blocks (`trackDelivery`, subatomic task 3.28), which the
+ * ordered message channel delivers every one of. Relative imports only
+ * (worker scope has no import map).
  * @module sim/simWorkerPublish
  */
 import { H, createTripleBuffer, tripleWriter } from './simProtocol.js';
@@ -31,7 +36,7 @@ export function createPublisher(core, port, now) {
       const t = now();
       if (!force && t - pub.lastPublish < 1000 / PUBLISH_HZ) return;
       if (!pub.shared && pub.snapInFlight && !force) return;
-      const { len, fill } = core.snapshot();
+      const { len, fill, tracks } = core.snapshot();
       if (pub.shared) {
         if (!pub.writer || len > pub.writer.cap) {
           const sab = createTripleBuffer(Math.max(4096, len * 2), true);
@@ -45,6 +50,11 @@ export function createPublisher(core, port, now) {
         f[H.SEQ] = ++pub.postSeq;
         pub.snapInFlight = true;
         port.post({ type: 'snap', buf: f.buffer }, [f.buffer]);
+      }
+      // Every snapshot's track blocks, in order, on the message channel (task 3.28).
+      if (tracks) {
+        const bufs = [tracks.trackVerts.buffer, tracks.photonRays.buffer];
+        port.post({ type: 'tracks', ...tracks }, bufs);
       }
       pub.lastPublish = t;
       pub.dirty = false;

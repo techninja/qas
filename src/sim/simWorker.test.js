@@ -188,3 +188,47 @@ for (const shared of [true, false]) {
     },
   );
 }
+
+// subatomic-expansion task 3.28: the page reads only the newest Snapshot, but every Snapshot's
+// track vertices reach `onTracks`, in order and numbered without a gap, whatever the transport.
+for (const shared of [true, false]) {
+  test(
+    `worker: every Snapshot's track vertices reach onTracks (${shared ? 'SharedArrayBuffer' : 'postMessage'})`,
+    { timeout: 30000 },
+    async () => {
+      const w = new Worker(WORKER, { workerData: { wasmPath: WASM } });
+      const c = createSimClient(workerPort(w), { shared, onError: () => {} });
+      try {
+        await c.ready;
+        c.pause(true);
+        await c.request('loadScene', { id: 'atom_builder', idBase: 1 });
+        /** @type {any[]} */
+        const got = [];
+        c.onTracks((d) => got.push(d));
+        for (let k = 0; k < 40; k++) {
+          const p = k % 2 ? { kind: 'electron', ke: 100 } : { kind: 'alpha', ke: 5000 };
+          const at = { x: 300, y: 300 + 15 * k, z: 0, dx: 1, dy: 0.05, dz: 0 };
+          c.send('particle', { ...p, ...at }, { atFrame: 3 * k });
+        }
+        c.send('pauseAt', { frame: 130 });
+        c.setSpeed(Infinity);
+        c.pause(false);
+        for (let i = 0; i < 200 && c.latest()?.frame !== 130; i++)
+          await new Promise((res) => setTimeout(res, 20));
+        await c.step(1); // published, and its delivery posted, before the reply
+        const info = await c.request('trackInfo');
+        const verts = got.reduce((s, d) => s + d.nTrackVerts, 0);
+        assert.ok(got.length > 0 && verts > 200, `${got.length} deliveries, ${verts} vertices`);
+        assert.deepEqual(
+          got.map((d) => d.n),
+          got.map((_, i) => i),
+          'numbered without a gap',
+        );
+        assert.ok(got.every((d) => d.epoch === c.epoch() && d.trackVerts.length === 6 * d.nTrackVerts)); // prettier-ignore
+        assert.equal(verts, info.verts - info.vertOverflow - info.snapshotDropped[0], 'none lost');
+      } finally {
+        c.terminate();
+      }
+    },
+  );
+}
