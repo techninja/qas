@@ -232,7 +232,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 14: Interactions close momentum and energy and stay finite**
     - **Validates: Requirements 13.2, 13.3, 13.5**
 
-  - [~] 3.11 Add the decay scenes, catalog, and gallery cards
+  - [x] 3.11 Add the decay scenes, catalog, and gallery cards
     - `scenes.rs`: `tritium_decay` (T → ³He + e⁻ + ν̄, `subatomic: true`) and `decay_chain` (α, β⁻, β⁺ emitters), tritium first per OD8; `experimentCatalogSubatomic.js` entries and `labGallery` cards; `capture-start.js --add-new` records the new cells only
     - _Requirements: 20.1, 20.2, 20.3_
 
@@ -241,7 +241,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 12: Decay statistics match the half-life**
     - **Validates: Requirements 9.5**
 
-  - [~] 3.13 Add the Radiation context, the Radioactive_Source tool, and particle rendering
+  - [x] 3.13 Add the Radiation context, the Radioactive_Source tool, and particle rendering
     - `src/utils/toolbarContexts.js` appends the `radiation` Interaction_Context; `src/pages/sandbox/sandboxFieldRadiation*.js` for the Radioactive_Source and Geiger_Counter; `src/sim/rendererParticles.js` draws particle sprites from the Snapshot (electron, positron, α and proton distinct, a faint neutron); two-finger Camera, Tool_Chip, Mode_Chip inherited
     - The fading Ionisation_Tracks behind the sprites are task 3.28, and the photon energy palette (`src/sim/particlePalette.js`) is task 3.29
     - _Requirements: 17.1, 17.4, 17.5, 17.8, 18.3, 18.4, 18.5_
@@ -313,19 +313,19 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 26: Capture decisions follow the cross-section model and the Coulomb barrier**
     - **Validates: Requirements 31.4, 31.9, 32.2, 32.5**
 
-  - [-] 3.27 Slow and scatter charged particles, and publish tracks and photon rays
+  - [x] 3.27 Slow and scatter charged particles, and publish tracks and photon rays
     - `scripts/tables/subatomic/stopping.js`: the dry-air ESTAR/PSTAR/ASTAR table into `reference/stopping.subatomic.v1.json`, `wasm-kernel/src/tables/stopping.inc` and `src/data/stopping.js`, with `check.js`
     - `particles.rs`: continuous slowing-down per 25 pm segment with `st.range_scale`; Highland multiple scattering on the `Particle` stream (k = 8…9 per segment); stop handling (positron annihilation, α or proton to an atom, electron capture or `medium`); the ledger's `medium` column
     - `st.track_verts` and `st.photon_rays` with overflow counters, and the `get_track_verts` and `get_photon_rays` exports. `simProtocolLayout.js` (`H.N_TRACK_VERTS = 19`, `H.N_PHOTON_RAYS = 23`), `simCoreSnapshot.js` and `simProtocolDecode.js` carry the two blocks, and the parity legs compare them
     - _Requirements: 34.1, 34.2, 35.1, 13.3, 13.4_
 
-  - [~] 3.28 Add the Track_Renderer and the Cloud_Chamber_View
+  - [x] 3.28 Add the Track_Renderer and the Cloud_Chamber_View
     - `src/sim/trackBuffer.js` (a 16 384-segment ring allocated on first use), `src/sim/trackStyle.js` (widths, viridis by log kinetic energy, Bragg brightness from `src/data/stopping.js`), and `src/sim/rendererTracks.js` (bucketed strokes, a wall-clock fade with τ = 0.5 s and t_max = 2 s held while paused, the annihilation flash)
     - `src/pages/sandbox/sandboxCloudChamber.js`: the toggle in the Radiation context, persisted as `ui.view.cloudChamber`; no work while off
     - Browser tests per particle kind; a perf harness Target_Test with a synthetic full ring (≤ 2 ms per frame, knallgas_3d ≥ 57 fps)
     - _Requirements: 34.3, 34.4, 34.5, 34.6, 34.7, 34.8, 34.9, 34.10, 34.11, 18.3_
 
-  - [~] 3.29 Draw Photon_Rays coloured by photon energy
+  - [x] 3.29 Draw Photon_Rays coloured by photon energy
     - `src/sim/particlePalette.js`: energy → colour, with the Wyman–Sloan–Shirley CIE 1931 fit → sRGB in the visible band, labelled IR, UV, X and γ bands, and hc = 1239.841984 eV·nm
     - `rendererTracks.js` draws the rays additively (τ = 0.1 s, t_max = 0.4 s), the optional wavelength squiggle labelled not to scale, and the ray toggle; the Radiation context help text on E = hc/λ and intensity, and a palette legend
     - _Requirements: 35.2, 35.3, 35.4, 35.5, 35.6, 18.1, 18.2_
@@ -340,7 +340,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 29: Photon energy and wavelength round-trip and the palette is monotone in energy**
     - **Validates: Requirements 35.3, 35.7**
 
-  - [~] 3.32 Add the Neutron_Source tool and the beam input
+  - [-] 3.32 Add the Neutron_Source tool and the beam input
     - `src/pages/sandbox/sandboxFieldRadiationNeutron.js` in the Radiation context: Am-Be fast, moderated thermal (the default), and a proton beam of 0.1–20 MeV; a tap sets the point and a drag sets the direction; Tool_Chip, Mode_Chip and two-finger Camera as in canvas-first-ui
     - The `emitNucleon` worker command and `wasm_emit_nucleon`; the CLI `--beam` and `Ignition::Beam` for scenes; `scripts/parity/caseCommands.js` branches and a generator so parity covers beams
     - _Requirements: 33.1, 33.2, 33.3, 17.1, 17.8_

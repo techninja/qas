@@ -322,6 +322,16 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009114675
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797196429123
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797209166149
       }
     ],
     "3.13 Add the Radiation context, the Radioactive_Source tool, and particle rendering": [
@@ -334,6 +344,16 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009114699
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797209170665
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797217624629
       }
     ],
     "3.14 Add the Geiger audio channel": [
@@ -891,6 +911,11 @@
         "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797183387453
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797196421666
       }
     ],
     "3.28 Add the Track_Renderer and the Cloud_Chamber_View": [
@@ -898,6 +923,16 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009115017
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797217629122
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797263789132
       }
     ],
     "3.29 Draw Photon_Rays coloured by photon energy": [
@@ -905,6 +940,16 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009115045
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797263794906
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797268534322
       }
     ],
     "3.32 Add the Neutron_Source tool and the beam input": [
@@ -912,6 +957,11 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009115076
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797268539604
       }
     ],
     "3.33 Add the neutron-activation scene": [
