@@ -3,8 +3,10 @@
  * 20.1): every entry is a complete Lab_Experiment under a Scene_Catalog id,
  * the entries are exactly the scenes with `subatomic: true` in
  * `wasm-kernel/src/scenes.rs`, each is in EXPERIMENT_CATALOG once, and the
- * Lab_Gallery shows them under their own category with its own glyph.
- * **Validates: Requirements 20.1**
+ * Lab_Gallery shows them under their own category with its own glyph. A
+ * scene's `decayClock` (task 3.11) is the factor the kernel sets at load,
+ * and its card quotes the factor and the half-life it shows.
+ * **Validates: Requirements 20.1, 20.2**
  */
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,6 +14,8 @@ import { readFileSync } from 'node:fs';
 import { EXPERIMENT_CATALOG, LAB_CATEGORIES, getExperiment } from './experimentCatalog.js';
 import { SUBATOMIC_CATEGORY, SUBATOMIC_EXPERIMENTS } from './experimentCatalogSubatomic.js';
 import { categoryIcon } from '../sim/labGallery.js';
+import { scaleText } from '../sim/inspectorCompCapture.js';
+import { FRAMES_PER_S, FS_PER_FRAME } from '../pages/sandbox/sandboxFieldUnits.js';
 import { buildCli, runSim } from '../../scripts/lib/cli.js';
 
 const text = (/** @type {unknown} */ v) => typeof v === 'string' && v.trim().length > 0;
@@ -54,6 +58,36 @@ test('every Subatomic_Layer entry is a complete Lab_Experiment of an opted-in sc
     assert.equal(e.category, SUBATOMIC_CATEGORY, e.id);
     assert.equal(getExperiment(e.id), e, e.id);
     assert.equal(EXPERIMENT_CATALOG.filter((x) => x.id === e.id).length, 1, e.id);
+  }
+});
+
+/** The Detailed_Tier entry of a nuclide id. @param {string} id */
+function nuclide(id) {
+  const url = new URL('../../reference/nuclides.subatomic.v1.json', import.meta.url);
+  return JSON.parse(readFileSync(url, 'utf8')).nuclides.find((/** @type {any} */ e) => e.id === id);
+}
+
+test('a scene clock in the catalog is the kernel’s, with its half-lives (task 3.11)', async () => {
+  for (const e of SUBATOMIC_EXPERIMENTS) {
+    // `qas_sim` prints the [decay] line, with the factor, for a scene with its own clock only.
+    const { code, stderr } = await runSim([e.id, '1', '--no-timing']);
+    assert.equal(code, 0, stderr);
+    const kernel = stderr.match(/^\[decay\] decay_scale=(\S+) /m)?.[1];
+    if (!e.decayClock) {
+      assert.equal(kernel, undefined, `${e.id}: the real half-lives`);
+      continue;
+    }
+    const { scale, nuclide: id, halfLife, shownS } = e.decayClock;
+    assert.equal(Number(kernel), scale, `${e.id}: the factor the kernel sets at load`);
+    const n = nuclide(id);
+    assert.equal(halfLife, `${n.half_life.value} ${n.half_life.unit}`, `${e.id}: NUBASE2020 ${id}`);
+    const shown = n.half_life_s / scale / (FS_PER_FRAME * 1e-15 * FRAMES_PER_S);
+    assert.ok(Math.abs(shown / shownS - 1) < 0.02, `${e.id}: ${id} shows t½ ${shown.toFixed(2)} s`);
+    assert.ok(
+      e.desc.includes(`${scaleText(scale)} times faster`),
+      `${e.id}: the card names the factor`,
+    );
+    assert.ok(e.desc.includes(`about ${shownS} s at 1× speed`), `${e.id}: and the shown half-life`);
   }
 });
 
