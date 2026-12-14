@@ -14,9 +14,9 @@
  * the spawn script (`particles.js`, task 3.5) as `particle` Commands, and a
  * `compEvents`, a `ledger`, a `decayLog`, a `particles` read and (task 3.27)
  * `trackVerts` and `photonRays` reads stamped at every frame 1…N, so every
- * Composition_Event, Energy-ledger row (task 3.1), Decay_Event (task 3.2,
- * under the `decayScale` the CLI's `--decay-scale` gives), particle row,
- * track vertex and Photon_Ray of the run is collected. Its final composition comes from the last
+ * Composition_Event, Energy-ledger row (task 3.1), Decay_Event (task 3.2, under the `decayScale` the
+ * CLI's `--decay-scale` gives, or the scene's own clock, task 3.11, as the `decayInfo` read finds it),
+ * particle row, track vertex and Photon_Ray of the run is collected. Its final composition comes from the last
  * Snapshot through the page mirror (`atom.comp`), Req 5.6, and a `bornAtoms` read at N gives
  * the atoms the kernel made from stopped particles, which the mirror must hold by their ids (3.21).
  *
@@ -27,7 +27,7 @@ import { PHASE_A_EXPERIMENTS } from '../../src/data/experimentCatalogPhaseA.js';
 import { SUBATOMIC_EXPERIMENTS } from '../../src/data/experimentCatalogSubatomic.js';
 import { encodeRows, eventRows, tickleScript } from './composition.js';
 import { mirrorSymbol } from './compareComp.js';
-import { DECAY_AT, DECAY_SCALE, decayRows } from './decay.js';
+import { DECAY_AT, decayRows, parityDecayScale } from './decay.js';
 import { interactRows } from './interact.js';
 import { XS_SCALE, captureRows } from './capture.js';
 import { ledgerRows } from './ledger.js';
@@ -78,8 +78,9 @@ async function runOne(id, N, config) {
   const particleReads = perFrame('particles');
   const spawns = layer ? particleScript(N) : [];
   for (const { atFrame, type, ...s } of spawns) client.request(type, s, { atFrame });
-  // The Decay_Clock of the CLI's `--decay-scale f:s` (tasks 3.2, 3.23), after its frame's spawns.
-  if (layer) client.request('decayScale', { scale: DECAY_SCALE }, { atFrame: DECAY_AT });
+  // The CLI's `--decay-scale f:s` (3.2, 3.23) after its frame's spawns; none on a scene clock (3.11).
+  const ds = layer ? parityDecayScale((await client.request('decayInfo')).scale) : null;
+  if (ds !== null) client.request('decayScale', { scale: ds }, { atFrame: DECAY_AT });
   // Every frame's Composition_Events, ledger row (3.1), Decay_, Interaction_ (3.9) and
   // Capture_Events (3.23), track vertices and Photon_Rays (3.27).
   const [reads, ledgerReads, decayReads] = ['compEvents', 'ledger', 'decayLog'].map(perFrame);
@@ -117,14 +118,8 @@ async function runOne(id, N, config) {
   const bornSlot = new Map(born.map(([slot, , id]) => [id, slot]));
   const unmirrored = born.find(([, p, id]) => id !== BORN_ID_BASE + p || !sym.has(id));
   if (unmirrored) throw new Error(`kernel-born atom ${unmirrored} not mirrored by its id`);
-  const row = (a, c = a.comp ?? c0) => [
-    bornSlot.get(a.id) ?? a.id - idBase,
-    c.z,
-    c.n,
-    c.ne,
-    c.net,
-    c.flags & 1,
-  ];
+  const slotOf = (a) => bornSlot.get(a.id) ?? a.id - idBase;
+  const row = (a, c = a.comp ?? c0) => [slotOf(a), c.z, c.n, c.ne, c.net, c.flags & 1];
   const comp = layer ? SimState.atoms.map((a) => row(a)) : [];
   const rejections = script.flatMap((t, i) =>
     answers[i] === 'ok' ? [] : [[t.atFrame, t.slot, t.op, answers[i]]],
@@ -137,6 +132,7 @@ async function runOne(id, N, config) {
         ...result,
         config: cfg?.config ?? null,
         ...compPart,
+        decayScale: ds,
         comp,
         ...Object.fromEntries(Object.entries({ events, ledger, decays, particles, interacts, captures, tracks, rays }).map(([k, r]) => [k, encodeRows(r)])), // prettier-ignore
         born: born.map(([slot, pid]) => [slot, pid]),

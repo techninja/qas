@@ -15,8 +15,9 @@
  * marker (`--atoms` columns vs `get_composition`), every Composition_Event
  * (CE lines vs `wasm_comp_events`, dE bit for bit), every frame's
  * Energy-ledger row (`--ledger` LG lines vs `wasm_ledger`, task 3.1), every
- * Decay_Event under the Decay_Clock `parity/decay.js::DECAY_SCALE` (DE lines
- * vs `wasm_decay_log`, task 3.2), every frame's Radiation_Particle buffer
+ * Decay_Event under the Decay_Clock `parity/decay.js::DECAY_SCALE`, or the
+ * scene's own (task 3.11; DE lines vs `wasm_decay_log`, task 3.2), every
+ * frame's Radiation_Particle buffer
  * after the `parity/particles.js` spawns (`--particles` P lines vs
  * `get_particles`, task 3.5) and the rejected ops must be equal too. A
  * layer-off scene runs exactly as before.
@@ -76,7 +77,7 @@ for (const p of presets) {
     }
     const args = [id, String(frames), '--state-hash', '--no-timing', '--config', p];
     if (sparkAt !== null) args.push('--spark-at', String(sparkAt));
-    if (wasm?.on) args.push(...cliCompArgs(wasm.script, wasm.spawns));
+    if (wasm?.on) args.push(...cliCompArgs(wasm.script, wasm.spawns, wasm.decayScale));
     // `run` throws SimError (with code and stderr) on a non-zero exit.
     const cliRun = await run(args).catch((e) => {
       if (e?.name !== 'SimError') throw e;

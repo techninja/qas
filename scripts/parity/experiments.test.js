@@ -122,7 +122,7 @@ test(
   async (t) => {
     const slotsOf = new Map(scenes().map((s) => [s.id, s.slots]));
     const t0 = performance.now();
-    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, particles: 0, spawns: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0 }; // prettier-ignore
+    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, particles: 0, spawns: 0, beams: 0, nucleons: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0 }; // prettier-ignore
     await fc.assert(
       fc.asyncProperty(compCaseArb(scenes()), async (c) => {
         const { cli, wasm, worker } = await runCase(c);
@@ -156,6 +156,9 @@ test(
           breakups: stats.breakups + cli.decays.filter((r) => r[12] & 256).length, // task 3.19
           particles: stats.particles + cli.particles.length,
           spawns: stats.spawns + wasm.replies.filter((r, i) => c.commands[i].type === 'particle' && r >= 0).length, // prettier-ignore
+          // Task 3.32: the beams and the nucleons they emitted (a beam replies its count).
+          beams: stats.beams + c.commands.filter((m) => m.type === 'emitNucleon').length,
+          nucleons: stats.nucleons + wasm.replies.reduce((a, r, i) => a + (c.commands[i].type === 'emitNucleon' && r > 0 ? r : 0), 0), // prettier-ignore
           rejected: stats.rejected + cli.rejections.length,
           builder: stats.builder + (c.scene === 'atom_builder'),
           born: stats.born + cli.born.length,
@@ -170,7 +173,8 @@ test(
       `Property 6: ${stats.runs} runs (${stats.builder} atom_builder) in ${s} s, ` +
         `${stats.events} Composition_Events, ${stats.ledger} ledger rows, ` +
         `${stats.decays} Decay_Events (${stats.breakups} breakup steps), ` +
-        `${stats.spawns} particles spawned, ${stats.particles} particle rows, ${stats.born} atoms born, ` +
+        `${stats.spawns} particles spawned, ${stats.beams} beams (${stats.nucleons} nucleons), ` +
+        `${stats.particles} particle rows, ${stats.born} atoms born, ` +
         `${stats.tracks} track vertices, ${stats.rays} Photon_Rays, ${stats.rejected} rejected ops`,
     );
   },

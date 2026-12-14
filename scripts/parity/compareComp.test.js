@@ -44,6 +44,9 @@ test('Property 6 commands: one or more ops, the layer on at or before the first'
       // Task 3.23: at most one Cross_Section_Scale, set with the switch on.
       const xs = cmds.filter((m) => m.type === 'crossSectionScale');
       assert.ok(xs.length <= 1 && xs.every((m) => m.atFrame === cmds[0].atFrame && XS_SCALES.includes(m.scale)));
+      // Task 3.32: at most 2 nucleon beams, none before the switch on.
+      const bm = cmds.filter((m) => m.type === 'emitNucleon');
+      assert.ok(bm.length <= 2 && bm.every((m) => m.atFrame >= cmds[0].atFrame));
     }),
   ); // prettier-ignore
 });

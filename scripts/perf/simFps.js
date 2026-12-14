@@ -15,6 +15,8 @@
  *   render callback, at 1× and at max speed, on the ~200-atom scene.
  * - Interaction latency (Req 18.5): `--trials` rounds of tap (Selection),
  *   drag (Trap) and long-press (Slingshot) on the ~200-atom scene.
+ * - Tracks and rays (subatomic Req 34.11, `perfTracks.js`, `perfRays.js`): the
+ *   track pass at full rings, with a β⁻ source and γ sources, ≤ 2 ms, ≥ 57 fps.
  * Instruments: `perfProbe.js`; gestures: `perfGestures.js`; budgets and
  * tolerances: `perfBudgets.js`. Prints the Reference_Device and a budget
  * table, writes the JSON result to `--out`, and exits 1 when a budget fails.
@@ -27,6 +29,7 @@ import { formatReport } from './perfFormat.js';
 import { installProbe, loadScene, measureWindow, waitReady } from './perfProbe.js';
 import { latencyTrials } from './perfGestures.js';
 import { referenceDevice } from './perfDevice.js';
+import { trackRows } from './perfTracks.js';
 
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const url =
@@ -120,6 +123,10 @@ rows.push(
     col(lat.aim, 'ms'),
   ),
 );
+say(`tracks (Req 34.11): a full Track_Buffer on ${light}; tritium_decay with a β⁻ source`);
+const tracks = await trackRows(page, { seconds, light });
+Object.assign(raw, { tracks: tracks.raw });
+rows.push(...tracks.rows);
 await browser.close();
 
 const pass = B.allPass(rows);

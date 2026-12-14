@@ -19,7 +19,7 @@ import { TICKLE_OPS, TICKLE_RESULTS } from '../../src/sim/simCoreCompCmds.js';
 import { COMP_F, COMP_STRIDE } from '../../src/sim/simProtocolLayout.js';
 import { wasmStateHash } from '../validate/tests/parityWasm.js';
 import { chunkRows } from './rows.js';
-import { DECAY_AT, DECAY_SCALE } from './decay.js';
+import { DECAY_AT, DECAY_SCALE, parityDecayScale } from './decay.js';
 import { bornRows, cliParticleArgs, particleScript, wasmSpawn } from './particles.js';
 import { XS_SCALE } from './capture.js';
 import { frameRows, readFrame } from './wasmFrame.js';
@@ -44,13 +44,15 @@ export const CAUSES = [
 export const cliCompArgs = (
   /** @type {{ atFrame: number, slot: number, op: string }[]} */ script,
   /** @type {any[]} */ spawns = [],
+  /** @type {number | null} null: the scene's own clock (`decay.js`) */ decayScale = DECAY_SCALE,
 ) => [
   '--atoms',
   '--events',
   '--ledger',
   ...script.flatMap((t) => ['--tickle', `${t.atFrame}:${t.slot}:${t.op}`]),
   ...cliParticleArgs(spawns),
-  ...['--decay-scale', `${DECAY_AT}:${DECAY_SCALE}`, '--cross-section-scale', String(XS_SCALE)],
+  ...(decayScale === null ? [] : ['--decay-scale', `${DECAY_AT}:${decayScale}`]),
+  ...['--cross-section-scale', String(XS_SCALE)],
 ];
 
 /** Composition rows of the last frame's `A` lines (none without the layer-on columns). @param {string} err */
@@ -103,10 +105,11 @@ export const eventRows = (flat) => chunkRows(flat, EVENT_STRIDE);
  * Raw Wasm_Build run of `id` under the loaded preset for `frames` frames,
  * the ignition after `sparkAt` frames, and, when the scene loads with the
  * layer on, the Cross_Section_Scale `XS_SCALE` (3.23), the script by slot,
- * the spawns (3.5) and the Decay_Clock `DECAY_SCALE` at `DECAY_AT` before
- * their frame and the spark, as the CLI does. Returns the hash, the layer,
- * the final composition rows, every frame's rows of each part
- * (`wasmFrame.js`: events, ledger, decays, particles, interactions,
+ * the spawns (3.5) and the Decay_Clock `DECAY_SCALE` at `DECAY_AT` (none on
+ * a scene with its own, task 3.11) before their frame and the spark, as the
+ * CLI does. Returns the hash, the layer, the Decay_Clock set (`decayScale`,
+ * for `cliCompArgs`), the final composition rows, every frame's rows of each
+ * part (`wasmFrame.js`: events, ledger, decays, particles, interactions,
  * captures, track vertices and Photon_Rays), the born atoms, the rejections.
  * @param {any} w @param {string} id @param {number} frames @param {number | null} sparkAt
  */
@@ -116,6 +119,7 @@ export function wasmCompRun(w, id, frames, sparkAt) {
   const on = w.wasm_get_subatomic();
   const script = on ? tickleScript(frames, w.get_n_atoms()) : [];
   const spawns = on ? particleScript(frames) : [];
+  const decayScale = on ? parityDecayScale(w.wasm_get_decay_scale()) : null;
   if (on) w.wasm_set_cross_section_scale?.(XS_SCALE); // task 3.23
   const [rows, rejections] = [frameRows(), []];
   for (let k = 0; k < frames; k++) {
@@ -124,12 +128,13 @@ export function wasmCompRun(w, id, frames, sparkAt) {
       if (code) rejections.push([k, t.slot, t.op, TICKLE_RESULTS[code] ?? 'unknown']);
     }
     for (const s of spawns.filter((p) => p.atFrame === k)) wasmSpawn(w, s);
-    if (on && k === DECAY_AT) w.wasm_set_decay_scale(DECAY_SCALE); // the CLI's `--decay-scale f:s`
+    if (decayScale !== null && k === DECAY_AT) w.wasm_set_decay_scale(decayScale); // `--decay-scale f:s`
     if (k === sparkAt) w.wasm_fire_ignition();
     w.step_frame();
     if (on) readFrame(w, k + 1, rows);
   }
   const comp = on ? compRows(w.get_composition(), w.get_active_slots()) : [];
   const born = bornRows(w.get_born_atoms());
-  return { hash: wasmStateHash(w), on, script, spawns, comp, ...rows, born, rejections };
+  const run = { on, decayScale, script, spawns, comp, born, rejections };
+  return { hash: wasmStateHash(w), ...run, ...rows };
 }

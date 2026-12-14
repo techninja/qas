@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { XS_SCALE, captureMismatch, captureRows, cliCaptures } from './capture.js';
 import { compMismatch } from './compareComp.js';
 import { cliCompArgs } from './composition.js';
-import { DECAY_AT, DECAY_SCALE } from './decay.js';
+import { DECAY_AT, DECAY_SCALE, parityDecayScale } from './decay.js';
 import {
   CAPTURE_COLUMNS,
   CAPTURE_READS,
@@ -49,4 +49,8 @@ test('a layer-on CLI run sets the Cross_Section_Scale and the Decay_Clock at its
   assert.equal(at('--cross-section-scale'), String(XS_SCALE));
   assert.equal(at('--decay-scale'), `${DECAY_AT}:${DECAY_SCALE}`);
   assert.ok(XS_SCALE >= 1e12 && DECAY_AT >= 1);
+  // Task 3.11: a scene with its own clock keeps it; the real half-lives get DECAY_SCALE.
+  assert.deepEqual([parityDecayScale(1), parityDecayScale(4.32e20)], [DECAY_SCALE, null]);
+  const own = cliCompArgs([], [], null);
+  assert.ok(!own.includes('--decay-scale') && own.includes('--cross-section-scale'));
 });

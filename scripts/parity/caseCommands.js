@@ -2,7 +2,8 @@
  * One parity case command on the three legs (canvas-first-ui task 5.2,
  * Req 13.4, 13.5). A case command is a Sim_Worker message with an
  * `atFrame`: `bath`, `gamma`, `config`, `spark`, `trap`, `impulse`,
- * `tickle`, `subatomic`, `decayScale`, `crossSectionScale` or `particle`.
+ * `tickle`, `subatomic`, `decayScale`, `crossSectionScale`, `particle` or
+ * `emitNucleon`.
  *
  * Trap and Impulse Commands name their atoms twice, from one choice of the
  * case generator (`trapArb.js`): `slot` / `slots` are kernel slots at scene
@@ -40,6 +41,9 @@
  *   case/CLI: { atFrame, type: 'particle', kind, x, y, z, dx, dy, dz, ke }  (task 3.5)
  *   worker:   ['particle', { kind, x, …, ke }]           → the id or the reason
  *   Wasm:     wasm_spawn_particle(code, x, …, ke)        → the id or −code
+ *   case/CLI: { atFrame, type: 'emitNucleon', kind, x, …, dz, spectrum, ke, count }  (task 3.32)
+ *   worker:   ['emitNucleon', { kind, x, …, count }]     → the number spawned or the reason
+ *   Wasm:     wasm_emit_nucleon(code, x, …, spectrum code, ke, count) → the number or −code
  * @module scripts/parity/caseCommands
  */
 import { TICKLE_OPS } from '../../src/sim/simCoreCompCmds.js';
@@ -135,6 +139,7 @@ export function wasmApply(w, m) {
     case 'crossSectionScale':
       return w.wasm_set_cross_section_scale(m.scale);
     case 'particle':
+    case 'emitNucleon': // task 3.32: `wasmSpawn` takes a beam to `wasm_emit_nucleon`
       return wasmSpawn(w, m);
     default:
       throw new Error(`unknown command ${m.type}`);

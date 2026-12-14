@@ -18,6 +18,7 @@
 import fc from 'fast-check';
 import { TICKLE_OPS } from '../../src/sim/simCoreCompCmds.js';
 import { PARTICLE_KINDS } from '../../src/sim/simProtocolLayout.js';
+import { beam } from './beamArb.js';
 
 /** One `tickle` case command on scene `s` (from `sceneAtoms`) at a frame < frames. */
 export function tickle(s, frames) {
@@ -63,7 +64,8 @@ export function compositionCommands(s, frames, max = 4) {
  * `DECAY_SCALES` at the same frame (task 3.2), up to 3 `particle` spawns
  * (task 3.5; the switch on comes before them too), half the time a
  * `crossSectionScale` from `XS_SCALES` with the switch (task 3.23; a spawned
- * proton above a barrier is captured too, task 3.24), and in a quarter of the
+ * proton above a barrier is captured too, task 3.24), up to 2 nucleon beams
+ * (`beamArb.js`, task 3.32), and in a quarter of the
  * cases a switch off at or after the first op (`fc.option` would add it in
  * four fifths, and the later ops would mostly be `layerOff`), which drops the
  * live particles and refuses the later spawns. Every draw shrinks on its
@@ -84,17 +86,18 @@ export function layerOnCommands(s, frames, max = 8) {
       decay: fc.option(fc.constantFrom(...DECAY_SCALES), { nil: null }),
       spawns: fc.array(particle(s, frames), { maxLength: 3 }),
       xs: fc.option(fc.constantFrom(...XS_SCALES), { nil: null }),
+      beams: fc.array(beam(s, frames), { maxLength: 2 }), // task 3.32
     })
-    .map(({ ops, on, off, decay, spawns, xs }) => {
+    .map(({ ops, on, off, decay, spawns, xs, beams }) => {
       const first = Math.min(...ops.map((t) => t.atFrame));
-      // On before the first op and the first spawn (task 3.5); off after the first op.
-      const sw = [layerSwitch(Math.min(on, ...[...ops, ...spawns].map((t) => t.atFrame)), true)];
+      // On before the first op, spawn and beam (tasks 3.5, 3.32); off after the first op.
+      const sw = [layerSwitch(Math.min(on, ...[...ops, ...spawns, ...beams].map((t) => t.atFrame)), true)]; // prettier-ignore
       // The Decay_Clock with the switch on (task 3.2), so ³H and the nuclides the ops make decay.
       if (decay !== null) sw.push({ atFrame: sw[0].atFrame, type: 'decayScale', scale: decay });
       // The Cross_Section_Scale with it (task 3.23), so the neutrons are captured.
       if (xs !== null) sw.push({ atFrame: sw[0].atFrame, type: 'crossSectionScale', scale: xs });
       if (off !== null) sw.push(layerSwitch(Math.max(first, off), false));
-      return [...sw, ...ops, ...spawns];
+      return [...sw, ...ops, ...spawns, ...beams];
     });
 }
 /** Uniform by value in [lo, hi] (`fc.double` crowds next to 0). */

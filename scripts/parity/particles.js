@@ -17,6 +17,7 @@
 import { PARTICLE_KINDS, PARTICLE_STRIDE } from '../../src/sim/simProtocolLayout.js';
 import { particleReply } from '../../src/sim/simCoreParticleCmds.js';
 import { chunkRows, sameRows } from './rows.js';
+import { BEAMS, beamArg, wasmBeam } from './beams.js';
 const P = (kind, x, y, z, dx, dy, dz, ke) => ({ type: 'particle', kind, x, y, z, dx, dy, dz, ke });
 /**
  * The spawns of a layer-on parity run as [fraction of the run, spawn], in a
@@ -43,6 +44,7 @@ const P = (kind, x, y, z, dx, dy, dz, ke) => ({ type: 'particle', kind, x, y, z,
  * Task 3.27 slows the charged ones (α → He²⁺, 1 eV p → H⁺) and adds a 20 keV
  * positron at 15/16 that annihilates. A spawn is [fraction, spawn, frames
  * after it]; none meets another's frame on runs ≥ 16 frames but frame 0's.
+ * Task 3.32 appends the nucleon beams of `beams.js` (`emitNucleon`, the CLI `--beam`).
  */
 const SPAWNS = [
   [1 / 16, P('neutron', 400, 1000, 0, 1, 0.2, 0, 2.53e-5)],
@@ -60,22 +62,19 @@ const SPAWNS = [
 ];
 /** The spawn script of a run of `frames` frames. @param {number} frames */
 export const particleScript = (frames) =>
-  SPAWNS.map(([f, s, after = 0]) => ({
+  [...SPAWNS, ...BEAMS].map(([f, s, after = 0]) => ({
     atFrame: Math.min(frames - 1, Math.floor(Number(f) * frames) + Number(after)),
     ...s,
   }));
 /** `--particle` value of spawn `s`. */
 export const particleArg = (s) =>
   `${s.atFrame}:${s.kind}:${s.x},${s.y},${s.z}:${s.dx},${s.dy},${s.dz}:${s.ke}`;
-/** `qas_sim` options: the P lines, the TV and PR lines (task 3.27) and each spawn. */
-export const cliParticleArgs = (/** @type {any[]} */ spawns) => [
-  '--particles',
-  '--tracks',
-  ...spawns.flatMap((s) => ['--particle', particleArg(s)]),
-];
-/** Spawn `s` in the raw Wasm_Build: the id, or −code. */
-export const wasmSpawn = (w, s) =>
-  w.wasm_spawn_particle(PARTICLE_KINDS.indexOf(s.kind), s.x, s.y, s.z, s.dx, s.dy, s.dz, s.ke);
+/** `qas_sim` options: the P lines, the TV and PR lines (task 3.27) and each spawn or beam (3.32). */
+// prettier-ignore
+export const cliParticleArgs = (/** @type {any[]} */ spawns) => ['--particles', '--tracks', ...spawns.flatMap((s) => (s.type === 'particle' ? ['--particle', particleArg(s)] : ['--beam', beamArg(s)]))];
+/** Spawn `s` in the raw Wasm_Build: the id, or −code; a beam's count spawned (`wasmBeam`). */
+// prettier-ignore
+export const wasmSpawn = (w, s) => (s.type === 'emitNucleon' ? wasmBeam(w, s) : w.wasm_spawn_particle(PARTICLE_KINDS.indexOf(s.kind), s.x, s.y, s.z, s.dx, s.dy, s.dz, s.ke));
 /** Rows of one read at `frame` (`get_particles` or the worker's `particles`). */
 export const particleRows = (/** @type {number} */ frame, /** @type {ArrayLike<number>} */ flat) =>
   chunkRows(flat ?? [], PARTICLE_STRIDE).map((r) => [frame, ...r]);
@@ -91,9 +90,9 @@ export const cliParticles = (err) =>
       PARTICLE_KINDS.indexOf(c[2]),
       ...c.slice(3).map(Number),
     ]);
-/** `[frame, kind, reason]` of each `[particle]` refusal line. @param {string} err */
+/** `[frame, kind, reason]` of each `[particle]` (or `[beam]`, task 3.32) refusal line. @param {string} err */
 export const cliParticleRefusals = (err) =>
-  [...err.matchAll(/^\[particle\] frame (\d+) (\w+): (\w+)$/gm)].map((m) => [
+  [...err.matchAll(/^\[(?:particle|beam)\] frame (\d+) (\w+): (\w+)$/gm)].map((m) => [
     Number(m[1]),
     m[2],
     m[3],
@@ -134,7 +133,8 @@ export function particleMismatch(rows, cliErr) {
  * @param {any[]} cmds @param {any[]} wasmReplies @param {any[]} workerReplies @param {any[][]} cliRefusals
  */
 export function particleReplyMismatch(cmds, wasmReplies, workerReplies, cliRefusals) {
-  const spawns = cmds.map((m, i) => [m, i]).filter(([m]) => m.type === 'particle');
+  const kinds = new Set(['particle', 'emitNucleon']); // a beam replies its count (task 3.32)
+  const spawns = cmds.map((m, i) => [m, i]).filter(([m]) => kinds.has(m.type));
   for (const [m, i] of spawns)
     if (workerReplies[i] !== particleReply(wasmReplies[i]))
       return `command ${i} (particle ${m.kind}): worker ${workerReplies[i]}, Wasm_Build ${wasmReplies[i]}`;

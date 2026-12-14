@@ -10,12 +10,24 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { cliCommand, wasmApply, workerCommand } from './caseCommands.js';
 import { particle } from './compArb.js';
+import { beam } from './beamArb.js';
+import { beamArg } from './beams.js';
 import * as pp from './particles.js';
 
 test('the spawn script stays inside the run and maps to each leg', () => {
   for (const frames of [1, 16, 300]) {
-    const s = pp.particleScript(frames);
-    assert.equal(s.length, 12);
+    const all = pp.particleScript(frames);
+    // Task 3.32: the three nucleon beams follow the spawns.
+    assert.deepEqual(
+      all.slice(12).map((b) => [b.type, b.kind, b.spectrum, b.count]),
+      [
+        ['emitNucleon', 'neutron', 'thermal', 3],
+        ['emitNucleon', 'neutron', 'ambe', 2],
+        ['emitNucleon', 'proton', 'mono', 2],
+      ],
+    );
+    assert.ok(all.every((p) => p.atFrame >= 0 && p.atFrame < frames));
+    const s = all.slice(0, 12);
     assert.deepEqual([s[6].kind, s[6].ke], ['proton', 2.53e-5], 'a thermal proton that becomes H⁺');
     // Task 3.9: an α at frame 0 that ionises, and the slow electron the H⁺ captures a frame later.
     assert.deepEqual([s[7].kind, s[7].atFrame, s[8].kind], ['alpha', 0, 'electron']);
@@ -34,9 +46,26 @@ test('the spawn script stays inside the run and maps to each leg', () => {
   assert.deepEqual(cliCommand(n), n, 'the Commands_File entry is the case command');
   assert.deepEqual(workerCommand(n, 100), ['particle', { kind: 'neutron', x: 400, y: 1000, z: 0, dx: 1, dy: 0.2, dz: 0, ke: 2.53e-5 }]); // prettier-ignore
   const calls = [];
-  const w = { wasm_spawn_particle: (...a) => (calls.push(a), 7) };
+  const w = {
+    wasm_spawn_particle: (...a) => (calls.push(a), 7),
+    wasm_emit_nucleon: (...a) => (calls.push(a), 2),
+  };
   assert.equal(wasmApply(w, n), 7);
   assert.deepEqual(calls, [[4, 400, 1000, 0, 1, 0.2, 0, 2.53e-5]]);
+  // Task 3.32: a beam is one `--beam` value, the case command on the worker and the
+  // Commands_File, and one `wasm_emit_nucleon` call.
+  const [, , p] = pp.particleScript(300).slice(12);
+  assert.equal(beamArg(p), '187:proton:5000:1500,600,0:-1,0.1,0:2');
+  assert.deepEqual(pp.cliParticleArgs([p]), ['--particles', '--tracks', '--beam', beamArg(p)]);
+  const t = { ...p, kind: 'neutron', spectrum: 'thermal', ke: 0 };
+  assert.match(beamArg(t), /^187:neutron:thermal:/);
+  assert.deepEqual([cliCommand(p), workerCommand(p, 100)[0]], [p, 'emitNucleon']);
+  assert.equal(wasmApply(w, p), 2);
+  assert.equal(wasmApply(w, { ...t, kind: 'muon', spectrum: 'fast' }), 2);
+  assert.deepEqual(calls.slice(1), [
+    [5, 1500, 600, 0, -1, 0.1, 0, 0, 5000, 2],
+    [6, 1500, 600, 0, -1, 0.1, 0, 255, 0, 2],
+  ]);
 });
 
 test('the P lines read back to the kernel rows and a difference is named', () => {
@@ -45,12 +74,13 @@ test('the P lines read back to the kernel rows and a difference is named', () =>
   const err = [
     'P\t3\t0\tneutron\t4.005e2\t1e3\t-0e0\t2.53e-5',
     '[particle] frame 2 alpha: layerOff',
+    '[beam] frame 2 electron: badKind',
     'P\t3\t5\talpha\t1e-310\t2e0\t3e0\t5e3',
     '[particles] spawned=2 dropped=0 escaped=0 live=2 segments=2 wraps=0 settled=0 no_slot=0',
   ].join('\n');
   assert.deepEqual(pp.cliParticles(err), rows);
   assert.equal(pp.particleMismatch(rows, err), null);
-  assert.deepEqual(pp.cliParticleRefusals(err), [[2, 'alpha', 'layerOff']]);
+  assert.deepEqual(pp.cliParticleRefusals(err), [[2, 'alpha', 'layerOff'], [2, 'electron', 'badKind']]); // prettier-ignore
   const moved = [rows[0], [3, 5, 3, 1e-310, 2, 3.0000000000000004, 5000]];
   assert.match(pp.particleMismatch(moved, err), /^particle row 1 \(2 vs 2 rows\)/);
   assert.match(
@@ -88,6 +118,27 @@ test('spawn replies agree on every leg, or the first difference is named', () =>
     pp.particleReplyMismatch(cmds, wasm, [1, true, 'layerOff', 'full'], []),
     /refused spawns/,
   );
+  // Task 3.32: a beam replies its count; a refused one is a `[beam]` line.
+  const beams = [...cmds, { atFrame: 5, type: 'emitNucleon', kind: 'alpha' }, { atFrame: 6, type: 'emitNucleon', kind: 'proton' }]; // prettier-ignore
+  const both = [...cli, [5, 'alpha', 'badKind']];
+  assert.equal(pp.particleReplyMismatch(beams, [...wasm, -1, 3], [1, true, 'layerOff', 'full', 'badKind', 3], both), null); // prettier-ignore
+  assert.match(pp.particleReplyMismatch(beams, [...wasm, -1, 3], [1, true, 'layerOff', 'full', 'badKind', 2], both), /command 5/); // prettier-ignore
+});
+
+test('the beam generator emits nucleons (and now and then another kind) inside the box', () => {
+  const kinds = new Set();
+  fc.assert(
+    fc.property(beam({ box: [2000, 1200] }, 50), (m) => {
+      assert.equal(m.type, 'emitNucleon');
+      assert.ok(m.atFrame >= 0 && m.atFrame < 50 && m.count >= 0 && m.count <= 6);
+      assert.ok(m.x >= 0 && m.x <= 2000 && m.y >= 0 && m.y <= 1200 && Math.abs(m.z) <= 100);
+      assert.ok(['mono', 'thermal', 'ambe'].includes(m.spectrum) && m.ke >= 0 && m.ke <= 2e4 * (1 + 1e-12)); // prettier-ignore
+      assert.ok([m.dx, m.dy, m.dz].every(Number.isFinite));
+      kinds.add(m.kind);
+    }),
+    { numRuns: 300 },
+  );
+  assert.ok(kinds.has('neutron') && kinds.has('proton') && kinds.size > 2, [...kinds].join());
 });
 
 test('the generator spawns any kind inside the box with a finite energy', () => {

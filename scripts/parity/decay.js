@@ -33,6 +33,17 @@ export const DECAY_SCALE = 1e22;
  * worker's `decayScale` stamped at it.
  */
 export const DECAY_AT = 4;
+/**
+ * The Decay_Clock a parity run sets at `DECAY_AT`, from the factor the
+ * scene load left (`wasm_get_decay_scale`, the worker's `decayInfo`):
+ * `DECAY_SCALE` on a scene with the real half-lives (factor 1, atom_builder),
+ * null on a scene with its own clock (task 3.11's decay scenes,
+ * `scenes.rs::SCENE_LAYERS`), whose run then compares the decays the scene
+ * shows. Every leg asks the same load, so they agree.
+ * @param {number} loadScale
+ * @returns {number | null}
+ */
+export const parityDecayScale = (loadScale) => (loadScale === 1 ? DECAY_SCALE : null);
 
 /** Decay_Event rows of a flat `wasm_decay_log` / `decayLog` read. @param {ArrayLike<number>} flat */
 export const decayRows = (flat) => chunkRows(flat, DECAY_STRIDE);
