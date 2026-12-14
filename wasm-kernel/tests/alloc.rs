@@ -760,6 +760,32 @@ fn nucleon_particles_step_without_allocating() {
             "{:?} {:?} {}", st.particles.stats, st.decay_stats, st.n_atoms);
 }
 
+/// Subatomic task 3.32: nucleon beams (thermal and Am-Be neutrons, an
+/// isotropic and a collimated burst, mono protons into the medium, a burst
+/// past the buffer's capacity) and a capture they cause allocate nothing.
+#[test]
+fn nucleon_beams_emit_without_allocating() {
+    use wasm_kernel::physics::beam::{self, Beam, Spectrum};
+    use wasm_kernel::physics::{capture, particles::Kind};
+    let mut st = loaded("atom_builder");
+    step_frame_inner(&mut st);
+    capture::set_scale(&mut st, 1e12);
+    let b = |kind, dir, spectrum, ke_kev, count| Beam { kind, pos: [760.0, 780.0, 0.0], dir, spectrum, ke_kev, count };
+    let n = count_allocs(|| {
+        for round in 0..3 {
+            beam::emit(&mut st, &b(Kind::Neutron, [0.0; 3], Spectrum::Thermal, 0.0, 40)).unwrap();
+            beam::emit(&mut st, &b(Kind::Neutron, [1.0, 0.0, 0.0], Spectrum::AmBe, 0.0, 20)).unwrap();
+            beam::emit(&mut st, &b(Kind::Proton, [1.0, 0.0, 0.0], Spectrum::Mono, 1e3 * (1 + round) as f64, 4)).unwrap();
+            for _ in 0..3 { step_frame_inner(&mut st); }
+        }
+        let _ = beam::emit(&mut st, &b(Kind::Neutron, [0.0; 3], Spectrum::Thermal, 0.0, 600));
+        step_frame_inner(&mut st);
+    });
+    assert_eq!(n, 0, "nucleon beams: {n} allocations");
+    assert!(st.particles.stats.spawned >= 192 && st.particles.stats.dropped > 0 && st.capture.stats.captured >= 1,
+            "{:?} {:?}", st.particles.stats, st.capture.stats);
+}
+
 /// Subatomic task 3.9: Particle_Interactions, Unbound_Anion detachment and
 /// the PE-jump booking in the step loop. α particles and protons through the
 /// atoms (ionisation, δ electrons appended to the walk), slow electrons past

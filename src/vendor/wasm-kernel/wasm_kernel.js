@@ -152,7 +152,8 @@ export function get_positions() {
  * `tracks::TRACK_STRIDE` (6) f64 each: `[id, x, y, z, ke_kev, flags]`,
  * per charged Radiation_Particle in walk order, box coordinates in pm,
  * flags 1 start, 2 end, 4 break (a periodic face: not joined to the
- * vertex before), 8 annihilation, 16 capture; at most 1024 a frame
+ * vertex before), 8 annihilation, 16 capture, plus the particle's kind
+ * code times 256 (`tracks::TV_KIND_SHIFT`, task 3.28); at most 1024 a frame
  * (more counted in the ledger's `track_overflow`). The Snapshot track
  * block (through the Sim_Worker) and the `qas_sim --tracks` TV lines.
  * Empty while the layer is off.
@@ -354,6 +355,36 @@ export function wasm_decay_log() {
     var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
     return v1;
+}
+
+/**
+ * Emit a burst of `count` neutrons (kind 4) or protons (5) at (x, y, z)
+ * pm (subatomic task 3.32, Req 33.1–33.3; the CLI `--beam`, the worker
+ * and Commands_File `emitNucleon`, the Neutron_Source): along (dx, dy,
+ * dz), or each in its own isotropic direction when it is zero, with
+ * energies from `spectrum` (0 mono at `ke_kev`, 1 the thermal
+ * Maxwellian at the bath temperature, 2 the illustrative Am-Be shape),
+ * drawn by the kernel on the `Particle` stream (`physics::beam`). Each
+ * is booked like a `wasm_spawn_particle` spawn and moves from the next
+ * frame boundary on. Returns the number spawned (a full buffer drops the
+ * rest and counts them), or −code: 1 a kind other than neutron or proton,
+ * 2 non-finite position, 3 non-finite direction, 4 an unknown spectrum or
+ * a mono energy not finite and > 0, 5 layer off.
+ * @param {number} kind
+ * @param {number} x
+ * @param {number} y
+ * @param {number} z
+ * @param {number} dx
+ * @param {number} dy
+ * @param {number} dz
+ * @param {number} spectrum
+ * @param {number} ke_kev
+ * @param {number} count
+ * @returns {number}
+ */
+export function wasm_emit_nucleon(kind, x, y, z, dx, dy, dz, spectrum, ke_kev, count) {
+    const ret = wasm.wasm_emit_nucleon(kind, x, y, z, dx, dy, dz, spectrum, ke_kev, count);
+    return ret;
 }
 
 /**

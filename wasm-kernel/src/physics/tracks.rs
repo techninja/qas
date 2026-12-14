@@ -14,7 +14,10 @@
 // leaves and the same point on the face it enters (`TV_BREAK`: do not join
 // it to the previous vertex); and the walk's last point, with `TV_END` when
 // the particle is gone or stopped (with `TV_ANNIHILATION` for a positron
-// that annihilated, `TV_CAPTURE` for a capture). A particle still flying at
+// that annihilated, `TV_CAPTURE` for a capture). Every vertex carries the
+// particle's kind code in the flags' second byte (`TV_KIND_SHIFT`, task
+// 3.28), so the Track_Renderer draws a track born and ended within one
+// frame, which the particle block never lists, by its kind. A particle still flying at
 // the frame's end leaves its last point without `TV_END`, and the next
 // frame's vertices of the same id continue from it, so the Track_Renderer
 // joins a track across frames by id. An MeV particle walks its whole
@@ -39,7 +42,7 @@
 // The buffers are cleared at each frame boundary (`begin_frame`) and by a
 // switch-off (`particles::clear`). They are not in `state_hash`; the parity
 // legs compare them bit for bit. Nothing here allocates.
-use super::particles::Bounds;
+use super::particles::{Bounds, Kind};
 use super::types::State;
 
 /// Track vertices kept per frame.
@@ -58,6 +61,11 @@ pub const TV_END: u32 = 2;
 pub const TV_BREAK: u32 = 4;
 pub const TV_ANNIHILATION: u32 = 8;
 pub const TV_CAPTURE: u32 = 16;
+/// The vertex's particle kind (`Kind` code: 1 e⁻, 2 e⁺, 3 α, 5 p) sits in
+/// the flags above the event bits, `(flags >> TV_KIND_SHIFT) & 0xff` (task 3.28).
+pub const TV_KIND_SHIFT: u32 = 8;
+/// The flag bits that name a vertex's particle kind.
+pub fn kind_bits(kind: Kind) -> u32 { (kind as u32) << TV_KIND_SHIFT }
 /// Ray flags: the photon left the box; was absorbed; was scattered (Phase
 /// C); is one of an annihilation's two 511 keV photons.
 pub const PR_ESCAPED: u32 = 1;
@@ -119,14 +127,16 @@ pub fn ray(st: &mut State, p0: [f64; 3], p1: [f64; 3], e_ev: f64, flags: u32) {
 
 /// The decimation state of one charged particle's walk.
 #[derive(Clone, Copy, Debug)]
-pub struct Walk { id: u32, since: u32, ke: f64, dir: [f64; 3] }
+pub struct Walk { id: u32, kind: u32, since: u32, ke: f64, dir: [f64; 3] }
 
 impl Walk {
-    /// A walk of particle `id` starting with `ke_kev` along `dir`.
-    pub fn new(id: u32, ke_kev: f64, dir: [f64; 3]) -> Walk { Walk { id, since: 0, ke: ke_kev, dir } }
+    /// A walk of particle `id` of `kind` starting with `ke_kev` along `dir`.
+    pub fn new(id: u32, kind: Kind, ke_kev: f64, dir: [f64; 3]) -> Walk {
+        Walk { id, kind: kind_bits(kind), since: 0, ke: ke_kev, dir }
+    }
     /// Record a vertex now and restart the decimation from it.
     pub fn mark(&mut self, st: &mut State, p: [f64; 3], ke_kev: f64, dir: [f64; 3], flags: u32) {
-        vertex(st, self.id, p, ke_kev, flags);
+        vertex(st, self.id, p, ke_kev, flags | self.kind);
         (self.since, self.ke, self.dir) = (0, ke_kev, dir);
     }
     /// After a segment end at `p` (box coordinates) with `ke_kev` along `dir`:
@@ -150,7 +160,7 @@ impl Walk {
         let c = [0, 1, 2].map(|k| anchor[k] + u[k] * t);
         let image = |k: usize| if b.periodic[k] { ((c[k] - b.lo[k]) / b.ext[k]).floor() } else { 0.0 };
         let at = |m: f64| [0, 1, 2].map(|k| c[k] - b.ext[k] * if k == a { m } else { image(k) });
-        vertex(st, self.id, at(m0), ke_kev, 0);
+        vertex(st, self.id, at(m0), ke_kev, self.kind);
         self.mark(st, at(m1), ke_kev, u, TV_BREAK);
     }
 }
@@ -176,13 +186,15 @@ mod tests {
         let mut st = State::new();
         (st.width_pm, st.height_pm, st.depth_pm) = (2000.0, 1200.0, 400.0);
         let b = Bounds::of(&st);
-        let mut w = Walk::new(7, 10.0, [1.0, 0.0, 0.0]);
+        let mut w = Walk::new(7, Kind::Alpha, 10.0, [1.0, 0.0, 0.0]);
         w.wrap(&mut st, &b, [1990.0, 600.0, 0.0], [0.6, 0.8, 0.0], 0, 0.0, 1.0, 10.0);
         let v = verts(&st);
         let (t, y): (f64, f64) = (10.0 / 0.6, 600.0 + 0.8 * (10.0 / 0.6));
         let x = 1990.0 + 0.6 * t;
         assert!((x - 2000.0).abs() < 1e-9);
-        assert_eq!(&v[..6], &[7.0, x, y, 0.0, 10.0, 0.0]);
-        assert_eq!(&v[6..12], &[7.0, x - 2000.0, y, 0.0, 10.0, TV_BREAK as f64]);
+        // Both vertices name the α (kind 3) in the flags' second byte (task 3.28).
+        assert_eq!(kind_bits(Kind::Alpha), 768);
+        assert_eq!(&v[..6], &[7.0, x, y, 0.0, 10.0, 768.0]);
+        assert_eq!(&v[6..12], &[7.0, x - 2000.0, y, 0.0, 10.0, (TV_BREAK | 768) as f64]);
     }
 }

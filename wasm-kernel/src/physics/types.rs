@@ -408,6 +408,10 @@ pub struct State {
     /// `physics::tracks`) and their counters. Preallocated here; not part of
     /// `state_hash`; the Snapshot carries them through the Sim_Worker.
     pub tracks:       super::tracks::Tracks,
+    /// The loaded scene's nucleon beam (subatomic task 3.32,
+    /// `Ignition::Beam`, `physics::beam::scene_step`), or None. Set at the
+    /// load only; not part of `state_hash`.
+    pub scene_beam:   Option<super::beam::SceneBeam>,
 }
 
 impl State {
@@ -495,6 +499,7 @@ impl State {
             breakup_marks: super::breakup::Marks::new(),
             range_scale:  super::stopping::RANGE_SCALE_DEFAULT,
             tracks:       super::tracks::Tracks::new(),
+            scene_beam:   None,
         }
     }
 

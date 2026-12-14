@@ -6,6 +6,7 @@
 use wasm_kernel::physics::{config_names, find_config, unknown_config_msg, KernelConfig, LepsBlock, SpinOrbit, DEFAULT_CONFIG};
 use wasm_kernel::physics::composition_api::Op;
 use wasm_kernel::physics::particles::{Kind, Spawn};
+use wasm_kernel::physics::beam::{self, Beam, Spectrum};
 
 /// Parsed command line.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -53,6 +54,12 @@ pub struct Args {
     /// (repeatable; subatomic task 3.5): spawn a Radiation_Particle after
     /// `frame` frames, like a Commands_File `particle` entry.
     pub particle:     Vec<(u64, Spawn)>,
+    /// `--beam <frame>:<n|p>:<thermal|ambe|keV>:<x>,<y>,<z>:<dx>,<dy>,<dz>:<count>`
+    /// (repeatable; subatomic task 3.32, Req 33.3): a burst of `count`
+    /// neutrons or protons after `frame` frames, like a Commands_File
+    /// `emitNucleon` entry (a number is a mono energy in keV; a zero
+    /// direction is isotropic).
+    pub beam:         Vec<(u64, Beam)>,
     /// `--seed <u64>`: override the scene layout seed.
     pub seed:         Option<u64>,
     /// `--dump-init`: print the frame-0 state as JSON and exit.
@@ -75,8 +82,8 @@ pub struct Args {
     pub decay_scale:  Option<f64>,
     /// `--decay-scale <frame>:<s>` (repeatable; subatomic task 3.23): the
     /// Decay_Clock factor set after `frame` frames, like a Commands_File
-    /// `decayScale` entry (after the file's, `--tickle` and `--particle`
-    /// entries of that frame). It also prints the `[decay]` line.
+    /// `decayScale` entry (after the file's, `--tickle`, `--particle` and
+    /// `--beam` entries of that frame). It also prints the `[decay]` line.
     pub decay_at:     Vec<(u64, f64)>,
     /// `--cross-section-scale <k>`: the Cross_Section_Scale (finite, ≥ 0; 0
     /// turns capture off) after scene load (subatomic task 3.23, Req 31.4).
@@ -323,6 +330,26 @@ pub fn parse_particle(v: &str) -> Option<(u64, Spawn)> {
     Some((frame, Spawn { kind, pos, dir, ke_kev }))
 }
 
+/// `<frame>:<kind>:<spectrum|keV>:<x>,<y>,<z>:<dx>,<dy>,<dz>:<count>` of
+/// `--beam` (task 3.32): an unsigned frame, `n`, `p` or a kind name,
+/// `thermal`, `ambe` or a finite number (a mono energy in keV), finite
+/// numbers and an unsigned 32-bit count. The kernel refuses a kind other
+/// than a nucleon and a mono energy ≤ 0.
+pub fn parse_beam(v: &str) -> Option<(u64, Beam)> {
+    let p: Vec<&str> = v.split(':').collect();
+    let [frame, kind, spec, pos, dir, count] = p.as_slice() else { return None };
+    let num = |s: &str| s.parse::<f64>().ok().filter(|x| x.is_finite());
+    let vec3 = |s: &str| -> Option<[f64; 3]> {
+        <[f64; 3]>::try_from(s.split(',').map(num).collect::<Option<Vec<f64>>>()?).ok()
+    };
+    let (spectrum, ke_kev) = match Spectrum::parse(spec) {
+        Some(s) => (s, 0.0),
+        None => (Spectrum::Mono, num(spec)?),
+    };
+    Some((frame.parse().ok()?, Beam { kind: beam::parse_kind(kind)?, pos: vec3(pos)?, dir: vec3(dir)?,
+                                       spectrum, ke_kev, count: count.parse().ok()? }))
+}
+
 fn value_of<'a>(it: &mut impl Iterator<Item = &'a str>, flag: &str) -> Result<&'a str, ArgError> {
     it.next().ok_or_else(|| ArgError::Msg(format!("{flag} requires a value")))
 }
@@ -438,6 +465,12 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
                 a.particle.push(parse_particle(v).ok_or_else(|| ArgError::Msg(format!(
                     "--particle must be <frame>:<kind>:<x>,<y>,<z>:<dx>,<dy>,<dz>:<keV> with kind one of photon, \
                      electron, positron, alpha, neutron, proton and finite numbers, got '{v}'")))?);
+            }
+            "--beam" => {
+                let v = value_of(&mut it, "--beam")?;
+                a.beam.push(parse_beam(v).ok_or_else(|| ArgError::Msg(format!(
+                    "--beam must be <frame>:<n|p>:<thermal|ambe|keV>:<x>,<y>,<z>:<dx>,<dy>,<dz>:<count> with \
+                     finite numbers and an unsigned count, got '{v}'")))?);
             }
             "--pair-profile" => a.pair_profile = Some(value_of(&mut it, "--pair-profile")?.to_string()),
             "--path-profile" => a.path_profile = Some(value_of(&mut it, "--path-profile")?.to_string()),
@@ -616,6 +649,30 @@ mod tests {
             assert_eq!(parse_particle(v), None, "{v}");
             let e = parse(&["atom_builder", "10", "--particle", v]).unwrap_err();
             assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--particle must be")), "{v}: {e:?}");
+        }
+    }
+    /// subatomic-expansion task 3.32: `--beam <frame>:<n|p>:<spectrum|keV>:
+    /// <x,y,z>:<dx,dy,dz>:<count>` is repeatable, keeps option order, takes a
+    /// spectrum name or a mono energy, and rejects a malformed value.
+    #[test]
+    fn beam_options_parse() {
+        let a = parse(&["atom_builder", "10", "--beam", "4:n:thermal:100,200,0:0,0,0:3",
+                        "--beam", "0:proton:2e4:700,780,0:1,0,0:1", "--beam", "2:neutron:ambe:1,2,3:0,1,0:0"]).unwrap();
+        let b = |kind, pos, dir, spectrum, ke_kev, count| Beam { kind, pos, dir, spectrum, ke_kev, count };
+        assert_eq!(a.beam, vec![
+            (4, b(Kind::Neutron, [100.0, 200.0, 0.0], [0.0; 3], Spectrum::Thermal, 0.0, 3)),
+            (0, b(Kind::Proton, [700.0, 780.0, 0.0], [1.0, 0.0, 0.0], Spectrum::Mono, 2e4, 1)),
+            (2, b(Kind::Neutron, [1.0, 2.0, 3.0], [0.0, 1.0, 0.0], Spectrum::AmBe, 0.0, 0)),
+        ]);
+        assert!(parse(&["atom_builder", "10"]).unwrap().beam.is_empty());
+        // The kernel, not the parser, refuses an α beam or a mono energy ≤ 0.
+        assert!(parse_beam("1:alpha:-5:0,0,0:0,0,0:1").is_some());
+        for v in ["", "1:n:thermal:0,0,0:0,0,0", "1:x:thermal:0,0,0:0,0,0:1", "1:n:fast:0,0,0:0,0,0:1",
+                  "1:n:thermal:0,0:0,0,0:1", "1:n:thermal:0,0,0:0,NaN,0:1", "1:n:inf:0,0,0:0,0,0:1",
+                  "1:n:thermal:0,0,0:0,0,0:-1", "1:n:thermal:0,0,0:0,0,0:1:2", "x:n:thermal:0,0,0:0,0,0:1"] {
+            assert_eq!(parse_beam(v), None, "{v}");
+            let e = parse(&["atom_builder", "10", "--beam", v]).unwrap_err();
+            assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--beam must be")), "{v}: {e:?}");
         }
     }
     /// subatomic-expansion task 1.9 (Req 3.7): `--tickle <frame>:<slot>:<op>`

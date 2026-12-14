@@ -223,11 +223,30 @@ mod wasm_api {
     pub fn wasm_spawn_particle(kind: u8, x: f64, y: f64, z: f64, dx: f64, dy: f64, dz: f64, ke_kev: f64) -> f64 {
         STATE.with(|s| particles::inject_code(&mut s.borrow_mut(), kind, [x, y, z], [dx, dy, dz], ke_kev))
     }
+    /// Emit a burst of `count` neutrons (kind 4) or protons (5) at (x, y, z)
+    /// pm (subatomic task 3.32, Req 33.1–33.3; the CLI `--beam`, the worker
+    /// and Commands_File `emitNucleon`, the Neutron_Source): along (dx, dy,
+    /// dz), or each in its own isotropic direction when it is zero, with
+    /// energies from `spectrum` (0 mono at `ke_kev`, 1 the thermal
+    /// Maxwellian at the bath temperature, 2 the illustrative Am-Be shape),
+    /// drawn by the kernel on the `Particle` stream (`physics::beam`). Each
+    /// is booked like a `wasm_spawn_particle` spawn and moves from the next
+    /// frame boundary on. Returns the number spawned (a full buffer drops the
+    /// rest and counts them), or −code: 1 a kind other than neutron or proton,
+    /// 2 non-finite position, 3 non-finite direction, 4 an unknown spectrum or
+    /// a mono energy not finite and > 0, 5 layer off.
+    #[wasm_bindgen]
+    #[allow(clippy::too_many_arguments)]
+    pub fn wasm_emit_nucleon(kind: u8, x: f64, y: f64, z: f64, dx: f64, dy: f64, dz: f64, spectrum: u8, ke_kev: f64,
+                             count: u32) -> f64 {
+        STATE.with(|s| beam::emit_code(&mut s.borrow_mut(), kind, [x, y, z], [dx, dy, dz], spectrum, ke_kev, count))
+    }
     /// The last frame's track vertices (subatomic task 3.27, Req 34.1),
     /// `tracks::TRACK_STRIDE` (6) f64 each: `[id, x, y, z, ke_kev, flags]`,
     /// per charged Radiation_Particle in walk order, box coordinates in pm,
     /// flags 1 start, 2 end, 4 break (a periodic face: not joined to the
-    /// vertex before), 8 annihilation, 16 capture; at most 1024 a frame
+    /// vertex before), 8 annihilation, 16 capture, plus the particle's kind
+    /// code times 256 (`tracks::TV_KIND_SHIFT`, task 3.28); at most 1024 a frame
     /// (more counted in the ledger's `track_overflow`). The Snapshot track
     /// block (through the Sim_Worker) and the `qas_sim --tracks` TV lines.
     /// Empty while the layer is off.

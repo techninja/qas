@@ -71,7 +71,8 @@ export function get_positions(): Float64Array;
  * `tracks::TRACK_STRIDE` (6) f64 each: `[id, x, y, z, ke_kev, flags]`,
  * per charged Radiation_Particle in walk order, box coordinates in pm,
  * flags 1 start, 2 end, 4 break (a periodic face: not joined to the
- * vertex before), 8 annihilation, 16 capture; at most 1024 a frame
+ * vertex before), 8 annihilation, 16 capture, plus the particle's kind
+ * code times 256 (`tracks::TV_KIND_SHIFT`, task 3.28); at most 1024 a frame
  * (more counted in the ledger's `track_overflow`). The Snapshot track
  * block (through the Sim_Worker) and the `qas_sim --tracks` TV lines.
  * Empty while the layer is off.
@@ -184,6 +185,22 @@ export function wasm_coulomb_barrier_kev(z: number, a: number): number;
  * --events` DE lines. Empty while the layer is off or when nothing decayed.
  */
 export function wasm_decay_log(): Float64Array;
+
+/**
+ * Emit a burst of `count` neutrons (kind 4) or protons (5) at (x, y, z)
+ * pm (subatomic task 3.32, Req 33.1–33.3; the CLI `--beam`, the worker
+ * and Commands_File `emitNucleon`, the Neutron_Source): along (dx, dy,
+ * dz), or each in its own isotropic direction when it is zero, with
+ * energies from `spectrum` (0 mono at `ke_kev`, 1 the thermal
+ * Maxwellian at the bath temperature, 2 the illustrative Am-Be shape),
+ * drawn by the kernel on the `Particle` stream (`physics::beam`). Each
+ * is booked like a `wasm_spawn_particle` spawn and moves from the next
+ * frame boundary on. Returns the number spawned (a full buffer drops the
+ * rest and counts them), or −code: 1 a kind other than neutron or proton,
+ * 2 non-finite position, 3 non-finite direction, 4 an unknown spectrum or
+ * a mono energy not finite and > 0, 5 layer off.
+ */
+export function wasm_emit_nucleon(kind: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, spectrum: number, ke_kev: number, count: number): number;
 
 /**
  * Fire the loaded built-in scene's own ignition through
@@ -501,6 +518,7 @@ export interface InitOutput {
     readonly wasm_comp_events: () => [number, number];
     readonly wasm_coulomb_barrier_kev: (a: number, b: number) => number;
     readonly wasm_decay_log: () => [number, number];
+    readonly wasm_emit_nucleon: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly wasm_fire_ignition: () => number;
     readonly wasm_get_align: () => number;
     readonly wasm_get_config: () => [number, number];

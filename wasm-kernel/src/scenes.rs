@@ -20,6 +20,10 @@ pub enum Ignition {
     /// The bath target is `temp_k` from frame `start` to `start + frames`,
     /// then the scene bath (`physics::start_thermal_pulse`).
     ThermalPulse { start: u64, frames: u64, temp_k: f64 },
+    /// A nucleon beam from the load on (subatomic task 3.32,
+    /// `physics::beam`): its burst at every `every`-th frame boundary while
+    /// the Subatomic_Layer is on; the Spark button fires one burst more.
+    Beam(crate::physics::beam::SceneBeam),
 }
 
 impl SceneDef {
@@ -43,13 +47,15 @@ impl SceneDef {
     /// `spark` axis. `photon` is the CLI `--photon` override: a Spark becomes
     /// a photon spark of that energy, a Photolysis uses that energy, and a
     /// ThermalPulse ignores it. Spark, Thermal, and None scenes call
-    /// `inject_energy` with `ignition_spec` exactly as before.
+    /// `inject_energy` with `ignition_spec` exactly as before; a Beam emits
+    /// one burst of its beam (task 3.32).
     pub fn fire_ignition(&self, st: &mut State, photon: Option<f64>) {
         match &self.ignition {
             Ignition::Photolysis { el_a, el_b, count, energy_kj, .. } => {
                 inject_photolysis(st, *el_a, *el_b, *count, photon.unwrap_or(*energy_kj));
             }
             Ignition::ThermalPulse { frames, temp_k, .. } => start_thermal_pulse(st, *temp_k, *frames),
+            Ignition::Beam(b) => { let _ = crate::physics::beam::emit(st, &b.beam); }
             _ => {
                 let (_, mut mode, a, b, mut e) = self.ignition_spec();
                 if let Some(p) = photon { mode = 0; e = p; }
@@ -554,6 +560,70 @@ static ATOM_BUILDER_BONDS: &[B] = &[
     B{i:0,j:1,de:432.0,r0:74.0,alpha:1.942},
     B{i:5,j:6,de:412.0,r0:236.08,alpha:0.8969},
 ];
+// tritium_decay (task 3.11, Req 20.2, OD8): 24 T₂ molecules (48 ³H) as a gas
+// in a 1600 pm periodic cube, 11.7 atoms/nm³ (knallgas_3d has 13.9). The
+// `[3H]` label gives each atom Z 1, N 2, e 1 and the ³H atomic mass; the T–T
+// bond is the knallgas_3d H–H bond (432 kJ/mol). T → ³He⁺ + e⁻ + ν̄: the
+// daughter is He, which pairs with nothing (D23), so its T₂ comes apart.
+static TRITIUM_DECAY_COMPONENTS: &[Component] = &[
+    Component{smiles:"[3H][3H]",count:24,charges:&[],bond_de:&[432.0]},
+];
+// decay_chain (task 3.11, Req 20.2): 16 ²¹⁰Bi and 24 ²²Na atoms as a gas in
+// a 1600 pm periodic cube. ²¹⁰Bi (5.012 d, Full_Tier only: β⁻ 100 %,
+// ground state to ground state) → ²¹⁰Po (138.376 d, Detailed_Tier: α) →
+// ²⁰⁶Pb (stable) is the chain, the end of the uranium series; ²²Na (2.6019
+// y, Detailed_Tier: β⁺ 90.57 %, EC 9.43 %, both to the 1274.5 keV level) is
+// the positron emitter. Bi, Po and Pb have no Element_Table row: they load
+// and stay on the inert Unsupported_Fallback and draw by Z.
+static DECAY_CHAIN_COMPONENTS: &[Component] = &[
+    Component{smiles:"[210Bi]",count:16,charges:&[],bond_de:&[]},
+    Component{smiles:"[22Na]",count:24,charges:&[],bond_de:&[]},
+];
+
+/// Subatomic_Layer parameters a Scene_Catalog scene sets at load (task
+/// 3.11): its Decay_Clock factor, so that its half-lives show within
+/// seconds, and a Range_Scale when it needs another than the default. A
+/// scene not listed keeps the values every load sets (factor 1, the real
+/// half-lives; `RANGE_SCALE_DEFAULT`). Kept beside the catalog rather than
+/// as a `SceneDef` field, which every scene literal would have to spell (the
+/// task 3.27 Range_Scale reason); `tests/decay_scenes.rs` checks that each
+/// id is an opted-in scene. Later layer parameters of a scene (task 3.33's
+/// Cross_Section_Scale) belong here too.
+pub struct SceneLayer {
+    pub id:          &'static str,
+    /// Decay_Clock factor s (`decay::set_scale`).
+    pub decay_scale: f64,
+    /// Range_Scale (`stopping::set_range_scale`); `None` keeps the default.
+    pub range_scale: Option<f64>,
+}
+
+/// The shown half-lives assume the Sim_Worker's 60 frames per second at
+/// speed 1× (`simWorkerLoop.js::BASE_RATE`; 1 frame = 1.5 fs).
+pub static SCENE_LAYERS: &[SceneLayer] = &[
+    // ³H t½ 12.32 y = 3.888·10⁸ s ÷ 4.32·10²⁰ = 9.0·10⁻¹³ s, 600 frames:
+    // about 10 s at 1×, 24 of the 48 ³H gone by then. The default
+    // Range_Scale stops a tritium β within 100 pm (6 mm of air).
+    SceneLayer{id:"tritium_decay",decay_scale:4.32e20,range_scale:None},
+    // ²¹⁰Po t½ 138.376 d ÷ 1.33·10¹⁹ = 599 frames (about 10 s at 1×);
+    // ²¹⁰Bi 21.7 frames (0.36 s) and ²²Na 4116 frames (69 s), the ratios of
+    // the real half-lives. Range_Scale 10⁷: the ²¹⁰Po α's 3.88 cm of air
+    // become 3.9 nm, past the 2771 pm box diagonal, so it leaves the box (as
+    // it would leave a real sample) instead of stopping as a bare He²⁺,
+    // which the force field cannot hold off the Pb⁻ it left behind.
+    SceneLayer{id:"decay_chain",decay_scale:1.33e19,range_scale:Some(1e7)},
+];
+
+/// The load-time Subatomic_Layer parameters of scene `id`, if it has any.
+pub fn scene_layer(id: &str) -> Option<&'static SceneLayer> {
+    SCENE_LAYERS.iter().find(|l| l.id == id)
+}
+
+/// Apply scene `id`'s `SCENE_LAYERS` entry (the end of a load).
+fn apply_scene_layer(st: &mut State, id: &str) {
+    let Some(l) = scene_layer(id) else { return };
+    crate::physics::decay::set_scale(st, l.decay_scale);
+    if let Some(r) = l.range_scale { crate::physics::stopping::set_range_scale(st, r); }
+}
 // ── Catalog ───────────────────────────────────────────────────────────────────
 
 pub static SCENES: &[SceneDef] = &[
@@ -839,6 +909,22 @@ pub static SCENES: &[SceneDef] = &[
         width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,subatomic:true,
         ignition:Ignition::None,
         geometry:Geometry::Explicit{atoms:ATOM_BUILDER_ATOMS,bonds:ATOM_BUILDER_BONDS,angles:&[]}},
+    // The Phase B decay scenes (task 3.11, Req 20.2), tritium first (OD8).
+    // Both run their own Decay_Clock (`SCENE_LAYERS`). 1600 pm periodic
+    // cubes (2 cells/axis, G18-safe; the Ewald presets accept the box),
+    // 298 K, no ignition, ≥ 300 pm between atoms of different molecules.
+    // γ 0.05 (τ = 20 fs), as atom_builder: a decay recoil (up to 3.4 eV for
+    // ³He⁺, the 20.7 eV cap for ²⁰⁶Pb and ²²Ne) is many times the gas's
+    // thermal energy, and at γ 0.05 the KE stays within 2–3.5 times the
+    // bath's on average (γ 0.02 doubles that; task 3.11 notes).
+    SceneDef{id:"tritium_decay",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
+        width_pm:1600.0,height_pm:1600.0,depth_pm:1600.0,pad_pm:100.0,k_iso:0.0,subatomic:true,
+        ignition:Ignition::None,
+        geometry:Geometry::Fill{components:TRITIUM_DECAY_COMPONENTS,min_sep_pm:300.0,seed:311}},
+    SceneDef{id:"decay_chain",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
+        width_pm:1600.0,height_pm:1600.0,depth_pm:1600.0,pad_pm:100.0,k_iso:0.0,subatomic:true,
+        ignition:Ignition::None,
+        geometry:Geometry::Fill{components:DECAY_CHAIN_COMPONENTS,min_sep_pm:300.0,seed:312}},
 ];
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -900,6 +986,8 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
     st.scene_id = Some(def.id);
     st.rng_seed = seed_override.or_else(|| layout_seed(def)).unwrap_or(0);
     st.subatomic = def.subatomic || cfg.subatomic;
+    // The scene's nucleon beam (task 3.32), emitted from frame 0 by `beam::scene_step`.
+    if let Ignition::Beam(b) = &def.ignition { st.scene_beam = Some(*b); }
 
     // Tables
     let el_len = EL_TABLE.len().min(st.el_table.len());
@@ -1054,6 +1142,10 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
     crate::physics::eeqbc::initial_solve(st);
     // Subatomic_Layer on: the Decay_Engine's load-time β cache (task 3.2).
     if st.subatomic { crate::physics::decay::prepare(st); }
+    // The scene's own Decay_Clock and Range_Scale (task 3.11); the CLI
+    // `--decay-scale` / `--range-scale`, the Commands_File and the worker
+    // commands still override them after the load.
+    apply_scene_layer(st, def.id);
 }
 
 /// Approximate atom count for metadata (exact for Explicit, estimated for Fill).
@@ -1109,10 +1201,15 @@ pub fn scene_meta_json(id: &str) -> String {
             Ignition::Photolysis{frame,el_a,el_b,energy_kj,..} =>
                 ("photolysis", *frame as i64, -1.0, "photon", *el_a as i64, *el_b as i64, *energy_kj),
             Ignition::ThermalPulse{start,temp_k,..} => ("thermal_pulse", *start as i64, *temp_k, "", -1, -1, 0.0),
+            // Task 3.32: "mode" is the spectrum, "el_a" the particle kind code,
+            // "energy_kj" the mono energy in keV, "count" the burst and
+            // "frames" the frames between bursts.
+            Ignition::Beam(b) => ("beam", 0, -1.0, b.beam.spectrum.name(), b.beam.kind as i64, -1, b.beam.ke_kev),
         };
     let (ign_count, ign_frames) = match &def.ignition {
         Ignition::Photolysis{count,..} => (*count as i64, -1i64),
         Ignition::ThermalPulse{frames,..} => (-1, *frames as i64),
+        Ignition::Beam(b) => (b.beam.count as i64, b.every as i64),
         _ => (-1, -1),
     };
     format!(

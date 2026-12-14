@@ -10,14 +10,19 @@
 //! does and that no catalog atom carries a label that applies, so the
 //! grammar change keeps every start-of-feature hash.
 //!
+//! The Subatomic_Layer scenes (`subatomic: true`, task 3.11's decay scenes)
+//! are new and use labels by design (`[3H]`, `[210Bi]`, `[22Na]`); the guard
+//! covers the scenes that predate the feature, and
+//! `opted_in_scenes_label_their_nuclides` checks that the new labels apply.
+//!
 //! Run: `cargo test --release --features cli --test catalog_smiles`
 use wasm_kernel::layout::{parse_smiles, EL_SYMS};
-use wasm_kernel::scenes::{Geometry, SCENES};
+use wasm_kernel::scenes::{Geometry, SceneDef, SCENES};
 
-/// Every SMILES string used by a Scene_Catalog layout, tagged with its scene id.
-fn catalog_smiles() -> Vec<(&'static str, &'static str)> {
+/// Every SMILES string used by a layout of the scenes `keep` selects, tagged with its scene id.
+fn smiles_of(keep: impl Fn(&SceneDef) -> bool) -> Vec<(&'static str, &'static str)> {
     let mut out = Vec::new();
-    for s in SCENES {
+    for s in SCENES.iter().filter(|s| keep(*s)) {
         let mut push = |smiles: &'static str| out.push((s.id, smiles));
         match &s.geometry {
             Geometry::Explicit { .. } => {}
@@ -37,6 +42,9 @@ fn catalog_smiles() -> Vec<(&'static str, &'static str)> {
     }
     out
 }
+
+/// Every SMILES string of a scene that predates the feature (flag off).
+fn catalog_smiles() -> Vec<(&'static str, &'static str)> { smiles_of(|s| !s.subatomic) }
 
 /// Bracket atoms (`[...]` contents) of a SMILES string.
 fn brackets(smiles: &str) -> Vec<&str> {
@@ -100,5 +108,18 @@ fn catalog_smiles_have_no_isotope_or_charge_brackets() {
         let m = parse_smiles(smi);
         assert!(m.labels.iter().all(|l| !l.applies()), "{id}: {smi:?} has a composition label");
         assert_eq!(m.labels.len(), m.atoms.len(), "{id}");
+    }
+}
+
+/// Task 3.11: every bracket atom of an opted-in scene's SMILES carries a
+/// composition label that applies (an isotope here), so the load takes its
+/// nuclide from the label.
+#[test]
+fn opted_in_scenes_label_their_nuclides() {
+    let new = smiles_of(|s| s.subatomic);
+    assert!(!new.is_empty(), "the decay scenes use SMILES layouts");
+    for (id, smi) in &new {
+        let m = parse_smiles(smi);
+        assert!(m.labels.iter().all(|l| l.applies() && l.a > 0), "{id}: {smi:?} labels every atom's isotope");
     }
 }

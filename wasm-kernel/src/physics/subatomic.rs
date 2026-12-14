@@ -21,7 +21,9 @@ fn staged(st: &mut State, target: Target, stage: impl FnOnce(&mut State)) {
 }
 
 /// The Subatomic_Layer's work for one frame, once per frame at the frame
-/// boundary (D5), in this order: drain the pending Composition ops
+/// boundary (D5), in this order: emit the scene's nucleon beam when one is
+/// due (`beam::scene_step`, task 3.32; a scene without `Ignition::Beam`
+/// returns at once), drain the pending Composition ops
 /// (`composition_api::drain`, task 1.9), decide and apply the decays and
 /// Unbound_Breakups (`decay::step`, tasks 3.2, 3.19), shed the Unbound_Anion
 /// electrons the ops and decays left (`detach::step`, task 3.9), move the
@@ -41,6 +43,7 @@ pub fn subatomic_frame(st: &mut State) {
     super::interact::begin_frame(st);
     super::capture::begin_frame(st);
     super::tracks::begin_frame(st);
+    super::beam::scene_step(st);
     staged(st, Target::External, super::composition_api::drain);
     jump::prepare(st, Target::RestMass, super::decay::may_change);
     staged(st, Target::RestMass, super::decay::step);

@@ -59,7 +59,9 @@ pub struct RunParams {
     /// keeps the load's `scene.subatomic || cfg.subatomic`.
     pub subatomic: bool,
     /// `--decay-scale`: the Decay_Clock factor after the load (subatomic task
-    /// 3.2); `None` keeps the load's 1 and prints no `[decay]` line.
+    /// 3.2); `None` keeps the load's factor (1, or the scene's own from
+    /// `scenes::SCENE_LAYERS`, task 3.11) and prints no `[decay]` line unless
+    /// the scene has its own.
     pub decay_scale: Option<f64>,
     /// `--decay-scale <frame>:<s>` (task 3.23): applied as `decayScale`
     /// commands (`commands::add_decay_scales`); any prints the `[decay]` line.
@@ -68,7 +70,7 @@ pub struct RunParams {
     /// 3.23); `None` keeps the load's 1 and prints no `[capture]` line.
     pub xs_scale: Option<f64>,
     /// `--range-scale`: the Range_Scale after the load (task 3.27); `None`
-    /// keeps the load's 7.25·10⁷.
+    /// keeps the load's 7.25·10⁷, or the scene's own (task 3.11).
     pub range_scale: Option<f64>,
     pub seed:   Option<u64>,
     pub bath:   Option<f64>,
@@ -372,8 +374,10 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
     if p.output.molecules { output::print_molecules(err, &st).map_err(io_err)?; }
     if p.output.comp      { output::print_comp(err, &st).map_err(io_err)?; }
     // `--decay-scale` (task 3.2, Req 9.4): the Decay_Clock factor next to the
-    // run's decay count. Without the flag nothing is printed.
-    if p.decay_scale.is_some() || !p.decay_at.is_empty() {
+    // run's decay count; also for a scene that sets its own factor at load
+    // (task 3.11, `scenes::SCENE_LAYERS`). Otherwise nothing is printed.
+    let own_clock = wasm_kernel::scenes::scene_layer(&p.scene).is_some();
+    if p.decay_scale.is_some() || !p.decay_at.is_empty() || own_clock {
         let d = st.decay_stats;
         writeln!(err, "[decay] decay_scale={:e} decays={} log_overflow={} void_ec={}", st.decay_scale, d.steps,
                  d.overflow, d.void_ec).map_err(io_err)?;
@@ -735,7 +739,8 @@ mod tests {
     /// `PR` lines, each value reading back to the kernel's buffers bit for
     /// bit, and the `[tracks]` summary; without the flag the run prints
     /// nothing new. A 20 keV positron at frame 1 stops and annihilates: its
-    /// last vertex is flagged end + annihilation (10) and its two photons'
+    /// last vertex is flagged end + annihilation + the positron's kind bits
+    /// (10 + 2·256 = 522, task 3.28) and its two photons'
     /// rays annihilation + escaped (9). `--range-scale 0` keeps every charged
     /// particle at its energy. A layer-off scene prints no TV or PR line.
     #[test]
@@ -763,14 +768,14 @@ mod tests {
             assert_eq!(pr, rays(&st).iter().map(|x| x.to_bits()).collect::<Vec<_>>());
             if scene == "water_cluster" { assert!(tv.is_empty() && pr.is_empty()); continue; }
             let last = e1.lines().filter(|l| l.starts_with("TV\t")).last().unwrap();
-            assert!(last.ends_with("\t10"), "{last}");
+            assert!(last.ends_with("\t522"), "{last}");
             assert_eq!(e1.lines().filter(|l| l.starts_with("PR\t2\t") && l.ends_with("\t9")).count(), 2, "{e1}");
             assert!(e1.contains("[tracks] range_scale=7.25e7 verts=") && e1.contains(" annihilated=1\n"), "{e1}");
             p.range_scale = Some(0.0);
             let (_, e2, _) = run(&p);
             let last = e2.lines().filter(|l| l.starts_with("TV\t")).last().unwrap();
             let ke: f64 = last.split('\t').nth(6).unwrap().parse().unwrap();
-            assert!(ke > 19.9 && last.ends_with("\t2"), "the medium off: about 20 keV to its diagonal, {last}");
+            assert!(ke > 19.9 && last.ends_with("\t514"), "the medium off: about 20 keV to its diagonal, {last}");
         }
     }
 
@@ -815,6 +820,22 @@ mod tests {
         let rest: String = e1.lines().filter(|l| !l.starts_with("[decay]")).map(|l| format!("{l}\n")).collect();
         assert_eq!(rest, e0, "a layer-off run is unchanged");
         assert!(e1.contains("[decay] decay_scale=1e30 decays=0 log_overflow=0 void_ec=0\n"));
+    }
+
+    /// subatomic-expansion task 3.11 (Req 9.4): a scene with its own
+    /// Decay_Clock (`scenes::SCENE_LAYERS`) prints the `[decay]` line with
+    /// that factor and its count without the flag, and `--decay-scale`
+    /// still replaces the factor after the load.
+    #[test]
+    fn a_scene_clock_prints_its_factor_and_the_flag_overrides_it() {
+        let mut p = params("tritium_decay", 60);
+        p.output.no_timing = true;
+        let (_, err, _) = run(&p);
+        let line = err.lines().find(|l| l.starts_with("[decay]")).expect("the scene clock's [decay] line");
+        assert!(line.starts_with("[decay] decay_scale=4.32e20 decays="), "{line}");
+        p.decay_scale = Some(0.0);
+        let (_, err0, _) = run(&p);
+        assert!(err0.contains("[decay] decay_scale=0e0 decays=0 log_overflow=0 void_ec=0\n"), "{err0}");
     }
 
     /// subatomic-expansion task 3.23: `--cross-section-scale` with a thermal

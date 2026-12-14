@@ -105,6 +105,20 @@ fn cols(st: &State, slot: usize) -> Vec<u64> {
     v
 }
 
+/// The decay scenes of task 3.11 label their isotopes in SMILES (`[3H]`,
+/// `[210Bi]`, `[22Na]`; `catalog_smiles.rs::opted_in_scenes_label_their_nuclides`),
+/// so their atoms load with an explicit N instead of Natural_Mode.
+const LABELLED: &[&str] = &["tritium_decay", "decay_chain"];
+
+/// A labelled atom: explicit N, the label's nuclide, the fallback marker by Z.
+fn assert_labelled(st: &State, id: &str, i: usize) {
+    let c = &st.comp;
+    let (z, k) = (c.z[i], c.nuclide[i]);
+    assert!(c.n[i] != N_NATURAL && k != NO_NUCLIDE && full::z(k) == z, "{id} slot {i}: a labelled nuclide");
+    assert_eq!(c.unsupported[i], el_of_z(z).is_none(), "{id} slot {i}: the Unsupported_Fallback marker");
+    assert_eq!(c.net[i], net_charge(st, i), "{id} slot {i}");
+}
+
 #[test]
 fn catalog_scenes_load_natural_compositions_either_way() {
     let on_cfg = opted_in("baseline");
@@ -119,6 +133,11 @@ fn catalog_scenes_load_natural_compositions_either_way() {
         let mut excess = vec![0i32; MAX_ATOMS];
         for &i in &off.slots {
             let c = &off.comp;
+            if LABELLED.contains(&def.id) {
+                assert_labelled(&off, def.id, i);
+                excess[off.scratch.qeq.frag_of[i] as usize] += net_charge(&off, i) as i32 - off.formal[i] as i32;
+                continue;
+            }
             let z = Z_OF_EL[off.el_idx[i]];
             assert_eq!((c.z[i], c.n[i], c.unsupported[i]), (z, N_NATURAL, false), "{} slot {i}", def.id);
             assert_eq!(c.net[i], net_charge(&off, i), "{} slot {i}", def.id);

@@ -439,7 +439,8 @@ fn advance(st: &mut State, i: usize, b: &Bounds, stop: &[f64; 6], couple: bool, 
         if !matches!(kind, Kind::Electron | Kind::Positron) { return Fate::Stopped; }
         let how = super::particle_stop::at_rest(st, i, kind, p0, first.then_some(p0));
         if how & TV_ANNIHILATION != 0 {
-            tracks::vertex(st, id, p0, ke0, how | TV_END | if first { TV_START } else { 0 });
+            let flags = how | TV_END | (if first { TV_START } else { 0 }) | tracks::kind_bits(kind);
+            tracks::vertex(st, id, p0, ke0, flags);
         }
         return Fate::Absorbed;
     }
@@ -469,7 +470,7 @@ fn advance(st: &mut State, i: usize, b: &Bounds, stop: &[f64; 6], couple: bool, 
     let mut ended: Option<Fate> = None;
     // The capture candidates of this frame's walk (task 3.23, the draw keys).
     let mut cand = 0u32;
-    let mut walk = tracks::Walk::new(id, ke0, u0);
+    let mut walk = tracks::Walk::new(id, kind, ke0, u0);
     if charged && first { walk.mark(st, p0, ke0, u0, TV_START); }
     loop {
         let s_a = (k as f64 * SEGMENT_PM).min(step);

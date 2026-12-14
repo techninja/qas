@@ -75,7 +75,7 @@
 //! ```
 //!
 //! The `--decay-scale <frame>:<s>` option adds the same entry, after the
-//! file's, the `--tickle` and the `--particle` entries of the same frame
+//! file's, the `--tickle`, `--particle` and `--beam` entries of the same frame
 //! (`add_decay_scales`, task 3.23). A `crossSectionScale` entry sets the
 //! Cross_Section_Scale (task 3.23; `capture::set_scale`, the
 //! `wasm_set_cross_section_scale` call behind the worker `crossSectionScale`
@@ -108,6 +108,25 @@
 //! off, a zero direction, an energy ≤ 0, a full buffer) prints
 //! `[particle] frame <f> <kind>: <reason>` to stderr.
 //!
+//! An `emitNucleon` entry emits a burst of `count` neutrons or protons
+//! (subatomic task 3.32; `beam::emit`, the `wasm_emit_nucleon` call behind
+//! the worker `emitNucleon` command and the Neutron_Source): `kind` is
+//! `neutron`, `proton`, `n` or `p`, `spectrum` is `mono` (every nucleon at
+//! `ke` keV), `thermal` or `ambe` (the kernel draws the energies), a zero
+//! direction is isotropic, and `ke` may be absent for the two spectra:
+//!
+//! ```json
+//! [{"atFrame": 0, "type": "emitNucleon", "kind": "neutron", "x": 700, "y": 780, "z": 0,
+//!   "dx": 0, "dy": 0, "dz": 0, "spectrum": "thermal", "count": 4}]
+//! ```
+//!
+//! The `--beam <frame>:<n|p>:<thermal|ambe|keV>:<x>,<y>,<z>:<dx>,<dy>,<dz>:<count>`
+//! option adds the same entry, after the file's, the `--tickle` and the
+//! `--particle` entries of the same frame (`add_beams`). A refused burst (the
+//! layer off, a kind other than a nucleon, a mono energy ≤ 0) prints `[beam]
+//! frame <f> <kind>: <reason>`; a full buffer drops the rest of a burst
+//! silently and counts them in the `[particles]` line's `dropped`.
+//!
 //! A command with `atFrame: f` is applied after `f` frames, before frame
 //! f+1 is stepped and before a `--spark-at f` ignition; commands of the same
 //! frame apply in file order. This is the order of `simCore.js` (due
@@ -119,6 +138,7 @@ use super::single::LoadedScene;
 use serde_json::Value;
 use wasm_kernel::physics::composition_api::{self, Op};
 use wasm_kernel::physics::particles::{self, Kind, Spawn};
+use wasm_kernel::physics::beam::{self, Beam, Spectrum};
 use wasm_kernel::physics::*;
 
 /// One user command.
@@ -154,6 +174,8 @@ pub enum Command {
     RangeScale(f64),
     /// `wasm_spawn_particle(...)`: one Radiation_Particle (subatomic task 3.5).
     Particle(Spawn),
+    /// `wasm_emit_nucleon(...)`: a burst of neutrons or protons (subatomic task 3.32).
+    Beam(Beam),
 }
 
 /// A command and the frame it applies at.
@@ -242,6 +264,22 @@ fn particle(e: &Value, i: usize) -> Result<Spawn, String> {
     Ok(Spawn { kind, pos: v(["x", "y", "z"])?, dir: v(["dx", "dy", "dz"])?, ke_kev: num(e, "ke", i, any)? })
 }
 
+/// An `emitNucleon` entry (task 3.32): a kind name or `n` / `p`, a spectrum
+/// name, finite numbers (`ke` optional, 0 when absent) and an unsigned 32-bit
+/// `count` (the kernel decides the rest).
+fn nucleon_beam(e: &Value, i: usize) -> Result<Beam, String> {
+    let kind = e.get("kind").and_then(Value::as_str).and_then(beam::parse_kind)
+        .ok_or_else(|| bad(i, "'kind' must be neutron, proton, n, p or another particle kind"))?;
+    let spectrum = e.get("spectrum").and_then(Value::as_str).and_then(Spectrum::parse)
+        .ok_or_else(|| bad(i, "'spectrum' must be one of mono, thermal, ambe"))?;
+    let any = |_: f64| true;
+    let v = |k: [&str; 3]| -> Result<[f64; 3], String> { Ok([num(e, k[0], i, any)?, num(e, k[1], i, any)?, num(e, k[2], i, any)?]) };
+    let ke_kev = if e.get("ke").is_some() { num(e, "ke", i, any)? } else { 0.0 };
+    let count = e.get("count").and_then(Value::as_u64).and_then(|c| u32::try_from(c).ok())
+        .ok_or_else(|| bad(i, "'count' must be an unsigned 32-bit integer"))?;
+    Ok(Beam { kind, pos: v(["x", "y", "z"])?, dir: v(["dx", "dy", "dz"])?, spectrum, ke_kev, count })
+}
+
 /// Parse a command list, stable-sorted by frame (file order within a frame).
 pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
     let v: Value = serde_json::from_str(json).map_err(|e| format!("--commands: JSON parse error: {e}"))?;
@@ -277,9 +315,10 @@ pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
             Some("crossSectionScale") => Command::CrossSectionScale(num(e, "scale", i, |x| x >= 0.0)?),
             Some("rangeScale") => Command::RangeScale(num(e, "scale", i, |x| x >= 0.0)?),
             Some("particle") => Command::Particle(particle(e, i)?),
+            Some("emitNucleon") => Command::Beam(nucleon_beam(e, i)?),
             other => return Err(bad(i, &format!(
                 "unknown type {other:?} (bath, gamma, config, spark, trap, impulse, tickle, subatomic, decayScale, \
-                 crossSectionScale, rangeScale, particle)"))),
+                 crossSectionScale, rangeScale, particle, emitNucleon)"))),
         };
         out.push(Timed { frame, cmd });
     }
@@ -298,6 +337,13 @@ pub fn add_tickles(cmds: &mut Vec<Timed>, tickles: &[(u64, usize, Op)]) {
 /// option order (a stable sort by frame).
 pub fn add_particles(cmds: &mut Vec<Timed>, spawns: &[(u64, Spawn)]) {
     cmds.extend(spawns.iter().map(|&(frame, s)| Timed { frame, cmd: Command::Particle(s) }));
+    cmds.sort_by_key(|t| t.frame);
+}
+
+/// Add the `--beam` options (subatomic task 3.32): each after the entries of
+/// its frame (the file's, `--tickle` and `--particle`), in option order.
+pub fn add_beams(cmds: &mut Vec<Timed>, beams: &[(u64, Beam)]) {
+    cmds.extend(beams.iter().map(|&(frame, b)| Timed { frame, cmd: Command::Beam(b) }));
     cmds.sort_by_key(|t| t.frame);
 }
 
@@ -325,6 +371,10 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         let e = particles::inject(st, s).err()?;
         return Some(format!("[particle] frame {} {}: {}", st.frame_count, s.kind.name(), e.name()));
     }
+    if let Command::Beam(b) = cmd {
+        let e = beam::emit(st, b).err()?;
+        return Some(format!("[beam] frame {} {}: {}", st.frame_count, b.kind.name(), e.name()));
+    }
     match cmd {
         Command::Bath { t, morse } => set_bath(st, *t, *morse),
         Command::Gamma(g) => set_gamma(st, *g),
@@ -343,7 +393,7 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         Command::DecayScale(s) => { decay::set_scale(st, *s); }
         Command::CrossSectionScale(k) => { capture::set_scale(st, *k); }
         Command::RangeScale(r) => { stopping::set_range_scale(st, *r); }
-        Command::Tickle { .. } | Command::Particle(_) => {}
+        Command::Tickle { .. } | Command::Particle(_) | Command::Beam(_) => {}
     }
     None
 }
@@ -490,6 +540,41 @@ mod tests {
         let zero = Spawn { dir: [0.0; 3], ..a };
         assert_eq!(apply(&mut st, &scene, &Command::Particle(zero)).as_deref(), Some("[particle] frame 0 alpha: badDirection"));
         assert_eq!((st.particles.n, st.particles.next_id, st.particles.dir[0]), (1, 1, 1.0));
+    }
+
+    /// subatomic-expansion task 3.32: an `emitNucleon` entry parses the
+    /// worker's logged shape (`ke` optional), the `--beam` options follow the
+    /// `--particle` ones of their frame, and `apply` emits the burst through
+    /// `beam::emit` or prints the refusal.
+    #[test]
+    fn emit_nucleon_entries_emit_or_name_the_refusal() {
+        let mut c = parse(r#"[{"atFrame":2,"type":"emitNucleon","kind":"neutron","x":700,"y":780,"z":0,"dx":0,"dy":0,"dz":0,
+                              "spectrum":"thermal","count":3},{"atFrame":2,"type":"emitNucleon","kind":"p","x":700,"y":780,
+                              "z":0,"dx":1,"dy":0,"dz":0,"spectrum":"mono","ke":2e4,"count":1}]"#).unwrap();
+        let n = Beam { kind: Kind::Neutron, pos: [700.0, 780.0, 0.0], dir: [0.0; 3], spectrum: Spectrum::Thermal, ke_kev: 0.0, count: 3 };
+        let p = Beam { kind: Kind::Proton, dir: [1.0, 0.0, 0.0], spectrum: Spectrum::Mono, ke_kev: 2e4, count: 1, ..n };
+        assert_eq!(c, vec![Timed { frame: 2, cmd: Command::Beam(n) }, Timed { frame: 2, cmd: Command::Beam(p) }]);
+        let a = Spawn { kind: Kind::Alpha, pos: [1.0, 2.0, 0.0], dir: [1.0, 0.0, 0.0], ke_kev: 5.0 };
+        add_particles(&mut c, &[(2, a)]);
+        add_beams(&mut c, &[(1, p), (2, n)]);
+        let kinds: Vec<_> = c.iter().map(|t| (t.frame, matches!(t.cmd, Command::Beam(_)))).collect();
+        assert_eq!(kinds, [(1, true), (2, true), (2, true), (2, false), (2, true)]);
+        for bad in [r#"[{"atFrame":1,"type":"emitNucleon","kind":"n","x":0,"y":0,"z":0,"dx":0,"dy":0,"dz":0,"count":1}]"#,
+                    r#"[{"atFrame":1,"type":"emitNucleon","kind":"n","x":0,"y":0,"z":0,"dx":0,"dy":0,"dz":0,"spectrum":"fast","count":1}]"#,
+                    r#"[{"atFrame":1,"type":"emitNucleon","kind":"n","x":0,"y":0,"z":0,"dx":0,"dy":0,"dz":0,"spectrum":"ambe"}]"#,
+                    r#"[{"atFrame":1,"type":"emitNucleon","kind":"n","x":0,"y":0,"z":0,"dx":0,"dy":0,"dz":0,"spectrum":"ambe","count":-1}]"#,
+                    r#"[{"atFrame":1,"type":"emitNucleon","kind":"muon","x":0,"y":0,"z":0,"dx":0,"dy":0,"dz":0,"spectrum":"ambe","count":1}]"#] {
+            assert!(parse(bad).unwrap_err().starts_with("--commands: entry 0: '"), "{bad}");
+        }
+        let (mut st, scene) = knallgas();
+        assert_eq!(apply(&mut st, &scene, &Command::Beam(n)).as_deref(), Some("[beam] frame 0 neutron: layerOff"));
+        composition_api::set_layer(&mut st, true);
+        assert_eq!(apply(&mut st, &scene, &Command::Beam(n)), None);
+        let alpha = Beam { kind: Kind::Alpha, ..p };
+        assert_eq!(apply(&mut st, &scene, &Command::Beam(alpha)).as_deref(), Some("[beam] frame 0 alpha: badKind"));
+        let cold = Beam { ke_kev: 0.0, ..p };
+        assert_eq!(apply(&mut st, &scene, &Command::Beam(cold)).as_deref(), Some("[beam] frame 0 proton: badEnergy"));
+        assert_eq!((st.particles.n, st.particles.next_id), (3, 3));
     }
 
     /// subatomic-expansion task 3.2: a `decayScale` entry parses a finite

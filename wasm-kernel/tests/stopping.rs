@@ -55,7 +55,9 @@ fn an_alpha_and_an_electron_travel_their_csda_range_over_the_range_scale() {
     assert!((d / csda - 1.0).abs() < 2e-3, "the α's range {d} vs {csda}");
     assert_eq!(st.particles.stats.segments, (csda / pt::SEGMENT_PM).ceil() as u64);
     let v = vert_rows(&st);
-    assert_eq!((v[0][5] as u32, v.last().unwrap()[5] as u32), (TV_START, TV_END));
+    let a = kind_bits(Kind::Alpha); // every vertex names its kind (task 3.28)
+    assert_eq!((v[0][5] as u32, v.last().unwrap()[5] as u32), (TV_START | a, TV_END | a));
+    assert!(v.iter().all(|r| (r[5] as u32) >> TV_KIND_SHIFT == Kind::Alpha as u32));
     assert!(v.windows(2).all(|w| w[1][4] < w[0][4]), "the energy falls along the track");
     // The Bragg region: the last fifth of the energy (below 1 MeV, ASTAR
     // range 6.698E-04 g/cm²) is spent in the last 15.3 % of the path.
@@ -73,7 +75,8 @@ fn an_alpha_and_an_electron_travel_their_csda_range_over_the_range_scale() {
     eprintln!("e⁻ 100 keV: path {path:.2} pm in {segs} segments, ends {r:.1} pm from its start");
     assert!(path > 25.0 * (segs - 1.0) && path <= 25.0 * segs, "{path} pm in {segs} segments");
     assert!(r < 0.9 * path, "an electron's track wiggles: {r} of {path}");
-    assert_eq!((st.particles.n, st.particles.stats.thermalised, end[5] as u32), (0, 1, TV_END));
+    let e = TV_END | kind_bits(Kind::Electron);
+    assert_eq!((st.particles.n, st.particles.stats.thermalised, end[5] as u32), (0, 1, e));
     assert!((st.ledger.col(Col::Medium) / (100.0 * KJ) - 1.0).abs() < 1e-12, "the medium took the 100 keV");
 }
 
@@ -122,7 +125,7 @@ fn a_stopped_positron_annihilates_into_two_collinear_511_kev_photons() {
     let me = Kind::Electron.rest_kev();
     let (v, r) = (vert_rows(&st), ray_rows(&st));
     let end = v.last().unwrap();
-    assert_eq!(end[5] as u32, TV_END | TV_ANNIHILATION);
+    assert_eq!(end[5] as u32, TV_END | TV_ANNIHILATION | kind_bits(Kind::Positron));
     assert_eq!(r.len(), 2);
     let d = rng::isotropic(st.rng_seed, Stream::Particle, 7, 0, id, 2);
     for (ray, sign) in r.iter().zip([1.0, -1.0]) {
@@ -195,7 +198,8 @@ fn a_stopped_electron_joins_the_nearest_cation_but_not_the_ion_it_left() {
     let rows: Vec<Vec<f64>> = ix::events(&st).chunks_exact(IX_STRIDE).map(|r| r.to_vec()).collect();
     assert_eq!((rows.len(), rows[0][ix::IX_TYPE], rows[0][ix::IX_SLOT]), (1, 2.0, na as f64));
     assert!((rows[0][ix::IX_B_PM] - 20.0).abs() < 0.5, "b {}", rows[0][ix::IX_B_PM]);
-    assert_eq!(vert_rows(&st).last().unwrap()[5] as u32, TV_END | TV_CAPTURE);
+    let e = kind_bits(Kind::Electron);
+    assert_eq!(vert_rows(&st).last().unwrap()[5] as u32, TV_END | TV_CAPTURE | e);
     // A 5 MeV α through the lone H (slot 2) at 0.43 pm ionises it; the δ
     // electron stops at its birth point, and the H⁺ it left does not take it.
     let h = atom(&st, 2);
