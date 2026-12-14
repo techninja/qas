@@ -9,7 +9,11 @@
  * absent or unknown value restores as the default, Combined (Req 31.21,
  * 31.23), so a record saved before task 23.5 keeps its mode. The Lobe_Style
  * (`lobeStyle`, task 25.1, Req 32.11, 32.12) is kept when it is 'faithful' or
- * 'textbook' and restores as 'faithful', the default, otherwise.
+ * 'textbook' and restores as 'faithful', the default, otherwise. The
+ * Cloud_Chamber_View (`cloudChamber`, subatomic-expansion task 3.28, Req 34.9)
+ * restores on only from a stored `true`; off is the default. Of the
+ * Photon_Ray options (task 3.29, Req 35.2, 35.5), `photonRays` restores off
+ * only from a stored `false` and `raySquiggle` on only from a stored `true`.
  *
  * Restore runs once at boot, before the first frame; `persistView` runs on
  * the page's slow tick (about twice a second) and writes only a changed
@@ -47,13 +51,17 @@ export const VIEW_DEFAULTS = Object.freeze({
   slabThickness: SLAB_DEFAULT_PM,
   cloudMode: DEFAULT_CLOUD_MODE,
   lobeStyle: DEFAULT_LOBE_STYLE,
+  cloudChamber: false,
+  photonRays: true,
+  raySquiggle: false,
 });
 
 /**
  * @typedef {{ mode: 'ortho'|'persp', locality: number, zoom: number, panX: number, panY: number,
  *   slabDepth: number, slabThickness: number,
  *   cloudMode: import('#sim/splat/splatCloudMode.js').CloudMode,
- *   lobeStyle: import('#sim/splat/splatLobeStyle.js').LobeStyle }} ViewRecord
+ *   lobeStyle: import('#sim/splat/splatLobeStyle.js').LobeStyle, cloudChamber: boolean,
+ *   photonRays: boolean, raySquiggle: boolean }} ViewRecord
  */
 /** @typedef {import('#utils/uiPersist.js').UiStorage} UiStorage */
 
@@ -75,6 +83,9 @@ export function viewRecord(vs) {
     slabThickness: clampSlabThickness(vs?.slabThickness, Infinity),
     cloudMode: cloudModeOf(vs?.cloudMode),
     lobeStyle: lobeStyleOf(vs?.lobeStyle),
+    cloudChamber: /** @type {any} */ (vs)?.cloudChamber === true,
+    photonRays: /** @type {any} */ (vs)?.photonRays !== false,
+    raySquiggle: /** @type {any} */ (vs)?.raySquiggle === true,
   };
 }
 

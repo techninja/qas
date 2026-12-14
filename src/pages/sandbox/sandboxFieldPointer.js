@@ -19,6 +19,8 @@
  * - Erasing (task 30.2): the Erase_Tool's eraser (`sandboxFieldErase.js`)
  *   removes a tapped atom, or the rest of its molecule on a second tap within
  *   the Erase_Window, through removeAtom, and drops it from the Selection.
+ * - Radiation (subatomic task 3.13): the Radioactive_Source's tap and beam
+ *   aim, and the Geiger_Counter's tap (`sandboxFieldRadiationTools.js`).
  * Shift+click places the armed element at the cursor with the same placer,
  * under any Tool (Req 37.8). The position-pin drag (`wasm_set_drag`) is not
  * used: atoms move only through Trap and Impulse Commands (Req 6.8).
@@ -44,6 +46,8 @@ import { createPlacer, onAtomPlaced } from '#pages/sandbox/sandboxFieldPlace.js'
 import { createEraser } from '#pages/sandbox/sandboxFieldErase.js';
 import { armed } from '#pages/sandbox/sandboxPalette.js';
 import { listenPointer } from '#pages/sandbox/sandboxFieldPointerListen.js';
+import { emitAim } from '#pages/sandbox/sandboxFieldRadiation.js';
+import { createRadiationTools } from '#pages/sandbox/sandboxFieldRadiationTools.js';
 import {
   pickRadiusPx,
   pointerToSlab,
@@ -102,6 +106,8 @@ export function bindPointerEvents(sim) {
     remove: removeAtom,
     selection,
   });
+  // The Radiation Tools (subatomic task 3.13): a source or the detector on a tap, a beam on a drag.
+  const radiation = createRadiationTools((p) => pointerToSlab(sim, p));
   const router = createPointerRouter({
     pick: (p) => pickAtom(p.x, p.y, pickRadiusPx()),
     toWorld: (p, id) => pointerToWorld(sim, p, id),
@@ -111,12 +117,13 @@ export function bindPointerEvents(sim) {
       update: (id, p) => cam.cameraUpdate(id, p, sim),
       end: cam.cameraEnd,
     },
-    aim: slingshot,
+    aim: emitAim(slingshot, radiation.aim),
     selection,
     moleculeOf: clusterIds,
     longPressAim: devicePointer().longPressAim,
     place,
     erase,
+    radiation: radiation.tap,
   });
   listenPointer(sim, router, place);
 }

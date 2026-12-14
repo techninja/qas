@@ -17,8 +17,9 @@ import * as G from '#pages/sandbox/sandboxFieldGesture.js';
  * @property {ReturnType<import('#sim/trapTool.js').createTrapTool>} traps  also the active Tool
  * @property {{ begin(id: unknown, p: Pt): void, update(id: unknown, p: Pt): unknown,
  *   end(id: unknown): void }} camera
- * @property {{ begin(id: unknown, ids: Set<number>, p: Pt): void, move(id: unknown, p: Pt): void,
- *   release(id: unknown): void, cancel(id: unknown): void }} aim  the Slingshot
+ * @property {{ begin(id: unknown, ids: Set<number>, p: Pt, intent?: string): void,
+ *   move(id: unknown, p: Pt): void, release(id: unknown): void, cancel(id: unknown): void }} aim
+ *   the Slingshot, or the Radioactive_Source's beam for the `emit` intent (`emitAim`)
  * @property {{ get(): Selection, set(sel: Selection): void }} selection
  * @property {(id: number) => Iterable<number>} moleculeOf  e.g. `clusterIds`
  * @property {Timer} [timer]
@@ -30,6 +31,8 @@ import * as G from '#pages/sandbox/sandboxFieldGesture.js';
  *   empty-space tap under the Place_Tool (`sandboxFieldPlace.js`, task 30.1); none: no placing
  * @property {(atomId: number, t: number) => unknown} [erase]  erase for a tap on the atom at
  *   down time t ms under the Erase_Tool (`sandboxFieldErase.js`, task 30.2); none: no erasing
+ * @property {(toolId: string, p: Pt) => boolean} [radiation]  a tap at canvas point p under a
+ *   Radiation Tool (`sandboxFieldRadiation.js`, subatomic task 3.13); none: no Radiation taps
  */
 
 /**
@@ -72,7 +75,10 @@ export function createStarters(deps, gestures, timer) {
     stopTimer(g);
     g.mode = 'aim';
     const sel = G.moleculeHolding(selection.get(), g.atomId);
-    aim.begin(pid, new Set(sel ? sel.moleculeIds : [g.atomId]), { ...from });
+    const ids = new Set(sel ? sel.moleculeIds : [g.atomId]);
+    // The Radioactive_Source's beam aim is told its intent (`emitAim`, subatomic task 3.13).
+    if (g.intent === 'emit') aim.begin(pid, ids, { ...from }, g.intent);
+    else aim.begin(pid, ids, { ...from });
     if (from !== g.p) aim.move(pid, { ...g.p });
     return true;
   }

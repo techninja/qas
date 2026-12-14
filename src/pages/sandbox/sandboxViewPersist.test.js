@@ -47,6 +47,8 @@ test('a stored Camera, view, Focal_Slab, Cloud_Mode and Lobe_Style are restored,
   const rec = {
     ...{ mode: 'persp', locality: 0.4, zoom: 2.5, panX: -120, panY: 64 },
     ...{ slabDepth: -350, slabThickness: 220, cloudMode: 'density', lobeStyle: 'textbook' },
+    cloudChamber: true, // the Cloud_Chamber_View (subatomic task 3.28)
+    ...{ photonRays: false, raySquiggle: true }, // the Photon_Ray options (task 3.29)
   };
   const pc = { viewMode: 'ortho', locality: 1 };
   const doc = /** @type {any} */ ({
@@ -73,8 +75,40 @@ test('only a changed view is written, as { mode, locality, zoom, panX, panY, sla
   assert.deepEqual(JSON.parse(s.m.get(KEY)), {
     ...{ mode: 'ortho', locality: 1, zoom: 3, panX: 40, panY: 0 },
     ...{ slabDepth: 180, slabThickness: SLAB_DEFAULT_PM, cloudMode: 'combined' },
-    lobeStyle: 'faithful',
+    ...{ lobeStyle: 'faithful', cloudChamber: false, photonRays: true, raySquiggle: false },
   });
+});
+
+test('the Photon_Ray options round-trip: rays on unless stored false, the wave off unless stored true', () => {
+  const s = memStorage();
+  restoreView({ storage: s, doc: null });
+  assert.deepEqual([VIEW_DEFAULTS.photonRays, VIEW_DEFAULTS.raySquiggle], [true, false]);
+  Object.assign(SimState.view, { photonRays: false, raySquiggle: true }); // the source palette's toggles
+  assert.equal(persistView(s), true);
+  SimState.view = { mode: 'ortho', locality: 1 }; // a reload
+  const rec = restoreView({ storage: s, doc: null });
+  assert.deepEqual([rec.photonRays, rec.raySquiggle], [false, true]);
+  for (const v of ['false', 0, null, 'true', 1]) {
+    const raw = JSON.stringify({ ...VIEW_DEFAULTS, photonRays: v, raySquiggle: v });
+    const r = restoreView({ storage: memStorage({ [KEY]: raw }), doc: null });
+    assert.deepEqual([r.photonRays, r.raySquiggle], [true, false], JSON.stringify(v));
+  }
+});
+
+test('the Cloud_Chamber_View round-trips through ui.view; only a stored true restores it on', () => {
+  const s = memStorage();
+  restoreView({ storage: s, doc: null });
+  assert.equal(VIEW_DEFAULTS.cloudChamber, false, 'off is the default');
+  SimState.view.cloudChamber = true; // the Radiation context's toggle (sandboxCloudChamber.js)
+  assert.equal(persistView(s), true);
+  assert.equal(JSON.parse(s.m.get(KEY)).cloudChamber, true);
+  SimState.view = { mode: 'ortho', locality: 1 }; // a reload
+  assert.equal(restoreView({ storage: s, doc: null }).cloudChamber, true);
+  for (const v of ['true', 1, null, undefined, {}]) {
+    const raw = JSON.stringify({ ...VIEW_DEFAULTS, zoom: 2, cloudChamber: v });
+    const rec = restoreView({ storage: memStorage({ [KEY]: raw }), doc: null });
+    assert.deepEqual([rec.cloudChamber, rec.zoom], [false, 2], JSON.stringify(v));
+  }
 });
 
 test('the Cloud_Mode round-trips through ui.view: a switch is written once and restored on reload', () => {
@@ -163,7 +197,7 @@ test('a corrupt or out-of-range record gives defaults and a clamped zoom', () =>
   assert.deepEqual(SimState.view, {
     ...{ mode: 'ortho', locality: 1, zoom: ZOOM_MAX, panX: 3, panY: 0 },
     ...{ slabDepth: 0, slabThickness: SLAB_MIN_PM, cloudMode: DEFAULT_CLOUD_MODE },
-    lobeStyle: DEFAULT_LOBE_STYLE,
+    ...{ lobeStyle: DEFAULT_LOBE_STYLE, cloudChamber: false, photonRays: true, raySquiggle: false },
   });
 });
 

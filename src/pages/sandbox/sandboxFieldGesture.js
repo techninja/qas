@@ -21,8 +21,9 @@
  *
  * Intent, fixed at pointerdown: `aim` (the Slingshot is the active Tool, or
  * the secondary button, Req 8.7, 8.8) resolves to a Slingshot aim at the
- * drag threshold; `grab` resolves to a Trap; `none` (an aim refused because
- * another pointer aims) resolves to nothing.
+ * drag threshold; `emit` (the Radioactive_Source, subatomic task 3.13) to
+ * its beam aim, by the same path; `grab` resolves to a Trap; `none` (an aim
+ * refused because another pointer aims) resolves to nothing.
  * @module pages/sandbox/sandboxFieldGesture
  */
 import { selectionKind } from '#pages/sandbox/sandboxFieldSelect.js';
@@ -41,7 +42,7 @@ export const SECONDARY_BUTTON = 2;
 /** @typedef {{ x: number, y: number }} Pt  canvas px */
 /** @typedef {import('#pages/sandbox/sandboxFieldSelect.js').Selection} Selection */
 /** @typedef {'press' | 'trap' | 'aim' | 'camera'} Mode */
-/** @typedef {'grab' | 'aim' | 'none'} Intent */
+/** @typedef {'grab' | 'aim' | 'emit' | 'none'} Intent */
 /**
  * One pointer's gesture.
  * @typedef {object} Gesture

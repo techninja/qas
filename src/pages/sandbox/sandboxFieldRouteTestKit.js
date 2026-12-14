@@ -50,11 +50,14 @@ export const PAST_WINDOW = route.GESTURE_WINDOW_MS + 1;
  * advances the router's clock (it starts at 1000 ms and stands still).
  * @param {any} [sel] the starting Selection
  * @param {{ longPressAim?: boolean, tool?: string, place?: (p: any) => unknown,
- *   erase?: (id: number, t: number) => unknown }} [opts]
+ *   erase?: (id: number, t: number) => unknown,
+ *   radiation?: (toolId: string, p: any) => boolean }} [opts]
  *   a coarse Primary_Pointer (long press aims under a grab Tool) by default; `tool` the
- *   active Tool (default tweezer); `place` the Place_Tool's placer, `erase` the eraser (none)
+ *   active Tool (default tweezer); `place` the Place_Tool's placer, `erase` the eraser,
+ *   `radiation` the Radiation Tools' tap (none)
  */
-export function harness(sel = emptySelection(), { longPressAim = true, tool, place, erase } = {}) {
+export function harness(sel = emptySelection(), opts = {}) {
+  const { longPressAim = true, tool, place, erase, radiation } = opts;
   const posted = [];
   const port = { post: ({ seq, ...m }) => posted.push(structuredClone(m)), on: () => {} };
   bridge.client = createSimClient(port, { shared: false });
@@ -79,6 +82,7 @@ export function harness(sel = emptySelection(), { longPressAim = true, tool, pla
     longPressAim,
     place,
     erase,
+    radiation,
     now: () => state.t,
     timer: {
       set: (fn, ms) => (assert.equal(ms, route.LONG_PRESS_MS), timers.set(next, fn), next++),

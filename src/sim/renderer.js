@@ -10,7 +10,9 @@
  * the Selection hull and rings (`rendererSelection.js`), molecule labels
  * (`rendererLabels.js`), the 3D Orientation_Gizmo (`rendererGizmo.js`), the
  * Scale_Bar (`renderScaleBar.js`), Trap Tethers (`rendererTrap.js`) and the
- * aim overlay (`rendererAim.js`).
+ * aim overlay (`rendererAim.js`); the Ionisation_Tracks (`rendererTracks.js`;
+ * alone with the box in the Cloud_Chamber_View, under the overlays), the
+ * Radiation_Particle sprites (`rendererParticles.js`) and the Radiation Tools.
  * @module sim/renderer
  */
 
@@ -31,6 +33,9 @@ import { drawCloudOverlay } from '#sim/rendererCloudLabels.js';
 import { clearGizmo, drawGizmo } from '#sim/rendererGizmo.js';
 import { drawAimArrow } from '#sim/rendererAim.js';
 import { drawTraps } from '#sim/rendererTrap.js';
+import { drawParticles } from '#sim/rendererParticles.js';
+import { chamberView, drawChamber, drawTracks } from '#sim/rendererTracks.js';
+import { drawRadiationTools } from '#sim/rendererRadiation.js';
 import { splatClouds } from '#sim/splat/splatChoice.js';
 import { refreshMoleculeSelection } from '#pages/sandbox/sandboxEventsField.js';
 
@@ -78,6 +83,18 @@ function frameGeometry(canvas, view, worldById) {
   return { view, worldById, full: view.full, w, h, dw, dh, ppm, offX, offY, sxd, syd, k };
 }
 
+/** The overlays over every view: gizmo, Scale_Bar, Radiation Tools, Tethers, aim. */
+function drawOverlays(ctx, g) {
+  const { view, w, h } = g;
+  // The Orientation_Gizmo, in the 3D view only (Req 31.18).
+  if (view.persp) drawGizmo(ctx, g);
+  else clearGizmo();
+  drawScaleBar(ctx, view, w, h); // bottom-left corner ruler, right of the 3D gizmo (Req 35.4)
+  drawRadiationTools(ctx, g); // the sources, a beam aim, the Geiger_Counter (task 3.13)
+  drawTraps(ctx, g); // Tethers, field hints, readouts: over the atoms and labels, under the aim
+  drawAimArrow(ctx);
+}
+
 function drawScene(canvas, view, worldById) {
   const ctx = canvas.getContext('2d');
   const g = frameGeometry(canvas, view, worldById);
@@ -85,6 +102,7 @@ function drawScene(canvas, view, worldById) {
   const clouds = splatClouds();
   ctx.clearRect(0, 0, w, h);
   refreshMoleculeSelection();
+  if (chamberView()) return void (drawChamber(ctx, g), drawOverlays(ctx, g)); // Req 34.9
   drawAdaptiveGrid(ctx, view, w, h); // world-anchored, at the Focal_Slab depth in 3D (Req 35)
   drawBoxBoundary(ctx, view, 'back'); // the 3D far edges, the locality circle (Req 36.1)
 
@@ -92,6 +110,8 @@ function drawScene(canvas, view, worldById) {
   drawBonds(ctx, g, geo);
   drawAtomPass(ctx, g);
   drawBoxBoundary(ctx, view, 'front'); // the box outline (the near face in 3D), over the atoms
+  drawTracks(ctx, g); // fading Ionisation_Tracks behind the sprites (subatomic task 3.28)
+  drawParticles(ctx, g); // Radiation_Particle sprites, layer on only (subatomic task 3.13)
   if (SimState.showSizeRings) drawSizeRings(ctx, g); // the Size_Reference, off by default (Req 31.10)
 
   // Transition_Pairs: dashed, opacity by BO between OFF and ON (Req 16.1).
@@ -120,10 +140,5 @@ function drawScene(canvas, view, worldById) {
   drawPhaseEffects(ctx, sxd, syd);
   if (SimState.showMolLabels) drawMoleculeLabels(ctx, h, sxd, syd, pills);
   drawWavefronts(ctx);
-  // The Orientation_Gizmo, in the 3D view only (Req 31.18).
-  if (view.persp) drawGizmo(ctx, g);
-  else clearGizmo();
-  drawScaleBar(ctx, view, w, h); // bottom-left corner ruler, right of the 3D gizmo (Req 35.4)
-  drawTraps(ctx, g); // Tethers, field hints, readouts: over the atoms and labels, under the aim
-  drawAimArrow(ctx);
+  drawOverlays(ctx, g);
 }

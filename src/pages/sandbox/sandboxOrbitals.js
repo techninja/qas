@@ -18,6 +18,7 @@ import SimState from '#store/SimState.js';
 import { bridge } from '#sim/wasmBridgeState.js';
 import { lastView } from '#sim/renderPick.js';
 import { renderSimulation } from '#sim/renderer.js';
+import { chamberView } from '#sim/rendererTracks.js';
 import { createSplatRenderer } from '#sim/splat/splatRenderer.js';
 import { glowNoteOnce, lodGlowNote } from '#sim/splat/splatGlowNote.js';
 import { canDrawClouds } from '#sim/splat/splatCloudGate.js';
@@ -94,7 +95,7 @@ export function createOrbitalLayer(o) {
     let k = chooseRenderer({
       gpuSupported: Boolean(gpu),
       atomCount: seen.atoms,
-      userToggle: seen.splats,
+      userToggle: seen.splats && !chamberView(), // no clouds in the Cloud_Chamber_View (3.28)
       lod: lod.allowed(),
     });
     if (k === 'splat-canvas' && !cpu) k = 'canvas';

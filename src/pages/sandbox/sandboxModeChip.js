@@ -3,7 +3,10 @@
  * 37.12, 37.14, 37.15; design §30): a small pill naming the editing mode,
  * "Placing O" or, in warning red, "Erasing", shown exactly while the
  * Place_Tool or the Erase_Tool is active (`modeChipFace`), whether the
- * Toolbar is shown or autohidden.
+ * Toolbar is shown or autohidden; and "Emitting α" (a Neutron_Source kind,
+ * task 3.32: "Emitting n thermal", "Emitting p 20 MeV") or "Counting" while a
+ * Radiation Tool is (subatomic task 3.13, Req 17.8), or "Subatomic layer
+ * off" while the scene has the layer off.
  *
  * - Where: in `#toolbarMount`, before the `app-toolbar`, so the bar and its
  *   popovers draw over it; at the top edge the Toolbar docks to, 4.5 rem
@@ -18,14 +21,17 @@
  * - A polite status message (Req 37.15): the chip is a `role="status"` live
  *   region that stays in the document; its pill shows the face's text and is
  *   emptied and not displayed while no editing Tool is active.
- * - It re-renders on every `toolchange` (bubbling from the toolbar) and every
- *   PALETTE_EVENT (the armed element changed).
+ * - It re-renders on every `toolchange` (bubbling from the toolbar), every
+ *   PALETTE_EVENT (the armed element changed), SOURCE_EVENT (the armed
+ *   source changed), and RADIATION_GATE_EVENT (the layer turned on or off).
  * @module pages/sandbox/sandboxModeChip
  */
 import '#atoms/app-icon/app-icon.js';
 import { modeChipFace } from '#utils/modeChip.js';
 import { pointerTrapTool } from '#pages/sandbox/sandboxFieldPointer.js';
 import { PALETTE_EVENT, armed } from '#pages/sandbox/sandboxPalette.js';
+import { SOURCE_EVENT, armedSource } from '#pages/sandbox/sandboxFieldRadiationSource.js';
+import { RADIATION_GATE_EVENT, radiationWhy } from '#pages/sandbox/sandboxFieldRadiationGate.js';
 
 /** Id of the Mode_Chip element. */
 export const MODE_CHIP_ID = 'modeChip';
@@ -87,10 +93,15 @@ export function mountModeChip(doc = document, mount = doc.getElementById('toolba
     mount.prepend(chip);
   }
   const el = chip;
+  // A nucleon kind (task 3.32) names its spectrum or energy: "Emitting n thermal", "Emitting p 20 MeV".
+  const rad = () => ({
+    source: armedSource().mode ?? armedSource().glyph,
+    layerOn: !radiationWhy(),
+  });
   const render = () =>
-    renderModeChip(el, modeChipFace(pointerTrapTool().tool().id, armed().symbol));
-  doc.addEventListener('toolchange', render);
-  doc.addEventListener(PALETTE_EVENT, render);
+    renderModeChip(el, modeChipFace(pointerTrapTool().tool().id, armed().symbol, rad()));
+  for (const ev of ['toolchange', PALETTE_EVENT, SOURCE_EVENT, RADIATION_GATE_EVENT])
+    doc.addEventListener(ev, render);
   render();
   return chip;
 }

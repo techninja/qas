@@ -20,15 +20,15 @@
  *   The Slingshot aims the Selection when the atom is in it, else that atom.
  *   One Slingshot aims at a time; a press that would aim meanwhile stays a
  *   press and is no tap. A press that resolved never changes again;
- * - 'pan' (a lone pointer on empty space, or on an atom under the Explore,
- *   Place, or Erase Tool, `sandboxFieldExplore.js`, Req 38.12, 38.13) →
- *   a Camera gesture ('camera', Req 9.5), never a Trap. A tap (no drag, no
- *   long press) empties the Selection, or selects the atom it began on; it
- *   places or erases instead under those Tools (`sandboxFieldEdit.js`);
+ * - 'pan' (a lone pointer on empty space, or on an atom under a PAN_TOOLS
+ *   Tool, `sandboxFieldExplore.js`, Req 38.12, 38.13) → a Camera gesture
+ *   ('camera', Req 9.5), never a Trap. A tap (no drag, no long press) empties
+ *   the Selection, or selects the atom it began on; it places, erases, or
+ *   runs a Radiation Tool instead under those Tools (`sandboxFieldEdit.js`),
+ *   as a press tap under the Radioactive_Source does (an `emit` press);
  * - 'camera' (two or more pointers, Req 34.1) → every pointer joins the
  *   Camera, its Tool gesture ended with no fire (no Impulse, 34.4), no tap.
- * A one-pointer drag begun on an atom never reaches the Camera (Req 9.4),
- * except under the Explore_Tool.
+ * A one-pointer drag begun on an atom never reaches the Camera (Req 9.4), but under PAN_TOOLS.
  * Each trapping pointer holds its own Trap and trap id (Req 6.5). No atom
  * moves here: Traps and the Slingshot are Commands (Req 6.8), and the Camera
  * sends none. pointercancel ends a gesture with no tap and no fire (Trap
@@ -132,13 +132,13 @@ export function createPointerRouter(deps) {
 
     /** pointerup: tap-select, release the Trap, fire the Slingshot, or end the Camera. */
     up(pid) {
-      const g = take(pid);
-      if (g?.mode === 'press' && g.tap) tapSelect({ id: g.atomId });
+      const [g, tool] = [take(pid), traps.tool().id];
+      if (g?.mode === 'press' && g.tap) editTap(deps, tool, g) || tapSelect(tapHit(g));
       else if (g?.mode === 'trap') traps.releaseTrap(pid);
       else if (g?.mode === 'aim') aim.release(pid);
       else if (g?.mode === 'camera') {
         camera.end(pid);
-        if (g.tap && !editTap(deps, traps.tool().id, g)) tapSelect(tapHit(g));
+        if (g.tap && !editTap(deps, tool, g)) tapSelect(tapHit(g));
       }
     },
 

@@ -16,17 +16,21 @@
  * pointer type (Req 28.7).
  * @module pages/sandbox/sandboxFieldExplore
  */
-import { ERASE, EXPLORE, PLACE, SLINGSHOT } from '#sim/trapToolRegistry.js';
+import { ERASE, EXPLORE, GEIGER, PLACE, SLINGSHOT, SOURCE } from '#sim/trapToolRegistry.js';
 import { SECONDARY_BUTTON, newGesture } from '#pages/sandbox/sandboxFieldGesture.js';
 import { classifyDown } from '#pages/sandbox/sandboxFieldRouteCamera.js';
+import { EMIT } from '#pages/sandbox/sandboxFieldRadiation.js';
 
 /**
  * The Tools under which a lone press on an atom pans and a tap selects: the
  * Explore_Tool, the Place_Tool, whose empty-space tap places (task 30.1,
- * `sandboxFieldPlace.js`), and the Erase_Tool, whose tap on an atom erases
- * (task 30.2, `sandboxFieldErase.js`).
+ * `sandboxFieldPlace.js`), the Erase_Tool, whose tap on an atom erases
+ * (task 30.2, `sandboxFieldErase.js`), and the Geiger_Counter, whose tap
+ * places its detector (subatomic task 3.13, `sandboxFieldRadiation.js`).
+ * Under the Radioactive_Source a lone primary press anywhere is an EMIT
+ * press instead: a tap places a source and a drag aims its beam.
  */
-export const PAN_TOOLS = Object.freeze([EXPLORE, PLACE, ERASE]);
+export const PAN_TOOLS = Object.freeze([EXPLORE, PLACE, ERASE, GEIGER]);
 
 /** @typedef {import('#pages/sandbox/sandboxFieldGesture.js').Gesture} Gesture */
 /** @typedef {import('#pages/sandbox/sandboxFieldGesture.js').Pt} Pt */
@@ -49,10 +53,13 @@ export function downGesture(gestures, hit, p, button, toolId, t) {
   const aim = button === SECONDARY_BUTTON || toolId === SLINGSHOT;
   const arb = classifyDown(gestures, !!hit, t);
   const explore = arb === 'tool' && PAN_TOOLS.includes(toolId) && !aim;
-  const g = newGesture(arb === 'tool' && hit ? hit.id : -1, p, aim ? 'aim' : 'grab', t);
+  const emit = arb !== 'camera' && toolId === SOURCE && !aim; // on empty space too
+  const intent = emit ? EMIT : aim ? 'aim' : 'grab';
+  const g = newGesture(arb === 'tool' && hit ? hit.id : -1, p, intent, t);
   if (explore) g.mode = 'camera'; // the atom stays: a tap on it selects (Req 38.12)
+  if (emit) g.mode = 'press'; // a tap places a source, a drag aims its beam
   g.tap = arb !== 'camera';
-  return { kind: explore ? 'pan' : arb, g };
+  return { kind: explore ? 'pan' : emit ? 'tool' : arb, g };
 }
 
 /**
