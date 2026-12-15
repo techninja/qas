@@ -118,7 +118,8 @@ export function enthalpy(dH) {
   const known = text !== '' && Number.isFinite(magnitude);
   const kind = !known || magnitude === 0 ? 'neutral' : /^[−-]/.test(text) ? 'exo' : 'endo';
   const hint = { exo: 'releases heat', endo: 'absorbs heat', neutral: 'no net heat' }[kind];
-  const bar = kind === 'neutral' ? 0 : Math.min(1, Math.log1p(magnitude) / Math.log1p(DH_FULL_SCALE));
+  const bar =
+    kind === 'neutral' ? 0 : Math.min(1, Math.log1p(magnitude) / Math.log1p(DH_FULL_SCALE));
   return { text: known ? text : '—', kind, hint, bar };
 }
 
@@ -139,5 +140,7 @@ export function cardView(e) {
     ignition: tags.includes('spark') ? 'spark' : tags.includes('thermal') ? 'thermal' : '',
     trigger: e.trigger === true,
     dH: enthalpy(e.dH),
+    // An Illustrative_Marker quantity the card states (task 3.33: a scene's Cross_Section_Scale).
+    marker: e.marker?.text ? { text: e.marker.text, why: e.marker.why ?? '' } : null,
   };
 }

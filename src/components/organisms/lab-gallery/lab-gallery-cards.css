@@ -81,7 +81,8 @@ lab-gallery {
   }
 
   & .lab-card-name,
-  & .lab-card-desc {
+  & .lab-card-desc,
+  & .lab-card-marker {
     margin: 0;
     font-size: 0.75rem;
     line-height: 1.35;

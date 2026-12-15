@@ -5,8 +5,10 @@
  * `wasm-kernel/src/scenes.rs`, each is in EXPERIMENT_CATALOG once, and the
  * Lab_Gallery shows them under their own category with its own glyph. A
  * scene's `decayClock` (task 3.11) is the factor the kernel sets at load,
- * and its card quotes the factor and the half-life it shows.
- * **Validates: Requirements 20.1, 20.2**
+ * and its card quotes the factor and the half-life it shows; a scene's
+ * `crossSection` (task 3.33) is the kernel's Cross_Section_Scale, and its
+ * card marks it illustrative.
+ * **Validates: Requirements 20.1, 20.2, 31.7, 33.5**
  */
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,12 +75,25 @@ test('a scene clock in the catalog is the kernel’s, with its half-lives (task 
     const { code, stderr } = await runSim([e.id, '1', '--no-timing']);
     assert.equal(code, 0, stderr);
     const kernel = stderr.match(/^\[decay\] decay_scale=(\S+) /m)?.[1];
+    // And the [capture] line for a scene with its own Cross_Section_Scale (task 3.33),
+    // which the card states with an Illustrative_Marker.
+    const xs = stderr.match(/^\[capture\] xs_scale=(\S+) /m)?.[1];
+    if (!e.crossSection) assert.equal(xs, undefined, `${e.id}: the tabulated cross sections`);
+    else {
+      assert.equal(Number(xs), e.crossSection.scale, `${e.id}: the k the kernel sets at load`);
+      assert.match(e.marker?.text, new RegExp(`cross sections ×${scaleText(e.crossSection.scale)}$`), e.id); // prettier-ignore
+      assert.match(e.marker.why, /illustrative/, e.id);
+    }
     if (!e.decayClock) {
       assert.equal(kernel, undefined, `${e.id}: the real half-lives`);
+      assert.equal(e.marker, undefined, `${e.id}: nothing to mark`);
       continue;
     }
     const { scale, nuclide: id, halfLife, shownS } = e.decayClock;
     assert.equal(Number(kernel), scale, `${e.id}: the factor the kernel sets at load`);
+    // The card marks the clock illustrative too (task 3.16).
+    assert.ok(e.marker?.text.startsWith(`decay clock ×${scaleText(scale)}`), `${e.id}: marked`);
+    assert.match(e.marker.why, new RegExp(`${scaleText(scale)} times faster.*about ${shownS} s at 1× speed.*illustrative`), e.id); // prettier-ignore
     const n = nuclide(id);
     assert.equal(halfLife, `${n.half_life.value} ${n.half_life.unit}`, `${e.id}: NUBASE2020 ${id}`);
     const shown = n.half_life_s / scale / (FS_PER_FRAME * 1e-15 * FRAMES_PER_S);

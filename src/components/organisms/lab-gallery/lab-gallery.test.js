@@ -64,6 +64,16 @@ describe('lab-gallery', () => {
       expect(card.querySelector(`.lab-card-stage[data-lab-key="${e.id}"]`), e.id).to.exist;
       const trigger = card.querySelector(`.lab-card-trigger[data-lab-trigger="${e.id}"]`);
       expect(!!trigger, e.id).to.equal(e.trigger === true);
+      // An Illustrative_Marker line where the entry states one (task 3.33).
+      const tag = card.querySelector('.lab-card-marker .illustrative-tag[role="note"]');
+      expect(!!tag, e.id).to.equal(!!e.marker);
+      if (tag) {
+        const line = text('.lab-card-marker').replace(/\s+/g, ' ');
+        expect([line, tag.getAttribute('title')], e.id).to.deep.equal([
+          `illustrative ${e.marker.text}`,
+          e.marker.why,
+        ]);
+      }
     }
   });
 

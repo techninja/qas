@@ -156,7 +156,16 @@ test('cardView puts the Layman_Title first and keeps the technical name', () => 
     tags: [],
   });
   assert.deepEqual(
-    [plain.title, plain.name, plain.trigger, plain.ignition],
-    ['Plain', '', false, ''],
+    [plain.title, plain.name, plain.trigger, plain.ignition, plain.marker],
+    ['Plain', '', false, '', null],
   );
+});
+
+test('cardView carries a scene’s Illustrative_Marker (tasks 3.33, 3.16)', () => {
+  const v = cardView(getExperiment('neutron_activation'));
+  assert.equal(v.title, 'Make iodine radioactive with neutrons');
+  assert.equal(v.marker?.text, 'decay clock ×3.3×10¹⁵ · cross sections ×10⁸');
+  assert.match(v.marker?.why ?? '', /3\.3×10¹⁵ times faster.*10⁸ times the measured ones.*illustrative/); // prettier-ignore
+  assert.equal(cardView(getExperiment('tritium_decay')).marker?.text, 'decay clock ×4.3×10²⁰');
+  assert.equal(cardView(getExperiment('knallgas')).marker, null);
 });

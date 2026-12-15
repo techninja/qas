@@ -10,12 +10,23 @@
  * nuclide whose half-life the card quotes (`halfLife`), and the half-life it
  * shows at speed 1× (`shownS`, 60 frames of 1.5 fs a second). The
  * description says the same in words; the split's test pins all of it to
- * the kernel and the Nuclide_Table.
+ * the kernel and the Nuclide_Table. A scene with its own Cross_Section_Scale
+ * (task 3.33) names it in `crossSection`. The card shows each factor with
+ * an Illustrative_Marker (`marker`: the text and why; the clock since task 3.16).
  * @module data/experimentCatalogSubatomic
  */
 
 /** Category of the Subatomic_Layer scenes in the Lab_Gallery. */
 export const SUBATOMIC_CATEGORY = 'Atoms & nuclei';
+
+/** Why a scene's Decay_Clock is an Illustrative_Marker quantity (task 3.16). */
+const clockWhy = (
+  /** @type {string} */ s,
+  /** @type {string} */ real,
+  /** @type {string} */ shown,
+) =>
+  `Decays run ${s} times faster than in nature (the decay clock), so ${real} half-life shows as ` +
+  `about ${shown} at 1× speed: the decay times are illustrative; the half-lives are NUBASE2020’s.`;
 
 export const SUBATOMIC_EXPERIMENTS = [
   {
@@ -44,6 +55,7 @@ export const SUBATOMIC_EXPERIMENTS = [
     dH: '−1794000',
     tags: ['subatomic', 'radioactive', 'beta decay', 'isotopes', 'nuclear'],
     decayClock: { scale: 4.32e20, nuclide: 'H-3', halfLife: '12.32 y', shownS: 10 },
+    marker: { text: 'decay clock ×4.3×10²⁰', why: clockWhy('4.3×10²⁰', 'tritium’s 12.32 years', '10 s') }, // prettier-ignore
     desc:
       '24 T₂ molecules of tritium gas. In each decay one neutron of a tritium nucleus turns into a ' +
       'proton, and an electron and an antineutrino fly off: the atom becomes helium-3 that still ' +
@@ -69,11 +81,39 @@ export const SUBATOMIC_EXPERIMENTS = [
       'nuclear',
     ],
     decayClock: { scale: 1.33e19, nuclide: 'Po-210', halfLife: '138.376 d', shownS: 10 },
+    marker: { text: 'decay clock ×1.3×10¹⁹', why: clockWhy('1.3×10¹⁹', 'polonium’s 138 days', '10 s') }, // prettier-ignore
     desc:
       '16 bismuth-210 and 24 sodium-22 atoms. Bismuth-210 β⁻-decays to polonium-210, which then ' +
       'shoots out an α particle and becomes lead-206, the end of the uranium series. Sodium-22 emits ' +
       'positrons (β⁺) and becomes neon-22. The decay clock runs 1.3×10¹⁹ times faster: polonium’s ' +
       '138-day half-life shows as about 10 s at 1× speed, bismuth’s 5 days as 0.4 s and sodium’s ' +
       '2.6 years as about 70 s.',
+  },
+  {
+    // Task 3.33 (Req 33.4): capture, Szilard–Chalmers recoil and decay. ΔH is
+    // −(S_n + Q_β⁻), 6826.13 + 2122.50 keV a capture and decay.
+    id: 'neutron_activation',
+    name: 'Neutron activation: ¹²⁷I + n → ¹²⁸I → ¹²⁸Xe',
+    layman: 'Make iodine radioactive with neutrons',
+    category: SUBATOMIC_CATEGORY,
+    icon: '☢️',
+    equation: '¹²⁷I + n → ¹²⁸I + γ → ¹²⁸Xe⁺ + e⁻ + ν̄',
+    dH: '−863400000',
+    tags: ['subatomic', 'radioactive', 'neutron capture', 'beta decay', 'isotopes', 'nuclear'],
+    decayClock: { scale: 3.33e15, nuclide: 'I-128', halfLife: '24.99 m', shownS: 5 },
+    crossSection: { scale: 1e8 },
+    marker: {
+      text: 'decay clock ×3.3×10¹⁵ · cross sections ×10⁸',
+      why:
+        `${clockWhy('3.3×10¹⁵', 'iodine-128’s 25 minutes', '5 s')} ` +
+        'Neutron capture cross sections are 10⁸ times the measured ones (¹²⁷I: 6.15 b), so that ' +
+        'captures happen within seconds in a box a few nanometres wide: the capture rate is illustrative.',
+    },
+    desc:
+      'Iodine molecules (I₂) and a source of slow neutrons on the left. When an iodine-127 nucleus ' +
+      'catches a neutron it becomes iodine-128 and flashes γ rays, whose kick throws the atom out of ' +
+      'its molecule. Iodine-128 is radioactive: it shoots out an electron and becomes xenon, or now ' +
+      'and then (7 %) takes in an electron and becomes tellurium. Its half-life is 25 minutes; the ' +
+      'decay clock runs 3.3×10¹⁵ times faster, so half of it is gone in about 5 s at 1× speed.',
   },
 ];

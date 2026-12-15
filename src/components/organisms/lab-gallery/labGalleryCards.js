@@ -31,6 +31,15 @@ const triggerButton = (v, h) =>
     ${icon('spark', 'sm')}<span>Trigger</span>
   </button>`;
 
+/** The card's Illustrative_Marker line (task 3.33). @param {{ text: string, why: string }} m */
+const marker = (m) =>
+  html`<p class="lab-card-marker">
+    <span class="illustrative-tag" role="note" title="${m.why}" aria-label="Illustrative: ${m.why}"
+      >illustrative</span
+    >
+    ${m.text}
+  </p>`;
+
 /** One experiment card. @param {any} e @param {Handlers} h */
 function card(e, h) {
   const v = cardView(e);
@@ -61,6 +70,7 @@ function card(e, h) {
         <span class="lab-dh-hint">${v.dH.hint}</span>
       </span>
       <p class="lab-card-desc" id="${descId}">${v.desc}</p>
+      ${v.marker ? marker(v.marker) : ''}
       <div class="lab-card-foot">
         <span class="lab-card-tags"
           >${v.tags.map((t) => html`<span class="lab-chip">${t}</span>`)}</span
