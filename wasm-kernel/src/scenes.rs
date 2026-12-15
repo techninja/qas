@@ -579,6 +579,32 @@ static DECAY_CHAIN_COMPONENTS: &[Component] = &[
     Component{smiles:"[210Bi]",count:16,charges:&[],bond_de:&[]},
     Component{smiles:"[22Na]",count:24,charges:&[],bond_de:&[]},
 ];
+// neutron_activation (task 3.33, Req 33.4): NA_I2 I₂ molecules as a gas in
+// the nacl_water box. `[127I]` gives each atom Z 53, N 74, e 53 (the ¹²⁷I
+// atomic mass); the I–I bond is the pair-table one (151 kJ/mol, 267 pm).
+// ¹²⁷I + n → ¹²⁸I (6.15 b × the scene's Cross_Section_Scale) → ¹²⁸Xe⁺ by
+// β⁻ (93.1 %) or ¹²⁸Te by EC/β⁺ (6.9 %); Xe and Te have no Element_Table
+// row and take the inert Unsupported_Fallback. Eight, not the design's
+// "about 24": the 0.96 nm³ box holds about 11 I₂ at solid-iodine density,
+// and in a dilute gas the capture recoil carries the ¹²⁸I out of its
+// molecule instead of into a neighbour (tests/neutron_activation.rs).
+pub const NA_I2: usize = 8;
+static NEUTRON_ACTIVATION_COMPONENTS: &[Component] = &[
+    Component{smiles:"[127I][127I]",count:NA_I2,charges:&[],bond_de:&[151.0]},
+];
+/// The neutron_activation scene's moderated source (task 3.33): one thermal
+/// neutron (a Maxwellian flux at the bath temperature, `beam::Spectrum`)
+/// every `every` frames (1.33 a second at 1×) from a point in the left pad,
+/// isotropic (a zero direction), so that over the run its neutrons cross
+/// every part of the periodic box; a collimated beam would keep meeting the
+/// same few molecules. The page draws its marker from the scene meta.
+pub const NEUTRON_ACTIVATION_BEAM: crate::physics::beam::SceneBeam = crate::physics::beam::SceneBeam {
+    beam: crate::physics::beam::Beam {
+        kind: crate::physics::particles::Kind::Neutron, pos: [60.0, 600.0, 0.0], dir: [0.0, 0.0, 0.0],
+        spectrum: crate::physics::beam::Spectrum::Thermal, ke_kev: 0.0, count: 1,
+    },
+    every: 45,
+};
 
 /// Subatomic_Layer parameters a Scene_Catalog scene sets at load (task
 /// 3.11): its Decay_Clock factor, so that its half-lives show within
@@ -595,6 +621,9 @@ pub struct SceneLayer {
     pub decay_scale: f64,
     /// Range_Scale (`stopping::set_range_scale`); `None` keeps the default.
     pub range_scale: Option<f64>,
+    /// Cross_Section_Scale k (`capture::set_scale`, task 3.33); `None` keeps
+    /// the load value 1 (the tabulated cross sections).
+    pub xs_scale:    Option<f64>,
 }
 
 /// The shown half-lives assume the Sim_Worker's 60 frames per second at
@@ -603,14 +632,24 @@ pub static SCENE_LAYERS: &[SceneLayer] = &[
     // ³H t½ 12.32 y = 3.888·10⁸ s ÷ 4.32·10²⁰ = 9.0·10⁻¹³ s, 600 frames:
     // about 10 s at 1×, 24 of the 48 ³H gone by then. The default
     // Range_Scale stops a tritium β within 100 pm (6 mm of air).
-    SceneLayer{id:"tritium_decay",decay_scale:4.32e20,range_scale:None},
+    SceneLayer{id:"tritium_decay",decay_scale:4.32e20,range_scale:None,xs_scale:None},
     // ²¹⁰Po t½ 138.376 d ÷ 1.33·10¹⁹ = 599 frames (about 10 s at 1×);
     // ²¹⁰Bi 21.7 frames (0.36 s) and ²²Na 4116 frames (69 s), the ratios of
     // the real half-lives. Range_Scale 10⁷: the ²¹⁰Po α's 3.88 cm of air
     // become 3.9 nm, past the 2771 pm box diagonal, so it leaves the box (as
     // it would leave a real sample) instead of stopping as a bare He²⁺,
     // which the force field cannot hold off the Pb⁻ it left behind.
-    SceneLayer{id:"decay_chain",decay_scale:1.33e19,range_scale:Some(1e7)},
+    SceneLayer{id:"decay_chain",decay_scale:1.33e19,range_scale:Some(1e7),xs_scale:None},
+    // ¹²⁸I t½ 24.99 min = 1499.4 s ÷ 3.33·10¹⁵ = 300 frames: 5.0 s at 1×.
+    // The free neutron's 609.8 s shows as 122 frames (2.0 s), so most of the
+    // source's neutrons decay in flight. Range_Scale 0, the medium off: a
+    // charged particle loses energy only on the atoms it meets, so each
+    // free decay's proton and electron leave the box, as every β does,
+    // instead of the protons stopping as H⁺ ions (about one a second) whose
+    // Coulomb energy heats the gas at this scene's low γ. k = 10⁸ gives a
+    // thermal neutron passing within 100 pm of an ¹²⁷I p = 0.86 at 25.3 meV
+    // (0.75 at the flux mean 2kT): a capture every few seconds.
+    SceneLayer{id:"neutron_activation",decay_scale:3.33e15,range_scale:Some(0.0),xs_scale:Some(1e8)},
 ];
 
 /// The load-time Subatomic_Layer parameters of scene `id`, if it has any.
@@ -623,6 +662,7 @@ fn apply_scene_layer(st: &mut State, id: &str) {
     let Some(l) = scene_layer(id) else { return };
     crate::physics::decay::set_scale(st, l.decay_scale);
     if let Some(r) = l.range_scale { crate::physics::stopping::set_range_scale(st, r); }
+    if let Some(k) = l.xs_scale { crate::physics::capture::set_scale(st, k); }
 }
 // ── Catalog ───────────────────────────────────────────────────────────────────
 
@@ -925,7 +965,23 @@ pub static SCENES: &[SceneDef] = &[
         width_pm:1600.0,height_pm:1600.0,depth_pm:1600.0,pad_pm:100.0,k_iso:0.0,subatomic:true,
         ignition:Ignition::None,
         geometry:Geometry::Fill{components:DECAY_CHAIN_COMPONENTS,min_sep_pm:300.0,seed:312}},
+    // Neutron activation (task 3.33, Req 33.4): NA_I2 I₂ in the nacl_water
+    // box (2000 × 1200 × 400 pm, pad 75), 298 K, a thermal neutron source
+    // (`NEUTRON_ACTIVATION_BEAM`) and its own Decay_Clock and
+    // Cross_Section_Scale (`SCENE_LAYERS`). γ NA_GAMMA: low enough that the
+    // capture recoil (20.7 eV after the cap) knocks the ¹²⁸I out of its I₂
+    // (Szilard–Chalmers; at the other scenes' 0.05 the friction takes it first).
+    SceneDef{id:"neutron_activation",bath_temp:298.0,gamma:NA_GAMMA,morse_scale:1.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,subatomic:true,
+        ignition:Ignition::Beam(NEUTRON_ACTIVATION_BEAM),
+        geometry:Geometry::Fill{components:NEUTRON_ACTIVATION_COMPONENTS,min_sep_pm:150.0,seed:325}},
 ];
+/// The neutron_activation thermostat γ (fs⁻¹; task 3.33). With 8 I₂, a
+/// neutron every 45 frames and the medium off, the recoil broke the I–I bond
+/// in 20 of 38 captures at 0.005, 6 of 32 at 0.01, 2 of 32 at 0.02 and 0 of
+/// 27 at 0.05 (4 seeds × 3600 frames each). The gas runs warm: about 3× the
+/// bath's mean KE without the two hottest atoms (the recoils).
+pub const NA_GAMMA: f64 = 0.005;
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
@@ -1212,8 +1268,17 @@ pub fn scene_meta_json(id: &str) -> String {
         Ignition::Beam(b) => (b.beam.count as i64, b.every as i64),
         _ => (-1, -1),
     };
+    // A beam's point and direction (pm; zero: isotropic), so the page can
+    // draw its emitter (task 3.33). No other ignition has these keys.
+    let at = match &def.ignition {
+        Ignition::Beam(b) => {
+            let ([x, y, z], [dx, dy, dz]) = (b.beam.pos, b.beam.dir);
+            format!(r#","pos":[{x},{y},{z}],"dir":[{dx},{dy},{dz}]"#)
+        }
+        _ => String::new(),
+    };
     format!(
-        r#"{{"id":"{id}","bath_temp":{bt},"gamma":{g},"morse_scale":{ms},"width_pm":{w},"height_pm":{h},"depth_pm":{d},"pad_pm":{p},"k_iso":{ki},"n_atoms":{na},"ignition":{{"type":"{it}","frame":{ifr},"temp_k":{itk},"mode":"{im}","el_a":{iea},"el_b":{ieb},"energy_kj":{ienk},"count":{icnt},"frames":{ifrs}}}}}"#,
+        r#"{{"id":"{id}","bath_temp":{bt},"gamma":{g},"morse_scale":{ms},"width_pm":{w},"height_pm":{h},"depth_pm":{d},"pad_pm":{p},"k_iso":{ki},"n_atoms":{na},"ignition":{{"type":"{it}","frame":{ifr},"temp_k":{itk},"mode":"{im}","el_a":{iea},"el_b":{ieb},"energy_kj":{ienk},"count":{icnt},"frames":{ifrs}{at}}}}}"#,
         id=def.id, bt=def.bath_temp, g=def.gamma, ms=def.morse_scale,
         w=def.width_pm, h=def.height_pm, d=def.depth_pm, p=def.pad_pm,
         ki=def.k_iso, na=n_atoms_hint(def),

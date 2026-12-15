@@ -225,10 +225,11 @@ fn detailed_level(r: &[f64]) -> Option<&'static nuclides::DecayLevel> {
 
 #[test]
 fn every_mode_conserves_baryons_charge_momentum_and_energy() {
-    let cases: [(&str, u8, u16, u8); 13] = [
+    let cases: [(&str, u8, u16, u8); 14] = [
         ("3H beta-", 1, 2, 0), ("14C beta-", 6, 8, 0), ("24Na beta- + 2 gamma", 11, 13, 0), ("24mNa IT", 11, 13, 1),
         ("22Na beta+/EC + gamma", 11, 11, 0), ("40K beta-/EC/beta+", 19, 21, 0), ("210Po alpha", 84, 126, 0),
-        ("8Be 2 alpha", 4, 4, 0), ("128I beta-/EC (Full_Tier)", 53, 75, 0), ("7Be EC (Full_Tier)", 4, 3, 0),
+        ("8Be 2 alpha", 4, 4, 0), ("128I beta- + gamma/beta+/EC", 53, 75, 0), ("108Ag beta-/EC (Full_Tier)", 47, 61, 0),
+        ("7Be EC (Full_Tier)", 4, 3, 0),
         ("9Li beta-n (two steps)", 3, 6, 0), ("252Cf alpha (Full_Tier)", 98, 154, 0), ("8B beta+ alpha (two steps)", 5, 3, 0),
     ];
     for (name, z, n, iso) in cases {

@@ -38,7 +38,7 @@ pub const FULL_MODE_FLAGS_AT: usize = 141632; // width 1
 pub const FULL_CLUSTER_Z_AT: usize = 148848; // width 1
 pub const FULL_CLUSTER_A_AT: usize = 156064; // width 1
 pub const FULL_BYTES: usize = 163280;
-pub const FULL_SHA256: &str = "d0b8ae98fa109e1f18d8adb3726f0977ac6caf114ecbcc9278dd5a25f575d632";
+pub const FULL_SHA256: &str = "2be750fdf28befb0ded7cd76f1bcb7a201cf87b8c99069320728e51947460d22";
 pub static FULL_BLOB: &[u8; FULL_BYTES] = include_bytes!("nuclides_full.bin");
 
 pub const FULL_FLAG_STABLE: u16 = 0x0001;
@@ -135,13 +135,13 @@ pub static FULL_KINDS: [(u8, &str, i8, i8, bool); 35] = [
 ];
 
 /// (Full_Tier row, Detailed_Tier row in NUCLIDES) for every Detailed_Tier Nuclide.
-pub static FULL_TO_DETAILED: [(u16, u16); 57] = [
+pub static FULL_TO_DETAILED: [(u16, u16); 60] = [
     (1, 0), (2, 1), (3, 2), (8, 3), (9, 4), (19, 5), (20, 6), (30, 7),
     (31, 8), (43, 9), (44, 10), (59, 11), (60, 12), (61, 13), (75, 14), (76, 15),
     (92, 16), (93, 17), (94, 18), (111, 19), (130, 20), (131, 21), (132, 22), (150, 23),
     (151, 24), (152, 25), (153, 26), (174, 27), (175, 28), (176, 29), (249, 30), (272, 31),
     (273, 32), (274, 33), (276, 34), (298, 35), (300, 36), (324, 37), (326, 38), (328, 39),
     (352, 40), (353, 41), (354, 42), (380, 43), (382, 44), (383, 45), (384, 46), (386, 47),
-    (575, 48), (577, 49), (578, 50), (579, 51), (920, 52), (924, 53), (1864, 54), (3431, 55),
-    (3550, 56),
+    (575, 48), (577, 49), (578, 50), (579, 51), (920, 52), (924, 53), (1818, 57), (1864, 54),
+    (1865, 58), (1912, 59), (3431, 55), (3550, 56),
 ];

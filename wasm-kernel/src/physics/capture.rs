@@ -345,8 +345,8 @@ pub fn sigma_pg_b(z: u8, a: u32, e_cm_kev: f64) -> f64 {
 pub fn proton_probability(sigma_b: f64, k: f64) -> f64 { p_area(sigma_b * BARN_PM2, k) }
 
 /// Set the Cross_Section_Scale (finite, ≥ 0); false, changing nothing,
-/// otherwise. 1 (the tabulated cross sections) after every load; 0 turns
-/// capture off.
+/// otherwise. 1 (the tabulated cross sections) after every load, unless the
+/// scene sets its own (`scenes::SCENE_LAYERS`, task 3.33); 0 turns capture off.
 pub fn set_scale(st: &mut State, k: f64) -> bool {
     if !(k >= 0.0) || !k.is_finite() { return false; }
     st.xs_scale = k;

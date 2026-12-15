@@ -383,8 +383,10 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
                  d.overflow, d.void_ec).map_err(io_err)?;
     }
     // `--cross-section-scale` (task 3.23, Req 31.7): the Cross_Section_Scale
-    // next to the run's capture counts. Without the flag nothing is printed.
-    if p.xs_scale.is_some() { writeln!(err, "{}", output::capture_summary(&st)).map_err(io_err)?; }
+    // next to the run's capture counts; also for a scene that sets its own
+    // (task 3.33, `SCENE_LAYERS`). Otherwise nothing is printed.
+    let own_xs = wasm_kernel::scenes::scene_layer(&p.scene).is_some_and(|l| l.xs_scale.is_some());
+    if p.xs_scale.is_some() || own_xs { writeln!(err, "{}", output::capture_summary(&st)).map_err(io_err)?; }
     // `--tracks` (task 3.27): the track counters and the Range_Scale.
     if p.output.tracks { writeln!(err, "{}", output::track_summary(&st)).map_err(io_err)?; }
     // `--particles` (task 3.5): the Particle_System counters after the run.

@@ -389,7 +389,8 @@ pub struct State {
     pub interact:     super::interact::Interact,
     /// Cross_Section_Scale k (subatomic task 3.23, `physics::capture`): it
     /// multiplies every capture cross section and nothing else. 1 (the
-    /// tabulated cross sections) after every load; 0 turns capture off.
+    /// tabulated cross sections) after every load unless the scene sets its
+    /// own (`scenes::SCENE_LAYERS`, task 3.33); 0 turns capture off.
     pub xs_scale:     f64,
     /// Neutron capture state (task 3.23): the frame's Capture_Events, the
     /// counters and the last event. Preallocated here; not part of

@@ -313,15 +313,24 @@ mod tests {
         assert_eq!((share(&na22, Mode::BetaPlus), share(&na22, Mode::EC)), (0.9057, 0.0943));
         let t = chans(1, 2);
         assert_eq!((t.n, t.list[0].steps[0].mode, t.list[0].steps[0].q_kev), (1, Mode::BetaMinus, 18.59202));
+        // ¹²⁸I (task 3.33): β⁻ 93.1 %, then the ENSDF β⁺ : EC split of the 6.9 %.
+        let i128 = chans(53, 75);
+        assert!(i128.detailed && i128.n == 3 && i128.flags == 0);
+        assert!((share(&i128, Mode::BetaMinus) - 0.931).abs() < 1e-9);
+        assert!((share(&i128, Mode::EC) + share(&i128, Mode::BetaPlus) - 0.069).abs() < 1e-9);
+        // ¹²⁸Te (2β⁻ only) has an entry but no mode: no channel.
+        assert_eq!(chans(52, 76).n, 0);
     }
 
     #[test]
     fn full_tier_items_become_channels() {
-        // ¹²⁸I: β⁻ 93.1 %, B+ 6.9 % split almost all into capture.
-        let i128 = chans(53, 75);
-        assert!(!i128.detailed && i128.flags == DF_ILLUSTRATIVE, "{:?}", i128.flags);
-        assert!((share(&i128, Mode::BetaMinus) - 0.931).abs() < 1e-6);
-        assert!(share(&i128, Mode::EC) > 0.0689 && share(&i128, Mode::BetaPlus) < 1e-4);
+        // ¹⁰⁸Ag: β⁻ 97.15 %, B+ 2.85 % split by the allowed ratio, mostly into
+        // capture (¹²⁸I, the same pattern, has had Detailed_Tier modes since task 3.33).
+        let ag = chans(47, 61);
+        assert!(!ag.detailed && ag.flags == DF_ILLUSTRATIVE, "{:?}", ag.flags);
+        assert!((share(&ag, Mode::BetaMinus) - 0.9715).abs() < 1e-6);
+        let (ec, bp) = (share(&ag, Mode::EC), share(&ag, Mode::BetaPlus));
+        assert!((ec + bp - 0.0285).abs() < 1e-6 && ec > bp && bp > 0.0, "EC {ec} β⁺ {bp}");
         // ⁹Li: β⁻ 100 % including β⁻n 50.5 %: two channels, the delayed one
         // with its Q (11941.9153 keV) in two halves.
         let li9 = chans(3, 6);

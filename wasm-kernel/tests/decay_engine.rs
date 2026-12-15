@@ -250,12 +250,13 @@ fn decay_log_overflow_is_counted_and_every_atom_still_decays() {
 
 #[test]
 fn a_full_tier_only_nuclide_decays_ground_state_to_ground_state() {
-    // ¹²⁸I (t½ 24.99 min): β⁻ 93.1 % to ¹²⁸Xe, B+ 6.9 % to ¹²⁸Te, split by
-    // the allowed ratio almost all into capture.
+    // ¹⁰⁸Ag (t½ 2.382 min): β⁻ 97.15 % to ¹⁰⁸Cd, B+ 2.85 % to ¹⁰⁸Pd, split by
+    // the allowed ratio almost all into capture. (¹²⁸I, the same pattern,
+    // was the example until task 3.33 gave it a Detailed_Tier entry.)
     let n = 200;
     let mut st = lone(15, el_mass(15), n);
-    make(&mut st, 53, 75, 0);
-    let k = nuclides::find(53, 75).unwrap();
+    make(&mut st, 47, 61, 0);
+    let k = nuclides::find(47, 61).unwrap();
     assert!(nuclides::detailed(k).is_none() && st.beta_cache.n == 0);
     decay::prepare(&mut st);
     assert!(st.beta_cache.n >= 2, "the load-time fill: {} rows", st.beta_cache.n);
@@ -268,7 +269,7 @@ fn a_full_tier_only_nuclide_decays_ground_state_to_ground_state() {
     step_frame_inner(&mut st);
     assert_eq!(st.beta_cache.n, filled, "the decay reuses the cached rows");
     let ev = rows(&st);
-    let (xe, te) = (nuclides::find(54, 74).unwrap(), nuclides::find(52, 76).unwrap());
+    let (xe, te) = (nuclides::find(48, 60).unwrap(), nuclides::find(46, 62).unwrap());
     let mut beta = 0;
     for r in &ev {
         let slot = r[DE_SLOT] as usize;
@@ -286,12 +287,12 @@ fn a_full_tier_only_nuclide_decays_ground_state_to_ground_state() {
             Mode::BetaPlus => assert_eq!((r[DE_DAUGHTER], net_charge(&st, slot)), (te as f64, -1)),
             m => panic!("{m:?}"),
         }
-        assert!(st.comp.unsupported[slot], "Xe and Te have no Element_Table row");
+        assert!(st.comp.unsupported[slot], "Cd and Pd have no Element_Table row");
     }
-    let sd = (0.931 * 0.069 / n as f64).sqrt();
-    eprintln!("128I: {beta} beta- of {n} (expected 0.931 ± {sd:.4})");
-    assert!((beta as f64 / n as f64 - 0.931).abs() < 4.0 * sd, "{beta} β⁻ of {n}");
-    assert!(ev.len() == n && st.slots.iter().all(|&s| st.comp.z[s] != 53));
+    let sd = (0.9715 * 0.0285 / n as f64).sqrt();
+    eprintln!("108Ag: {beta} beta- of {n} (expected 0.9715 ± {sd:.4})");
+    assert!((beta as f64 / n as f64 - 0.9715).abs() < 4.0 * sd, "{beta} β⁻ of {n}");
+    assert!(ev.len() == n && st.slots.iter().all(|&s| st.comp.z[s] != 47));
     // The β⁻ step's spectrum for task 3.6: a CDF from 0 to 1.
     let ch = wasm_kernel::physics::decay_modes::channels(&mut st.beta_cache, k);
     let s0 = ch.list[0].steps[0];

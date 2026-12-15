@@ -105,10 +105,11 @@ fn cols(st: &State, slot: usize) -> Vec<u64> {
     v
 }
 
-/// The decay scenes of task 3.11 label their isotopes in SMILES (`[3H]`,
-/// `[210Bi]`, `[22Na]`; `catalog_smiles.rs::opted_in_scenes_label_their_nuclides`),
-/// so their atoms load with an explicit N instead of Natural_Mode.
-const LABELLED: &[&str] = &["tritium_decay", "decay_chain"];
+/// The decay scenes of task 3.11 and the activation scene of task 3.33 label
+/// their isotopes in SMILES (`[3H]`, `[210Bi]`, `[22Na]`, `[127I]`;
+/// `catalog_smiles.rs::opted_in_scenes_label_their_nuclides`), so their atoms
+/// load with an explicit N instead of Natural_Mode.
+const LABELLED: &[&str] = &["tritium_decay", "decay_chain", "neutron_activation"];
 
 /// A labelled atom: explicit N, the label's nuclide, the fallback marker by Z.
 fn assert_labelled(st: &State, id: &str, i: usize) {

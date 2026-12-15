@@ -677,7 +677,8 @@ fn decay_engine_steps_without_allocating() {
     decay::set_scale(&mut st, 1e40);
     step_frame_inner(&mut st); // ³H → ³He⁺ at p = 1
     let slots = st.slots.clone();
-    let targets: [(u8, u16, u8); 7] = [(53, 75, 0), (3, 6, 0), (11, 11, 0), (11, 13, 1), (98, 154, 0), (5, 3, 0), (1, 2, 0)];
+    // ¹⁰⁸Ag (Full_Tier only) took ¹²⁸I's place when task 3.33 gave ¹²⁸I a Detailed_Tier entry.
+    let targets: [(u8, u16, u8); 7] = [(47, 61, 0), (3, 6, 0), (11, 11, 0), (11, 13, 1), (98, 154, 0), (5, 3, 0), (1, 2, 0)];
     let mut sink = 0usize;
     let n = count_allocs(|| {
         for round in 0..6 {

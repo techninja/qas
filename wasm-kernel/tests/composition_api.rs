@@ -147,8 +147,9 @@ fn each_op_changes_its_count_and_the_identity_follows() {
 
 /// Task 11.3 (Req 26.9, 26.10, 3.5, 4.1): a nucleon op that lands on a bound
 /// Full_Tier nuclide is accepted. Its mass, stability and dE come from the
-/// Full_Tier where the Detailed_Tier has no entry (¹²⁸Xe, ¹²⁸I) and from the
-/// Detailed_Tier where it has one (¹²⁷I); xenon, past the Element_Table rows,
+/// Full_Tier where the Detailed_Tier has no entry (¹²⁶I; ¹²⁸Xe and ¹²⁸I until
+/// task 3.33 gave them entries, whose masses equal the Full_Tier's bit for bit)
+/// and from the Detailed_Tier where it has one (¹²⁷I); xenon, past the Element_Table rows,
 /// takes the Unsupported_Fallback and its marker.
 #[test]
 fn ops_land_on_every_bound_full_tier_nuclide() {
@@ -165,7 +166,8 @@ fn ops_land_on_every_bound_full_tier_nuclide() {
     let ev = apply(&mut st, xe, Op::AddP);
     assert_eq!((ev.before, ev.after), ((53, 74, 53), (54, 74, 53)));
     assert_eq!((nuclide_label(&st, xe), st.el_idx[xe], st.comp.unsupported[xe]), ("128Xe".to_string(), UNSUPPORTED_EL, true));
-    assert!(nuclides::detailed(st.comp.nuclide[xe]).is_none());
+    // A Detailed_Tier entry since task 3.33, with the Full_Tier mass bit for bit.
+    assert!(nuclides::detailed(st.comp.nuclide[xe]).is_some_and(|e| e.mass_u == full_mass(54, 74)));
     assert_eq!(mass(&st, xe), full_mass(54, 74) - M_E_U);
     assert_eq!(row(&st, xe), [54.0, 74.0, 53.0, 1.0, SNAP_UNSUPPORTED as f64], "stable, explicit N");
     assert_eq!(ev.de_kj, (full_mass(54, 74) - M_E_U - table_mass(53, 74) - M_P_U) * U_C2_KJ_MOL);
@@ -188,6 +190,12 @@ fn ops_land_on_every_bound_full_tier_nuclide() {
     assert!(nuclides::detailed(st.comp.nuclide[i127]).is_some_and(|e| e.mass_u == mass(&st, i127)));
     assert_eq!(row(&st, i127), [53.0, 74.0, 53.0, 0.0, 0.0]);
     assert!((kev(ev.de_kj) - 6826.13).abs() < 0.01);
+    // ¹²⁷I − n → ¹²⁶I (12.93 d): Full_Tier only, its mass and the RADIOACTIVE bit.
+    let ev = apply(&mut st, i127, Op::RemoveN);
+    assert_eq!((ev.after, nuclide_label(&st, i127)), ((53, 73, 53), "126I".to_string()));
+    assert!(nuclides::detailed(st.comp.nuclide[i127]).is_none());
+    assert_eq!((mass(&st, i127), row(&st, i127)), (full_mass(53, 73), [53.0, 73.0, 53.0, 0.0, SNAP_RADIOACTIVE as f64]));
+    apply(&mut st, i127, Op::AddN);
 
     // The queue accepts the same ops, and the round trips restore natural iodine.
     assert_eq!((tickle(&mut st, xe, Op::AddN), tickle(&mut st, i128, Op::AddN)), (Ok(()), Ok(())), "¹²⁹Xe, ¹²⁹I");

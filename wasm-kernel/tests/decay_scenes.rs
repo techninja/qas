@@ -4,7 +4,8 @@
 //! * Both opt in to the Subatomic_Layer, load with it on under every preset,
 //!   and load their designed atoms: 24 T₂ (48 ³H); 16 ²¹⁰Bi and 24 ²²Na.
 //! * Each sets its own Decay_Clock at load (`scenes::SCENE_LAYERS`), and
-//!   decay_chain its Range_Scale; every other scene keeps the load defaults.
+//!   decay_chain its Range_Scale; every scene the table does not list keeps
+//!   the load defaults (neutron_activation, task 3.33, has its own tests).
 //! * With the scene's factor, ³H decays to ³He⁺ at the per-frame rate the
 //!   factor gives: half of the 48 in 600 frames (10 s at the worker's 60
 //!   frames/s), within the binomial 3σ band.
@@ -55,18 +56,18 @@ fn mode_of(r: &[f64]) -> Mode { Mode::from_code(r[DE_MODE] as u8).unwrap() }
 
 #[test]
 fn the_layer_defaults_name_opted_in_scenes_and_no_other_scene_changes() {
-    assert_eq!(SCENE_LAYERS.iter().map(|l| l.id).collect::<Vec<_>>(), ["tritium_decay", "decay_chain"]);
+    assert_eq!(SCENE_LAYERS.iter().map(|l| l.id).collect::<Vec<_>>(), ["tritium_decay", "decay_chain", "neutron_activation"]);
     for l in SCENE_LAYERS { assert!(find_scene(l.id).is_some_and(|d| d.subatomic), "{}: an opted-in scene", l.id); }
-    // Tritium first (OD8), after atom_builder, as the last catalog entries.
+    // Tritium first (OD8), after atom_builder, then the activation scene (task 3.33), as the last catalog entries.
     let ids: Vec<&str> = SCENES.iter().map(|d| d.id).collect();
-    assert_eq!(ids[ids.len() - 3..], ["atom_builder", "tritium_decay", "decay_chain"]);
+    assert_eq!(ids[ids.len() - 4..], ["atom_builder", "tritium_decay", "decay_chain", "neutron_activation"]);
     for def in SCENES {
         let st = load(def.id, None);
-        let (s, r) = match scene_layer(def.id) {
-            Some(l) => (l.decay_scale, l.range_scale.unwrap_or(RANGE_SCALE_DEFAULT)),
-            None => (1.0, RANGE_SCALE_DEFAULT),
+        let (s, r, k) = match scene_layer(def.id) {
+            Some(l) => (l.decay_scale, l.range_scale.unwrap_or(RANGE_SCALE_DEFAULT), l.xs_scale.unwrap_or(1.0)),
+            None => (1.0, RANGE_SCALE_DEFAULT, 1.0),
         };
-        assert_eq!((st.decay_scale, st.range_scale), (s, r), "{}", def.id);
+        assert_eq!((st.decay_scale, st.range_scale, st.xs_scale), (s, r, k), "{}", def.id);
     }
 }
 

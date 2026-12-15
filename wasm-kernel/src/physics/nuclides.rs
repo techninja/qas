@@ -4,7 +4,7 @@
 // Two tiers (D13). The Full_Tier (`full`, `physics::nuclides_full`) holds
 // every NUBASE2020 ground state and long-lived isomer (4378 rows) with mass,
 // half-life, abundance, modes and flags; the Detailed_Tier (`NUCLIDES` and
-// the tables below, 57 entries) adds the ENSDF fed levels, γ cascades and β
+// the tables below, 60 entries) adds the ENSDF fed levels, γ cascades and β
 // spectra of the curated scene set. A Nuclide is named by its Full_Tier row
 // index everywhere (`Composition::nuclide`, `find`, `find_state`), and
 // `detailed(k)` follows the row's link to its Detailed_Tier entry. Every value
@@ -21,7 +21,9 @@
 // reads these tables except through a Composition_API op at the frame
 // boundary; the Decay_Engine (task 3.2) will.
 //
-// Detailed layout: `NUCLIDES` sorted by (Z, A, isomer); each radioactive entry owns
+// Detailed layout: `NUCLIDES` sorted by (Z, A, isomer), except that the
+// entries added after the first 57 (task 3.33: ¹²⁸Te, ¹²⁸I, ¹²⁸Xe) follow
+// them in their own order, so no earlier index moved; each radioactive entry owns
 // `n_modes` consecutive `DECAY_MODES`, each mode `n_levels` consecutive
 // `DECAY_LEVELS` (the daughter levels it feeds, branch = fraction of the
 // mode), and each level `n_gammas` consecutive `GAMMAS_KEV` (its dominant γ
@@ -93,7 +95,10 @@ include!("../tables/nuclides.inc");
 impl Nuclide {
     /// Mass number Z + N.
     pub fn a(&self) -> u16 { self.z as u16 + self.n }
-    pub fn is_stable(&self) -> bool { self.n_modes == 0 }
+    /// Stable by its half-life (NUBASE2020 `stbl`), not its mode count: ¹²⁸Te
+    /// (2.25 Yy, 2β⁻ only) is radioactive with no Detailed_Tier mode (task
+    /// 3.33). Every other entry has modes exactly when it has a half-life.
+    pub fn is_stable(&self) -> bool { self.half_life_s == STABLE }
     pub fn modes(&self) -> &'static [DecayMode] {
         let s: &'static [DecayMode] = &DECAY_MODES;
         &s[self.first_mode as usize..self.first_mode as usize + self.n_modes as usize]
@@ -138,8 +143,13 @@ pub fn detailed(k: u16) -> Option<&'static Nuclide> {
 }
 
 /// Full_Tier row of Detailed_Tier entry `d` (`NUCLIDES[d]`), for example a
-/// Detailed `DecayMode::daughter`. The links are in Detailed_Tier order.
-pub fn full_row(d: u16) -> u16 { full::FULL_TO_DETAILED[d as usize].0 }
+/// Detailed `DecayMode::daughter`. The links are in Full_Tier row order
+/// (`detailed` binary-searches them); the entries appended in task 3.33 sit
+/// among them by their rows, so this scans the 60 links. It runs for a
+/// Detailed decay's daughter and at load, never per pair.
+pub fn full_row(d: u16) -> u16 {
+    full::FULL_TO_DETAILED.iter().find(|l| l.1 == d).map_or(u16::MAX, |l| l.0)
+}
 
 /// Neutral-atom mass (u) of Full_Tier row k: the Detailed_Tier entry's when it
 /// has one, else the Full_Tier's (an isomer includes its excitation).
@@ -256,13 +266,16 @@ mod tests {
 
     #[test]
     fn the_tiers_link_one_to_one_and_agree() {
-        // D13: every Detailed_Tier entry has a Full_Tier row, in Detailed order,
-        // with the same identity, mass (bit for bit) and stability.
+        // D13: every Detailed_Tier entry has a Full_Tier row, with the same
+        // identity, mass (bit for bit) and stability. The links ascend in the
+        // Full_Tier row (`detailed` binary-searches them); the first 57
+        // entries were also in Detailed order, and the 3 of task 3.33 follow.
         assert_eq!(full::FULL_TO_DETAILED.len(), NUCLIDES.len());
+        assert!(full::FULL_TO_DETAILED.windows(2).all(|w| w[0].0 < w[1].0));
         let mut linked = 0;
         for (d, e) in NUCLIDES.iter().enumerate() {
             let k = full_row(d as u16);
-            assert_eq!(full::FULL_TO_DETAILED[d].1 as usize, d);
+            assert_eq!(full::FULL_TO_DETAILED.iter().filter(|l| l.1 as usize == d).count(), 1);
             assert_eq!((full::z(k), full::n(k) as u16, full::isomer(k)), (e.z, e.n, e.isomer), "{}{}", e.a(), e.sym);
             assert!(std::ptr::eq(detailed(k).unwrap(), e));
             assert_eq!((full::mass_u(k).to_bits(), full::is_stable(k)), (e.mass_u.to_bits(), e.is_stable()), "{}{}", e.a(), e.sym);
@@ -270,9 +283,17 @@ mod tests {
         }
         for k in 0..full::FULL_N_NUCLIDES as u16 { linked += detailed(k).is_some() as usize; }
         assert_eq!(linked, NUCLIDES.len());
-        // Full_Tier only: ¹²⁸I radioactive, ¹²⁸Xe stable; ⁴H listed but unbound.
-        let (i128, xe128) = (find(53, 75).unwrap(), find(54, 74).unwrap());
+        // Task 3.33's entries: ¹²⁸I radioactive with its ENSDF modes, ¹²⁸Xe
+        // stable, ¹²⁸Te radioactive (2.25 Yy) with no modelled mode; ¹²⁶I
+        // stays Full_Tier only; ⁴H listed but unbound.
+        let (i128, xe128, te128) = (find(53, 75).unwrap(), find(54, 74).unwrap(), find(52, 76).unwrap());
         assert_eq!((mass_u(i128), is_stable(i128), mass_u(xe128), is_stable(xe128)), (127.905809355, false, 127.90353075341, true));
+        let (i, t) = (detailed(i128).unwrap(), detailed(te128).unwrap());
+        assert!((i.half_life_s - 24.99 * 60.0).abs() < 1e-9, "{}", i.half_life_s);
+        assert_eq!((i.modes().len(), NUCLIDES[i.modes()[0].daughter as usize].sym), (3, "Xe"));
+        assert_eq!((t.is_stable(), is_stable(te128), t.modes().len()), (false, false, 0));
+        assert_eq!((NUCLIDES[57].sym, NUCLIDES[58].sym, NUCLIDES[59].sym, full_row(58)), ("Te", "I", "Xe", i128));
+        assert!(detailed(find(53, 73).unwrap()).is_none(), "¹²⁶I is in the Full_Tier only");
         assert_eq!((is_bound(53, 75), is_bound(54, 74), is_bound(1, 3), is_bound(2, 0), is_bound(53, 95)),
                    (true, true, false, false, false));
     }

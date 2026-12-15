@@ -408,8 +408,10 @@ mod tests {
         assert_eq!(lambda(t), core::f64::consts::LN_2 / nuclides::detailed(t).unwrap().half_life_s);
         assert!((lambda(t) - core::f64::consts::LN_2 / (12.32 * 365.24219878 * 86400.0)).abs() < 1e-24);
         assert_eq!((lambda(nuclides::find(1, 0).unwrap()), lambda(NO_NUCLIDE)), (0.0, 0.0));
-        let i128 = nuclides::find(53, 75).unwrap();
-        assert_eq!(lambda(i128), core::f64::consts::LN_2 / 1499.4f32 as f64);
+        // ¹²⁸I has a Detailed_Tier entry since task 3.33; ¹⁰⁸Ag (2.382 min) is Full_Tier only.
+        let (i128, ag108) = (nuclides::find(53, 75).unwrap(), nuclides::find(47, 61).unwrap());
+        assert_eq!(lambda(i128), core::f64::consts::LN_2 / nuclides::detailed(i128).unwrap().half_life_s);
+        assert_eq!(lambda(ag108), core::f64::consts::LN_2 / 142.92f32 as f64);
         for k in 0..full::FULL_N_NUCLIDES as u16 {
             if nuclides::is_stable(k) { assert_eq!(lambda(k), 0.0, "row {k}"); }
             assert!(lambda(k).is_finite() && lambda(k) >= 0.0);
