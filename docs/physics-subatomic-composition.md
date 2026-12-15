@@ -2,7 +2,7 @@
 
 Every QAS atom carries its contents: Z protons, N neutrons and e electrons. This page describes the model as built in Phase A of the subatomic-expansion spec and its follow-ups (tasks 1.1–1.15 and 11.1–11.10). It covers the Atom_Composition, the two tiers of the Nuclide_Table, the nuclei that cannot hold together, the elements that have no force-field row, and the electron clouds that follow the composition. A teaching note then answers "what would happen if a real proton or neutron hit this atom?", and the last sections show how to use, rebuild and check each piece.
 
-Decay, radiation particles and nucleon capture are Phase B and are not built yet. Where this page mentions them it names the Phase B task. The design and the as-built record are in `.kiro/specs/subatomic-expansion/design.md` (Components 1, 2, 9, 12 and 14–20). The force field, integrator and unit system are in [physics-engine.md](physics-engine.md).
+Decay, radiation particles and nucleon capture are Phase B. Where this page mentions them it names the Phase B task; [physics-subatomic-decay.md](physics-subatomic-decay.md) describes decay, the Decay_Clock, the particle transport and the energy ledger, and [physics-subatomic-capture.md](physics-subatomic-capture.md) describes capture and the tracks. The design and the as-built record are in `.kiro/specs/subatomic-expansion/design.md` (Components 1, 2, 9, 12 and 14–20). The force field, integrator and unit system are in [physics-engine.md](physics-engine.md).
 
 Each model section ends with what is exact and what is illustrative, and a table near the end collects them. Here "exact" means the number is taken from a cited evaluation or follows from a stated rule without approximation. "Illustrative" means it is a simplification that the UI marks with an Illustrative_Marker.
 
@@ -111,7 +111,7 @@ The CLI (`qas_sim --comp`), the Wasm build (`get_composition`) and the Sim_Worke
 
 | | Detailed_Tier (task 1.4) | Full_Tier (task 11.1) |
 | --- | --- | --- |
-| Entries | 57: 49 stable, 8 radioactive | 4378: 3558 ground states (Z 0–118) and 820 isomers |
+| Entries | 60: 50 stable, 10 radioactive | 4378: 3558 ground states (Z 0–118) and 820 isomers |
 | Holds | mass, half-life, branches, Q-values, and from ENSDF the fed levels, β endpoints, γ cascades and a 65-point β spectrum CDF per branch | mass, half-life, abundance, every decay mode with branch and Q-value, all with uncertainties and flags |
 | Sources | AME2020, NUBASE2020, ENSDF (IAEA LiveChart API) | AME2020 (`mass_1`, `rct1`, `rct2_1`), NUBASE2020 (`nubase_4`) |
 | JSON | `reference/nuclides.subatomic.v1.json` | `reference/nuclides.full.v1.json` |
@@ -120,7 +120,7 @@ The CLI (`qas_sim --comp`), the Wasm build (`get_composition`) and the Sim_Worke
 
 ### The Detailed_Tier
 
-The 49 stable entries are every stable isotope of the 21 kernel elements plus ²⁰⁶Pb. The 8 radioactive entries each have a recorded user: ³H, ⁸Be, ¹⁴C, ²²Na, ²⁴Na, ²⁴ᵐNa, ⁴⁰K and ²¹⁰Po. Every daughter is in the table. Each β branch has a 65-point cumulative spectrum of the allowed shape with the non-relativistic Fermi function. Nothing in Phase A samples these spectra yet; the Decay_Engine (task 3.2) will.
+The 50 stable entries are every stable isotope of the 21 kernel elements plus ²⁰⁶Pb and ¹²⁸Xe. The 10 radioactive entries each have a recorded user: ³H, ⁸Be, ¹⁴C, ²²Na, ²⁴Na, ²⁴ᵐNa, ⁴⁰K and ²¹⁰Po, and ¹²⁸I and ¹²⁸Te for the neutron_activation scene (task 3.33 appended them and ¹²⁸Xe after the first 57 rows). ¹²⁸Te's only mode, 2β⁻ (t½ 2.25 Yy), is not modelled, so its row has no modes and an `unmodelled_modes` note. Every daughter is in the table. Each β branch has a 65-point cumulative spectrum of the allowed shape with the non-relativistic Fermi function. The Decay_Engine draws each β particle's energy from its branch's spectrum ([physics-subatomic-decay.md](physics-subatomic-decay.md), "Three-body β decay").
 
 ### The Full_Tier
 
@@ -128,29 +128,33 @@ The 49 stable entries are every stable isotope of the 21 kernel elements plus ²
 - **Half-lives.** Of the ground states, 253 are stable, 369 have an estimated half-life (`#`), 57 a limit, and 49 none (3 of them `p-unst`). The value is kept as the source's text, unit and uncertainty, plus seconds to 10 significant digits (1 y = 365.24219878 d).
 - **Modes.** 7216 items in 45 kinds; 2171 have no measured intensity (`?`). Branches are in % of all decays exactly as NUBASE2020 lists them and are not renormalised. A β item includes its β-delayed items, so ¹¹Li reads β⁻ 100 % with β⁻n 86.3 %. NUBASE2020's `B+` is the sum of β⁺ and EC, and the page names it "β⁺+EC".
 - **Q-values.** AME2020 tabulates most of them: Q_β⁻ and Q_EC in `mass_1`, Q_α and the two-nucleon separation energies in `rct1`, S_n and S_p in `rct2_1`. An isomeric transition takes the excitation energy, and 490 others are computed from the masses. 314 have no Q: 305 fission items and 9 whose daughter is not in the table. The kernel computes every Q from the record masses, so energy balance is exact by construction, and `check.js` asserts that these agree with AME2020 within 1 eV plus the tabulated uncertainty.
-- **Flags.** Stable, unbound, mass estimated, half-life estimated, half-life a limit, no half-life, and a link to the Detailed_Tier row (57 links). 1161 rows have an estimated mass or half-life, and the Snapshot's `ESTIMATED` bit marks them.
+- **Flags.** Stable, unbound, mass estimated, half-life estimated, half-life a limit, no half-life, and a link to the Detailed_Tier row (60 links). 1161 rows have an estimated mass or half-life, and the Snapshot's `ESTIMATED` bit marks them.
 
 ### Files and sizes
 
 Sizes are recorded, not capped (Req 26.5, 26.6). Each checkpoint writes a Size_Record with every item's size, gzip size and growth since the previous checkpoint, and a task that rebuilds the Wasm or regenerates a table records its sizes in its notes. A gzip size above its Size_Ceiling, 2 MiB (2,097,152 B) for the Wasm_Build and 2 MiB for the total of the lazily loaded page data, is flagged for the maintainer and fails nothing. gzip is `gzip -9` for the Wasm and Node's `zlib.gzipSync` default for the tables.
 
-| Item | Checkpoint 12 | After task 3.17 |
+| Item | Checkpoint 12 | Checkpoint 4 (Phase B) |
 | --- | --- | --- |
-| `wasm_kernel_bg.wasm` | 560,769 B, 236,478 B gzip | 621,409 B, 255,202 B gzip (+60,640 B, +18,724 B) |
-| `reference/nuclides.full.v1.json` | 667,258 B | unchanged |
-| `wasm-kernel/src/tables/nuclides_full.bin` | 163,280 B, 67,276 B gzip | unchanged |
-| `src/data/nuclidesFull.json` (fetched on first use) | 183,757 B, 36,759 B gzip | unchanged |
+| `wasm_kernel_bg.wasm` | 560,769 B, 236,478 B gzip | 759,250 B, 317,324 B gzip (+198,481 B, +80,846 B) |
+| `reference/nuclides.full.v1.json` | 667,258 B | 667,269 B (the 3 new Detailed_Tier links) |
+| `wasm-kernel/src/tables/nuclides_full.bin` | 163,280 B, 67,276 B gzip | 163,280 B, 67,280 B gzip (3 flag bytes) |
+| `src/data/nuclidesFull.json` (fetched on first use) | 183,757 B, 36,759 B gzip | 183,760 B, 36,766 B gzip |
+| `wasm-kernel/src/tables/nuclides.inc` (Detailed_Tier, compiled in) | 27,380 B, 7,150 B gzip | 36,078 B, 9,867 B gzip (60 entries) |
 | `wasm-kernel/src/tables/ionization.inc` (Rust literals, compiled in) | — | 79,619 B, 20,126 B gzip |
+| `wasm-kernel/src/tables/capture.inc` (compiled in) | — | 12,483 B, 3,640 B gzip |
+| `wasm-kernel/src/tables/stopping.inc` (compiled in) | — | 20,213 B, 5,966 B gzip |
 | `src/data/ionization.js` and its two halves (imported, not lazy) | — | 49,499 B, 18,676 B gzip |
+| `src/data/stopping.js` (imported, not lazy) | — | 16,853 B, 5,274 B gzip |
 | `reference/ionization.subatomic.v1.json` | — | 197,295 B, 41,985 B gzip |
 
-Both gzip totals are far below their 2 MiB Size_Ceilings: the Wasm_Build is at 12 % of its ceiling.
+Both gzip totals are far below their 2 MiB Size_Ceilings: the Wasm_Build is at 15 % of its ceiling and the lazily loaded page data at 1.8 %. The design's Size_Record (Component 14, "Size policy") has every row.
 
 The blob stores one column per field, widest first: 24 B per nuclide and 8 B per mode. The mass is an integer count of 10⁻¹² u that converts to the JSON's f64 bit for bit. The kernel reads every field in place with `from_le_bytes` from an `include_bytes!` slice, so the CLI and the Wasm build read the same bytes and nothing is copied. A per-Z offset table and a binary search find a (Z, N, isomer) in at most 7 probes.
 
 ### Precedence
 
-`Composition.nuclide` is a Full_Tier row. Where that row links to a Detailed_Tier entry, every value comes from the Detailed_Tier; the 57 linked masses are equal bit for bit, and their stability agrees. Stability reads NUBASE2020's stable flag, not the mode list: ²⁰⁸Pb is stable although NUBASE2020 lists a possible α mode for it.
+`Composition.nuclide` is a Full_Tier row. Where that row links to a Detailed_Tier entry, every value comes from the Detailed_Tier; the 60 linked masses are equal bit for bit, and their stability agrees. Stability reads NUBASE2020's stable flag, not the mode list: ²⁰⁸Pb is stable although NUBASE2020 lists a possible α mode for it.
 
 ### On the page
 
@@ -329,8 +333,8 @@ For lighter targets the barrier is lower: 0.60 MeV for p + p, 2.19 MeV for p + �
 - **Neutron capture** (task 3.23). The cross section falls as 1/v, σ(E) = σ_th·√(0.0253 eV/E), and the capture is followed by a γ cascade with exact two-body recoil.
 - **Proton capture** (task 3.24, built), over the sharp Coulomb barrier with an illustrative radiative share f_γ = 10⁻²: σ_pγ = f_γ·πR²·(1 − V_C/E_cm) above the barrier and 0 at or below it, so no thermal proton is ever captured at any Cross_Section_Scale.
 - **The Neutron_Source** (task 3.32).
-- **The `neutron_activation` scene** (task 3.33). About 24 I₂ molecules are hit by moderated neutrons, flash γ rays, are kicked out of their molecules, turn radioactive and then turn into xenon. A Decay_Clock factor shortens ¹²⁸I's apparent half-life to about 5 s, and a Cross_Section_Scale makes captures happen within seconds. Both factors are shown as illustrative.
-- **Documentation.** Task 3.16 documents decay and task 3.34 documents capture and the tracks.
+- **The `neutron_activation` scene** (task 3.33). Eight I₂ molecules are hit by moderated neutrons, flash γ rays, are kicked out of their molecules, turn radioactive and then turn into xenon. A Decay_Clock factor shortens ¹²⁸I's apparent half-life to about 5 s, and a Cross_Section_Scale makes captures happen within seconds. Both factors are shown as illustrative.
+- **Documentation.** Task 3.16 documents decay in [physics-subatomic-decay.md](physics-subatomic-decay.md). Task 3.34 documents capture, the Coulomb barrier, the Szilard–Chalmers recoil, slowing-down, the tracks and the photon colours in [physics-subatomic-capture.md](physics-subatomic-capture.md).
 
 ---
 
