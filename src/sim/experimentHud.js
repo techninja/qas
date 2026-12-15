@@ -7,6 +7,8 @@
 
 import SimState from '#store/SimState.js';
 import { CLASSIC_EXPERIMENTS } from '#sim/experiments.js';
+import { getExperiment } from '#data/experimentCatalog.js';
+import { stagedBadge } from '#sim/experimentBadge.js';
 
 const VERDICT_CLS = {
   NONE: 'text-slate-400',
@@ -38,10 +40,11 @@ export function updateExperimentHud(completed = false) {
     dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
     prompt.textContent = spec.doneText;
   } else {
-    badge.textContent = 'Metastable · Needs Eₐ';
-    badge.className =
-      'text-[10px] mono uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40';
-    dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+    // A chemistry scene waits for Eₐ; a subatomic one decays or captures on its own (task 3.16).
+    const face = stagedBadge(getExperiment(SimState.activeExperiment));
+    badge.textContent = face.text;
+    badge.className = `text-[10px] mono uppercase px-1.5 py-0.5 rounded ${face.cls}`;
+    dot.className = `w-2 h-2 rounded-full ${face.dot}`;
     prompt.textContent = spec.prompt;
   }
   _lastSig = '';

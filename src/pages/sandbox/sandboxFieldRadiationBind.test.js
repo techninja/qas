@@ -31,6 +31,7 @@ import { decodeSnapshot } from '#sim/simProtocol.js';
 import { mirroredParticles } from '#sim/particleMirror.js';
 import { radiationListener, radiationStats, radiationTracks } from './sandboxFieldRadiationBind.js';
 import * as src from './sandboxFieldRadiationSource.js';
+import { emissionFrame } from '#sim/radiationSchedule.js';
 import { geiger, onGeigerHit, placeGeiger, removeGeiger } from './sandboxFieldRadiationGeiger.js';
 
 const WASM = fileURLToPath(
@@ -85,7 +86,17 @@ function session(seen = 1) {
   /** @type {any[]} */
   let log = [];
   core.submit({ type: 'eventLog' }, (v) => (log = v));
-  return { core, replies, hits, log };
+  return { core, replies, hits, log, placed: src.sources().slice() };
+}
+
+/**
+ * The Snapshot frames source `s` emits at, one Snapshot a frame to `last`:
+ * the first frame at or after each of its random emission times (task 3.16).
+ */
+function emitFrames(/** @type {any} */ s, last = FRAMES) {
+  const out = [];
+  for (let n = 0, t = emissionFrame(s, 0); t <= last; t = emissionFrame(s, ++n)) out.push(Math.ceil(t)); // prettier-ignore
+  return out;
 }
 
 beforeEach(() => {
@@ -94,9 +105,11 @@ beforeEach(() => {
 });
 
 test('the sources send their scheduled particles; the counter counts the beam and the rays', () => {
-  const { core, replies, hits, log } = session();
-  // α 1/s and γ 4/s from frame 0, the last Snapshot at frame 150: ⌊150·r/60⌋ + 1 each.
-  const want = { alpha: 3, photon: 11 };
+  const { core, replies, hits, log, placed } = session();
+  // α 1/s and γ 4/s on average from frame 0, at random times, to the last Snapshot at 150.
+  const [alphaAt, gammaAt] = placed.map((s) => emitFrames(s));
+  const want = { alpha: alphaAt.length, photon: gammaAt.length };
+  assert.ok(want.alpha >= 1 && want.photon > want.alpha, JSON.stringify(want));
   const sent = log.filter((e) => e.cmd.type === 'particle');
   const by = (k) => sent.filter((e) => e.cmd.kind === k).length;
   assert.deepEqual([by('alpha'), by('photon')], [want.alpha, want.photon]);
@@ -104,7 +117,7 @@ test('the sources send their scheduled particles; the counter counts the beam an
   assert.ok(replies.every(Number.isInteger), `ids, no refusal: ${replies}`);
   assert.deepEqual(
     sent.filter((e) => e.cmd.kind === 'alpha').map((e) => e.frame),
-    [0, 60, 120],
+    alphaAt,
     'stamped with the frame they were applied at',
   );
   const charged = hits.filter((h) => h.kind === 'charged');
@@ -120,18 +133,19 @@ test('the sources send their scheduled particles; the counter counts the beam an
 });
 
 test('Snapshots the page mirror never reads still count: every Track_Delivery reaches the counter', () => {
-  const all = session(1);
-  src.clearSources();
-  removeGeiger();
   const before = radiationStats();
   const sparse = session(3); // the mirror reads one Snapshot in three (task 3.13's finding)
   const after = radiationStats();
-  assert.deepEqual(
-    sparse.hits.map((h) => [h.id, h.kind, h.frame]),
-    all.hits.map((h) => [h.id, h.kind, h.frame]),
-    'the same hits, frame for frame',
+  // The sources send at the Snapshots the mirror reads (task 3.16: their times are random,
+  // so a sparser mirror sends later and is compared with its own sends).
+  const alphas = sparse.log.filter((e) => e.cmd.type === 'particle' && e.cmd.kind === 'alpha');
+  assert.ok(alphas.length >= 1 && alphas.every((e) => e.frame % 3 === 0), 'sent at read Snapshots');
+  const charged = sparse.hits.filter((h) => h.kind === 'charged');
+  assert.equal(charged.length, alphas.length, 'every α');
+  assert.ok(
+    charged.every((h) => h.frame % 3 !== 0),
+    'each counted from a Snapshot never read',
   );
-  assert.equal(sparse.hits.filter((h) => h.kind === 'charged').length, 3, 'every α');
   assert.equal(after.snapshots - before.snapshots, Math.ceil((FRAMES + 1) / 3));
   assert.ok(after.deliveries > before.deliveries && after.lost === before.lost, 'none lost');
 });
@@ -186,8 +200,9 @@ test('a Neutron_Source sends emitNucleon bursts that capture and replay on the C
   const bursts = log.filter((e) => e.cmd.type === 'emitNucleon');
   const total = (/** @type {string} */ k) =>
     bursts.filter((e) => e.cmd.kind === k).reduce((a, e) => a + e.cmd.count, 0);
-  // 4 and 2 per second from frame 0 to the last Snapshot at 150: ⌊150·r/60⌋ + 1 each.
-  assert.deepEqual([total('neutron'), total('proton')], [11, 6]);
+  // 4 and 2 per second on average from frame 0 to the last Snapshot at 150 (task 3.16).
+  const due = src.sources().map((s) => emitFrames(s).length);
+  assert.deepEqual([total('neutron'), total('proton')], due);
   assert.ok(
     bursts.every((e) => e.cmd.spectrum === (e.cmd.kind === 'neutron' ? 'thermal' : 'mono')),
   );

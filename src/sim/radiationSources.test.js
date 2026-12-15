@@ -1,8 +1,7 @@
 /**
  * The Radioactive_Source's emitters (subatomic-expansion task 3.13; Req 17.4,
- * 11.3): the four kinds with their nuclides' energies and their rates; the
- * schedule emits at once, then at the rate in simulated frames, at most
- * BURST_MAX per Snapshot with a larger backlog skipped; each emission is a
+ * 11.3): the four kinds with their nuclides' energies and their rates (the
+ * schedule is `radiationSchedule.test.js`'s, task 3.16); each emission is a
  * fixed function of the source's seed and its index (the replay rule); an
  * isotropic source draws unit directions on the sphere (in the plane for a
  * box with no depth), a beam keeps its direction; and the β energies follow
@@ -33,27 +32,6 @@ test('the kinds: α, β⁻, β⁺ and γ with their nuclides, particles, energie
   assert.ok(Object.isFrozen(R.SOURCE_KINDS) && R.SOURCE_KINDS.every(Object.isFrozen));
   assert.equal(R.sourceKind('alpha'), R.SOURCE_KINDS[0]);
   assert.equal(R.sourceKind('muon'), null);
-});
-
-test('the schedule emits at once, then at its rate in frames, at most BURST_MAX a Snapshot', () => {
-  const a = src('alpha');
-  assert.deepEqual(R.dueEmissions(a, 99), { emit: 0, skip: 0 }, 'before its frame');
-  assert.deepEqual(R.dueEmissions(a, 100), { emit: 1, skip: 0 }, 'at once');
-  a.n = 1;
-  assert.deepEqual(R.dueEmissions(a, 159), { emit: 0, skip: 0 });
-  assert.deepEqual(R.dueEmissions(a, 160), { emit: 1, skip: 0 }, '1 per second at 1×');
-  const b = src('beta-');
-  b.n = 1;
-  assert.deepEqual(R.dueEmissions(b, 115), { emit: 1, skip: 0 }, '4 per second: every 15 frames');
-  // A hidden tab: 10 s of frames in one Snapshot sends BURST_MAX and skips the rest.
-  assert.deepEqual(R.dueEmissions(b, 700), { emit: R.BURST_MAX, skip: 41 - 1 - R.BURST_MAX });
-  assert.deepEqual(R.dueEmissions(src('bogus'), 200), { emit: 0, skip: 0 });
-  // Over any run the count is the rate times the simulated time, plus the first.
-  for (const k of R.SOURCE_KINDS) {
-    const s = src(k.key);
-    for (let f = 100; f < 100 + 600; f++) s.n += R.dueEmissions(s, f).emit;
-    assert.equal(s.n, 10 * k.rate, `${k.key} over 10 s`);
-  }
 });
 
 test('an emission is a fixed function of the seed and index; beams keep their direction', () => {

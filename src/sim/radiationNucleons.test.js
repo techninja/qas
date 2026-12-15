@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { BEAM_SPECTRA } from './simCoreBeamCmds.js';
 import * as N from './radiationNucleons.js';
 import * as R from './radiationSources.js';
+import * as S from './radiationSchedule.js';
 
 test('the nucleon kinds: thermal and Am-Be neutrons, five proton energies', () => {
   assert.deepEqual(
@@ -46,8 +47,11 @@ test('the nucleon kinds: thermal and Am-Be neutrons, five proton energies', () =
 test('a nucleon source keeps the decay schedule and sends one burst per Snapshot', () => {
   const s = { id: 3, seed: 3, kind: 'n-thermal', x: 700, y: 780, z: 0, dir: null, f0: 0, n: 0 };
   let sent = 0;
-  for (let f = 0; f < 600; f++) sent += R.dueEmissions({ ...s, n: sent }, f).emit;
-  assert.equal(sent, 40, '4 per second over 10 s at 1×');
+  for (let f = 0; f < 600; f++) sent += S.dueEmissions({ ...s, n: sent }, f).emit;
+  let due = 0;
+  while (S.emissionFrame(s, due) < 600) due++;
+  assert.equal(sent, due, 'every emission due in 10 s at 1× (task 3.16: at random times)');
+  assert.ok(Math.abs(sent - 41) < 4 * Math.sqrt(41), `4 per second on average: ${sent}`);
   const k = /** @type {any} */ (R.sourceKind('n-thermal'));
   assert.deepEqual(N.nucleonEmission(s, k, 3), {
     ...{

@@ -23,6 +23,7 @@ import {
 } from '#sim/inspectorComp.js';
 import { captureLine } from '#sim/inspectorCompCapture.js';
 import { barrierLine } from '#sim/inspectorCompBarrier.js';
+import { clockFields, decayScale } from '#sim/decayClock.js'; // t½'s clock, task 3.16
 
 /** Id of the atom the composition section shows, or null (the buttons act on it). */
 let shownId = /** @type {number | null} */ (null);
@@ -104,7 +105,8 @@ export function renderCompCard(atom) {
   const c = atom.comp;
   shownComp = { ...c };
   shownMass = atom.mass;
-  const v = compositionView(c);
+  const again = () => shownId === atom.id && renderCompCard({ ...atom, comp: shownComp ?? c });
+  const v = clockFields(compositionView(c), decayScale(again));
   if (v.pending && !waiting) {
     waiting = true;
     void v.pending.then(rerender);
@@ -136,7 +138,6 @@ export function renderCompCard(atom) {
   setAttr($('inspIonization'), 'title', v.ionizationTitle);
   tag('inspIonTag', v.ionIllustrative, v.ionWhy);
   // Neutron capture and the Cross_Section_Scale (task 3.23), then the proton's barrier and kT (3.24).
-  const again = () => shownId === atom.id && renderCompCard({ ...atom, comp: shownComp ?? c });
   for (const [id, line] of [
     ['inspCapture', captureLine(atom.id, c, again)],
     ['inspBarrier', barrierLine(atom.id, c)],

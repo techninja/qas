@@ -9,8 +9,8 @@
  * for bit on the CLI, the Wasm_Build, and the Sim_Worker from the command log.
  *
  * Kinds (Illustrative_Marker quantities: the energies are those of the named
- * nuclide's main emission, NNDC NuDat 3 / ENSDF; the rates are chosen to be
- * seen, not an activity):
+ * nuclide's main emission, NNDC NuDat 3 / ENSDF; the mean rates are chosen
+ * to be seen, not an activity):
  * - α: 5485.56 keV, the main ²⁴¹Am line (84.8 %), 1 per second at 1×. Each α
  *   stops in the medium within about 550 pm and becomes a He²⁺ atom (task 3.21);
  * - β⁻: the allowed β shape to the ⁹⁰Sr endpoint Q = 545.9 keV, 4 per second;
@@ -19,11 +19,8 @@
  * - γ: 661.657 keV, the ¹³⁷Cs line (from ¹³⁷ᵐBa), 4 per second.
  * The β spectrum is N(T) ∝ p·E·(Q − T)² without the Fermi function.
  *
- * Schedule: a source placed at frame f₀ owes ⌊(f − f₀)·rate / 60⌋ + 1
- * emissions at frame f (60 frames a second at 1×, `simWorkerLoop.js`
- * BASE_RATE), so it emits at once and then at its rate in simulated time; a
- * paused run emits nothing. At most `BURST_MAX` go per Snapshot and a larger
- * backlog (a hidden tab) is skipped, not caught up.
+ * Schedule (`radiationSchedule.js`, task 3.16): at once, then at random
+ * times, a Poisson process with the kind's mean rate in simulated time.
  * Directions: a tap gives an isotropic source (the unit sphere in a box with
  * depth, the x–y circle in one without); a drag gives a collimated beam along
  * it. Every draw is a fixed function of (source seed, emission index, draw),
@@ -69,7 +66,8 @@ export const sourceKind = (key) => ALL_KINDS.find((k) => k.key === key) ?? null;
 /**
  * @typedef {{ id: number, seed: number, kind: string, x: number, y: number, z: number,
  *   dir: [number, number, number] | null, f0: number, n: number }} Source
- *   box pm; `dir` a unit beam direction, or null (isotropic); `n` emissions sent or skipped
+ *   box pm; `seed` the key of its draws (`radiationSchedule.js` sourceSeed); `dir` a unit
+ *   beam direction, or null (isotropic); `f0` the frame placed; `n` emissions sent or skipped
  */
 
 /** A uniform draw in (0, 1) keyed by (seed, n, k): a 32-bit integer hash. */
@@ -128,17 +126,4 @@ export function emission(s, n, depth) {
     [dx, dy, dz] = [sz * Math.cos(phi), sz * Math.sin(phi), cz];
   }
   return { kind: kind.particle, x: s.x, y: s.y, z: s.z, dx, dy, dz, ke: Math.max(ke, 1e-3) };
-}
-
-/**
- * The emissions source `s` sends at frame `frame`, and the backlog it skips.
- * @param {Source} s @param {number} frame
- * @returns {{ emit: number, skip: number }}
- */
-export function dueEmissions(s, frame) {
-  const kind = sourceKind(s.kind);
-  if (!kind || !(frame >= s.f0)) return { emit: 0, skip: 0 };
-  const owed = Math.floor(((frame - s.f0) * kind.rate) / RATE_FRAMES) + 1 - s.n;
-  if (owed <= 0) return { emit: 0, skip: 0 };
-  return { emit: Math.min(owed, BURST_MAX), skip: Math.max(0, owed - BURST_MAX) };
 }

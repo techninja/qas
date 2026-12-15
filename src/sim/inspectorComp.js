@@ -11,7 +11,14 @@
  */
 import { COL } from '#data/nuclides.js';
 import { COMP_FLAG } from '#sim/simProtocol.js';
-import { decayText, nuclideRow, nuclideText, signed, symbolOf } from '#sim/nuclideFormat.js';
+import {
+  decayText,
+  halfLifeSeconds,
+  nuclideRow,
+  nuclideText,
+  signed,
+  symbolOf,
+} from '#sim/nuclideFormat.js';
 import { configIllustrative, configText } from '#sim/shellConfig.js';
 import { Z_ABOVE_MAX_WHY } from '#sim/inspectorCompWhy.js';
 import { fullTierView, MASS_ESTIMATED_WHY } from '#sim/inspectorCompFull.js';
@@ -74,7 +81,7 @@ export function compositionView(c) {
  * Stability text, tone and tooltip.
  * @param {import('#sim/nuclideFormat.js').NuclideRow | null} row
  * @param {boolean} radioactive @param {boolean} untabulated
- * @returns {{ stability: string, tone: Tone, stabilityTitle: string }}
+ * @returns {{ stability: string, tone: Tone, stabilityTitle: string, halfLifeS?: number }}
  */
 function stabilityOf(row, radioactive, untabulated) {
   if (untabulated || !row)
@@ -90,6 +97,7 @@ function stabilityOf(row, radioactive, untabulated) {
     stability: `radioactive · ${d.modes} · t½ ${d.halfLife}`,
     tone: 'radioactive',
     stabilityTitle: `Half-life ${d.halfLife}; decay ${d.branches} (NUBASE2020).`,
+    halfLifeS: halfLifeSeconds(row[COL.HALF_LIFE]), // for the Decay_Clock (decayClock.js, task 3.16)
   };
 }
 

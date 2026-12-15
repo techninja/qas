@@ -7,11 +7,14 @@
  * - A source: a 7 px dark disc ringed in the tint with its kind's glyph; a
  *   beam source adds an 18 px arrow along its direction; for 300 ms after an
  *   emission a ring grows from it, so a source shows it emits even when its
- *   MeV particles finish within their birth frame (task 3.27).
+ *   MeV particles finish within their birth frame (task 3.27). A scene's own
+ *   nucleon source (`Ignition::Beam`, task 3.33, `sceneBeam.js`) draws the
+ *   same way, its ring at each of the kernel's bursts.
  * - The beam aim: a dashed arrow from the press point to the finger.
  * - The detector: its disc (the cylinder seen end on), dashed, with a faint
  *   fill, and its reading beside it: the count rate per second at 1× and
- *   the count since it was placed.
+ *   the count since it was placed, over "ideal counter · illustrative" with
+ *   the scene's Decay_Clock when it is not 1 (task 3.16).
  * While the scene has the Subatomic_Layer off they draw at 40 %. Nothing
  * here sends a Command.
  * @module sim/rendererRadiation
@@ -23,6 +26,8 @@ import { subatomicOn } from '#sim/wasmBridgeComp.js';
 import { contextOf } from '#utils/toolbarContexts.js';
 import { sourceAim, sources } from '#pages/sandbox/sandboxFieldRadiationSource.js';
 import { geiger, geigerReading } from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
+import { sceneBeamSource } from '#sim/sceneBeam.js';
+import { clockNote, decayScale } from '#sim/decayClock.js';
 
 /** The Radiation tint. */
 const TINT = contextOf('source')?.tint ?? '#facc15';
@@ -97,6 +102,13 @@ function drawGeiger(ctx, view, det) {
   ctx.fillStyle = TINT;
   ctx.textAlign = 'left';
   ctx.fillText(text, lx + 5, ly + 9.5);
+  // Under it the Illustrative_Marker: an ideal counter, and the Decay_Clock (task 3.16).
+  const note = `ideal counter${clockNote(decayScale())} · illustrative`;
+  ctx.font = '10px system-ui, sans-serif';
+  ctx.fillStyle = GLASS;
+  ctx.fillRect(lx, ly + 18, ctx.measureText(note).width + 10, 14);
+  ctx.fillStyle = 'rgb(203 213 225 / 85%)';
+  ctx.fillText(note, lx + 5, ly + 25.5);
 }
 
 /**
@@ -105,7 +117,9 @@ function drawGeiger(ctx, view, det) {
  */
 export function drawRadiationTools(ctx, g) {
   const [list, det, aim] = [sources(), geiger(), sourceAim()];
-  if (!list.length && !det && !aim) return;
+  // The scene's own source (task 3.33): drawn as a placed one, its ring at each burst.
+  const beam = sceneBeamSource(SimState.activeExperimentSpec?.ignition, SimState.simFrame ?? 0);
+  if (!list.length && !det && !aim && !beam) return;
   ctx.save();
   ctx.globalAlpha = subatomicOn() ? 1 : 0.4;
   ctx.strokeStyle = TINT;
@@ -115,6 +129,7 @@ export function drawRadiationTools(ctx, g) {
   ctx.font = '700 10px system-ui, sans-serif';
   const now = performance.now();
   for (const s of list) drawSource(ctx, g.view, s, now);
+  if (beam) drawSource(ctx, g.view, { ...beam, at: now - (beam.since * 1000) / 60 }, now);
   if (aim) {
     const [dx, dy] = [aim.p.x - aim.p0.x, aim.p.y - aim.p0.y];
     const len = Math.hypot(dx, dy);

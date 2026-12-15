@@ -11,8 +11,9 @@
  *   armed one pressed, named with the kind, the energy, the nuclide it is
  *   like, and the rate, for example "Alpha source, 5.49 MeV, like ²⁴¹Am, 1
  *   per second at 1×". The row is one roving tab stop (arrow keys, Home, End).
- * - An Illustrative_Marker note: the energies are the named nuclides' and
- *   the rates are chosen to be seen.
+ * - An Illustrative_Marker note: the energies are the named nuclides', the
+ *   mean rates (random times, task 3.16) are chosen to be seen, and the
+ *   ranges are shortened by the Range_Scale.
  * - The Neutron_Source's section (task 3.32, sandboxFieldRadiationNeutron.js):
  *   the thermal and Am-Be neutron and the 0.1–20 MeV proton toggles, picked
  *   like the kinds above, the Coulomb barrier hint and their note.
@@ -37,7 +38,7 @@ import { nucleonPaletteChildren } from '#pages/sandbox/sandboxFieldRadiationNeut
 export const GAMMA_COLOR = photonCss(1e3 * Number(sourceKind('gamma')?.keV));
 /** The Illustrative_Marker note under the kinds. */
 export const SOURCE_NOTE =
-  'Illustrative: the energies of ²⁴¹Am, ⁹⁰Sr, ²²Na and ¹³⁷Cs; the rates (per second at 1×) are chosen to be seen';
+  'Illustrative: the energies of ²⁴¹Am, ⁹⁰Sr, ²²Na and ¹³⁷Cs; the mean rates (per second at 1×, at random times) are chosen to be seen; ranges are shortened by the scene’s range scale (7.25×10⁷ by default) so tracks fit in the box';
 
 /** A kind's energy, short (on the toggle) and long (in its name). @param {import('#sim/radiationSources.js').SourceKind} k */
 export function kindEnergy(k) {

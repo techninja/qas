@@ -23,6 +23,7 @@ import {
   loadFullTier,
 } from '#sim/nuclideFull.js';
 import { decayItems, halfLifeOf, markedWhy } from '#sim/inspectorCompFullText.js';
+import { halfLifeSeconds } from '#sim/nuclideFormat.js';
 
 /** @typedef {import('#sim/nuclideFull.js').FullEntry} FullEntry */
 
@@ -64,7 +65,8 @@ export function fullStability(e, radioactive) {
   ];
   const title = `Half-life ${hl.text} (NUBASE2020).${notes.join('')}`;
   const vals = [{ label: 't½', v: hl }, ...items.map((m) => ({ label: m.name, v: m.branch }))];
-  return fields(`radioactive · ${modes}t½ ${hl.text}`, 'radioactive', title, markedWhy(vals));
+  const f = fields(`radioactive · ${modes}t½ ${hl.text}`, 'radioactive', title, markedWhy(vals));
+  return { ...f, halfLifeS: halfLifeSeconds(e.halfLife) }; // for the Decay_Clock (task 3.16)
 }
 
 /** Why the Snapshot's ESTIMATED bit is illustrative before the page data says which value. */

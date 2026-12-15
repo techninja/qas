@@ -9,7 +9,10 @@
  *   (`sandboxFieldRadiationPalette.js`). A placed source keeps its kind.
  * - Sources: at most MAX_SOURCES; a further one replaces the oldest. A tap on
  *   a drawn source removes it, and the palette's stop control removes them
- *   all. A scene load, reset, or clear (a new Snapshot epoch) removes them.
+ *   all. A scene load, reset, or clear (a new Snapshot epoch) removes them
+ *   and numbers the next from 1 again. A source's seed is its number and the
+ *   loaded scene (`sourceSeed`, task 3.16), so its random emission times
+ *   (`radiationSchedule.js`) repeat when the same steps are taken again.
  * - Emission (`emitSources`, once per new Snapshot of a layer-on scene): each
  *   source's due particles go as `particle` Commands (a Neutron_Source kind's
  *   as one `emitNucleon` burst, task 3.32), fire-and-forget, so the
@@ -19,7 +22,9 @@
  * SOURCE_EVENT on the document tells the palette and the Mode_Chip.
  * @module pages/sandbox/sandboxFieldRadiationSource
  */
-import { MAX_SOURCES, dueEmissions, emission, sourceKind } from '#sim/radiationSources.js';
+import SimState from '#store/SimState.js';
+import { MAX_SOURCES, emission, sourceKind } from '#sim/radiationSources.js';
+import { dueEmissions, sceneKey, sourceSeed } from '#sim/radiationSchedule.js';
 import { nucleonEmission } from '#sim/radiationNucleons.js';
 
 /** Fired on the document when the armed kind or the sources change; detail: the state. */
@@ -69,8 +74,9 @@ export const sources = () => state.list;
 export function placeSource(at, dir, frame, doc = globalThis.document) {
   const id = state.nextId++;
   const { x, y, z } = at;
+  const seed = sourceSeed(id, sceneKey(String(SimState.activeExperiment ?? '')));
   /** @type {PlacedSource} */
-  const s = { id, seed: id, kind: state.kind, x, y, z, dir, f0: frame, n: 0, at: 0 };
+  const s = { id, seed, kind: state.kind, x, y, z, dir, f0: frame, n: 0, at: 0 };
   state.list.push(s);
   if (state.list.length > MAX_SOURCES) state.list.shift();
   changed(doc);
@@ -92,9 +98,10 @@ export function stopSources(doc = globalThis.document) {
   changed(doc);
 }
 
-/** A new scene: no source, no aim. @param {Document} [doc] */
+/** A new scene: no source, no aim, and the next source is number 1. @param {Document} [doc] */
 export function clearSources(doc = globalThis.document) {
   state.aim = null;
+  state.nextId = 1;
   if (state.list.length) stopSources(doc);
 }
 
