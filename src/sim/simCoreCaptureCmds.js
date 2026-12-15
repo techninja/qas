@@ -70,7 +70,8 @@ export const CAPTURE_COMMANDS = {
   /**
    * Set the Cross_Section_Scale `scale` (finite, ≥ 0; 0 stops every
    * capture). It lasts until the next load or reset, which set it back to 1
-   * (the tabulated cross sections). Returns `{ ok, scale }`: ok false,
+   * (the tabulated cross sections) or the scene's own (neutron_activation's
+   * 10⁸, task 3.33). Returns `{ ok, scale }`: ok false,
    * nothing changed, for a negative or non-finite scale.
    */
   crossSectionScale(c, cmd) {
