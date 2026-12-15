@@ -74,7 +74,7 @@ export function agreementErrors(rows, detailed) {
         Math.abs(hl[3] - d.half_life_s) <= 1e-9 * d.half_life_s;
     if (!same) errs.push(`${id}: half-life differs`);
     const want = new Map();
-    for (const m of d.modes) {
+    for (const m of [...d.modes, ...(d.unmodelled_modes ?? [])]) {
       const dd = ids.get(m.daughter);
       const k = `${dd.z}-${dd.n}`;
       want.set(k, (want.get(k) ?? 0) + m.branch);

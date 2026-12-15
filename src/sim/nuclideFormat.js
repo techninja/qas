@@ -57,6 +57,8 @@ export const MODE_NAMES = Object.freeze({
   ec: 'EC',
   alpha: 'α',
   it: 'IT (γ)',
+  // ¹²⁸Te (task 3.33): listed with its half-life, not a Decay_Engine mode.
+  '2beta-': '2β⁻',
 });
 
 /**
@@ -89,9 +91,29 @@ export function decayText(row) {
   const main = all.filter((m) => m.branch >= 0.01);
   return {
     modes: (main.length ? main : all).map((m) => m.name).join(' / '),
-    halfLife: row[COL.HALF_LIFE] ?? '',
+    // NUBASE2020's minute is "m" (¹²⁸I, task 3.33); the page writes min, as for the Full_Tier.
+    halfLife: String(row[COL.HALF_LIFE] ?? '').replace(/ m$/, ' min'),
     branches: all.map((m) => `${m.name} ${pct(m.branch)}`).join(', '),
   };
+}
+
+/** Seconds per NUBASE2020 half-life unit (1 y = 365.24219878 d, as the tables take it). */
+const Y_S = 365.24219878 * 86400;
+const UNIT_S = /** @type {Record<string, number>} */ ({
+  ...{ ys: 1e-24, zs: 1e-21, as: 1e-18, fs: 1e-15, ps: 1e-12, ns: 1e-9, us: 1e-6, ms: 1e-3 },
+  ...{ s: 1, m: 60, min: 60, h: 3600, d: 86400, y: Y_S, ky: 1e3 * Y_S, My: 1e6 * Y_S },
+  ...{ Gy: 1e9 * Y_S, Ty: 1e12 * Y_S, Py: 1e15 * Y_S, Ey: 1e18 * Y_S, Zy: 1e21 * Y_S },
+  ...{ Yy: 1e24 * Y_S },
+});
+
+/**
+ * A NUBASE2020 half-life ("12.32 y", "24.99 m", "~2# ms", "1.5e-5 s") in
+ * seconds, or NaN for none (stable, "p-unst", an unknown unit).
+ * @param {string | null | undefined} text
+ */
+export function halfLifeSeconds(text) {
+  const m = /^[~<>]?([\d.]+(?:e[-+]?\d+)?)#?\s+(\S+)$/.exec(String(text ?? '').trim());
+  return m && UNIT_S[m[2]] ? Number(m[1]) * UNIT_S[m[2]] : NaN;
 }
 
 /** Signed integer with a true minus sign: +1, 0, −2. @param {number} q */

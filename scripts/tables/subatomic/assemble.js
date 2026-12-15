@@ -15,7 +15,8 @@ import {
 import { parseAmeMass, parseAmeRct1, parseNubase, YEAR_S } from './parseAmdc.js';
 import { ALPHA_FS, CDF_POINTS, ME_KEV } from './betaSpectrum.js';
 import { buildEntry, U_KEV, U_KEV_UNC } from './entry.js';
-import { ELEMENT_Z, EXTRA_STABLE, RADIOACTIVE, STABLE_USE, idOf, parseId } from './nuclideList.js';
+import { APPENDED, ELEMENT_Z, EXTRA_STABLE, RADIOACTIVE, STABLE_USE } from './nuclideList.js';
+import { UNMODELLED, idOf, parseId } from './nuclideList.js';
 const AMDC_KEYS = ['ame2020_mass', 'ame2020_rct1', 'nubase2020'];
 /** Serialized JSON document (2-space, trailing newline). @param {any} doc */
 export const serialize = (doc) => `${JSON.stringify(doc, null, 2)}\n`;
@@ -66,13 +67,16 @@ export function assemble(read, manifest) {
   for (const r of nubase.values()) {
     if (r.stable && r.isomer === 0 && ELEMENT_Z.includes(r.z)) add(idOf(r.z, r.a), STABLE_USE);
   }
-  for (const { id, use: why } of [...RADIOACTIVE, ...EXTRA_STABLE]) add(id, why);
+  for (const { id, use: why } of [...RADIOACTIVE, ...EXTRA_STABLE, ...UNMODELLED]) add(id, why);
   const entries = [...use.keys()].map((id) => buildEntry(src, id, use.get(id)));
   const byId = new Map(entries.map((e) => [e.id, e]));
   for (const e of entries) {
-    for (const m of e.modes) byId.get(m.daughter)?.used_by.push(`${m.mode} daughter of ${e.id}`);
+    for (const m of [...e.modes, ...(e.unmodelled_modes ?? [])])
+      byId.get(m.daughter)?.used_by.push(`${m.mode} daughter of ${e.id}`);
   }
-  entries.sort((x, y) => x.z - y.z || x.a - y.a || x.isomer - y.isomer);
+  // The APPENDED entries (task 3.33) last, so no earlier entry's index moves.
+  const late = (/** @type {any} */ e) => Number(APPENDED.has(e.id));
+  entries.sort((x, y) => late(x) - late(y) || x.z - y.z || x.a - y.a || x.isomer - y.isomer);
   const meta = (/** @type {string} */ f) => ({
     file: f,
     retrieved: manifest[f]?.retrieved ?? null,

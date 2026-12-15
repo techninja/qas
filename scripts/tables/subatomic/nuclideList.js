@@ -29,7 +29,9 @@ export const SYMBOL = {
   20: 'Ca',
   26: 'Fe',
   35: 'Br',
+  52: 'Te',
   53: 'I',
+  54: 'Xe',
   82: 'Pb',
   84: 'Po',
 };
@@ -44,8 +46,14 @@ export const STABLE_USE =
 /** Radioactive Nuclides with the scene, tool or target that uses each. */
 export const RADIOACTIVE = [
   { id: 'H-3', use: 'tritium_decay scene, T → ³He + e⁻ + ν̄ (Req 20.2, OD8); ²H + n' },
-  { id: 'Be-8', use: 'decay_chain α emitter inside the element set (⁸Be → 2 ⁴He); ⁹Be − n' },
-  { id: 'C-14', use: 'decay_chain β⁻ emitter (Req 20.2); ¹³C + n' },
+  {
+    id: 'Be-8',
+    use: 'α emitter inside the element set (⁸Be → 2 ⁴He), in no scene (decay_chain uses ²¹⁰Po, task 3.11); ⁹Be − n',
+  },
+  {
+    id: 'C-14',
+    use: 'β⁻ emitter, in no scene (decay_chain uses ²¹⁰Bi, task 3.11); ¹³C + n',
+  },
   {
     id: 'Na-22',
     use: 'decay_chain β⁺/EC emitter and the 511 keV annihilation Target_Test source (Req 22.6); ²³Na − n',
@@ -57,11 +65,31 @@ export const RADIOACTIVE = [
     use: 'natural radioactivity with β⁻ / EC / β⁺ branching (Req 8.3); Radioactive_Source tool; ³⁹K + n',
   },
   { id: 'Po-210', use: 'decay_chain α emitter and Radioactive_Source tool (Req 8.4, 17.4)' },
+  {
+    id: 'I-128',
+    use: 'neutron_activation scene: ¹²⁷I + n → ¹²⁸I, β⁻ to ¹²⁸Xe and β⁺/EC to ¹²⁸Te (Req 31.6, 33.4)',
+  },
 ];
 /** Stable daughters outside the Element_Table elements. */
 export const EXTRA_STABLE = [
   { id: 'Pb-206', use: 'α daughter of ²¹⁰Po (Unsupported_Fallback element, Req 4)' },
+  { id: 'Xe-128', use: 'neutron_activation scene (Unsupported_Fallback element, Req 4)' },
 ];
+/**
+ * Daughters whose every decay mode is one the Decay_Engine does not model
+ * (`entry.js::UNMODELLED`): listed with their NUBASE2020 half-life and those
+ * modes, and no Detailed_Tier mode. ¹²⁸Te decays only by 2β⁻ with t½ 2.25 Yy
+ * (2.2·10²⁴ y), so it does not decay at any Decay_Clock factor a scene uses.
+ */
+export const UNMODELLED = [
+  { id: 'Te-128', use: 'neutron_activation scene (Unsupported_Fallback element, Req 4)' },
+];
+/**
+ * Entries added after the first 57 (task 3.33). They follow the others in
+ * their own (Z, A) order, so no earlier entry moves in `nuclides.inc` or the
+ * Full_Tier link (`FULL_TO_DETAILED`).
+ */
+export const APPENDED = new Set(['Te-128', 'I-128', 'Xe-128']);
 /** `Na-24m` → { sym: 'Na', a: 24, isomer: 1 }. @param {string} id */
 export function parseId(id) {
   const m = id.match(/^([A-Z][a-z]?)-(\d+)(m?)$/);

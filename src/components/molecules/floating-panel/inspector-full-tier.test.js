@@ -15,13 +15,20 @@ import { loadStyles, settle } from './floatingPanelTestKit.js';
 
 const R = F.RADIOACTIVE;
 /** Compositions `[z, n, ne, flags]` by name. */
+/**
+ * Compositions `[z, n, ne, flags]` by name. ¹²⁸Xe and ¹²⁸I have Detailed_Tier
+ * rows since task 3.33; ¹²⁶Te and ¹²⁶I are the Full_Tier-only examples.
+ */
 const COMP = {
   I127: [53, 74, 53, F.NATURAL],
   Xe128: [54, 74, 53, F.UNSUPPORTED], // ¹²⁷I + p: Xe⁺
   I128: [53, 75, 53, R], // ¹²⁷I + n
+  Te126: [52, 74, 53, F.UNSUPPORTED], // ¹²⁷I − p: Te⁻
+  I126: [53, 73, 53, R], // ¹²⁷I − n
   Ta180m: [73, 107, 73, F.ISOMER | F.UNSUPPORTED],
   Og293: [118, 175, 118, R | F.UNSUPPORTED | F.ESTIMATED],
 };
+const I126_LINE = 'radioactive · β⁺+EC / β⁻ · t½ 12.93 d';
 const KEYS = ['atoms', 'bonds', 'selectedMoleculeIds', 'selectedAtomId'];
 
 const $ = (id) => document.getElementById(id);
@@ -88,22 +95,20 @@ describe('Inspector Nuclide_Page_Data', () => {
   it('fetches once, on the first nuclide with no nuclides.js row, and renders again when it arrives', async () => {
     hold();
     inspect('I127');
-    expect([line(), urls]).to.deep.equal([['I (natural)', 'stable'], []]);
     inspect('I128');
-    expect(line()).to.deep.equal(['¹²⁸I', 'radioactive · decay data loading…']);
+    expect([line(), urls]).to.deep.equal([['¹²⁸I', 'radioactive · β⁻ / EC · t½ 24.99 min'], []]);
+    inspect('I126');
+    expect(line()).to.deep.equal(['¹²⁶I', 'radioactive · decay data loading…']);
     expect($('inspStability').dataset.tone).to.equal('radioactive');
     expect($('inspStability').title).to.match(/^Loading the NUBASE2020 decay data/);
-    inspect('Xe128');
-    expect(line()).to.deep.equal(['¹²⁸Xe', 'stable · decay data loading…']);
-    inspect('I128');
+    inspect('Te126');
+    expect(line()).to.deep.equal(['¹²⁶Te', 'stable · decay data loading…']);
+    inspect('I126');
     expect(urls.length, 'one request while loading').to.equal(1);
     expect(urls[0]).to.match(/\/data\/nuclidesFull\.json$/);
     release();
     await drain();
-    expect(line(), 'the section renders itself again').to.deep.equal([
-      '¹²⁸I',
-      'radioactive · β⁻ / β⁺+EC · t½ 24.99 min',
-    ]);
+    expect(line(), 'the section renders itself again').to.deep.equal(['¹²⁶I', I126_LINE]);
     for (const name of Object.keys(COMP)) inspect(name);
     expect(urls.length, 'one fetch per page load').to.equal(1);
   });
@@ -113,23 +118,23 @@ describe('Inspector Nuclide_Page_Data', () => {
     urls = [];
     answer = () => new Response('', { status: 503 });
     hold();
-    inspect('I128');
-    expect(line()).to.deep.equal(['¹²⁸I', 'radioactive · decay data loading…']);
+    inspect('I126');
+    expect(line()).to.deep.equal(['¹²⁶I', 'radioactive · decay data loading…']);
     release();
     await drain();
-    expect(line()).to.deep.equal(['¹²⁸I', 'radioactive · decay data unavailable']);
+    expect(line()).to.deep.equal(['¹²⁶I', 'radioactive · decay data unavailable']);
     expect($('inspStability').title).to.match(/could not be loaded; it is tried again/);
     expect(
       [text('inspProtonCount'), text('inspNeutronCount')],
       'counts from the Snapshot',
-    ).to.deep.equal(['53', '75']);
-    inspect('I128');
+    ).to.deep.equal(['53', '73']);
+    inspect('I126');
     await drain();
     expect(urls.length, 'no retry for the same composition').to.equal(1);
     answer = () => new Response(data);
-    inspect('Xe128');
+    inspect('Te126');
     await drain();
-    expect([line(), urls.length]).to.deep.equal([['¹²⁸Xe', 'stable'], 2]);
+    expect([line(), urls.length]).to.deep.equal([['¹²⁶Te', 'stable'], 2]);
   });
 
   it('¹²⁷I + p shows ¹²⁸Xe stable; ¹²⁷I + n shows ¹²⁸I with its half-life and branches (Req 26.11, 26.12)', async () => {
@@ -143,10 +148,15 @@ describe('Inspector Nuclide_Page_Data', () => {
       'stable',
     ]);
     inspect('I128');
-    expect(line()).to.deep.equal(['¹²⁸I', 'radioactive · β⁻ / β⁺+EC · t½ 24.99 min']);
+    expect(line()).to.deep.equal(['¹²⁸I', 'radioactive · β⁻ / EC · t½ 24.99 min']);
     expect($('inspStability').title).to.equal(
-      'Half-life 24.99 min (NUBASE2020). Branches, in % of all decays: β⁻ 93.1 % · β⁺+EC 6.9 %.',
+      'Half-life 24.99 min; decay β⁻ 93.1 %, EC 6.897 %, β⁺ 0.002593 % (NUBASE2020).',
     );
+    inspect('I126');
+    expect(line(), 'a Full_Tier-only nuclide of the same pattern').to.deep.equal([
+      '¹²⁶I',
+      I126_LINE,
+    ]);
     expect([shown('inspStabilityTag'), shown('inspMassTag')], 'measured values').to.deep.equal([
       false,
       false,

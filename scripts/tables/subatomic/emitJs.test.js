@@ -25,8 +25,10 @@ test('each row matches its Nuclide_Table entry', () => {
     const hl = e.stable ? null : `${e.half_life.value} ${e.half_life.unit}`;
     assert.equal(r[COL.HALF_LIFE], hl, e.id);
     const modes = r[COL.MODES];
-    assert.equal(modes.length, 2 * e.modes.length, e.id);
-    e.modes.forEach((m, i) => {
+    // ¹²⁸Te (task 3.33) lists its unmodelled 2β⁻ after the modes, for the Inspector.
+    const all = [...e.modes, ...(e.unmodelled_modes ?? [])];
+    assert.equal(modes.length, 2 * all.length, e.id);
+    all.forEach((m, i) => {
       assert.equal(modes[2 * i], m.mode, e.id);
       assert.ok(Math.abs(modes[2 * i + 1] - m.branch) <= 5e-4 * m.branch, `${e.id} ${m.mode}`);
     });

@@ -5,11 +5,40 @@
 import { SOURCES, RAD_TYPES, livechartFile, livechartKey, livechartUrl } from './sources.js';
 import { decayRads } from './parseLivechart.js';
 import { buildModes } from './modes.js';
-import { parseId, zOf } from './nuclideList.js';
+import { idOf, parseId, zOf } from './nuclideList.js';
+import { pct } from './parseAmdc.js';
 /** CODATA 2018 atomic mass unit energy u·c² (keV) and its uncertainty. */
 export const U_KEV = 931494.10242;
 export const U_KEV_UNC = 0.00028;
 const hyp = (/** @type {number} */ a, /** @type {number} */ b) => Math.sqrt(a * a + b * b);
+/**
+ * NUBASE2020 decay keys that no Detailed_Tier mode models (task 3.33), with
+ * the mode name and the daughter's ΔZ (ΔA = 0). An entry whose every known
+ * item is one of them lists them in `unmodelled_modes` and has no `modes`.
+ */
+export const UNMODELLED = {
+  '2B-': { mode: '2beta-', dz: 2 },
+  '2B+': { mode: '2beta+', dz: -2 },
+};
+const NOT_MODELLED =
+  'double beta decay is not a Decay_Engine mode; the kernel draws the decision at the half-life and decays nothing';
+/** The unmodelled items of NUBASE `items` (an unknown `?` branch skipped). */
+function unmodelledModes(
+  /** @type {number} */ z,
+  /** @type {number} */ a,
+  /** @type {any[]} */ items,
+) {
+  return items
+    .filter((b) => b.op !== '?' && UNMODELLED[b.key])
+    .map((b) => ({
+      mode: UNMODELLED[b.key].mode,
+      nubase: b.key,
+      daughter: idOf(z + UNMODELLED[b.key].dz, a),
+      branch: pct(b.text),
+      branch_unc: b.uncText === null ? null : pct(b.uncText),
+      reason: NOT_MODELLED,
+    }));
+}
 const AME = 'AME2020 (Wang et al., Chin. Phys. C 45, 030003 (2021))';
 const NUBASE = 'NUBASE2020 (Kondev et al., Chin. Phys. C 45, 030001 (2021))';
 /**
@@ -68,6 +97,19 @@ export function buildEntry(src, id, usedBy) {
     },
   };
   if (nb.half && !nb.stable && !(nb.half.s > 0)) throw new Error(`${id}: half-life missing`);
+  const known = nb.stable ? [] : nb.branches.filter((/** @type {any} */ b) => b.op !== '?');
+  const unmodelled = unmodelledModes(z, a, known);
+  if (unmodelled.length) {
+    // No Detailed_Tier mode, so no ENSDF levels: NUBASE2020 names the modes.
+    if (unmodelled.length !== known.length) throw new Error(`${id}: modelled and unmodelled modes`);
+    e.source = {
+      citation: `${AME} atomic mass; ${NUBASE} half-life and decay modes (not modelled)`,
+      doi: SOURCES.nubase2020.doi,
+      url: SOURCES.nubase2020.url,
+    };
+    Object.assign(e.provenance, { modes: 'nubase2020 (not modelled)' });
+    return Object.assign(e, { unmodelled_modes: unmodelled });
+  }
   if (!nb.stable) {
     const csv = /** @type {any} */ (
       Object.fromEntries(RAD_TYPES.map((t) => [t, src.read(livechartFile(key, t))]))

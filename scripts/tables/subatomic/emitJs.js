@@ -48,7 +48,8 @@ export function emitJs(doc) {
   const top = mostAbundant(list);
   const rows = list.map((e) => {
     const hl = e.stable ? 'null' : q(`${e.half_life.value} ${e.half_life.unit}`);
-    const modes = e.modes.flatMap((m) => [q(m.mode), sig4(m.branch)]).join(', ');
+    const all = [...e.modes, ...(e.unmodelled_modes ?? [])];
+    const modes = all.flatMap((m) => [q(m.mode), sig4(m.branch)]).join(', ');
     const nat = top.get(e.z) === e ? 1 : 0;
     return `  [${q(e.id)}, ${e.z}, ${e.n}, ${e.isomer}, ${nat}, ${hl}, [${modes}]],`;
   });
@@ -62,8 +63,8 @@ export function emitJs(doc) {
     ` * Half-lives, branches and abundances: NUBASE2020, doi:${nubase?.doi ?? '?'}.`,
     ' * Columns (`COL`): id, Z, N, isomer (0 = ground state), 1 when the entry is the most',
     ' * abundant isotope of its element, half-life as "<value> <unit>" (null = stable), and the',
-    ' * decay modes as a flat [mode, branch, …] list (mode: beta-, beta+, ec, alpha, it; branch',
-    ' * a fraction of all decays, four significant digits).',
+    ' * decay modes as a flat [mode, branch, …] list (mode: beta-, beta+, ec, alpha, it, or 2beta-,',
+    ' * which the kernel does not model; branch a fraction of all decays, four significant digits).',
     ' * @module data/nuclides',
     ' */',
     '',

@@ -2,8 +2,9 @@
  * The Nuclide_Page_Data in the Inspector (subatomic-expansion task 11.6, Req
  * 26.7, 26.8, 26.11, 26.12): the loader's index and its one fetch with a
  * stubbed `fetch`, the NUBASE2020 names and values, and the stability line
- * of Full_Tier-only nuclides. The data is read from disk, as the design
- * says node tests do; the browser side is `inspector-full-tier.test.js`.
+ * of Full_Tier-only nuclides (¹²⁶I and ¹²⁶Te; ¹²⁸I and ¹²⁸Xe, the examples
+ * until task 3.33, are Detailed_Tier rows now). The data is read from disk, as
+ * the design says node tests do; the browser side is `inspector-full-tier.test.js`.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,8 +27,9 @@ test('the page data is indexed by z-n-iso, with the generator’s flag bits', ()
   setFullTier(DOC);
   assert.deepEqual(DOC.flags, { ...FULL_FLAG });
   assert.equal(DOC.rows.length, 4378);
+  // ¹²⁸I has had a Detailed_Tier entry since task 3.33, so its row carries the DETAILED bit.
   assert.deepEqual(fullTierEntry(53, 75), {
-    ...{ z: 53, n: 75, iso: 0, flags: 0, halfLife: '24.99 m' },
+    ...{ z: 53, n: 75, iso: 0, flags: FULL_FLAG.DETAILED, halfLife: '24.99 m' },
     modes: ['B-', '93.1', 'B+', '6.9'],
   });
   assert.equal(fullTierEntry(53, 95), null, '¹⁴⁸I is not listed');
@@ -97,19 +99,40 @@ test('NUBASE2020 names, branches and half-lives', () => {
 });
 
 test('¹²⁷I + p → ¹²⁸Xe stable; ¹²⁷I + n → ¹²⁸I with its β⁻ and β⁺/EC branches (Req 26.11, 26.12)', () => {
-  setFullTier(DOC);
+  // Since task 3.33 both are Detailed_Tier rows, shown with no page-data fetch.
+  forgetFullTier();
   const xe = view(54, 74, 53, F.UNSUPPORTED);
   assert.deepEqual(
     [xe.nuclide, xe.stability, xe.tone, xe.pending],
     ['¹²⁸Xe', 'stable', 'stable', null],
   );
   const i = view(53, 75, 53, R);
-  assert.deepEqual([i.nuclide, i.stability], ['¹²⁸I', 'radioactive · β⁻ / β⁺+EC · t½ 24.99 min']);
+  assert.deepEqual(
+    [i.nuclide, i.stability, i.pending],
+    ['¹²⁸I', 'radioactive · β⁻ / EC · t½ 24.99 min', null],
+  );
   assert.equal(
     i.stabilityTitle,
-    'Half-life 24.99 min (NUBASE2020). Branches, in % of all decays: β⁻ 93.1 % · β⁺+EC 6.9 %.',
+    'Half-life 24.99 min; decay β⁻ 93.1 %, EC 6.897 %, β⁺ 0.002593 % (NUBASE2020).',
   );
-  assert.deepEqual([i.stabilityIllustrative, i.massIllustrative], [false, false]);
+  assert.equal(view(52, 76, 53, R).stability, 'radioactive · 2β⁻ · t½ 2.25 Yy', '¹²⁸Te');
+  // The Full_Tier-only example of the same kind: ¹²⁷I − n → ¹²⁶I, ¹²⁷I − p → ¹²⁶Te.
+  setFullTier(DOC);
+  const te = view(52, 74, 53, F.UNSUPPORTED);
+  assert.deepEqual(
+    [te.nuclide, te.stability, te.tone, te.pending],
+    ['¹²⁶Te', 'stable', 'stable', null],
+  );
+  const i126 = view(53, 73, 53, R);
+  assert.deepEqual(
+    [i126.nuclide, i126.stability],
+    ['¹²⁶I', 'radioactive · β⁺+EC / β⁻ · t½ 12.93 d'],
+  );
+  assert.equal(
+    i126.stabilityTitle,
+    'Half-life 12.93 d (NUBASE2020). Branches, in % of all decays: β⁺+EC 52.7 % · β⁻ 47.3 %.',
+  );
+  assert.deepEqual([i126.stabilityIllustrative, i126.massIllustrative], [false, false]);
   assert.equal(view(53, 74, 53, 0).stability, 'stable', '¹²⁷I is still the Detailed_Tier row');
   // Isomers: ¹⁸⁰ᵐTa is stable, its ground state is not; ⁶⁰ᵐCo decays by IT.
   assert.deepEqual(
@@ -165,26 +188,27 @@ test('one fetch per page load; loading, then the data or "unavailable" with a re
   globalThis.fetch = (url) => (urls.push(String(url)), answer());
   try {
     forgetFullTier();
-    const first = view(53, 75, 53, R);
+    const first = view(53, 73, 53, R);
     assert.deepEqual(
       [first.stability, first.tone],
       ['radioactive · decay data loading…', 'radioactive'],
     );
     assert.ok(first.pending instanceof Promise);
-    assert.equal(view(54, 74, 53, F.UNSUPPORTED).stability, 'stable · decay data loading…');
+    assert.equal(view(52, 74, 53, F.UNSUPPORTED).stability, 'stable · decay data loading…');
     assert.equal(view(53, 74, 53, 0).pending, null, 'a Detailed_Tier row needs no fetch');
+    assert.equal(view(53, 75, 53, R).pending, null, '¹²⁸I neither (task 3.33)');
     await first.pending;
     assert.equal(fullTierStatus(), 'ready');
-    assert.equal(view(53, 75, 53, R).stability, 'radioactive · β⁻ / β⁺+EC · t½ 24.99 min');
+    assert.equal(view(53, 73, 53, R).stability, 'radioactive · β⁺+EC / β⁻ · t½ 12.93 d');
     await loadFullTier('again');
     assert.deepEqual(urls, [FULL_TIER_URL], 'one fetch');
 
     forgetFullTier();
     answer = () => Promise.resolve(new Response('', { status: 404 }));
-    const a = view(53, 75, 53, R | F.ESTIMATED);
+    const a = view(53, 73, 53, R | F.ESTIMATED);
     assert.match(a.stabilityWhy, /mass or half-life from systematics/);
     await a.pending;
-    const failed = view(53, 75, 53, R);
+    const failed = view(53, 73, 53, R);
     assert.deepEqual(
       [failed.stability, failed.pending],
       ['radioactive · decay data unavailable', null],
@@ -195,8 +219,8 @@ test('one fetch per page load; loading, then the data or "unavailable" with a re
     );
     assert.equal(urls.length, 2, 'no retry for the same composition');
     answer = () => Promise.resolve(new Response(TEXT));
-    await view(54, 74, 53, F.UNSUPPORTED).pending;
-    assert.deepEqual([urls.length, view(54, 74, 53, 0).stability], [3, 'stable']);
+    await view(52, 74, 53, F.UNSUPPORTED).pending;
+    assert.deepEqual([urls.length, view(52, 74, 53, 0).stability], [3, 'stable']);
   } finally {
     globalThis.fetch = real;
     setFullTier(DOC);

@@ -112,10 +112,16 @@ export function validate(doc) {
     }
     if (!fin(e?.half_life_s) || !(e.half_life_s > 0)) errs.push(`${id}: missing half-life`);
     if (!unc(e?.half_life_unc_s)) errs.push(`${id}: missing half-life uncertainty`);
-    if (!modes.length) errs.push(`${id}: radioactive entry without a decay mode`);
-    const b = sum(modes.map((m) => m.branch ?? 0));
-    if (modes.length && Math.abs(b - 1) > 2e-3) errs.push(`${id}: mode branches sum to ${b}`);
+    // A mode the Decay_Engine does not model (¹²⁸Te's 2β⁻, task 3.33) names its daughter only.
+    const other = Array.isArray(e?.unmodelled_modes) ? e.unmodelled_modes : [];
+    if (!modes.length && !other.length) errs.push(`${id}: radioactive entry without a decay mode`);
+    const b = sum([...modes, ...other].map((m) => m.branch ?? 0));
+    if (modes.length + other.length && Math.abs(b - 1) > 2e-3)
+      errs.push(`${id}: mode branches sum to ${b}`);
     for (const m of modes) errs.push(...modeErrors(e, m, ids));
+    for (const m of other)
+      if (!ids.has(m.daughter))
+        errs.push(`${id} ${m.mode}: daughter ${m.daughter} not in the table`);
   }
   return errs;
 }

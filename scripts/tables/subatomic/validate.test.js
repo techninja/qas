@@ -46,8 +46,29 @@ test('the committed set: Element_Table stable isotopes, scene nuclides, daughter
     'Na-24m',
     'K-40',
     'Po-210',
+    'Te-128',
+    'I-128',
   ]);
   assert.ok(doc.nuclides.every((e) => e.used_by.length > 0));
+  // Task 3.33 appends ¹²⁸Te, ¹²⁸I and ¹²⁸Xe after the first 57 entries; ¹²⁸Te's
+  // only mode, 2β⁻, is listed as unmodelled, with its daughter in the table.
+  assert.deepEqual(
+    doc.nuclides.slice(57).map((e) => e.id),
+    ['Te-128', 'I-128', 'Xe-128'],
+  );
+  const te = entry(doc, 'Te-128');
+  assert.deepEqual(
+    [te.modes, te.unmodelled_modes.map((m) => [m.mode, m.daughter, m.branch])],
+    [[], [['2beta-', 'Xe-128', 1]]],
+  );
+  assert.deepEqual(
+    entry(doc, 'I-128').modes.map((m) => [m.mode, m.daughter]),
+    [
+      ['beta-', 'Xe-128'],
+      ['beta+', 'Te-128'],
+      ['ec', 'Te-128'],
+    ],
+  );
   const t = entry(doc, 'H-3');
   assert.deepEqual(
     [t.half_life.value, t.half_life.unit, t.modes[0].q_kev],
