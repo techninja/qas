@@ -179,7 +179,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
   - Live check on `/sandbox`: in atom_builder, ¹H − e gives a bare proton (marker only), + p gives He²⁺, and + e + e gives He with a cloud; an iodine atom placed with the Place tool, + p, gives ¹²⁸Xe (stable, drawn and named Xe) and + n gives ¹²⁸I (24.99 min); ³H + n is refused with the ⁴H teaching reason
   - Commit in logical commits that stage explicit paths, and push without force. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. Phase B: Decay and particles
+- [x] 3. Phase B: Decay and particles
   - [x] 3.1 Implement the Energy ledger
     - `wasm-kernel/src/physics/ledger.rs`: the nine columns (atom KE, PE, particle KE, rest-mass, ionization, escaped, medium, thermostat, external); Observables extension with `ledger_sum`, `ledger_drift_max`, and the overflow counters
     - Book the Composition_API ops as design Component 6 states: a nucleon op moves (M_after − M_before)·c² between rest-mass and external, and an electron op moves its Ionization_Table dE (task 3.17) between ionization and external, so the ledger sum is unchanged by every op
@@ -246,15 +246,15 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - The fading Ionisation_Tracks behind the sprites are task 3.28, and the photon energy palette (`src/sim/particlePalette.js`) is task 3.29
     - _Requirements: 17.1, 17.4, 17.5, 17.8, 18.3, 18.4, 18.5_
 
-  - [~] 3.14 Add the Geiger audio channel
+  - [x] 3.14 Add the Geiger audio channel
     - `src/utils/audioChannels.js` gains the `geiger` Mixer_Channel; `src/utils/audioGeiger.js` plays one voice-budgeted click per detected particle; the Geiger_Counter count feeds it; Soft_Start, master fader, and Calm_Preset apply
     - _Requirements: 19.1, 19.2, 19.4, 19.5_
 
-  - [~] 3.15 Register the Phase B validation and parity
+  - [x] 3.15 Register the Phase B validation and parity
     - `scripts/validate/tests/subB.js` registered in `scripts/validate/registry.js`: a half-life fit Target_Test against the Nuclide_Table and the iodine-128 activation half-life Target_Test; parity extended to the decay and activation scenes, beam Commands, captures, the Decay_Log, the particle buffer, track vertices and Photon_Rays (the Property 6 and 7 deviations of task 1.15); the 15 Gate_Tests stay green
     - _Requirements: 20.4, 20.6, 22.1, 22.7, 33.6_
 
-  - [~] 3.16 Document Phase B and mark the illustrative quantities
+  - [x] 3.16 Document Phase B and mark the illustrative quantities
     - `docs/physics-subatomic-decay.md` (decay kinematics, the Decay_Clock, the particle transport, the ledger, the exact-versus-illustrative split); the Decay_Clock factor shown next to half-lives and counts; Illustrative_Markers in the UI
     - _Requirements: 23.1, 23.3, 25.5_
 
@@ -340,22 +340,22 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 29: Photon energy and wavelength round-trip and the palette is monotone in energy**
     - **Validates: Requirements 35.3, 35.7**
 
-  - [-] 3.32 Add the Neutron_Source tool and the beam input
+  - [x] 3.32 Add the Neutron_Source tool and the beam input
     - `src/pages/sandbox/sandboxFieldRadiationNeutron.js` in the Radiation context: Am-Be fast, moderated thermal (the default), and a proton beam of 0.1–20 MeV; a tap sets the point and a drag sets the direction; Tool_Chip, Mode_Chip and two-finger Camera as in canvas-first-ui
     - The `emitNucleon` worker command and `wasm_emit_nucleon`; the CLI `--beam` and `Ignition::Beam` for scenes; `scripts/parity/caseCommands.js` branches and a generator so parity covers beams
     - _Requirements: 33.1, 33.2, 33.3, 17.1, 17.8_
 
-  - [~] 3.33 Add the neutron-activation scene
+  - [x] 3.33 Add the neutron-activation scene
     - `scenes.rs`: `neutron_activation` (I₂ in the nacl_water box, a moderated beam, `subatomic: true`), with Decay_Clock and Cross_Section_Scale defaults that give ¹²⁸I an apparent half-life of about 5 s. Add the first `{ name, subatomic: true, ..BASELINE }` preset if the scene needs a layer default
     - `nuclideList.js` adds ¹²⁸I, ¹²⁸Te and ¹²⁸Xe to the Detailed_Tier with `used_by`, leaving the 57 existing rows unchanged
     - The `experimentCatalogSubatomic.js` entry and the Lab_Gallery card; `capture-start.js --check --add-new` records the scene's cells only
     - _Requirements: 33.4, 33.5, 20.1, 20.3, 31.6_
 
-  - [~] 3.34 Document capture, the Coulomb barrier and the tracks
+  - [x] 3.34 Document capture, the Coulomb barrier and the tracks
     - `docs/physics-subatomic-capture.md`: the Capture_Table and its channel caveat; 1/v; the Cross_Section_Scale; the Compound_Nucleus and the γ cascade; the Coulomb barrier and why thermal protons never fuse; the Szilard–Chalmers recoil; the slowing-down and scattering models; the Track_Renderer styles and fade; the photon palette and E = hc/λ; the exact-versus-illustrative split; and the roadmap link to D + T fusion
     - _Requirements: 25.5, 23.1, 23.2, 24.5_
 
-- [~] 4. Checkpoint - Phase B decay and particles
+- [-] 4. Checkpoint - Phase B decay and particles
   - The tritium, decay-chain and neutron-activation scenes run; the half-life and iodine-128 Target_Tests pass within tolerance; decay conserves nucleons, charge, momentum, and energy (Property 11); captures conserve them too (Property 25); the ledger closes (Property 14); electron ops book Ionization_Table energies; tracks fade, neutral particles leave none, and the Cloud_Chamber_View shows only tracks; the perf budgets hold with tracks on; the Geiger clicks; Golden_Test, Property 1, and the 15 Gate_Tests pass
   - Write the first Size_Record against checkpoint 12's sizes (design Component 14, "Size policy"): the Wasm_Build, each Reference_Table kernel and page copy, the Full_Tier JSON and the Lazy_Page_Data, each with its gzip size and growth. Flag a gzip total above its Size_Ceiling in the report and continue (Requirements 26.5, 26.6)
   - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 12 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
