@@ -4,7 +4,8 @@
  * Subatomic_Layer switch (subatomic task 1.13). The Audio toggle and the
  * Audio_Arm, which this binding arms on load (task 32.1), are
  * sandboxAudio.js; the Tool_Channel's hooks, which it binds (task 32.2),
- * are sandboxAudioTool.js.
+ * are sandboxAudioTool.js, and the Geiger_Channel's (subatomic task 3.14)
+ * sandboxAudioGeiger.js.
  * @module pages/sandbox/sandboxEventsControls
  */
 
@@ -17,6 +18,7 @@ import { bindCompButtons } from '#sim/inspectorCompButtons.js';
 import { bindSubatomicToggle } from '#pages/sandbox/sandboxSubatomicToggle.js';
 import { bindAudioArm } from '#pages/sandbox/sandboxAudio.js';
 import { bindToolAudio } from '#pages/sandbox/sandboxAudioTool.js';
+import { bindGeigerAudio } from '#pages/sandbox/sandboxAudioGeiger.js';
 import '#molecules/audio-mixer/index.js';
 import { formatTempUnits, sliderToK, kToSlider } from '#utils/thermalDomain.js';
 import { wasmSetBath, wasmSetPaused } from '#sim/wasmBridge.js';
@@ -53,6 +55,7 @@ export function togglePause() {
 export function bindControlEvents() {
   bindAudioArm(); // an armed load: the first gesture on the page starts audio (Req 42.3)
   bindToolAudio(); // the Tool_Channel: grab, hum, release, launch, place, erase (Req 42.9)
+  bindGeigerAudio(); // the Geiger_Channel: one tick per counted particle (subatomic Req 19.2)
   document.getElementById('sliderTemp').addEventListener('input', (e) => {
     SimState.targetBathTemp = sliderToK(parseInt(e.target.value, 10));
     SimState.bathTemp = SimState.targetBathTemp;

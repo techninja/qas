@@ -11,7 +11,8 @@
  * stored `enabled`, `mute` or `mutes` key is dropped). A stored
  * four-fader record (`ambience`, `events`, `collisions`) migrates to the
  * channel levels (`migrateLevels`, Req 33.39); a channel an older record
- * lacks, such as `tool` (Req 42.12), takes its default. Reads and writes never throw
+ * lacks, such as `tool` (Req 42.12) or `geiger` (subatomic Req 19.1), takes
+ * its default. Reads and writes never throw
  * (`uiPersist.js`).
  * @module utils/audioPrefs
  */
@@ -28,7 +29,7 @@ export const LEVEL_NAMES = Object.freeze(['master', ...CHANNEL_NAMES]);
 
 /**
  * @typedef {{ master: number, pad: number, formed: number, broken: number, clicks: number,
- *   strum: number, cue: number, noise: number, tool: number,
+ *   strum: number, cue: number, noise: number, geiger: number, tool: number,
  *   scale: string, key: string, tempCoupling: boolean, preset: boolean, arm: boolean }} AudioPrefs
  */
 
