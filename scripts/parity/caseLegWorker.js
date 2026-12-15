@@ -6,20 +6,22 @@
  * controls drive them. Case commands go by atom id (`workerCommand`,
  * caseCommands.js), timestamped at their frame. The browser modules load
  * only when the leg runs, after the hooks are registered. For Property 6
- * (subatomic task 1.15) it also returns every Composition_Event (a
- * `compEvents` read stamped at each frame), every Energy-ledger row (a
- * `ledger` read, task 3.1), every Decay_Event (a `decayLog` read, task 3.2),
- * every frame's particle buffer (a `particles` read, task 3.5), track
- * vertices and Photon_Rays (`trackVerts`, `photonRays`, task 3.27), the atoms
- * the kernel made from stopped particles (a `bornAtoms` read, task 3.21)
- * and the final Snapshot's composition through the page mirror
- * (`atom.comp`), rows by load index, a born atom's by its kernel slot.
+ * (subatomic task 1.15) it also returns, from reads stamped at each frame,
+ * every Composition_Event (`compEvents`), Energy-ledger row (`ledger`, task
+ * 3.1), Decay_Event (`decayLog`, 3.2), Interaction_ and Capture_Event
+ * (`interactLog`, `captureLog`, 3.15), frame's particle buffer (`particles`,
+ * 3.5), track vertex and Photon_Ray (`trackVerts`, `photonRays`, 3.27), the
+ * atoms the kernel made from stopped particles (`bornAtoms`, 3.21) and the
+ * final Snapshot's composition through the page mirror (`atom.comp`), rows
+ * by load index, a born atom's by its kernel slot.
  * @module scripts/parity/caseLegWorker
  */
 import { workerCommand } from './caseCommands.js';
 import { mirrorSymbol } from './compareComp.js';
 import { encodeRows, eventRows } from './composition.js';
 import { decayRows } from './decay.js';
+import { captureRows } from './capture.js';
+import { interactRows } from './interact.js';
 import { ledgerRows } from './ledger.js';
 import { particleRows } from './particles.js';
 import { rayRows, trackRows } from './tracks.js';
@@ -71,13 +73,12 @@ export async function workerLeg(c, log) {
   // The events of the step to frame k, read at k before that frame's
   // commands (a switch off at k drops them; the CLI printed them after the
   // step). Sent first: due requests apply in arrival order (subatomic task 1.15).
-  // The Energy-ledger row (task 3.1), the Decay_Events (3.2), the particle
-  // buffer (3.5), the track vertices and the Photon_Rays (3.27) of the step
-  // to frame k, read the same way.
+  // Every other part of the step to frame k (tasks 3.1–3.27, 3.15) is read the same way.
   const perFrame = (type) =>
     Array.from({ length: c.frames }, (_, k) => client.request(type, {}, { atFrame: k + 1 }));
   const kinds = ['compEvents', 'ledger', 'decayLog', 'particles', 'trackVerts', 'photonRays'];
   const [reads, ledgerReads, decayReads, particleReads, trackReads, rayReads] = kinds.map(perFrame);
+  const [ixReads, ncReads] = ['interactLog', 'captureLog'].map(perFrame); // task 3.15
   // The commands the page sends (wasmSetBath, wasmSetGamma, the preset selector,
   // the Spark button, trap and impulse by atom id), timestamped at their frame.
   const replies = c.commands.map((m) => {
@@ -106,6 +107,8 @@ export async function workerLeg(c, log) {
   const events = (await Promise.all(reads)).flatMap(eventRows);
   const ledger = (await Promise.all(ledgerReads)).flatMap((r, k) => ledgerRows(k + 1, r));
   const decays = (await Promise.all(decayReads)).flatMap(decayRows);
+  const interacts = (await Promise.all(ixReads)).flatMap(interactRows);
+  const captures = (await Promise.all(ncReads)).flatMap(captureRows);
   const particles = (await Promise.all(particleReads)).flatMap((r, k) => particleRows(k + 1, r));
   const tracks = (await Promise.all(trackReads)).flatMap((r, k) => trackRows(k + 1, r));
   const rays = (await Promise.all(rayReads)).flatMap((r, k) => rayRows(k + 1, r));
@@ -135,6 +138,8 @@ export async function workerLeg(c, log) {
     events: encodeRows(events),
     ledger: encodeRows(ledger),
     decays: encodeRows(decays),
+    interacts: encodeRows(interacts),
+    captures: encodeRows(captures),
     particles: encodeRows(particles),
     born: encodeRows(born.map(([slot, pid]) => [slot, pid])),
     tracks: encodeRows(tracks),

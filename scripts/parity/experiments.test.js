@@ -35,7 +35,12 @@
  * lines, `get_particles`, worker `particles` reads; task 3.5); every frame's
  * track vertices and Photon_Rays (TV and PR lines, `get_track_verts` and
  * `get_photon_rays`, worker `trackVerts` and `photonRays` reads; task 3.27);
- * and the rejection codes and spawn replies. The Wasm_Build leg runs a second time in this process,
+ * every Interaction_Event and Capture_Event (IX and NC lines,
+ * `wasm_interact_log` and `wasm_capture_log`, worker `interactLog` and
+ * `captureLog` reads; task 3.15, which closes the gaps tasks 3.9 and 3.23
+ * left); and the rejection codes and spawn replies. A fixed case (task 3.15)
+ * adds a 1 keV α at a Range_Scale of 10⁵, whose track continues across
+ * frame ends. The Wasm_Build leg runs a second time in this process,
  * whose module has run every earlier case, and must give the same result
  * (Property 7's Wasm half). Failures shrink (toward atom_builder, 1 frame,
  * fewer commands); a failing case prints its first difference.
@@ -57,6 +62,7 @@ import { compReplyMismatch, legsCompMismatch } from './compareComp.js';
 import { decodeRows } from './composition.js';
 import { particleReplyMismatch } from './particles.js';
 import { loadWasm } from '../validate/tests/parityWasm.js';
+import { TRACK_FLAG } from '../../src/sim/simProtocolTracks.js';
 const w = existsSync(BIN) ? await loadWasm() : null;
 const skip = !existsSync(BIN)
   ? 'qas_sim not built (cargo build --release --features cli --bin qas_sim)'
@@ -108,6 +114,8 @@ const plain = (leg, slots = null) => ({
   events: decodeRows(leg.events),
   ledger: decodeRows(leg.ledger),
   decays: decodeRows(leg.decays),
+  interacts: decodeRows(leg.interacts ?? []), // task 3.15
+  captures: decodeRows(leg.captures ?? []),
   particles: decodeRows(leg.particles),
   born: decodeRows(leg.born),
   tracks: decodeRows(leg.tracks ?? []),
@@ -122,7 +130,7 @@ test(
   async (t) => {
     const slotsOf = new Map(scenes().map((s) => [s.id, s.slots]));
     const t0 = performance.now();
-    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, particles: 0, spawns: 0, beams: 0, nucleons: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0 }; // prettier-ignore
+    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, interacts: 0, captures: 0, particles: 0, spawns: 0, beams: 0, nucleons: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0 }; // prettier-ignore
     await fc.assert(
       fc.asyncProperty(compCaseArb(scenes()), async (c) => {
         const { cli, wasm, worker } = await runCase(c);
@@ -154,6 +162,8 @@ test(
           ledger: stats.ledger + cli.ledger.length,
           decays: stats.decays + cli.decays.length,
           breakups: stats.breakups + cli.decays.filter((r) => r[12] & 256).length, // task 3.19
+          interacts: stats.interacts + cli.interacts.length, // task 3.15
+          captures: stats.captures + cli.captures.length,
           particles: stats.particles + cli.particles.length,
           spawns: stats.spawns + wasm.replies.filter((r, i) => c.commands[i].type === 'particle' && r >= 0).length, // prettier-ignore
           // Task 3.32: the beams and the nucleons they emitted (a beam replies its count).
@@ -173,9 +183,89 @@ test(
       `Property 6: ${stats.runs} runs (${stats.builder} atom_builder) in ${s} s, ` +
         `${stats.events} Composition_Events, ${stats.ledger} ledger rows, ` +
         `${stats.decays} Decay_Events (${stats.breakups} breakup steps), ` +
+        `${stats.interacts} Interaction_Events, ${stats.captures} Capture_Events, ` +
         `${stats.spawns} particles spawned, ${stats.beams} beams (${stats.nucleons} nucleons), ` +
         `${stats.particles} particle rows, ${stats.born} atoms born, ` +
         `${stats.tracks} track vertices, ${stats.rays} Photon_Rays, ${stats.rejected} rejected ops`,
+    );
+  },
+);
+
+/**
+ * Property 6's fixed case of a track that continues across frames (task
+ * 3.15; the gap task 3.27 found: at the default Range_Scale every charged
+ * particle of the fixed scripts stops or leaves within its birth frame). On
+ * atom_builder at a Range_Scale of 10⁵, a 1 keV α (as in `tests/stopping.rs`)
+ * slows through several frames, so the three legs must agree on vertices
+ * that join across frame ends, on the particle rows of a charged particle
+ * alive at those ends, and on the He²⁺ it becomes.
+ */
+const ALPHA = { type: 'particle', kind: 'alpha', x: 100, y: 1000, z: 0, dx: 1, dy: 0, dz: 0 };
+const CONTINUING = Object.freeze({
+  scene: 'atom_builder',
+  seed: null,
+  preset: null,
+  frames: 6,
+  autoTrigger: false,
+  sparkAt: null,
+  commands: [
+    { atFrame: 0, type: 'rangeScale', scale: 1e5 },
+    { atFrame: 0, ...ALPHA, ke: 1 },
+  ],
+});
+
+test(
+  'Property 6 fixed case: an α track continues across frames on every leg',
+  { skip, timeout: 120000 },
+  async (t) => {
+    const c = CONTINUING;
+    const { cli, wasm, worker } = await runCase(c);
+    const again = await wasmLeg(c);
+    for (const [name, leg] of Object.entries({
+      Wasm_Build: wasm,
+      Sim_Worker: worker,
+      'Wasm_Build repeat': again,
+    }))
+      assert.equal(leg.hash, cli.hash, `${name} hash ≠ CLI`);
+    const slots = new Map(scenes().map((s) => [s.id, s.slots])).get(c.scene);
+    const legs = {
+      Wasm_Build: plain(wasm),
+      'Sim_Worker Snapshot': plain(worker, slots),
+      'Wasm_Build repeat': plain(again),
+    };
+    assert.equal(legsCompMismatch(cli, legs), null);
+    assert.equal(
+      worker.applied[0]?.ok,
+      true,
+      `rangeScale reply ${JSON.stringify(worker.applied[0])}`,
+    );
+    assert.equal(
+      particleReplyMismatch(c.commands, wasm.replies, worker.applied, cli.particleRefusals),
+      null,
+    );
+    // The α's vertices ([frame, id, x, y, z, ke, flags]) and its live rows at frame ends.
+    const id = wasm.replies[1];
+    const verts = cli.tracks.filter((r) => r[1] === id);
+    const frames = [...new Set(verts.map((r) => r[0]))];
+    const live = cli.particles.filter((r) => r[1] === id).map((r) => r[0]);
+    const why = `vertices ${JSON.stringify(verts)}, live at ${live}`;
+    assert.ok(id >= 0 && frames.length >= 2 && live.length >= 1, why);
+    assert.ok(
+      live.every((f) => f < frames.at(-1)),
+      `alive after its last vertex: ${why}`,
+    );
+    // Only the last vertex ends the track; its energy falls all along it.
+    assert.deepEqual(
+      verts.map((r) => (r[6] & TRACK_FLAG.END) !== 0),
+      verts.map((_, i) => i === verts.length - 1),
+      why,
+    );
+    assert.ok(
+      verts.every((r, i) => i === 0 || r[5] < verts[i - 1][5]),
+      why,
+    );
+    t.diagnostic(
+      `α ${verts.length} vertices over frames ${frames.join(', ')}, alive at frame ends ${live.join(', ')}, ${cli.born.length} born`,
     );
   },
 );

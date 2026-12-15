@@ -38,23 +38,23 @@ export function snapRows(rows, slots) {
   return Array.from(slots, (s, k) => [s, ...r.slice(k * COMP_STRIDE, (k + 1) * COMP_STRIDE)]);
 }
 
-const LEG_PARTS = ['comp', 'events', 'ledger', 'decays', 'particles', 'tracks', 'rays', 'born']; // Property 6's
+const PARTS = 'comp events ledger decays interacts captures particles tracks rays born'.split(' ');
 /** A row as text, keeping −0 and NaN visible. @param {number[] | undefined} r */
 const show = (r) => (r ? r.map((x) => (Object.is(x, -0) ? '-0' : String(x))).join(' ') : 'none');
 
 /**
  * The first difference of Property 6 (task 1.15) between the CLI leg and
- * each other leg, or null: the final composition rows (flags whole), every
- * Composition_Event, every ledger row (task 3.1), every Decay_Event (task
- * 3.2), every frame's particle rows (task 3.5), track vertices and
- * Photon_Rays (task 3.27) and the atoms the kernel made from stopped
- * particles (task 3.21), bitwise (NaN = NaN, −0 ≠ 0).
+ * each other leg, or null, over `PARTS`: the final composition rows
+ * (flags whole), every Composition_Event, ledger row (task 3.1), Decay_ (3.2),
+ * Interaction_ and Capture_Event (3.15), frame's particle rows (3.5), track
+ * vertex and Photon_Ray (3.27), and the atoms the kernel made from stopped
+ * particles (3.21), bitwise (NaN = NaN, −0 ≠ 0).
  * @param {Record<string, number[][]>} cli  plain rows by part
  * @param {Record<string, Record<string, number[][]>>} legs  plain rows by leg name and part
  */
 export function legsCompMismatch(cli, legs) {
   for (const [name, leg] of Object.entries(legs))
-    for (const part of LEG_PARTS) {
+    for (const part of PARTS) {
       const [a, b] = [leg[part] ?? [], cli[part] ?? []];
       if (sameRows(a, b)) continue;
       const k = a.findIndex((r, i) => !sameRows([r], b[i] ? [b[i]] : []));

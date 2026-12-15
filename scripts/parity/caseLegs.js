@@ -32,6 +32,8 @@ import { cliCommand } from './caseCommands.js';
 import { cliEvents, cliRejections } from './composition.js';
 import { cliCompBlock } from './compareComp.js';
 import { cliDecays } from './decay.js';
+import { cliInteracts } from './interact.js';
+import { cliCaptures } from './capture.js';
 import { cliLedger } from './ledger.js';
 import { cliBorn, cliParticleRefusals, cliParticles } from './particles.js';
 import { cliRays, cliTracks } from './tracks.js';
@@ -50,8 +52,9 @@ export const BIN =
  * 3.2); `particles` every frame's particle rows (`--particles` P lines) and
  * `particleRefusals` the `[particle]` lines (task 3.5); `born` the BORN
  * lines (task 3.21); `tracks` and `rays` every frame's TV and PR lines
- * (`--tracks`, task 3.27). Everything is read from stderr.
- * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][], decays: number[][], particles: number[][], particleRefusals: any[][], born: number[][], tracks: number[][], rays: number[][]}>}
+ * (`--tracks`, task 3.27); `interacts` and `captures` every IX and NC line
+ * (`--events`, task 3.15). Everything is read from stderr.
+ * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][], decays: number[][], interacts: number[][], captures: number[][], particles: number[][], particleRefusals: any[][], born: number[][], tracks: number[][], rays: number[][]}>}
  */
 export async function cliLeg(c, bin = BIN) {
   const args = [c.scene, String(c.frames), '--state-hash', '--molecules', '--no-timing'];
@@ -76,6 +79,8 @@ export async function cliLeg(c, bin = BIN) {
       events: cliEvents(err),
       ledger: cliLedger(err),
       decays: cliDecays(err),
+      interacts: cliInteracts(err),
+      captures: cliCaptures(err),
       particles: cliParticles(err),
       particleRefusals: cliParticleRefusals(err),
       born: cliBorn(err),
