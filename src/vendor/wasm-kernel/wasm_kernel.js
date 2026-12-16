@@ -416,6 +416,23 @@ export function wasm_decay_log() {
 }
 
 /**
+ * The shortest-lived Decaying_Nuclide present (subatomic task 13.5, Req
+ * 42.6; `decay::shortest`): `[t_half_s, row, count, z, n, isomer]`, its
+ * half-life in s, its Full_Tier row, the atoms that hold it and its (Z,
+ * N, isomer); `[0, −1, 0]` when no atom holds one or the layer is off. A
+ * radioactive Nuclide with no modelled mode (²⁸²Cn) does not count. The
+ * page's Auto_Clock reads it through the worker `decayInfo`. Writes
+ * nothing.
+ * @returns {Float64Array}
+ */
+export function wasm_decay_shortest() {
+    const ret = wasm.wasm_decay_shortest();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
  * Emit a burst of `count` neutrons (kind 4) or protons (5) at (x, y, z)
  * pm (subatomic task 3.32, Req 33.1–33.3; the CLI `--beam`, the worker
  * and Commands_File `emitNucleon`, the Neutron_Source): along (dx, dy,

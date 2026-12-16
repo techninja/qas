@@ -4,7 +4,8 @@
  * the Decay_Clock as `qas_sim --decay-scale` does, atom_builder's ³H decays
  * β⁻ to ³He⁺ at the same frame, and the read returns the CLI `DE` line bit
  * for bit. The `decayInfo` read gives the factor a scene load sets (task
- * 3.11). Reads (`decayLog`, `decayInfo`, `ledger`) stay out of the event log.
+ * 3.11) and the shortest-lived Decaying_Nuclide present (task 13.5). Reads
+ * (`decayLog`, `decayInfo`, `ledger`) stay out of the event log.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,6 +20,7 @@ import {
   DECAY_MODES,
   DECAY_READS,
   DECAY_STRIDE,
+  shortestOf,
 } from './simCoreDecayCmds.js';
 import { BREAKUP_COLUMNS } from './simCoreBreakup.js';
 
@@ -54,13 +56,25 @@ test('decayInfo reads the Decay_Clock a scene load sets (task 3.11)', () => {
     return v;
   };
   const clocks = [];
-  for (const id of ['atom_builder', 'tritium_decay', 'decay_chain']) {
+  for (const id of ['atom_builder', 'tritium_decay', 'decay_chain', 'neutron_activation']) {
     core.submit({ type: 'loadScene', id, idBase: 100 });
-    clocks.push(info());
+    const { scale, shortest: s } = info();
+    clocks.push([scale, s && [s.z, s.n, s.count]]);
   }
-  assert.deepEqual(clocks, [{ scale: 1 }, { scale: 4.32e20 }, { scale: 1.33e19 }]);
+  // Task 13.5: the shortest Decaying_Nuclide present, ³H, ²¹⁰Bi (5.012 d), none before a capture.
+  assert.deepEqual(clocks, [
+    [1, [1, 2, 1]],
+    [4.32e20, [1, 2, 48]],
+    [1.33e19, [83, 127, 16]],
+    [3.33e15, null],
+  ]);
+  core.submit({ type: 'loadScene', id: 'tritium_decay', idBase: 100 });
   core.submit({ type: 'decayScale', scale: 0 });
-  assert.deepEqual(info(), { scale: 0 }, 'a decayScale replaces the scene clock');
+  const zero = info();
+  assert.equal(zero.scale, 0, 'a decayScale replaces the scene clock');
+  const t3 = 12.32 * 365.24219878 * 86400;
+  assert.ok(Math.abs(zero.shortest.halfLifeS - t3) < 1e-3, '³H, the Detailed_Tier t½');
+  assert.deepEqual(shortestOf({}), null, 'an older build');
   /** @type {string[]} */
   let logged = [];
   core.submit({ type: 'eventLog' }, (v) => (logged = v.map((/** @type {any} */ e) => e.cmd.type)));

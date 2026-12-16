@@ -37,6 +37,10 @@
 // α, d, t, pα) are modelled like n, 2n, p and 2p: OD9 names only fission,
 // cluster emission and double β as unmodelled.
 //
+// `modelled_weight` (task 13.5) builds the same channels with no β cache
+// (`NoRows`), for a read that cannot take `&mut State`: a Nuclide is a
+// Decaying_Nuclide when it is radioactive and this weight is above 0.
+//
 // Nothing here allocates: `Channels` is a fixed array on the stack.
 use super::beta_spectrum::{self as beta, BetaCache, TWO_ME_KEV};
 use super::nuclides::{self, full, DecayKind};
@@ -182,9 +186,42 @@ fn valid(z: u8, steps: &[Step]) -> bool {
     true
 }
 
+/// Where a β step gets its row and a β⁺/EC split its β⁺ phase space: the
+/// `BetaCache`, or `NoRows` for `modelled_weight` (task 13.5).
+trait BetaRows {
+    fn beta_row(&mut self, m: u16, t0: f64, z: u8, sign: f64) -> usize;
+    fn phase(&self, r: usize) -> f64;
+}
+
+impl BetaRows for BetaCache {
+    fn beta_row(&mut self, m: u16, t0: f64, z: u8, sign: f64) -> usize { self.row(m, t0, z, sign) }
+    fn phase(&self, r: usize) -> f64 { self.f[r] }
+}
+
+/// No rows and no β⁺ phase space: `ec_share` gives a split all to capture,
+/// so the split keeps its weight, and no CDF is built.
+struct NoRows;
+
+impl BetaRows for NoRows {
+    fn beta_row(&mut self, _: u16, _: f64, _: u8, _: f64) -> usize { 0 }
+    fn phase(&self, _: usize) -> f64 { 0.0 }
+}
+
 /// The channels of Full_Tier row `k` (see the module comment). β steps get
 /// their `cache` row, which also gives the β⁺ phase space of a split.
-pub fn channels(cache: &mut BetaCache, k: u16) -> Channels {
+pub fn channels(cache: &mut BetaCache, k: u16) -> Channels { build(cache, k) }
+
+/// The summed weight of the channels of row `k`, without a β cache
+/// (subatomic task 13.5, the Decaying_Nuclide test of `decay::shortest`):
+/// `channels(k).total()` up to the rounding of a β⁺/EC split, which goes
+/// all to capture here and so keeps its weight. 0 for a Nuclide whose every
+/// mode is unmodelled or has no positive Q, such as ²⁸²Cn (fission only).
+/// Reads the tables only.
+pub fn modelled_weight(k: u16) -> f64 { build(&mut NoRows, k).total() }
+
+/// One copy of the code for both row sources (a trait object, not a
+/// generic, keeps the Wasm_Build from carrying two).
+fn build(cache: &mut dyn BetaRows, k: u16) -> Channels {
     let mut out = Channels { list: [NO_CHANNEL; MAX_CHANNELS], n: 0, flags: 0, detailed: false };
     if let Some(e) = nuclides::detailed(k) {
         out.detailed = true;
@@ -199,7 +236,7 @@ pub fn channels(cache: &mut BetaCache, k: u16) -> Channels {
     out
 }
 
-fn full_channels(cache: &mut BetaCache, k: u16, out: &mut Channels) {
+fn full_channels(cache: &mut dyn BetaRows, k: u16, out: &mut Channels) {
     use super::nuclides_full::{FULL_KIND_BETA_MINUS, FULL_KIND_BETA_PLUS_EC, FULL_KIND_EC, FULL_KIND_POSITRON,
                                FULL_MODE_TOTAL, FULL_MODE_UNKNOWN};
     let (first, n) = (full::first_mode(k), full::n_modes(k) as u16);
@@ -226,7 +263,7 @@ fn full_channels(cache: &mut BetaCache, k: u16, out: &mut Channels) {
         let before = out.n;
         match code {
             FULL_KIND_BETA_MINUS => {
-                let r = cache.row(m, q, z + 1, 1.0) as u16;
+                let r = cache.beta_row(m, q, z + 1, 1.0) as u16;
                 let mut c = one(Mode::BetaMinus, q, m, (wm - sub_minus).max(0.0));
                 c.steps[0].beta_row = r;
                 push_valid(out, z, c);
@@ -249,7 +286,7 @@ fn full_channels(cache: &mut BetaCache, k: u16, out: &mut Channels) {
             FULL_KIND_POSITRON => positron(cache, out, z, m, q, wm * if total.is_some() { s_total } else { 1.0 }),
             c if delayed_minus(c) => {
                 let Some(e) = emission(c) else { continue };
-                let r = cache.row(m, 0.5 * q, z + 1, 1.0) as u16;
+                let r = cache.beta_row(m, 0.5 * q, z + 1, 1.0) as u16;
                 let steps = [Step { mode: Mode::BetaMinus, q_kev: 0.5 * q, beta_row: r },
                              Step { mode: e, q_kev: 0.5 * q, beta_row: beta::NO_ROW }];
                 push_valid(out, z, Channel { weight: wm, steps, n_steps: 2, item: m, flags: 0 });
@@ -274,20 +311,20 @@ fn push_valid(out: &mut Channels, z: u8, c: Channel) {
 }
 
 /// A β⁺ channel of item `m` with Q_EC = `q_ec` (β⁺ takes Q_EC − 2m_ec²).
-fn positron(cache: &mut BetaCache, out: &mut Channels, z: u8, m: u16, q_ec: f64, wt: f64) {
+fn positron(cache: &mut dyn BetaRows, out: &mut Channels, z: u8, m: u16, q_ec: f64, wt: f64) {
     let t0 = q_ec - TWO_ME_KEV;
     if !(t0 > 0.0) { return; }
-    let r = cache.row(m, t0, z.saturating_sub(1), -1.0) as u16;
+    let r = cache.beta_row(m, t0, z.saturating_sub(1), -1.0) as u16;
     let s = Step { mode: Mode::BetaPlus, q_kev: t0, beta_row: r };
     push_valid(out, z, Channel { weight: wt, steps: [s, NO_STEP], n_steps: 1, item: m, flags: 0 });
 }
 
 /// The β⁺ and EC channels of item `m` with Q_EC = `q_ec` and weight `wt`,
 /// split by the allowed ratio, each followed by `then` when it is β-delayed.
-fn split(cache: &mut BetaCache, out: &mut Channels, z: u8, m: u16, q_ec: f64, wt: f64, then: Option<Step>) {
+fn split(cache: &mut dyn BetaRows, out: &mut Channels, z: u8, m: u16, q_ec: f64, wt: f64, then: Option<Step>) {
     let t0 = q_ec - TWO_ME_KEV;
-    let r = cache.row(m, t0, z.saturating_sub(1), -1.0);
-    let ec = beta::ec_share(z, q_ec, cache.f[r]);
+    let r = cache.beta_row(m, t0, z.saturating_sub(1), -1.0);
+    let ec = beta::ec_share(z, q_ec, cache.phase(r));
     let (n, second) = match then { Some(s) => (2, s), None => (1, NO_STEP) };
     let flags = DF_SPLIT;
     let bp = Step { mode: Mode::BetaPlus, q_kev: t0, beta_row: r as u16 };
@@ -366,5 +403,24 @@ mod tests {
         }
         eprintln!("the largest Full_Tier row has {max} channels; {} β cache rows", cache.n);
         assert!(max < MAX_CHANNELS, "{max}");
+    }
+
+    #[test]
+    fn the_modelled_weight_is_the_channel_total_without_a_cache() {
+        // Task 13.5: positive exactly when the engine can pick a channel.
+        let mut cache = BetaCache::new();
+        let mut none = 0;
+        for k in 0..full::FULL_N_NUCLIDES as u16 {
+            let (w, total) = (modelled_weight(k), channels(&mut cache, k).total());
+            assert_eq!(w > 0.0, total > 0.0, "row {k}: {w} vs {total}");
+            assert!((w - total).abs() <= 1e-12 * total, "row {k}: {w} vs {total}");
+            if total == 0.0 && crate::physics::decay::lambda(k) > 0.0 { none += 1; }
+        }
+        eprintln!("{none} Full_Tier rows with a half-life have no modelled channel");
+        // ²⁸²Cn decays by spontaneous fission only; ²⁹⁴Og, ²⁹⁰Lv and ²⁸⁶Fl by α.
+        assert_eq!(modelled_weight(find(112, 170).unwrap()), 0.0);
+        for (z, n) in [(118, 176), (116, 174), (114, 172), (1, 2), (47, 61)] {
+            assert!(modelled_weight(find(z, n).unwrap()) > 0.0, "Z {z} N {n}");
+        }
     }
 }

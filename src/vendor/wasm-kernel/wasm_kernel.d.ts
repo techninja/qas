@@ -221,6 +221,17 @@ export function wasm_coulomb_barrier_kev(z: number, a: number): number;
 export function wasm_decay_log(): Float64Array;
 
 /**
+ * The shortest-lived Decaying_Nuclide present (subatomic task 13.5, Req
+ * 42.6; `decay::shortest`): `[t_half_s, row, count, z, n, isomer]`, its
+ * half-life in s, its Full_Tier row, the atoms that hold it and its (Z,
+ * N, isomer); `[0, −1, 0]` when no atom holds one or the layer is off. A
+ * radioactive Nuclide with no modelled mode (²⁸²Cn) does not count. The
+ * page's Auto_Clock reads it through the worker `decayInfo`. Writes
+ * nothing.
+ */
+export function wasm_decay_shortest(): Float64Array;
+
+/**
  * Emit a burst of `count` neutrons (kind 4) or protons (5) at (x, y, z)
  * pm (subatomic task 3.32, Req 33.1–33.3; the CLI `--beam`, the worker
  * and Commands_File `emitNucleon`, the Neutron_Source): along (dx, dy,
@@ -556,6 +567,7 @@ export interface InitOutput {
     readonly wasm_comp_events: () => [number, number];
     readonly wasm_coulomb_barrier_kev: (a: number, b: number) => number;
     readonly wasm_decay_log: () => [number, number];
+    readonly wasm_decay_shortest: () => [number, number];
     readonly wasm_emit_nucleon: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly wasm_fire_ignition: () => number;
     readonly wasm_get_align: () => number;

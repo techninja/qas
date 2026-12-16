@@ -106,10 +106,30 @@ export const DECAY_COMMANDS = {
    */
   decayLog: (c) => Array.from(c.wasm.wasm_decay_log()),
   /**
-   * Read: `{ scale }`, the Decay_Clock factor now: 1 after a load (the real
-   * half-lives), a scene's own from its load (task 3.11, `scenes.rs`
-   * `SCENE_LAYERS`), or the last `decayScale`.
+   * Read: `{ scale, shortest }`, the Decay_Clock factor now (1 after a load,
+   * the real half-lives; a scene's own from its load, task 3.11, `scenes.rs`
+   * `SCENE_LAYERS`; or the last `decayScale`) and the shortest-lived
+   * Decaying_Nuclide present (task 13.5, `shortestOf`).
    */
-  decayInfo: (c) => ({ scale: c.wasm.wasm_get_decay_scale() }),
+  decayInfo: (c) => ({ scale: c.wasm.wasm_get_decay_scale(), shortest: shortestOf(c.wasm) }),
   ...BREAKUP_COMMANDS,
 };
+
+/**
+ * @typedef {{ halfLifeS: number, nuclide: number, count: number, z: number, n: number,
+ *   isomer: number }} ShortestNuclide
+ */
+/**
+ * The shortest-lived Decaying_Nuclide present (`wasm_decay_shortest`, task
+ * 13.5, Req 42.6): its half-life in s, its Full_Tier row `nuclide`, the atoms
+ * that hold it and its (Z, N, isomer); null when no atom holds one, with the
+ * layer off, or for an older build. ²⁸²Cn, radioactive by fission only, does
+ * not count. Reads only.
+ * @param {any} wasm
+ * @returns {ShortestNuclide | null}
+ */
+export function shortestOf(wasm) {
+  const v = wasm.wasm_decay_shortest?.();
+  if (!v || !(v[1] >= 0) || v.length < 6) return null;
+  return { halfLifeS: v[0], nuclide: v[1], count: v[2], z: v[3], n: v[4], isomer: v[5] };
+}

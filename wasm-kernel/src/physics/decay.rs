@@ -81,7 +81,10 @@
 // one factor per run, 1 (real half-lives) after every load, set by the CLI
 // `--decay-scale`, the Commands_File `decayScale`, `wasm_set_decay_scale`
 // and the worker `decayScale`; 0 turns decays off (no draw is taken).
-// With the Subatomic_Layer off nothing here runs.
+// With the Subatomic_Layer off nothing here runs. `shortest` (task 13.5)
+// reads the shortest-lived Decaying_Nuclide present, for the page's
+// Auto_Clock (`wasm_decay_shortest`, the worker `decayInfo`); it writes
+// nothing.
 //
 // Nothing in `step` allocates: the channels are a stack array and the β
 // cache, the log and the counters are preallocated by `State::new`.
@@ -193,16 +196,69 @@ pub struct DecayEvent {
     pub medium_kev: f64,
 }
 
-/// λ (1/s) of Full_Tier row `k`: ln 2 / t½ from the Detailed_Tier entry when
-/// there is one, else from the Full_Tier; 0 for a stable Nuclide or one with
-/// no usable half-life.
-pub fn lambda(k: u16) -> f64 {
+/// The half-life (s) λ is taken from: the Detailed_Tier entry's when there
+/// is one, else the Full_Tier's; 0 for a stable Nuclide or one with no
+/// usable half-life.
+pub fn half_life_s(k: u16) -> f64 {
     if k == NO_NUCLIDE { return 0.0; }
     let t = match nuclides::detailed(k) {
         Some(e) => if e.is_stable() { return 0.0 } else { e.half_life_s },
         None => if full::is_stable(k) { return 0.0 } else { full::half_life_s(k) as f64 },
     };
-    if t > 0.0 && t.is_finite() { core::f64::consts::LN_2 / t } else { 0.0 }
+    if t > 0.0 && t.is_finite() { t } else { 0.0 }
+}
+
+/// λ (1/s) of Full_Tier row `k`: ln 2 / `half_life_s(k)`; 0 for a stable
+/// Nuclide or one with no usable half-life.
+pub fn lambda(k: u16) -> f64 {
+    let t = half_life_s(k);
+    if t > 0.0 { core::f64::consts::LN_2 / t } else { 0.0 }
+}
+
+/// Row `k` is a Decaying_Nuclide (task 13.5): radioactive, with at least one
+/// channel the engine models (`decay_modes::modelled_weight`). ²⁸²Cn, whose
+/// only mode is spontaneous fission, is radioactive but not one.
+pub fn is_decaying(k: u16) -> bool { lambda(k) > 0.0 && dm::modelled_weight(k) > 0.0 }
+
+/// The shortest-lived Decaying_Nuclide present (`shortest`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shortest {
+    /// Its half-life (s), the one λ is taken from (`half_life_s`).
+    pub t_half_s: f64,
+    /// Its Full_Tier row.
+    pub row: u16,
+    /// The active atoms that hold it.
+    pub count: u32,
+}
+
+impl Shortest {
+    /// `[t_half_s, row, count, z, n, isomer]`, the `wasm_decay_shortest` record.
+    pub fn record(&self) -> [f64; 6] {
+        let k = self.row;
+        [self.t_half_s, k as f64, self.count as f64, full::z(k) as f64, full::n(k) as f64, full::isomer(k) as f64]
+    }
+}
+
+/// The shortest half-life among the Decaying_Nuclides of the active slots,
+/// its row and the number of atoms that hold it (task 13.5, Req 42.6; the
+/// Auto_Clock's input). None when no slot holds one, or with the
+/// Subatomic_Layer off, where nothing decays. Two rows with the same
+/// half-life: the lower row. Reads only, and asks `modelled_weight` only of
+/// a row that would become the shortest; for the exports, not the step loop.
+pub fn shortest(st: &State) -> Option<Shortest> {
+    if !st.subatomic { return None; }
+    let mut best: Option<Shortest> = None;
+    for &s in &st.slots {
+        let k = st.comp.nuclide[s];
+        let t = half_life_s(k);
+        if t == 0.0 { continue; }
+        if let Some(b) = best.as_mut() {
+            if k == b.row { b.count += 1; continue; }
+            if t > b.t_half_s || (t == b.t_half_s && k > b.row) { continue; }
+        }
+        if dm::modelled_weight(k) > 0.0 { best = Some(Shortest { t_half_s: t, row: k, count: 1 }); }
+    }
+    best
 }
 
 /// Decay probability per frame of a Nuclide with decay constant `lambda`

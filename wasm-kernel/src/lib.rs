@@ -124,6 +124,17 @@ mod wasm_api {
     pub fn wasm_decay_log() -> Vec<f64> {
         STATE.with(|s| decay::events(&s.borrow()).to_vec())
     }
+    /// The shortest-lived Decaying_Nuclide present (subatomic task 13.5, Req
+    /// 42.6; `decay::shortest`): `[t_half_s, row, count, z, n, isomer]`, its
+    /// half-life in s, its Full_Tier row, the atoms that hold it and its (Z,
+    /// N, isomer); `[0, −1, 0]` when no atom holds one or the layer is off. A
+    /// radioactive Nuclide with no modelled mode (²⁸²Cn) does not count. The
+    /// page's Auto_Clock reads it through the worker `decayInfo`. Writes
+    /// nothing.
+    #[wasm_bindgen]
+    pub fn wasm_decay_shortest() -> Vec<f64> {
+        STATE.with(|s| decay::shortest(&s.borrow()).map_or_else(|| vec![0.0, -1.0, 0.0], |x| x.record().to_vec()))
+    }
     /// The last frame's Interaction_Events (subatomic task 3.9, Req 12.5,
     /// 12.6, 13.4, 13.5), `interact::IX_STRIDE` (15) f64 each: `[frame, type,
     /// particle, kind, slot, z, q0, b_pm, deposit_kev, bind_kev, secondary,
