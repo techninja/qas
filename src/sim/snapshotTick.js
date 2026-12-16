@@ -61,6 +61,9 @@ export function onTrackDelivery(fn) {
   return () => void trackListeners.delete(fn);
 }
 
+/** Number of Track_Delivery listeners (tests: the Radiation_Analysis store's hold rule). */
+export const trackListenerCount = () => trackListeners.size;
+
 /**
  * Run the Track_Delivery listeners (the client's `onTracks`, wired at boot
  * in wasmBridge.js); a throwing listener is logged and skipped.
