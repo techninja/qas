@@ -57,6 +57,9 @@ let engine = null;
 let reader = null;
 /** @type {ReturnType<typeof createAudioMixer> | null} */
 let mixer = null;
+/** Enables so far, each a Soft_Start: the radiation audio's first-delivery rule reads it. */
+let starts = 0;
+export const audioStarts = () => starts;
 
 /** The page's Audio_Engine: created silent, with no AudioContext, on first use. */
 export function audioEngine() {
@@ -94,6 +97,7 @@ export function initAudioIfNeeded() {
   else if (!m.state().arm) m.set({ arm: true }); // a later load arms audio (Req 42.2)
   SimState.audioCtx = /** @type {AudioContext | null} */ (e.context);
   reader?.reset(); // a fresh start: the first Snapshot after an enable sounds nothing (Req 33.25)
+  starts++;
   if (!on || reader) return on;
   const { scale, key, preset } = m.state();
   const curve = couplingCurve({ preset });
