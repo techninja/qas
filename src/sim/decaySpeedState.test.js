@@ -88,6 +88,11 @@ test('a load picks the scene clock or Auto, and each choice sends one decayScale
   load('knallgas');
   assert.equal(tick(snap(), 30_000), null);
   assert.deepEqual([speedView().mode, h.sent.length], ['auto', 4]);
+  // superheavy_chain (task 13.7) loads on its own clock from its decayClock record.
+  load('superheavy_chain');
+  await tick(snap(), 40_000);
+  assert.deepEqual([speedView().mode, speedView().factor, h.sent.length], ['scene', 1.44e11, 4]);
+  assert.equal(ask({ type: 'decayInfo' }).scale, 1.44e11);
 });
 
 test('Auto retargets along a placed ²⁹⁴Og chain and settles on ²⁸²Cn', async () => {

@@ -116,4 +116,26 @@ export const SUBATOMIC_EXPERIMENTS = [
       'and then (7 %) takes in an electron and becomes tellurium. Its half-life is 25 minutes; the ' +
       'decay clock runs 3.3×10¹⁵ times faster, so half of it is gone in about 5 s at 1× speed.',
   },
+  {
+    // Task 13.7 (Req 43.5, 43.6, OD23): three α steps, then ²⁸²Cn, whose fission is not
+    // modelled. ΔH is −Q of the three steps, 33 219.2 keV (AME2020).
+    id: 'superheavy_chain',
+    name: 'Superheavy α chain ²⁹⁴Og → ²⁹⁰Lv → ²⁸⁶Fl → ²⁸²Cn',
+    layman: 'Watch the heaviest element decay',
+    category: SUBATOMIC_CATEGORY,
+    icon: '☢️',
+    equation: '²⁹⁴Og → ²⁹⁰Lv + α → ²⁸⁶Fl + 2α → ²⁸²Cn + 3α',
+    dH: '−3205200000',
+    tags: ['subatomic', 'radioactive', 'alpha decay', 'decay chain', 'superheavy', 'nuclear'],
+    decayClock: { scale: 1.44e11, nuclide: 'Fl-286', halfLife: '130 ms', shownS: 10 },
+    marker: { text: 'decay clock ×1.4×10¹¹', why: clockWhy('1.4×10¹¹', 'flerovium-286’s 130 ms', '10 s') }, // prettier-ignore
+    desc:
+      '12 atoms of oganesson-294, the heaviest element known. Each shoots out an α particle and ' +
+      'becomes livermorium-290, then flerovium-286, then copernicium-282. About five ²⁹⁴Og atoms ' +
+      'have ever been observed, so these twelve are a thought experiment. In nature the chain ends ' +
+      'when ²⁸⁶Fl or ²⁸²Cn splits by fission. Fission is not modelled here, so ²⁸²Cn stays. The ' +
+      'simulation runs far slower than real time, and the decay clock runs 1.4×10¹¹ times faster: ' +
+      'flerovium’s 130 ms half-life shows as about 10 s at 1× speed, livermorium’s 9 ms as 0.7 s ' +
+      'and oganesson’s 0.7 ms as a twentieth of a second.',
+  },
 ];

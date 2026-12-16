@@ -7,8 +7,9 @@
  * scene's `decayClock` (task 3.11) is the factor the kernel sets at load,
  * and its card quotes the factor and the half-life it shows; a scene's
  * `crossSection` (task 3.33) is the kernel's Cross_Section_Scale, and its
- * card marks it illustrative.
- * **Validates: Requirements 20.1, 20.2, 31.7, 33.5**
+ * card marks it illustrative. The superheavy_chain card (task 13.7) says
+ * how few ²⁹⁴Og atoms have been observed and that fission is not modelled.
+ * **Validates: Requirements 20.1, 20.2, 31.7, 33.5, 43.5, 43.6**
  */
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -63,10 +64,20 @@ test('every Subatomic_Layer entry is a complete Lab_Experiment of an opted-in sc
   }
 });
 
-/** The Detailed_Tier entry of a nuclide id. @param {string} id */
+/** A reference JSON document. @param {string} file */
+const reference = (file) =>
+  JSON.parse(readFileSync(new URL(`../../reference/${file}`, import.meta.url), 'utf8'));
+/**
+ * The half-life of a nuclide id, from its Detailed_Tier entry, else its
+ * Full_Tier row (superheavy_chain's ²⁸⁶Fl, task 13.7).
+ * @param {string} id  `Fl-286`
+ */
 function nuclide(id) {
-  const url = new URL('../../reference/nuclides.subatomic.v1.json', import.meta.url);
-  return JSON.parse(readFileSync(url, 'utf8')).nuclides.find((/** @type {any} */ e) => e.id === id);
+  const e = reference('nuclides.subatomic.v1.json').nuclides.find((/** @type {any} */ x) => x.id === id); // prettier-ignore
+  if (e) return e;
+  const [sym, a] = id.split('-');
+  const r = reference('nuclides.full.v1.json').nuclides.find((/** @type {any[]} */ x) => x[3] === `${a}${sym}`); // prettier-ignore
+  return r && { half_life: { value: r[7][0], unit: r[7][1] }, half_life_s: r[7][3] };
 }
 
 test('a scene clock in the catalog is the kernel’s, with its half-lives (task 3.11)', async () => {
@@ -104,6 +115,31 @@ test('a scene clock in the catalog is the kernel’s, with its half-lives (task 
     );
     assert.ok(e.desc.includes(`about ${shownS} s at 1× speed`), `${e.id}: and the shown half-life`);
   }
+});
+
+test('the superheavy_chain card: a thought experiment, and fission is not modelled (task 13.7)', () => {
+  const e = getExperiment('superheavy_chain');
+  assert.equal(e?.layman, 'Watch the heaviest element decay');
+  assert.ok(e.desc.includes('About five ²⁹⁴Og atoms have ever been observed, so these twelve are a thought experiment.')); // prettier-ignore
+  assert.ok(e.desc.includes('In nature the chain ends when ²⁸⁶Fl or ²⁸²Cn splits by fission. Fission is not modelled here, so ²⁸²Cn stays.')); // prettier-ignore
+  assert.deepEqual(e.decayClock, {
+    scale: 1.44e11,
+    nuclide: 'Fl-286',
+    halfLife: '130 ms',
+    shownS: 10,
+  });
+  assert.equal(e.equation, '²⁹⁴Og → ²⁹⁰Lv + α → ²⁸⁶Fl + 2α → ²⁸²Cn + 3α');
+  // ΔH is −Q of the three α steps (AME2020 Q_α 11867.3, 10996.8, 10355.1 keV), to 5 digits.
+  const q = [
+    [118, 176],
+    [116, 174],
+    [114, 172],
+  ].reduce((s, [z, n]) => {
+    // prettier-ignore
+    const r = reference('nuclides.full.v1.json').nuclides.find((/** @type {any[]} */ x) => x[0] === z && x[1] === n && x[2] === 0); // prettier-ignore
+    return s + r[9].find((/** @type {any[]} */ m) => m[0] === 'A')[5];
+  }, 0);
+  assert.equal(Number(e.dH.replace('−', '-')), -Number((q * 1e3 * 96.48533212).toPrecision(5)));
 });
 
 test('the Atoms & nuclei category sits before Validation with its own glyph', () => {
