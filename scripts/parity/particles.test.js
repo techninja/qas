@@ -42,7 +42,7 @@ test('the spawn script stays inside the run and maps to each leg', () => {
   }
   const [n] = pp.particleScript(300);
   assert.equal(pp.particleArg(n), '18:neutron:400,1000,0:1,0.2,0:0.0000253');
-  assert.deepEqual(pp.cliParticleArgs([n]), ['--particles', '--tracks', '--particle', pp.particleArg(n)]); // prettier-ignore
+  assert.deepEqual(pp.cliParticleArgs([n]), ['--particles', '--tracks', '--births', '--particle', pp.particleArg(n)]); // prettier-ignore
   assert.deepEqual(cliCommand(n), n, 'the Commands_File entry is the case command');
   assert.deepEqual(workerCommand(n, 100), ['particle', { kind: 'neutron', x: 400, y: 1000, z: 0, dx: 1, dy: 0.2, dz: 0, ke: 2.53e-5 }]); // prettier-ignore
   const calls = [];
@@ -56,7 +56,7 @@ test('the spawn script stays inside the run and maps to each leg', () => {
   // Commands_File, and one `wasm_emit_nucleon` call.
   const [, , p] = pp.particleScript(300).slice(12);
   assert.equal(beamArg(p), '187:proton:5000:1500,600,0:-1,0.1,0:2');
-  assert.deepEqual(pp.cliParticleArgs([p]), ['--particles', '--tracks', '--beam', beamArg(p)]);
+  assert.deepEqual(pp.cliParticleArgs([p]), ['--particles', '--tracks', '--births', '--beam', beamArg(p)]); // prettier-ignore
   const t = { ...p, kind: 'neutron', spectrum: 'thermal', ke: 0 };
   assert.match(beamArg(t), /^187:neutron:thermal:/);
   assert.deepEqual([cliCommand(p), workerCommand(p, 100)[0]], [p, 'emitNucleon']);

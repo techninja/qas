@@ -4,14 +4,18 @@
  * for bit across the CLI (`qas_sim --tracks` TV and PR lines), the raw
  * Wasm_Build (`get_track_verts` and `get_photon_rays` after each step) and
  * the Sim_Worker (`trackVerts` and `photonRays` reads stamped at each frame).
+ * Task 13.1 adds the Particle_Births (`--births` PB lines,
+ * `get_particle_births`, the worker's `particleBirths` reads; Req 44.5).
  *
- * A vertex row is `[frame, id, x, y, z, ke_kev, flags]` and a ray row
- * `[frame, x0, y0, z0, x1, y1, z1, e_ev, flags]`: the frame counter after
- * the step, then the kernel record. The lines print the reals in the
- * shortest form that reads back to the same f64.
+ * A vertex row is `[frame, id, x, y, z, ke_kev, flags]`, a ray row
+ * `[frame, x0, y0, z0, x1, y1, z1, e_ev, flags]` and a birth row `[frame,
+ * id, kind, ke_kev, x, y, z]`: the frame counter after the step, then the
+ * kernel record. The lines print the reals in the shortest form that reads
+ * back to the same f64, and a birth's kind by name.
  * @module scripts/parity/tracks
  */
-import { RAY_STRIDE, TRACK_STRIDE } from '../../src/sim/simProtocolTracks.js';
+import { BIRTH_STRIDE, RAY_STRIDE, TRACK_STRIDE } from '../../src/sim/simProtocolTracks.js';
+import { PARTICLE_KINDS } from '../../src/sim/simProtocolLayout.js';
 import { chunkRows, sameRows } from './rows.js';
 
 /** Vertex rows of one read at `frame`. @param {number} frame @param {ArrayLike<number>} flat */
@@ -41,3 +45,21 @@ function mismatch(what, rows, cli) {
 export const trackMismatch = (rows, cliErr) => mismatch('track vertex', rows, cliTracks(cliErr));
 /** A leg's ray rows against the PR lines. @param {number[][]} rows @param {string} cliErr */
 export const rayMismatch = (rows, cliErr) => mismatch('Photon_Ray', rows, cliRays(cliErr));
+
+/** Birth rows of one read at `frame` (task 13.1). @param {number} frame @param {ArrayLike<number>} flat */
+export const birthRows = (frame, flat) =>
+  chunkRows(flat ?? [], BIRTH_STRIDE).map((r) => [frame, ...r]);
+/** The `PB` rows, the kind by its code. @param {string} err */
+export const cliBirths = (err) =>
+  err
+    .split('\n')
+    .filter((l) => l.startsWith('PB\t'))
+    .map((l) => l.split('\t').slice(1))
+    .map((c) => [
+      Number(c[0]),
+      Number(c[1]),
+      PARTICLE_KINDS.indexOf(c[2]),
+      ...c.slice(3).map(Number),
+    ]);
+/** A leg's birth rows against the PB lines. @param {number[][]} rows @param {string} cliErr */
+export const birthMismatch = (rows, cliErr) => mismatch('Particle_Birth', rows, cliBirths(cliErr));

@@ -10,10 +10,10 @@
  * every Composition_Event (`compEvents`), Energy-ledger row (`ledger`, task
  * 3.1), Decay_Event (`decayLog`, 3.2), Interaction_ and Capture_Event
  * (`interactLog`, `captureLog`, 3.15), frame's particle buffer (`particles`,
- * 3.5), track vertex and Photon_Ray (`trackVerts`, `photonRays`, 3.27), the
- * atoms the kernel made from stopped particles (`bornAtoms`, 3.21) and the
- * final Snapshot's composition through the page mirror (`atom.comp`), rows
- * by load index, a born atom's by its kernel slot.
+ * 3.5), track vertex and Photon_Ray (`trackVerts`, `photonRays`, 3.27),
+ * Particle_Birth (`particleBirths`, 13.1), the atoms the kernel made from
+ * stopped particles (`bornAtoms`, 3.21) and the final Snapshot's composition
+ * through the mirror (`atom.comp`), by load index, a born atom's by slot.
  * @module scripts/parity/caseLegWorker
  */
 import { workerCommand } from './caseCommands.js';
@@ -24,7 +24,7 @@ import { captureRows } from './capture.js';
 import { interactRows } from './interact.js';
 import { ledgerRows } from './ledger.js';
 import { particleRows } from './particles.js';
-import { rayRows, trackRows } from './tracks.js';
+import { birthRows, rayRows, trackRows } from './tracks.js';
 import { BORN_ID_BASE } from '../../src/sim/simCoreState.js';
 
 const root = new URL('../../', import.meta.url);
@@ -79,6 +79,7 @@ export async function workerLeg(c, log) {
   const kinds = ['compEvents', 'ledger', 'decayLog', 'particles', 'trackVerts', 'photonRays'];
   const [reads, ledgerReads, decayReads, particleReads, trackReads, rayReads] = kinds.map(perFrame);
   const [ixReads, ncReads] = ['interactLog', 'captureLog'].map(perFrame); // task 3.15
+  const birthReads = perFrame('particleBirths'); // task 13.1
   // The commands the page sends (wasmSetBath, wasmSetGamma, the preset selector,
   // the Spark button, trap and impulse by atom id), timestamped at their frame.
   const replies = c.commands.map((m) => {
@@ -110,8 +111,7 @@ export async function workerLeg(c, log) {
   const interacts = (await Promise.all(ixReads)).flatMap(interactRows);
   const captures = (await Promise.all(ncReads)).flatMap(captureRows);
   const particles = (await Promise.all(particleReads)).flatMap((r, k) => particleRows(k + 1, r));
-  const tracks = (await Promise.all(trackReads)).flatMap((r, k) => trackRows(k + 1, r));
-  const rays = (await Promise.all(rayReads)).flatMap((r, k) => rayRows(k + 1, r));
+  const [tracks, rays, births] = await Promise.all([[trackReads, trackRows], [rayReads, rayRows], [birthReads, birthRows]].map(async ([p, rowsOf]) => (await Promise.all(p)).flatMap((r, k) => rowsOf(k + 1, r)))); // prettier-ignore
   // Mirror the final snapshot into SimState through the page path and count again.
   await mirrorFrame(bridge, SimState, c.frames);
   // Named as the kernel counts them: a transmuted atom by its Z (subatomic task 1.14).
@@ -144,6 +144,7 @@ export async function workerLeg(c, log) {
     born: encodeRows(born.map(([slot, pid]) => [slot, pid])),
     tracks: encodeRows(tracks),
     rays: encodeRows(rays),
+    births: encodeRows(births),
   };
   return { hash, products, mirror, applied, late, ignition: ig ?? null, ...snap };
 }

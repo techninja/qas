@@ -36,7 +36,7 @@ import { cliInteracts } from './interact.js';
 import { cliCaptures } from './capture.js';
 import { cliLedger } from './ledger.js';
 import { cliBorn, cliParticleRefusals, cliParticles } from './particles.js';
-import { cliRays, cliTracks } from './tracks.js';
+import { cliBirths, cliRays, cliTracks } from './tracks.js';
 import { wasmLeg } from './caseLegWasm.js';
 import { workerLeg } from './caseLegWorker.js';
 const root = new URL('../../', import.meta.url);
@@ -52,13 +52,14 @@ export const BIN =
  * 3.2); `particles` every frame's particle rows (`--particles` P lines) and
  * `particleRefusals` the `[particle]` lines (task 3.5); `born` the BORN
  * lines (task 3.21); `tracks` and `rays` every frame's TV and PR lines
- * (`--tracks`, task 3.27); `interacts` and `captures` every IX and NC line
- * (`--events`, task 3.15). Everything is read from stderr.
- * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][], decays: number[][], interacts: number[][], captures: number[][], particles: number[][], particleRefusals: any[][], born: number[][], tracks: number[][], rays: number[][]}>}
+ * (`--tracks`, task 3.27); `births` every PB line (`--births`, task 13.1);
+ * `interacts` and `captures` every IX and NC line (`--events`, task 3.15).
+ * Everything is read from stderr.
+ * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][], decays: number[][], interacts: number[][], captures: number[][], particles: number[][], particleRefusals: any[][], born: number[][], tracks: number[][], rays: number[][], births: number[][]}>}
  */
 export async function cliLeg(c, bin = BIN) {
   const args = [c.scene, String(c.frames), '--state-hash', '--molecules', '--no-timing'];
-  args.push('--events', '--comp', '--ledger', '--particles', '--tracks');
+  args.push('--events', '--comp', '--ledger', '--particles', '--tracks', '--births');
   if (c.seed !== null) args.push('--seed', String(c.seed));
   if (c.preset) args.push('--config', c.preset);
   if (c.sparkAt !== null) args.push('--spark-at', String(c.sparkAt));
@@ -86,6 +87,7 @@ export async function cliLeg(c, bin = BIN) {
       born: cliBorn(err),
       tracks: cliTracks(err),
       rays: cliRays(err),
+      births: cliBirths(err),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -3,8 +3,9 @@
  * on (split from `composition.js`, subatomic-expansion task 3.27): after
  * each step, the Composition_Events, the Energy-ledger row (task 3.1), the
  * Decay_Events (3.2), the particle buffer (3.5), the Interaction_ (3.9) and
- * Capture_Events (3.23), and the track vertices and Photon_Rays (3.27), as
- * the CLI prints its CE, LG, DE, P, IX, NC, TV and PR lines.
+ * Capture_Events (3.23), the track vertices and Photon_Rays (3.27), and the
+ * Particle_Births (13.1), as the CLI prints its CE, LG, DE, P, IX, NC, TV,
+ * PR and PB lines.
  * @module scripts/parity/wasmFrame
  */
 import { chunkRows } from './rows.js';
@@ -12,7 +13,7 @@ import { decayRows } from './decay.js';
 import { particleRows } from './particles.js';
 import { interactRows } from './interact.js';
 import { captureRows } from './capture.js';
-import { rayRows, trackRows } from './tracks.js';
+import { birthRows, rayRows, trackRows } from './tracks.js';
 
 /** Composition_Event row length (`composition_api::COMP_EVENT_STRIDE`). */
 const EVENT_STRIDE = 10;
@@ -27,6 +28,7 @@ export const frameRows = () => ({
   captures: [],
   tracks: [],
   rays: [],
+  births: [],
 });
 
 /**
@@ -44,4 +46,5 @@ export function readFrame(w, frame, r) {
   r.captures.push(...captureRows(w.wasm_capture_log?.()));
   r.tracks.push(...trackRows(frame, w.get_track_verts?.()));
   r.rays.push(...rayRows(frame, w.get_photon_rays?.()));
+  r.births.push(...birthRows(frame, w.get_particle_births?.()));
 }

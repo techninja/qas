@@ -233,6 +233,8 @@ struct Outcome {
     tv: Vec<String>,
     pr: Vec<String>,
     track_stats: wasm_kernel::physics::tracks::TrackStats,
+    /// The `PB` lines of every frame (`--births`, task 13.1).
+    pb: Vec<String>,
     queue: Vec<PendingOp>,
     stats: CompStats,
     ext_work: u64,
@@ -333,6 +335,15 @@ fn track_lines(st: &State) -> (Vec<String>, Vec<String>) {
         .collect())
 }
 
+/// The CLI's `PB` lines of the last frame (`output.rs::print_births`, task 13.1).
+fn pb_lines(st: &State) -> Vec<String> {
+    use wasm_kernel::physics::tracks::{births, BIRTH_STRIDE};
+    births(st).chunks_exact(BIRTH_STRIDE).map(|b| {
+        let kind = Kind::from_code(b[1] as u8).map_or("?", Kind::name);
+        format!("PB\t{}\t{}\t{kind}\t{:e}\t{:e}\t{:e}\t{:e}", st.frame_count, b[0] as u64, b[2], b[3], b[4], b[5])
+    }).collect()
+}
+
 /// The CLI's `P` lines of the last frame (`output.rs::print_particles`, task 3.5).
 fn p_lines(st: &State) -> Vec<String> {
     (0..st.particles.n).map(|i| {
@@ -359,7 +370,7 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
     let (mut ce, mut events_bits, mut rejected, mut lg) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let (mut de, mut decay_bits) = (Vec::new(), Vec::new());
     let (mut p, mut particle_rejected, mut ix, mut nc) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    let (mut tv, mut pr) = (Vec::new(), Vec::new());
+    let (mut tv, mut pr, mut pb) = (Vec::new(), Vec::new(), Vec::new());
     let mut next = 0;
     for k in 0..c.frames {
         while let Some((_, cmd)) = c.cmds.get(next).filter(|t| t.0 <= k) {
@@ -392,6 +403,7 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
         let (v, r) = track_lines(&st);
         tv.extend(v);
         pr.extend(r);
+        pb.extend(pb_lines(&st));
     }
     let atoms = st.slots.iter().flat_map(|&i| bits(&st.atoms[i * ATOM_STRIDE..(i + 1) * ATOM_STRIDE])).collect();
     let out = Outcome {
@@ -418,6 +430,7 @@ fn replay(c: &Case) -> Result<(Outcome, Vec<String>), String> {
         tv,
         pr,
         track_stats: st.tracks.stats,
+        pb,
         born: atom_add::born_rows(&st).chunks_exact(2).map(|r| format!("BORN\t{}\t{}", r[0] as u64, r[1] as u64)).collect(),
         queue: st.pending_ops[..st.n_pending].to_vec(),
         stats: st.comp_stats,
@@ -449,7 +462,7 @@ fn commands_json(c: &Case) -> String {
 /// The argv of the case, with the Commands_File at `file`.
 fn argv(c: &Case, file: &str) -> Vec<String> {
     let mut a: Vec<String> = [c.scene, &c.frames.to_string(), "--atoms", "--events", "--comp", "--ledger", "--particles",
-                              "--tracks", "--state-hash", "--no-timing"]
+                              "--tracks", "--births", "--state-hash", "--no-timing"]
         .iter().map(|s| s.to_string()).collect();
     if let Some(s) = c.seed { a.extend(["--seed".into(), s.to_string()]); }
     if let Some(p) = c.preset { a.extend(["--config".into(), p.to_string()]); }
@@ -497,7 +510,7 @@ proptest! {
                                      ("events", a.events_bits == b.events_bits), ("rejections", a.rejected == b.rejected),
                                      ("Decay_Log", a.decay_bits == b.decay_bits), ("particles", a.p == b.p),
                                      ("captures", a.nc == b.nc), ("track vertices", a.tv == b.tv),
-                                     ("Photon_Rays", a.pr == b.pr)] {
+                                     ("Photon_Rays", a.pr == b.pr), ("Particle_Births", a.pb == b.pb)] {
                     prop_assert!(same, "{name} differs between two in-process runs of {c:?}");
                 }
                 prop_assert!(a == b, "two in-process runs of {c:?} differ");
@@ -543,6 +556,7 @@ proptest! {
                 prop_assert_eq!(with_prefix(&err, "NC\t"), m.nc, "NC lines: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "TV\t"), m.tv, "TV lines: qas_sim {:?}", args);
                 prop_assert_eq!(with_prefix(&err, "PR\t"), m.pr, "PR lines: qas_sim {:?}", args);
+                prop_assert_eq!(with_prefix(&err, "PB\t"), m.pb, "PB lines: qas_sim {:?}", args);
             }
         }
     }
@@ -624,9 +638,14 @@ fn a_capture_case_matches_the_cli() {
     assert!(m.nc[0].starts_with("NC\t0\t0\tneutron\t2\t1\t0\t1\t1\t"), "{}", m.nc[0]);
     assert!(m.nc[1].starts_with("NC\t0\t1\tproton\t6\t17\t18\t18\t18\t"), "{}", m.nc[1]);
     assert_eq!((m.capture_stats.captured, m.capture_stats.protons), (2, 1));
-    for (p, want) in [("NC\t", &m.nc), ("CE\t", &m.ce), ("P\t", &m.p), ("LG\t", &m.lg), ("TV\t", &m.tv), ("PR\t", &m.pr)] {
+    for (p, want) in [("NC\t", &m.nc), ("CE\t", &m.ce), ("P\t", &m.p), ("LG\t", &m.lg), ("TV\t", &m.tv), ("PR\t", &m.pr),
+                      ("PB\t", &m.pb)] {
         assert_eq!(&with_prefix(&err, p), want, "{p} lines");
     }
+    // Task 13.1: the two spawns at frame 0 are frame 1's first births, and
+    // each capture's γ ray is born too.
+    assert!(m.pb.len() >= 4 && m.pb[0].starts_with("PB\t1\t0\tneutron\t") && m.pb[1].starts_with("PB\t1\t1\tproton\t"),
+            "{:?}", m.pb);
     assert_eq!(with_prefix(&err, "HASH\t"), vec![format!("HASH\t{:016x}", m.hash)]);
     assert!(m.ce.iter().any(|l| l.contains("\tnucleonCapture\t")), "{:?}", m.ce);
 }

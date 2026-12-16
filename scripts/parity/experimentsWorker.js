@@ -12,8 +12,8 @@
  * composition op script (`composition.js`) as `tickle` Commands by atom id
  * (`idBase` + load slot, as caseLegWorker.js), stamped at their frames, and
  * the spawn script (`particles.js`, task 3.5) as `particle` Commands, and a
- * `compEvents`, a `ledger`, a `decayLog`, a `particles` read and (task 3.27)
- * `trackVerts` and `photonRays` reads stamped at every frame 1…N, so every
+ * `compEvents`, a `ledger`, a `decayLog`, a `particles` read, (task 3.27)
+ * `trackVerts` and `photonRays` and (task 13.1) `particleBirths` reads stamped at every frame 1…N, so every
  * Composition_Event, Energy-ledger row (task 3.1), Decay_Event (task 3.2, under the `decayScale` the
  * CLI's `--decay-scale` gives, or the scene's own clock, task 3.11, as the `decayInfo` read finds it),
  * particle row, track vertex and Photon_Ray of the run is collected. Its final composition comes from the last
@@ -32,7 +32,7 @@ import { interactRows } from './interact.js';
 import { XS_SCALE, captureRows } from './capture.js';
 import { ledgerRows } from './ledger.js';
 import { particleRows, particleScript } from './particles.js';
-import { rayRows, trackRows } from './tracks.js';
+import { birthRows, rayRows, trackRows } from './tracks.js';
 import { BORN_ID_BASE } from '../../src/sim/simCoreState.js';
 
 const TIMED = new Set(['spark', 'photolysis', 'thermal_pulse']);
@@ -76,6 +76,7 @@ async function runOne(id, N, config) {
   // The particle buffer after every frame (task 3.5), read before that frame's spawns as the
   // CLI prints its P lines; then the CLI's `--particle` spawns, after their frame's tickles.
   const particleReads = perFrame('particles');
+  const birthReads = perFrame('particleBirths'); // task 13.1: a spawn at k is frame k + 1's birth
   const spawns = layer ? particleScript(N) : [];
   for (const { atFrame, type, ...s } of spawns) client.request(type, s, { atFrame });
   // The CLI's `--decay-scale f:s` (3.2, 3.23) after its frame's spawns; none on a scene clock (3.11).
@@ -103,6 +104,7 @@ async function runOne(id, N, config) {
   const rowsOf = [interactRows, captureRows, (r, k) => trackRows(k + 1, r), (r, k) => rayRows(k + 1, r)];
   const [interacts, captures, tracks, rays] = await Promise.all(late.map(async (p, i) => (await Promise.all(p)).flatMap(rowsOf[i]))); // prettier-ignore
   const particles = (await Promise.all(particleReads)).flatMap((r, k) => particleRows(k + 1, r));
+  const births = (await Promise.all(birthReads)).flatMap((r, k) => birthRows(k + 1, r));
   // Mirror the final snapshot into SimState through the page path and count again.
   await new Promise((r) => setTimeout(r, 50));
   bridge.stepPhysicsWasm();
@@ -134,7 +136,7 @@ async function runOne(id, N, config) {
         ...compPart,
         decayScale: ds,
         comp,
-        ...Object.fromEntries(Object.entries({ events, ledger, decays, particles, interacts, captures, tracks, rays }).map(([k, r]) => [k, encodeRows(r)])), // prettier-ignore
+        ...Object.fromEntries(Object.entries({ events, ledger, decays, particles, interacts, captures, tracks, rays, births }).map(([k, r]) => [k, encodeRows(r)])), // prettier-ignore
         born: born.map(([slot, pid]) => [slot, pid]),
       }),
   );

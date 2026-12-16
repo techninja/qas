@@ -35,6 +35,8 @@
  * lines, `get_particles`, worker `particles` reads; task 3.5); every frame's
  * track vertices and Photon_Rays (TV and PR lines, `get_track_verts` and
  * `get_photon_rays`, worker `trackVerts` and `photonRays` reads; task 3.27);
+ * every frame's Particle_Births (PB lines, `get_particle_births`, worker
+ * `particleBirths` reads; task 13.1, the Property 6 and 7 extension);
  * every Interaction_Event and Capture_Event (IX and NC lines,
  * `wasm_interact_log` and `wasm_capture_log`, worker `interactLog` and
  * `captureLog` reads; task 3.15, which closes the gaps tasks 3.9 and 3.23
@@ -120,6 +122,7 @@ const plain = (leg, slots = null) => ({
   born: decodeRows(leg.born),
   tracks: decodeRows(leg.tracks ?? []),
   rays: decodeRows(leg.rays ?? []),
+  births: decodeRows(leg.births ?? []), // task 13.1
 });
 
 // Feature: subatomic-expansion, Property 6: CLI, Wasm, and Worker give bitwise-equal results
@@ -130,7 +133,7 @@ test(
   async (t) => {
     const slotsOf = new Map(scenes().map((s) => [s.id, s.slots]));
     const t0 = performance.now();
-    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, interacts: 0, captures: 0, particles: 0, spawns: 0, beams: 0, nucleons: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0 }; // prettier-ignore
+    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, interacts: 0, captures: 0, particles: 0, spawns: 0, beams: 0, nucleons: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0, births: 0 }; // prettier-ignore
     await fc.assert(
       fc.asyncProperty(compCaseArb(scenes()), async (c) => {
         const { cli, wasm, worker } = await runCase(c);
@@ -174,6 +177,7 @@ test(
           born: stats.born + cli.born.length,
           tracks: stats.tracks + cli.tracks.length, // task 3.27
           rays: stats.rays + cli.rays.length,
+          births: stats.births + cli.births.length, // task 13.1
         });
       }),
       { numRuns: 32, seed: envSeed('QAS_P6_SEED') },
@@ -186,7 +190,7 @@ test(
         `${stats.interacts} Interaction_Events, ${stats.captures} Capture_Events, ` +
         `${stats.spawns} particles spawned, ${stats.beams} beams (${stats.nucleons} nucleons), ` +
         `${stats.particles} particle rows, ${stats.born} atoms born, ` +
-        `${stats.tracks} track vertices, ${stats.rays} Photon_Rays, ${stats.rejected} rejected ops`,
+        `${stats.tracks} track vertices, ${stats.rays} Photon_Rays, ${stats.births} Particle_Births, ${stats.rejected} rejected ops`,
     );
   },
 );
@@ -245,6 +249,8 @@ test(
     );
     // The α's vertices ([frame, id, x, y, z, ke, flags]) and its live rows at frame ends.
     const id = wasm.replies[1];
+    // Task 13.1: spawned before frame 1, the α is frame 1's first Particle_Birth on every leg.
+    assert.deepEqual(cli.births[0], [1, id, 3, 1, 100, 1000, 0]);
     const verts = cli.tracks.filter((r) => r[1] === id);
     const frames = [...new Set(verts.map((r) => r[0]))];
     const live = cli.particles.filter((r) => r[1] === id).map((r) => r[0]);

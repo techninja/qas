@@ -81,6 +81,7 @@ function compCheck(w, cliOut) {
     captures: decodeRows(w.captures ?? []), // task 3.23
     tracks: decodeRows(w.tracks ?? []), // task 3.27
     rays: decodeRows(w.rays ?? []),
+    births: decodeRows(w.births ?? []), // task 13.1
   };
   return compMismatch({ ...w, ...rows }, cliOut);
 }

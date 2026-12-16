@@ -2,11 +2,13 @@
  * Track vertex and Photon_Ray parity helpers (subatomic-expansion task
  * 3.27): the TV and PR readers return the kernel rows bit for bit, a
  * differing row is named, `compMismatch` and `legsCompMismatch` compare the
- * two parts, and the worker reads are not logged.
+ * two parts, and the worker reads are not logged. Task 13.1 adds the PB
+ * reader and the births part.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cliRays, cliTracks, rayMismatch, rayRows, trackMismatch, trackRows } from './tracks.js';
+import { birthMismatch, birthRows, cliBirths } from './tracks.js';
 import { compMismatch, legsCompMismatch } from './compareComp.js';
 import { PARTICLE_READS } from '../../src/sim/simCoreParticleCmds.js';
 
@@ -52,6 +54,28 @@ test('the TV and PR lines read back to the kernel rows; a difference is named', 
   );
   assert.equal(compMismatch({ ...leg, tracks: [[3, ...vert]], rays: [[3, ...ray]] }, cli), null);
   assert.match(legsCompMismatch({ tracks: [[3, ...vert]] }, { Wasm_Build: { tracks: off } }), /^Wasm_Build tracks row 0/); // prettier-ignore
-  for (const r of ['trackVerts', 'photonRays', 'trackInfo'])
+  for (const r of ['trackVerts', 'photonRays', 'particleBirths', 'trackInfo'])
     assert.ok(PARTICLE_READS.includes(r), r);
+});
+
+// Task 13.1: the births part. A birth row is [frame, id, kind code, ke, x, y, z].
+const birth = [5, 4, 2.53e-5, 999.8000000000001, 377.2, -0.4];
+const pb = `PB\t2\t5\tneutron\t${birth
+  .slice(2)
+  .map((x) => x.toExponential())
+  .join('\t')}`;
+
+test('the PB lines read back to the kernel rows with the kind by code; a difference is named', () => {
+  const err = ['A\t1\t0\tH', tv, pb, 'HASH\t00ff'].join('\n');
+  assert.deepEqual(cliBirths(err), [[2, ...birth]]);
+  assert.deepEqual(birthRows(2, Float64Array.from(birth)), [[2, ...birth]]);
+  assert.deepEqual(birthRows(1, undefined), [], 'an older build has no rows');
+  assert.equal(birthMismatch(birthRows(2, birth), err), null);
+  const late = [[3, ...birth]];
+  assert.match(birthMismatch(late, err), /^Particle_Birth row 0 \(1 vs 1 rows\): 3 5 4/);
+  const leg = { comp: [[0, 1, 0, 1, 0, 0]], events: [], rejections: [], births: late };
+  const cli = `A\t1\t0\tH\t0\t0\t0\t0\t0\t0\t0\t1\t0\t1\t0\t1H\t0\n${pb}`;
+  assert.match(compMismatch(leg, cli), /^Particle_Birth row 0/);
+  assert.equal(compMismatch({ ...leg, births: [[2, ...birth]] }, cli), null);
+  assert.match(legsCompMismatch({ births: [[2, ...birth]] }, { Sim_Worker: { births: late } }), /^Sim_Worker births row 0/); // prettier-ignore
 });
