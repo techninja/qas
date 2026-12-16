@@ -26,7 +26,7 @@ import { closePanel, setState } from './floatingPanelPlace.js';
 import { onHandleKey } from './floatingPanelDrag.js';
 
 /** @typedef {import('./floatingPanelPlace.js').PanelHost & { label: string, icon: string,
- *   closable: boolean, render: () => unknown }} ButtonHost */
+ *   closable: boolean, reopenHint: string, render: () => unknown }} ButtonHost */
 /** @typedef {import('#utils/panelState.js').PanelState} PanelState */
 
 /** Keyed so a name change mounts a fresh `app-icon` (it resolves once). @param {string} name */
@@ -126,7 +126,7 @@ export const headButtons = (host) => html`
         class="fp-btn fp-act fp-close"
         data-fp-close
         aria-label="${`Close ${host.label}`}"
-        title="${`Close ${host.label} (reopen it from the toolbar's Panels menu)`}"
+        title="${`Close ${host.label} (reopen it from ${host.reopenHint})`}"
         onclick="${onClose}"
       >
         ${glyph('close')}

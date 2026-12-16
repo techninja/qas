@@ -194,7 +194,10 @@
           show them all (sandboxPanelsHide.js). Each header has a grip, direct
           collapse / open / dock buttons, and a close button (`closable`); a
           closed panel stays closed across loads until the toolbar's Panels
-          menu reopens it (task 29.3, sandboxPanelsMenu.js).
+          menu reopens it (task 29.3, sandboxPanelsMenu.js). The
+          Radiation_Analysis panel is not here: the toolbar's Analysis toggle
+          adds it on open and removes it on close (subatomic task 13.17,
+          sandboxRadiationAnalysis.js).
         -->
         <floating-panel id="panelInspector" panel-id="inspector" label="Inspector" icon="panel-inspector" closable state="bar" x="9999" y="66">
           <p id="inspSummary" data-fp-summary class="min-w-0 truncate text-xs text-slate-300">Tap an atom to inspect it</p>

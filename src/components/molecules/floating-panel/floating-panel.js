@@ -78,6 +78,8 @@ export default define({
   icon: '',
   /** Show the close button in every state: it closes the panel (Req 40.2, 40.4). */
   closable: false,
+  /** Where the close button's tooltip says the panel reopens (a toggle-owned panel names its toggle). */
+  reopenHint: "the toolbar's Panels menu",
   /** Closed: hidden until reopened; persisted, and its dock slot freed (Req 40.4). */
   closed: { value: false, reflect: true, observe: redock },
   state: { value: (_host, v) => normalizePanelState(v), reflect: true, observe: redock },

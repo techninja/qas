@@ -3,15 +3,18 @@
  * off by default; the toolbar's `chamber` action flips `SimState.view.cloudChamber`
  * (which `persistView` writes to `ui.view`) and mirrors it into every
  * `<app-toolbar>`'s `cloudChamber`; other actions do nothing; the view is in
- * effect only with the Subatomic_Layer on; the unbind stops it.
- * **Validates: Requirements 34.9**
+ * effect only with the Subatomic_Layer on; the unbind stops it; while on it
+ * holds the Radiation_Analysis store (task 13.17, OD26).
+ * **Validates: Requirements 34.9, 44.7**
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import SimState from '#store/SimState.js';
 import { chamberView } from '#sim/rendererTracks.js';
 import { CHAMBER_ACTION, bindCloudChamber, cloudChamberOn } from './sandboxCloudChamber.js';
-import { setCloudChamber, syncCloudChamber } from './sandboxCloudChamber.js';
+import { CHAMBER_HOLD, setCloudChamber, syncCloudChamber } from './sandboxCloudChamber.js';
+import { radiationStoreStatus } from '#sim/radiationStore.js';
+import { trackListenerCount } from '#sim/snapshotTick.js';
 
 /** A document with `n` toolbars that hears bubbling `toolbar-action` events. */
 function page(n = 2) {
@@ -66,4 +69,16 @@ test('a restored "on" shows at bind; with the layer off it stays stored but is n
   assert.equal(bars[0].writes, writes, 'an unchanged value is not written');
   assert.equal(setCloudChamber(false, doc), false);
   assert.equal(SimState.view.cloudChamber, false);
+});
+
+test('the toggle holds the Radiation_Analysis store while on, and releases it when off (task 13.17)', () => {
+  const { doc } = page(1);
+  const before = trackListenerCount();
+  assert.equal(radiationStoreStatus().subscribed, false);
+  setCloudChamber(true, doc);
+  assert.deepEqual([radiationStoreStatus().reasons, trackListenerCount()], [[CHAMBER_HOLD], before + 1]); // prettier-ignore
+  setCloudChamber(true, doc);
+  assert.equal(trackListenerCount(), before + 1, 'held once');
+  setCloudChamber(false, doc);
+  assert.deepEqual([radiationStoreStatus().subscribed, trackListenerCount()], [false, before]);
 });

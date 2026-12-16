@@ -15,9 +15,14 @@
  *   usual, so a stored "on" never blanks a scene without the layer.
  * - No work while off: a toggle press and the initial sync only; nothing
  *   runs per frame here.
+ * - Store (task 13.17, OD26): while the toggle is on it holds the
+ *   Radiation_Analysis store (`radiationStore.js`, reason `'chamber'`), whose
+ *   Track_Index a tap in the chamber view picks from (task 13.22); with the
+ *   layer off no delivery arrives, so the hold does no work.
  * @module pages/sandbox/sandboxCloudChamber
  */
 import { viewSettings } from '#sim/renderView.js';
+import { holdRadiationStore, releaseRadiationStore } from '#sim/radiationStore.js';
 
 /** The toolbar item key and its `toolbar-action`. */
 export const CHAMBER_ACTION = 'chamber';
@@ -25,12 +30,17 @@ export const CHAMBER_ACTION = 'chamber';
 /** The stored preference (the toggle), whatever the layer. */
 export const cloudChamberOn = () => Boolean(/** @type {any} */ (viewSettings()).cloudChamber);
 
+/** The Radiation_Analysis store's hold reason while the toggle is on. */
+export const CHAMBER_HOLD = 'chamber';
+
 /**
- * Mirror the preference into every `<app-toolbar>` of `doc` (only a changed value is written).
+ * Mirror the preference into every `<app-toolbar>` of `doc` (only a changed
+ * value is written) and into the store's hold.
  * @param {Document} [doc]
  */
 export function syncCloudChamber(doc = document) {
   const on = cloudChamberOn();
+  (on ? holdRadiationStore : releaseRadiationStore)(CHAMBER_HOLD);
   for (const el of doc.querySelectorAll('app-toolbar')) {
     const tb = /** @type {HTMLElement & { cloudChamber?: boolean }} */ (el);
     if (tb.cloudChamber !== on) tb.cloudChamber = on;

@@ -42,3 +42,5 @@
 @import '../components/organisms/app-toolbar/app-toolbar-audio.css';
 @import '../components/organisms/developer-drawer/developer-drawer.css';
 @import '../components/organisms/developer-drawer/developer-drawer-readout.css';
+/* The Radiation_Analysis panel's content (subatomic task 13.17) */
+@import '../components/organisms/radiation-analysis/radiation-analysis.css';
