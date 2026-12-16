@@ -1,29 +1,33 @@
 /**
  * The Radiation_Channel's page wiring (subatomic-expansion tasks 13.10,
- * 13.12; design Component 21) over the fake AudioContext and a recording sim
- * client: after the first, each Radiation_Delivery (`notifyTrackDelivery`)
- * sounds one voice per Particle_Birth on the radiation channel, in the
- * Snapshot reader's key; the first delivery after an enable, a scene load or
- * a reset (a new epoch) plays nothing and fades what sounds; with the
- * Subatomic_Layer off or audio off nothing sounds, and with audio off no
- * engine and no AudioContext is made; the voices follow the master fader,
- * the Calm_Preset cap and Reset mix through the channel; and the audio posts
- * no Command.
+ * 13.12, 13.13; design Components 21, 22) over the fake AudioContext and a
+ * recording sim client: after the first, each Radiation_Delivery
+ * (`notifyTrackDelivery`) sounds one voice per Particle_Birth on the
+ * radiation channel, in the Snapshot reader's key; the first delivery after
+ * an enable, a scene load or a reset (a new epoch) plays nothing and fades
+ * what sounds; with the Subatomic_Layer off or audio off nothing sounds, and
+ * with audio off no engine and no AudioContext is made; the voices follow
+ * the master fader, the Calm_Preset cap and Reset mix through the channel; a
+ * free neutron's decay plays no motif, its proton and electron voices; the
+ * Snapshots (`notifySnapshot`) give a Composition_API +p its glide after
+ * the wait, under the same gates; and the audio posts no Command.
  *
- * **Validates: Requirements 36.2, 36.5, 37.5, 37.6, 37.7**
+ * **Validates: Requirements 36.2, 36.5, 37.5, 37.6, 37.7, 38.4, 39.1, 39.6**
  */
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSimClient } from '#sim/simClient.js';
 import { bridge } from '#sim/wasmBridgeState.js';
-import { notifyTrackDelivery } from '#sim/snapshotTick.js';
+import { notifySnapshot, notifyTrackDelivery } from '#sim/snapshotTick.js';
 import { createAudioEngine } from '#utils/audioEngine.js';
 import { createAudioMixer } from '#utils/audioMixer.js';
 import { audioEngine } from '#utils/audioSynth.js';
 import { fakeAudioContext, lastTarget, nodesOf } from '#utils/audioTestKit.js';
 import { freqToNote } from '#utils/audioScale.js';
 import { STEAL_FADE } from '#utils/audioTone.js';
-import { bindRadiationAudio, radiationAudioStats } from './sandboxAudioRadiation.js';
+import { compSnapshot, decayRow, delivery } from '#utils/audioTransmuteKit.js';
+import { FLUSH_MS, bindRadiationAudio, radiationAudioStats } from './sandboxAudioRadiation.js';
+import { transmuteAudioState, transmuteAudioStats } from './sandboxAudioRadiation.js';
 
 let unbind = () => {};
 afterEach(() => {
@@ -49,13 +53,15 @@ function setup(state = { audio: true, layer: true, starts: 0 }, key = 'C') {
   const engine = createAudioEngine({ createContext: () => ctx, softStart: 0 });
   engine.enable();
   let made = 0;
+  const timers = /** @type {(() => void)[]} */ ([]);
   unbind = bindRadiationAudio({
     ...{ engine: () => (made++, engine), on: () => state.audio, layer: () => state.layer },
     ...{ view: () => null, consonance: () => ({ scale: 'pentatonic', key }) },
     starts: () => state.starts ?? 0,
+    defer: (fn) => void timers.push(fn),
   });
   const pings = () => nodesOf(ctx, 'oscillator');
-  return { state, posted, ctx, engine, pings, made: () => made };
+  return { state, posted, ctx, engine, pings, timers, made: () => made };
 }
 
 test('after the first, each delivery sounds one voice per birth on the radiation channel, in the key; no Command', () => {
@@ -143,4 +149,73 @@ test('the voices follow the master fader, the Calm_Preset cap and Reset mix thro
   assert.equal(lastTarget(s.engine.bus.master.gain), 0.4, 'the master fader');
   notifyTrackDelivery(gammas(1, 4));
   assert.deepEqual([s.pings().length, s.posted], [3, []]);
+});
+
+test("a free neutron's decay plays no motif; its proton and electron are Radiation_Voices", () => {
+  const s = setup();
+  const free = decayRow({ frame: 5, slot: -1, z0: 0, n0: 1, z1: 1, n1: 0, mode: 1, parent_particle: 42 }); // prettier-ignore
+  const births = [[43, 5, 300, 1000, 600, 0], [44, 1, 400, 1000, 600, 0]]; // prettier-ignore
+  notifyTrackDelivery(gammas(1));
+  notifyTrackDelivery(/** @type {any} */ (delivery([free], { frame: 5, births })));
+  assert.deepEqual([radiationAudioStats()?.voices, transmuteAudioStats()?.gestures], [2, 0]);
+  assert.deepEqual([s.timers.length, s.posted], [0, []], 'nothing waits; no Command');
+});
+
+test('the Snapshots: a Composition_API +p glides I → Xe after the wait; the gates hold for the Snapshots too', () => {
+  const s = setup();
+  const radiation = s.engine.bus.channel.radiation;
+  const feeds = (/** @type {any} */ n) => n === radiation || (n.outputs ?? []).some(feeds);
+  notifySnapshot(/** @type {any} */ (compSnapshot([[3, 53, 74]], 9)));
+  notifySnapshot(/** @type {any} */ (compSnapshot([[3, 54, 74]], 10)));
+  assert.deepEqual(
+    [s.pings().length, s.timers.length, FLUSH_MS],
+    [0, 1, 50],
+    'it waits for a delivery',
+  );
+  s.ctx.currentTime = 0.1;
+  s.timers.shift()?.();
+  assert.equal(transmuteAudioStats()?.lifts, 1);
+  assert.ok(s.pings().length > 0 && s.pings().every(feeds), 'a glide on the radiation channel');
+  // A late first delivery is silent for its own decays and keeps the waiting +n.
+  notifySnapshot(
+    /** @type {any} */ (
+      compSnapshot(
+        [
+          [3, 54, 75],
+          [4, 1, 2],
+        ],
+        11,
+      )
+    ),
+  );
+  const beta = decayRow({ slot: 4, z0: 1, n0: 2, z1: 2, n1: 1, mode: 1 });
+  notifyTrackDelivery(/** @type {any} */ (delivery([beta], { frame: 11 })));
+  notifySnapshot(
+    /** @type {any} */ (
+      compSnapshot(
+        [
+          [3, 54, 75],
+          [4, 2, 1],
+        ],
+        12,
+      )
+    ),
+  );
+  s.ctx.currentTime = 0.5;
+  while (s.timers.length) s.timers.shift()?.();
+  assert.deepEqual([transmuteAudioStats()?.graces, transmuteAudioStats()?.gestures], [1, 2], 'the +n sounds, the first delivery\'s β⁻ does not'); // prettier-ignore
+  s.state.layer = false;
+  notifySnapshot(/** @type {any} */ (compSnapshot([[3, 53, 74]], 13)));
+  s.state.layer = true;
+  notifySnapshot(/** @type {any} */ (compSnapshot([[3, 54, 74]], 14)));
+  s.state.starts = 1;
+  notifySnapshot(/** @type {any} */ (compSnapshot([[3, 53, 74]], 15)));
+  s.state.audio = false;
+  notifySnapshot(/** @type {any} */ (compSnapshot([[3, 54, 74]], 16)));
+  assert.deepEqual([transmuteAudioStats()?.gestures, transmuteAudioState()?.sounding, s.timers.length], [2, 0, 0], 'layer off, an enable, audio off: nothing'); // prettier-ignore
+  unbind();
+  const off = setup({ audio: false, layer: true, starts: 0 });
+  for (let f = 0; f < 3; f++)
+    notifySnapshot(/** @type {any} */ (compSnapshot([[3, 53 + f, 74]], f)));
+  assert.deepEqual([off.pings().length, off.made(), off.posted], [0, 0, []]);
 });
