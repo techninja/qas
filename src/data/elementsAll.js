@@ -7,15 +7,21 @@
  * Jmol CPK colour, the Pyykkö–Atsumi single-bond covalent radius r1 in pm, and for an
  * element Jmol gives no colour (Z 110–118) the Unsupported_Fallback grey with the note
  * "no standard colour". Display data only: an element with no Element_Table row keeps
- * the inert Unsupported_Fallback physics (Req 28.7). Rows: Z 1–54 (periods 1–5) in
- * elementsAllP1to5.js, Z 55–118 (periods 6–7) in elementsAllP6to7.js.
+ * the inert Unsupported_Fallback physics (Req 28.7). Each row also holds the element’s
+ * Placement_Default (task 13.7, Req 43.1): the N of the nuclide a placed atom gets and the
+ * rule that chose it, `abundant`, `measured` or `natural` (scripts/tables/elements/
+ * placement.js), served as `PLACE`. Rows: Z 1–54 (periods 1–5) in elementsAllP1to5.js,
+ * Z 55–118 (periods 6–7) in elementsAllP6to7.js.
  * @module data/elementsAll
  */
 import { ROWS_P1_TO_5 } from './elementsAllP1to5.js';
 import { ROWS_P6_TO_7 } from './elementsAllP6to7.js';
 
 /** Column of each field in an `ELEMENTS_ALL` row; `NOTE` only where there is one. */
-export const COL = Object.freeze({ Z: 0, SYMBOL: 1, NAME: 2, COLOR: 3, RADIUS_PM: 4, NOTE: 5 });
+export const COL = Object.freeze({
+  ...{ Z: 0, SYMBOL: 1, NAME: 2, COLOR: 3, RADIUS_PM: 4 },
+  ...{ PLACE_N: 5, PLACE_REASON: 6, NOTE: 7 },
+});
 /** The colour of an element with no standard colour (Req 28.2). */
 export const FALLBACK_GREY = '#94a3b8';
 /** The note of such an element. */
@@ -39,8 +45,25 @@ export const SOURCES = Object.freeze({
     doi: '10.1002/chem.200800987',
     file: 'scripts/tables/elements/pyykko2009.csv',
   }),
+  place: Object.freeze({
+    citation: 'NUBASE2020 and AME2020, through the committed Full_Tier',
+    file: 'reference/nuclides.full.v1.json',
+    rules: 'scripts/tables/elements/placement.js',
+  }),
 });
 /** The 118 Element_Display_Records in Z order: row Z − 1 is element Z. */
 export const ELEMENTS_ALL = Object.freeze(
   [...ROWS_P1_TO_5, ...ROWS_P6_TO_7].map((r) => Object.freeze(r)),
 );
+/**
+ * The Placement_Default of each element in Z order (row Z − 1): the nuclide (N, A = Z + N)
+ * a placed atom of Z gets, and the rule that chose it (Req 43.1, 43.2).
+ * @type {ReadonlyArray<Readonly<{ n: number, a: number, reason: 'abundant' | 'measured' | 'natural' }>>}
+ */
+export const PLACE = Object.freeze(
+  ELEMENTS_ALL.map((r) =>
+    Object.freeze({ n: r[COL.PLACE_N], a: r[COL.Z] + r[COL.PLACE_N], reason: r[COL.PLACE_REASON] }),
+  ),
+);
+/** The Placement_Default of element `z`, or null outside 1–118. @param {number} z */
+export const placeOf = (z) => PLACE[z - 1] ?? null;

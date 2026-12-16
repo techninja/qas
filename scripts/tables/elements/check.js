@@ -13,6 +13,10 @@
  *      checks every symbol, name, radius, note and the layout, but not the
  *      colours against Jmol, and says so.
  *
+ * Either way the Placement_Defaults (task 13.7) are re-derived from the
+ * committed `reference/nuclides.full.v1.json` by `placement.js`, so a row
+ * whose `place` differs from its rule fails.
+ *
  * Exits 1 on any problem.
  * @module scripts/tables/elements/check
  */
@@ -21,6 +25,7 @@ import { relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { emitModules } from './emit.js';
 import { parsePal } from './parse.js';
+import { readFullTier, withPlacement } from './placement.js';
 import { assemble } from './records.js';
 import { NAMES_CSV, OUT, RADII_CSV, ROOT, palCached, readPal } from './sources.js';
 
@@ -56,12 +61,14 @@ if (!missing.length) {
   try {
     const src = await colourSource();
     from = src.from;
-    const { records, errors } = assemble({
+    const base = assemble({
       colors: src.colors,
       radiiText: readFileSync(RADII_CSV, 'utf8'),
       namesText: readFileSync(NAMES_CSV, 'utf8'),
     });
-    errs.push(...errors);
+    // The Placement_Defaults, re-derived from the committed Full_Tier (task 13.7).
+    const { records, errors } = withPlacement(base.records, readFullTier());
+    errs.push(...base.errors, ...errors);
     const want = emitModules(records, src.pal);
     for (const k of /** @type {const} */ (['index', 'p1to5', 'p6to7'])) {
       const got = readFileSync(OUT[k], 'utf8');

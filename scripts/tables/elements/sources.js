@@ -10,6 +10,9 @@
  * - Radii and names: the committed CSVs next to this file, `pyykko2009.csv`
  *   (Pyykkö–Atsumi 2009 single-bond radii) and `iupacNames.csv`, each citing
  *   its source in its `#` header.
+ * - Placement_Defaults (task 13.7): the committed Full_Tier
+ *   `reference/nuclides.full.v1.json` (NUBASE2020, AME2020), read by
+ *   `placement.js`.
  * @module scripts/tables/elements/sources
  */
 import { execFileSync } from 'node:child_process';
@@ -23,6 +26,8 @@ export const DIR = join(ROOT, 'scripts', 'tables', 'elements');
 export const CACHE = join(ROOT, '.check', 'tables', 'elements', 'sources');
 export const RADII_CSV = join(DIR, 'pyykko2009.csv');
 export const NAMES_CSV = join(DIR, 'iupacNames.csv');
+/** The committed Full_Tier, the source of the Placement_Defaults (task 13.7). */
+export const FULL_JSON = join(ROOT, 'reference', 'nuclides.full.v1.json');
 /** The generated page modules: the index and its two period halves. */
 export const OUT = Object.freeze({
   index: join(ROOT, 'src', 'data', 'elementsAll.js'),

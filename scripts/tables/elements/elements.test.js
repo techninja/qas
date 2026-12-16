@@ -14,6 +14,7 @@ import { COL, ELEMENTS_ALL, SOURCES } from '#data/elementsAll.js';
 import { SYMBOLS } from '#sim/nuclideFormat.js';
 import { emitModules } from './emit.js';
 import { parsePal, readCsv } from './parse.js';
+import { readFullTier, withPlacement } from './placement.js';
 import { assemble } from './records.js';
 import { NAMES_CSV, OUT, RADII_CSV } from './sources.js';
 
@@ -61,7 +62,9 @@ test('118 records: kernel symbols, IUPAC names, radii, Jmol colours or the grey 
     ['Aluminium', 'Caesium', 'Sulfur'],
     [12, 54, 15].map((i) => records[i].name),
   );
-  const out = emitModules(records, SOURCES.color);
+  const placed = withPlacement(records, readFullTier());
+  assert.deepEqual(placed.errors, []);
+  const out = emitModules(placed.records, SOURCES.color);
   for (const k of /** @type {const} */ (['index', 'p1to5', 'p6to7']))
     assert.equal(out[k], text(OUT[k]), `${k}: the committed module is the emitter's`);
   // A wrong symbol or a missing row is reported, not written.
