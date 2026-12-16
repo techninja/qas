@@ -48,6 +48,8 @@ const SIX = Object.entries({
   proton: 2000,
 }) // prettier-ignore
   .map(([k, e], i) => [i + 1, K[k], e, 900 + 100 * i, 800, 0]);
+/** The reader's counters at zero (task 13.12 added the texture and budget ones). */
+const NONE = { births: 0, voices: 0, bells: 0, textures: 0, absorbed: 0, muted: 0, dropped: 0, stolen: 0, most: 0 }; // prettier-ignore
 /** Whether `node` reaches `dest`. @param {any} node @param {any} dest @returns {boolean} */
 const feeds = (node, dest) => node === dest || (node.outputs ?? []).some((o) => feeds(o, dest));
 
@@ -93,7 +95,7 @@ test('one voice per birth, in its timbre, on the radiation channel only; outside
       );
     }
     assert.deepEqual([r.by('buffersource').length, r.engine.pool.count()], [0, 0], 'no noise; no bond voice'); // prettier-ignore
-    assert.deepEqual(r.audio.stats(), { births: 6, voices: 6, bells: 0, muted: 0, dropped: 0 });
+    assert.deepEqual(r.audio.stats(), { ...NONE, births: 6, voices: 6, most: 6 });
     assert.deepEqual([r.audio.deliver(delivery([[7, 9, 1, 0, 0, 0]])), r.audio.deliver(null)], [[], []]); // prettier-ignore
   } finally {
     bridge.client = null;
@@ -126,7 +128,7 @@ test("a positron's annihilation photons are one Bell_Pair, leaning toward their 
   const hz = r.by('oscillator').map((o) => o.frequency.calls[0][1]);
   const bell = bellTone().freq;
   assert.deepEqual(hz.slice(1), [bell, 3.5 * bell, bell, 3.5 * bell], 'two bells, no ping');
-  assert.deepEqual(r.audio.stats(), { births: 3, voices: 1, bells: 1, muted: 0, dropped: 0 });
+  assert.deepEqual(r.audio.stats(), { ...NONE, births: 3, voices: 1, bells: 1, most: 2 });
   const kinds = (/** @type {number[][]} */ b) => R.radiationCandidates(delivery(b)).map((c) => c.kind); // prettier-ignore
   assert.deepEqual(kinds(pair), ['bell'], 'no ray: still one pair');
   assert.deepEqual(R.bellPans(R.radiationCandidates(delivery(pair))[0], at), [at.pan, at.pan]);
