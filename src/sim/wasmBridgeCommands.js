@@ -57,6 +57,8 @@ export function wasmAddImpulse(target, dvx, dvy) {
 
 /** Kernel Traps by atom id (`wasmBridgeTrap.js`, Req 12.3, 12.4). */
 export { MAX_TRAPS, wasmSetTrap, wasmClearTrap } from '#sim/wasmBridgeTrap.js';
+/** Z_Placement: an atom by proton count (`wasmBridgeAddAtomZ.js`, subatomic task 13.3). */
+export { wasmAddAtomZ } from '#sim/wasmBridgeAddAtomZ.js';
 
 /**
  * One Composition_API op (`+e -e +p -p +n -n`) on atom `id`, queued by the

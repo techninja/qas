@@ -9,9 +9,9 @@
  * with the same scene, seed, preset and timestamped commands steps the same
  * sequence as the CLI (`qas_sim --spark-at N` fires before frame N+1).
  *
- * Command handlers live in `simCoreSceneCmds.js` / `simCoreControlCmds.js` and,
- * for the Subatomic_Layer, `simCoreCompCmds.js` / `simCoreDecayCmds.js` /
- * `simCoreParticleCmds.js`, the snapshot builder in `simCoreSnapshot.js`,
+ * Command handlers live in `simCoreSceneCmds.js` / `simCoreControlCmds.js`, for the
+ * Subatomic_Layer `simCoreCompCmds.js` / `simCoreDecayCmds.js` / `simCoreParticleCmds.js`,
+ * Z_Placement `simCoreAddAtomZ.js`; the snapshot builder in `simCoreSnapshot.js`,
  * read-only queries in `simCoreReads.js`; they share the context object `c`.
  * Relative imports only (worker scope has no import map).
  * @module sim/simCore
@@ -21,6 +21,7 @@ import { CONTROL_COMMANDS } from './simCoreControlCmds.js';
 import { COMP_COMMANDS } from './simCoreCompCmds.js';
 import { DECAY_COMMANDS, DECAY_READS } from './simCoreDecayCmds.js';
 import { PARTICLE_COMMANDS, PARTICLE_READS } from './simCoreParticleCmds.js';
+import { ADD_ATOM_Z_COMMANDS, LOG_FORMS } from './simCoreAddAtomZ.js';
 import { snapshot } from './simCoreSnapshot.js';
 import { products, stateHash, status } from './simCoreReads.js';
 import { initialState, afterStep } from './simCoreState.js';
@@ -40,7 +41,7 @@ const READS = new Set([
   ...PARTICLE_READS,
 ]);
 const LAYER_COMMANDS = { ...COMP_COMMANDS, ...DECAY_COMMANDS, ...PARTICLE_COMMANDS };
-const COMMANDS = { ...SCENE_COMMANDS, ...CONTROL_COMMANDS, ...LAYER_COMMANDS };
+const COMMANDS = { ...SCENE_COMMANDS, ...CONTROL_COMMANDS, ...LAYER_COMMANDS, ...ADD_ATOM_Z_COMMANDS }; // prettier-ignore
 
 /**
  * @typedef {{ type: string, atFrame?: number, [k: string]: any }} Command
@@ -85,7 +86,7 @@ export function createSimCore(wasm, memory) {
   /** Apply one command now. @param {Command} cmd */
   function applyNow(cmd) {
     if (!READS.has(cmd.type) && c.log.length < MAX_LOG)
-      c.log.push({ frame: st.frame, cmd: stripLarge(cmd) });
+      c.log.push({ frame: st.frame, cmd: (LOG_FORMS[cmd.type] ?? stripLarge)(cmd) });
     if (!Object.hasOwn(COMMANDS, cmd.type)) throw new Error(`unknown sim command: ${cmd.type}`);
     return COMMANDS[cmd.type](c, cmd);
   }

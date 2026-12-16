@@ -137,6 +137,8 @@ export function createSimClient(port, opts = {}) {
      * reason, or with `why` `{ result, hint }` (simCoreCompCmds.js `tickle`).
      */
     tickle: (id, op, why = false) => request('tickle', why ? { id, op, why: true } : { id, op }),
+    /** Z_Placement (simCoreAddAtomZ.js): `{ seq, reply }`, the Command's seq and its `{ slot, code }`. */
+    addAtomZ: (cmd, o = {}) => ({ reply: request('addAtomZ', cmd, o), seq: s.seq }),
     /** Turn the Subatomic_Layer on or off until the next load; returns the command's seq. */
     setSubatomic: (on) => send('subatomic', { on: Boolean(on) }),
     /** @param {number} value  Speed multiplier of 60 steps/s; Infinity = unlimited. */
