@@ -8,8 +8,9 @@
  *   subscribes to the Radiation_Deliveries only while a panel is open (or
  *   the chamber view is on), and releases it on close.
  * - It reads the layer from each Snapshot (`subatomicOn`) into `layerOn`.
- * - It redraws at most once per `REDRAW_MS`, on a delivery the store took
- *   or a control change: the counts the placeholders show and the shown
+ * - It redraws at most once per `REDRAW_MS`, on a delivery the store took,
+ *   a control change, or a Snapshot on which the shown view's `tick` asks
+ *   for one (task 13.18): the counts the placeholders show and the shown
  *   mode's view (radiationAnalysisModes.js). Nothing is scheduled while
  *   closed.
  * - It mounts the shared Decay_Speed_Control (task 13.5) in the header's
@@ -110,7 +111,11 @@ export function openSession(host) {
   };
   layer();
   const offStore = onRadiationStore(() => scheduleRedraw(host));
-  const offSnap = onSnapshot(layer);
+  // On each Snapshot: the layer, and the shown view's `tick` (a window sliding with no delivery).
+  const offSnap = onSnapshot(() => {
+    layer();
+    if (s.views.get(modeOf(host.mode).key)?.tick?.()) scheduleRedraw(host);
+  });
   ensureSpeed(host);
   return () => {
     offStore();

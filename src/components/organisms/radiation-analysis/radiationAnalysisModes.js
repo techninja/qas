@@ -1,19 +1,23 @@
 /**
  * The Radiation_Analysis modes, Analysis_Windows and texts (subatomic-expansion
- * task 13.17; Req 44.2, 44.8, 45.2; design Component 26 "Panel"). Pure.
+ * task 13.17; Req 44.2, 44.8, 45.2; design Component 26 "Panel"). Pure but
+ * for the modes' `mount`s.
  *
  * Each mode is a tab and a tab panel holding a mount point,
  * `[data-ra-mount="<key>"]`. A mode with a `mount` gets it the first time
  * its tab shows while the layer is on: `mount(el, ctx)` returns a view,
  * `draw(ctx)` runs on each redraw (at most `REDRAW_MS` apart, on a delivery
  * or a control change, only while the panel is open and the mode shown)
- * and `destroy()` on close. Until then the panel shows the mode's
- * placeholder. The modes are filled by later tasks: Energy by the
- * Energy_Histogram (13.18), Detector by the Detector_Plot (13.20), Tracks
- * by track inspection (13.22), and Spectrum, disabled until then, by
- * Phase C (5.10).
+ * and `destroy()` on close. A view's optional `tick()` runs on each
+ * Snapshot while its mode shows; true asks for a redraw (task 13.18: a
+ * window that slides with no delivery). Until the mount the panel shows the
+ * mode's placeholder. Energy holds the Energy_Histogram (task 13.18,
+ * radiationAnalysisEnergy.js); later tasks fill Detector with the
+ * Detector_Plot (13.20), Tracks with track inspection (13.22), and
+ * Spectrum, disabled until then, in Phase C (5.10).
  * @module components/organisms/radiation-analysis/radiationAnalysisModes
  */
+import { mountEnergy } from './radiationAnalysisEnergy.js';
 
 /** The shortest gap between two redraws, ms: at most 10 a second. */
 export const REDRAW_MS = 100;
@@ -25,7 +29,8 @@ export const REDRAW_MS = 100;
  * @typedef {{ store: import('#sim/radiationStore.js').RadiationStore | null, frozen: boolean,
  *   span: string, frames: number, layerOn: boolean,
  *   opened: { epoch: number, frame: number } }} ModeContext
- * @typedef {{ draw: (ctx: ModeContext) => void, destroy: () => void }} ModeView
+ * @typedef {{ draw: (ctx: ModeContext) => void, destroy: () => void, tick?: () => boolean }
+ *   & Record<string, any>} ModeView
  * @typedef {{ births: number, kinds: number[], tracks: number, events: number }} PanelCounts
  * @typedef {{ key: string, label: string, disabledWhy?: string,
  *   placeholder: (c: PanelCounts) => string,
@@ -46,8 +51,8 @@ export const MODES = Object.freeze([
   {
     key: 'energy',
     label: 'Energy',
-    placeholder: (c) =>
-      `The energy histogram is not drawn yet. Particle births since the panel opened: ${birthText(c)}.`,
+    placeholder: (c) => `Particle births since the panel opened: ${birthText(c)}.`,
+    mount: mountEnergy,
   },
   {
     key: 'detector',

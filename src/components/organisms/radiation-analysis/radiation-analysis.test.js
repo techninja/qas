@@ -164,7 +164,8 @@ describe('Radiation_Analysis panel', () => {
       expect(s.redraws - start, `${s.redraws - start} redraws in ${ms.toFixed(0)} ms`).to.be.at.most(Math.ceil(ms / REDRAW_MS) + 1); // prettier-ignore
       expect(radiationStoreStatus()).to.include({ subscribed: true, allocated: true, ring: true, births: 60, deliveries: 30 }); // prettier-ignore
       await settle();
-      expect($('[data-ra-panel="energy"] [data-ra-placeholder]').textContent).to.contain('Particle births since the panel opened: 60 (γ 30, α 30)'); // prettier-ignore
+      // The Energy mode's histogram (task 13.18) counts them in its window.
+      expect($('[data-ra-energy-note]').textContent).to.equal('60 births in the window (α 30, γ 30).'); // prettier-ignore
       item(root, 'analysis').click();
       await settle();
       expect([sessionOf(el), el.isConnected, trackListenerCount(), snapshotListenerCount()], 'closed: no session, no listener').to.deep.equal([null, false, tracks, snaps]); // prettier-ignore
