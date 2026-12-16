@@ -28,6 +28,8 @@ export const FULL_FLAG = Object.freeze({
   HL_LIMIT: 16,
   HL_NONE: 32,
   DETAILED: 64,
+  /** A half-life but no decay mode the Decay_Engine models (page data only; task 13.7). */
+  NO_CHANNEL: 128,
 });
 
 /** @type {Map<string, FullEntry> | null} */

@@ -28,5 +28,5 @@ export const fullJsonFromSources = (read, manifest, detailed) =>
  */
 export function fullOutputs(doc, detailed) {
   const bin = emitFullBin(doc);
-  return { bin, inc: emitFullInc(doc, detailed, bin), page: emitFullPage(doc) };
+  return { bin, inc: emitFullInc(doc, detailed, bin), page: emitFullPage(doc, detailed) };
 }
