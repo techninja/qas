@@ -1,7 +1,8 @@
 /**
  * Sandbox control events — bath, inspector, log; the hot, cold, and pause
  * toolbar handlers; the Inspector's composition buttons and the drawer's
- * Subatomic_Layer switch (subatomic task 1.13). The Audio toggle and the
+ * Subatomic_Layer switch (subatomic task 1.13), and the Decay_Speed_Control's
+ * Snapshot hook (task 13.5, decaySpeedState.js). The Audio toggle and the
  * Audio_Arm, which this binding arms on load (task 32.1), are
  * sandboxAudio.js; the Tool_Channel's hooks, which it binds (task 32.2),
  * are sandboxAudioTool.js, the Geiger_Channel's (subatomic task 3.14)
@@ -17,6 +18,7 @@ import { renderReactionLog } from '#sim/ui.js';
 import { updateThermalBathUI } from '#sim/uiReadouts.js';
 import { bindCompButtons } from '#sim/inspectorCompButtons.js';
 import { bindSubatomicToggle } from '#pages/sandbox/sandboxSubatomicToggle.js';
+import { bindDecaySpeed } from '#sim/decaySpeedState.js';
 import { bindAudioArm } from '#pages/sandbox/sandboxAudio.js';
 import { bindToolAudio } from '#pages/sandbox/sandboxAudioTool.js';
 import { bindGeigerAudio } from '#pages/sandbox/sandboxAudioGeiger.js';
@@ -105,6 +107,7 @@ export function bindControlEvents() {
   // buttons edited the page atom only, which the next Snapshot overwrote.
   bindCompButtons();
   bindSubatomicToggle();
+  bindDecaySpeed(); // the Decay_Speed_Control's load defaults and Auto_Clock (subatomic task 13.5)
 
   // The species list refreshes when its Floating_Panel opens (sandboxPanels.js).
   document.getElementById('btnClearLog').addEventListener('click', () => {

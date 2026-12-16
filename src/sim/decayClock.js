@@ -85,8 +85,17 @@ export function clockFields(v, s) {
   };
 }
 
-/** @type {{ scene: string, at: number, scale: number | null, busy: boolean }} */
-const cache = { scene: '', at: -Infinity, scale: null, busy: false };
+const NOOP = () => {};
+/**
+ * The last read, and the newest caller's `again` and scene (`want`), which
+ * a reply re-renders even when an older render asked (task 13.5).
+ * @type {{ scene: string, at: number, scale: number | null, busy: boolean, again: () => void,
+ *   want: string, stale: boolean }}
+ */
+const cache = { scene: '', at: -Infinity, scale: null, busy: false, again: NOOP, want: '', stale: false }; // prettier-ignore
+
+/** Ask the worker again at the next `decayScale` call: the Decay_Speed_Control changed the factor (task 13.5). */
+export const staleDecayScale = () => void Object.assign(cache, { at: -Infinity, stale: true });
 
 /**
  * The loaded scene's Decay_Clock factor from the last `decayInfo` read, or
@@ -94,12 +103,14 @@ const cache = { scene: '', at: -Infinity, scale: null, busy: false };
  * scene changed or a second passed; `again` runs when a reply changes it.
  * @param {() => void} [again]
  */
-export function decayScale(again = () => {}) {
+export function decayScale(again = NOOP) {
   const client = SimState.subatomic === true ? bridge.client : null;
   if (typeof client?.request !== 'function') return null;
   const scene = String(SimState.activeExperiment ?? '');
+  cache.want = scene;
+  if (again !== NOOP) cache.again = again;
   if (!cache.busy && (cache.scene !== scene || Date.now() - cache.at > REFRESH_MS)) {
-    cache.busy = true;
+    Object.assign(cache, { busy: true, stale: false });
     const was = cache.scene === scene ? cache.scale : null;
     const keep = (/** @type {number | null} */ scale) =>
       Object.assign(cache, { scene, at: Date.now(), scale });
@@ -108,7 +119,11 @@ export function decayScale(again = () => {}) {
       .catch(() => keep(null))
       .finally(() => {
         cache.busy = false;
-        if (cache.scale !== was) again();
+        // A render that asked while this read was in flight (another scene,
+        // or a factor change) runs again, and that render asks afresh.
+        const redo = cache.stale || cache.want !== scene;
+        if (cache.stale) cache.at = -Infinity;
+        if (cache.scale !== was || redo) cache.again();
       });
   }
   return cache.scene === scene ? cache.scale : null;

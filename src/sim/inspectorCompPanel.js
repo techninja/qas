@@ -24,6 +24,7 @@ import {
 import { captureLine } from '#sim/inspectorCompCapture.js';
 import { barrierLine } from '#sim/inspectorCompBarrier.js';
 import { clockFields, decayScale } from '#sim/decayClock.js'; // t½'s clock, task 3.16
+import { inspectorDecaySpeed } from '#sim/inspectorCompDecaySpeed.js'; // task 13.5
 
 /** Id of the atom the composition section shows, or null (the buttons act on it). */
 let shownId = /** @type {number | null} */ (null);
@@ -106,6 +107,7 @@ export function renderCompCard(atom) {
   shownComp = { ...c };
   shownMass = atom.mass;
   const again = () => shownId === atom.id && renderCompCard({ ...atom, comp: shownComp ?? c });
+  inspectorDecaySpeed(again); // the Decay_Speed_Control (task 13.5)
   const v = clockFields(compositionView(c), decayScale(again));
   if (v.pending && !waiting) {
     waiting = true;

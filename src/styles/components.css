@@ -23,6 +23,8 @@
 
 /* The Inspector's composition section (light DOM in #panelInspector, task 1.13) */
 @import './inspector-comp.css';
+/* The Decay_Speed_Control (Inspector, Radiation_Analysis header; subatomic task 13.5) */
+@import './decay-speed.css';
 
 /* Organisms */
 @import '../components/organisms/lab-gallery/lab-gallery.css';
