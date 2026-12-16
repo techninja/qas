@@ -109,7 +109,7 @@ describe('app-toolbar labels and Interaction_Contexts', () => {
       ['Explore', ['explore', 'fit']],
       ['Push/pull', ['tweezer', 'afm', 'hand', 'slingshot']],
       ['Build', ['place', 'erase', 'undo']], // tasks 30.1, 30.2
-      ['Radiation', ['source', 'geiger', 'chamber']], // subatomic tasks 3.13, 3.28
+      ['Radiation', ['source', 'geiger', 'chamber', 'analysis']], // subatomic tasks 3.13, 3.28, 13.17
     ]);
     const tint = (g) => getComputedStyle(g).getPropertyValue('--tb-tint').trim();
     expect(groups().map(tint)).to.deep.equal(['#60a5fa', '#fb923c', '#34d399', '#facc15']);

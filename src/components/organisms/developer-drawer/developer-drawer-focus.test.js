@@ -3,7 +3,8 @@
  * 15.4, 17.2). At 768 px the Toolbar's developer button sits in the closed Toolbar_Overflow, so
  * Escape and the close button return focus to the More button instead of the hidden opener;
  * with no More button rendered, focus goes to the Toolbar row; with the opener on the row
- * (1440 px), focus returns to the opener as before.
+ * (1600 px, 1440 px until the Radiation_Analysis toggle of subatomic task 13.17), focus
+ * returns to the opener as before.
  */
 import { expect } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
@@ -98,7 +99,7 @@ describe('developer-drawer: focus on close', () => {
     more.style.display = '';
     layer?.remove();
     await unmount();
-    const wide = await mountBoth(1440);
+    const wide = await mountBoth(1600);
     expect(wide.tb.overflow.split(' ')).to.not.include('developer');
     await openFrom(wide);
     await sendKeys({ press: 'Escape' });

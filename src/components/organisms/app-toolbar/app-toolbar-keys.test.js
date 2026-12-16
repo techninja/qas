@@ -57,6 +57,8 @@ describe('app-toolbar keyboard', () => {
     await sendKeys({ press: 'ArrowRight' });
     expect(focused(), 'the Cloud_Chamber_View toggle (task 3.28)').to.equal('chamber');
     await sendKeys({ press: 'ArrowRight' });
+    expect(focused(), 'the Radiation_Analysis toggle (task 13.17)').to.equal('analysis');
+    await sendKeys({ press: 'ArrowRight' });
     expect(focused()).to.equal('lab');
     await sendKeys({ press: 'End' });
     expect(focused()).to.equal(LAST);
@@ -88,9 +90,10 @@ describe('app-toolbar keyboard', () => {
     expect(trapTool.tool().id).to.equal('tweezer');
     item(root, 'reset').focus();
     await sendKeys({ press: 'Enter' });
-    item(root, 'audio').focus();
+    // Clear, not Audio: the Radiation_Analysis toggle (task 13.17) moved Audio into the 1280 px overflow.
+    item(root, 'clear').focus();
     await sendKeys({ press: 'Space' });
-    expect(actions).to.deep.equal([{ action: 'reset' }, { action: 'audio' }]);
+    expect(actions).to.deep.equal([{ action: 'reset' }, { action: 'clear' }]);
   });
 
   it('opens a popover (the About_Sheet) from the keyboard and closes it with Escape', async () => {
@@ -144,6 +147,8 @@ describe('app-toolbar keyboard', () => {
     await sendKeys({ press: 'ArrowDown' });
     expect(focused()).to.equal('audio');
     await sendKeys({ press: 'ArrowDown' });
+    expect(focused(), 'Step, which the Radiation_Analysis toggle (task 13.17) moved').to.equal('step'); // prettier-ignore
+    await sendKeys({ press: 'ArrowDown' });
     expect(focused()).to.equal('developer');
     await sendKeys({ press: 'ArrowDown' });
     expect(focused(), 'the Cloud_Mode button, after the drawer (task 21.5)').to.equal('clouds');
@@ -151,7 +156,7 @@ describe('app-toolbar keyboard', () => {
     expect(focused()).to.equal('autohide');
     await sendKeys({ press: 'ArrowDown' });
     expect(focused(), 'wraps inside the popover').to.equal('lab');
-    for (let i = 0; i < 7; i++) await sendKeys({ press: 'ArrowDown' });
+    for (let i = 0; i < 8; i++) await sendKeys({ press: 'ArrowDown' });
     await sendKeys({ press: 'Enter' });
     await settle();
     expect(actions).to.deep.equal([{ action: 'developer' }]);

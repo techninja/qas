@@ -21,7 +21,7 @@
  * - State the page mirrors in: `paused`, `audio`, `audioArmed`, `drawerOpen`, `panelsHidden`,
  *   `panelsClosed`, `fullscreen`, `fullscreenSupported` (false omits the Fullscreen_Toggle),
  *   `cloudMode` (the Cloud_Mode face), `cloudsWhy` (why it is disabled, 31.2), `canUndo`,
- *   `radiationWhy` (Radiation controls disabled, subatomic 3.13), `cloudChamber` (3.28).
+ *   `radiationWhy` (Radiation off, subatomic 3.13), `cloudChamber` (3.28), `analysisOpen` (13.17).
  * - Position, autohide, and a set Toolbar_Labels setting persist as
  *   `ui.toolbar` `{ x, y, autohide, labels? }`; `x < 0` is docked (centred
  *   on the top edge, the first-load default). The labels show by default
@@ -118,14 +118,14 @@ export default define({
   panelsHidden: false, // true while the Hide_All_Toggle hides the panels (Req 3.14)
   /** True while a panel is closed: shows the Panels_Menu item (toolbarPanes.js, Req 40.5). */
   panelsClosed: false,
-  /** Shows the Fullscreen_Toggle; the page sets it from `fullscreenApi` (Req 25.1, 25.2). */
-  fullscreenSupported: false,
+  fullscreenSupported: false, // shows the Fullscreen_Toggle, from `fullscreenApi` (Req 25.1, 25.2)
   /** True while the page is in fullscreen (the Fullscreen_Toggle face, Req 25.5, 25.6). */
   fullscreen: false,
   cloudMode: DEFAULT_CLOUD_MODE, // the Cloud_Mode drawn: the `clouds` button face (Req 30.24)
   cloudsWhy: '', // why clouds cannot draw, '' while they can: disables `clouds` (Req 41.2)
   radiationWhy: '', // why the Radiation Tools cannot run (layer off): disables them (3.13)
   cloudChamber: false, // the Cloud_Chamber_View is on: the `chamber` toggle is pressed (3.28)
+  analysisOpen: false, // the Radiation_Analysis panel is open: `analysis` is pressed (13.17)
   drawer: '', // id of the drawer the developer button opens (its `aria-controls`)
   /** A `createTrapTool()` instance; one is created on connect when unset. */
   trapTool: {

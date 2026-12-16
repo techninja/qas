@@ -74,15 +74,15 @@ describe('app-toolbar on a narrow viewport', () => {
     );
   });
 
-  it('moves only the six least-used controls into the overflow on a 1280 px viewport (tasks 30.2, 34.1, 3.13, 3.28)', async () => {
+  it('moves only the seven least-used controls into the overflow on a 1280 px viewport (tasks 30.2, 34.1, 3.13, 3.28, 13.17)', async () => {
     // The Place_Tool's button and the Build group's separator took the 1280 px row past its room
     // (Labels and Autohide moved, task 30.1); Erase and Undo (task 30.2) moved the drawer and
     // clouds; the retired Spawn item's room (task 34.1) brings clouds back; the Radiation group
     // (subatomic task 3.13) moves clouds and the Hide_All_Toggle; its Cloud_Chamber_View toggle
-    // (task 3.28) the Fullscreen_Toggle.
+    // (task 3.28) the Fullscreen_Toggle; its Radiation_Analysis toggle (task 13.17) Audio.
     const { el, root } = await mountAt(1280, undefined, 800);
     expect(box(root).height).to.be.at.most(52);
-    expect(el.overflow).to.equal('developer clouds panels fullscreen labels autohide');
+    expect(el.overflow).to.equal('audio developer clouds panels fullscreen labels autohide');
   });
 
   it('keeps its labels on a 1024 px viewport with only the twelve least-used controls in the overflow', async () => {

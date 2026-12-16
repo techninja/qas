@@ -25,7 +25,7 @@ test('the contexts are Explore, Push/pull, and Build, in order, with their label
       ['explore', 'Explore', '#60a5fa', ['explore', 'fit']],
       ['pushpull', 'Push/pull', '#fb923c', ['tweezer', 'afm', 'hand', 'slingshot']],
       ['build', 'Build', '#34d399', ['place', 'erase', 'undo']],
-      ['radiation', 'Radiation', '#facc15', ['source', 'geiger', 'chamber']], // subatomic 3.13, 3.28
+      ['radiation', 'Radiation', '#facc15', ['source', 'geiger', 'chamber', 'analysis']], // subatomic 3.13, 3.28, 13.17
     ],
   );
   assert.ok(Object.isFrozen(CONTEXTS) && CONTEXTS.every((c) => Object.isFrozen(c.items)));
@@ -40,7 +40,7 @@ test('every Tool is in exactly one context; a non-Tool control is in none (Req 3
   const inContext = TOOLBAR_ITEMS.filter((it) => contextOf(it.key)).map((it) => it.key);
   assert.deepEqual(inContext, [
     ...['explore', 'fit', 'tweezer', 'afm', 'hand', 'slingshot'],
-    ...['place', 'erase', 'undo', 'source', 'geiger', 'chamber'],
+    ...['place', 'erase', 'undo', 'source', 'geiger', 'chamber', 'analysis'],
   ]);
   for (const k of ['lab', 'pause', 'developer', 'bogus', '', null])
     assert.equal(contextOf(k), null);
@@ -62,9 +62,9 @@ test('the row draws the groups in the item order, a separator before each later 
       ['explore', ['explore', 'fit']],
       ['pushpull', ['tweezer', 'afm', 'hand', 'slingshot']],
       ['build', ['place', 'erase', 'undo']],
-      ['radiation', ['source', 'geiger', 'chamber']],
+      ['radiation', ['source', 'geiger', 'chamber', 'analysis']],
     ],
-    'Build holds Place (task 30.1), Erase, and Undo (task 30.2); Radiation its Tools (3.13) and the chamber (3.28)',
+    'Build holds Place (task 30.1), Erase, and Undo (task 30.2); Radiation its Tools (3.13), the chamber (3.28) and the analysis (13.17)',
   );
   assert.equal(rest[0].key, 'lab');
   // Out-of-order input is drawn in context order; the given items are not changed.

@@ -22,9 +22,10 @@ async function mountBoth() {
   layer.style.cssText = 'position:fixed;inset:0 auto auto 0;width:1200px;height:700px';
   layer.innerHTML = `<developer-drawer id="${ID}"></developer-drawer>`;
   document.body.append(layer);
-  // 1440 px: the developer button is on the row (at 1280 px it moves into the Toolbar_Overflow
-  // since Erase and Undo, task 30.2, where a closing drawer cannot focus it).
-  const { el, root } = await mountAt(1440, { attrs: `drawer="${ID}"` }, 900);
+  // 1600 px: the developer button is on the row (at 1280 px it moves into the Toolbar_Overflow
+  // since Erase and Undo, task 30.2, where a closing drawer cannot focus it; at 1440 px since
+  // the Radiation_Analysis toggle, subatomic task 13.17).
+  const { el, root } = await mountAt(1600, { attrs: `drawer="${ID}"` }, 900);
   expect(bindToolbar()).to.equal(true);
   await settle();
   const drawer = /** @type {any} */ (layer.firstElementChild);

@@ -15,8 +15,9 @@
  *   Edit_Undo (`undo`, task 30.2), the one Build control that may move,
  *   ranks after them, so the Build group splits only where nothing else can.
  *   The Radiation Tools (subatomic task 3.13) are loose too and rank first
- *   of the context controls, after the Cloud_Chamber_View toggle (`chamber`,
- *   task 3.28), then the Geiger_Counter and the Radioactive_Source: on a
+ *   of the context controls, after the Radiation_Analysis toggle (`analysis`,
+ *   task 13.17) and the Cloud_Chamber_View toggle (`chamber`, task 3.28),
+ *   then the Geiger_Counter and the Radioactive_Source: on a
  *   phone row the whole Radiation group goes into the "more" menu before
  *   Fit_View, and on a tablet it stays whole while any non-Tool control can
  *   make room.
@@ -38,7 +39,7 @@ export const MORE_ID = 'toolbarMore';
 
 /** The order controls move into the overflow: the first key moves first. */
 export const OVERFLOW_ORDER = Object.freeze(
-  'labels autohide developer clouds panels panes fullscreen audio clear reset spark cold hot lab step brand chamber geiger source fit tweezer afm undo'.split(
+  'labels autohide developer clouds panels panes fullscreen audio clear reset spark cold hot lab step brand analysis chamber geiger source fit tweezer afm undo'.split(
     ' ',
   ),
 );

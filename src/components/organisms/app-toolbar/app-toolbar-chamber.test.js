@@ -1,6 +1,7 @@
 /**
  * The Cloud_Chamber_View toggle in the bound toolbar (subatomic-expansion
- * task 3.28; Req 34.9): the last control of the Radiation group, a 44 px
+ * task 3.28; Req 34.9): in the Radiation group after the Geiger_Counter and
+ * before the Radiation_Analysis toggle (task 13.17), a 44 px
  * named toggle with its Toolbar_Label; a tap turns the view on
  * (`SimState.view.cloudChamber`, persisted as `ui.view`) and the button
  * shows `aria-pressed`, a second tap turns it off; Space works from the
@@ -44,12 +45,12 @@ describe('app-toolbar Cloud_Chamber_View toggle', () => {
     await unmount();
   });
 
-  it('closes the Radiation group as a 44 px named toggle; a tap turns the view on and off', async () => {
+  it('sits in the Radiation group as a 44 px named toggle; a tap turns the view on and off', async () => {
     const groups = [...root.querySelectorAll('.tb-tools > [role="group"]')];
     const radiation = groups.find((g) => g.getAttribute('aria-label') === 'Radiation');
     const b = item(root, 'chamber');
     const keys = [...radiation.querySelectorAll('[data-toolbar-item]')].map((x) => x.dataset.toolbarItem); // prettier-ignore
-    expect(keys).to.deep.equal(['source', 'geiger', 'chamber']);
+    expect(keys).to.deep.equal(['source', 'geiger', 'chamber', 'analysis']);
     expect(Math.min(box(b).width, box(b).height)).to.be.at.least(44);
     expect(b.getAttribute('aria-label')).to.equal('Cloud chamber view: show only the particle tracks'); // prettier-ignore
     expect(b.querySelector('.tb-label')?.textContent).to.equal('Tracks');

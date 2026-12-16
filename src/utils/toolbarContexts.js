@@ -7,8 +7,9 @@
  * the drawer, the view toggles), which follows the groups in its existing
  * `sep` group. The Build context holds the Place_Tool, the Erase_Tool and
  * Edit_Undo (tasks 30.1, 30.2). The Radiation context (subatomic-expansion
- * task 3.13, Req 17.1) holds the Radioactive_Source, the Geiger_Counter and
- * the Cloud_Chamber_View toggle (task 3.28, Req 34.9), in the yellow of the
+ * task 3.13, Req 17.1) holds the Radioactive_Source, the Geiger_Counter,
+ * the Cloud_Chamber_View toggle (task 3.28, Req 34.9) and the
+ * Radiation_Analysis toggle (task 13.17, Req 44.1), in the yellow of the
  * radiation trefoil; its other instruments come with
  * their tasks (a key with no item is skipped, and an empty group is not drawn).
  * The `LEAD_KEYS` items, the Brand_Button (task 29.2, Req 39.1), come before
@@ -39,7 +40,7 @@ export const CONTEXTS = Object.freeze(
       key: 'radiation',
       label: 'Radiation',
       tint: '#facc15',
-      items: ['source', 'geiger', 'chamber'],
+      items: ['source', 'geiger', 'chamber', 'analysis'],
     },
   ].map((c) => Object.freeze({ ...c, items: Object.freeze(c.items) })),
 );

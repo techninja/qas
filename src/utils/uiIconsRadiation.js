@@ -13,4 +13,6 @@ export const RADIATION_ICONS = Object.freeze({
   'source-stop': 'circle-stop',
   /** The Cloud_Chamber_View toggle (task 3.28): a wiggly track. */
   chamber: 'line-squiggle',
+  /** The Radiation_Analysis toggle and its panel's move handle (task 13.17): a bar chart. */
+  analysis: 'chart-column',
 });

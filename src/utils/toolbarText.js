@@ -28,6 +28,7 @@ export const ITEM_TEXT = Object.freeze({
   source: 'Source',
   geiger: 'Geiger',
   chamber: 'Tracks',
+  analysis: 'Analysis',
   lab: 'Lab',
   hot: 'Heat',
   cold: 'Cool',

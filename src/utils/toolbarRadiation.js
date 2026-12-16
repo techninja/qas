@@ -13,12 +13,19 @@
  * - `chamber`: the Cloud_Chamber_View, a `toggle`, `aria-pressed` while the
  *   ToolbarView's `cloudChamber` is on (`sandboxCloudChamber.js`): only the
  *   Ionisation_Tracks and the box outline on a near-black chamber.
- * All three need the Subatomic_Layer. While the scene has it off, the
+ * - `analysis`: the Radiation_Analysis (task 13.17, Req 44.1), a `toggle`,
+ *   `aria-pressed` while the ToolbarView's `analysisOpen` is on
+ *   (`sandboxRadiationAnalysis.js`): opens and closes its Floating_Panel.
+ * The first three need the Subatomic_Layer. While the scene has it off, the
  * ToolbarView's `radiationWhy` holds the reason and `radiationFace` gives them
  * the explanatory disabled face of canvas-first-ui task 31.2: `aria-disabled`,
  * still focusable and tappable, the reason in the name, and a tap shows that
  * name as the tooltip (`appToolbarTip.js`) instead of selecting or toggling.
- * `contextOf` puts them in the Radiation group (`toolbarContexts.js`).
+ * The analysis toggle stays enabled: its panel says that the layer is off
+ * (Req 44.8) and sends nothing.
+ * `contextOf` puts all four in the Radiation group (`toolbarContexts.js`), so
+ * the canvas-first-ui Toolbar_Groups (task 38.1), built from `CONTEXTS`, take
+ * the toggle with it.
  * @module utils/toolbarRadiation
  */
 import { GEIGER, SOURCE } from '#sim/trapToolRegistry.js';
@@ -28,6 +35,7 @@ import { GEIGER, SOURCE } from '#sim/trapToolRegistry.js';
 export const SOURCE_KEY = SOURCE;
 export const GEIGER_KEY = GEIGER;
 export const CHAMBER_KEY = 'chamber';
+export const ANALYSIS_KEY = 'analysis';
 
 /** @type {Readonly<ToolbarItem>} */
 export const SOURCE_ITEM = Object.freeze({
@@ -51,21 +59,37 @@ export const CHAMBER_ITEM = Object.freeze({
   icon: 'chamber',
   label: 'Cloud chamber view: show only the particle tracks',
 });
+/** @type {Readonly<ToolbarItem>} */
+export const ANALYSIS_ITEM = Object.freeze({
+  key: ANALYSIS_KEY,
+  kind: 'toggle',
+  icon: 'analysis',
+  label: 'Radiation analysis panel: energy, detector and tracks',
+});
 /** The Radiation context's items in Toolbar order. @type {readonly ToolbarItem[]} */
-export const RADIATION_ITEMS = Object.freeze([SOURCE_ITEM, GEIGER_ITEM, CHAMBER_ITEM]);
+export const RADIATION_ITEMS = Object.freeze([
+  SOURCE_ITEM,
+  GEIGER_ITEM,
+  CHAMBER_ITEM,
+  ANALYSIS_ITEM,
+]);
 /** True for an item of the Radiation context. @param {string} key */
 export const isRadiationKey = (key) => RADIATION_ITEMS.some((it) => it.key === key);
+/** The toggles' ToolbarView flags: each is pressed while its flag is on. */
+const PRESSED = Object.freeze({ [CHAMBER_KEY]: 'cloudChamber', [ANALYSIS_KEY]: 'analysisOpen' });
 /**
  * The face `f` of the item `key` with the Radiation state of `v` applied:
- * the Cloud_Chamber_View toggle is pressed while `cloudChamber` is on, and
- * every Radiation item is disabled, and says why, while `radiationWhy` is set.
+ * the Cloud_Chamber_View toggle is pressed while `cloudChamber` is on and
+ * the analysis toggle while `analysisOpen` is, and every Radiation item but
+ * the analysis toggle is disabled, and says why, while `radiationWhy` is set.
  * @param {ItemFace} f @param {string} key
- * @param {{ radiationWhy?: string, cloudChamber?: boolean }} v
+ * @param {{ radiationWhy?: string, cloudChamber?: boolean, analysisOpen?: boolean }} v
  * @returns {ItemFace}
  */
 export function radiationFace(f, key, v) {
   if (!isRadiationKey(key)) return f;
-  const g = key === CHAMBER_KEY ? { ...f, pressed: Boolean(v.cloudChamber) } : f;
-  if (!v.radiationWhy) return g;
+  const flag = /** @type {'cloudChamber' | 'analysisOpen' | undefined} */ (PRESSED[key]);
+  const g = flag ? { ...f, pressed: Boolean(v[flag]) } : f;
+  if (!v.radiationWhy || key === ANALYSIS_KEY) return g;
   return { ...g, disabled: true, label: `${g.label}, unavailable. ${v.radiationWhy}` };
 }

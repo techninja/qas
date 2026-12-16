@@ -23,7 +23,7 @@ import { bindToolbar, syncToolbar } from '#pages/sandbox/sandboxEventsToolbar.js
 import { audioArmed, bindAudioArm, toggleAudio } from '#pages/sandbox/sandboxAudio.js';
 import { bindPointerEvents } from '#pages/sandbox/sandboxFieldPointer.js';
 import { bindPalette, chooseElement } from '#pages/sandbox/sandboxPalette.js';
-import { item, mount, settle, setup, unmount, wait } from './appToolbarTestKit.js';
+import { item, mount, setWidth, settle, setup, unmount, wait } from './appToolbarTestKit.js';
 
 let el, root, canvas, posted;
 const audio = () => item(root, 'audio');
@@ -74,6 +74,9 @@ describe('Audio_Arm on the page toolbar', () => {
     const port = { post: ({ seq, ...m }) => posted.push(m), on: () => {} };
     bridge.client = createSimClient(port, { shared: false });
     ({ el, root } = await mount({ content: '<div data-tb-popover="place"></div>' }));
+    // 1600 px, where the whole row fits: the Radiation_Analysis toggle (subatomic task 13.17)
+    // moved Audio into the 1280 px overflow.
+    await setWidth(el, 1600, 900);
     el.parentElement.style.pointerEvents = 'none'; // as #toolbarMount's pointer-events-none
   });
   afterEach(async () => {
