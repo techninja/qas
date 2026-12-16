@@ -270,17 +270,37 @@ mod wasm_api {
     pub fn wasm_track_len() -> u32 {
         STATE.with(|s| { let t = &s.borrow().tracks; (t.n_verts + t.n_rays) as u32 })
     }
+    /// The last frame's Particle_Births (subatomic task 13.1, Req 44.3),
+    /// `tracks::BIRTH_STRIDE` (6) f64 each: `[id, kind, ke_kev, x, y, z]`,
+    /// one per Radiation_Particle spawned in the step or between it and the
+    /// frame before (a `wasm_spawn_particle` or `wasm_emit_nucleon` spawn),
+    /// in spawn order, with the kind codes of `get_particles`, the kinetic
+    /// energy at birth in keV and the birth point in box coordinates (pm); at
+    /// most 1024 a frame (more counted in `birth_overflow`). The Sim_Worker's
+    /// Radiation_Delivery and the `qas_sim --births` PB lines. Empty while
+    /// the layer is off.
+    #[wasm_bindgen]
+    pub fn get_particle_births() -> Vec<f64> {
+        STATE.with(|s| tracks::births(&s.borrow()).to_vec())
+    }
+    /// Particle_Births of the last frame (task 13.1): the Sim_Worker reads
+    /// `get_particle_births` only when this is not 0.
+    #[wasm_bindgen]
+    pub fn wasm_birth_len() -> u32 {
+        STATE.with(|s| s.borrow().tracks.n_births as u32)
+    }
     /// The track counters since the load (task 3.27): `[range_scale, verts,
-    /// rays, vert_overflow, ray_overflow, thermalised, annihilated]` (the
-    /// stopped electrons that joined the medium, the stopped positrons that
-    /// annihilated); the `qas_sim --tracks` `[tracks]` line.
+    /// rays, vert_overflow, ray_overflow, thermalised, annihilated, births,
+    /// birth_overflow]` (the stopped electrons that joined the medium, the
+    /// stopped positrons that annihilated; the Particle_Births recorded and
+    /// dropped, task 13.1); the `qas_sim --tracks --births` `[tracks]` line.
     #[wasm_bindgen]
     pub fn wasm_track_stats() -> Vec<f64> {
         STATE.with(|s| {
             let st = s.borrow();
             let (t, p) = (st.tracks.stats, st.particles.stats);
             vec![st.range_scale, t.verts as f64, t.rays as f64, t.vert_overflow as f64, t.ray_overflow as f64,
-                 p.thermalised as f64, p.annihilated as f64]
+                 p.thermalised as f64, p.annihilated as f64, t.births as f64, t.birth_overflow as f64]
         })
     }
     /// Set the Range_Scale R_s (task 3.27, Req 34.2; the CLI

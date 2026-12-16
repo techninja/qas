@@ -31,7 +31,8 @@ fn staged(st: &mut State, target: Target, stage: impl FnOnce(&mut State)) {
 /// slowing-down and scattering, recording the frame's track vertices and
 /// Photon_Rays (`particles::transport`, tasks 3.5, 3.9, 3.23, 3.24, 3.27) — then, from later tasks,
 /// `excitation::step`, `xray::step` — and the energy ledger's row
-/// (`ledger::end_frame`, task 3.1). Each stage that changes an atom marks
+/// (`ledger::end_frame`, task 3.1), and seal the frame's Particle_Births
+/// (`tracks::end_frame`, task 13.1). Each stage that changes an atom marks
 /// the potential-energy jump it causes, which the next frame's first force
 /// call books (`pe_jump`, task 3.9). With no op queued, no decay and no
 /// particle the drain only clears the frame's Composition_Event count, the
@@ -60,4 +61,5 @@ pub fn subatomic_frame(st: &mut State) {
     staged(st, Target::Ionization, super::particles::transport);
     super::interact::end_frame(st);
     super::ledger::end_frame(st);
+    super::tracks::end_frame(st); // the frame's Particle_Births are complete (task 13.1)
 }

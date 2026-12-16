@@ -11,7 +11,7 @@ use wasm_kernel::scenes::SCENES;
 pub use wasm_kernel::layout::EL_SYMS;
 
 pub fn print_usage() {
-    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger] [--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>] [--beam <frame>:<n|p>:<thermal|ambe|keV>:<x,y,z>:<dx,dy,dz>:<count>] [--particles] [--decay-scale [<frame>:]<s>] [--cross-section-scale <k>] [--range-scale <r>] [--tracks]");
+    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger] [--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>] [--beam <frame>:<n|p>:<thermal|ambe|keV>:<x,y,z>:<dx,dy,dz>:<count>] [--particles] [--decay-scale [<frame>:]<s>] [--cross-section-scale <k>] [--range-scale <r>] [--tracks] [--births]");
     eprintln!("Built-in scenes: {}", SCENES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "));
 }
 
@@ -241,13 +241,33 @@ pub fn print_tracks(w: &mut dyn Write, st: &State) -> io::Result<()> {
     }
     Ok(())
 }
+/// `--births` (subatomic task 13.1, Req 44.3, 44.5): after each frame a
+/// `PB\tframe\tid\tkind\tke\tx\ty\tz` line per Particle_Birth (stderr), the
+/// `get_particle_births` rows in spawn order with the kind by name and the
+/// reals in the shortest form that reads back to the same f64 (`{:e}`), so
+/// the parity scripts compare them bit for bit. A spawn between two frames
+/// is on the next frame's lines. The frame is the counter after the step.
+/// While the layer is off nothing is printed.
+pub fn print_births(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    use wasm_kernel::physics::particles::Kind;
+    use wasm_kernel::physics::tracks::{births, BIRTH_STRIDE};
+    for b in births(st).chunks_exact(BIRTH_STRIDE) {
+        let kind = Kind::from_code(b[1] as u8).map_or("?", Kind::name);
+        writeln!(w, "PB\t{}\t{}\t{kind}\t{:e}\t{:e}\t{:e}\t{:e}", st.frame_count, b[0] as u64, b[2], b[3], b[4], b[5])?;
+    }
+    Ok(())
+}
 /// The `--tracks` summary after the run (task 3.27): the Range_Scale, the
 /// vertices and rays recorded and dropped since the load, and the stopped
-/// electrons that joined the medium and positrons that annihilated.
-pub fn track_summary(st: &State) -> String {
+/// electrons that joined the medium and positrons that annihilated. With
+/// `births` (`--births`, task 13.1) it is printed even without `--tracks`
+/// and ends with the Particle_Births recorded and dropped since the load.
+pub fn track_summary(st: &State, births: bool) -> String {
     let (t, p) = (st.tracks.stats, st.particles.stats);
-    format!("[tracks] range_scale={:e} verts={} rays={} track_overflow={} ray_overflow={} thermalised={} annihilated={}",
-            st.range_scale, t.verts, t.rays, t.vert_overflow, t.ray_overflow, p.thermalised, p.annihilated)
+    let line = format!("[tracks] range_scale={:e} verts={} rays={} track_overflow={} ray_overflow={} thermalised={} \
+                        annihilated={}", st.range_scale, t.verts, t.rays, t.vert_overflow, t.ray_overflow,
+                       p.thermalised, p.annihilated);
+    if births { format!("{line} births={} birth_overflow={}", t.births, t.birth_overflow) } else { line }
 }
 /// The `--particles` summary after the run: the Particle_System counters,
 /// with the stopped particles that became atoms and the boundaries at which

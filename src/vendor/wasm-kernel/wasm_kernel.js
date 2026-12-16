@@ -106,6 +106,25 @@ export function get_n_atoms() {
 }
 
 /**
+ * The last frame's Particle_Births (subatomic task 13.1, Req 44.3),
+ * `tracks::BIRTH_STRIDE` (6) f64 each: `[id, kind, ke_kev, x, y, z]`,
+ * one per Radiation_Particle spawned in the step or between it and the
+ * frame before (a `wasm_spawn_particle` or `wasm_emit_nucleon` spawn),
+ * in spawn order, with the kind codes of `get_particles`, the kinetic
+ * energy at birth in keV and the birth point in box coordinates (pm); at
+ * most 1024 a frame (more counted in `birth_overflow`). The Sim_Worker's
+ * Radiation_Delivery and the `qas_sim --births` PB lines. Empty while
+ * the layer is off.
+ * @returns {Float64Array}
+ */
+export function get_particle_births() {
+    const ret = wasm.get_particle_births();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
  * The live Radiation_Particles (subatomic task 3.5, Req 11.1, 34.1),
  * `particles::PARTICLE_STRIDE` (6) f64 each, in ascending id: `[id, kind,
  * x, y, z, ke_kev]` with kind 0 photon, 1 electron, 2 positron, 3 alpha,
@@ -244,6 +263,16 @@ export function wasm_add_impulse(slot, dvx, dvy) {
 export function wasm_atoms_born() {
     const ret = wasm.wasm_atoms_born();
     return ret;
+}
+
+/**
+ * Particle_Births of the last frame (task 13.1): the Sim_Worker reads
+ * `get_particle_births` only when this is not 0.
+ * @returns {number}
+ */
+export function wasm_birth_len() {
+    const ret = wasm.wasm_birth_len();
+    return ret >>> 0;
 }
 
 /**
@@ -945,9 +974,10 @@ export function wasm_track_len() {
 
 /**
  * The track counters since the load (task 3.27): `[range_scale, verts,
- * rays, vert_overflow, ray_overflow, thermalised, annihilated]` (the
- * stopped electrons that joined the medium, the stopped positrons that
- * annihilated); the `qas_sim --tracks` `[tracks]` line.
+ * rays, vert_overflow, ray_overflow, thermalised, annihilated, births,
+ * birth_overflow]` (the stopped electrons that joined the medium, the
+ * stopped positrons that annihilated; the Particle_Births recorded and
+ * dropped, task 13.1); the `qas_sim --tracks --births` `[tracks]` line.
  * @returns {Float64Array}
  */
 export function wasm_track_stats() {

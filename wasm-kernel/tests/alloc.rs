@@ -1002,3 +1002,32 @@ fn slowing_scattering_and_tracks_step_without_allocating() {
             "{t:?} {p:?}");
     let _ = tracks::verts(&st);
 }
+
+/// Task 13.1: the Particle_Births of the spawns between frames and in the
+/// step (a positron's two annihilation photons, the δ electrons), with the
+/// record overflowing: 4 rounds of 400 photons, 8 positrons and 60
+/// electrons spawned, 700 births more recorded directly, then two frames:
+/// no allocation, and every round's first record full.
+#[test]
+fn particle_births_record_without_allocating() {
+    use wasm_kernel::physics::particles::{self as pt, Kind, Spawn};
+    use wasm_kernel::physics::{stopping, tracks};
+    let mut st = loaded("atom_builder");
+    step_frame_inner(&mut st);
+    std::hint::black_box(stopping::range_g_cm2(Kind::Alpha, 5000.0));
+    let at = |k: u32| { let a = k as f64 * 0.61; [a.cos(), a.sin(), 0.2] };
+    let n = count_allocs(|| {
+        for round in 0..4u32 {
+            let spawn = |kind, pos, k, ke_kev| Spawn { kind, pos, dir: at(k + round), ke_kev };
+            for k in 0..400u32 { let _ = pt::inject(&mut st, &spawn(Kind::Photon, [1500.0, 900.0, 0.0], k, 10.0)); }
+            for k in 0..8u32 { let _ = pt::inject(&mut st, &spawn(Kind::Positron, [500.0, 300.0, 0.0], k, 20.0)); }
+            for k in 0..60u32 { let _ = pt::inject(&mut st, &spawn(Kind::Electron, [1000.0, 600.0, 0.0], k, 1e3)); }
+            for k in 0..700u32 { tracks::birth(&mut st, 1_000_000 + k, Kind::Neutron, 2.53e-5, [0.0; 3]); }
+            for _ in 0..2 { step_frame_inner(&mut st); }
+        }
+    });
+    assert_eq!(n, 0, "Particle_Births: {n} allocations");
+    let t = st.tracks.stats;
+    assert!(t.births >= 4 * tracks::MAX_BIRTHS as u64 && t.birth_overflow > 0, "{t:?}");
+    assert!(tracks::births(&st).len() <= tracks::MAX_BIRTHS * tracks::BIRTH_STRIDE);
+}

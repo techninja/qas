@@ -112,6 +112,8 @@ fn flag_stays_off(st: &State) -> Result<(), String> {
 ///   Unbound_Anion detachment, and no PE jump booked (`ledger_is_reset`);
 /// * tasks 3.23 and 3.24 (done, `no_captures`): no neutron or proton capture,
 ///   no below-barrier encounter and no breakup step;
+/// * task 3.27 (done, `no_tracks`): no track vertex or Photon_Ray;
+/// * task 13.1 (done, `no_births`): no Particle_Birth recorded or dropped;
 /// * task 5.2: every atom is in its ground level;
 /// * task 7.4: no X-ray photon was emitted.
 pub const LAYER_OFF_CHECKS: &[LayerCheck] = &[
@@ -125,7 +127,19 @@ pub const LAYER_OFF_CHECKS: &[LayerCheck] = &[
     LayerCheck { name: "no Particle_Interaction", check: no_interactions },
     LayerCheck { name: "no nucleon capture", check: no_captures },
     LayerCheck { name: "no track vertex or Photon_Ray", check: no_tracks },
+    LayerCheck { name: "no Particle_Birth", check: no_births },
 ];
+
+/// Task 13.1: no Particle_Birth in this frame's record or since the load,
+/// none dropped, and the record never sealed (no layer boundary ran).
+fn no_births(st: &State) -> Result<(), String> {
+    let t = &st.tracks;
+    let got = (t.n_births, t.births_sealed, t.stats.births, t.stats.birth_overflow);
+    if got != (0, false, 0, 0) || !wasm_kernel::physics::tracks::births(st).is_empty() {
+        return Err(format!("(n_births, births_sealed, births, birth_overflow) {got:?}"));
+    }
+    Ok(())
+}
 
 /// Task 3.27: no track vertex and no Photon_Ray in this frame or since the
 /// load, no stopped electron or positron counted, and the Range_Scale at its

@@ -34,14 +34,31 @@
 // for the end and `PR_ANNIHILATION` for a photon of a positron
 // annihilation (`particles::TAG_ANNIHILATION`).
 //
+// Particle_Births (subatomic task 13.1; design Component 26, D24; Req 44.3,
+// 44.5). `particles::spawn` records every accepted Radiation_Particle once,
+// after it is appended: `[id, kind, ke_kev, x, y, z]` (`BIRTH_STRIDE` 6, the
+// kind code, the kinetic energy at birth and the wrapped birth point in box
+// coordinates), so a neutron's or photon's energy reaches the page although
+// it leaves no vertex. The record of a frame holds the births since the
+// previous frame ended: the spawns of the frame itself and those made
+// between two frames (`inject`, the CLI `--particle` and `--beam`, the
+// worker's `particle` and `emitNucleon`), which the next frame reports.
+// `end_frame` seals the record at the end of the Subatomic_Layer's
+// boundary, and the next birth or boundary, whichever comes first, starts a
+// new one (`open_births`), so a between-frames spawn is neither lost nor
+// reported twice. At most `MAX_BIRTHS` = 1024 a frame; more are dropped and
+// counted (`TrackStats::birth_overflow`). One bounds test and six writes per
+// spawn, and the births draw nothing and change no atom.
+//
 // Caps. At most `MAX_TRACK_VERTS` = 1024 vertices and `MAX_PHOTON_RAYS` =
 // 256 rays per frame, preallocated; more are dropped and counted since the
 // load (`TrackStats::vert_overflow`, `ray_overflow`; the ledger row's
 // `track_overflow` and `ray_overflow`). A frame's vertices make at most
 // 1023 segments of the Track_Renderer's 16 384-segment ring (task 3.28).
-// The buffers are cleared at each frame boundary (`begin_frame`) and by a
-// switch-off (`particles::clear`). They are not in `state_hash`; the parity
-// legs compare them bit for bit. Nothing here allocates.
+// The buffers are cleared at each frame boundary (`begin_frame`, the births
+// once sealed) and by a switch-off (`clear`, from `particles::clear`). They
+// are not in `state_hash`; the parity legs compare them bit for bit.
+// Nothing here allocates.
 use super::particles::{Bounds, Kind};
 use super::types::State;
 
@@ -53,6 +70,10 @@ pub const TRACK_STRIDE: usize = 6;
 pub const MAX_PHOTON_RAYS: usize = 256;
 /// f64 per ray: `[x0, y0, z0, x1, y1, z1, e_ev, flags]`.
 pub const RAY_STRIDE: usize = 8;
+/// Particle_Births kept per frame (task 13.1).
+pub const MAX_BIRTHS: usize = 1024;
+/// f64 per Particle_Birth: `[id, kind, ke_kev, x, y, z]`.
+pub const BIRTH_STRIDE: usize = 6;
 /// Vertex flags: the birth point; the last point of a particle gone or
 /// stopped; a vertex not joined to the one before (a periodic face); a
 /// positron's annihilation; an electron's or a proton's capture.
@@ -77,13 +98,31 @@ pub const TRACK_EVERY: u32 = 4;
 pub const TRACK_KE_FRAC: f64 = 0.8;
 pub const TRACK_COS_TURN: f64 = 0.98;
 
-/// Counters since the load.
+/// Counters since the load (`births`, `birth_overflow`: task 13.1).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TrackStats { pub verts: u64, pub rays: u64, pub vert_overflow: u64, pub ray_overflow: u64 }
+pub struct TrackStats {
+    pub verts: u64,
+    pub rays: u64,
+    pub vert_overflow: u64,
+    pub ray_overflow: u64,
+    pub births: u64,
+    pub birth_overflow: u64,
+}
 
-/// This frame's vertices and rays (`State::tracks`), preallocated.
+/// This frame's vertices, rays and Particle_Births (`State::tracks`), preallocated.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Tracks { pub verts: Vec<f64>, pub n_verts: usize, pub rays: Vec<f64>, pub n_rays: usize, pub stats: TrackStats }
+pub struct Tracks {
+    pub verts: Vec<f64>,
+    pub n_verts: usize,
+    pub rays: Vec<f64>,
+    pub n_rays: usize,
+    pub births: Vec<f64>,
+    pub n_births: usize,
+    /// The births belong to a frame that has ended (`end_frame`): the next
+    /// birth or frame boundary starts a new record.
+    pub births_sealed: bool,
+    pub stats: TrackStats,
+}
 
 impl Default for Tracks {
     fn default() -> Self { Self::new() }
@@ -92,12 +131,47 @@ impl Default for Tracks {
 impl Tracks {
     pub fn new() -> Self {
         Tracks { verts: vec![0.0; MAX_TRACK_VERTS * TRACK_STRIDE], n_verts: 0, rays: vec![0.0; MAX_PHOTON_RAYS * RAY_STRIDE],
-                 n_rays: 0, stats: TrackStats::default() }
+                 n_rays: 0, births: vec![0.0; MAX_BIRTHS * BIRTH_STRIDE], n_births: 0, births_sealed: false,
+                 stats: TrackStats::default() }
     }
 }
 
-/// The start of the Subatomic_Layer's frame boundary, and a switch-off.
-pub fn begin_frame(st: &mut State) { (st.tracks.n_verts, st.tracks.n_rays) = (0, 0); }
+/// The start of the Subatomic_Layer's frame boundary: the vertices and rays
+/// restart, and the births once the last frame's are sealed.
+pub fn begin_frame(st: &mut State) {
+    (st.tracks.n_verts, st.tracks.n_rays) = (0, 0);
+    open_births(&mut st.tracks);
+}
+
+/// The end of the Subatomic_Layer's frame boundary: this frame's births are
+/// complete (task 13.1).
+pub fn end_frame(st: &mut State) { st.tracks.births_sealed = true; }
+
+/// A switch-off: every buffer empties (`particles::clear`).
+pub fn clear(st: &mut State) {
+    let t = &mut st.tracks;
+    (t.n_verts, t.n_rays, t.n_births, t.births_sealed) = (0, 0, 0, false);
+}
+
+/// Start a new births record when the last one is sealed.
+fn open_births(t: &mut Tracks) {
+    if t.births_sealed { (t.n_births, t.births_sealed) = (0, false); }
+}
+
+/// This frame's Particle_Births, `BIRTH_STRIDE` f64 each (`get_particle_births`).
+pub fn births(st: &State) -> &[f64] { &st.tracks.births[..st.tracks.n_births * BIRTH_STRIDE] }
+
+/// Record the birth of particle `id` of `kind` with `ke_kev` at `p` (box
+/// coordinates), or count it dropped (`particles::spawn`, task 13.1).
+pub fn birth(st: &mut State, id: u32, kind: Kind, ke_kev: f64, p: [f64; 3]) {
+    let t = &mut st.tracks;
+    open_births(t);
+    if t.n_births >= MAX_BIRTHS { t.stats.birth_overflow += 1; return; }
+    let o = t.n_births * BIRTH_STRIDE;
+    t.births[o..o + BIRTH_STRIDE].copy_from_slice(&[id as f64, kind as u8 as f64, ke_kev, p[0], p[1], p[2]]);
+    t.n_births += 1;
+    t.stats.births += 1;
+}
 
 /// This frame's vertices, `TRACK_STRIDE` f64 each (`get_track_verts`).
 pub fn verts(st: &State) -> &[f64] { &st.tracks.verts[..st.tracks.n_verts * TRACK_STRIDE] }
@@ -174,11 +248,37 @@ mod tests {
         let mut st = State::new();
         for k in 0..MAX_TRACK_VERTS + 5 { vertex(&mut st, k as u32, [1.0, 2.0, 3.0], 4.0, TV_START); }
         for _ in 0..MAX_PHOTON_RAYS + 3 { ray(&mut st, [0.0; 3], [1.0; 3], 511e3, PR_ESCAPED); }
+        for k in 0..MAX_BIRTHS + 2 { birth(&mut st, k as u32, Kind::Neutron, 2.53e-5, [1.0, 2.0, -3.0]); }
         assert_eq!((st.tracks.n_verts, st.tracks.n_rays), (MAX_TRACK_VERTS, MAX_PHOTON_RAYS));
-        assert_eq!(st.tracks.stats, TrackStats { verts: 1024, rays: 256, vert_overflow: 5, ray_overflow: 3 });
+        assert_eq!(st.tracks.stats, TrackStats { verts: 1024, rays: 256, vert_overflow: 5, ray_overflow: 3, births: 1024,
+                                                 birth_overflow: 2 });
         assert_eq!(&verts(&st)[6..12], &[1.0, 1.0, 2.0, 3.0, 4.0, 1.0]);
+        assert_eq!(&births(&st)[6..12], &[1.0, 4.0, 2.53e-5, 1.0, 2.0, -3.0]);
         begin_frame(&mut st);
         assert!(verts(&st).is_empty() && rays(&st).is_empty());
+        assert_eq!(births(&st).len(), MAX_BIRTHS * BIRTH_STRIDE, "an unsealed record is kept");
+        clear(&mut st);
+        assert!(births(&st).is_empty() && !st.tracks.births_sealed);
+    }
+
+    /// Task 13.1: the births between two frames join the next frame's
+    /// record; a sealed record is read until the next birth or boundary.
+    #[test]
+    fn births_between_frames_join_the_next_frame() {
+        let mut st = State::new();
+        birth(&mut st, 0, Kind::Alpha, 5000.0, [0.0; 3]);
+        begin_frame(&mut st);
+        birth(&mut st, 1, Kind::Electron, 2.7, [1.0; 3]);
+        end_frame(&mut st);
+        assert_eq!(births(&st).chunks_exact(BIRTH_STRIDE).map(|b| b[0]).collect::<Vec<_>>(), [0.0, 1.0]);
+        begin_frame(&mut st);
+        assert!(births(&st).is_empty(), "the next frame starts empty");
+        end_frame(&mut st);
+        birth(&mut st, 2, Kind::Photon, 511.0, [2.0; 3]);
+        begin_frame(&mut st);
+        end_frame(&mut st);
+        assert_eq!(births(&st), &[2.0, 0.0, 511.0, 2.0, 2.0, 2.0]);
+        assert_eq!((st.tracks.stats.births, st.tracks.stats.birth_overflow), (3, 0));
     }
 
     #[test]

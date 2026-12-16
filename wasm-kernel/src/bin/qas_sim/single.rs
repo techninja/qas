@@ -35,6 +35,9 @@ pub struct OutputFlags {
     /// `--tracks`: per-frame `TV` and `PR` stderr lines of the track
     /// vertices and Photon_Rays and a `[tracks]` summary (subatomic task 3.27).
     pub tracks:     bool,
+    /// `--births`: per-frame `PB` stderr lines of the Particle_Births and
+    /// their counts on the `[tracks]` summary (subatomic task 13.1).
+    pub births:     bool,
     /// `--trans`: `TR` stderr lines.
     pub trans:      bool,
     pub state_hash: bool,
@@ -116,7 +119,7 @@ impl RunParams {
             output: OutputFlags {
                 csv: a.csv, atoms: a.atoms, bo: a.bo, reaction: a.reaction, bonds: a.bonds, molecules: a.molecules,
                 events: a.events, comp: a.comp, ledger: a.ledger, particles: a.particles, tracks: a.tracks,
-                trans: a.trans,
+                births: a.births, trans: a.trans,
                 state_hash: a.state_hash, obs: a.obs, no_timing: a.no_timing,
             },
         }
@@ -362,6 +365,7 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
         if p.output.ledger { output::print_ledger(err, &st).map_err(io_err)?; }
         if p.output.particles { output::print_particles(err, &st).map_err(io_err)?; }
         if p.output.tracks { output::print_tracks(err, &st).map_err(io_err)?; }
+        if p.output.births { output::print_births(err, &st).map_err(io_err)?; }
         if p.output.trans  { output::print_transitions(err, &st).map_err(io_err)?; }
     }
 
@@ -387,8 +391,11 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
     // (task 3.33, `SCENE_LAYERS`). Otherwise nothing is printed.
     let own_xs = wasm_kernel::scenes::scene_layer(&p.scene).is_some_and(|l| l.xs_scale.is_some());
     if p.xs_scale.is_some() || own_xs { writeln!(err, "{}", output::capture_summary(&st)).map_err(io_err)?; }
-    // `--tracks` (task 3.27): the track counters and the Range_Scale.
-    if p.output.tracks { writeln!(err, "{}", output::track_summary(&st)).map_err(io_err)?; }
+    // `--tracks` (task 3.27): the track counters and the Range_Scale; with
+    // `--births` (task 13.1) the Particle_Birth counts too.
+    if p.output.tracks || p.output.births {
+        writeln!(err, "{}", output::track_summary(&st, p.output.births)).map_err(io_err)?;
+    }
     // `--particles` (task 3.5): the Particle_System counters after the run.
     if p.output.particles {
         writeln!(err, "{}", output::particle_summary(&st)).map_err(io_err)?;
@@ -778,6 +785,54 @@ mod tests {
             let last = e2.lines().filter(|l| l.starts_with("TV\t")).last().unwrap();
             let ke: f64 = last.split('\t').nth(6).unwrap().parse().unwrap();
             assert!(ke > 19.9 && last.ends_with("\t514"), "the medium off: about 20 keV to its diagonal, {last}");
+        }
+    }
+
+    /// subatomic-expansion task 13.1: `--births` prints a `PB` line per
+    /// Particle_Birth, each value reading back to the kernel's record bit for
+    /// bit, and the births on the `[tracks]` line, which it prints without
+    /// `--tracks` too; without the flag nothing changes. The 20 keV positron
+    /// spawned between frames 1 and 2 is on frame 2's lines, before the two
+    /// 511 keV photons of its annihilation. A layer-off scene prints none.
+    #[test]
+    fn births_print_the_particle_births() {
+        use wasm_kernel::physics::particles::{Kind, Spawn};
+        use wasm_kernel::physics::tracks::births;
+        let e = Spawn { kind: Kind::Positron, pos: [300.0, 900.0, 0.0], dir: [0.3, -1.0, 0.2], ke_kev: 20.0 };
+        for scene in ["atom_builder", "water_cluster"] {
+            let mut p = params(scene, 2);
+            p.output.no_timing = true;
+            p.output.state_hash = true;
+            p.commands = vec![commands::Timed { frame: 1, cmd: commands::Command::Particle(e) }];
+            let (_, e0, _) = run(&p);
+            assert!(!e0.contains("PB\t") && !e0.contains("[tracks]"), "{e0}");
+            p.output.births = true;
+            let (mut o, mut err, mut probe) = (Vec::new(), Vec::new(), CellProbe::default());
+            let st = run_single_state(&p, &mut o, &mut err, &mut probe, &mut |_| {}).unwrap();
+            let e1 = String::from_utf8(err).unwrap();
+            let rest: Vec<&str> = e1.lines().filter(|l| !l.starts_with("PB\t") && !l.starts_with("[tracks]")).collect();
+            assert_eq!(rest, e0.lines().collect::<Vec<_>>(), "{scene}: the other lines");
+            let pb: Vec<&str> = e1.lines().filter(|l| l.starts_with("PB\t")).collect();
+            let field = |l: &&str| l.split('\t').skip(2).enumerate().map(|(k, s)| match k {
+                1 => (Kind::parse(s).unwrap() as u8 as f64).to_bits(),
+                _ => s.parse::<f64>().unwrap().to_bits(),
+            }).collect::<Vec<u64>>();
+            let got: Vec<u64> = pb.iter().filter(|l| l.starts_with("PB\t2\t")).flat_map(field).collect();
+            assert_eq!(got, births(&st).iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+            if scene == "water_cluster" {
+                assert!(pb.is_empty() && e1.contains(" annihilated=0 births=0 birth_overflow=0\n"), "{e1}");
+                continue;
+            }
+            assert_eq!(pb.len(), 3, "{e1}");
+            assert_eq!(pb[0], "PB\t2\t0\tpositron\t2e1\t3e2\t9e2\t0e0");
+            for (k, l) in pb[1..].iter().enumerate() {
+                let ke: f64 = l.split('\t').nth(4).unwrap().parse().unwrap();
+                assert!(l.starts_with(&format!("PB\t2\t{}\tphoton\t", k + 1)) && (ke - 511.0).abs() < 1.0, "{l}");
+            }
+            assert!(e1.contains(" annihilated=1 births=3 birth_overflow=0\n"), "{e1}");
+            p.output.tracks = true;
+            let (_, e2, _) = run(&p);
+            assert!(e2.contains(" births=3 birth_overflow=0\n") && e2.contains("TV\t2\t"), "{e2}");
         }
     }
 

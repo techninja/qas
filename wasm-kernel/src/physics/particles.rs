@@ -22,7 +22,8 @@
 // Track_Renderer can join a particle's vertices across frames.
 //
 // Spawn (Req 11.3). `spawn` validates, wraps the position into the box on
-// its periodic axes, normalises the direction and appends the particle; at
+// its periodic axes, normalises the direction, appends the particle and
+// records its Particle_Birth (`tracks::birth`, task 13.1, Req 44.3); at
 // capacity it drops the particle and counts it (`ParticleStats::dropped`, the
 // ledger row's `particle_overflow`), and the run goes on. It books nothing:
 // the caller books where the energy came from (a decay, task 3.6). `inject`
@@ -358,6 +359,8 @@ pub fn spawn(st: &mut State, kind: Kind, pos: [f64; 3], dir: [f64; 3], ke_kev: f
     p.n += 1;
     p.next_id = id.wrapping_add(1);
     p.stats.spawned += 1;
+    let at = [p.pos[3 * i], p.pos[3 * i + 1], p.pos[3 * i + 2]];
+    tracks::birth(st, id, kind, ke_kev, at); // the Particle_Birth (task 13.1)
     Ok(id)
 }
 
@@ -380,12 +383,12 @@ pub fn inject_code(st: &mut State, kind: u8, pos: [f64; 3], dir: [f64; 3], ke_ke
     inject(st, &Spawn { kind, pos, dir, ke_kev }).map_or_else(|e| -(e as u8 as f64), |id| id as f64)
 }
 
-/// Drop every live particle and this frame's track vertices and
-/// Photon_Rays (the switch-off; task 3.27 for the tracks). Books nothing:
-/// the ledger freezes with the layer and resets at the next switch-on.
+/// Drop every live particle and this frame's track vertices, Photon_Rays
+/// and Particle_Births (the switch-off; tasks 3.27 and 13.1). Books
+/// nothing: the ledger freezes with the layer and resets at the next switch-on.
 pub fn clear(st: &mut State) {
     st.particles.n = 0;
-    super::tracks::begin_frame(st);
+    tracks::clear(st);
 }
 
 /// The live particles' Snapshot records, `PARTICLE_STRIDE` f64 each, in

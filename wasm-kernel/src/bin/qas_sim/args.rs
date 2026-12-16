@@ -98,6 +98,10 @@ pub struct Args {
     /// `--tracks`: per-frame `TV` (track vertex) and `PR` (Photon_Ray)
     /// stderr lines and a `[tracks]` summary (subatomic task 3.27).
     pub tracks:       bool,
+    /// `--births`: per-frame `PB` (Particle_Birth) stderr lines and the
+    /// `births=… birth_overflow=…` fields of the `[tracks]` summary
+    /// (subatomic task 13.1).
+    pub births:       bool,
     /// `--gamma <f>`: override γ (fs⁻¹, ≥ 0) after scene load.
     pub gamma:        Option<f64>,
     /// `--morse <f>`: override the Morse scale (> 0) after scene load.
@@ -396,6 +400,7 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
             "--ledger"       => a.ledger = true,
             "--particles"    => a.particles = true,
             "--tracks"       => a.tracks = true,
+            "--births"       => a.births = true,
             "--trans"        => a.trans = true,
             "--obs"          => a.obs = true,
             "--align"        => a.align = true,
@@ -618,9 +623,9 @@ mod tests {
     #[test]
     fn track_options_parse() {
         let a = parse(&["atom_builder", "10"]).unwrap();
-        assert_eq!((a.tracks, a.range_scale), (false, None));
-        let a = parse(&["atom_builder", "10", "--tracks", "--range-scale", "0"]).unwrap();
-        assert_eq!((a.tracks, a.range_scale), (true, Some(0.0)));
+        assert_eq!((a.tracks, a.births, a.range_scale), (false, false, None));
+        let a = parse(&["atom_builder", "10", "--tracks", "--range-scale", "0", "--births"]).unwrap();
+        assert_eq!((a.tracks, a.births, a.range_scale), (true, true, Some(0.0)));
         assert_eq!(parse(&["--range-scale", "1e5", "atom_builder", "10"]).unwrap().range_scale, Some(1e5));
         for v in ["-1", "nan", "x"] {
             let e = parse(&["atom_builder", "10", "--range-scale", v]).unwrap_err();

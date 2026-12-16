@@ -45,6 +45,19 @@ export function get_composition(): Float64Array;
 export function get_n_atoms(): number;
 
 /**
+ * The last frame's Particle_Births (subatomic task 13.1, Req 44.3),
+ * `tracks::BIRTH_STRIDE` (6) f64 each: `[id, kind, ke_kev, x, y, z]`,
+ * one per Radiation_Particle spawned in the step or between it and the
+ * frame before (a `wasm_spawn_particle` or `wasm_emit_nucleon` spawn),
+ * in spawn order, with the kind codes of `get_particles`, the kinetic
+ * energy at birth in keV and the birth point in box coordinates (pm); at
+ * most 1024 a frame (more counted in `birth_overflow`). The Sim_Worker's
+ * Radiation_Delivery and the `qas_sim --births` PB lines. Empty while
+ * the layer is off.
+ */
+export function get_particle_births(): Float64Array;
+
+/**
  * The live Radiation_Particles (subatomic task 3.5, Req 11.1, 34.1),
  * `particles::PARTICLE_STRIDE` (6) f64 each, in ascending id: `[id, kind,
  * x, y, z, ke_kev]` with kind 0 photon, 1 electron, 2 positron, 3 alpha,
@@ -115,6 +128,12 @@ export function wasm_add_impulse(slot: number, dvx: number, dvy: number): void;
  * when it changes.
  */
 export function wasm_atoms_born(): number;
+
+/**
+ * Particle_Births of the last frame (task 13.1): the Sim_Worker reads
+ * `get_particle_births` only when this is not 0.
+ */
+export function wasm_birth_len(): number;
 
 /**
  * The last frame's Capture_Events (subatomic task 3.23, Req 31.5),
@@ -481,9 +500,10 @@ export function wasm_track_len(): number;
 
 /**
  * The track counters since the load (task 3.27): `[range_scale, verts,
- * rays, vert_overflow, ray_overflow, thermalised, annihilated]` (the
- * stopped electrons that joined the medium, the stopped positrons that
- * annihilated); the `qas_sim --tracks` `[tracks]` line.
+ * rays, vert_overflow, ray_overflow, thermalised, annihilated, births,
+ * birth_overflow]` (the stopped electrons that joined the medium, the
+ * stopped positrons that annihilated; the Particle_Births recorded and
+ * dropped, task 13.1); the `qas_sim --tracks --births` `[tracks]` line.
  */
 export function wasm_track_stats(): Float64Array;
 
@@ -500,6 +520,7 @@ export interface InitOutput {
     readonly get_born_atoms: () => [number, number];
     readonly get_composition: () => [number, number];
     readonly get_n_atoms: () => number;
+    readonly get_particle_births: () => [number, number];
     readonly get_particles: () => [number, number];
     readonly get_photon_rays: () => [number, number];
     readonly get_positions: () => [number, number];
@@ -511,6 +532,7 @@ export interface InitOutput {
     readonly wasm_add_atom: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly wasm_add_impulse: (a: number, b: number, c: number) => void;
     readonly wasm_atoms_born: () => number;
+    readonly wasm_birth_len: () => number;
     readonly wasm_capture_log: () => [number, number];
     readonly wasm_capture_row: (a: number, b: number) => [number, number];
     readonly wasm_capture_stats: () => [number, number];
