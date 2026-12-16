@@ -437,6 +437,11 @@
         "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797343958589
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797381398650
       }
     ],
     "5.1 Build the Spectral_Table": [
@@ -1057,6 +1062,109 @@
         "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797343950769
+      }
+    ],
+    "13.1 Record Particle_Births and deliver every frame's events": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027192
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393031815
+      }
+    ],
+    "13.3 Add the Z_Placement channel": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027249
+      }
+    ],
+    "13.5 Add the Decay_Speed_Control and the Auto_Clock": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027301
+      }
+    ],
+    "13.7 Add the Placement_Defaults and the superheavy_chain scene": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027354
+      }
+    ],
+    "13.10 Add the Radiation_Channel and the particle voices": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027532
+      }
+    ],
+    "13.12 Add the Radiation_Budget, the Radiation_Texture and the gates": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027620
+      }
+    ],
+    "13.13 Add the decay motifs and the transmutation sounds": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027672
+      }
+    ],
+    "13.16 Add the radiation review clips": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027726
+      }
+    ],
+    "13.17 Add the Radiation_Analysis panel, its store and the Track_Index": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027773
+      }
+    ],
+    "13.18 Add the Energy_Histogram": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027816
+      }
+    ],
+    "13.20 Add the Detector_Plot": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027857
+      }
+    ],
+    "13.22 Add track inspection": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027898
+      }
+    ],
+    "13.24 Document the Phase B follow-ups": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027989
+      }
+    ],
+    "14. Checkpoint - Phase B follow-ups": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393028034
       }
     ]
   }

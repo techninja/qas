@@ -173,6 +173,46 @@ After checkpoint 35 the maintainer gave three pieces of feedback. Task 36 builds
    - Up to 2 s for the orbital layer before the first frame counts.
    - Retry reloads the page.
 
+### Tablet round 3 (2026-12-15)
+
+After checkpoint 37, subatomic-expansion built on this spec's shell. Its as-built notes record what changed for this spec:
+
+- *Task 1.13.* The Inspector's Composition_Section and the Developer_Drawer box "Subatomic layer (this scene)", which sends the frame-stamped `subatomic` Command.
+- *Task 3.13.* The Radiation Interaction_Context (`#facc15`), with the Radioactive_Source and the Geiger_Counter as loose Tools in the overflow, and a disabled face while the Subatomic_Layer is off. Its reason points to the drawer.
+- *Task 3.28.* The Cloud_Chamber_View toggle in the Radiation group, labelled "Tracks" because "Chamber" was cut off at 10 px. It ranks first among the context controls in `OVERFLOW_ORDER`. The whole row now needs 1600 px, and at 768 px the Lab_Gallery opener sits in the "more" menu ("Lab in More on a portrait tablet", flagged for the maintainer).
+- *Task 11.7.* The Element_Display_Records for all 118 elements (Jmol colours, IUPAC names, Pyykkö–Atsumi radii), with naming and drawing by the composition Z.
+- *Task 11.10.* Composition_Clouds for every Z, with charge states from −2 up to the bare nucleus (`splatCharge.js::chargeStates` clamps to [minState(Z), Z]).
+
+The maintainer's tablet round 3 feedback comes mostly from a Pixel Tablet. It becomes Requirements 45–52, built by tasks 38–41 and closed by checkpoint 42.
+
+1. **Accordion toolbar groups (Requirement 45, §39).** Eight Toolbar_Groups replace the flat row and its "more" menu: App, Explore, Push/pull, Build, Radiation, Scene, View, and Sound, with Pause and Step pinned. A collapsed group is one Group_Button. A tap opens its Group_Tray inline when the row has room, and under the bar otherwise. One tray is open at a time. Under Auto_Expand, groups show their members inline as far as the width allows. On a phone the four Setting_Groups fold into one Menu_Group. A pure Group_Layout replaces `OVERFLOW_ORDER` and `overflowKeys`.
+2. **View group (Requirements 46 and 52, §40).** The 2D/3D select moves from the Developer_Drawer's physics controls to a Projection_Toggle in the View group, next to the Cloud_Mode control. The View group also gets the Lobe_Style and Orbital_Colour controls, the Cloud_Chamber_View toggle renamed "Chamber view", and Fit_View. The Sound group gets a Mixer_Shortcut.
+3. **Element-coloured orbitals (Requirement 47, §41).** A new Orbital_Colour setting defaults to Element_Colour. Each lobe takes the hue of its atom's Density_Mode colour, at two fixed OKLab lightnesses: light for the + phase and dark for the − phase. The − phase keeps its inner rim. Phase_Colour keeps today's amber and blue.
+   - *"All gold with the occasional blue, I guess for polarity?"* No. The amber and the blue are the two signs of the orbital wave function, for example the two lobes of a p orbital or the small back lobe of a hybrid. They are the same for every element by design (task 23.3), because the labels name the atoms. The partial charge is only a tint of at most 25 %. Polarity has its own overlay, the drawer's Dipoles (Δχ) arrows.
+4. **All 118 elements (Requirements 48 and 49, §42).** The Element_Palette's 16-element grid becomes a Periodic_Grid of all 118 elements, with the recent row kept. Where the cells are under 44 px, as on a phone or a portrait tablet, a Magnified_Row gives 44 px targets. The 97 elements without a kernel row place as Inert_Stand_Ins. Each element places as its Placement_Default (subatomic-expansion task 13.7), with a Half_Life_Badge when that nuclide is radioactive: oganesson places as ²⁹⁴Og, t½ 0.7 ms. The 16 page elements keep the existing addAtom path, and every other element uses subatomic-expansion's Z_Placement (`addAtomZ`, task 13.3).
+5. **Iron flicker (Requirement 50, §43).** *"Is this a superposition or just some broken rendering?"* It is a rendering artefact. The Physics_Kernel is classical (Requirement 21.5): it holds no electron wave function, so nothing in the simulation can be in a superposition. The lobes are drawn each frame from the atom's element, composition, partial charge, and bonds. A flicker is the drawing switching between two pictures as those inputs change from frame to frame. §43 lists the candidate causes, the trace that tells them apart, and the fix: hysteresis on the drawn charge states and a stable lobe order.
+6. **Subatomic switch where it is needed (Requirement 51, §44).** A Subatomic_Switch toggle leads the Radiation group, and a "Subatomic layer: off · Turn on for this scene" row heads the Composition_Section. Both send the existing frame-stamped `subatomic` Command. The Developer_Drawer box stays.
+7. **Chamber view (Requirement 52, §40).** "Tracks" becomes "Chamber view", with a one-sentence description in its name and tooltip and a "Chamber view · atoms hidden" heading on the chamber legend. The track analysis panel is subatomic-expansion's Radiation_Analysis (its Requirements 44–47, tasks 13.17–13.23), with an Energy_Histogram, a Detector_Plot, and track inspection. Its toggle joins the Radiation group; the panel is not part of this spec.
+
+**Kernel and parity.** This round edits no Physics_Kernel file and adds no input channel. A parallel revision of subatomic-expansion (its post-checkpoint-4 revision, tasks 13–14) builds what the palette needs, and its tasks.md and design (Component 23, OD20, OD22) already record the coordination with this spec:
+- *Z_Placement* (its Requirement 41, task 13.3): the `wasm_add_atom_z` export, the Sim_Worker `addAtomZ` Command, logged frame-stamped, the Commands_File `addAtom` entry with `protons` and `neutrons`, the page's `wasmAddAtomZ`, and the parity cases.
+- *Placement_Defaults* (its Requirement 43, task 13.7): a `place: { n, a, reason }` record per Z in `src/data/elementsAll*.js`.
+- *The Radiation_Analysis toggle* (task 13.17), an `analysis` item in the Radiation context.
+- *The decay-off note* (OD20), shown beside this spec's Inspector Subatomic_Switch.
+
+Task 41.1 routes the palette through Z_Placement once task 13.3 has landed, and stops to ask if it has not. The 16 page elements keep `addAtom` (OD22), so the Golden_Test output, the start-of-feature hashes, and the existing parity cells stay byte-identical.
+
+**Process.** The line limits (code 150, tests 300, docs 500) are the File_Size_Gate of checkpoint 42 (Requirement 19.9–19.14). During tasks 38–41 a file over its limit is a flag in the task report. Several files the round touches are at or near the limit today: `toolbarItems.js`, `app-toolbar.js`, `appToolbarActions.js`, and `inspectorCompPanel.js` are at 150 lines, and `appToolbarTemplate.js` is at 149.
+
+**Defaults to confirm.** Each is recorded with its alternative in the section named.
+
+- *Groups (§39).* The membership of the glossary entries, with Fit_View and the Toolbar_Labels setting in View and the brand glyph on the App group at the start of the row. The Setting_Group tints: Scene `#f472b6`, View `#a78bfa`, Sound `#2dd4bf`, and App `#cbd5e1`. The Expand_Order (Push/pull, Build, Radiation, Scene, View, Sound, App) and the Fold_Order (App, Sound, View, Scene, Radiation). Auto_Expand as the default Group_Mode.
+- *Group behaviour (§39).* A tray opens inline when the row has room, and under the bar otherwise. A tray closes after each member choice, cycling controls included. A press outside a tray closes it and still reaches the canvas, as an outside press on today's popovers does.
+- *Colour (§41).* Element_Colour as the default. The Element_Hue taken from the Density_Mode colour, so the 16 page elements keep the page palette (H sky blue `#38bdf8`) rather than Jmol CPK (H white). The tones at OKLab L = 0.86 and 0.62. The neutral threshold at OKLCH chroma 0.03. The − rim as the second cue.
+- *Palette (§42).* The Magnified_Row below 44 px cells, rather than a full-size table that scrolls sideways. RECENT_MAX kept at 4. The Placement_Default of subatomic-expansion (OD21), which gives ²⁹⁴Og (t½ 0.7 ms) as in the brief's example. The brief's wording, the natural-nuclide rule of task 11.3, would give ²⁹⁵Og (t½ 680 ms, an estimated mass). The 16 page elements on `addAtom` and the rest on Z_Placement (subatomic-expansion OD22).
+- *Flicker (§43).* A display-charge filter with τ = 0.25 s, state hysteresis at 0.08 (enter) and 0.02 (leave), and a pair band of h = 0.1 e. The final values follow the diagnosis.
+- *Subatomic switch (§44).* The Radiation group, not View, holds the toolbar switch, because View controls are render-only and the switch changes physics. The Developer_Drawer box is kept.
+
 ## Architecture
 
 ```mermaid
@@ -223,6 +263,13 @@ Three loops, as today: the interaction loop (pointer events → Commands) on the
   - The stage reporters: `src/pages/sandbox/sandbox-view.js`, `src/sim/wasmBridge.js`, `src/sim/simClient.js`, `simClientInbox.js`, `simClientPort.js`, the browser branch of `src/sim/simWorker.js`, and `src/sim/presets.js`.
   - Two committed Playwright wait helpers (`scripts/perf/perfProbe.js`, `scripts/diag/orbitalGalleryPage.js`) and the `shellFrame` helper of `app-toolbar-brand.test.js`.
   - The `SPEC_IGNORE_DIRS` line of `.env`.
+- **Tablet round 3** (tasks 38–41) touches the following. No Physics_Kernel file changes in this spec; Z_Placement and the Placement_Defaults are the subatomic-expansion dependencies of §42.
+  - The toolbar model: new `src/utils/toolbarGroups.js` and `toolbarGroupLayout.js`; `toolbarItems.js`, `toolbarContexts.js`, `toolbarRadiation.js`, `toolbarText.js`, `toolbarState.js`, `uiIcons.js`, and new item modules beside them (`toolbarView.js`, `toolbarSound.js`).
+  - The toolbar component: `src/components/organisms/app-toolbar/*`, where `appToolbarOverflow.js` and `appToolbarOverflowKeys.js` give way to `appToolbarGroups.js`, plus its CSS and tests.
+  - The view controls: `src/components/molecules/physics-controls/*` (the 2D/3D select leaves), a new `src/pages/sandbox/sandboxProjection.js`, `sandboxLobeStyle.js`, a new `sandboxOrbitalColour.js`, `sandboxViewPersist.js`, `sandboxEventsToolbar.js`, and `src/index.html` (the drawer radios).
+  - The splat renderer: `src/sim/splat/splatCharge.js`, a new `splatElementTone.js`, a new `splatOrbitalColour.js`, a new `splatChargeDisplay.js`, `splatMixtures.js`, `splatInstances.js`, `splatLobes.js`, `splatLobeTone.js`, `splatCanvasLobe*.js`, `splatLod.js`, `splatLabel.js`, and the Orbital_Gallery (`scripts/diag/orbitalGallery*.js`).
+  - The palette and placement: `src/pages/sandbox/sandboxPalette*.js`, a new `src/sim/periodicLayout.js`, a new `src/sim/atomPlacer.js`, `src/sim/sceneEditMru.js`, `src/sim/atomManager.js`, `sandboxEdit.js`, and `src/sim/inspectorComp.js` (the Inert_Stand_In label). They call subatomic-expansion's `wasmAddAtomZ` and read its `place` records.
+  - The Subatomic_Switch: `src/sim/inspectorComp*.js`, `src/pages/sandbox/sandboxSubatomicToggle.js`, `sandboxFieldRadiationGate.js`, and the chamber legend (`src/sim/rendererTracksLegend.js`).
 
 ### Frame pipeline (kernel, with Traps)
 
@@ -1705,6 +1752,383 @@ Other findings:
     - an aborted Wasm fetch through `context.route('**/*.wasm')`, which intercepts the worker's fetch, at 1024 × 768 touch unthrottled and throttled: `kernel`, "The physics kernel didn't load". The worker's rethrow is reported once as a page error, as in task 36.1.
   - *Other checks.* The Live_Reload_Pill over the loader is the element at its own centre (189 × 44), and a tap reloads to Page_Ready. `?live=off` opens no stream and reaches Page_Ready. Under Reduced_Motion no loader animation runs and the loader is hidden in the task that sets Page_Ready. With the failure alert shown the loader fits 390 × 844, 768 × 1024, 1024 × 768 and 1280 × 800 without scrolling, with every text at least 14 px.
 
+### 39. Accordion toolbar groups (tablet round 3, tasks 38.1, 38.2; Req 45)
+
+**Findings from the code (2026-12-15).**
+
+- *Items.* `toolbarItems.js` (150 lines, at its limit) lists 30 items in row order:
+  - `brand`;
+  - the Explore context, `explore` and `fit`;
+  - Push/pull, `tweezer`, `afm`, `hand`, and `slingshot`;
+  - Build, `place`, `erase`, and `undo` (`toolbarBuild.js`);
+  - Radiation, `source`, `geiger`, and `chamber` (`toolbarRadiation.js`);
+  - then `lab`, `hot`, `cold`, `spark`, `reset`, `clear`, `audio`, `pause`, `step`, `developer`, `clouds`, `panels`, `panes`, `fullscreen`, `labels`, and `autohide`.
+
+  `toolbarContexts.js::rowItems` draws the lead (`brand`), the four context groups, and then the rest in their `sep` groups.
+- *Overflow.* `appToolbarOverflowKeys.js` moves the fewest controls into the "more" popover by `OVERFLOW_ORDER` (`labels autohide developer clouds panels panes fullscreen audio clear reset spark cold hot lab step brand chamber geiger source fit tweezer afm undo`). It keeps Pause and every Tool except the `LOOSE_TOOLS` (`geiger source tweezer afm`) on the row. `rowWidth` assumes one button width (`unit`, the move handle's), which `appToolbarOverflow.js::measureRow` reads.
+- *Measured rows* (subatomic task 3.28, in the page):
+
+  | Viewport | Row | More |
+  |---|---|---|
+  | 390 × 844 touch | explore hand slingshot place erase pause | everything else, `chamber` after the Tools |
+  | 768 × 1024 touch | brand explore fit tweezer afm hand slingshot place erase undo source geiger chamber pause step | lab hot cold spark reset clear audio developer clouds panels fullscreen labels autohide |
+  | 1024 × 768 touch | the 768 row plus lab and hot | cold spark reset clear audio developer clouds panels fullscreen labels autohide |
+  | 1280 × 800 mouse | through spark reset clear audio pause step | fullscreen developer clouds panels labels autohide |
+
+  So the row holds about 8 buttons at 390 px, 17 at 768 px, 19 at 1024 px, and 24 at 1280 px, counting the move handle and the more button.
+- *Moving buttons.* `appToolbarSlot.js::placeOverflow` moves each button element between its row slot and the popover (`moveBefore` where available), so bindings and focus survive the move. The groups keep this method.
+- *Tests with row expectations.* In `src/components/organisms/app-toolbar/`: `app-toolbar-overflow`, `-compact`, `-keys`, `-fullscreen`, `-bind`, `-panes`, `-place`, `-radiation`, `-chamber`, `-rays`, `app-toolbar.test.js`, and `appToolbarLabels.test.js`. In `src/utils/`: `toolbarItems.test.js`, `toolbarContexts.test.js`, `toolbarRadiation.test.js`, and `toolbarState.test.js`.
+
+**Groups.** `src/utils/toolbarGroups.js` (new, pure) lists the eight Toolbar_Groups. The Tool_Groups take their label, tint, and members from `CONTEXTS` in `toolbarContexts.js`, so a Tool added to a context joins its group. `contextOf` and the Tool_Chip are unchanged.
+
+| Group | Key | Toolbar_Label | Tint | Group icon | Members, in order |
+|---|---|---|---|---|---|
+| App | `app` | App | `#cbd5e1` | the brand glyph | `brand` (About_Sheet), `developer`, `panels` (Hide_All_Toggle), `panes` (Panels_Menu, shown while a panel is closed), `groupMode`, `autohide` |
+| Explore | `explore` | Explore | `#60a5fa` | none; its one member shows in its place | `explore` |
+| Push/pull | `pushpull` | Push/pull | `#fb923c` | `hand` | `tweezer`, `afm`, `hand`, `slingshot` |
+| Build | `build` | Build | `#34d399` | `place` | `place`, `erase`, `undo` |
+| Radiation | `radiation` | Radiation | `#facc15` | `source` (Lucide `radiation`) | `subatomic` (§44), `source`, `geiger`, `analysis` (the Radiation_Analysis toggle of subatomic-expansion task 13.17, which joins `CONTEXTS.radiation.items` when that task lands) |
+| Scene | `scene` | Scene | `#f472b6` | `lab` | `lab`, `hot`, `cold`, `spark`, `reset`, `clear` |
+| View | `view` | View | `#a78bfa` | Lucide `eye` | `projection`, `clouds`, `lobeStyle`, `orbitalColour`, `chamber`, `fit`, `labels`, `fullscreen` (§40) |
+| Sound | `sound` | Sound | `#2dd4bf` | the Audio face | `audio`, `mixer` (§40) |
+| (Pinned_Controls) | — | — | — | — | `pause`, `step` |
+
+- *Count.* 36 controls when a panel is closed, the Fullscreen API exists, and the Radiation_Analysis toggle has landed.
+- *Tints.* Against the bar background (`rgb(2 6 23)` at 88 % over the canvas) the tints measure 7.4:1 (View) to 13.6:1 (App), all above 3:1. The label, the accessible name, and the icon carry the group as well (Req 45.3).
+- *Active Tool.* A Tool_Group's Group_Button shows the active Tool's icon while it holds that Tool, and its name says so, for example "Push/pull tools, Force hand active" (Req 45.5).
+- *Brand.* The App group leads the row with the brand glyph, so the branding stays at the start of the Toolbar (Req 45.7, refining 39.1). Its first member, About, opens the About_Sheet as the Brand_Button does today.
+
+**Group_Layout (`src/utils/toolbarGroupLayout.js`, new, pure; replaces `appToolbarOverflowKeys.js`).**
+
+- *Inputs.*
+  - `groups`: the eight groups with their shown members. `shownItems` still applies each item's `requires`.
+  - `m`: `{ avail, base, gap, sep, widthOf(key) }`, measured by `appToolbarGroups.js`. Widths are per key, because a Toolbar_Label wider than 44 px widens its button (Req 52.4), so the single `unit` of `rowWidth` no longer holds.
+  - `mode`: `'auto'` (Auto_Expand) or `'compact'`.
+- *Steps.*
+  1. **Collapse.** Every group starts as its Group_Button, a one-member group as that member, with the Pinned_Controls at the end.
+  2. **Fold.** While the row is wider than `avail`, the next group of `FOLD_ORDER` (`app`, `sound`, `view`, `scene`, `radiation`) folds into the Menu_Group. The Menu_Group forms once two groups fold, because folding App alone saves no width. It takes App's place at the start of the row, with the brand glyph and the Toolbar_Label "Menu". Explore, Push/pull, Build, and the Pinned_Controls never fold. The narrowest row is therefore the handle, Menu, Explore, Push/pull, Build, Pause, and Step: seven buttons, where eight fit at 390 px today.
+  3. **Expand** (Auto_Expand only). Each unfolded group of `EXPAND_ORDER` (`pushpull`, `build`, `radiation`, `scene`, `view`, `sound`, `app`) replaces its Group_Button with its members while the row still fits. The step stops at the first group that does not fit, so the expanded groups are a prefix of the Expand_Order and only grow as the width grows.
+  4. **Open tray.** The open collapsed group's tray is `inline` when the row plus that group's members fits `avail`, and `below` otherwise. The Menu_Group's tray is always `below`, in one labelled section per folded group (Req 45.21).
+- *Output.* `{ row, expanded, collapsed, folded, tray }`, where `row` lists the drawn entries (button keys and group keys) and `tray` is `'inline'`, `'below'`, or null.
+- *Narrower than 330 px.* No reference width gets there. The row keeps the narrowest layout and scrolls sideways inside the bar, as the stopgap before task 19.19 did, so no control is lost.
+
+**Expected layouts.** These are estimated from the measured counts above. Task 38.2 measures the real ones and records them here (Req 45.34).
+
+| Viewport | Row (G a Group_Button; members inline in brackets) | Folded into the Menu_Group |
+|---|---|---|
+| 390 × 844 touch | handle, Menu G, Explore, Push/pull G, Build G, Radiation G, Pause, Step: 8 | App, Sound, View, Scene |
+| 768 × 1024 touch, and the Pixel Tablet in portrait (about 800 px) | handle, App G, Explore, [tweezer afm hand slingshot], [place erase undo], Radiation G, Scene G, View G, Sound G, Pause, Step: 16 | none |
+| 1024 × 768 touch | the 768 row with [subatomic source geiger analysis] in place of Radiation G: 19 | none |
+| 1280 × 800 mouse, and the Pixel Tablet in landscape | the 1024 row with [lab hot cold spark reset clear] in place of Scene G: 24 | none |
+| Compact | handle, App G, Explore, Push/pull G, Build G, Radiation G, Scene G, View G, Sound G, Pause, Step: 11, folding at 390 px as above | at 390 px: App, Sound, View, Scene |
+
+On a portrait tablet the Lab_Gallery opener is two taps away (Scene, then Lab), as it is today through More, and from 1280 px it is on the row. At 768 px the Scene tray (6 members) opens below the bar, because 16 + 6 entries pass the 17 that fit.
+
+**What replaces `OVERFLOW_ORDER` (Req 45.33, 45.34).**
+
+| Today | From tablet round 3 |
+|---|---|
+| `OVERFLOW_ORDER`, `LOOSE_TOOLS`, `pinned`, `rank` | `EXPAND_ORDER`, `FOLD_ORDER`, and `PINNED` (`pause`, `step`) in `toolbarGroups.js` |
+| `overflowKeys(items, m)` | `groupLayout(groups, m, mode)` in `toolbarGroupLayout.js` |
+| `rowWidth(row, more, m)` with one `unit` | `rowWidth(entries, m)`, the sum of `widthOf` per entry plus gaps and separators |
+| `MORE_KEY`, `MORE_ID`, the more button, `#toolbarMore` | `MENU_KEY` and the Menu_Group's tray; the `more` Toolbar_Label becomes "Menu" |
+| `tabStops(focusKey, overflow)` | `tabStops(focusKey, layout, openGroup)`: the row stop and the open tray's stop |
+| `appToolbarOverflow.js` (`measureRow`, `fitOverflow`, `watchOverflow`) | `appToolbarGroups.js` (`measureRow` with per-key widths, `fitGroups`, `watchGroups`) |
+| `appToolbarSlot.js::placeOverflow` | `placeGroups`: each button moves to its row slot, its inline tray slot, the tray below the bar, or its Menu_Group section |
+| `host.overflow` (space-separated keys) | `host.layout` (the Group_Layout) and `host.openGroup` ('' when none is open) |
+| `popover === 'more'` | `openGroup` |
+| `contextGroups`, `rowItems` | kept for the Tool_Chip and the tints; the row order comes from `toolbarGroups.js` |
+
+| Test | Change |
+|---|---|
+| `app-toolbar-overflow.test.js` | Becomes `app-toolbar-groups.test.js`: the Group_Layout at 390, 768, 1024, 1280, and 1600 px; no wrap; two-tap reach; the Menu_Group sections; and the carried-over "more" rules (an item chosen from a tray closes it, Req 38.7) |
+| `app-toolbar-compact.test.js` | Compact mode at each width and the narrowest row |
+| `app-toolbar-keys.test.js` | The row and tray stops: arrows on the row; Enter, Space, and ArrowDown open; arrows in the tray; Escape returns focus |
+| `-fullscreen`, `-panes`, `-place`, `-radiation`, `-chamber`, `-rays`, `-bind`, `app-toolbar.test.js`, `appToolbarLabels.test.js` | Reach each control through its group (View, App, Build, or Radiation) instead of the row or More; row expectations become Group_Layout expectations |
+| `toolbarItems.test.js`, `toolbarContexts.test.js`, `toolbarRadiation.test.js` | The new items and faces; `chamber` and `fit` in View |
+| `toolbarState.test.js` | The `groupMode` round trip and fallback (Property 62) |
+
+**Open and close.**
+
+```mermaid
+stateDiagram-v2
+  [*] --> Closed
+  Closed --> Open : tap, Enter, Space, or ArrowDown on a Group_Button
+  Open --> Open : tap another Group_Button (that one opens, this one closes)
+  Open --> Closed : tap the same Group_Button
+  Open --> Closed : choose a member (the member runs)
+  Open --> Closed : press outside the tray and its Group_Button
+  Open --> Closed : Escape (focus returns to the Group_Button)
+  Open --> Closed : a resize expands the open group inline
+  Closed --> Closed : long press on a Group_Button (tooltip only)
+```
+
+- `host.openGroup` holds the open group's key. The existing capturing `pointerdown` handler of `app-toolbar.js` closes it on an outside press. The press still reaches the canvas, as an outside press on today's popovers does.
+- A member that opens a popover (Place, Source, About, or the Panels_Menu) closes the tray and sets `host.popover`, so a tray and a popover are never open together (Req 45.12).
+- A resize that expands the open group inline closes the tray, since its members are now on the row. A resize that folds it moves it into the Menu_Group's tray, which stays open.
+- The open group is not persisted (Req 45.27).
+
+**Keyboard and ARIA.** These follow the WAI-ARIA APG [Toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) and [Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) patterns.
+
+- The row stays one `role="toolbar"` with one roving tab stop. Arrow keys, Home, and End move along the row's buttons and Group_Buttons.
+- A Group_Button is a disclosure button with `aria-expanded` and `aria-controls` naming its tray, and a name such as "Push/pull tools, Force hand active" or "View settings". Enter, Space, or ArrowDown opens the tray and focuses its active member (the pressed Tool or toggle), or its first member (Req 45.29).
+- An open tray is a `role="group"` named by its group's label, and it is a second roving tab stop. Arrow keys, Home, and End move inside it (Req 45.28). Escape closes it and returns focus to its Group_Button. Tab leaves it open.
+- A 500 ms long press on a Group_Button (`appToolbarTip.js`) shows, for example, "Push/pull: Optical tweezer, AFM tip, Force hand, Slingshot" and leaves the group closed (Req 45.17).
+- Under Reduced_Motion a tray appears and disappears at once. Otherwise its members fade and slide in over 120 ms (Req 45.31).
+
+**Persistence.** `ui.toolbar` gains `groupMode`, `'auto'` or `'compact'`. It is written only once the user sets it, like `labels`, and `loadToolbar` restores `'auto'` from a missing or unknown value (Req 45.24, 45.25; Property 62). The App group's `groupMode` toggle (Lucide `unfold-horizontal`, Toolbar_Label "Expand", named "Expand groups when there is room") is pressed while Auto_Expand is on.
+
+**Tool_Chip and Mode_Chip.** Unchanged. They read the active Tool, its Interaction_Context, and the armed element, not the row (Req 45.32).
+
+**Decisions, each with its alternative.**
+
+- A tray opens inline when the row has room, as the brief asks. The alternative is to always open below the bar, which never shifts the buttons to the right of the open group.
+- A tray closes after every member choice. The alternative keeps the View tray open after a cycling control (Cloud_Mode, Lobe_Style, Orbital_Colour), so that repeated taps cycle.
+- Fit_View sits in View, as the brief proposes. The alternative keeps it with the Explore_Tool, which makes Explore a two-member group again.
+- The Expand_Order puts the Tools first. The alternative puts Scene before Build, which brings the Lab_Gallery opener back onto the 768 px row.
+
+### 40. View group, Sound group, and the Chamber view name (tablet round 3, task 38.3; Req 46, 52)
+
+**Findings from the code.**
+
+- The 2D/3D select is the `<select name="view">` of the "View" row in `physicsControlsTemplate.js`, beside the locality range. `physicsControlsHandlers.js::onViewMode` sets `SimState.view.mode` to `'ortho'` or `'persp'` and calls `refit()` (Req 36.12). `sandboxViewPersist.js` already persists `mode`.
+- The Cloud_Mode radios (`#cloudModeSwitch`, `sandboxCloudMode.js`) and the Lobe_Style radios (`#lobeStyleSwitch`, `sandboxLobeStyle.js`) live in the drawer's Render toggles. Only Cloud_Mode has a Toolbar control (`clouds`, `toolbarClouds.js`), with the disabled face from `cloudsWhy`.
+- The Cloud_Chamber_View toggle is `CHAMBER_ITEM` in `toolbarRadiation.js`, named "Cloud chamber view: show only the particle tracks", with the Toolbar_Label "Tracks". `radiationFace` gives it the disabled face while the layer is off.
+- The Audio_Mixer is the `<audio-mixer>` in the drawer section `details[data-dd-section="audio"]`.
+
+**New items.** They live in new `src/utils/toolbarView.js` and `toolbarSound.js` modules beside `toolbarItems.js`, which is at its limit and spreads them as it spreads `BUILD_ITEMS`. New Lucide names go into `scripts/build-icons.js` `ICON_MAP` and `UI_ICONS` (Req 16.2).
+
+| Key | Kind | Icon (Lucide) | Toolbar_Label | Accessible name |
+|---|---|---|---|---|
+| `projection` | action | `square` (2D), `box` (3D) | 2D or 3D | "View: 2D (switch to 3D)", or "View: 3D (switch to 2D)" |
+| `lobeStyle` | action | `egg` (Faithful), `droplet` (Textbook) | Lobes | "Lobe style: Faithful (switch to Textbook)" |
+| `orbitalColour` | action | `palette` (Element), `contrast` (Phase) | Colour | "Lobe colour: Element (switch to Phase)" |
+| `chamber` | toggle | `line-squiggle` (kept) | Chamber | "Chamber view: hides the atoms and shows only the particle tracks. Needs the subatomic layer; the atoms keep moving while hidden" |
+| `mixer` | action | `sliders-horizontal` | Mixer | "Audio mixer: open the Developer drawer at the mixer" |
+| `groupMode` | toggle | `unfold-horizontal` | Expand | "Expand groups when there is room" |
+
+**Projection_Toggle (Req 46.2–46.5).**
+
+- `src/pages/sandbox/sandboxProjection.js` (new) holds `setProjection(mode)`: the body of `onViewMode` (set `SimState.view.mode`, then `refit()`), plus a `VIEW_EVENT` on the document.
+- The toolbar's `toolbar-action` `projection` calls it with the other mode (`sandboxEventsToolbar.js`). The ToolbarView gains `projection`, read from `SimState.view.mode` at boot and on `VIEW_EVENT`.
+- The physics-controls template keeps the row's locality range under the label "Locality" and drops the select. `onViewMode` goes.
+- The Selection and the scene are untouched (Req 20.6), as with the drawer select today.
+
+**Lobe_Style and Orbital_Colour controls (Req 46.6–46.10).**
+
+- Each control cycles its two values through the setter the drawer radios use: `sandboxLobeStyle.js`, and the new `sandboxOrbitalColour.js`. The setter updates `SimState.view` and fires `VIEW_EVENT`, and the next slow tick persists the value.
+- The toolbar controls and the radios re-render on `VIEW_EVENT`, so they agree before the next drawn frame (Req 46.9).
+- Both controls take the `cloudsWhy` disabled face of `toolbarClouds.js` (Req 46.10).
+- The drawer gets `#orbitalColourSwitch` radios after `#lobeStyleSwitch` in `src/index.html` (Req 46.8).
+
+**Chamber view (Req 52).**
+
+- `CHAMBER_ITEM` keeps its key, kind, icon, `cloudChamber` state, and `radiationFace`. It moves to the View group with the name above and the Toolbar_Label "Chamber".
+- The label measures about 46 px at 10 px, so the button widens to fit it (Req 52.4). `groupLayout` measures widths per key, so the row still fits.
+- `rendererTracksLegend.js` heads the legend with "Chamber view · atoms hidden" (Req 52.3).
+- The track analysis panel is subatomic-expansion's Radiation_Analysis (its tasks 13.17–13.23: the Energy_Histogram, the Detector_Plot, and track inspection). Its `analysis` toggle stays in the Radiation group, as subatomic-expansion's coordination note asks; this spec only gives it that place (Req 52.6).
+
+**Mixer_Shortcut.** The `mixer` action opens the Developer_Drawer, opens `details[data-dd-section="audio"]`, scrolls it into view, and focuses its `<summary>`, so a keyboard user lands on the mixer.
+
+**Fit_View, the Toolbar_Labels setting, and the Fullscreen_Toggle** move into the View group unchanged.
+
+### 41. Element-coloured orbitals (tablet round 3, task 40; Req 47)
+
+**Findings from the code.**
+
+- `splatCharge.js::phaseColour(phase, q)` gives + `PHASE_PLUS` [247, 190, 30] and − `PHASE_MINUS` [30, 136, 229] for every element. The partial charge tints them by at most `PHASE_TINT_MAX` = 0.25 toward `RICH` or `POOR`, moved to each phase's luminance (`PHASE_TARGETS`). Density_Mode uses `cloudColour(e.rgb, q)`: the element colour mixed by up to 0.6 toward `RICH` or `POOR`.
+- `splatInstances.js` (line 103) builds each atom's colour pair: `[phaseColour(1, q), phaseColour(-1, q)]` in the orbital modes, `[cloudColour(e.rgb, q), null]` in Density_Mode.
+- `splatLobeTone.js` writes the phase colours and their tint targets into the WGSL source as constants (`PLUS`, `MINUS`, `RP`, `PP`, `RM`, `PM`). It decides which phase owns a pixel by comparing the blended colour with these constants. A per-element colour cannot be compared with a constant, so the owner must come from a per-instance phase sign instead.
+- The Canvas lobes (`splatCanvasLobePaint.js`, `splatCanvasLobes.js`) cache their fills per colour, so per-element tones add at most 2 × 118 cache entries.
+- `splatElementOfZ(z).rgb` is the colour Density_Mode draws (subatomic task 11.10): the page palette for the 16 page elements (H `#38bdf8`, C `#10b981`, O `#f43f5e`, Fe `#f97316`), the display colours for He–Ne, and the Jmol colours for the other 97.
+
+**Which colour (decision).** The brief asks for the Jmol/CPK hue. But Density_Mode draws the 16 page elements in the page palette, which the maintainer likes ("nicely colored per element"). A lobe in Jmol colour would then differ in hue from the same atom's density cloud: H would be white in its lobes and sky blue in its density. So the Element_Hue is the hue of the Density_Mode colour, and an element has one hue in every Cloud_Mode (Req 47.3, Property 58). The alternative is to move every element, Density_Mode included, to Jmol CPK (H white, C grey, O red, N blue), the chemistry convention.
+
+**Colour math (`src/sim/splat/splatElementTone.js`, new, pure).** For an element whose Density_Mode colour is c (sRGB 0–255):
+
+1. Convert c to OKLab and then to OKLCH (L, C, h), with Ottosson's matrices ([A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/), 2020). OKLab is used because CIELAB shifts blues toward purple as their lightness changes, and Oklab was fitted to avoid that ([Oklab color space](https://en.wikipedia.org/wiki/Oklab_color_space)).
+2. If C < C_NEUTRAL = 0.03, set C = 0, so the element draws in neutral greys (Req 47.8). Over Z 1–118 this holds for Al, Sc, Ti, V, Ag, Sn, Pt, and Pb.
+3. Fix each tone's lightness: L₊ = 0.86 for the Light_Tone and L₋ = 0.62 for the Dark_Tone. Keep h. Reduce C, by a 24-step bisection, to the largest value at which (L, C, h) lies inside sRGB. This is the chroma-reduction gamut mapping of [CSS Color 4](https://www.w3.org/TR/css-color-4/#gamut-mapping).
+4. Convert to sRGB and round to 8 bits.
+5. Tint by the partial charge as `phaseColour` does: `cloudColour(tone, q, PHASE_TINT_MAX, [matchLuminance(RICH, tone), matchLuminance(POOR, tone)])`. The tint keeps each tone's luminance, so the phase contrast holds at every charge (Req 47.9).
+
+The tones depend on (Z, phase) and the tint on q, so they are cached per Z and are the same in every scene, view, and frame (Req 47.13).
+
+*Why fixed lightness.* Element colours run from near white (He `#a5f3fc` on the page, `#d9ffff` in Jmol) to dark blue (Jmol Ir `#175487`). Shading relative to each colour would push He's light tone to white and Ir's dark tone toward the background. Fixed lightness gives every element the same phase contrast and edge contrast, so the phase reads the same everywhere and the hue carries the element.
+
+*Measured.* The scratch script `.check/cfui-r3-design/splatTones.mjs` ran over `splatElementOfZ` for Z 1–118 at q = 0, using the WCAG contrast ratio and the Machado 2009 simulations of `splatPalette.js`.
+
+| Check | Worst over Z 1–118 | Bar |
+|---|---|---|
+| Light_Tone : Dark_Tone | 2.33:1 (Sm) | ≥ 2:1 (Req 47.5); Phase_Colour has 2.2:1 |
+| The same under protanopia, deuteranopia, and tritanopia | 2.07:1 (Np) | ≥ 1.7:1 |
+| Each tone against the background `#050811` | 4.79:1 (Es) | ≥ 3:1 (Req 47.7) |
+| Hue drift after 8-bit rounding, chromatic elements | 1.6° (Ca) | ≤ 5° (Property 58) |
+
+| Element | Density colour | Light_Tone (+) | Dark_Tone (−) |
+|---|---|---|---|
+| H | 56, 189, 248 | 153, 219, 255 | 0, 146, 198 |
+| C | 16, 185, 129 | 99, 239, 180 | 0, 159, 109 |
+| O | 244, 63, 94 | 255, 189, 192 | 235, 53, 87 |
+| Fe | 249, 115, 22 | 255, 193, 162 | 212, 94, 0 |
+| Xe | 66, 158, 176 | 135, 225, 244 | 55, 148, 166 |
+| Au | 255, 209, 35 | 250, 204, 22 | 162, 131, 0 |
+| U | 0, 143, 255 | 176, 213, 255 | 0, 135, 241 |
+| Og | 148, 163, 184 | 195, 210, 232 | 121, 135, 156 |
+
+Task 40.1 writes the full 118-row table into this section (Req 47.19).
+
+**Phase never by hue alone.** The − phase keeps its inner rim (`lobeRimMinus`, task 23.3) in Element_Colour, so the phase shows by lightness and by shape (WCAG 1.4.1, Req 47.6). Polarity keeps the drawer's Dipoles overlay, and the partial charge keeps its tint.
+
+**Combined_Mode.** The density backdrop keeps `cloudColour(e.rgb, q)` at its reduced opacity (`splatBackdrop.js`), unchanged (Req 47.11). With Element_Colour the lobes share its hue. The palette test therefore also checks the Dark_Tone edge against the backdrop composited over the background at the backdrop's peak opacity, at ≥ 1.5:1, the bar the − rim meets against its own body today.
+
+**Renderer changes.**
+
+- *Setting.* `splatOrbitalColour.js` (new, pure) exports `ORBITAL_COLOURS` (`['element', 'phase']`), `DEFAULT_ORBITAL_COLOUR` (`'element'`), and `orbitalColourOf`, which sanitises a value as `lobeStyleOf` does. `SimState.view.orbitalColour` is persisted by `sandboxViewPersist.js` (Req 47.14, 47.15).
+- *Instances.* `splatInstances.js` picks the pair by the setting: `[elementTone(Z, +1, q), elementTone(Z, −1, q)]` for Element_Colour, and `[phaseColour(1, q), phaseColour(-1, q)]` for Phase_Colour.
+- *WebGPU owner.* `splatLobeTone.js` reads each lobe's phase sign from its instance, for example as one flag bit or float in the lobe instance of `splatGpuLobes.js`, and its two colours from the instance colours. It stops comparing the blend with constant colours. Phase_Colour must draw the same pixels as before: an Orbital_Gallery capture before the change is compared with one after.
+- *Canvas.* The Canvas lobe fills (`splatCanvasLobePaint.js`, `splatCanvasLobes.js`) take the atom's colour pair and decide the owner by the lobe's sign, not by its colour.
+- *Label.* `splatLabel.js` adds to the tooltip "Lobe colour: element (light +, dark − with a rim)" or "Lobe colour: phase (amber +, blue −)" (Req 47.16).
+- *Cost.* No extra pass: each atom's colour pair already exists, so the budgets hold (Req 47.17). The perf harness re-runs `knallgas_3d` and `water_liquid` in both settings.
+
+**Orbital_Gallery.** `scripts/diag/orbitalGallery*.js` renders each Cloud_Mode sheet twice, Element_Colour beside Phase_Colour. It adds a row of Fe, Cu, Xe, Au, and U beside H, C, N, O, and Na at one zoom, into `.check/` for the checkpoint 42 review (Req 47.18).
+
+### 42. All 118 elements in the Element_Palette (tablet round 3, task 41; Req 48, 49)
+
+**Findings from the code and from subatomic-expansion.**
+
+- *Palette.* `sandboxPaletteView.js` draws one 44 px toggle per `EL_SYMBOLS` element (16) in `paletteOrder(recent, EL_SYMBOLS)`, named and coloured from `ELEMENTS[sym]`. `sandboxPalette.js::chooseElement` refuses a symbol outside `EL_SYMBOLS`, and `sceneEditMru.js::loadRecent(EL_SYMBOLS)` drops unknown symbols. `RECENT_MAX` is 4.
+- *Placement today.* `atomManager.js::createAtomPm` reads `ELEMENTS[symbol]` for the mass and Z, pushes a page atom, and calls `wasmBridgeCommands.js::wasmAddAtom`. That sends `addAtom { id, x, y, z, vx, vy, vz, mass, charge, el, tEff }` with `el = EL_SYMBOLS.indexOf(symbol)`, and sends nothing for any other symbol. The worker's `addAtom` calls `wasm_add_atom` at once, and the CLI Commands_File has no entry for it.
+- *Z_Placement (subatomic-expansion Requirement 41, task 13.3, design Component 23).* A parallel revision of subatomic-expansion adds the channel this palette needs:
+  - the export `wasm_add_atom_z(x, y, z, vx, vy, vz, protons, neutrons, charge, t_eff) → f64`, which returns the slot, or −code;
+  - the Sim_Worker Command `addAtomZ { id, x, y, z, vx, vy, vz, protons, neutrons = −1, charge = 0, tEff = 298, atFrame }`, applied at the frame boundary and logged frame-stamped in the Commands_File spelling, with the reply `{ slot, code }`;
+  - the page calls `simClient.addAtomZ(...)` and `wasmBridgeCommands.js::wasmAddAtomZ`;
+  - the Commands_File entry `{"type": "addAtom", "protons", "neutrons", "x", "y", "z", …}`, with the counts spelled out because `z` is the coordinate;
+  - the refusal codes: 3 `zBelowOne`, 4 `zAboveMax`, 6 `neNegative`, 7 `neOverflow`, 8 `noNuclide`, 11 `unbound`, 12 `unboundAnion`, and the new 13 `noFreeSlot` and 14 `badInput`;
+  - a composition derived at add time with the layer on or off, by the SMILES label path;
+  - for a Kernel_Element with N omitted, the same state as `wasm_add_atom` (its Requirement 41.6);
+  - parity cases in `scripts/parity/caseCommands.js`.
+
+  Its coordination note recommends that the palette use `addAtomZ` for every Z outside the 16 page elements and keep `addAtom` with `defaultMass` for the 16, so that their placements and tests stay as they are (its OD22).
+- *Placement_Defaults (subatomic-expansion Requirement 43, task 13.7, Component 25).* `scripts/tables/elements/placement.js` gives each Z a `place: { n, a, reason }` record in `src/data/elementsAll*.js`. The rule is `abundant` (the most abundant isotope), else `measured` (the longest-lived bound ground state with a measured half-life and decay energy), else `natural` (`natural_index`).
+  - The rule gives ²⁹⁴Og, the brief's example. The brief's wording, the natural-nuclide rule of task 11.3, would give ²⁹⁵Og, an isotope with a 680 ms half-life and an estimated mass. That spec chose the stated rule (its OD21).
+  - The record has no half-life. The half-life is in the Detailed_Tier page copy (`src/data/nuclides.js`) for 57 nuclides, and in the lazily loaded Full_Tier page data (`src/sim/nuclideFull.js`, `loadFullTier` and `fullTierEntry`, 36,759 B gzip) for the rest.
+- *Layer off (subatomic-expansion Requirement 43.7, OD20).* A radioactive atom placed with the layer off keeps its identity and does not decay. The Inspector's stability line then adds "decay is off: the subatomic layer is off", beside this spec's Composition_Section Subatomic_Switch (§44).
+
+**Placement routing (`src/sim/atomPlacer.js`, new, pure; Req 49.1–49.4).**
+
+- `placement(sym, at, v, charge)` returns one of two Commands:
+  - for a symbol of `EL_SYMBOLS`, `{ kind: 'addAtom', el, mass: ELEMENTS[sym].defaultMass, … }`, exactly today's Command;
+  - for any other of the 118 symbols, `{ kind: 'addAtomZ', protons: Z, neutrons, charge, … }`. `neutrons` comes from the `place` record: it is omitted for the `abundant` rule, where Natural_Mode gives the same nuclide, and sent for `measured` and `natural`, as subatomic-expansion's Component 25 says.
+- `reAdd(record)` builds the Edit_Undo re-add. A record from a Z_Placement atom holds the Z and N of the atom's mirrored composition before the erase, so the re-add keeps its isotope, for example ¹²⁸I after a capture.
+- `atomManager.js::createAtomPm` sends the routed Command, through `wasmAddAtom` or `wasmAddAtomZ`, and reads `atomDraw.js::recordOf(sym)` for the page atom's provisional name and colour. On an `addAtomZ` refusal it removes the provisional page atom and hands the code to the palette (Req 49.5).
+- *Refusal text*, in the palette's polite status line:
+  - 8 `noNuclide`: "Not in the nuclide table: ³⁰⁰Og";
+  - 11 `unbound`: "That nuclide is unbound and would fall apart at once";
+  - 12 `unboundAnion`: "This anion would not hold its extra electron: choose charge 0 or +1";
+  - 6 and 7: "That charge leaves no electrons";
+  - 13 `noFreeSlot`: "The scene is full (512 atoms)";
+  - 14 `badInput`, 3, and 4: "This element could not be placed".
+- *Before task 13.3 lands* (Req 49.7). `wasmAddAtomZ` is missing, or the worker answers that it has no `addAtomZ`. The 97 cells then carry "not yet placeable: needs the Z_Placement channel" in their names, and a placement attempt shows that line and sends nothing. The 16 page elements place as before. Task 41.1 checks for the channel first and stops to ask if it is missing.
+- *Replay* (Req 49.9). `addAtomZ` is logged frame-stamped by the worker, so a session with palette placements replays on the CLI. Placements of the 16 page elements go through the immediate `addAtom`, which the CLI does not replay today. This spec leaves that unchanged, since moving the 16 would change their masses (subatomic-expansion OD22).
+
+**Periodic_Grid (`src/sim/periodicLayout.js`, new, pure).**
+
+- *Cells.* `cellOf(Z)` returns `{ row, col }`. Rows 1–7 are the periods and columns 1–18 the IUPAC groups. Row 8 holds La–Lu (Z 57–71) and row 9 Ac–Lr (Z 89–103), in columns 3–17, under a one-row gap. As on the IUPAC table, group 3 of periods 6 and 7 holds a placeholder cell, "57–71" or "89–103". Focusing it moves focus to its f-block row, and a tap on it shows that row in the Magnified_Row.
+- *Size.* `gridMetrics(width)` gives the cell size s = ⌊(width − 2·pad − 17·gap) / 18⌋, with pad 8 px and gap 2 px, capped at 48 px. Below 44 px the grid is an overview with the Magnified_Row.
+
+  | Viewport | Palette width | Cell | Mode |
+  |---|---|---|---|
+  | 390 × 844 | 374 px | 18 px | overview with the Magnified_Row |
+  | 768 × 1024 | 752 px | 39 px | overview with the Magnified_Row |
+  | Pixel Tablet in portrait, about 800 px | 784 px | 40 px | overview with the Magnified_Row |
+  | 1024 × 768 | 880 px (capped) | 46 px | direct |
+  | 1280 × 800 | 880 px (capped) | 46 px | direct |
+
+- *Magnified_Row* (Req 48.5–48.7).
+  - A press on the overview selects the grid row under it and shows that row as one strip of 46 px cells under the overview. The strip scrolls sideways when it is wider than the palette, which every 18-cell period is on a phone, and it centres the pressed element.
+  - Sliding the finger over the overview moves the strip with it, like a loupe. Lifting the finger arms nothing.
+  - A tap on a strip cell arms that element. That is the second tap.
+  - With a mouse on a narrow window the same rules apply.
+  - With the keyboard the overview cells are buttons in one roving stop. Arrow keys move between them (Req 48.14), the strip follows the focused cell, and Enter or Space arms the focused element.
+- *Cell* (Req 48.3, 48.8, 48.11). The symbol over the atomic number, in the Density_Mode colour (`splatElementOfZ`), as today.
+  - An Inert_Stand_In's cell has a dashed border, a shape cue rather than colour alone.
+  - A radioactive Placement_Default adds a Half_Life_Badge, a 6 px dot in the top right corner.
+  - The accessible name reads, for example, "Xenon (Xe), 54, inert stand-in (illustrative)" or "Oganesson (Og), 118, radioactive, half-life 0.7 milliseconds, inert stand-in (illustrative)".
+- *Half-lives.* The palette reads a Placement_Default's half-life and flags from `src/data/nuclides.js` where it has the nuclide, and otherwise from `nuclideFull.js`. That data loads on the palette's first open, once per page load, as the Inspector loads it.
+  - Until it arrives, a cell whose nuclide is not in `nuclides.js` shows no badge, and the Element_Detail_Line says "half-life loading".
+  - If the fetch fails, the line says "half-life unavailable". Placement is never blocked.
+  - The alternative is to ask subatomic-expansion to add the half-life text and flags to the `place` record (task 13.7), which would remove the fetch.
+- *Element_Detail_Line* (Req 48.13). Under the grid, for the armed element:
+  - "Fe · Iron · ⁵⁶Fe, stable · full force field";
+  - "U · Uranium · ²³⁸U, radioactive, t½ 4.468 Gy · inert stand-in (illustrative)";
+  - "Og · Oganesson · ²⁹⁴Og, radioactive, t½ 0.7 ms · inert stand-in (illustrative)".
+
+  The `place` record's `reason` goes in the line's tooltip, for example "the longest-lived oganesson isotope with a measured half-life and decay energy". The Illustrative_Marker is the `.illustrative-tag` of subatomic task 1.13, with its reason, for an estimated or limit half-life or an estimated mass (Req 48.12).
+- *Recent row.* The rule is unchanged (`pushRecent`, `paletteOrder`, Property 45), over the 118 symbols, above the grid. `loadRecent` takes all 118 symbols (Req 48.18).
+- *Names and colours.* Every place that reads `ELEMENTS[sym]` for the armed symbol (`sandboxPaletteView.js`, `sandboxPaletteCentre.js`, `atomManager.js`) reads `atomDraw.js::recordOf(sym)` instead, which covers all 118 (subatomic task 11.7). The Tool_Chip, the Mode_Chip, and the place blip already take any symbol (Req 48.16).
+- *Inspector.* `inspectorComp.js::UNSUPPORTED_TEXT` becomes "inert stand-in (illustrative)", and its tooltip keeps its explanation (Req 48.9). The term Unsupported_Element in subatomic-expansion is unchanged; only the visible words change, and subatomic-expansion's tests that read the old words are updated with it.
+
+### 43. Iron orbital flicker (tablet round 3, tasks 39.1, 39.2; Req 50)
+
+**The maintainer's question.** It is a rendering artefact, not a superposition. The Physics_Kernel is classical (Requirement 21.5). Each atom is a point with a position, a velocity, a partial charge, and, with subatomic-expansion, counts of protons, neutrons, and electrons. No electron wave function is stored or evolved, so the simulation has no state that could be in a superposition. The lobes are a picture built each frame from the element, the composition, the partial charge, and the bonds (§23, §24, subatomic task 11.10). When one of those inputs flips between two values from frame to frame, the picture flips with it.
+
+**Candidate causes.** Each is a path by which an input that jitters between frames can switch what is drawn. The trace of task 39.1 tells them apart.
+
+| Candidate | Mechanism in the code | What the trace shows on flicker frames | Fix if confirmed |
+|---|---|---|---|
+| 1. Charge-state flip | `splatCharge.js::chargeStates(q, Z)` splits q between ⌊q⌋ and ⌊q⌋ + 1 by weight, and drops a state under `W_MIN` = 0.02. A q that crosses an integer swaps the pair, for example {−1, 0} for {0, +1}. A q near 0.02 or 0.98 adds and drops a state. Each state draws its own lobes (Fe 3d⁶ 4s², Fe⁺ 3d⁶ 4s¹, Fe⁻ 3d⁷ 4s²), each cut at the iso level, so a lobe whose weight crosses the level appears or vanishes. Under the sqe-dsf Charge_Model an iron atom's partial charge moves every frame with its neighbours. | The drawn states, or their presence, change while q moves by a few hundredths | The display-charge filter and state hysteresis below |
+| 2. Canvas_LOD membership churn | `splatLod.js` draws clouds for the `CANVAS_SPLAT_MAX_ATOMS` atoms nearest the focus, ties by id. An atom at the edge of that set swaps between cloud and glow as its neighbours move. | The atom toggles between the cloud set and the glow set, on the Canvas path only | Membership hysteresis: a member stays until a non-member is nearer by 10 % |
+| 3. Fit lookup for the d shell | `orbitalFitLookup.js` scales each subshell's shape by its Slater 1/ζ. A state change changes the d occupancy (`occupancy`, in Hund's order) and Z_eff, so the 3d lobe set and its size change. | The lobe keys or sizes change with the state | Follows from candidate 1; no change of its own if 1 is held |
+| 4. Instance order | Lobe instances are sorted by depth. In the 2D view an atom's d lobes share one depth, so equal keys can swap between frames. The − rim and the owner blend depend on the order. | The lobe order hash changes while positions and q do not | A stable sort key: depth, then atom id, then lobe index |
+| 5. Depth tie between atoms | `splatLobes.js` lowers a lobe of an atom drawn behind another within 50 pm of depth (`depthTie`). Depth jitter across that window flips which atom's lobe draws over the other's. | The owner of overlapping pixels flips with a neighbour's z jitter | Hysteresis on the tie, or a tie-break by id |
+| 6. Bond churn and the atom frame | `splatFrame.js` puts a bonded atom's z axis on its first bond, and `buildAtomMixture` draws hybrid lobes for a bonded atom. An iron atom near the bond cutoff to O or H gains and loses bonds, or changes its first bond, between frames. Its lobes then jump between the lab frame and a bond frame, and between hybrid and plain lobes. | The bond list or the frame changes on flicker frames | Hold the frame and the hybrid set for 0.25 s after the bond set changes |
+
+**Diagnosis (task 39.1).** `.check/cfui-39/flicker.mjs` drives the served sandbox with Playwright. It loads `knallgas_3d` and `water_liquid`, places Fe with the Place_Tool, and records 600 frames on the WebGPU path and on the Canvas path (`navigator.gpu` hidden). For each frame it records:
+
+- the trace fields of Req 50.1, from a view-only debug read of the orbital layer added for the task (`pageOrbitals().debugAtom(id)`);
+- a hash of a 64 × 64 crop around the atom.
+
+A flicker frame is a crop change above a set threshold while the atom moved less than 1 px. The trace is correlated with the flicker frames. An O atom and a C atom placed the same way are the control, which shows whether the effect is specific to iron's d shell. The task records the cause and a trace excerpt here.
+
+**Fix (task 39.2).** These are defaults, adjusted to the finding.
+
+- *Display charge* (`src/sim/splat/splatChargeDisplay.js`, new, pure). Each atom id has a state `{ q̃, lo, drawn }` per Snapshot epoch, advanced by `stepDisplay(prev, q, dt)`:
+  1. q̃ ← q̃ + α·(q − q̃), with α = 1 − exp(−dt / τ) and τ = 0.25 s of wall time. The first frame sets q̃ = q. While paused, dt = 0 and nothing changes (Req 26).
+  2. `lo` stays while lo − h ≤ q̃ ≤ lo + 1 + h, with h = 0.1 e. Otherwise lo = ⌊q̃⌋, clamped to the drawn states [minState(Z), Z].
+  3. The weights are 1 − t for state lo and t for state lo + 1, with t = clamp(q̃ − lo, 0, 1).
+  4. A drawn state stays drawn while its weight is at least W_OFF = 0.02. A state that is not drawn enters at W_ON = 0.08. The drawn weights are renormalised to 1.
+  5. The first frame draws exactly the states and weights of `chargeStates(q, Z)` (Req 50.7). A composition change or a new Snapshot epoch resets the state.
+- *Bounds.* A weight changes by at most α per frame, about 0.065 at 60 fps (Req 50.4). Within a band of half-width b = (W_ON − W_OFF) / 2 = 0.03 e around the first charge, each state can enter or leave at most once, and `lo` can change at most once, since b < h. That band is the Charge_Hysteresis of Req 50.3 and Property 61.
+- *Use.* `splatMixtures.js::buildAtomMixture` takes the drawn states from `splatChargeDisplay.js` in place of `chargeStates(atom.q, atom.Z)`. The cloud size (`cloudRadius`) and the illustrative marker read the same states, so the label and the cloud agree.
+- *Stable order.* Lobe instances sort by depth, then atom id, then lobe index (Req 50.5).
+- *Where the diagnosis finds them* (Req 50.6): a 10 % Canvas_LOD membership margin, a hysteresis on the depth tie, and a 0.25 s hold on the atom frame and hybrid set after a bond change.
+- *Scope.* Renderer only: no Command and no Physics_Kernel file (Req 50.8). The cost is one small record per drawn atom.
+
+**Verification (Req 50.9).** After the fix the same script records every Drawn_Configuration change with the atom's partial charge, and checks that no configuration the atom has left returns within 0.25 s, on both paths and in both scenes.
+
+### 44. Subatomic switch where it is needed (tablet round 3, task 39.3; Req 51)
+
+**Findings from the code.**
+
+- `sandboxSubatomicToggle.js` binds the drawer's `#chkSubatomic` to `wasmBridgeComp.js::wasmSetSubatomic(on)`, which sends the frame-stamped `subatomic` Command through `simClient.setSubatomic`. `subatomicOn()` shows the requested state until a Snapshot with a `cmdSeq` at or past that request arrives, and the box re-syncs on every Snapshot.
+- `inspectorComp.js::LAYER_OFF_WHY` reads "Composition changes need the subatomic layer (Developer drawer → Subatomic layer)". `sandboxFieldRadiationGate.js` writes the `radiationWhy` reason "This scene has the subatomic layer off: turn it on in the Developer drawer (Subatomic layer)" into the toolbar every 250 ms.
+- Subatomic task 3.13 decided against a toolbar button that turns the layer on, because such a shortcut would change the scene's physics from a tool button. The maintainer now asks for one. The design keeps that concern visible: the switch is a labelled toggle, not a Tool, and its name states the effect.
+- `inspectorCompPanel.js` is at 150 lines.
+
+**Design.**
+
+- *One binding.* `sandboxSubatomicToggle.js` becomes the binding for all three Subatomic_Switches. Each reads `subatomicOn()` on every Snapshot, and a change sends `wasmSetSubatomic`. Because all three read one function, they show the same requested or confirmed state (Req 51.4, 51.5). With no worker, `wasmSetSubatomic` returns null: the switch stays off, and the Composition_Section or the toolbar tooltip says "The simulation is not running" (Req 51.9).
+- *Composition_Section row* (`src/sim/inspectorCompLayer.js`, new, DOM, rendered at the top of the section beside `inspectorCompPanel.js`). A status line, "Subatomic layer: off" or "Subatomic layer: on for this scene", and a 44 px button, "Turn on for this scene" or "Turn off". The button's name adds "changes this scene's physics until the next scene load" (Req 51.1, 51.7). `LAYER_OFF_WHY` becomes "Composition changes need the subatomic layer: use Turn on for this scene, above" (Req 51.8).
+- *Radiation group toggle.* `subatomic` is a `toggle` item in `toolbarRadiation.js`, first in the group, with the Lucide `atom` icon and the Toolbar_Label "Subatomic", widened to fit (Req 52.4).
+  - It is pressed while the layer is on, and named "Subatomic layer for this scene: changes its physics until the next scene load".
+  - `radiationFace` leaves it enabled, because it is the way to enable the other Radiation controls.
+  - The `radiationWhy` reason becomes "This scene has the subatomic layer off: turn on Subatomic, first in this group" (Req 51.8).
+- *Drawer box.* Kept as the third switch (Req 51.6). The alternative is to remove it, leaving one switch on each of the toolbar and the Inspector.
+- *Decay-off note* (Req 51.11). The row keeps a slot under its button, `#inspCompLayerNote`, a polite status line. In that slot, subatomic-expansion task 13.7 shows "decay is off: the subatomic layer is off" for a radioactive selected atom while the layer is off (its Requirement 43.7, D26, OD20). This spec provides the slot. The text and its rule are subatomic-expansion's.
+- *Coordination.* subatomic-expansion D26 keeps the rule that nothing turns the layer on by itself, and its Requirement 43.8 names the Inspector's toggle and the drawer switch as the ways to turn it on. The Radiation group toggle is a third switch that the user operates. It never acts by itself, so it keeps that rule. This spec asks subatomic-expansion to add it to the list of Requirement 43.8.
+- *Replay.* Unchanged. Every switch sends the same `subatomic` Command, which the CLI Commands_File already replays (subatomic task 1.13).
+
 ## Data Models
 
 ### Kernel buffers (new, preallocated)
@@ -1776,11 +2200,11 @@ The damping `c` and target velocity `vx`, `vy` (task 19.17) are optional and def
 
 | Key | Shape | Meaning |
 |---|---|---|
-| `ui.toolbar` | `{ x, y, autohide, labels? }` | Toolbar position, autohide flag, and the Toolbar_Label visibility (task 29.1, Req 38.2; absent means the coarse-pointer default of §31) |
+| `ui.toolbar` | `{ x, y, autohide, labels?, groupMode? }` | Toolbar position, autohide flag, and the Toolbar_Label visibility (task 29.1, Req 38.2; absent means the coarse-pointer default of §31). From task 38, `groupMode` is the Group_Mode, `'auto'` (Auto_Expand) or `'compact'`, written only once the user sets it; absent or unknown restores `'auto'` with the rest of the record kept (Req 45.24, 45.25, Property 62). The open Group_Tray is not stored (Req 45.27) |
 | `ui.panel.<id>` | `{ x, y, state, dock?, h?, closed? }` | each Floating_Panel's position, Panel_State (`bar`, `window`, or `docked`), dock side (`left` or `right`, set while `docked`), window height in CSS px (only with the optional resize grip), and the `closed` flag (task 29.3, Req 40.4; a closed panel stays hidden until the Panels_Menu reopens it) |
 | `ui.palette` | `{ recent: string[] }` | the Element_Palette's most-recently-placed elements, newest first, deduped and capped (task 30, Req 37.2) |
 | `ui.tool` | `string` | last active Tool: `tweezer`, `afm`, `hand` (task 19.17), `slingshot` (task 19.3), `explore` (task 29.1), or `place` / `erase` (task 30). Absent on first load, when the active Tool is the Device_Default_Tool (§19): `slingshot` for a fine Primary_Pointer, `hand` for a coarse one. A set value overrides the device default (Req 28.6). |
-| `ui.view` | `{ mode, locality, zoom, panX, panY, slabDepth, slabThickness, cloudMode, lobeStyle }` | Camera/view, written on the slow tick when changed (so the camera gestures, the wheel, the focal-depth gauge, and the drawer's view controls are all saved); the slab is clamped to each scene's box when drawn. `cloudMode` is the Cloud_Mode (`density`/`orbitals`/`combined`, default `combined`, task 23.5); `lobeStyle` is the Lobe_Style (`faithful`/`textbook`, default `faithful`, task 25). Both sanitise an unknown stored value back to the default on read (`cloudModeOf`, `lobeStyleOf`). From task 28.4, `zoom` is relative to the Zoom_Fit (1 is the Zoom_Fit, §29): a restored zoom below 1 restores as 1 and a restored pan is clamped to the soft pan limit (Req 36.16). A record saved before task 28.4 held a zoom relative to the old 0.92 fill, so the same stored value draws about 12 % further out once (0.806 / 0.92 of the old scale in 2D); the clamp still keeps it at or inside the fit |
+| `ui.view` | `{ mode, locality, zoom, panX, panY, slabDepth, slabThickness, cloudMode, lobeStyle, orbitalColour }`, plus subatomic-expansion's `cloudChamber`, `photonRays`, and `raySquiggle` | From task 40, `orbitalColour` is the Orbital_Colour, `'element'` (the default) or `'phase'`; an unknown stored value restores the default with the rest of the record kept (`orbitalColourOf`, Req 47.14, 47.15, Property 62). From task 38.3 the View group's Projection_Toggle writes `mode`, which the drawer select wrote before. Camera/view, written on the slow tick when changed (so the camera gestures, the wheel, the focal-depth gauge, and the drawer's view controls are all saved); the slab is clamped to each scene's box when drawn. `cloudMode` is the Cloud_Mode (`density`/`orbitals`/`combined`, default `combined`, task 23.5); `lobeStyle` is the Lobe_Style (`faithful`/`textbook`, default `faithful`, task 25). Both sanitise an unknown stored value back to the default on read (`cloudModeOf`, `lobeStyleOf`). From task 28.4, `zoom` is relative to the Zoom_Fit (1 is the Zoom_Fit, §29): a restored zoom below 1 restores as 1 and a restored pan is clamped to the soft pan limit (Req 36.16). A record saved before task 28.4 held a zoom relative to the old 0.92 fill, so the same stored value draws about 12 % further out once (0.806 / 0.92 of the old scale in 2D); the clamp still keeps it at or inside the fit |
 | `ui.audio` | `{ master, pad, formed, broken, clicks, strum, cue, noise, tool, scale, key, tempCoupling, preset, arm }` | Audio_Mixer state (task 17.5; per-Mixer_Channel from task 26.6; the `tool` channel and `arm` from task 32; no species channel, since the per-species voices are folded into the pad at 26.2), written on every mixer change: the master level (default 0.8) and the per-channel levels (defaults pad 0.25, formed 0.7, broken 0.7, clicks 0.5, strum 1.3, cue 0.6, noise 0.0, tool 0.5), each clamped on read to its channel ceiling (+6 dB above its default; 1.0 for the noise channel); the Consonance_Scale (`pentatonic`, `minorPentatonic`, `major`, `minor`, `dorian`, `lydian`; default `pentatonic`) and its key (`C` … `B`; default `C`); the Temperature_Coupling on/off (default on); the Calm_Preset flag (default off; on selects `CALM_CURVE` and the per-channel Calm caps); and the **Audio_Arm** flag (default off; task 32, Req 42.2, 42.5): true once the user enabled audio, so a later load arms audio and the first user gesture starts it with the Soft_Start. A pre-26.6 four-fader record `{ master, ambience, events, collisions }` migrates on read to the channels (ambience→pad, events→formed, broken and strum, collisions→clicks, each scaled from its old default to the channel's; cue→its default; `tool`→its default), idempotently (`sanitizeAudioPrefs`, Property 38, extended by task 32). An unknown scale or key, a wrong kind, or an out-of-range level falls back to its default or is clamped. The master **enable**, the master **mute**, and the per-channel mutes are deliberately not stored: `arm` records the *preference*, while audio still makes no sound and creates no AudioContext until the first gesture, and is unmuted on every load (Req 17.4, 33.22, 33.23, 42.1, 42.4, 42.6) |
 
 The Hide_All_Toggle state is kept in memory for the session and is not persisted, so a reload always shows the panels.
@@ -1851,6 +2275,50 @@ These are presentation fields only and do not reach the Scene_Catalog or the Phy
 | `qas:boot:<key>`, `qas:ready` | `sandboxBoot.js` | performance marks, timed from navigation start |
 
 Nothing here reaches the Sim_Worker or local storage.
+
+### Group_Layout and toolbar state (task 38; render state only)
+
+| Field | Written by | Meaning |
+|---|---|---|
+| `GROUPS` | `toolbarGroups.js` (constant) | the eight Toolbar_Groups: `{ key, label, tint, icon, members }`, the Tool_Groups built from `CONTEXTS` |
+| `EXPAND_ORDER`, `FOLD_ORDER`, `PINNED` | `toolbarGroups.js` (constants) | `pushpull build radiation scene view sound app`; `app sound view scene radiation`; `pause step` |
+| `host.layout` | `appToolbarGroups.js` `fitGroups` | the Group_Layout `{ row, expanded, collapsed, folded, tray }` for the measured width, Group_Mode, and shown items |
+| `host.openGroup` | `appToolbarActions.js` | the open Toolbar_Group's key, `menu` for the Menu_Group, or '' |
+| `host.groupMode` | `loadToolbar`, the App group's toggle | `'auto'` or `'compact'`, persisted in `ui.toolbar` |
+| ToolbarView `projection`, `lobeStyle`, `orbitalColour`, `subatomicOn` | the page, on `VIEW_EVENT` and on each Snapshot | the faces of the View and Radiation group controls (§40, §44) |
+
+None of these reaches the Sim_Worker. The `subatomic` toggle's press sends the existing `subatomic` Command, as the drawer box does.
+
+### Z_Placement as the palette uses it (task 41.1)
+
+| Field | Type | Meaning |
+|---|---|---|
+| `protons` | integer 1–118 | the element's Z, for every element outside the 16 Element_Table elements |
+| `neutrons` | integer, optional | the `place.n` of the element's Placement_Default, omitted for the `abundant` rule; for an Edit_Undo re-add, the N of the erased atom's composition |
+| `charge` | integer | the armed charge, q = 0, +1, or −1 |
+| `x`, `y`, `z`, `vx`, `vy`, `vz`, `tEff` | numbers | as the existing addAtom sends them: the tapped point at the Focal_Slab depth, the scene's spawn velocity, the bath temperature |
+| reply `{ slot, code }` | worker → page | the slot added, or a refusal code (3, 4, 6, 7, 8, 11, 12, 13, 14) shown as the palette's status line (§42) |
+
+The Command, its frame-stamped log, and its Commands_File spelling are subatomic-expansion's (its Component 23). The 16 Element_Table elements keep the existing `addAtom { el, mass: defaultMass }`. The page's Edit_Undo record for a Z_Placement atom stores `protons` and `neutrons` from the atom's mirrored composition.
+
+### Display charge (task 39.2; render state only)
+
+| Field | Written by | Meaning |
+|---|---|---|
+| `q̃` | `splatChargeDisplay.js` `stepDisplay` | the smoothed partial charge, τ = 0.25 s of wall time, frozen while paused |
+| `lo` | `stepDisplay` | the held lower state of the drawn pair, changed only when q̃ leaves [lo − h, lo + 1 + h], h = 0.1 e |
+| `drawn` | `stepDisplay` | the drawn states with their renormalised weights; a state enters at weight 0.08 and leaves below 0.02 |
+
+The state is keyed by atom id and Snapshot epoch, reset by a composition change, and never reaches the Sim_Worker.
+
+### Element tones (task 40.1; derived, cached per Z)
+
+| Field | Meaning |
+|---|---|
+| `tones[Z]` | `[light, dark]`, the Light_Tone and Dark_Tone of Z in sRGB 0–255 (§41) |
+| `targets[Z]` | per tone, `RICH` and `POOR` moved to that tone's luminance, for the partial-charge tint |
+
+Both are pure functions of the Element_Display_Record or page colour of Z, built on first use.
 
 ## Correctness Properties
 
@@ -2199,6 +2667,65 @@ Most of this feature is UI structure, rendering, and audio, which are validated 
 
 **Validates: Requirements 44.5, 44.6, 44.9, 44.10, 44.17**
 
+### Tablet round 3
+
+The new pure logic of tablet round 3 is the Group_Layout and its open and close model, the element tones, the Periodic_Grid, the placement routing, the display charge, and the two new settings. Z_Placement's kernel behaviour, its equivalence for a Kernel_Element, and its CLI/Wasm/Worker parity are subatomic-expansion's (its Properties 33 and 6). The byte-identity of the existing paths re-runs Property 1 here. So Property 60 covers only this spec's routing.
+
+### Property 57: The toolbar row never wraps, every control is two taps away, and at most one group is open
+
+*For any* Toolbar width from 360 to 1600 CSS px, any per-key button widths of at least 44 px, either Group_Mode, any set of shown controls (with or without the Fullscreen_Toggle and the Panels_Menu), and any sequence of taps on Group_Buttons and members, outside presses, Escape presses, and resizes, the following hold:
+- the drawn row, including an inline Group_Tray, is no wider than the available width, and the Pinned_Controls are on it;
+- every shown control is either on the row or a member of exactly one Toolbar_Group whose Group_Button (or the Menu_Group's) is on the row, so it is reached in at most two taps;
+- the expanded groups are a prefix of the Expand_Order, empty under Compact, and the folded groups are the shortest prefix of the Fold_Order that lets the row fit;
+- after every event at most one Group_Tray is open, a tap on a Group_Button leaves exactly its tray open or, if it was open, none, and a member choice, an outside press, or Escape leaves none open.
+
+**Validates: Requirements 45.2, 45.8, 45.9, 45.10, 45.11, 45.13, 45.14, 45.15, 45.16, 45.18, 45.19, 45.20, 45.21, 45.22, 45.23, 52.4**
+
+### Property 58: Element tones keep the element's hue in every Cloud_Mode and separate the phases by luminance
+
+*For any* element from Z = 1 to Z = 118 and any partial charge q from −2 to +2, with Element_Colour:
+- the Light_Tone has the higher luminance, and the two tones' contrast is at least 2:1, and at least 1.7:1 under each of the protanopia, deuteranopia, and tritanopia simulations;
+- each tone is at least 3:1 against the canvas background;
+- at q = 0, for an element whose Density_Mode colour has OKLCH chroma of at least 0.03, both tones' hues lie within 5° of that colour's hue, and for any other element both tones have chroma under 0.03;
+- the tones are the same for the same (Z, phase, q) whatever was computed before.
+
+**Validates: Requirements 47.3, 47.4, 47.5, 47.7, 47.8, 47.9, 47.13**
+
+### Property 59: The Periodic_Grid places each element once and reaches it in two taps
+
+*For any* element from Z = 1 to Z = 118 and any palette width from 360 to 1600 CSS px:
+- `cellOf(Z)` is a cell of the grid that no other element has, in the row of Z's period and the column of its group, or in the f-block row for Z 57–71 and 89–103;
+- when the cells are at least 44 px, one tap on Z's cell arms Z; otherwise the Magnified_Row shown for a press on Z's overview cell contains Z in a cell of at least 44 px, so two taps arm Z;
+- an arrow-key move from any cell lands on a cell of the grid, and a move followed by the opposite move returns to the starting cell wherever both moves change the cell.
+
+**Validates: Requirements 48.1, 48.4, 48.5, 48.7, 48.14**
+
+### Property 60: The placer routes every element to its channel with its Placement_Default
+
+*For any* of the 118 elements, any armed charge of 0, +1, or −1, any point and velocity, and any erase followed by an Edit_Undo of a placed atom with any mirrored composition:
+- for an Element_Table element, the placer sends exactly today's addAtom Command, with the element index and the default isotope mass, and no `addAtomZ`;
+- for any other element, it sends exactly one `addAtomZ` with `protons` = Z and the armed charge, and with `neutrons` equal to the Placement_Default's n, omitted exactly when its rule is `abundant`;
+- the Edit_Undo re-add of an atom placed by Z_Placement sends `addAtomZ` with the `protons` and `neutrons` of that atom's mirrored composition;
+- a refusal code leaves no page atom and puts that code's text in the palette's status line.
+
+**Validates: Requirements 49.1, 49.2, 49.3, 49.4, 49.5**
+
+### Property 61: The drawn charge states do not flicker under partial-charge jitter
+
+*For any* element, constant composition, first partial charge q₀, and sequence of partial charges and frame times in which every charge lies within 0.03 e of q₀ (the Charge_Hysteresis band):
+- the first frame draws exactly the states and weights of `chargeStates(q₀, Z)`;
+- over the sequence the drawn state set changes at most once and never returns to a set it has left;
+- every drawn weight changes by at most 1 − exp(−Δt / τ) from one frame to the next;
+- a frame with Δt = 0 changes nothing.
+
+**Validates: Requirements 50.3, 50.4, 50.7**
+
+### Property 62: The round 3 toolbar and view settings persist and fall back to their defaults
+
+*For any* `ui.toolbar` record and `ui.view` record, including missing, wrong-typed, and unknown `groupMode` and `orbitalColour` values: reading gives `groupMode` equal to the stored value when it is `'auto'` or `'compact'` and `'auto'` otherwise, and `orbitalColour` equal to the stored value when it is `'element'` or `'phase'` and `'element'` otherwise; every other field reads as it did before these fields existed; and writing a read record then reading it again gives the same record.
+
+**Validates: Requirements 45.24, 45.25, 47.14, 47.15**
+
 ## Error Handling
 
 - **Unknown or out-of-range trap id.** `set_trap`/`clear_trap` with a trap id at or above `MAX_TRAPS`, or a slot that is inactive, is a no-op in the kernel; the force accumulation is unchanged and no allocation occurs. The UI never issues more trap ids than `MAX_TRAPS` because it maps at most one trap per active pointer.
@@ -2253,6 +2780,19 @@ Most of this feature is UI structure, rendering, and audio, which are validated 
 - **Web fonts blocked or offline (task 36).** This is not a failure. After 3 s the `styles` stage completes with the fallback faces, and a font that arrives later swaps in place (`display=swap`). The fonts stylesheet sits after the loader, so a blocked fonts origin no longer holds the first paint.
 - **The boot controller itself does not load (task 36).** If `sandboxBoot.js` fails, the app graph that imports it fails too, and nothing updates the loader. 60 s after load the static markup shows a CSS-revealed "Still starting? Reload the page" link to the same URL, which needs no script.
 - **A frame report before the scene (task 36).** `loop()` draws from DOMContentLoaded on, before the Sim_Worker is ready. Those frames' reports are ignored until stages 1–5 are done, so an empty frame never sets Page_Ready.
+- **A row narrower than the narrowest Group_Layout (task 38).** Below about 330 px even the folded row (handle, Menu, Explore, Push/pull, Build, Pause, Step) does not fit. The row keeps that layout and scrolls sideways inside the bar, so no control is lost, and `groupLayout` still returns a layout, never throws.
+- **Button widths not yet measured (task 38).** Before the web fonts load, `measureRow` may read the fallback label widths. `fitGroups` refits when the fonts settle (`document.fonts.ready`) and on every resize. A layout from the fallback widths can only differ in which groups are expanded, never in reach.
+- **An open tray whose group changes place (task 38).** A resize that expands the open group inline closes its tray. A resize that folds it moves the tray into the Menu_Group's, which stays open. A tray whose group is no longer shown (all its members hidden by `requires`) closes, and focus goes to the row stop.
+- **A tray and a popover at once (task 38).** A member that opens a popover closes its tray first. A popover opened another way, such as the Tool_Chip or a key, closes any open tray, so the two are never open together.
+- **Unknown `groupMode` or `orbitalColour` (tasks 38, 40).** An unknown stored value restores the default and keeps the rest of the record (Property 62). A setter given an unknown value changes nothing and warns once.
+- **An element with no colour or no tone (task 40).** Every Z from 1 to 118 has a Density_Mode colour (`splatElementOfZ`). For a Z outside that range, which only a corrupt Snapshot could hold, `elementTone` returns the Phase_Colour pair, and the renderer logs one warning naming the Z.
+- **A gamut search that finds no chroma (task 40).** At the two fixed lightnesses, chroma 0 is always inside sRGB, so the bisection always ends on a valid colour, the neutral grey at worst.
+- **A Z_Placement refused (task 41).** The worker's reply carries the code and maps no slot. The page removes its provisional atom and shows the code's text in the palette's status line (§42), for example "The scene is full (512 atoms)". An Edit_Undo re-add that is refused leaves the undo stack unchanged and shows the same line.
+- **Z_Placement not yet built (task 41).** If the vendored Wasm_Build has no `wasm_add_atom_z`, or the worker has no `addAtomZ`, the 97 elements that need it are shown as not yet placeable with the reason in their names. A placement attempt shows that reason and sends nothing, and the 16 page elements keep placing through `addAtom`. Task 41.1 checks for the channel first and stops to ask if it is missing.
+- **A `place` record missing (task 41).** Every Z from 1 to 118 has a record once subatomic-expansion task 13.7 lands, and its `check.js` fails on any difference. Before then, or for a record that does not parse, the placer omits `neutrons`, so the kernel places the natural nuclide of `natural_index`, and the Element_Detail_Line names that nuclide.
+- **Half-life data not loaded (task 41).** The Full_Tier page data loads once per page load. Until it arrives, a cell whose Placement_Default is not in `nuclides.js` shows no Half_Life_Badge and the line says "half-life loading". A failed fetch says "half-life unavailable". Placement never waits for it.
+- **A display-charge record for a removed or reloaded atom (task 39).** The record is keyed by atom id and Snapshot epoch. A new epoch clears every record, and an id missing from the Snapshot drops its record, so nothing leaks and a reused id starts fresh at `chargeStates`.
+- **Subatomic_Switch with no worker (task 39).** `wasmSetSubatomic` returns null. The switch stays off and shows "The simulation is not running", and no Command is queued (Req 51.9).
 
 ## Testing Strategy
 
@@ -2324,6 +2864,12 @@ Most of this feature is UI structure, rendering, and audio, which are validated 
 | 54 Centre_Place nearest Free_Point | `src/utils/centrePlace.test.js` | fast-check over Fit_Rects, occupied point sets (including sets that cover every candidate), and steps; result inside and free, no earlier candidate free, the centre when free, null iff none free |
 | 55 One armed element and charge | `src/pages/sandbox/sandboxPalette.test.js` | fast-check over choice sequences with invalid symbols and charges; armed = last valid choices (else the first `paletteOrder` element and q = 0), invalid changes nothing, a placer on `armed` spawns exactly them |
 | 56 Boot_Stages in order, Page_Ready once | `src/utils/bootStages.test.js` | fast-check over event sequences (`done` for any stage in any order with repeats, `fail`, non-decreasing `tick` times); current index non-decreasing, done iff reported before the first failure (`frame` only after the other five), timeout iff a tick passes the Stage_Timeout while current, `ready` at most once and only on the accepted `frame`, nothing changes after a failure |
+| 57 Row fits, two taps, one tray open | `src/utils/toolbarGroupLayout.test.js` | fast-check over widths 360–1600 px, per-key widths ≥ 44 px, both Group_Modes, shown-control sets, and event sequences (Group_Button taps, member choices, outside presses, Escape, resizes); row ≤ available width with the Pinned_Controls on it, each shown control on the row or in exactly one group reached in ≤ 2 taps, expanded and folded groups the stated prefixes, ≤ 1 tray open after every event |
+| 58 Element tones | `src/sim/splat/splatElementTone.test.js` | fast-check over Z 1–118 and q in [−2, 2]; Light_Tone brighter, ≥ 2:1 and ≥ 1.7:1 under the three simulations, ≥ 3:1 against the background, hue within 5° at q = 0 for chromatic colours and grey otherwise, the same result whatever was computed first |
+| 59 Periodic_Grid once, two taps | `src/sim/periodicLayout.test.js` | fast-check over Z 1–118 and widths 360–1600 px; a unique cell at the period and group (or f-block row), one tap at ≥ 44 px cells, else a Magnified_Row holding Z at ≥ 44 px, arrow moves stay on the grid and invert |
+| 60 Placement routing | `src/sim/atomPlacer.test.js` | fast-check over the 118 symbols, charges 0/+1/−1, points, velocities, `place` records of each rule, mirrored compositions, and refusal codes, with a recording client; `addAtom` unchanged for the 16, one `addAtomZ` with Z, the charge, and `neutrons` omitted iff `abundant` for the rest, the Edit_Undo re-add with the mirrored Z and N, no page atom and the code's text after a refusal |
+| 61 Drawn states do not flicker | `src/sim/splat/splatChargeDisplay.test.js` | fast-check over Z, q₀, charge sequences within 0.03 e of q₀, and frame times including 0; first frame = `chargeStates`, ≤ 1 change of the drawn set and no return, weight steps ≤ 1 − exp(−Δt/τ), Δt = 0 changes nothing |
+| 62 Round 3 settings persist and fall back | `src/utils/toolbarState.test.js` and `src/pages/sandbox/sandboxViewPersist.test.js` | fast-check over records with arbitrary `groupMode` and `orbitalColour` values; valid values kept, others the default, the other fields unchanged, read-write-read idempotent |
 
 Each kernel property test is a single property-based test at ≥ 100 iterations, using the `proptest`/`fast-check` library already in the project; none is implemented by hand.
 
@@ -2463,6 +3009,41 @@ Each kernel property test is a single property-based test at ≥ 100 iterations,
   - *Timing.* The stage marks and the time to first frame are recorded in §38.
   - A diagnostic and smoke pass with the visibility trace as its one assertion.
 
+### Tablet round 3 tests (tasks 38–42)
+
+PBT does apply to this round where the logic is pure and input-varying: the Group_Layout and its open/close model, the element tones, the Periodic_Grid, the placement routing, the display charge, and the two settings (Properties 57–62). The rest is DOM, drawing, or a diagnosis, covered by examples, browser tests, and the live check.
+
+- **Groups (38.4).**
+  - Node: Property 57 (`toolbarGroupLayout.test.js`). Examples: the row order and the App group's brand glyph (Req 45.1, 45.7); the `GROUPS` membership against the glossary lists, with every `TOOLBAR_ITEMS` key in exactly one group or pinned (Req 45.2); each tint ≥ 3:1 against the bar (Req 45.3); `groupFace` for each group and for each Tool id as the active Tool (Req 45.4, 45.5); the expected layouts of §39 at the four reference widths with the measured widths.
+  - Browser (the migrated `app-toolbar-groups`, `-compact`, and `-keys` tests, and the reach-through-group updates of the other toolbar tests in §39): a tap opens a tray and closes the other; a member runs and closes the tray; Place from the Build tray opens the Element_Palette; an outside press and Escape close, and Escape returns focus; the long-press tooltip leaves the group closed; Enter, Space, and ArrowDown open and focus the active member; arrows, Home, and End inside the tray; `aria-expanded`, `aria-controls`, and the tray's group name; 44 px targets; no animation under a Reduced_Motion stub; no tray open after a reload; the Tool_Chip unchanged while autohidden (Req 45.8–45.33).
+- **View and Sound groups (38.4).** Browser: the View group order (Req 46.1). The Projection_Toggle switches 2D and 3D, keeps the Selection and the scene, refits, persists `mode`, and shows 2D or 3D on its face (Req 46.2–46.4). The drawer shows "Locality" and no 2D/3D select (Req 46.5). The Lobe_Style and Orbital_Colour controls and the drawer radios stay in sync before the next frame (Req 46.6–46.9). Both are disabled with the reason while clouds cannot draw (Req 46.10). No View control posts a Command (Req 46.11). The Mixer_Shortcut opens the drawer at the mixer with focus on its summary.
+- **Chamber view (38.4).** The name, the label "Chamber", the widened button, and the description (Req 52.1, 52.2, 52.4). The legend heading while in effect (`rendererTracks.test.js`, Req 52.3). The persistence and the disabled face unchanged (Req 52.5).
+- **Element colours (40.4).**
+  - Node: Property 58 (`splatElementTone.test.js`), plus an exhaustive pass over Z 1–118 that writes the measured contrasts for §41 (Req 47.19); the Combined_Mode backdrop check (Dark_Tone edge ≥ 1.5:1 against the backdrop at its peak opacity); the `splatLobeTone.test.js` CPU emulation re-run with element tones, so that the − phase owns its lobes by sign as it does by colour today (Req 47.6); Property 62's `orbitalColour` half.
+  - Browser: both values draw on the WebGPU path and the Canvas fallback (Req 47.12); a Phase_Colour Orbital_Gallery frame matches its pre-change capture (Req 47.10); Density_Mode frames are unchanged (Req 47.11); the tooltip text (Req 47.16).
+  - Perf: the harness re-runs both settings (Req 47.17).
+- **Flicker and the Subatomic_Switch (39.4).**
+  - Node: Property 61 (`splatChargeDisplay.test.js`). An example that the lobe instance order is the same for one scene given in two atom orders (Req 50.5). Examples for each hold the diagnosis adds (Req 50.6).
+  - Integration: the verification run of §43 on both paths and in both scenes (Req 50.9).
+  - Browser: the Composition_Section row text and button, the Radiation toggle first and pressed while on, one `subatomic` Command per activation, the requested state on all three switches until a Snapshot confirms it, a reset updating all three, the reasons naming the nearest switch, the names stating the effect, the no-worker message, and the decay-off note slot (Req 51.1–51.11).
+- **Palette and placement (41.3).**
+  - Node: Property 59 (`periodicLayout.test.js`) and Property 60 (`atomPlacer.test.js`). Property 45 re-run over the 118 symbols (Req 48.2, 48.18). An exhaustive pass over the 118 elements for the inert mark and the Half_Life_Badge, against the Kernel_Element list, the `place` records, and the half-life data (Req 48.8, 48.10, 48.11).
+  - Browser: the grid at 1024 × 768 arms on one tap. At 390 × 844 and 768 × 1024 a press shows the Magnified_Row, which a tap arms (Req 48.4–48.6). The Element_Detail_Line for Fe, U, and Og, with the marker and the `reason` tooltip (Req 48.12, 48.13). Arrow keys across the grid and the f-block rows (Req 48.14). The Charge row, the Centre_Place, and Shift+click still place (Req 48.15). The Tool_Chip and the Mode_Chip show "Xe" (Req 48.16). The palette fits the four viewports (Req 48.17). The Inspector label for an Inert_Stand_In (Req 48.9).
+  - Through the worker, once subatomic-expansion task 13.3 has landed: a placed ²⁹⁴Og is one `addAtomZ` with `neutrons` 176, and it draws, labels, and voices as Og (Req 49.2, 49.6). A refusal shows its text and leaves no page atom (Req 49.5). Before the channel exists, the 97 cells read "not yet placeable" (Req 49.7). A session with palette placements replays on the CLI with an equal state hash (Req 49.9). The Golden_Test and the Start_Hash_Test are unchanged (Req 49.10, Property 1).
+- **Checkpoint 42 live check.** A Playwright pass on the served sandbox at 390 × 844, 768 × 1024, 1024 × 768, and 1280 × 800 with touch (CDP touch emulation), plus 1280 × 800 with a mouse. It checks:
+  - the Group_Layout at each width against the table of §39, with no wrap;
+  - reach to every control in at most two taps;
+  - the tray rules;
+  - the Tool_Chip while autohidden;
+  - the View group's Projection_Toggle;
+  - Element_Colour and Phase_Colour on `water_liquid` and an iron atom;
+  - placing Xe, U, and Og;
+  - the iron flicker verification;
+  - the Subatomic_Switch from the Radiation group and from the Inspector, with a source emitting after it;
+  - the Chamber view and its legend.
+
+  Screenshots go into `.check/cfui-42/`. It is a diagnostic and smoke pass. Its assertions are the no-wrap check, the two-tap reach, and the flicker check.
+
 ### Performance budgets (Requirement 18)
 
 **Reference_Device.** Playwright Chromium, headless, with a 1024 × 768 CSS px viewport (tablet landscape) at device scale factor 1, on the served sandbox page (`http://localhost:6342/sandbox`, cross-origin isolated, so snapshots use the SharedArrayBuffer triple buffer). Every result records the host machine model, OS, CPU, memory, browser version, the page's WebGL renderer (GPU), and the canvas size.
@@ -2502,3 +3083,10 @@ For the tablet round 2 follow-up, the boot-stage model has Property 56: its orde
 - The page order and the hide rule, the loader's markup, its name and fade, Retry, and the timing marks are fixed structure or side effects.
 - What paints before Page_Ready depends on the browser and the network, so the throttled frame capture and visibility trace at checkpoint 37 cover it.
 - The File_Size_Gate scope is clearstack configuration, checked by running the four checks before and after.
+
+For tablet round 3, the pure logic has Properties 57–62: the Group_Layout with its open and close model, the element tones, the Periodic_Grid, the placement routing, the display charge, and the two settings. Z_Placement's kernel behaviour and parity are subatomic-expansion's Properties 33 and 6, and the byte-identity of the existing paths is Property 1, re-run. The other parts are covered by example, browser, and live checks:
+- The group order, membership, tints, faces, keyboard and ARIA, the View and Sound items, the Chamber view name, and the Subatomic_Switch rows are fixed structure.
+- The lobe drawing in both colours, the backdrop, and the Phase_Colour pixel identity are rendering, covered by the Orbital_Gallery and pixel comparisons.
+- The flicker diagnosis is a measurement, and its verification run is an integration check.
+- The Placement_Defaults and their rule are subatomic-expansion's (its Property 39). This spec checks its cells against the `place` records exhaustively over the 118 elements, which covers the whole domain.
+- The documentation criteria (Req 45.34, 47.19, 49.11, 50.1, 50.2, and 52.6) are checked at review.

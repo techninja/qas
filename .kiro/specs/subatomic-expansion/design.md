@@ -26,6 +26,15 @@ It also moves the file-size limits to a checkpoint gate (Component 20). The teac
 - **Sizes are recorded, not capped (D21, OD18).** After task 11.4 the Wasm_Build's gzip growth was +71,583 B against the 72 KiB cap of Req 26.5, which left 2,145 B for the Phase B kernel and tables. The maintainer dropped the hard caps for this experimental feature. Each checkpoint writes a Size_Record, and soft Size_Ceilings of 2 MiB gzip for the Wasm_Build and for the Lazy_Page_Data flag a jump without failing anything (Component 14, "Size policy"). Hosting with compressed transfer and long caching is a deferred deployment note (Future Work).
 - **Gate scope (OD17, resolved).** The File_Size_Gate covers only code, tests and docs in the codebase. canvas-first-ui task 36.2 excludes `.check/` through clearstack's ignore settings, so git-ignored scratch leaves the gate and the violation baseline drops by the `.check/` entries (Component 20).
 
+**Post-checkpoint-4 revision.** Phase B is built and pushed (checkpoint 4, `c64c4dd`). The maintainer's feedback adds a task group of Phase B follow-ups (group 13, closed by checkpoint 14, run before Phase C). No requirement, property or task number changes; Requirements 36–48, Properties 30–40 and Components 21–26 are new.
+
+- **Radiation sound (Component 21; Req 36–38, 40).** A `radiation` Mixer_Channel beside the Geiger_Channel, which stays the detector's tick. Each particle kind has its own tonal timbre and a pitch that rises with log energy, quantised to the Consonance_Scale. A Radiation_Budget and a per-kind Radiation_Texture keep a strong source a texture, and decay motifs sound at the decaying atom. The Audio_Clip_Renderer gains radiation clips for listening.
+- **Transmutation sound (Component 22; Req 39).** A glide from the old element's Element_Note to the new one, ending in a Lift for a gained proton and a Settle for a lost one, and a grace note when only N changes.
+- **Any element, fast decay (Components 23–25; Req 41–43).** A kernel Z_Placement channel (`wasm_add_atom_z`, the worker `addAtomZ`, the Commands_File `addAtom`) for the canvas-first-ui 118-element Element_Palette. A Decay_Speed_Control with log presets and an Auto_Clock. A superheavy_chain scene and a Placement_Default per element, with ²⁹⁴Og for oganesson.
+- **Track analysis (Component 26; Req 44–48).** A Radiation_Analysis Floating_Panel with an Energy_Histogram, a Detector_Plot, track inspection, and a Spectrum mode that Phase C fills (task 5.10, amended). It reads a Radiation_Delivery: the Track_Delivery plus the frame's Particle_Births (the one kernel addition, because a neutron's birth energy reached the page nowhere) and the Decay, Capture and Interaction_Events the kernel already logs.
+- **Coordination.** The canvas-first-ui revision builds the 118-element palette, the accordion toolbar groups, the View group and the Inspector's Subatomic toggle. Placing a radioactive element with the layer off leaves decay off, and the Inspector says so beside that toggle (D26, OD20).
+- **Process.** The File_Size_Gate stays a checkpoint gate (Req 25.6–25.8, D20). Checkpoint 14 applies it.
+
 ### Findings from the code that shape the design
 
 Read before writing; these pin the design to what exists.
@@ -61,6 +70,17 @@ Read before writing; these pin the design to what exists.
     - *Distances per frame.* A photon travels 450 nm (4.5×10⁵ pm), a 100 keV electron 246 nm, a 5 MeV α 23 nm and a 4 MeV neutron 42 nm. A thermal (2200 m/s) neutron travels 3.3 pm.
     - *What that means for tracks.* With the box about 2000 pm wide, every charged particle above a few eV crosses its whole (Range_Scale-shortened) track within the frame it is born. So the whole track appears at once, as it does in a cloud chamber, and the 1–2 s fade is a wall-clock effect of the renderer. Only thermal neutrons and thermal protons drift visibly from frame to frame.
 - **Perf, golden, parity.** `scripts/perf/perfBudgets.js::REFERENCE` sets the Reference_Device (headless Chromium, 1024×768, light = `knallgas_3d`, heavy = `water_liquid`, 60/30 fps with 5% tolerance → 57/28.5). `scripts/golden/capture-start.js` writes and `--check`s the Start_Hash_Manifest and already supports `--add-new` for new scenes/presets. `scripts/diag/parity-presets.js` and `scripts/parity/experiments.js` are the parity harness. `scripts/validate.js --gates-only` runs the 15 Gate_Tests.
+- **Findings for the post-checkpoint-4 revision** (read at `c64c4dd`):
+  - *Energy at birth.* A charged particle's birth energy is the `ke` of its `TV_START` vertex, and a photon's is its Photon_Ray's `e_ev`. A neutron leaves neither, and the particle block lists only the particles alive at a frame's end. A 4 MeV neutron travels 42 nm a frame, past its one-diagonal path cap, so a fast neutron's energy never reaches the page. The vertex and ray caps (1024 and 256 per frame) can also drop a birth. `particles::spawn` is the one spawn path for every kind, so one write there records every birth.
+  - *Event logs.* `wasm_decay_log` (stride 19), `wasm_capture_log` (22) and `wasm_interact_log` (15) hold the last frame only. The worker reads them on request (`decayLog`, `captureLog`), not after every step, so at more than one frame per Snapshot the page misses events. The links exist: a Decay_Event names its particles (`first_particle`, `n_particles`, consecutive ids), a Capture_Event its photons (`first_photon`, `n_gamma`), and an Interaction_Event its incident particle and its secondary.
+  - *Delivery condition.* `trackDelivery` posts only when a Snapshot has a vertex or a ray. An electron capture emits only a neutrino, so its Decay_Event would have no delivery.
+  - *No addAtom on the CLI.* The Commands_File has no `addAtom` entry. `wasm_add_atom(x, y, z, vx, vy, vz, mass, charge, el_idx, t_eff)` takes a kernel element index (0–20) and a mass, so an element past the 21 rows cannot be placed, and a page placement cannot be replayed on the CLI. With every slot taken, `wasm_add_atom` overwrites slot 0. The page's `spawnAtWorld` passes the default isotope's mass (`ELEMENTS[sym].defaultMass`), which `natural_nuclide` rule 1 resolves to that isotope.
+  - *Natural oganesson.* `natural_index(118)`, the longest-lived bound ground state, is ²⁹⁵Og (680 ± 540 ms, Q_α estimated), not ²⁹⁴Og. From No to Og, 10 elements land on a nuclide whose half-life or dominant decay Q-value NUBASE2020 or AME2020 estimates (Research findings, "Placement defaults").
+  - *²⁸²Cn never decays.* NUBASE2020 lists spontaneous fission ~100 % and α `?`. The `?` rule gives the α branch weight 0 because the entry has a measured item, and fission is unmodelled (OD9), so `Channels::pick` returns None. ²⁸²Cn is one of the Full_Tier entries left with no modelled mode (Component 4, As built (task 3.2)).
+  - *Period-7 Element_Notes.* REG(7) = −30 semitones puts Og near F♯2 (92 Hz) and Cn near A1 (55 Hz) before quantising, below what a tablet speaker plays. The strum folds its notes into C2–B6 (`STRUM_BAND`); the transmutation sounds need a fold of their own.
+  - *Clock and shown time.* At 1× the worker runs 60 frames of 1.5 fs per second, 90 fs of simulated time per wall-clock second, so a shown half-life is t½/(s·90 fs) (task 3.16). At s = 1, ²⁹⁴Og shows 7.8·10⁹ s, about 247 years. `decayClock.js` already polls the worker's `decayInfo` once per second while the layer is on.
+  - *Mixer.* `CHANNELS` has nine channels (pad, formed, broken, clicks, strum, cue, noise, geiger, tool). A tenth after `geiger` and before `tool` follows the task 3.14 pattern, and `MIGRATE_FROM` without the key gives a stored mix the new channel at its default.
+  - *Track_Buffer.* Its segments carry no particle id (task 3.28's ten floats), so a pick by id needs a page index of its own.
 
 ### Research findings
 
@@ -100,6 +120,22 @@ Research for the checkpoint 2 revision. Counts come from the cached AMDC files (
   - *Spectral colour.* The CIE 1931 2° colour-matching functions in the analytic form of C. Wyman, P.-P. Sloan and P. Shirley, "Simple Analytic Approximations to the CIE XYZ Color Matching Functions", JCGT 2(2), 1–11 (2013), [jcgt.org/published/0002/02/01](https://jcgt.org/published/0002/02/01/), then XYZ → linear sRGB by IEC 61966-2-1.
 - **Neutron sources.** The ²⁴¹Am-Be(α,n) reference spectrum of [ISO 8529-1:2021](https://www.iso.org/standard/80060.html) is fast, with a mean energy of about 4 MeV. A moderator (paraffin or water) thermalises it toward a Maxwellian at kT (0.0253 eV at 293.6 K, the 2200 m/s point).
 
+Research for the post-checkpoint-4 revision. Nuclear values are read from the committed Full_Tier (`reference/nuclides.full.v1.json`, NUBASE2020 and AME2020 as cached on 2026-12-10 and 2026-12-11). Content was rephrased for compliance with licensing restrictions.
+
+- **The ²⁹⁴Og chain, verified against the Full_Tier.** The α energy is the two-body share Q·M_d/(M_d + M_α), which the Decay_Engine gives a Full_Tier-only nuclide (`DF_ILLUSTRATIVE`).
+
+  | Nuclide | t½ (NUBASE2020) | Modes (NUBASE2020) | Q_α (AME2020) | α energy | In the simulation |
+  | --- | --- | --- | --- | --- | --- |
+  | ²⁹⁴Og | 0.7 ± 0.3 ms | α ~100 %, SF ? | 11 867.3 ± 31.3 keV | ≈ 11 706 keV | α 100 % to ²⁹⁰Lv |
+  | ²⁹⁰Lv | 9 ± 3 ms | α ~100 %, SF ? | 10 996.8 ± 57.6 keV | ≈ 10 845 keV | α 100 % to ²⁸⁶Fl |
+  | ²⁸⁶Fl | 130 ± 30 ms | α 59 ± 11 %, SF 41 ± 11 % | 10 355.1 ± 40.6 keV | ≈ 10 210 keV | α 100 % to ²⁸²Cn (SF renormalised away, `DF_RENORMALISED`) |
+  | ²⁸²Cn | 1.1 ± 0.3 ms | SF ~100 %, α ? | 10 150 ± 200 keV (estimated) | none | no modelled channel: never decays |
+
+  In nature the chain ends in fission of ²⁸⁶Fl (41 %) or of ²⁸²Cn. The three events of the 2002 and 2005 Dubna–Livermore runs (²⁴⁹Cf + ⁴⁸Ca → ²⁹⁴Og + 3n) went ²⁹⁴Og → ²⁹⁰Lv → ²⁸⁶Fl and then fissioned (Yu. Ts. Oganessian et al., Phys. Rev. C 74, 044602 (2006), doi:10.1103/PhysRevC.74.044602; [NNDC discovery summary for ²⁹⁴Og](https://www.nndc.bnl.gov/discovery/abstracts/118/294.pdf)). Later work brings the total to about five ²⁹⁴Og atoms ever observed ([WebElements, oganesson history](https://winter.group.shef.ac.uk/webelements/oganesson/history.html)).
+- **Placement defaults.** For every element with a primordial isotope the most abundant isotope is the obvious default, as `natural_index` gives. For an element with none, `natural_index` takes the longest-lived bound ground state, estimated values included. A rule that skips candidates whose half-life is estimated (`#`), a limit or missing, or whose dominant decay mode has an estimated Q-value (spontaneous fission counts as measured, because it has no Q), changes 10 elements: No ²⁶¹No (3# h) → ²⁵⁹No (58 min), Rf ²⁶⁶Rf (4# h) → ²⁶⁷Rf (2.5 h), Hs ²⁶⁹Hs → ²⁷⁰Hs (9 s), Mt ²⁷⁹Mt (20# s) → ²⁷⁷Mt (9 s), Ds ²⁸²Ds → ²⁸¹Ds (14 s), Rg ²⁸²Rg → ²⁸¹Rg (19 s), Cn ²⁸⁵Cn → ²⁸¹Cn (180 ms), Nh ²⁸⁹Nh (30# s) → ²⁸⁶Nh (12 s), Mc ²⁹²Mc (5# s) → ²⁹⁰Mc (840 ms), and Og ²⁹⁵Og → ²⁹⁴Og. Every other Z, including Tc (⁹⁷Tc), Pm (¹⁴⁵Pm), Po through Md, Sg, Bh, Fl, Lv and Ts, keeps its `natural_index` nuclide (computed from the committed JSON; OD21).
+- **Reference spectra for the Energy_Histogram.** β⁻ endpoints: ³H 18.59 keV (tritium_decay), ⁹⁰Sr 545.9 keV (the β⁻ source), ²¹⁰Bi 1161.2 keV (decay_chain). β⁺: ²²Na to 545.7 keV. α lines: ²⁴¹Am 5485.56 keV (the α source), ²¹⁰Po ≈ 5304 keV (decay_chain), and the three superheavy lines above. Photon lines: 510.99895 keV (annihilation), 661.657 keV (the γ source), 1274.5 keV (²²Na), and the 2224.6 keV photon of thermal neutron capture on ¹H. A product with A ≤ 4 has no bound excited state, so the kernel sheds the capture energy as one photon (`capture::NO_EXCITED_A`), and the 2224.6 keV line stays single.
+- **Hearing energy and kind.** Pitch is heard on a logarithmic frequency scale, and energy spans six decades here. So each kind maps log energy to log frequency inside a band of its own (the Energy_Pitch_Map), and its timbre, not its register alone, names the kind. A pentatonic scale snaps to about 2.4 semitones per degree. Lines closer than about 15 % in energy can therefore share a pitch (the three superheavy α lines, 511 and 662 keV): the ear hears the scale of the energy, and the Energy_Histogram resolves the lines.
+
 ### Design decisions
 
 - **D1. Opt-in per scene is the backbone (Req 1).** A `subatomic: bool` field on `SceneDef` and a `subatomic` field on `KernelConfig` gate every new process. `step_frame_inner` reads `st.subatomic` (set at scene load from the scene and preset) and, when false, calls no new code — the `if st.subatomic { subatomic_frame(st) }` block is the only insertion into the hot path. Existing scenes leave `subatomic` false, so `state_hash`, the Golden_Test, and the Start_Hash_Manifest are byte-identical (Property 1). New scenes set it true and get their own golden baselines and manifest cells via `capture-start.js --add-new`.
@@ -132,6 +168,12 @@ Research for the checkpoint 2 revision. Counts come from the cached AMDC files (
   - *Why the kernel publishes vertices.* Track shape (wiggle, range, the Bragg peak) then comes from the transport that the parity tests check, not from a renderer effect.
 - **D20. The file-size limits are a checkpoint gate (Req 25).** The `spec.js` line limits work as a complexity gate checked at each checkpoint after the feature's tests pass. During a task a file over its limit is recorded as a flag in the task's notes and does not block. Each checkpoint decomposes every changed file that is over its limit before it commits. The import-alias rule stays per task, because a wrong specifier breaks the worker at once. The gate covers only code, tests and docs in the codebase: `.check/` and other git-ignored scratch files are outside it (OD17, resolved after checkpoint 12; canvas-first-ui task 36.2 adds the ignore setting).
 - **D21. Sizes are recorded, not capped (Req 7.7, 26.5, 26.6; OD18).** The Wasm_Build and the page data have no hard size cap. Each checkpoint writes a Size_Record with each item's size, gzip size and growth since the previous checkpoint. Soft Size_Ceilings of 2 MiB gzip for the Wasm_Build and 2 MiB gzip for the Lazy_Page_Data total flag an accident and fail nothing. Large page data stays lazily loaded, which keeps it off the first paint, and the kernel keeps reading its tables in place without a copy. Compressed transfer and cache headers are a hosting matter, deferred to deployment.
+- **D22. Radiation is heard by kind and energy, the detector by count (Req 36–38).** The Geiger_Channel stays the detector: one identical tick per counted particle, whatever its kind. The new Radiation_Channel is the radiation itself: one tonal voice per Particle_Birth, its timbre naming the kind and its pitch the log energy. Every voice is oscillators and gains, because the maintainer rejected noise washes (canvas-first-ui Req 33.2). The channel has its own budget and aggregation, as the Geiger_Channel does, so a burst never takes a Bond_Note's voice.
+- **D23. One gesture per atom change (Req 38, 39).** A decay that changes Z sounds once: the Decay_Motif is the onset and the Transmutation_Glide the body. A Transmutation_Glide comes from the Snapshot difference of (Z, N) per atom id, so decays, captures, breakups and Composition_API operations all reach it through one path. Gain and loss of a proton differ in the glide's ending (Lift or Settle), not in its direction, because the Element_Note falls by a fourth at each new period and the octave fold can turn a glide around.
+- **D24. The kernel records births; the worker delivers events (Req 44).** The one kernel addition is a per-frame Particle_Birth record written in `particles::spawn`, because a neutron's birth energy reached the page nowhere. The Decay, Capture and Interaction_Event logs already exist; the worker collects them after every step and posts them with the Track_Delivery, as task 3.28 did for the vertices. Nothing joins the Snapshot, whose 24 header slots are all used, and no golden file, hash or existing log changes.
+- **D25. Placement by Z derives at add time (Req 41).** `wasm_add_atom_z` validates, takes the lowest free slot, places the atom with `atom_add::place`, and then runs the SMILES label rule of task 1.6 (`apply_label` and `derive`). This is the second place where `derive` runs with the layer off, and it touches only the new slot. `wasm_add_atom` is not changed, so every existing caller, the Golden_Test and the Start_Hash_Manifest keep their bytes.
+- **D26. Decay stays off with the layer off (Req 43.7, 43.8; OD20).** Placing a radioactive element while the layer is off places it with its real identity and inert physics, and it does not decay (Req 1.5). The Inspector shows its tabulated stability with "decay is off: the subatomic layer is off" beside the canvas-first-ui Subatomic toggle. That toggle is the offer; nothing turns the layer on by itself, which keeps task 3.13's rule that no tool button changes a scene's physics.
+- **D27. The analysis is page-side and display-only (Req 44–48).** The Radiation_Analysis reads deliveries, Snapshots and Geiger hits, keeps bounded rings, and sends no Command except the Decay_Speed_Control's frame-stamped `decayScale`, which is logged and replays. The Spectrum_Readout of Phase C becomes a mode of this panel over the same photon records (OD4's UI accumulation, unchanged).
 
 ## Architecture
 
@@ -1115,6 +1157,7 @@ pub fn step(st: &mut State);   // characteristic + bremsstrahlung emission
 ### 11. Audio (Req 19)
 
 - `audioChannels.js::CHANNELS` gains `geiger: channel('events', <level>)`; `CHANNEL_NAMES`, `MIX_DEFAULTS`, `CALM_CAPS`, and the migration follow automatically. A `src/utils/audioGeiger.js` plays one click per detected particle (voice-budgeted), and the Excitation emission lines play as Element_Note-scaled tones. Soft_Start, master fader, Calm_Preset, and the voice budget all apply (Req 19.4, 19.5).
+- Revision after checkpoint 4: the Radiation_Channel, the particle timbres, the decay motifs and the transmutation sounds are Components 21 and 22. The Geiger_Channel below stays as built. Task 5.11's emission-line tones play on the Radiation_Channel.
 - As built (task 3.14, the Geiger_Channel; Req 19.1, 19.2, 19.4, 19.5):
   - *Files.* New: `src/utils/audioGeiger.js` (118 lines: the rate law, the budget and the voice), `src/utils/audioGeigerTick.js` (80: the waveform and the buffer source), `src/pages/sandbox/sandboxAudioGeiger.js` (41: the page wiring). Changed: `audioChannels.js` (143), `audioPrefs.js` (85, the record's typedef), `sandboxEventsControls.js` (binds it beside the Tool_Channel), `audioMixerLabels.js` (45), `audio-mixer.js` (its doc). `audioEngine.js` (150), `audioBus.js`, `audioChannelBus.js`, `audioMixer.js`, `audioMixerState.js`, `audio-mixer.css` and the clip scripts are unchanged. No kernel, worker or protocol change.
   - *Channel.* `geiger: channel('events', 0.5)`, after `noise` and before `tool`, so the user's own sounds stay last. Default 0.5 (the clicks' and the tools' level), Calm cap 0.3 (`CALM_SCALE` × 0.5), fader top 1.0 (+6.0 dB). `CHANNEL_NAMES`, `MIX_DEFAULTS`, `CALM_CAPS`, `LEVEL_NAMES`, the `ui.audio` shape (`geiger` after `noise`), the channel GainNode and its meter, `engine.setLevel`/`setMute`, Reset mix and Calm follow from the table. The submix is the events one, as designed above: the bond notes' √N lowers the ticks, and the ticks add nothing to N.
@@ -2497,7 +2540,7 @@ New registry files `scripts/validate/tests/subA.js`…`subD.js` (split into modu
   - *Colour.* Every charged track is coloured by the kinetic energy at each vertex: log₁₀ E from 1 keV to 10 MeV on the viridis map (N. Smith and S. van der Walt, "A Better Default Colormap for Matplotlib", SciPy 2015). The map is perceptually uniform and readable with colour-vision deficiency.
   - *Brightness.* S(E) comes from the same dry-air stopping table as the kernel, copied into the generated page module `src/data/stopping.js`.
 - *Drawing cost (Req 34.11).* Segments are bucketed by (kind, 8 opacity steps, 16 colour bins), so a full ring is at most 4·8·16 = 512 `stroke()` calls, each a path of many `moveTo`/`lineTo`. Budget: ≤ 2 ms per frame at a full ring on the Reference_Device, with `knallgas_3d` still ≥ 57 fps. The perf harness measures both with a synthetic full ring.
-- *Cloud_Chamber_View (Req 34.9).* A toggle in the Radiation context, persisted as `ui.view.cloudChamber`. While it is on, the Canvas_Renderer skips atoms, bonds, clouds, labels and Photon_Rays, and draws the box outline and the tracks over a near-black background. Off is the default.
+- *Cloud_Chamber_View (Req 34.9).* A toggle in the Radiation context, persisted as `ui.view.cloudChamber`. While it is on, the Canvas_Renderer skips atoms, bonds, clouds, labels and Photon_Rays, and draws the box outline and the tracks over a near-black background. Off is the default. Revision after checkpoint 4: the maintainer asked what the view is for beyond hiding everything. In it a tap now picks a track and opens its details (Component 26, Req 47), and the Radiation_Analysis gives the tracks an energy histogram and a detector plot.
 - *Photon_Rays (Req 35.1–35.5).*
   - *Drawing.* Each ray appears in the frame its photon was born and fades with τ = 0.1 s and t_max = 0.4 s, a flash. Rays are drawn additively, so N photons along one path are N times brighter up to saturation, which shows intensity (photons per second) (Req 35.4).
   - *Ray options.* A toggle in the same context, on by default.
@@ -2759,6 +2802,288 @@ What `scripts/spec.js` enforces (through `@techninja/clearstack` 0.4.x and `.env
     - *Order (deviation).* The tables commit comes before the catalog. `experimentCatalogSubatomic.test.js` reads ¹²⁸I from `reference/nuclides.subatomic.v1.json`, and the kernel's own table copies went with the kernel that includes them.
     - The app-button files and `.check/` were not staged.
 
+### Post-checkpoint-4 revision: data flow
+
+Components 21–26 share one path from the kernel to the page. The only kernel additions are the Particle_Birth record, the Z_Placement channel and a read-only shortest-half-life query.
+
+```mermaid
+flowchart LR
+  subgraph Kernel["Physics_Kernel (one frame)"]
+    SP["particles::spawn"] --> PB["Particle_Births (new)"]
+    DL["Decay_Log"]
+    CL["Capture_Log"]
+    IL["Interaction_Log"]
+    TV["track vertices + Photon_Rays"]
+    AZ["wasm_add_atom_z (new)"]
+    SH["wasm_decay_shortest (new, read only)"]
+    DE["Decay_Engine and Decay_Clock"] --> DL
+  end
+  subgraph Worker["Sim_Worker"]
+    COL["collect after every step"] --> RD["Radiation_Delivery (Track_Delivery + births + events)"]
+    DI["decayInfo read"]
+    CMD["Command_Channel (frame-stamped, logged)"]
+  end
+  PB --> COL
+  DL --> COL
+  CL --> COL
+  IL --> COL
+  TV --> COL
+  SH --> DI
+  subgraph Page["Sandbox_UI"]
+    AU["radiation audio (Components 21, 22)"]
+    ST["radiationStore + Track_Index (Component 26)"]
+    EH["Energy_Histogram"]
+    DP["Detector_Plot"]
+    TI["track inspection"]
+    DS["Decay_Speed_Control (Component 24)"]
+    PAL["118-element Element_Palette (canvas-first-ui)"]
+  end
+  RD --> AU
+  RD --> ST
+  ST --> EH
+  ST --> TI
+  GH["Geiger hits (task 3.13)"] --> DP
+  DI --> DS
+  DS -- "decayScale" --> CMD
+  PAL -- "addAtomZ" --> CMD
+  CMD --> AZ
+  CMD -- "Decay_Clock factor" --> DE
+```
+
+### 21. Radiation sound (Req 36, 37, 38, 40)
+
+- *Files.* Changed: `src/utils/audioChannels.js` (the channel), `audioMixerLabels.js` (its row), `audioPrefs.js` (the record's typedef), `scripts/diag/audioClips.js` (the clip names), `audioClipsScenes.js` (the superheavy_chain recording) and `audioClipsReport.js` (the radiation columns). New:
+  - `src/utils/audioRadiationMap.js` (pure): the bands and the Energy_Pitch_Map.
+  - `src/utils/audioRadiationVoice.js`: the Radiation_Timbres and the Bell_Pair.
+  - `src/utils/audioRadiationTexture.js`: the per-kind rate average and the Radiation_Texture.
+  - `src/utils/audioRadiation.js`: the delivery reader, the candidates, the priority and the Radiation_Budget.
+  - `src/utils/audioDecayMotif.js` (pure, shared with Component 22): the motif table.
+  - `src/pages/sandbox/sandboxAudioRadiation.js`: the page wiring on `onTrackDelivery` and the snapshot tick, with the audio, layer and Soft_Start gates.
+  - `scripts/diag/audioClipsRadiation.js`: the synthetic clip deliveries.
+- *Channel (Req 36.1, 37.5).* `radiation: channel('events', 0.5)`, after `geiger` and before `tool`, so the user's own sounds stay last. Default 0.5, Calm cap 0.3, fader top 1.0 (+6 dB). The mixer row reads "Radiation", its mute "Mute radiation", and its tooltip "Radiation: a sound for each particle by kind and energy, each decay and each change of element". `CHANNEL_NAMES`, `MIX_DEFAULTS`, `CALM_CAPS`, `LEVEL_NAMES`, Reset mix and the migration follow from the table, as for `geiger` (task 3.14). The voices start straight into the channel gain, so they add nothing to the events submix's √N count.
+- *Input.* Each Radiation_Delivery's Particle_Births, in order (Component 26). A charged birth is panned at its birth point, which equals its `TV_START` vertex. A photon of exactly m_ec² = 510.99895 keV with no parent event is an annihilation photon. Two such births with consecutive ids form one Bell_Pair, panned toward the two `PR_ANNIHILATION` rays that start at the same point.
+- *Timbres and the Energy_Pitch_Map (Req 36.3–36.5, 36.9).* Each kind maps log₁₀ E linearly onto log frequency between its band edges, clamps outside them, and then quantises to the Consonance_Scale and key (`quantise`, which keeps the order, canvas-first-ui Property 28). The reference is a Bond_Note at D_e = 400 kJ/mol: peak 0.10 on the events submix at 0.7, so 0.07 at the channel. "Peak vs Bond_Note" is a voice's peak at the default channel level of 0.5 against that 0.07.
+
+  | Kind | Radiation_Timbre | Energy band → pitch band | Slope | Envelope | Peak vs Bond_Note |
+  | --- | --- | --- | --- | --- | --- |
+  | α | bowed tone: a triangle low-passed from 500 Hz at 2 MeV to 1500 Hz at 20 MeV, plus its octave at 0.35 | 2 MeV → A2 (110 Hz) … 20 MeV → A3 (220 Hz) | 12 semitones per decade | 15 ms attack, 160 ms decay | −6 dB |
+  | electron (β⁻, δ, photo- and Compton electrons) | chirp: a sine gliding up two scale degrees over 30 ms | 1 keV → C4 (262 Hz) … 10 MeV → C7 (2093 Hz) | 9 per decade | 2 ms attack, 50 ms decay | −10 dB |
+  | positron (β⁺) | the electron chirp, then the Bell_Pair when it annihilates | as the electron | 9 per decade | as the electron | −10 dB |
+  | Bell_Pair | two FM bells (ratio 1 : 3.5, index 1.2) at the photon ping pitch of 511 keV, 70 ms apart, panned toward the two photons | fixed: C6 in the default key | none | 3 ms attack, 400 ms decay each | −12 dB each |
+  | photon (γ, X) | ping: a pure sine | 1 keV → C4 (262 Hz) … 10 MeV → C7 (2093 Hz); below 1 keV held at C4 until task 5.11 | 9 per decade | 3 ms attack, 300 ms exponential decay | −8 dB |
+  | neutron | soft sine, low-passed at 800 Hz | 10 meV → C3 (131 Hz) … 10 MeV → C4 (262 Hz) | 1.33 per decade | 25 ms attack, 150 ms release | −24 dB |
+  | proton | mid pluck: a triangle low-passed at 1200 Hz | 10 keV → C3 (131 Hz) … 100 MeV → C5 (523 Hz) | 6 per decade | 4 ms attack, 120 ms decay | −9 dB |
+
+  Examples in the default C major pentatonic: a ³H β (mean 5.7 keV) chirps from G4, a ⁹⁰Sr β (mean 196 keV) from A5. The photon lines are 511 keV on C6, 661.7 keV on D6, 1274.5 keV on E6 and 2224.6 keV on G6. The ²⁴¹Am α sounds D3, ²⁹⁴Og and ²⁹⁰Lv sound G3, and ²⁸⁶Fl sounds E3. So the kinds differ by timbre and register, and within a kind the pitch says how energetic the particle is. A β source's continuum is heard as scattered chirp pitches, and an α or γ line as one repeated pitch.
+- *Budget (Req 37.1, 37.8).* `RAD_VOICES` = 6 Radiation_Voices and Radiation_Textures at once, outside the engine's note and collision budgets and the Geiger_Channel's. A candidate's priority is log₁₀(E / 1 keV)/5 plus its `audioPan` focus gain, with ties broken by id. While the budget is full, a higher-priority candidate steals the lowest sounding voice (10 ms release), and a lower one is dropped and counted.
+- *Texture (Req 37.2–37.4).* Each kind keeps an exponential average of its birth rate, with τ = 0.5 s of audio time. At 12 per second the kind enters texture mode, and below 8 per second it leaves (hysteresis). In texture mode the kind's births take no voices. They feed one Radiation_Texture voice, which counts as one of the six. The texture holds up to three partials: the three most frequent quantised pitches among the kind's births in the last 0.5 s, each weighted √share. Each partial is re-struck at min(rate, 16) per second, on a phase taken from the audio clock, in the kind's timbre (a bowed swell for α, a chirp for electrons, a ping for photons). The level is the single-voice peak times 10^(min(1.5·log₂(rate/12), 6)/20). From 20 to 2000 per second the level therefore rises 4.9 dB, and the capped re-strike rate holds the power, so a strong source sounds denser and slightly louder but never like a wall (Req 37.4). The texture releases over 300 ms when the kind leaves texture mode or no delivery has come for 0.4 s, for example while paused.
+- *Gates (Req 37.5–37.7).* With audio off (`SimState.audioEnabled`), no engine, no AudioContext and no voice is made. With the layer off, nothing plays. The first delivery after an enable, a load or a reset plays nothing, as the Soft_Start rule requires of the first Snapshot. The master fader, the Temperature_Coupling, the limiter, the ceiling and the Soft_Start fade act on the channel like any other. Nothing here sends a Command.
+- *Decay_Motifs (Req 38).* A Decay_Event of an atom (page id from the delivery, position from the newest mirrored Snapshot) plays its mode's motif through `audioPan`. Each motif is the onset of the atom's transmutation gesture (Component 22).
+
+  | Mode | Motif (onset) | Then |
+  | --- | --- | --- |
+  | α; d, t, ³He, p + α | heavy onset: 20 ms attack, with a sine an octave below for the first 60 ms | glide ending in a Settle |
+  | β⁻ | upward flick: a 15 ms note one scale degree below the old note | glide ending in a Lift |
+  | β⁺ | downward flick: a 15 ms note one degree above the old note | glide ending in a Settle |
+  | EC | soft swell: a 60 ms rise from silence, −3 dB | glide ending in a Settle |
+  | IT (γ) | two soft strikes of the element's note, 80 ms apart | nothing: Z and N are unchanged |
+  | n, 2n, 3n, 4n | one Isotope_Grace_Note per neutron, 40 ms apart | nothing more |
+  | p, 2p, 3p | one downward flick per proton | glide ending in a Settle |
+  | β-delayed (two steps) | the β step's flick, then the emission's flicks or grace notes | one glide over the net change |
+  | Unbound_Breakup step | as n or p | as n or p |
+
+  A free neutron's decay (slot −1) has no atom, so it plays no motif; its proton and electron sound as Radiation_Voices (Req 38.4).
+- *Clips (Req 40).* `node scripts/diag/audioClips.js --clips=radiation-kinds,radiation-rates,decay-motifs,transmutations,superheavy-chain [--calm]`. The default `--out` for these clips is `.check/audio-clips-radiation/`.
+  - `radiation-kinds` (about 32 s): each kind at five energies across its band (α at 2, 4, 6, 10 and 20 MeV; electrons and photons from 1 keV to 10 MeV by decades; neutrons at 25 meV, 1 eV, 1 keV, 1 MeV and 10 MeV; protons from 10 keV to 100 MeV), 0.4 s apart and kinds 1 s apart, then a positron with its Bell_Pair.
+  - `radiation-rates`: for each kind, Poisson births at 1, 20, 100, 400 and 2000 per second, 2 s each, with energies from the kind's source (α 5485.56 keV, β⁻ the ⁹⁰Sr shape, γ 661.657 keV, neutrons an Am-Be-like 4 MeV, protons 2 MeV). It lets the maintainer hear single voices turn into a texture.
+  - `decay-motifs`: each mode on one nuclide (²¹⁰Po α, ³H β⁻, ²²Na β⁺, ¹²⁸I EC, ²⁴ᵐNa IT, ⁵He n by breakup, ⁹Li β⁻n), 1 s apart.
+  - `transmutations`: a Lift (¹²⁷I + p → ¹²⁸Xe), a Settle (²¹⁰Po → ²⁰⁶Pb), an Isotope_Grace_Note (¹²⁷I + n → ¹²⁸I), a period crossing (Ne + p → Na), the ²⁹⁴Og chain, and a burst of 12 to hear the strum.
+  - `superheavy-chain`: the scene recorded for 20 s at 1×, with its Snapshots and the Radiation_Deliveries the worker would post.
+  - *How.* The synthetic clips drive `audioRadiation.js` with hand-built deliveries and Snapshots, so they need no kernel run. Births follow a seeded Poisson schedule (as in `radiationSchedule.js`), so two renders are byte-identical (a clip test). The report adds per clip: peak and RMS (dBFS), the Radiation_Channel's share, single voices, textures, Bell_Pairs, glides, grace notes, strums, dropped and stolen voices, and the most voices sounding at once.
+
+### 22. Transmutation sound (Req 39)
+
+- *Files.* New: `src/utils/audioTransmute.js` (pure: the Snapshot difference and the gesture plan) and `src/utils/audioTransmuteVoice.js` (the glide voice). It shares `audioDecayMotif.js` and is wired in `sandboxAudioRadiation.js`.
+- *Detection (Req 39.1, 39.7).* `transmutations(prev, next)` compares the per-atom (id, z, n) of two consecutive mirrored Snapshots and returns `{ id, z0, n0, z1, n1, pos }` for each id present in both whose (z, n) changed. An id in only one Snapshot (a born He²⁺, an erased atom) plays nothing. A Snapshot the page skipped merges its steps, so ²⁹⁴Og → ²⁸⁶Fl in one skipped Snapshot is one glide. Decays, captures, breakups, interactions and Composition_API operations all reach this one path.
+- *Pairing with a decay (Req 38.3; D23).* A Decay_Event and a (Z, N) change of the same atom id within 6 frames of each other sound as one gesture: the motif first, then the glide. Up to three Decay_Events of one atom in the window chain their onsets.
+- *Notes.* f₀ and f₁ are the Element_Notes (`audioElement.js` `elementMidi`) of the old and the new composition Z, with the Isotope_Step where the page knows the element's isotopes. Each is quantised first and then folded into the Transmutation_Band. The fold raises the note by octaves until it is at least C3 (130.81 Hz) and lowers it while it is above C6 (1046.5 Hz). An octave keeps the pitch class, so a folded note stays on the scale.
+- *The gesture (Req 39.1–39.3).* Hold f₀ for 20 ms, then glide exponentially to f₁ over 120 ms (|ΔZ| = 1) or 180 ms (|ΔZ| ≥ 2). Then:
+  - *Lift (Z rose).* A 60 ms note one scale degree above f₁ at half the peak, while the voice's low-pass opens from 600 to 2400 Hz.
+  - *Settle (Z fell).* An 80 ms note one degree below f₁ at 0.4 of the peak, while the low-pass closes from 2400 to 600 Hz.
+  - The timbre crossfades from the old element's block timbre to the new one's over the glide (`audioTimbre.js` `startTimbre`). A gesture lasts at most 300 ms and peaks 6 dB under a Bond_Note.
+  - *Direction is not the cue.* The Element_Note drops a fourth at each new period, and the fold can turn a glide around (²⁸⁶Fl → ²⁸²Cn rises from C3 to A3). Gain and loss of a proton are told by the Lift and the Settle.
+- *Isotope_Grace_Note (Req 39.4).* A 40 ms grace one degree above the element's folded note when N rose, or one degree below when N fell, then 120 ms on the note itself, 12 dB under a Bond_Note. So a heavier isotope falls into its note and a lighter one rises into it. That holds even where the page knows no isotope list (`isotopeStep` is 0 outside the 16 page elements, so ¹²⁷I and ¹²⁸I share a note). A change of both Z and N plays the Z gesture.
+- *Budget (Req 39.5).* `TRANSMUTE_VOICES` = 4. A motif and its glide are one voice. Beyond four, the transmutations of a 0.3 s window join one strum of their new notes (the `audioStrumVoice.js` shape, `STRUM_PEAK` 0.06), and that strum is itself one of the four. A Z change ranks before an N-only change, and then the nearer to the focus.
+- *Examples (default key and scale).*
+
+  | Change | Cause | Folded notes | Sound |
+  | --- | --- | --- | --- |
+  | ¹²⁷I → ¹²⁸Xe | +p | D3 → E3 | glide up, Lift on G3 |
+  | ²¹⁰Po → ²⁰⁶Pb | α | G3 → E3 | heavy onset, glide down, Settle on D3 |
+  | ²⁹⁴Og → ²⁹⁰Lv → ²⁸⁶Fl | α, α | G3 → D3 → C3 | two heavy onsets, Settles |
+  | ²⁸⁶Fl → ²⁸²Cn | α | C3 → A3 | heavy onset, glide up, Settle on G3 |
+  | ¹²⁷I → ¹²⁸I | +n | D3 | grace from E3 down into D3 |
+  | ³H → ³He | β⁻ | C4 → C5 | upward flick, glide up, Lift on D5 |
+
+### 23. Z_Placement (Req 41)
+
+```rust
+// wasm-kernel/src/physics/atom_add.rs (extended)
+pub struct NewAtomZ { pub pos: [f64; 3], pub vel: [f64; 3], pub z: u8, pub n: i16 /* N_NATURAL = −1 */, pub q: i16, pub t_eff: f64 }
+pub fn place_z(st: &mut State, a: &NewAtomZ) -> Result<usize, CompError>;
+
+// lib.rs
+#[wasm_bindgen]
+pub fn wasm_add_atom_z(x: f64, y: f64, z: f64, vx: f64, vy: f64, vz: f64,
+                       protons: u32, neutrons: i32, charge: i32, t_eff: f64) -> f64; // slot ≥ 0, or −code
+```
+
+- *Validation first (Req 41.4).* Nothing is written until every check passes. The codes are the `CompError` ones, plus two new:
+  - 3 `zBelowOne`, 4 `zAboveMax`: Z outside 1–118.
+  - 8 `noNuclide`: an explicit N outside the listed ground-state range of Z. 11 `unbound`: a listed Particle_Unbound_Nuclide. A placement is refused unbound in both layer states, because with the layer off it could not break up.
+  - 6 `neNegative`: q > Z. 7 `neOverflow`: e = Z − q > 255.
+  - 12 `unboundAnion`: q = −1 for an element whose anion is unbound, or q ≤ −2.
+  - 13 `noFreeSlot` (new): every slot is taken. `wasm_add_atom` overwrites slot 0 in that case; the new channel refuses instead.
+  - 14 `badInput` (new): a non-finite position, velocity or local temperature.
+- *Body (Req 41.2, 41.3; D25).*
+  1. Take `atom_add::free_slot`.
+  2. Element index `el_of_z(Z)`, or `UNSUPPORTED_EL` for a Z without a row.
+  3. Run `atom_add::place` with that element, the charge q, and a mass: the Element_Table weight (`layout::el_mass`) for a Z with a row and N omitted, else the mass `derive` gives (the nuclide mass for an explicit N, `standard_mass(Z)` for Natural_Mode).
+  4. Set the composition: `init_natural(st, slot, q)` for a Z with a row and N omitted, which is exactly what `wasm_add_atom` does, so Req 41.6 holds by construction. Otherwise run the task 1.6 label path `apply_label(st, slot, Label { z, a, charge: q })`, then `derive`. A label applies to a Z without a row even with no isotope.
+  5. Set `formal_dirty` and `angles_dirty` and rebuild the slot list, as `wasm_add_atom` does.
+  Whether the layer is on or off changes nothing here, and nothing but the new slot is written.
+- *Sim_Worker (Req 41.5).* `addAtomZ(c, cmd)` takes `{ id, x, y, z, vx, vy, vz, protons, neutrons = −1, charge = 0, tEff = 298, atFrame }`, in a new `src/sim/simCoreAddAtomZ.js` merged into the `simCore.js` table, because `simCoreSceneCmds.js` is near its limit. It is applied at the frame boundary in `applyDue`, as `tickle` is, maps slot → id on success, and returns `{ slot, code }`. Unlike the immediate `addAtom`, it is logged frame-stamped in the Commands_File spelling below, so a session replays on the CLI. Page side: `simClient.addAtomZ(...)` and `wasmBridgeCommands.js` `wasmAddAtomZ`.
+- *CLI (Req 41.5).* `commands.rs` adds `Command::AddAtom`, parsed from `{"atFrame": 12, "type": "addAtom", "protons": 118, "neutrons": 176, "x": 900, "y": 600, "z": 0, "vx": 0, "vy": 0, "vz": 0, "charge": 0, "tEff": 298}`. `neutrons`, the velocity, `charge` and `tEff` are optional (−1, 0, 0, 298). `"z"` is the coordinate, as in the `particle` entry, so the counts are spelled `protons` and `neutrons`. The CLI applies it before frame f + 1 is stepped and prints `[add] frame=… slot=… z=… n=… q=… code=…` on stderr.
+- *Parity (Req 41.8).* `scripts/parity/caseCommands.js` gains an `addAtom` branch, and the case generator draws Z from 1–118, N natural or a listed bound N, q from −1 to +2, and a point in the box. The four Property 6 legs compare state hash, compositions and Decay_Events as for `tickle`. This extends Property 6; it adds no new number.
+- *Unchanged (Req 41.7).* `wasm_add_atom`, `addAtom`, every loader, the Golden_Test and the manifest. No existing scene or golden run issues a Z_Placement.
+- *Display (Req 41.9).* Task 11.7's rules: an atom with no Element_Table row draws and is named by its Element_Display_Record and keeps the Unsupported_Element tag.
+- *For canvas-first-ui (coordination).* The 118-element Element_Palette calls `addAtomZ` for every Z outside the 16 page elements, passing `neutrons` from the element's Placement_Default (Component 25). It keeps `addAtom` with `defaultMass` for the 16 page elements, so their placements and tests are unchanged (recommended; OD22).
+
+### 24. Decay_Speed_Control and the Auto_Clock (Req 42)
+
+- *Kernel read (Req 42.6).* `decay::shortest(st)` scans the active slots and returns the shortest half-life among Decaying_Nuclides, its Full_Tier row and the number of atoms that hold it. A slot counts when `lambda(k) > 0` and `decay_modes::modelled_weight(k) > 0`. That function sums the channel weights without building a β CDF, so the read needs no `&mut` cache. The export is `wasm_decay_shortest() -> Vec<f64>`: `[t_half_s, row, count]`, or `[0, −1, 0]` when no Decaying_Nuclide is present. It writes nothing.
+- *Worker.* `decayInfo` returns `{ scale, shortest: { halfLifeS, nuclide, count } | null }`; `nuclide` is the Full_Tier row, which the page names through `nuclideFull.js`.
+- *Page.* `src/sim/decaySpeed.js` (pure):
+  - `PRESETS` = [1, 10⁶, 10¹², 10¹⁸, 10²⁴].
+  - `autoClock(tHalfS)` = clamp(t½ / (1 s × 9·10⁻¹⁴ s), 1, 10³⁰), rounded to two significant digits.
+  - `autoSend(current, target)` is true when target/current lies outside [½, 2].
+
+  `src/sim/decaySpeedControl.js` (DOM) is a 44 px menu button, "Decay ×1.4×10¹¹ ▾" or "Decay · Auto ×7.8×10⁹ ▾", with the presets, Auto, and "Scene ×…" when the loaded catalog entry has a `decayClock` record. It mounts in the Inspector composition section (`inspectorCompPanel.js`, beside `clockFields`) and in the Radiation_Analysis header. Both mounts share `src/sim/decaySpeedState.js`, which holds the mode (`scene`, `fixed` or `auto`) and the factor.
+- *Auto (Req 42.3–42.5, 42.9).* On each `decayInfo` reply (once a second, task 3.16's poll) while Auto is chosen:
+  - With a shortest Decaying_Nuclide present, take `autoClock`, and send one frame-stamped `decayScale` Command when `autoSend` is true.
+  - When the set of nuclides in the newest Snapshot changes, ask for `decayInfo` early, at most 4 times a second.
+  - With no Decaying_Nuclide present, send nothing and keep the factor.
+
+  A chain therefore retargets at each step: after ²⁹⁴Og is gone, ²⁹⁰Lv is the shortest, and so on. ²⁸²Cn is not a Decaying_Nuclide, so the last clock stays. Each Command is logged, so a session replays on the CLI.
+
+  | Shortest present | t½ | Auto_Clock | Shown at 1× |
+  | --- | --- | --- | --- |
+  | ²⁹⁴Og | 0.7 ms | 7.8·10⁹ | 1.0 s |
+  | ²⁹⁰Lv | 9 ms | 1.0·10¹¹ | 1.0 s |
+  | ²⁸⁶Fl | 130 ms | 1.4·10¹² | 1.0 s |
+  | ¹²⁸I | 24.99 min | 1.7·10¹⁶ | 1.0 s |
+  | ³H | 12.32 y | 4.3·10²¹ | 1.0 s |
+  | ²³⁸U | 4.463 Gy | 10³⁰ (clamped) | 1.6 s |
+  | ⁸Be | 8.19·10⁻¹⁷ s | 1 (clamped) | 9·10⁻⁴ s: it decays at its first boundary |
+
+- *Defaults (Req 42.7; OD19).* On a load, a scene with a `SCENE_LAYERS` clock (tritium_decay, decay_chain, neutron_activation, superheavy_chain) selects "Scene" and sends nothing. A layer-on scene without one (atom_builder, or a chemistry scene with the layer turned on) selects Auto. The mode is not persisted.
+- *Display (Req 42.8).* The factor with the Illustrative_Marker and "shortest: ²⁹⁴Og, t½ 0.7 ms, shown ≈ 1.0 s at 1×". Task 3.16's badge text and Geiger line are unchanged.
+
+### 25. Placement defaults and the superheavy chain (Req 43)
+
+- *Placement_Default (Req 43.1, 43.2, 43.9; OD21).* `scripts/tables/elements/placement.js` (new), called from `build.js` and `check.js`, reads `reference/nuclides.full.v1.json` and gives each Z a `place: { n, a, reason }` record in the generated `src/data/elementsAll*.js`. The rules, in order:
+  1. `abundant`: Z has a primordial isotope (a NUBASE2020 abundance). Take the most abundant, as `natural_index` does.
+  2. `measured`: among the bound ground states of Z whose half-life is measured (no `#`, no limit, not missing), take the longest-lived one whose dominant decay mode has a measured Q-value or is spontaneous fission. The dominant mode is the largest listed branch, with `~x` read as x, `?` as 0 and a limit as half its bound.
+  3. `natural`: otherwise `natural_index(Z)`.
+
+  `check.js` re-derives the records and fails on any difference, and the reason shows in the Inspector's nuclide tooltip ("²⁹⁴Og: the longest-lived oganesson isotope with a measured half-life and decay energy"). The palette passes N for `measured` and `natural` and may omit it for `abundant`, since Natural_Mode gives the same nuclide. The 10 elements whose default differs from `natural_index` are listed in the Research findings.
+- *The chain (Req 43.3, 43.4).* The Decay_Engine needs no change. ²⁹⁴Og, ²⁹⁰Lv and ²⁸⁶Fl are Full_Tier-only, so they decay ground state to ground state with `DF_ILLUSTRATIVE`, and ²⁸⁶Fl's events also carry `DF_RENORMALISED`. The α keeps the parent's electrons, and a daughter that becomes an Unbound_Anion sheds slow electrons (task 3.9). ²⁸²Cn has no modelled channel. Its Inspector stability line reads "radioactive · spontaneous fission ~100 % · t½ 1.1 ms · fission is not modelled, so this atom will not decay here", with the Illustrative_Marker (`inspectorCompFull.js`). The same note covers every radioactive nuclide that is not a Decaying_Nuclide (the 25 Full_Tier entries of Component 4).
+- *Scene (Req 43.5, 43.6; OD23).* `scenes.rs`:
+  - `SUPERHEAVY_CHAIN_COMPONENTS`: 12 `[294Og]`, SMILES-labelled (task 1.6 reads all 118 symbols).
+  - The `SceneDef` `superheavy_chain`: `subatomic: true`, Fill geometry in a 1600 pm periodic cube (pad 100 pm), 298 K, γ 0.05, no ignition, at least 300 pm between atoms, catalog seed 313.
+  - `SCENE_LAYERS` gets `{ id: "superheavy_chain", decay_scale: 1.44e11, range_scale: Some(1e7) }`.
+    - *Clock.* ²⁸⁶Fl shows 10.0 s at 1×, ²⁹⁰Lv 0.69 s and ²⁹⁴Og 0.054 s (a decay chance of 0.19 per frame, so most go within half a second).
+    - *Range_Scale.* At 10⁷ the 10–12 MeV α ranges run past the box diagonal, so the α particles leave as in decay_chain, and no He²⁺ atom heats the gas.
+  - All four elements are past the kernel rows: they use the Unsupported_Fallback, draw in the "no standard colour" grey of Z 110–118 (task 11.7), and carry the Unsupported_Element label.
+  - Catalog entry in `experimentCatalogSubatomic.js`:
+    - *Titles.* Layman_Title "Watch the heaviest element decay", Name "Superheavy α chain ²⁹⁴Og → ²⁹⁰Lv → ²⁸⁶Fl → ²⁸²Cn", Equation "²⁹⁴Og → ²⁹⁰Lv + α → ²⁸⁶Fl + 2α → ²⁸²Cn + 3α".
+    - *Energy.* ΔH −3 205 200 000 kJ/mol: −Q for the three α steps, 33 219.2 keV.
+    - *Tags.* subatomic, radioactive, alpha decay, decay chain, superheavy, nuclear. The `decayClock` record names ²⁸⁶Fl at 10 s.
+  - The Lab_Gallery card text: "About five ²⁹⁴Og atoms have ever been observed, so these twelve are a thought experiment. In nature the chain ends when ²⁸⁶Fl or ²⁸²Cn splits by fission. Fission is not modelled here, so ²⁸²Cn stays."
+  - `capture-start.js --check --add-new` adds 132 cells (66 presets × 2 seed axes) and changes no existing cell.
+- *Kernel test.* `wasm-kernel/tests/superheavy_chain.rs`:
+  - The load: 12 atoms of (118, 176), the layer on, factor 1.44·10¹¹, Range_Scale 10⁷.
+  - Over 1800 frames at both seed axes: every Decay_Event is α, with Q equal to `full::q_kev` of its parent. Each slot runs 118 → 116 → 114 → 112 in order. The α energy is the two-body share within 10⁻⁹ relative. ²⁸⁶Fl's events carry `DF_RENORMALISED`. No ²⁸²Cn decays.
+  - `decay::shortest` names ²⁹⁴Og at load, and nothing once only ²⁸²Cn is left.
+  - `tests/decay_scenes.rs`, `subatomic_flag.rs` (`OPTED_IN`) and `catalog_smiles.rs` take the new scene.
+- *Layer gate (Req 43.7, 43.8; D26, OD20).* With the layer off, a placed ²⁹⁴Og keeps its composition and does not decay. Its Inspector stability line adds "decay is off: the subatomic layer is off", next to the canvas-first-ui Subatomic toggle in the same Inspector section. The page never turns the layer on by itself.
+
+  | Concern | Built by |
+  | --- | --- |
+  | Z_Placement in the kernel, worker and CLI; the Placement_Default data; the stability and layer-off notes | this spec (tasks 13.3, 13.7) |
+  | The 118-element Element_Palette, the Subatomic toggle in the Inspector, the accordion groups and the View group | canvas-first-ui |
+  | Where the Cloud_Chamber_View toggle sits (the Radiation group or the View group) | canvas-first-ui; this spec's Analysis control stays in the Radiation group |
+
+### 26. Radiation_Analysis (Req 44–48)
+
+- *Kernel: Particle_Births (Req 44.3, 44.5; D24).*
+  - `physics/tracks.rs` gains `births` (`MAX_BIRTHS` = 1024 × `BIRTH_STRIDE` = 6 f64: `[id, kind, ke_kev, x, y, z]`, box coordinates), `n_births`, and `TrackStats::birth_overflow`. `tracks::birth` is called by `particles::spawn` after a successful spawn, and `tracks::begin_frame` clears the count.
+  - Exports: `get_particle_births()` and `wasm_birth_len()`. `wasm_track_stats` appends `birth_overflow`.
+  - CLI `--births` prints `PB\tframe\tid\tkind\tke\tx\ty\tz` on stderr (the reals in `{:e}`), and the `[tracks]` line gains `births=… birth_overflow=…`, printed only with the flag. So no manifest cell or golden entry changes.
+  - *Cost.* One bounds test and six writes per spawn. With the layer off, `spawn` never runs. `tests/alloc.rs` covers the step, and `tests/support/layer_off.rs` adds "no Particle_Birth".
+  - *Parity.* `scripts/parity/tracks.js` adds a `births` part to `compMismatch`, and the four Property 6 legs compare it (an extension of Properties 6 and 7).
+- *Worker: the Radiation_Delivery (Req 44.4, 44.9).* A new `src/sim/simCoreEvents.js` runs after every step, beside `collectTracks`, and appends to the core's record:
+  - the births, when `wasm_birth_len` is not 0;
+  - the frame's `wasm_decay_log`, `wasm_capture_log` and `wasm_interact_log` rows, each an empty array when the frame had none, with the slot column translated to the page id through `c.slotToId` (−1 when none). The translation is done in the record copy; the kernel rows are untouched.
+
+  The per-Snapshot caps are 2048 births and 1024 rows of each log; anything past them is dropped and counted in `trackInfo.snapshotDropped`. `radiationDelivery(c, t)` extends `trackDelivery` with `births`, `nBirths`, `decayEvents`, `nDecay`, `captureEvents`, `nCapture`, `interactEvents` and `nInteract`. It is posted when any count is above 0, so an electron capture with only a neutrino still arrives. It stays display data: no reply, no log entry, no kernel call. `simProtocolTracks.js` gains `BIRTH_STRIDE` and the caps.
+- *Page store.* `src/sim/radiationStore.js` subscribes to `onTrackDelivery` only while the panel is open or the Cloud_Chamber_View is on (Req 44.7). It allocates its rings on first use and keeps:
+  - a birth ring of 65 536 entries `[frame, kind, keV, parent]` for the Analysis_Window;
+  - `links`, a map from particle id to its parent event built from the Decay rows (`first_particle` + `n_particles`), the Capture rows (`first_photon` + `n_gamma`) and the Interaction rows (`secondary`), bounded at 8192 ids with the oldest evicted. A birth with none of these is "a source or a beam".
+  - the event list: the 50 newest births, decays and captures.
+  - the Track_Index (`src/sim/trackIndex.js`). Per charged id it holds the kind, the birth energy, the birth frame, up to 256 vertices, the path length (vertex pairs summed and broken at `TV_BREAK` pairs) and the end. The end comes from the last vertex: `TV_ANNIHILATION` is annihilated, `TV_CAPTURE` captured by an ion, `TV_END` with energy at the stop threshold stopped, and `TV_END` with more energy escaped at the path cap. It keeps 4096 ids, evicting the oldest.
+- *Panel (Req 44.1, 44.2, 44.6, 44.8).*
+  - The component is `src/components/organisms/radiation-analysis/` (`radiation-analysis.js`, `radiationAnalysisTemplate.js`, `radiation-analysis.css`), a Floating_Panel.
+  - Its header holds the mode tabs (Energy, Detector, Tracks, and Spectrum, disabled with "spectra arrive in Phase C" until task 5.10), the Decay_Speed_Control, Freeze and the window choice.
+  - The `analysis` toggle in the Radiation group opens it: `toolbarRadiation.js` `ANALYSIS_ITEM`, Lucide `chart-column`, Toolbar_Label "Analysis", ranked with the context controls.
+  - It redraws at most 10 times a second while open, on a delivery or a control change, and draws nothing while closed.
+  - With the layer off it reads "This scene has the subatomic layer off" and shows no data.
+  - It sends only the Decay_Speed_Control's `decayScale`.
+- *Energy_Histogram (Req 45).* `src/sim/radiationHistogram.js` (pure) and `radiationHistogramDraw.js` (canvas).
+  - *Bins.* k = ⌊100·log₁₀(E / 1 meV)⌋ for E in [1 meV, 100 MeV), so bins 0–1099, with an underflow and an overflow count, for each of the six kinds. 1/100 decade is 2.3 % wide, which separates ²⁸⁶Fl's 10.21 MeV α from ²⁹⁰Lv's 10.85 MeV.
+  - *Window.* 600 frames (10 s at 1×), 3600 frames (60 s), or everything since the panel opened. A window is kept incrementally: new births are added and births older than the window are removed from the ring's tail. Births beyond 65 536 in the window shorten it, and the panel says so.
+  - *Freeze* stops adding births. A pause produces no frames, so the counts hold.
+  - *Draw.* The x axis is log energy, fitted to the whole decades that hold counts (at least three). Adjacent bins are merged to at least 2 px. Each kind is a step line in the sprite colours of task 3.13, each with its own dash: α amber solid, electrons sky dashed, positrons pink dotted, protons red dash-dot, neutrons grey long-dash, and photons the γ gold of the photon palette as a double line. The count axis is linear or logarithmic.
+  - *Labels (Req 45.6).* A local maximum of at least 5 counts, at least half of them from one parent, takes that parent's label: "²¹⁰Po α 5.30 MeV", "²²Na γ 1274.5 keV", "e⁺e⁻ annihilation 511.0 keV" (a photon of m_ec² with no parent event), or "n + ¹H → ²H γ 2224.6 keV". Each β⁻ and β⁺ parent in the window gets a dashed tick at its endpoint, q_kev − level_kev of its Decay_Events ("³H endpoint 18.59 keV").
+  - *Illustrative (Req 45.7).* A birth whose parent Decay_Event carries `DF_ILLUSTRATIVE`, or a liquid-drop flag from a breakup, marks its series and its line with the Illustrative_Marker.
+  - *Reference spectra (Req 45.8).*
+
+    | Scene or source | Expected in the histogram |
+    | --- | --- |
+    | tritium_decay | electron continuum ending at 18.59 keV |
+    | decay_chain | electron continuum to 1161.2 keV (²¹⁰Bi), positrons to 545.7 keV, photon lines at 1274.5 and 511.0 keV, and an α line near 5.30 MeV for each ²¹⁰Po α emitted |
+    | neutron_activation | electron continua of ¹²⁸I, and a photon line at 2224.6 keV for each capture on ¹H |
+    | superheavy_chain | α lines near 11.71, 10.85 and 10.21 MeV, 12 counts each |
+    | the α, β⁻ and γ sources | a line at 5485.56 keV, a continuum to 545.9 keV, a line at 661.657 keV |
+- *Detector_Plot (Req 46).* `src/sim/radiationDetector.js` (pure) and `radiationDetectorDraw.js`.
+  - *Bins.* The `onGeigerHit` frames (task 3.13) in 120 bins of 60 frames, plotted as counts per second at 1×.
+  - *Expected_Curve.* R(t) = R₀·2^(−(t − t₀)/T_shown) with T_shown = t½/(s·90 fs), drawn from t₀ + 5 s.
+  - *Anchor.* t₀ is the latest of the plot opening, the last emitting source stopping (the source and Neutron_Source stop hooks), a Decay_Clock change (marked on the axis), a scene load, and a Re-anchor press. R₀ is the mean rate over the 5 s after t₀.
+  - *Nuclide.* The parent with the most Decay_Events since t₀ by default, with a picker of the radioactive Nuclides present. The label gives the nuclide, the table t½, the factor, T_shown and the Illustrative_Marker.
+  - *Example.* In neutron_activation, stopping the beam leaves the ¹²⁸I to decay, and the plot follows a curve with T_shown ≈ 5 s.
+  - With no detector placed, the plot says "Place a Geiger counter (Radiation → Geiger) to plot its rate".
+- *Track inspection (Req 47).* `src/sim/trackPick.js` (pure), `src/sim/rendererTracksPick.js` (the highlight), and the router hook in `sandboxFieldExplore.js` and `sandboxFieldRadiation.js`.
+  - *Pick (Req 47.1).* While the panel is in Tracks mode or the chamber view is on, a tap first tries the existing atom pick radius. If no atom is there, it takes the nearest Track_Index segment within 24 CSS px on screen whose last vertex is younger than the 2 s t_max, or the held pick. In the chamber view no atom is drawn, so a tap there picks a track. Pointer and keyboard behaviour follow the canvas-first-ui pick rules.
+  - *Details (Req 47.2, 47.5).* Two examples at the default Range_Scale:
+    - "α · 5.49 MeV · path 560 pm, about 4.1 cm of air at the Range_Scale 7.25×10⁷ (illustrative) · table range in dry air 4.1 cm · stopped and became He²⁺ · from the α source".
+    - "electron · 14.2 keV · path about 61 pm · captured by an ion · from ³H β⁻ decay → ³He⁺, Q 18.59 keV, frame 1234".
+
+    The table range is the CSDA range of `src/data/stopping.js` at the birth energy. The drawn path times the Range_Scale agrees with it to within the vertex decimation and the scattering detour, and the card shows both.
+  - *Highlight (Req 47.4).* After the tracks, a 1 px white core over a 3 px halo in the kind's colour, held at full opacity until another pick or close.
+  - *List (Req 47.3, 47.6).* The 50 newest events as 44 px rows with one roving tab stop. Enter or a tap picks a row and highlights its track while that track is visible.
+  - *Link (Req 47.7).* A pick's energy is its Particle_Birth's, and its parent comes from `links`.
+- *Spectrum mode (Req 48).* The tab task 5.10 fills. It reads the store's photon births as λ = hc/E (the `particlePalette.js` constant), shares the histogram's accumulator, and from task 5.6 on adds absorbed photons from `PR_ABSORBED` rays as a second series. The Spectrometer opens the panel in this mode for the scene or a dragged region.
+
 ## Data Models
 
 ### KernelConfig and State additions
@@ -2834,7 +3159,29 @@ Atom_Capacity for the new per-atom buffers follows the current `MAX_ATOMS` sizin
 
 ### New wasm exports
 
-`wasm_set_subatomic(on)`, `wasm_tickle(slot, op)`, `wasm_comp_events()`, `wasm_set_decay_scale(s)`, `wasm_decay_log()`, `get_composition()`, `get_particles()`, `wasm_emit_photon(x, y, dir, wl_nm)`, `wasm_emit_electron(x, y, dir, ke)`, `wasm_source(slot, z, n)`, `wasm_irradiate(slot, kind)`. Checkpoint 2: `wasm_emit_nucleon(kind, x, y, z, dx, dy, dz, spectrum, ke, count)`, `wasm_set_cross_section_scale(k)`, `get_track_verts()`, `get_photon_rays()`.
+`wasm_set_subatomic(on)`, `wasm_tickle(slot, op)`, `wasm_comp_events()`, `wasm_set_decay_scale(s)`, `wasm_decay_log()`, `get_composition()`, `get_particles()`, `wasm_emit_photon(x, y, dir, wl_nm)`, `wasm_emit_electron(x, y, dir, ke)`, `wasm_source(slot, z, n)`, `wasm_irradiate(slot, kind)`. Checkpoint 2: `wasm_emit_nucleon(kind, x, y, z, dx, dy, dz, spectrum, ke, count)`, `wasm_set_cross_section_scale(k)`, `get_track_verts()`, `get_photon_rays()`. Post-checkpoint-4: `wasm_add_atom_z(x, y, z, vx, vy, vz, protons, neutrons, charge, t_eff)`, `get_particle_births()`, `wasm_birth_len()`, `wasm_decay_shortest()`.
+
+### Post-checkpoint-4 additions
+
+- *Kernel State.* `tracks.births: [f64; MAX_BIRTHS × BIRTH_STRIDE]` (1024 × 6, preallocated, about 48 KiB), `tracks.n_births`, `TrackStats::birth_overflow`. Nothing else is added; Z_Placement and `decay::shortest` keep no state.
+- *Particle_Birth.* `[id, kind, ke_kev, x, y, z]`, one per spawn in spawn order, kind codes of `particles::Kind` (0 photon, 1 electron, 2 positron, 3 α, 4 neutron, 5 proton). The CLI line is `PB\tframe\tid\tkind\tke\tx\ty\tz`.
+- *Radiation_Delivery* (worker → page, the Track_Delivery message extended):
+
+  ```js
+  /** @typedef {{ epoch: number, frame: number, n: number,
+   *   trackVerts: Float64Array, nTrackVerts: number, photonRays: Float64Array, nPhotonRays: number,
+   *   births: Float64Array, nBirths: number,            // BIRTH_STRIDE 6
+   *   decayEvents: Float64Array, nDecay: number,         // DECAY_STRIDE 19, slot → page id
+   *   captureEvents: Float64Array, nCapture: number,     // CAPTURE_STRIDE 22, slot → page id
+   *   interactEvents: Float64Array, nInteract: number,   // IX_STRIDE 15, slot → page id
+   * }} RadiationDelivery */
+  ```
+
+  Per-Snapshot caps: 1024 vertices, 256 rays, 2048 births and 1024 rows of each log, drops counted in `trackInfo.snapshotDropped`. A delivery is posted when any count is above 0.
+- *Commands.* The worker `addAtomZ { id, x, y, z, vx, vy, vz, protons, neutrons, charge, tEff, atFrame }`, logged as the Commands_File entry `{"atFrame", "type": "addAtom", "protons", "neutrons", "x", "y", "z", "vx", "vy", "vz", "charge", "tEff"}`. The existing `decayScale` Command carries the Decay_Speed_Control's factor.
+- *Worker read.* `decayInfo` → `{ scale, shortest: { halfLifeS, nuclide, count } | null }`.
+- *Page data.* `src/data/elementsAll*.js` records gain `place: { n, a, reason }` (Component 25). `ui.audio` gains the `radiation` level. Nothing else is persisted: the Decay_Speed_Control mode, the histogram window and the Track_Index are per session.
+- *Page rings* (allocated on first use, never resized): the birth ring (65 536 × 4 numbers), `links` (8192 ids), the Track_Index (4096 ids × at most 256 vertices), the event list (50), the detector bins (120).
 
 ## Correctness Properties
 
@@ -3030,6 +3377,76 @@ The prework for Requirements 26–35 and the amended criteria found that the tab
 
 **Validates: Requirements 35.3, 35.7**
 
+### Post-checkpoint-4 revision
+
+The prework for Requirements 36–48 found eleven universal statements once redundant ones were merged. The pitch criteria (36.5, 36.9) are one property. The voice caps of the particles, the textures, the motifs and the transmutations (36.2, 37.1, 37.2, 37.8, 38.5, 39.5) are one budget invariant, and the transmutation criteria (38.3, 39.1–39.4, 39.7, 39.8) are one model property. Three criteria extend existing properties rather than add new ones: Z_Placement parity (41.8) and Particle_Birth parity (44.5) extend Properties 6 and 7, and the Spectrum mode's shared accumulator (48.4) extends Property 36 when task 5.10 builds it. The clips, the mixer row, the UI controls, the labels and the reference spectra are examples, smoke checks or integration runs (Testing Strategy).
+
+### Property 30: Radiation pitch rises with energy within a kind
+
+*For any* particle kind, Consonance_Scale, key, and kinetic energies E₁ ≤ E₂ from 10⁻⁶ keV to 10⁶ keV, the Energy_Pitch_Map gives pitch(E₁) ≤ pitch(E₂), both pitches lie within the kind's pitch band, energies outside the band map to the band's edge pitch, and the quantised pitch is a degree of the chosen scale and key.
+
+**Validates: Requirements 36.5, 36.9**
+
+### Property 31: The radiation and transmutation budgets are never exceeded
+
+*For any* sequence of Radiation_Deliveries and mirrored Snapshots with any timing, birth rates, kinds, energies, and composition changes, the Radiation_Voices and Radiation_Textures sounding at any audio time never exceed 6, the transmutation voices (glides, grace notes, motifs, and strums) never exceed 4, no voice of either pool takes a voice from the Voice_Budget or the Geiger_Channel's budget, a kind is in texture mode exactly when the hysteresis rule over its 0.5 s rate average says so, every Particle_Birth not admitted is counted as dropped or textured, and no Command is sent.
+
+**Validates: Requirements 36.2, 37.1, 37.2, 37.8, 38.5, 39.5**
+
+### Property 32: The transmutation sound follows the composition change
+
+*For any* two consecutive mirrored Snapshots and any Decay_Events of the same atoms, the sound planned for an atom id present in both is a glide ending in a Lift exactly when Z rose, a glide ending in a Settle exactly when Z fell, an Isotope_Grace_Note exactly when Z is equal and N differs, and nothing when (Z, N) is unchanged. Every glide starts on the old folded Element_Note and ends on the new one, every folded note lies in the Transmutation_Band and keeps the unfolded note's pitch class, a Decay_Event of that atom within 6 frames becomes the gesture's onset in the same voice, and an id present in only one Snapshot plans no sound.
+
+**Validates: Requirements 38.3, 39.1, 39.2, 39.3, 39.4, 39.7, 39.8**
+
+### Property 33: Z_Placement places a labelled atom and refuses invalid input unchanged
+
+*For any* Z, N (natural or explicit), charge, position, velocity, local temperature, and layer state, an accepted Z_Placement gives the new slot the atom columns, element index, and Atom_Composition that a SMILES-labelled load of the same atom gives. For a Z with an Element_Table row and N omitted, these are bitwise equal to the result of `wasm_add_atom` with that element and its Element_Table mass. A refused Z_Placement returns the code its first failing check names and leaves every slot, the composition, the event logs, and the state hash unchanged.
+
+**Validates: Requirements 41.2, 41.3, 41.4, 41.6**
+
+### Property 34: The Auto_Clock shows the shortest decaying half-life near 1 s
+
+*For any* set of placed Nuclides, the kernel's shortest-half-life read names the minimum half-life over the Decaying_Nuclides present (ignoring stable Nuclides and those with no modelled channel) and changes no state. *For any* such minimum t½ and current factor, after Auto acts the shown half-life t½ / (s · 90 fs) lies between 0.5 s and 2 s unless s is clamped to 1 or 10³⁰, Auto sends a `decayScale` Command only when the current factor lies outside a factor of 2 of the Auto_Clock, and with no Decaying_Nuclide present it sends none.
+
+**Validates: Requirements 42.3, 42.4, 42.5, 42.6, 42.9**
+
+### Property 35: The Radiation_Delivery carries every frame's births and events exactly once
+
+*For any* session of spawns, decays, captures, interactions, and speeds that step one or several frames per Snapshot, the Particle_Births the kernel records equal its successful spawns in spawn order up to 1024 per frame (with the overflow counted), and the concatenation of the Radiation_Deliveries' births, Decay_Events, Capture_Events, and Interaction_Events equals, bit for bit and in order, the PB, DE, NC, and IX lines the CLI_Harness prints for the same inputs, with each slot column replaced by the page id of that slot, while the per-delivery caps hold.
+
+**Validates: Requirements 44.3, 44.4, 44.9**
+
+### Property 36: The Energy_Histogram counts each birth once in its energy bin
+
+*For any* sequence of Particle_Births with any frames, kinds, and energies, and any Analysis_Window, every birth whose frame lies in the window is counted exactly once, in the bin of its kind whose energy range holds its energy (or in the underflow or overflow count), the counts of each kind sum to that kind's births in the window, adding and then expiring a birth leaves the counts as before, and the bin index is non-decreasing in energy.
+
+**Validates: Requirements 45.1, 45.2, 45.9**
+
+### Property 37: Detector bins conserve hits and the Expected_Curve halves every shown half-life
+
+*For any* sequence of Geiger_Counter hit frames, the 1 s bins of the Detector_Plot sum to the hits in their span and each hit lies in the bin of its frame. *For any* Nuclide half-life, Decay_Clock factor, anchor t₀, and rate R₀, the Expected_Curve equals R₀ at t₀ and R(t + T_shown) = R(t)/2 for all t ≥ t₀, with T_shown = t½ / (s · 90 fs).
+
+**Validates: Requirements 46.1, 46.2, 46.8**
+
+### Property 38: Track inspection reports the birth energy and the parent event
+
+*For any* sequence of Radiation_Deliveries, the Track_Index entry of a charged particle id holds the energy of its Particle_Birth, the parent event whose emitted-particle id range holds the id (or none), and a path length equal to the sum of its consecutive vertex distances without the wrap pairs. *For any* tap point and set of visible tracks and atoms, the pick is an atom when one lies within the atom pick radius, else the track with the nearest segment within 24 CSS px, else nothing.
+
+**Validates: Requirements 47.1, 47.7**
+
+### Property 39: Placement defaults are bound ground states chosen by their rule
+
+*For all* Z from 1 to 118, the generated Placement_Default is a bound Full_Tier ground state of Z, it is the nuclide its recorded rule (`abundant`, `measured` or `natural`) selects from the Full_Tier, and it is the most abundant isotope for every element with a primordial isotope.
+
+**Validates: Requirements 43.1, 43.9**
+
+### Property 40: The superheavy chain follows the Full_Tier
+
+*For any* seed, every Decay_Event of the superheavy_chain scene is an α decay of a slot holding ²⁹⁴Og, ²⁹⁰Lv, or ²⁸⁶Fl to the next Nuclide of the chain, with the Full_Tier Q-value of its parent and the two-body α energy within 10⁻⁹ relative, each slot passes through Z = 118, 116, 114 and 112 in that order, and no ²⁸²Cn ever decays.
+
+**Validates: Requirements 43.3**
+
 ## Error Handling
 
 - **Invalid composition operation.** `apply_op` validates before mutating; on `ZBelowOne`, `NNegative`, `NeNegative`, `NoNuclide`, or `BadSlot` it returns the error and leaves the atom unchanged (Property 4). `wasm_tickle` returns the code; the Inspector disables a button that would be invalid for the selected atom.
@@ -3046,6 +3463,13 @@ The prework for Requirements 26–35 and the amended criteria found that the tab
   - *Track and ray caps.* The Snapshot vertex and ray blocks drop new entries past `MAX_TRACK_VERTS` and `MAX_PHOTON_RAYS` and count them in the Observables. The Track_Buffer overwrites its oldest segment. Neither stops the run or allocates.
   - *Recoil kicks.* An MeV capture γ or an α decay can give an atom 10²–10⁵ eV of recoil. The kick is applied in full, so momentum closes; the finiteness guard stops the step with a fault code if the integrator ever produces a non-finite value (Property 14).
 - **Size above a Size_Ceiling (post-checkpoint-12).** The checkpoint writes a size flag that names the item, its gzip size and the ceiling into the Size_Record and its report, and goes on. No test, task or checkpoint fails on size (Req 26.6, D21).
+- **Post-checkpoint-4 additions.**
+  - *Refused Z_Placement.* `place_z` validates before it writes (codes 3, 4, 6, 7, 8, 11, 12, 13 and 14; Component 23). `wasm_add_atom_z` returns −code, the worker replies `{ slot: −1, code }` and maps no id, the CLI prints the `[add]` line with the code, and the palette shows the reason in its status line. Nothing changes (Property 33).
+  - *Capacities.* Particle_Births past 1024 in a frame are dropped and counted (`birth_overflow`). Delivery rows past their per-Snapshot caps are dropped and counted in `trackInfo.snapshotDropped`. The page rings overwrite their oldest entries, and a histogram window cut short by the birth ring says so. None of these stops the run or allocates after first use.
+  - *Lost or late deliveries.* A gap in the delivery number `n` is counted (`radiationStats().lost`, task 3.28). Audio and analysis go on with the next delivery. A Decay_Event that arrives without a matching Snapshot change within 6 frames plays its motif alone.
+  - *Unknown parent or nuclide.* A birth with no linked event shows as "source or beam". A Full_Tier row the page data cannot name (data still loading) shows its (Z, N), and the label fills in when the Nuclide_Page_Data arrives (Req 26.8).
+  - *Audio failures.* With no Web Audio, or a context that throws, the radiation audio does nothing and warns once, as the engine does. A voice that cannot start is counted as dropped.
+  - *Auto with nothing decaying.* The kernel read returns `[0, −1, 0]`, and Auto keeps the factor (Req 42.5). An Auto_Clock outside [1, 10³⁰] is clamped, and the control shows the clamp.
 
 ## Testing Strategy
 
@@ -3055,10 +3479,30 @@ The prework for Requirements 26–35 and the amended criteria found that the tab
 - **JavaScript:** `node --test` with `fast-check` for snapshot round-trip and worker parity; web-test-runner for the Inspector, the Radiation toolbar, particle rendering, the Track_Renderer, and the Geiger channel. Every JS/CSS file added or changed passes `node scripts/spec.js imports` when its task completes (`#` aliases; worker-scope relative imports). The line limits (code 150, tests 300, docs 500) are the File_Size_Gate, applied at each checkpoint after the tests pass to the code, tests and docs in the codebase, not to `.check/` scratch (Component 20). Never run `node scripts/spec.js all`.
 - **Checkpoint 2 property tests.** Property 22 in `wasm-kernel/tests/composition_tiers.rs` (proptest, 256 cases; the reference set is built from `reference/nuclides.full.v1.json`). Property 23 in `src/sim/splat/compositionCloud.test.js` (fast-check, 200 runs). Property 24 in `wasm-kernel/tests/electron_energy.rs` (256 cases). Properties 25 and 26 in `wasm-kernel/tests/capture_conservation.rs` and `capture_decisions.rs` (100 cases each, kernel state). Property 27 in `wasm-kernel/tests/unbound_breakup.rs` (100 cases). Properties 28 and 29 in `src/sim/trackBuffer.test.js` and `src/sim/particlePalette.test.js` (fast-check, 200 runs). The Property 9 extension for the Full_Tier, the Ionization_Table and the Capture_Table goes in `scripts/tables/subatomic/fullTier.test.js` and `wasm-kernel/tests/nuclide_full.rs`.
 - **Validation and parity:** `scripts/validate/tests/subA.js`…`subD.js` register the Target_Tests; `scripts/diag/parity-presets.js` and `scripts/parity/experiments.js` extend to the new scenes and presets; `scripts/golden/capture-start.js --check --add-new` guards the manifest.
+- **Post-checkpoint-4 property tests.** Each property is one property-based test, tagged `Feature: subatomic-expansion, Property N: <title>`.
+  - Property 30: `src/utils/audioRadiationMap.test.js` (fast-check, 200 runs).
+  - Property 31: `src/utils/audioRadiationBudget.test.js` (fast-check, 200 runs, on the fake AudioContext of `audioTestKit.js`).
+  - Property 32: `src/utils/audioTransmute.test.js` (fast-check, 200 runs).
+  - Property 33: `wasm-kernel/tests/add_atom_z.rs` (proptest, 100 cases, kernel state).
+  - Property 34: `src/sim/decaySpeed.test.js` (fast-check, 100 runs, on the vendored Wasm_Build as `wasmSubatomic.test.js` is): it places random Nuclides with `wasm_add_atom_z`, compares `wasm_decay_shortest` with a reference filter of the Decaying_Nuclides over the Nuclide_Page_Data (the OD9 and `?` rules), checks that the read leaves the state hash unchanged, and runs the Auto rule on the result.
+  - Property 35: `scripts/parity/delivery.test.js` (fast-check, 32 runs, because each run spawns the worker and the CLI).
+  - Property 36: `src/sim/radiationHistogram.test.js` (fast-check, 200 runs).
+  - Property 37: `src/sim/radiationDetector.test.js` (fast-check, 200 runs).
+  - Property 38: `src/sim/trackIndex.test.js` (fast-check, 200 runs).
+  - Property 39: `scripts/tables/elements/placement.test.js` (fast-check over Z from 1 to 118, 200 runs; `check.js` also checks the whole generated table).
+  - Property 40: `wasm-kernel/tests/superheavy_chain.rs` (proptest over seeds, 32 cases, because each case runs the scene for 1800 frames).
+  - The Property 6 and 7 extensions for Z_Placement and Particle_Births go in the existing `caseLegs.js` generators and `tests/subatomic_parity.rs`.
+- **Post-checkpoint-4 examples, integration and smoke.**
+  - *Audio.* The mixer row and the migration (`audio-mixer-radiation.test.js`, `audioChannels.test.js`). One example per kind's timbre and per motif. The Bell_Pair. The no-noise graph. The gates: audio off, layer off, and the first delivery after an enable.
+  - *Clips.* An OfflineAudioContext render that checks the 6 dB RMS bound from 20 to 2000 births per second (Req 37.4), and the clip determinism check (Req 40.6). The clip runs themselves are smoke runs.
+  - *Panel.* Browser tests for the panel, its modes, Freeze, the window, the line labels, the Detector_Plot's anchors and labels, the track pick and highlight, and keyboard operation at the tablet viewports.
+  - *Histogram integration.* The reference spectra of Component 26, from 1–3 kernel runs per scene through the worker (Req 45.8).
+  - *Kernel.* `tests/superheavy_chain.rs` for the chain, and the scene and catalog tests. `single.rs` for `--births` and the `[add]` line. `commands.rs` for the `addAtom` entry. `alloc.rs` for the births and `place_z`.
+  - *Regression.* The Golden_Test, `capture-start.js --check` (the existing cells unchanged, 132 new cells), `parity-presets.js baseline` and the 15 Gate_Tests.
 
 ### Dual approach
 
-- **Property tests** (the 29 properties) verify the universal guarantees: backward-compat regression, derived identity, round-trips, parity, determinism, conservation, closure, thresholds, the Rydberg/Moseley relations, and from checkpoint 2 the two-tier op acceptance, the composition clouds, electron energies, capture, unbound breakup, track fading, and the photon palette.
+- **Property tests** (the 29 properties, and Properties 30–40 from the post-checkpoint-4 revision) verify the universal guarantees: backward-compat regression, derived identity, round-trips, parity, determinism, conservation, closure, thresholds, the Rydberg/Moseley relations, and from checkpoint 2 the two-tier op acceptance, the composition clouds, electron energies, capture, unbound breakup, track fading, and the photon palette.
 - **Not property-tested (checkpoint 2).** The Size_Record (Req 26.5, 26.6) is a measurement each checkpoint writes, not a test, and the fit `--check` runs are smoke checks. The Inspector texts, the 118 Element_Display_Records (exhaustive examples over all Z), the Neutron_Source, the Cloud_Chamber_View and the track styles are example or browser tests. The track draw budget is a perf harness Target_Test. The iodine-128 half-life is a Validation_Suite Target_Test.
 - **Unit and example tests** cover the concrete mechanisms the properties do not: the flag plumbing, CLI print columns, each decay mode with a fixed key, each interaction path, the version-1 decode fallback, the Illustrative_Marker presence, and the toolbar/audio wiring.
 - **Integration tests** (Validation_Suite Target_Tests) compare measured quantities with the sourced Reference_Tables: half-life fit, Moseley Kα trend, hydrogen Balmer lines, photoelectric threshold, Compton shift, and 511 keV annihilation.
@@ -3067,6 +3511,8 @@ The prework for Requirements 26–35 and the amended criteria found that the tab
 ### Why some criteria have no property
 
 UI wiring (Inspector fields, toolbar context, particle sprites, audio routing), CLI option plumbing, scene presence, documentation, and the honesty labels are example, integration, or smoke checks: their behaviour does not vary meaningfully with a random input, or they test an external surface (the DOM, the audio graph, a measured frame rate) rather than kernel logic. The performance and validation-target criteria are integration tests against fixed references, not property tests.
+
+The post-checkpoint-4 criteria follow the same split. The timbres, motifs, mixer row, panel controls, line labels and Detector_Plot anchors are fixed mappings or UI surfaces (examples). The RMS bound and the reference spectra are measurements against fixed references (integration). The clips are listening material (smoke).
 
 ## Risks
 
@@ -3080,6 +3526,10 @@ UI wiring (Inspector fields, toolbar context, particle sprites, audio routing), 
 - **R8. Estimated data shown as fact.** 369 ground-state half-lives and 1008 masses are estimated from systematics. Mitigation: the `estimated` flags, the `ESTIMATED` Snapshot bit, and the Illustrative_Marker in the Inspector.
 - **R9. Electron-affinity transcription.** Ning and Lu 2022 has no machine-readable form. Mitigation: a committed CSV with the paper's reference keys, read twice by separate passes, plus `check.js` sanity rules; OD10 lists the alternatives.
 - **R10. Large recoils in the MD.** Capture γ recoils and α recoils are 10²–10⁵ eV, while the force field is tuned for eV-scale chemistry. Mitigation: they are physical (the Szilard–Chalmers effect) and kept in full for momentum closure. The finiteness guard and Property 14 watch the integrator, and the activation scene's Target_Test runs over many seeds.
+- **R11. Sound clutter (post-checkpoint-4).** Particles, motifs, glides and the Geiger tick can sound together. Mitigation: two own budgets (6 and 4), the texture above 12 births per second, one gesture per atom change, levels set against a Bond_Note, and the clips for the maintainer to judge before the defaults settle (Req 40). Every part is behind its own fader and mute.
+- **R12. Worker cost of the event logs.** Reading three logs after every step adds wasm-bindgen calls that return empty arrays. Mitigation: each read is skipped while the layer is off. Task 13.1 measures the step time on the perf harness, and if the cost shows, three length exports in the `wasm_track_len` style replace the reads without changing what is delivered.
+- **R13. Auto clock jumps.** Auto can change the factor by 10¹² within a chain, so a long-lived nuclide in the same box seems to freeze and then race. Mitigation: the factor and the shortest nuclide are always shown, and the Detector_Plot re-anchors and marks each change. A fixed preset or the scene clock removes the jumps.
+- **R14. Superheavy honesty.** Twelve ²⁹⁴Og atoms in one box are about twice the number ever observed, the masses are AME2020 estimates, and fission ends the real chain. Mitigation: the card says so, the energies carry `DF_ILLUSTRATIVE`, and ²⁸²Cn's note says that fission is not modelled.
 
 ## Open Decisions
 
@@ -3117,6 +3567,17 @@ Decisions recorded after checkpoint 12:
   - *Kept.* Lazy loading of large page data, for the first paint, and the zero-copy kernel table reads.
   - *Alternatives.* A higher hard cap, which would fail a checkpoint at the next unplanned jump. Fetching the larger tables at run time instead of compiling them in, which gives up the in-place `include_bytes!` reads that keep the CLI and the Wasm reading the same bytes. No ceiling at all, which would let an accident such as a debug build go unflagged.
   - *Deferred.* Compressed transfer and long-cache headers belong to hosting (Future Work, "Deferred note: hosting").
+
+Open decisions added after checkpoint 4. Each has a recommended default that the tasks build; checkpoint 14 can revise any of them without reworking group 13.
+
+- **OD19. Decay_Speed_Control default on load.** *Default:* the scene's own clock for a scene with one, and Auto for a layer-on scene without one (atom_builder, or a chemistry scene with the layer turned on), not persisted. *Alternatives:* the scene clock or ×1 everywhere, with a one-line hint after a placement whose shown half-life exceeds an hour; or Auto everywhere. *Reason:* at ×1 nothing a user builds in atom_builder ever visibly decays (²⁹⁴Og would take 247 years), which defeats the maintainer's "see it decay nearly instantly". The scenes with a clock were tuned for their nuclides and keep it. *Cost:* in atom_builder a built ¹²⁸I now decays within seconds instead of sitting still, and tests that assumed ×1 there need updating.
+- **OD20. Placing a radioactive element with the layer off.** *Default:* decay is simply off (Req 1.5). The atom keeps its real identity, and the Inspector's stability line says "decay is off: the subatomic layer is off" beside the canvas-first-ui Subatomic toggle, which is the one-tap offer. *Alternatives:* a prompt that offers to turn the layer on at placement; or turning it on automatically for a radioactive placement. *Reason:* the layer changes the scene's physics, so it changes only by an explicit user switch, as task 3.13 decided for the toolbar. The Inspector is where the user reads the half-life, so the offer sits there. *Coordination:* canvas-first-ui owns the toggle; this spec supplies the note text and its condition.
+- **OD21. Placement_Default rule.** *Default:* the three rules of Component 25 (`abundant`, `measured`, `natural`), which give ²⁹⁴Og and change the defaults of 10 elements from No to Og. *Alternatives:* `natural_index` unchanged (²⁹⁵Og, a tentative isotope with an estimated Q_α); or `natural_index` with a single override for Og. *Reason:* one stated rule never places a nuclide whose existence or decay energy NUBASE2020 or AME2020 only estimates, and it gives the maintainer's ²⁹⁴Og without a special case. The kernel's `natural_index` is unchanged, so no existing atom moves.
+- **OD22. Which elements the palette places through Z_Placement.** *Default (recommended to canvas-first-ui):* every Z outside the 16 page elements; the 16 keep `addAtom` with their default isotope mass, so their placements and tests stay as they are. *Alternative:* `addAtomZ` for all 118, which is one path but moves the 16 to Natural_Mode masses (Element_Table weights instead of the default isotope's mass). *Reason:* no behaviour change where none was asked for.
+- **OD23. superheavy_chain as a scene.** *Default:* yes, 12 ²⁹⁴Og at a clock that shows ²⁸⁶Fl at 10 s, with Range_Scale 10⁷. The placement demo works in any layer-on scene as well. *Alternative:* the placement demo only, with no scene. *Reason:* the scene gives the Energy_Histogram a reference α spectrum with three lines (the way superheavy elements are identified), a Lab_Gallery card for discovery, a kernel test pinning the chain to the Full_Tier, and parity coverage of Z above 100. Its cost is 132 manifest cells and one capture run.
+- **OD24. Energy at birth.** *Default:* a kernel Particle_Birth record, written in `particles::spawn`. *Alternatives:* derive neutron energies page-side from the Decay_Events (Q minus recoil) and the source settings, which misses the Am-Be energies the kernel samples and is fragile with the recoil cap; or a neutral-kind track vertex, which mixes neutral particles into the track block that Req 34.8 keeps charged-only. *Reason:* one write per spawn gives every kind's exact energy and position, independent of the vertex and ray caps.
+- **OD25. One Radiation_Channel.** *Default:* the particle voices, textures, motifs and transmutation sounds share the `radiation` channel, with two own budgets. *Alternative:* a separate `transmute` channel. *Reason:* the mixer has ten rows already, and the maintainer asked for one radiation channel. A split can follow from the clips if he wants the transmutations without the particles.
+- **OD26. Analysis work while closed.** *Default:* none while the panel is closed and the chamber view is off. The histogram and the plot start empty when opened. *Alternative:* always accumulate in the background. *Reason:* no cost for users who never open it. The Detector_Plot's 120 s history is the one thing lost, and a detector placed after opening fills it.
 
 ## Future Work (deferred roadmap, out of scope for this spec — Req 24)
 

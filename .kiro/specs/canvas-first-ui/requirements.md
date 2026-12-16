@@ -53,6 +53,18 @@ Out of scope: physics changes of any kind beyond the two input channels; new ele
 
 No Physics_Kernel file changes. No existing requirement is renumbered.
 
+**Tablet round 3 feedback (2026-12-15).** After checkpoint 37 the subatomic-expansion spec added a fourth Interaction_Context, Radiation, holding the Radioactive_Source, the Geiger_Counter, and the Cloud_Chamber_View toggle labelled "Tracks". It also added Element_Display_Records for all 118 elements, composition-driven clouds, and the Subatomic_Layer with a Developer_Drawer switch and the Inspector's Composition_Section. With four groups and the view controls, the row no longer fits a portrait tablet: at 768 px the Lab_Gallery opener has moved into the "more" menu. The maintainer, who tests mostly on a Pixel Tablet, asked for the following.
+
+- Better toolbar groupings, perhaps accordion groups (Requirement 45).
+- The 2D/3D switch out of the Developer_Drawer, in a view group next to the clouds control (Requirement 46).
+- Orbital lobes coloured per element, as the density clouds are, in place of the same amber and blue for every element (Requirement 47).
+- Every known element in the Element_Palette (Requirements 48 and 49).
+- A look at the flicker of a placed iron atom's orbitals (Requirement 50).
+- The Subatomic_Layer switch on the toolbar or beside the Composition_Section (Requirement 51).
+- A clearer name for the "Tracks" button, which hides everything else (Requirement 52). The track analysis panel is subatomic-expansion's Radiation_Analysis (its Requirements 44–47).
+
+The round adds no physics. The 97 elements without a Physics_Kernel element row are placed with the subatomic-expansion Unsupported_Fallback, through the Z_Placement channel that subatomic-expansion adds for this palette (its Requirement 41) with each element's Placement_Default (its Requirement 43). Both are dependencies of this spec, which adds no kernel export or input channel of its own. The 16 Element_Table elements keep the existing addAtom path, so the Golden_Test output, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical. Requirement 45 replaces the Toolbar_Overflow "more" menu of Requirements 29, 38.5, and 38.7 with the Menu_Group, and refines Requirement 39.1: the brand glyph now leads the row as the App group. Requirement 46 moves the 2D/3D switch of Requirement 20.5 out of the Developer_Drawer. Requirement 48 extends Requirements 37.2 and 43.7 to all 118 elements. No existing requirement is renumbered.
+
 | Phase | Requirements |
 |---|---|
 | Phase 1 (shell, interaction, kernel commands) | 1–19 |
@@ -68,6 +80,7 @@ No Physics_Kernel file changes. No existing requirement is renumbered.
 | Tablet round 1 plan review (framing and tool context) | 36.8 and 38.6 (changed), 36.10–36.16, 37.11–37.15, 38.9–38.19 (38.13 refines 9.4 for the Explore_Tool) |
 | Tablet round 2 feedback (legacy Spawn retired, file-size gate timing) | 19.9–19.14 (set the timing of 19.1, 19.4, and 19.5), 43 (the Place_Tool with its Element_Palette becomes the spawn control of 4.1) |
 | Tablet round 2 follow-up (start-up loader, gate scope) | 19.15–19.18 (narrow the File_Size_Gate scope of 19.9), 44 |
+| Tablet round 3 (toolbar groups, element colours, all elements, flicker, subatomic switch) | 45 (replaces the "more" menu of 29, 38.5, and 38.7 with the Menu_Group; refines 39.1), 46 (moves the 2D/3D switch of 20.5 out of the drawer), 47, 48 (extends 37.2 and 43.7 to 118 elements), 49, 50, 51, 52 |
 
 ## Glossary
 
@@ -104,7 +117,7 @@ No Physics_Kernel file changes. No existing requirement is renumbered.
 - **Force_Hand**: An unphysical sandbox Tool that moves a grabbed atom, or a selected molecule's centre of mass, nearly 1:1 with the pointer. It is a stiff, near-critically-damped Trap with a large Force_Cap (tens of nanonewtons or more), so it can rip bonds apart. It is labelled a sandbox force, not a real instrument.
 - **Primary_Pointer**: The device's primary pointing device, classified as fine (a mouse or stylus, `matchMedia('(pointer: fine)')`) or coarse (touch), used to pick the Device_Default_Tool.
 - **Device_Default_Tool**: The Tool active on first load when no Tool is persisted: the Slingshot where the Primary_Pointer is fine, the Force_Hand where it is coarse.
-- **Toolbar_Overflow**: A Toolbar "more" menu or collapsible tool group that holds the controls that do not fit on one Toolbar row, so the Toolbar never wraps onto the panels.
+- **Toolbar_Overflow**: A Toolbar "more" menu or collapsible tool group that holds the controls that do not fit on one Toolbar row, so the Toolbar never wraps onto the panels. From tablet round 3 the Toolbar_Groups and the Menu_Group take this role, and the "more" menu is retired (Requirement 45).
 - **Force_Cap**: The maximum magnitude of a Trap force, in kernel force units, set by the active Trap Tool.
 - **Slingshot**: The Tool that aims a kick at an atom or at the Selection. Aim mode starts on a drag or a long press while the Slingshot is the active Tool, on a secondary-button mouse drag under any Tool, or on a long press with any grab Tool where the Primary_Pointer is coarse. While the user aims, the Slingshot pauses the simulation and maps the pull-back vector to a direction and a Kick_Energy; on release the Slingshot applies an Impulse to the targeted atoms and restores the previous run state.
 - **Kick_Energy**: The translational kinetic energy a Slingshot release imparts to the targeted atoms, displayed in kilojoules per mole.
@@ -169,14 +182,14 @@ No Physics_Kernel file changes. No existing requirement is renumbered.
 - **Zoom_Fit**: The zoom at which the whole simulation box plus the Ghost_Margin fits inside the Fit_Rect, computed from both the box's projected aspect ratio (W:H in the 2D view; the projected footprint of the W×H×D box in the 3D view, whose near face draws largest) and the Fit_Rect's aspect ratio. The limiting dimension decides it and the box is centred, so a wide box on a portrait tablet still shows whole with a margin on every side. The Zoom_Fit is the default framing of every scene; the Camera resists zooming out past it and springs back to it on release (the rubber-band), and pan is limited softly so that part of the box stays in view. The Zoom_Fit is recomputed on every canvas resize, orientation change, fullscreen toggle, header collapse, docked-panel change, and 2D/3D switch (tablet round 1, Requirement 36; plan review).
 - **Fit_Rect**: The part of the canvas the Zoom_Fit frames the simulation box in: the canvas rect minus the columns of any docked Floating_Panels (Requirement 3.8), or the whole canvas when no panel is docked. The Fit_Rect's centre is the Camera's projection centre (tablet round 1, Requirement 36; plan review).
 - **Place_Tool**: The scene-editing Tool that, while active, places the chosen Element_Palette element at a tapped empty-space point (at the Focal_Slab depth in 3D) through the existing addAtom input channel (tablet round 1, Requirement 37).
-- **Element_Palette**: The compact element picker the Place_Tool opens, listing the elements the Physics_Kernel supports with the most recently placed elements first, optionally with a few Molecule_Stamps (tablet round 1, Requirement 37).
+- **Element_Palette**: The compact element picker the Place_Tool opens, listing the elements the Physics_Kernel supports with the most recently placed elements first, optionally with a few Molecule_Stamps (tablet round 1, Requirement 37). From tablet round 3 it lists all 118 elements in the Periodic_Grid below the recent row (Requirement 48).
 - **Molecule_Stamp**: An optional Element_Palette entry that stamps a small preset molecule from an existing scene template rather than a single atom; a recorded stretch item (tablet round 1, Requirement 37).
 - **Erase_Tool**: The scene-editing Tool that, while active, removes a tapped atom through the existing removeAtom input channel, and on a second tap on the same molecule within the Erase_Window removes the whole molecule (the Selection model's tap-to-narrow in reverse) (tablet round 1, Requirement 37).
 - **Erase_Window**: The short interval after an atom is erased during which a second tap on the same molecule removes the whole molecule rather than one atom.
 - **Edit_Undo**: The undo of the last Place_Tool add or Erase_Tool erase, expressed through the existing addAtom and removeAtom input channels where feasible; otherwise deferred in the design (tablet round 1, Requirement 37).
 - **Toolbar_Label**: The short text label shown under a Toolbar button's icon, on by default on a coarse Primary_Pointer, hidden by a persisted setting (tablet round 1, Requirement 38).
 - **Toolbar_Handle**: The small persistent affordance the Toolbar shows while autohidden, marking where the Toolbar is, carrying the Tool_Chip, and summoning the Toolbar on a tap outside the Tool_Chip (tablet round 1, Requirement 38).
-- **Interaction_Context**: One of the three labelled, visually separated Toolbar groups that hold the Tools and their controls, each with its own tint (tablet round 1, Requirement 38; plan review): **Explore** (the Explore_Tool for select and inspect, and the Fit_View camera control), **Push/pull** (the Optical_Tweezer, AFM_Tip, Force_Hand, and Slingshot), and **Build** (the Place_Tool with its Element_Palette, the Erase_Tool, and Edit_Undo). Each Tool belongs to exactly one Interaction_Context.
+- **Interaction_Context**: One of the three labelled, visually separated Toolbar groups that hold the Tools and their controls, each with its own tint (tablet round 1, Requirement 38; plan review): **Explore** (the Explore_Tool for select and inspect, and the Fit_View camera control), **Push/pull** (the Optical_Tweezer, AFM_Tip, Force_Hand, and Slingshot), and **Build** (the Place_Tool with its Element_Palette, the Erase_Tool, and Edit_Undo). Each Tool belongs to exactly one Interaction_Context. subatomic-expansion added a fourth, **Radiation** (the Radioactive_Source and the Geiger_Counter). From tablet round 3 the Interaction_Contexts are the Tool_Groups (Requirement 45), and Fit_View moves to the View group.
 - **Explore_Tool**: The Explore Interaction_Context's Tool: a tap on an atom updates the Selection (Requirement 5) and the Inspector, and a one-pointer drag pans the Camera wherever the drag begins. The Explore_Tool holds no Trap, sends no Command, and moves no atom (tablet round 1, Requirement 38; plan review).
 - **Fit_View**: The Explore Interaction_Context's camera control that frames the scene at the Zoom_Fit, centred on the simulation box (tablet round 1, Requirement 38; plan review).
 - **Tool_Chip**: The part of the Toolbar_Handle that, while the Toolbar is autohidden, shows the active Tool's icon in its Interaction_Context's tint, plus the Element_Palette's chosen element while the Place_Tool is active. A tap on the Tool_Chip returns to the Device_Default_Tool (tablet round 1, Requirement 38; plan review).
@@ -199,6 +212,45 @@ No Physics_Kernel file changes. No existing requirement is renumbered.
 - **Stage_Timeout**: The longest time a Boot_Stage may stay the stage in progress before it counts as failed. The design sets its value (Requirement 44.17).
 - **Page_Ready**: The page-ready signal: the `data-ready` attribute on the `<html>` element. It is set once per page load, when the frame Boot_Stage completes after every other Boot_Stage, and never after a failure. Tests and Playwright scripts wait on it (Requirement 44).
 - **Live_Reload_Pill**: The "Updated · tap to reload" button that `src/utils/liveReload.js` shows away from localhost when the development server reports a change. The `?live=auto` and `?live=off` parameters change when it shows (`auto` reloads by itself, `off` opens no reload stream).
+- **Toolbar_Group**: One labelled, tinted set of Toolbar controls that opens and closes as one accordion section (tablet round 3, Requirement 45). There are eight: the four Tool_Groups and the four Setting_Groups. Every control outside the Pinned_Controls belongs to exactly one Toolbar_Group.
+- **Tool_Group**: A Toolbar_Group holding Tools and their controls, in its Interaction_Context tint: **Explore** (the Explore_Tool), **Push/pull** (the Optical_Tweezer, AFM_Tip, Force_Hand, and Slingshot), **Build** (the Place_Tool, the Erase_Tool, and Edit_Undo), and **Radiation** (the Subatomic_Switch toggle, the Radioactive_Source, the Geiger_Counter, and the Radiation_Analysis toggle of subatomic-expansion task 13.17).
+- **Setting_Group**: A Toolbar_Group holding non-Tool controls: **Scene** (the Lab_Gallery opener, Heat, Cool, Spark, Reset, and Clear), **View** (the Projection_Toggle, the Cloud_Mode control, the Lobe_Style control, the Orbital_Colour control, the Cloud_Chamber_View toggle, Fit_View, the Toolbar_Labels setting, and the Fullscreen_Toggle), **Sound** (the Audio toggle and the Mixer_Shortcut), and **App** (the About_Sheet opener, the Developer_Drawer opener, the Hide_All_Toggle, the Panels_Menu, the Group_Mode setting, and autohide).
+- **Pinned_Controls**: Pause and Step, the controls that stay on the Toolbar row at every width, outside every Toolbar_Group.
+- **Group_Button**: The button that stands for a collapsed Toolbar_Group on the row, at least 44 by 44 CSS pixels. It shows the group's icon, or for a Tool_Group holding the active Tool that Tool's icon, with the group's tint and Toolbar_Label. A tap opens or closes its Group_Tray.
+- **Group_Tray**: The one-row set of an open Toolbar_Group's member buttons. It shows inline in the row beside its Group_Button when the row has room, and otherwise as one row attached under the bar below its Group_Button. At most one Group_Tray is open at a time.
+- **Group_Mode**: The persisted Toolbar setting `ui.toolbar.groupMode`, one of Auto_Expand (the default) and Compact.
+- **Auto_Expand**: The Group_Mode in which Toolbar_Groups show their members inline on the row, expanded in the Expand_Order while the row fits, with the other groups shown as Group_Buttons.
+- **Compact**: The Group_Mode in which every Toolbar_Group shows as a Group_Button at every width.
+- **Expand_Order**: The order in which Auto_Expand expands Toolbar_Groups inline as the Toolbar width allows (design §39).
+- **Fold_Order**: The order in which Toolbar_Groups fold into the Menu_Group when even the row of Group_Buttons does not fit: the Setting_Groups first, then the Radiation group (design §39).
+- **Menu_Group**: The single Group_Button that folded Toolbar_Groups become on a narrow Toolbar, such as a phone's. Its Group_Tray shows each folded group's members directly, under that group's label. It replaces the Toolbar_Overflow "more" menu.
+- **Group_Layout**: The pure layout result for a Toolbar width, a Group_Mode, and the shown controls: which Toolbar_Groups are expanded inline, collapsed, or folded into the Menu_Group. It replaces the Toolbar_Overflow's `OVERFLOW_ORDER` and `overflowKeys` (design §39).
+- **Projection_Toggle**: The View group control that switches between the 2D orthographic view and the 3D view (Requirement 20.5), moved from the Developer_Drawer (tablet round 3, Requirement 46).
+- **Mixer_Shortcut**: The Sound group control that opens the Developer_Drawer at its Audio_Mixer section.
+- **Cloud_Chamber_View**: The display mode of subatomic-expansion Requirement 34 that draws only the particle tracks and the box outline on a near-black chamber, with the atoms hidden but still simulated. From tablet round 3 its Toolbar toggle is named "Chamber view" (Requirement 52).
+- **Radiation_Analysis**: The subatomic-expansion Floating_Panel (its Requirements 44–47) with an Energy_Histogram, a Detector_Plot, and track inspection, opened from the Radiation group. It is the track analysis panel of the maintainer's feedback, specified in subatomic-expansion, not in this spec.
+- **Subatomic_Layer**: The per-scene opt-in layer of subatomic-expansion under which the Physics_Kernel models each atom's protons, neutrons, and electrons, with decay and radiation. The frame-stamped `subatomic` Command switches it for the loaded scene until the next scene load (subatomic-expansion task 1.13).
+- **Subatomic_Switch**: A control that turns the Subatomic_Layer on or off for the loaded scene through the `subatomic` Command. There are three: the Radiation group toggle, the Composition_Section button, and the Developer_Drawer box "Subatomic layer (this scene)" (tablet round 3, Requirement 51).
+- **Inspector**: The `#panelInspector` Floating_Panel that shows the Selection's molecule and its marked atom (Requirement 5.9).
+- **Composition_Section**: The Inspector section titled "Composition" (subatomic-expansion task 1.13). It shows the selected atom's protons, neutrons, electrons, nuclide, and stability, with its composition buttons.
+- **Orbital_Colour**: The colouring of the Orbitals_Mode and Combined_Mode lobes, one of Element_Colour and Phase_Colour, persisted in the `ui.view` record as `orbitalColour` (tablet round 3, Requirement 47).
+- **Element_Colour**: The default Orbital_Colour. Each lobe takes its atom's Element_Hue, with the positive phase drawn in the Light_Tone and the negative phase in the Dark_Tone, and the negative phase keeps its inner rim.
+- **Phase_Colour**: The Orbital_Colour of Requirements 30.15 and 31.12: the amber (+) and blue (−) phase palette, the same for every element.
+- **Element_Hue**: The OKLCH hue of the colour an element's Density_Mode cloud is drawn in (`splatElementOfZ`). That colour is the page element colour for the 16 Element_Table elements, the display colour for He, Li, Be, B, and Ne, and the Jmol CPK colour of the Element_Display_Record for every other element.
+- **Light_Tone**: The Element_Colour tone of the positive phase: the Element_Hue at the fixed OKLab lightness of design §41 (L = 0.86), with the chroma reduced only as far as the sRGB gamut needs.
+- **Dark_Tone**: The Element_Colour tone of the negative phase: the Element_Hue at the fixed OKLab lightness of design §41 (L = 0.62), with the chroma reduced only as far as the sRGB gamut needs.
+- **Element_Display_Record**: One row of `src/data/elementsAll.js` (subatomic-expansion task 11.7): the atomic number Z, the symbol, the IUPAC name, the Jmol colour, and the covalent radius.
+- **Kernel_Element**: An element with a Physics_Kernel element row: the 16 Element_Table elements and He, Li, Be, B, and Ne, 21 in all.
+- **Unsupported_Fallback**: The stand-in physics of an element that is not a Kernel_Element (subatomic-expansion Requirement 4): neon's Lennard-Jones parameters, Coulomb when charged, no bonds, and an illustrative size.
+- **Inert_Stand_In**: An atom of an element that is not a Kernel_Element, placed with the Unsupported_Fallback and labelled "inert stand-in (illustrative)" in the Element_Palette and the Inspector (tablet round 3, Requirement 48).
+- **Periodic_Grid**: The Element_Palette's table of all 118 elements: 18 group columns by 7 period rows, with the lanthanides (Z 57–71) and the actinides (Z 89–103) in two rows below the main table.
+- **Magnified_Row**: The one-row strip of 44 px cells that the Element_Palette shows for the Periodic_Grid row under a touch when the Periodic_Grid cells are smaller than 44 by 44 CSS pixels.
+- **Element_Detail_Line**: The Element_Palette line that names the armed element, its Placement_Default with the half-life where it is radioactive, and whether it is a Kernel_Element or an Inert_Stand_In.
+- **Placement_Default**: The nuclide the Element_Palette places for an element when no isotope is chosen, recorded per Z in the Element_Display_Records by subatomic-expansion (its Requirement 43, task 13.7). The rule is the most abundant isotope, else the longest-lived bound ground state with a measured half-life and decay energy, else the kernel's natural nuclide (subatomic-expansion task 11.3). For oganesson it gives ²⁹⁴Og.
+- **Half_Life_Badge**: The small mark on a Periodic_Grid cell whose Placement_Default is radioactive. The half-life itself is in the cell's accessible name and in the Element_Detail_Line.
+- **Z_Placement**: The input channel of subatomic-expansion (its Requirement 41, task 13.3) that adds one atom by proton count Z, an optional neutron count N, and a net charge, and derives its composition at add time: the `wasm_add_atom_z` export, the Sim_Worker `addAtomZ` Command, and the Commands_File `addAtom` entry. The Element_Palette uses it for every element outside the 16 Element_Table elements (tablet round 3, Requirement 49).
+- **Drawn_Configuration**: What the Splat_Renderer draws for one atom in one frame, apart from its position and its weights: its drawn charge states, the lobe keys and phase signs of each state, the order of its lobe instances, its atom frame and hybrid set, and its Canvas_LOD membership (tablet round 3, Requirement 50).
+- **Charge_Hysteresis**: The band of partial charge around the charge an atom first drew at, with a half-width of 0.03 e by default (design §43). While the partial charge stays in the band, the atom's Drawn_Configuration changes at most once and never returns to a configuration it has left.
 
 ## Requirements
 
@@ -980,3 +1032,179 @@ No Physics_Kernel file changes. No existing requirement is renumbered.
 24. THE design document SHALL record the measured time to first frame at 1024 × 768 with touch and at 1280 × 800 with a mouse, both unthrottled and under the throttled CPU and network profile of checkpoint 37.
 25. THE committed Playwright wait helpers (`waitReady` in `scripts/perf/perfProbe.js` and the sandbox wait in `scripts/diag/orbitalGalleryPage.js`) SHALL keep their existing signals and SHALL also wait for Page_Ready.
 26. THE start-up work SHALL leave every Physics_Kernel file unchanged, so that the Golden_Test output, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical.
+### Requirement 45: Accordion Toolbar Groups (tablet round 3)
+
+**User Story:** As a tablet user, I want the toolbar's many buttons gathered into a few labelled groups that open one at a time, so that the bar stays one tidy row and every control is at most two taps away.
+
+#### Acceptance Criteria
+
+1. THE Toolbar SHALL arrange its row as the App, Explore, Push/pull, Build, Radiation, Scene, View, and Sound Toolbar_Groups in that order, followed by the Pinned_Controls.
+2. THE Toolbar SHALL place every control in exactly one Toolbar_Group, with the members that the Tool_Group and Setting_Group glossary entries list, or among the Pinned_Controls.
+3. THE Toolbar SHALL draw each Toolbar_Group in its own tint, each Tool_Group in its Interaction_Context tint, with every tint at least 3:1 against the bar background and never the only cue to the group.
+4. WHILE a Toolbar_Group is collapsed, THE Toolbar SHALL show the group as a Group_Button carrying the group's tint, its Toolbar_Label, and its icon.
+5. WHILE a collapsed Tool_Group holds the active Tool, THE Group_Button SHALL show the active Tool's icon and SHALL name the active Tool in its accessible name.
+6. WHERE a Toolbar_Group has one member, THE Toolbar SHALL show that member's own button in the group's place, so that one tap runs the member.
+7. THE App group's Group_Button SHALL show the brand glyph, so that the branding stays at the start of the Toolbar (refining Requirement 39.1).
+8. WHEN the user taps a collapsed Group_Button, THE Toolbar SHALL open that group's Group_Tray and SHALL close any other open Group_Tray.
+9. WHEN the user taps the Group_Button of the open Group_Tray, THE Toolbar SHALL close that Group_Tray.
+10. THE Toolbar SHALL keep at most one Group_Tray open.
+11. WHEN the user chooses a member of the open Group_Tray, THE Toolbar SHALL run that member and SHALL close the Group_Tray.
+12. WHEN the chosen member opens its own popover (the Element_Palette, the source palette, the About_Sheet, or the Panels_Menu), THE Toolbar SHALL close the Group_Tray and SHALL open that popover under the bar.
+13. WHEN the user presses outside the open Group_Tray and its Group_Button, THE Toolbar SHALL close the Group_Tray.
+14. WHEN the user presses Escape while a Group_Tray is open, THE Toolbar SHALL close the Group_Tray and SHALL move keyboard focus to its Group_Button.
+15. WHILE the row has room for the open group's members beside its Group_Button, THE Toolbar SHALL show the Group_Tray inline in the row.
+16. WHILE the row has no room for the open group's members, THE Toolbar SHALL show the Group_Tray as one row attached under the bar below its Group_Button.
+17. WHEN the user long-presses a Group_Button, THE Toolbar SHALL show a tooltip naming the group and its members and SHALL leave the group closed, as Requirement 38.3 does for a button.
+18. WHERE the Group_Mode is Auto_Expand, THE Toolbar SHALL show the members of the Toolbar_Groups inline on the row, expanding groups in the Expand_Order while the row fits the Toolbar width, and SHALL show every other group as a Group_Button.
+19. WHERE the Group_Mode is Compact, THE Toolbar SHALL show every Toolbar_Group as a Group_Button.
+20. IF the row with every Toolbar_Group collapsed exceeds the Toolbar width, THEN THE Toolbar SHALL fold Toolbar_Groups into the Menu_Group in the Fold_Order until the row fits.
+21. WHILE Toolbar_Groups are folded, THE Menu_Group's Group_Tray SHALL show the members of each folded group directly, under that group's label, so that no folded member needs a third tap.
+22. THE Toolbar SHALL keep its row on one line within the Toolbar width at 390, 768, 1024, and 1280 CSS pixel viewport widths with touch and with a mouse, with the Pinned_Controls on the row.
+23. THE Toolbar SHALL make every shown control reachable in at most two taps from the row: one tap on a control shown on the row, or one tap on a Group_Button followed by one tap on the member.
+24. THE Group_Mode SHALL default to Auto_Expand and SHALL persist in the `ui.toolbar` record as `groupMode`.
+25. IF a persisted `groupMode` is neither Auto_Expand nor Compact, THEN THE Toolbar SHALL restore Auto_Expand and SHALL keep the rest of the `ui.toolbar` record.
+26. THE App group SHALL hold the Group_Mode setting.
+27. THE Toolbar SHALL keep the open Group_Tray in session state only, so that every page load starts with no Group_Tray open.
+28. WHILE a Group_Tray holds keyboard focus, WHEN the user presses an arrow key, Home, or End, THE Toolbar SHALL move focus among that group's members.
+29. WHEN the user presses Enter, Space, or ArrowDown on a collapsed Group_Button, THE Toolbar SHALL open its Group_Tray and SHALL move focus to the group's active member, or to its first member when none is active.
+30. THE Group_Buttons and the Group_Tray members SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17, with each Group_Button exposing `aria-expanded` and `aria-controls`, and each open Group_Tray exposed as a group named by its group's label.
+31. WHILE Reduced_Motion is active, THE Toolbar SHALL open and close Group_Trays without animated transitions.
+32. WHILE the Toolbar is autohidden, THE Toolbar_Handle SHALL show the Tool_Chip of Requirements 38.15–38.18 unchanged.
+33. THE Group_Layout SHALL replace the Toolbar_Overflow's `OVERFLOW_ORDER` and "more" menu, and THE Menu_Group SHALL keep the "more" menu's rules of Requirements 29.4, 29.5, 38.5, and 38.7.
+34. THE design document SHALL record the Group_Layout at 390, 768, 1024, and 1280 CSS px with touch and with a mouse, what replaces `OVERFLOW_ORDER`, and the existing toolbar tests that change with it.
+
+### Requirement 46: View Group and the 2D/3D Switch (tablet round 3)
+
+**User Story:** As a user, I want the 2D/3D switch and the other view settings together in one View group next to the cloud controls, so that I can change how the scene looks without opening the Developer drawer.
+
+#### Acceptance Criteria
+
+1. THE View group SHALL hold, in this order, the Projection_Toggle, the Cloud_Mode control, the Lobe_Style control, the Orbital_Colour control, the Cloud_Chamber_View toggle, the Fit_View control, the Toolbar_Labels setting, and the Fullscreen_Toggle.
+2. WHEN the user activates the Projection_Toggle, THE Sandbox_UI SHALL switch between the 2D orthographic view and the 3D view and SHALL keep the Selection and the loaded scene (Requirement 20.6).
+3. WHEN the projection changes, THE Sandbox_UI SHALL recompute the Zoom_Fit (Requirement 36.12) and SHALL persist the projection in the `ui.view` record as `mode`.
+4. THE Projection_Toggle SHALL show the projection drawn in its icon, in its Toolbar_Label ("2D" or "3D"), and in its accessible name, which also names the projection that a tap switches to.
+5. THE Developer_Drawer SHALL keep the locality control and its other advanced view controls and SHALL hold no 2D/3D select.
+6. WHEN the user activates the View group's Lobe_Style control, THE Sandbox_UI SHALL switch between Faithful_Lobe and Textbook_Lobe.
+7. WHEN the user activates the View group's Orbital_Colour control, THE Sandbox_UI SHALL switch between Element_Colour and Phase_Colour.
+8. THE Developer_Drawer SHALL keep its Cloud_Mode and Lobe_Style radios (Requirement 32.10) and SHALL add Orbital_Colour radios beside them.
+9. WHEN the Cloud_Mode, the Lobe_Style, or the Orbital_Colour changes from any control, THE Sandbox_UI SHALL show the new value on the View group control and on the Developer_Drawer radios before the next drawn frame.
+10. IF the active renderer cannot draw clouds, THEN THE Sandbox_UI SHALL show the Lobe_Style and Orbital_Colour controls in the explanatory disabled state of Requirement 41.2, as it shows the Cloud_Mode control.
+11. THE View group controls SHALL change view state only and SHALL send no Command (Property 10).
+12. THE View group controls SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
+
+### Requirement 47: Element-Coloured Orbitals (tablet round 3)
+
+**User Story:** As a learner, I want the orbital lobes coloured by element as the density clouds are, with the phase still readable, so that I can tell elements apart in the Orbitals and Combined views.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL provide an Orbital_Colour setting with exactly two values, Element_Colour and Phase_Colour.
+2. THE Orbital_Colour SHALL default to Element_Colour.
+3. WHILE the Orbital_Colour is Element_Colour and Orbitals_Mode or Combined_Mode is active, THE Splat_Renderer SHALL draw every lobe of an atom in that atom's Element_Hue.
+4. WHILE the Orbital_Colour is Element_Colour, THE Splat_Renderer SHALL draw the positive phase in the Light_Tone and the negative phase in the Dark_Tone of the atom's Element_Hue.
+5. WHILE the Orbital_Colour is Element_Colour, THE Splat_Renderer SHALL keep a relative-luminance contrast of at least 2:1 between the Light_Tone and the Dark_Tone of every element, and of at least 1.7:1 under the simulated protanopia, deuteranopia, and tritanopia of the palette checks of Requirement 31.12.
+6. WHILE the Orbital_Colour is Element_Colour, THE Splat_Renderer SHALL keep the negative phase's second cue, the inner rim of Requirement 31.13, so that the phase is never shown by hue alone.
+7. WHILE the Orbital_Colour is Element_Colour, THE Splat_Renderer SHALL draw each lobe edge at a luminance contrast of at least 3:1 against the dark canvas background for every element from Z = 1 to Z = 118 (extending Requirement 31.14).
+8. IF an element's Density_Mode colour has an OKLCH chroma below the neutral threshold of design §41, THEN THE Splat_Renderer SHALL draw both of that element's tones as neutral greys separated by luminance alone.
+9. WHILE the Orbital_Colour is Element_Colour, THE Splat_Renderer SHALL keep the partial-charge tint of Requirement 21.3 on both tones, at most PHASE_TINT_MAX toward electron-rich blue or electron-poor red at each tone's own luminance.
+10. WHILE the Orbital_Colour is Phase_Colour, THE Splat_Renderer SHALL draw the lobes in the amber and blue phase palette of Requirement 31.12, unchanged.
+11. THE Orbital_Colour SHALL apply in Orbitals_Mode and Combined_Mode and SHALL leave Density_Mode and the Combined_Mode density backdrop unchanged.
+12. THE Splat_Renderer SHALL draw both Orbital_Colour values on the WebGPU path and on the Canvas_Renderer fallback.
+13. THE Splat_Renderer SHALL derive each tone from the element, the phase, and the partial charge alone, so that one element draws the same tones in every scene, view, and frame.
+14. THE Sandbox_UI SHALL persist the Orbital_Colour in the `ui.view` record as `orbitalColour`.
+15. IF a persisted `orbitalColour` value is neither Element_Colour nor Phase_Colour, THEN THE Sandbox_UI SHALL restore the default Orbital_Colour and SHALL keep the rest of the `ui.view` record.
+16. THE Sandbox_UI SHALL state in the orbital illustrative label's tooltip which Orbital_Colour is drawn and how it shows the phase, for example "Lobe colour: element; light +, dark − phase".
+17. WHILE rendering the reference scenes on the Reference_Device, THE Splat_Renderer SHALL meet the same render-frame-rate Performance_Budgets with Element_Colour as with Phase_Colour, or SHALL fall back to the Canvas_Renderer as Requirement 21.7 allows.
+18. THE Orbital_Gallery SHALL render its contact sheet in both Orbital_Colour values side by side, with a row of heavier atoms (Fe, Cu, Xe, Au, and U) next to H, C, N, O, and Na.
+19. THE design document SHALL record the colour math and, for every element from Z = 1 to Z = 118, the measured contrast between its two tones, under the three simulations, and against the background.
+
+### Requirement 48: All 118 Elements in the Element_Palette (tablet round 3)
+
+**User Story:** As a curious user, I want to place any of the 118 known elements from a compact periodic table, so that I can build with the whole table and see at a glance which elements are fully simulated and which are stand-ins.
+
+#### Acceptance Criteria
+
+1. THE Element_Palette SHALL list all 118 elements in the Periodic_Grid, each element in the column of its group and the row of its period, with the lanthanides and the actinides in the two rows below the main table.
+2. THE Element_Palette SHALL keep its row of recently placed elements above the Periodic_Grid, most recent first and without duplicates (Requirement 37.2).
+3. THE Element_Palette SHALL show each element's cell with its symbol, its atomic number, and its Density_Mode colour.
+4. WHERE the Element_Palette width gives each Periodic_Grid cell at least 44 by 44 CSS pixels, THE Element_Palette SHALL arm an element on a tap on its cell.
+5. WHERE the Periodic_Grid cells are smaller than 44 by 44 CSS pixels, WHEN the user touches the Periodic_Grid, THE Element_Palette SHALL show the Magnified_Row for the Periodic_Grid row under the touch, scrolled so that the touched element's cell shows.
+6. WHEN the user taps a Magnified_Row cell, THE Element_Palette SHALL arm that cell's element.
+7. THE Element_Palette SHALL let the user arm any of the 118 elements in at most two taps after the palette opens.
+8. THE Element_Palette SHALL mark each element that is not a Kernel_Element as an Inert_Stand_In, with a visible mark on its cell and the words "inert stand-in (illustrative)" in its accessible name.
+9. WHEN an Inert_Stand_In atom is selected, THE Inspector SHALL label the atom "inert stand-in (illustrative)" in place of the tag "Unsupported element (shown as inert)".
+10. THE Element_Palette SHALL place each element as its Placement_Default from the Element_Display_Records (subatomic-expansion Requirement 43), so that, for example, oganesson places as ²⁹⁴Og.
+11. WHERE an element's Placement_Default is radioactive, THE Element_Palette SHALL show a Half_Life_Badge on its cell and SHALL give the half-life in the cell's accessible name and in the Element_Detail_Line, for example "²⁹⁴Og, t½ 0.7 ms".
+12. WHERE a Placement_Default's half-life is an estimate or a limit, or its mass is estimated, THE Element_Palette SHALL mark the value with the Illustrative_Marker of subatomic-expansion.
+13. WHEN the user arms an element, THE Element_Detail_Line SHALL show the element's name, its Placement_Default, the half-life where that nuclide is radioactive, and whether the element is a Kernel_Element or an Inert_Stand_In.
+14. WHILE the Periodic_Grid holds keyboard focus, WHEN the user presses an arrow key, THE Element_Palette SHALL move focus to the neighbouring cell in that direction across the main table and the two f-block rows, with the Periodic_Grid as one tab stop.
+15. THE Element_Palette SHALL keep the Charge row, the Centre_Place control, and the fine-pointer Shift+click placement of Requirement 43 for every element.
+16. THE Tool_Chip and the Mode_Chip SHALL show the armed element's symbol for any of the 118 elements.
+17. THE Element_Palette SHALL fit inside the viewport at 390 × 844, 768 × 1024, 1024 × 768, and 1280 × 800 CSS pixels, with scrolling only inside the Magnified_Row.
+18. WHEN the `ui.palette` record is read, THE Element_Palette SHALL keep only symbols of the 118 elements in the recent list.
+19. THE recent row cells, the Magnified_Row cells, and every Periodic_Grid cell that arms an element on a tap SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
+
+### Requirement 49: Placing Any Element Through Z_Placement (tablet round 3)
+
+**User Story:** As a user, I want an atom of any element placed through a frame-stamped channel, so that a session with heavy or exotic atoms replays the same on the CLI, the Wasm build, and the Worker.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL place each of the 16 Element_Table elements through the existing addAtom Command with its default isotope mass, unchanged from before tablet round 3.
+2. THE Sandbox_UI SHALL place every other element through the Z_Placement channel of subatomic-expansion (its Requirement 41), sending the element's atomic number, the neutron count of its Placement_Default, and the armed charge.
+3. THE Sandbox_UI SHALL use the placement paths of criteria 1 and 2 for a Place_Tool tap, a Centre_Place, a fine-pointer Shift+click, and an Edit_Undo re-add.
+4. WHEN the user undoes the erase of an atom that a Z_Placement added, THE Sandbox_UI SHALL re-add it through the Z_Placement channel with the atomic number and neutron count of its composition before the erase.
+5. IF a Z_Placement is refused, THEN THE Sandbox_UI SHALL keep no page atom for it, and THE Element_Palette SHALL show the reason in its polite status line.
+6. WHEN a Z_Placement places an atom, THE Sandbox_UI SHALL draw, label, name, and voice the atom by its composition's atomic number, as subatomic-expansion Requirements 28, 29, and 41.9 specify.
+7. WHILE the vendored Wasm_Build has no Z_Placement export, THE Element_Palette SHALL show each element that needs Z_Placement as not yet placeable, with the reason in its accessible name, and SHALL keep placing the 16 Element_Table elements.
+8. THE work SHALL take the Z_Placement channel, its Sim_Worker Command, and its Commands_File entry from subatomic-expansion task 13.3, and SHALL add no kernel export or input channel of its own.
+9. WHEN a session places atoms through Z_Placement, THE CLI_Harness SHALL replay it from the Sim_Worker's frame-stamped `addAtomZ` log with a bitwise-equal state hash (subatomic-expansion Requirements 41.5 and 41.8).
+10. THE Golden_Test output, the Start_Hash_Test cells, and every existing parity cell SHALL stay byte-identical, because the 16 Element_Table elements keep the existing addAtom path.
+11. THE design document SHALL record the Z_Placement interface this spec uses and that it is a subatomic-expansion dependency.
+
+### Requirement 50: Stable Orbital Drawing, the Iron Flicker (tablet round 3)
+
+**User Story:** As a user placing iron, I want its orbitals drawn steadily, so that a flicker does not read as physics the sandbox does not model.
+
+#### Acceptance Criteria
+
+1. THE work SHALL diagnose the orbital flicker of a placed iron atom by recording, for each drawn frame, the atom's partial charge, its drawn charge states and weights, its lobe list, its atom frame and bonds, its Canvas_LOD membership, its d-shell fit lookups, and its lobe instance order, and SHALL record the cause in the design document.
+2. THE design document SHALL state that the flicker is a rendering artefact and not a quantum superposition, and SHALL give the reason.
+3. WHILE an atom's composition is constant and its partial charge stays within the Charge_Hysteresis band, THE Splat_Renderer SHALL change the atom's Drawn_Configuration at most once and SHALL never return to a Drawn_Configuration it has left.
+4. WHEN an atom's partial charge leaves the Charge_Hysteresis band, THE Splat_Renderer SHALL change the drawn charge-state weights by at most the per-frame step of design §43.
+5. THE Splat_Renderer SHALL order each atom's lobe instances by a key that does not change from frame to frame, so that lobes at equal depth keep their order.
+6. IF the diagnosis finds another frame-to-frame change of the Drawn_Configuration at constant composition, such as a change of Canvas_LOD membership or of the atom frame, THEN THE work SHALL hold that part steady with a hysteresis band or a stable key and SHALL record the change in the design document.
+7. WHEN an atom first draws at a partial charge, THE Splat_Renderer SHALL draw the charge states and weights that `chargeStates` gives for that charge, so that an atom at rest looks as it did before the fix.
+8. THE fix SHALL keep the render-frame-rate Performance_Budgets and SHALL leave every Physics_Kernel file unchanged.
+9. THE work SHALL verify the fix by drawing a placed iron atom in `knallgas_3d` and in `water_liquid` for 10 s on the WebGPU path and on the Canvas path, recording each change of its Drawn_Configuration with its partial charge, and that no Drawn_Configuration the atom has left returns within 0.25 s.
+
+### Requirement 51: Subatomic Layer Switch Where It Is Needed (tablet round 3)
+
+**User Story:** As a user, I want to turn the subatomic layer on from the toolbar or right beside the composition buttons, so that I do not hunt in the Developer drawer when a radiation tool or a composition button tells me the layer is off.
+
+#### Acceptance Criteria
+
+1. THE Composition_Section SHALL show the Subatomic_Layer state of the loaded scene as "Subatomic layer: off" or "Subatomic layer: on for this scene", with a Subatomic_Switch button labelled "Turn on for this scene" or "Turn off".
+2. THE Radiation group SHALL hold a Subatomic_Switch toggle as its first member, pressed while the Subatomic_Layer is on.
+3. WHEN the user activates a Subatomic_Switch, THE Sandbox_UI SHALL send one frame-stamped `subatomic` Command through the existing path of subatomic-expansion task 1.13.
+4. WHEN a Subatomic_Switch sends a `subatomic` Command, THE Sandbox_UI SHALL show the requested state on every Subatomic_Switch until a Snapshot with a later command sequence confirms or replaces that state.
+5. THE Sandbox_UI SHALL show on every Subatomic_Switch the Subatomic_Layer state of the newest Snapshot, so that a scene load or a reset updates every switch.
+6. THE Developer_Drawer SHALL keep its "Subatomic layer (this scene)" box as a Subatomic_Switch.
+7. THE accessible name and tooltip of each Subatomic_Switch SHALL state that the switch changes this scene's physics until the next scene load.
+8. WHILE the Subatomic_Layer is off, THE Radiation Tools' disabled reason SHALL name the Radiation group's Subatomic_Switch, and the composition buttons' disabled reason SHALL name the Composition_Section's Subatomic_Switch.
+9. IF no Sim_Worker runs when the user activates a Subatomic_Switch, THEN THE Sandbox_UI SHALL leave the switch off and SHALL state that the simulation is not running.
+10. THE Subatomic_Switches SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
+11. WHILE the Subatomic_Layer is off and the selected atom's nuclide is radioactive, THE Composition_Section SHALL show subatomic-expansion's note that decay is off beside its Subatomic_Switch (subatomic-expansion Requirement 43.7).
+
+### Requirement 52: Chamber View Naming (tablet round 3)
+
+**User Story:** As a user, I want the track-only view named for what it shows and described where I tap it, so that I know it hides the atoms on purpose and how to get them back.
+
+#### Acceptance Criteria
+
+1. THE Toolbar SHALL name the Cloud_Chamber_View toggle "Chamber view", with the Toolbar_Label "Chamber".
+2. THE Chamber view toggle's accessible name and long-press tooltip SHALL describe the view in one sentence: it hides the atoms and shows only the particle tracks, it needs the Subatomic_Layer, and the atoms keep moving while hidden.
+3. WHILE the Cloud_Chamber_View is in effect, THE Canvas_Renderer SHALL head the chamber's energy legend with the line "Chamber view · atoms hidden".
+4. WHERE a Toolbar_Label is wider than its 44 px button at the label size, THE Toolbar SHALL widen that button to fit its Toolbar_Label.
+5. THE Toolbar SHALL keep the Cloud_Chamber_View's state, its persistence in the `ui.view` record as `cloudChamber`, and its disabled face while the Subatomic_Layer is off (subatomic-expansion task 3.28).
+6. THE design document SHALL reference the Radiation_Analysis panel as specified in subatomic-expansion, and THE work SHALL add no Radiation_Analysis control beyond giving its toggle a place in the Radiation group.

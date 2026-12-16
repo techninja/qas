@@ -19,6 +19,13 @@ The work runs in three phases, each ending with a checkpoint that stops for the 
     - Task 36.2 excludes `.check/` from the File_Size_Gate.
     - Checkpoint 37 runs the tests, the Golden/parity byte-identical checks, and the File_Size_Gate, then a throttled live capture with a forced-failure run, then commits.
     - Task 36 changes no kernel file. The Centre_Place of task 34 is confirmed as built.
+12. **Tablet round 3** (tasks 38–42, placed after checkpoint 37): the maintainer's round 3 feedback, after subatomic-expansion added the Radiation context, the 118 Element_Display_Records, the Composition_Clouds, and the Subatomic_Layer.
+    - Task 38 replaces the flat row and its "more" menu with eight accordion Toolbar_Groups and a Group_Layout, and fills the View and Sound groups: the 2D/3D Projection_Toggle moved from the Developer_Drawer, the Lobe_Style control, the Chamber view (renamed from "Tracks"), Fit_View, and a Mixer_Shortcut.
+    - Task 39 diagnoses and fixes the iron orbital flicker, a rendering artefact and not a superposition, and adds the Subatomic_Switch to the Radiation group and the Inspector's Composition_Section.
+    - Task 40 adds the Orbital_Colour setting, with Element_Colour, the element's hue at a light and a dark tone, as the default.
+    - Task 41 puts all 118 elements in the Element_Palette. The 16 page elements keep `addAtom`, and the other 102 place through subatomic-expansion's Z_Placement (`addAtomZ`) with their Placement_Defaults. Both come from subatomic-expansion tasks 13.3 and 13.7, a dependency of this spec.
+    - Checkpoint 42 (Tablet round 3) runs the tests, the Golden/start-hash/parity checks with the new `addAtom` cases, the File_Size_Gate, the perf harness, and a Playwright touch check at 390, 768, 1024, and 1280 px, then commits and stops for the maintainer.
+    - This spec edits no Physics_Kernel file in tasks 38–41.
 
 Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and JavaScript ES modules in `src/` and `scripts/` (node tests with `node --test` + `fast-check`, component tests with web-test-runner). Every JS and CSS file added or changed meets the File_Size_Gate at each checkpoint: the check-only `node scripts/spec.js code lines`, `tests`, and `imports` scopes and the docs line check (≤ 150 lines per code file, ≤ 300 per test file, ≤ 500 per document; `#` import aliases; worker-scope files use relative imports; see Notes). No task runs `node scripts/spec.js all`. Tests run through `node scripts/test.js node|browser` and `npm run check`. The development server on `http://localhost:6342` is never started or stopped.
 
@@ -825,11 +832,243 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
   - Stop for the maintainer. Ask the user if questions arise.
   - _Requirements: 19.11, 19.12, 19.13, 19.14, 19.15, 19.16, 44.1, 44.2, 44.16, 44.20, 44.21, 44.22, 44.24, 44.26_
 
+- [ ] 38. Accordion toolbar groups and the View group (tablet round 3, items 1, 2, and 7)
+  - [ ] 38.1 Build the group model and the Group_Layout
+    - Add `src/utils/toolbarGroups.js` (pure) with the design §39 table:
+      - `GROUPS`, the eight Toolbar_Groups with key, label, tint, icon, and members. The Tool_Groups are built from `CONTEXTS`.
+      - `EXPAND_ORDER`, `FOLD_ORDER`, and `PINNED` (`pause`, `step`).
+      - `groupOf(key)`, and `groupFace(group, view)`: the icon (the active Tool's icon in a Tool_Group holding it), tint, Toolbar_Label, `expanded`, and accessible name.
+    - Add `src/utils/toolbarGroupLayout.js` (pure), replacing the model of `appToolbarOverflowKeys.js`:
+      - `rowWidth(entries, m)` over per-key widths;
+      - `groupLayout(groups, m, mode)`, which collapses, folds by the Fold_Order (the Menu_Group forms once two groups fold), expands a prefix of the Expand_Order while the row fits, and places the open tray inline or below;
+      - `tabStops(focusKey, layout, openGroup)`;
+      - `trayStep(state, event)`, the open/close reducer of the §39 state diagram.
+    - In `src/utils/toolbarContexts.js`, take `fit` out of the Explore context and `chamber` out of the Radiation context. `toolbarGroups.js` puts both in View. Check that `contextOf('fit')` returning null leaves the Tool_Chip unchanged. The Radiation group takes subatomic-expansion task 13.17's `analysis` item from `CONTEXTS` whenever that task lands.
+    - In `src/utils/toolbarState.js`, add `groupMode` (`'auto'` or `'compact'`) to `loadToolbar` and `saveToolbar`. It is written only once set, and a missing or unknown value restores `'auto'` with the rest of the record kept.
+    - In `src/utils/toolbarText.js`, add the group labels (App, Explore, Push/pull, Build, Radiation, Scene, View, Sound) and change `more` to "Menu"
+    - _Requirements: 45.1, 45.2, 45.3, 45.4, 45.5, 45.6, 45.7, 45.10, 45.15, 45.16, 45.18, 45.19, 45.20, 45.21, 45.23, 45.24, 45.25, 45.33_
+
+  - [ ] 38.2 Render the groups in `<app-toolbar>` and retire the "more" menu
+    - Replace `appToolbarOverflow.js` and `appToolbarOverflowKeys.js` with `appToolbarGroups.js`:
+      - `measureRow` reads per-key widths, including Toolbar_Labels wider than 44 px, after `document.fonts.ready`;
+      - `fitGroups` sets `host.layout`;
+      - `watchGroups` refits on mount resizes.
+    - Add the host fields `layout`, `openGroup`, and `groupMode`. Remove `overflow`, `MORE_KEY`, and `#toolbarMore`.
+    - `appToolbarTemplate.js` and `appToolbarButtons.js` draw the Group_Buttons (disclosure buttons with `aria-expanded` and `aria-controls`), the inline tray slot, the tray below the bar, and the Menu_Group tray with one labelled section per folded group.
+    - Replace `appToolbarSlot.js::placeOverflow` with `placeGroups`, moving each button element as today so that bindings and focus survive.
+    - `appToolbarActions.js` handles:
+      - a tap on a Group_Button (open, switch, or close);
+      - a member choice (run, then close);
+      - a member that opens a popover (close the tray, open the popover);
+      - an outside press through the existing capturing `pointerdown` handler;
+      - Escape, which returns focus to the Group_Button;
+      - Enter, Space, and ArrowDown on a Group_Button, which focus the active or the first member;
+      - arrow keys, Home, and End in the tray, with the row and the open tray as two roving stops.
+    - `appToolbarTip.js` gives Group_Buttons their long-press tooltip, which names the members and leaves the group closed.
+    - Add `app-toolbar-groups.css` with a 120 ms fade-and-slide, and none under `prefers-reduced-motion`.
+    - The App group leads the row with the brand glyph, and its About member opens the About_Sheet as the Brand_Button did. The Tool_Chip and the Mode_Chip stay unchanged.
+    - Migrate the toolbar tests as the design §39 table lists:
+      - `app-toolbar-overflow.test.js` becomes `app-toolbar-groups.test.js`;
+      - update `-compact`, `-keys`, `-fullscreen`, `-bind`, `-panes`, `-place`, `-radiation`, `-chamber`, `-rays`, `app-toolbar.test.js`, `appToolbarLabels.test.js`, and the `src/utils/toolbar*.test.js` files to reach each control through its group.
+    - Measure the Group_Layout on the served page at 390 × 844, 768 × 1024, 800 × 1280 (the Pixel Tablet in portrait), 1024 × 768, and 1280 × 800 with touch, and at 1280 × 800 with a mouse. Record it, what replaced `OVERFLOW_ORDER`, and any deviation as "As built (task 38.2)" in design §39.
+    - Per the File_Size_Gate timing (Req 19.10), a changed file over its limit is a flag in the task report, not a blocker. Likely candidates: `app-toolbar.js` and `appToolbarActions.js` (150 lines each), and `appToolbarTemplate.js` (149).
+    - _Requirements: 19.10, 45.4, 45.5, 45.6, 45.7, 45.8, 45.9, 45.10, 45.11, 45.12, 45.13, 45.14, 45.15, 45.16, 45.17, 45.18, 45.19, 45.20, 45.21, 45.22, 45.23, 45.26, 45.27, 45.28, 45.29, 45.30, 45.31, 45.32, 45.33, 45.34, 52.4_
+
+  - [ ] 38.3 Add the View and Sound group controls and rename the Chamber view
+    - Add `src/utils/toolbarView.js` with the `projection` and `lobeStyle` items and faces, and `src/utils/toolbarSound.js` with `mixer`. Add the App group's `groupMode` toggle. Spread the new items from `toolbarItems.js`.
+    - Add the Lucide icons `square`, `box`, `egg`, `droplet`, `sliders-horizontal`, `unfold-horizontal`, and `eye` to `scripts/build-icons.js` `ICON_MAP` and `UI_ICONS`, then rebuild `src/icons.json` with `node scripts/build-icons.js`. Add `palette` and `contrast` in task 40.1 with their control.
+    - Add `src/pages/sandbox/sandboxProjection.js` with `setProjection(mode)`: the body of `physicsControlsHandlers.js::onViewMode` (set `SimState.view.mode`, then `refit()`) plus a `VIEW_EVENT`.
+      - Bind the `projection` toolbar action in `sandboxEventsToolbar.js`.
+      - Remove the 2D/3D select and `onViewMode` from `physics-controls`, keeping the locality range under the label "Locality", and update its tests.
+    - Cycle the Lobe_Style from the toolbar through `sandboxLobeStyle.js`'s setter. The toolbar control and the drawer radios re-render on `VIEW_EVENT`, and both take the `cloudsWhy` disabled face.
+    - Chamber view, in `toolbarRadiation.js` and `toolbarText.js`:
+      - the name "Chamber view: hides the atoms and shows only the particle tracks. Needs the subatomic layer; the atoms keep moving while hidden";
+      - the Toolbar_Label "Chamber", with the button widening to fit.
+      - Head the legend in `src/sim/rendererTracksLegend.js` with "Chamber view · atoms hidden".
+    - The `mixer` action opens the Developer_Drawer, opens `details[data-dd-section="audio"]`, scrolls it into view, and focuses its summary
+    - Record the items, the icons, and any deviation as "As built (task 38.3)" in design §40
+    - _Requirements: 46.1, 46.2, 46.3, 46.4, 46.5, 46.6, 46.9, 46.10, 46.11, 46.12, 52.1, 52.2, 52.3, 52.4, 52.5, 52.6_
+
+  - [ ]* 38.4 Property and example tests for the groups and the View group
+    - **Property 57: The toolbar row never wraps, every control is two taps away, and at most one group is open** (`src/utils/toolbarGroupLayout.test.js`)
+    - **Property 62: The round 3 toolbar and view settings persist and fall back to their defaults** (the `groupMode` half, in `src/utils/toolbarState.test.js`)
+    - Plus example checks:
+      - The row order with the brand glyph on App; every `TOOLBAR_ITEMS` key in exactly one group or pinned; each tint ≥ 3:1 against the bar; `groupFace` for each group and for every Tool id as the active Tool.
+      - In the browser: open, switch, close, member choice, popover member, outside press, Escape with focus, long press, Enter/Space/ArrowDown and the tray arrows, `aria-expanded` and `aria-controls`, 44 px targets, Reduced_Motion, no tray after a reload, and the Tool_Chip unchanged.
+      - The Projection_Toggle keeps the Selection and the scene, refits, persists `mode`, and shows 2D or 3D. The drawer has no 2D/3D select. The Lobe_Style control and the radios stay in sync. No View control posts a Command. The Mixer_Shortcut lands on the mixer.
+      - The Chamber view name, label, widened button, legend heading, persistence, and disabled face.
+    - **Validates: Requirements 45.1, 45.2, 45.3, 45.5, 45.7, 45.8, 45.9, 45.10, 45.11, 45.12, 45.13, 45.14, 45.15, 45.16, 45.17, 45.18, 45.19, 45.20, 45.21, 45.22, 45.23, 45.24, 45.25, 45.27, 45.28, 45.29, 45.30, 45.31, 45.32, 46.1, 46.2, 46.3, 46.4, 46.5, 46.6, 46.9, 46.10, 46.11, 52.1, 52.2, 52.3, 52.4, 52.5**
+
+- [ ] 39. Iron orbital flicker and the Subatomic_Switch (tablet round 3, items 5 and 6)
+  - [ ] 39.1 Diagnose the iron orbital flicker
+    - Add a view-only debug read to the orbital layer, `pageOrbitals().debugAtom(id)`. It returns the atom's partial charge, its drawn charge states and weights, its lobe keys, its frame and bonds, its Canvas_LOD membership, its d-shell fit lookups, and its lobe instance order.
+    - Write `.check/cfui-39/flicker.mjs`, a Playwright script on the served sandbox. It places Fe in `knallgas_3d` and `water_liquid` and records 600 frames on the WebGPU path and the Canvas path (`navigator.gpu` hidden): the trace, plus a hash of a 64 × 64 crop around the atom.
+    - Mark the flicker frames, the crop changes while the atom moved under 1 px, and correlate them with the six candidates of design §43, using O and C placed the same way as controls.
+    - Record the cause, a trace excerpt, and the controls as "As built (task 39.1)" in design §43, confirming that the flicker is a rendering artefact and not a superposition.
+    - _Requirements: 50.1, 50.2_
+
+  - [ ] 39.2 Fix the flicker in the renderer
+    - Add `src/sim/splat/splatChargeDisplay.js` (pure) with `stepDisplay(prev, q, dt)`, by design §43:
+      - the smoothed charge with τ = 0.25 s;
+      - the held pair with h = 0.1 e;
+      - state hysteresis, entering at 0.08 and leaving below 0.02;
+      - the first frame equal to `chargeStates`;
+      - a reset on a composition change or a new epoch;
+      - nothing changed while paused.
+    - Use it in `splatMixtures.js::buildAtomMixture`, and have `cloudRadius` and the illustrative marker read the same drawn states.
+    - Sort lobe instances by depth, then atom id, then lobe index. Add the holds the diagnosis calls for: a Canvas_LOD membership margin of 10 %, a hysteresis on the depth tie, and a 0.25 s hold on the atom frame and hybrid set after a bond change.
+    - Re-run `.check/cfui-39/flicker.mjs`, and check that no Drawn_Configuration the atom has left returns within 0.25 s, on both paths and in both scenes. Re-run the perf harness.
+    - Record the values chosen, the verification, and the perf numbers as "As built (task 39.2)" in design §43
+    - _Requirements: 50.3, 50.4, 50.5, 50.6, 50.7, 50.8, 50.9_
+
+  - [ ] 39.3 Add the Subatomic_Switch to the Radiation group and the Composition_Section
+    - In `toolbarRadiation.js`, add the `subatomic` toggle first in the Radiation context (`CONTEXTS.radiation.items` in `toolbarContexts.js`), with the Lucide `atom` icon, the Toolbar_Label "Subatomic", and the name of design §44.
+      - It is pressed from the ToolbarView's `subatomicOn` and never disabled by `radiationWhy`.
+    - `sandboxFieldRadiationGate.js` mirrors `subatomicOn()` into the toolbar and gives the new reason, "This scene has the subatomic layer off: turn on Subatomic, first in this group".
+    - Add `src/sim/inspectorCompLayer.js`, the Composition_Section row: "Subatomic layer: off" or "on for this scene", with a 44 px "Turn on for this scene" or "Turn off" button, and the `#inspCompLayerNote` slot where subatomic-expansion task 13.7 puts its decay-off note. `inspectorComp.js::LAYER_OFF_WHY` gets the new text.
+    - `sandboxSubatomicToggle.js` binds all three switches (the toolbar toggle, the Inspector button, and the kept drawer box) to `wasmSetSubatomic` and `subatomicOn`, with the no-worker message
+    - Record the deviation from subatomic task 3.13's decision against a toolbar switch and any other deviation as "As built (task 39.3)" in design §44
+    - _Requirements: 51.1, 51.2, 51.3, 51.4, 51.5, 51.6, 51.7, 51.8, 51.9, 51.10, 51.11_
+
+  - [ ]* 39.4 Property and example tests for the flicker fix and the Subatomic_Switch
+    - **Property 61: The drawn charge states do not flicker under partial-charge jitter** (`src/sim/splat/splatChargeDisplay.test.js`)
+    - Plus example checks:
+      - The lobe instance order is the same for one scene given in two atom orders.
+      - Each hold that task 39.2 adds keeps its part steady under jitter.
+      - In the browser: the Composition_Section row and button; the Radiation toggle first and pressed while the layer is on; one `subatomic` Command per activation; the requested state on all three switches until a Snapshot confirms it; a reset updating all three; the reasons naming the nearest switch; the names stating the effect; the no-worker message; 44 px targets; the `#inspCompLayerNote` slot present and polite.
+    - **Validates: Requirements 50.3, 50.4, 50.5, 50.6, 50.7, 51.1, 51.2, 51.3, 51.4, 51.5, 51.6, 51.7, 51.8, 51.9, 51.10, 51.11**
+
+- [ ] 40. Element-coloured orbitals (tablet round 3, item 3)
+  - [ ] 40.1 Add the element tones and the Orbital_Colour setting
+    - Add `src/sim/splat/splatElementTone.js` (pure), following design §41:
+      - OKLab and OKLCH conversions;
+      - the neutral threshold C < 0.03;
+      - the Light_Tone at L = 0.86 and the Dark_Tone at L = 0.62, with the chroma reduced by a 24-step bisection into sRGB;
+      - the partial-charge tint through `cloudColour` with `matchLuminance` targets;
+      - a cache per Z.
+    - Add `src/sim/splat/splatOrbitalColour.js` with `ORBITAL_COLOURS`, `DEFAULT_ORBITAL_COLOUR` (`'element'`), and `orbitalColourOf`. Persist `SimState.view.orbitalColour` in `sandboxViewPersist.js`.
+    - Add the `#orbitalColourSwitch` radios after `#lobeStyleSwitch` in `src/index.html`, bound by a new `sandboxOrbitalColour.js`. Add the View group's `orbitalColour` control to `toolbarView.js`, with the Lucide `palette` and `contrast` icons, synced through `VIEW_EVENT` and disabled with `cloudsWhy`.
+    - Run the tone checks over Z 1–118 and write the 118-row table of tones and contrasts into design §41 as "As built (task 40.1)"
+    - _Requirements: 46.7, 46.8, 46.9, 46.10, 47.1, 47.2, 47.4, 47.5, 47.7, 47.8, 47.9, 47.13, 47.14, 47.15, 47.19_
+
+  - [ ] 40.2 Draw the element tones on the WebGPU path and the Canvas fallback
+    - Before changing the renderer, capture Phase_Colour Orbital_Gallery frames into `.check/cfui-40/before/`
+    - `splatInstances.js` picks each atom's colour pair by the Orbital_Colour
+    - In `splatLobeTone.js`, decide the phase owner by a per-instance phase sign carried in the lobe instance (`splatGpuLobes.js`), not by comparing with constant colours
+    - In the Canvas lobe paths (`splatCanvasLobePaint.js`, `splatCanvasLobes.js`), take the pair and decide the owner by sign
+    - Keep the − inner rim and leave the Combined_Mode backdrop and Density_Mode unchanged
+    - Add the Orbital_Colour line to the `splatLabel.js` tooltip
+    - Capture the Phase_Colour frames again and confirm they are identical to the earlier capture. Re-run the perf harness on `knallgas_3d` and `water_liquid` in both settings
+    - Record the renderer changes, the pixel comparison, and the perf numbers as "As built (task 40.2)" in design §41
+    - _Requirements: 47.3, 47.6, 47.10, 47.11, 47.12, 47.16, 47.17_
+
+  - [ ] 40.3 Extend the Orbital_Gallery to both Orbital_Colour values
+    - In `scripts/diag/orbitalGallery*.js`, render each Cloud_Mode sheet in Element_Colour beside Phase_Colour, and add a row of Fe, Cu, Xe, Au, and U beside H, C, N, O, and Na at one zoom, into `.check/cfui-40/gallery/` for the checkpoint 42 review
+    - _Requirements: 47.18_
+
+  - [ ]* 40.4 Property and example tests for the element colours
+    - **Property 58: Element tones keep the element's hue in every Cloud_Mode and separate the phases by luminance** (`src/sim/splat/splatElementTone.test.js`)
+    - **Property 62: The round 3 toolbar and view settings persist and fall back to their defaults** (the `orbitalColour` half, in `src/pages/sandbox/sandboxViewPersist.test.js`)
+    - Plus example checks:
+      - The Combined_Mode backdrop check: the Dark_Tone edge is ≥ 1.5:1 against the backdrop at its peak opacity.
+      - The `splatLobeTone.test.js` CPU emulation with element tones: the − phase owns its lobes by sign.
+      - Both values draw on the WebGPU path and the Canvas fallback.
+      - Phase_Colour and Density_Mode frames are unchanged.
+      - The tooltip text, and the radios and the toolbar control in sync.
+    - **Validates: Requirements 46.7, 46.8, 47.1, 47.2, 47.3, 47.4, 47.5, 47.6, 47.7, 47.8, 47.9, 47.10, 47.11, 47.12, 47.13, 47.14, 47.15, 47.16**
+
+- [ ] 41. All 118 elements in the Element_Palette (tablet round 3, item 4)
+  - [ ] 41.1 Route the palette's placements through Z_Placement
+    - **Dependency.** This needs subatomic-expansion task 13.3, which provides Z_Placement: `wasm_add_atom_z` in the vendored Wasm, the Sim_Worker `addAtomZ` Command, `simClient.addAtomZ` and `wasmBridgeCommands.js::wasmAddAtomZ`, and the Commands_File `addAtom` entry. It also needs task 13.7, which adds the `place` records to `src/data/elementsAll*.js`. Before starting, confirm that both have landed. If they have not, stop and ask the user.
+    - Add `src/sim/atomPlacer.js` (pure), following design §42:
+      - `placement(sym, at, v, charge)` gives today's `addAtom` with `defaultMass` for the 16 `EL_SYMBOLS` elements. For every other symbol it gives `addAtomZ` with `protons`, the charge, and `neutrons` from the `place` record, omitted for the `abundant` rule.
+      - `reAdd(record)` gives the Edit_Undo re-add.
+    - In `src/sim/atomManager.js::createAtomPm`, send the routed Command and read `recordOf(sym)` for the provisional page atom. On a refusal, remove that atom and pass the code to the palette, which shows the §42 text in its status line.
+    - In `src/pages/sandbox/sandboxEdit.js`, the Edit_Undo record of a Z_Placement atom stores `protons` and `neutrons` from its mirrored composition
+    - Show the not-yet-placeable state while the channel is missing (design Error Handling). The 16 page elements keep placing through `addAtom`.
+    - Check through the worker that a session with palette placements replays on the CLI from the worker's `addAtomZ` log with an equal state hash. Confirm that `capture-start.js --check` and the Golden_Test are unchanged.
+    - Record the interface as used, and any deviation from design §42, as "As built (task 41.1)"
+    - _Requirements: 49.1, 49.2, 49.3, 49.4, 49.5, 49.6, 49.7, 49.8, 49.9, 49.10, 49.11_
+
+  - [ ] 41.2 Build the Periodic_Grid, the Magnified_Row, and the Element_Detail_Line
+    - Add `src/sim/periodicLayout.js` (pure): `cellOf(Z)` (periods, groups, and the two f-block rows with their placeholders), `gridMetrics(width)`, the arrow-key neighbour moves, and the Magnified_Row for a cell.
+    - Draw the palette in `sandboxPaletteView.js` and new siblings (for example `sandboxPaletteGrid.js`, `sandboxPaletteMagnify.js`, and `sandboxPaletteDetail.js`):
+      - the recent row;
+      - the Periodic_Grid, direct at ≥ 44 px cells and an overview with the Magnified_Row below;
+      - each cell's symbol, atomic number, and Density_Mode colour;
+      - a dashed border on each Inert_Stand_In and a Half_Life_Badge on each radioactive Placement_Default;
+      - accessible names with the support state and the half-life;
+      - the Element_Detail_Line with the Illustrative_Marker and the `place.reason` tooltip;
+      - one roving stop for the grid, moved in two dimensions;
+      - the CSS in `app-toolbar-palette*.css`.
+    - Take the half-lives from `src/data/nuclides.js`, or else from `src/sim/nuclideFull.js` (`loadFullTier`, `fullTierEntry`), loaded on the palette's first open, with the loading and unavailable states of design §42
+    - In `sandboxPalette.js`, `chooseElement` accepts the 118 symbols. `sceneEditMru.js::loadRecent` takes the 118. `sandboxPaletteView.js` and `sandboxPaletteCentre.js` read `recordOf(sym)` in place of `ELEMENTS[sym]`.
+    - In `src/sim/inspectorComp.js`, `UNSUPPORTED_TEXT` becomes "inert stand-in (illustrative)". Update the composition tests that name the old text, and note the change for subatomic-expansion.
+    - Measure the palette at 390 × 844, 768 × 1024, 800 × 1280, 1024 × 768, and 1280 × 800. Record the cell sizes, the modes, and any deviation as "As built (task 41.2)" in design §42.
+    - _Requirements: 48.1, 48.2, 48.3, 48.4, 48.5, 48.6, 48.7, 48.8, 48.9, 48.10, 48.11, 48.12, 48.13, 48.14, 48.15, 48.16, 48.17, 48.18, 48.19_
+
+  - [ ]* 41.3 Property and example tests for the palette and the placement routing
+    - **Property 59: The Periodic_Grid places each element once and reaches it in two taps** (`src/sim/periodicLayout.test.js`)
+    - **Property 60: The placer routes every element to its channel with its Placement_Default** (`src/sim/atomPlacer.test.js`)
+    - Plus example checks:
+      - Property 45 re-run over the 118 symbols.
+      - An exhaustive pass over the 118 elements for the inert mark, the Half_Life_Badge, and the `place` records.
+      - In the browser: one tap arms at 1024 × 768; a press and a tap arm through the Magnified_Row at 390 × 844 and 768 × 1024; the Element_Detail_Line for Fe, U, and Og (²⁹⁴Og, t½ 0.7 ms); arrow keys across the grid and the f-block rows; the Charge row, the Centre_Place, and Shift+click; the Tool_Chip and the Mode_Chip showing "Xe"; the palette fitting the four viewports; the Inspector label.
+      - Through the worker: a placed ²⁹⁴Og is one `addAtomZ` with `neutrons` 176 and draws, labels, and voices as Og; a refusal's text with no page atom; the not-yet-placeable state without the channel.
+    - **Validates: Requirements 48.1, 48.2, 48.4, 48.5, 48.6, 48.7, 48.8, 48.9, 48.10, 48.11, 48.12, 48.13, 48.14, 48.15, 48.16, 48.17, 48.18, 49.1, 49.2, 49.3, 49.4, 49.5, 49.6, 49.7**
+
+- [ ] 42. Checkpoint - Tablet round 3
+  - Ensure all node and browser tests pass (`node scripts/test.js node`, `node scripts/test.js browser`)
+  - Run `npm run check`. The Golden_Test, the start-of-feature hashes, and the existing CLI/Wasm/Worker parity cells stay byte-identical, because tasks 38–41 edit no Physics_Kernel file and the 16 page elements keep the existing `addAtom` path. subatomic-expansion's Z_Placement parity cases, from its task 13.3, pass too. A session with palette placements of other elements replays on the CLI from the worker's `addAtomZ` log with an equal state hash.
+  - After the tests pass, run the File_Size_Gate over the files changed since checkpoint 37 (`git diff --name-only` against its commit, plus uncommitted changes): `node scripts/spec.js code lines`, `node scripts/spec.js tests`, `node scripts/spec.js imports`, and the docs line check through `check(process.cwd(), 'docs')`.
+    - Decompose each changed file over its limit (code 150, tests 300, docs 500) with the design §17 method, and re-run the tests before committing.
+    - List the pre-existing violations in untouched files and leave them (Req 19.11–19.13).
+  - Run the perf harness (`node scripts/perf/simFps.js`): every budget holds in both Orbital_Colour settings on `knallgas_3d` and `water_liquid`, apart from the accepted Trap-drawn tail.
+  - Run the Playwright touch check of design "Tablet round 3 tests" on the served sandbox at 390 × 844, 768 × 1024, 1024 × 768, and 1280 × 800 with touch, plus 1280 × 800 with a mouse. It covers:
+    - the Group_Layout at each width against design §39, with no wrap and every control reached in at most two taps;
+    - the tray open, switch, choose, outside-press, and Escape rules;
+    - the Tool_Chip while autohidden;
+    - the Projection_Toggle;
+    - Element_Colour and Phase_Colour on `water_liquid` with an iron atom;
+    - placing Xe, U, and Og from the Periodic_Grid, through the Magnified_Row at 390 and 768 px;
+    - the iron flicker verification;
+    - the Subatomic_Switch from the Radiation group and from the Inspector;
+    - the Chamber view and its legend.
+    - Save screenshots into `.check/cfui-42/`.
+  - Commit and push to `physics-platform-buildout` in logical commits that stage explicit paths, without force: for example the toolbar groups, the View group, the flicker fix, the Subatomic_Switch, the element colours, the palette and its placement routing, the tests, and the spec. Leave the maintainer's `src/components/atoms/app-button/` changes and other specs' files unstaged (Req 19.8).
+  - Stop for the maintainer's next tablet round. Ensure all tests pass, ask the user if questions arise.
+  - _Requirements: 19.7, 19.8, 19.11, 19.12, 19.13, 19.14, 45.22, 45.23, 47.17, 49.9, 49.10, 50.8, 50.9_
+
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster path; core implementation sub-tasks are never optional.
 - Each task references specific requirement sub-clauses for traceability; property tests reference their design property.
-- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), the Phase 2 follow-up checkpoints (22 and 24), checkpoint 18, checkpoint 27, and the tablet-round-2 checkpoint (33) stop for the maintainer. Checkpoint 18 stopped for a maintainer listening review of the audio and the textbook lobe shape; checkpoint 27 tidied up, did a tablet touch check, committed, and stopped for a listening review of the reworked audio tone and the per-source mix; checkpoint 33 closes the first hands-on tablet round and stops for the maintainer's next tablet round; checkpoint 35 closes the tablet round 2 retirement of the legacy Spawn and stops for the maintainer; checkpoint 37 closes the tablet round 2 follow-up (the Startup_Loader and the gate scope) and stops for the maintainer.
+- The phase checkpoints (6, 13, 16), the Phase 1 follow-up checkpoint (20), the Phase 2 follow-up checkpoints (22 and 24), checkpoint 18, checkpoint 27, and the tablet-round-2 checkpoint (33) stop for the maintainer. Checkpoint 18 stopped for a maintainer listening review of the audio and the textbook lobe shape; checkpoint 27 tidied up, did a tablet touch check, committed, and stopped for a listening review of the reworked audio tone and the per-source mix; checkpoint 33 closes the first hands-on tablet round and stops for the maintainer's next tablet round; checkpoint 35 closes the tablet round 2 retirement of the legacy Spawn and stops for the maintainer; checkpoint 37 closes the tablet round 2 follow-up (the Startup_Loader and the gate scope) and stops for the maintainer; checkpoint 42 closes tablet round 3 and stops for the maintainer's next tablet round.
+- Tasks 38–42 are tablet round 3 (the maintainer's feedback after subatomic-expansion's Radiation context, Element_Display_Records, Composition_Clouds, and Subatomic_Layer), numbered 38 onward because 1–37 are used. They run after checkpoint 37. No completed task, requirement, or property number changed; Requirements 45–52 and Properties 57–62 are new.
+  - *What each group does.* Task 38: the accordion Toolbar_Groups and the Group_Layout in place of `OVERFLOW_ORDER` and the "more" menu, the View and Sound groups, the Projection_Toggle moved out of the drawer, and the Chamber view name (design §39, §40). Task 39: the iron flicker diagnosis and fix, and the Subatomic_Switch (§43, §44). Task 40: the Orbital_Colour, with Element_Colour as the default (§41). Task 41: all 118 elements in the Element_Palette, placed through Z_Placement (§42). Each group ends with one optional `*` test sub-task.
+  - *Cross-spec dependencies.* subatomic-expansion's post-checkpoint-4 revision builds what this round uses, and its tasks.md and design (Component 23, D26, OD20, OD22) record the coordination.
+    - Task 41.1 needs its task 13.3, Z_Placement: `wasm_add_atom_z`, the Sim_Worker `addAtomZ`, `wasmAddAtomZ`, the Commands_File `addAtom` entry, and the parity cases.
+    - Task 41.1 also needs its task 13.7, the Placement_Defaults: the `place` records in `src/data/elementsAll*.js`, which give ²⁹⁴Og.
+    - Task 41.1 confirms that both have landed before it starts, and otherwise stops and asks.
+    - Its task 13.17 adds an `analysis` toggle to the Radiation context, and the Radiation group takes it from `CONTEXTS`.
+    - Its task 13.7 puts the decay-off note in the slot that task 39.3 leaves in the Composition_Section row.
+    - Tasks 38, 39, and 40 do not depend on subatomic-expansion's group 13.
+  - *Execution order.* The groups run in numeric order. The flicker diagnosis (39.1) and its fix (39.2) come before the element colours of task 40, so that the renderer changes of 40.2 do not mask the flicker's cause and the colours build on the fixed lobe order. The palette group (41) comes last, which gives subatomic-expansion tasks 13.3 and 13.7 the most time. Every task writes its as-built note into design.md, so each wave holds one task.
+  - *Kernel.* Tasks 38–41 edit no Physics_Kernel file and add no input channel. The 16 page elements keep `addAtom`, so checkpoint 42 re-runs the Golden_Test, the start-of-feature hashes, and the existing parity cells to confirm they stay byte-identical.
+  - *Process.* The line limits (code 150, tests 300, docs 500) are the File_Size_Gate of checkpoint 42, not a blocker for any task (Req 19.10–19.14). Files the round will likely push past a limit: `toolbarItems.js`, `app-toolbar.js`, `appToolbarActions.js`, and `inspectorCompPanel.js` (150 lines each), and `appToolbarTemplate.js` (149).
+  - *Defaults to confirm.* These are recorded with their alternatives in the design Overview ("Tablet round 3") and in §39–§44:
+    - the group membership, with Fit_View and the Toolbar_Labels setting in View and the brand glyph on the App group;
+    - the Setting_Group tints;
+    - the Expand_Order and the Fold_Order;
+    - inline trays when the row has room, closing after every member choice;
+    - outside presses that still reach the canvas;
+    - Element_Colour by default, from the Density_Mode colour rather than Jmol CPK for the 16 page elements;
+    - the tone lightnesses 0.86 and 0.62 and the neutral threshold 0.03;
+    - the Magnified_Row below 44 px cells;
+    - RECENT_MAX kept at 4;
+    - the Placement_Default of subatomic-expansion (²⁹⁴Og, as in the brief's example, rather than the ²⁹⁵Og of the natural-nuclide rule the brief names), with the 16 page elements on `addAtom` (its OD22);
+    - the flicker filter values;
+    - the Subatomic_Switch in the Radiation group, not View, with the drawer box kept.
 - Tasks 36–37 are the tablet round 2 follow-up (checkpoint 35 feedback, 2026-12-11), numbered 36 onward because 1–35 are used. They run after checkpoint 35.
   - Task 36.1 adds the Startup_Loader (Requirement 44, design §38). The design traces the flash the maintainer saw to two causes. The vendored Tailwind Play CDN runtime builds its CSS asynchronously after the body is parsed. The light-DOM `floating-panel`, `app-toolbar`, and `developer-drawer` show their children in place until about 427 unbundled modules have loaded. Together they show the page heading, the HUDs, the drawer sections, and the About_Sheet's old header content.
   - The boot also had no failure path: `client.ready` never rejects, so a failed Wasm fetch left an empty canvas.
@@ -956,7 +1195,23 @@ Tasks marked with `*` are optional test sub-tasks. Core implementation sub-tasks
     { "id": 83, "tasks": ["36.2"] },
     { "id": 84, "tasks": ["36.1"] },
     { "id": 85, "tasks": ["36.3"] },
-    { "id": 86, "tasks": ["37"] }
+    { "id": 86, "tasks": ["37"] },
+    { "id": 87, "tasks": ["38.1"] },
+    { "id": 88, "tasks": ["38.2"] },
+    { "id": 89, "tasks": ["38.3"] },
+    { "id": 90, "tasks": ["38.4"] },
+    { "id": 91, "tasks": ["39.1"] },
+    { "id": 92, "tasks": ["39.2"] },
+    { "id": 93, "tasks": ["39.3"] },
+    { "id": 94, "tasks": ["39.4"] },
+    { "id": 95, "tasks": ["40.1"] },
+    { "id": 96, "tasks": ["40.2"] },
+    { "id": 97, "tasks": ["40.3"] },
+    { "id": 98, "tasks": ["40.4"] },
+    { "id": 99, "tasks": ["41.1"] },
+    { "id": 100, "tasks": ["41.2"] },
+    { "id": 101, "tasks": ["41.3"] },
+    { "id": 102, "tasks": ["42"] }
   ]
 }
 ```

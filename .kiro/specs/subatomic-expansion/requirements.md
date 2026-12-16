@@ -36,6 +36,17 @@ The work is one spec in five phases, in this order, each ending with a checkpoin
 - **Sizes are recorded, not capped.** After task 11.4 the Wasm_Build's gzip growth was +71,583 B against a 72 KiB cap, which left 2,145 B for Phase B. The hard Wasm and page-data caps become a Size_Record at every checkpoint, and a generous Size_Ceiling flags an unexpected jump without failing anything (Requirements 7.7, 26.5 and 26.6).
 - **The File_Size_Gate covers the codebase only.** The gate checks code, tests and docs in the codebase. The `.check/` scratch tree and other git-ignored files are outside the gate (Requirements 25.6 and 25.9).
 
+**Post-checkpoint-4 revision.** Phase B is built and pushed (checkpoint 4, `c64c4dd`). The maintainer liked the radiation and asked for four things: sounds that tell the kind and scale of radiation, a sound when an element changes into another, every known element in the atom placement picker (with something very heavy that decays almost at once), and more from the tracks than a view that hides everything else. This revision adds Requirements 36–48 without renumbering anything:
+
+- **Phase B follow-ups, run before Phase C** (task group 13, closed by checkpoint 14):
+  - *Radiation sound.* A Radiation_Channel with a timbre per particle kind, pitch from energy, a budget and a tonal texture for busy sources, decay motifs, and review clips (Requirements 36–38 and 40).
+  - *Transmutation sound.* A glide between the old and the new Element_Note when Z changes, and a grace note when only N changes (Requirement 39).
+  - *Any element, and fast decay.* A kernel Z_Placement input channel for the canvas-first-ui 118-element Element_Palette, a Decay_Speed_Control with an Auto_Clock, and a superheavy decay chain from ²⁹⁴Og (Requirements 41–43).
+  - *Track analysis.* A Radiation_Analysis panel with an Energy_Histogram, a Detector_Plot and track inspection. A Radiation_Delivery feeds it by adding the frame's Particle_Births and event logs to the track delivery (Requirements 44–47).
+- **Phase C coordination.** The Spectrum_Readout becomes the Spectrum mode of the Radiation_Analysis (Requirement 48). The not-started Phase C and D tasks that touch it are amended.
+- **Coordination with canvas-first-ui.** That spec is revised in parallel. It builds the 118-element Element_Palette, the accordion toolbar groups, the View group and the Inspector's Subatomic toggle. This spec owns the kernel channel the palette needs, and the decision on placing a radioactive element while the layer is off: decay stays off, and the Inspector says so beside the Subatomic toggle (Requirement 43.7).
+- **Process.** The File_Size_Gate stays a checkpoint gate (Requirements 25.6–25.8). Checkpoint 14 applies it, and a line count blocks no task in group 13.
+
 Out of scope for this spec: a full relativistic or quantum-field treatment; building any Phase E item; GPU acceleration (recorded as future work by the previous specs); and hosting. Hosting covers compressed transfer (gzip or brotli) and long-cache headers for the Wasm_Build and the page data; it belongs to deployment and is recorded as a deferred note in the design. Every data table committed by this spec is sourced. The Detailed_Tier stays small, and the sizes of the Wasm_Build and of every table are recorded at each checkpoint (Requirement 26).
 
 ## Glossary
@@ -94,10 +105,10 @@ Out of scope for this spec: a full relativistic or quantum-field treatment; buil
 - **Impulse_Channel**: The existing kernel velocity-impulse path (`add_impulse` in `wasm-kernel/src/physics/bonds.rs`; the Impulse_Command of canvas-first-ui Requirement 12) that this feature reuses to transfer radiation momentum and energy to atoms.
 - **Excitation_Engine**: The Physics_Kernel component that holds discrete electronic energy levels per element, applies absorption and spontaneous emission with lifetimes, and emits photons (`wasm-kernel/src/physics/excitation.rs`).
 - **Spectral_Table**: The committed, sourced table of discrete electronic energy levels and strong emission lines per element, with hydrogen computed exactly from the Rydberg formula and other elements from strong NIST ASD lines (`reference/spectra.subatomic.v1.json`).
-- **Spectrum_Readout**: The Sandbox_UI panel that accumulates and displays the emission spectrum of a scene as intensity against wavelength.
+- **Spectrum_Readout**: The Sandbox_UI panel that accumulates and displays the emission spectrum of a scene as intensity against wavelength. Since the post-checkpoint-4 revision it is the Spectrum mode of the Radiation_Analysis (Requirement 48).
 - **Xray_Engine**: The Physics_Kernel component that emits characteristic Kα/Kβ photons when an inner-shell vacancy is filled and a bremsstrahlung continuum from decelerating electrons (`wasm-kernel/src/physics/xray.rs`).
 - **Xray_Table**: The committed, sourced table of characteristic Kα/Kβ line energies per element, from Moseley's law and tabulated X-ray data.
-- **Radiation_Context**: The Radiation Interaction_Context in the Toolbar, holding the Photon_Source, Electron_Gun, Radioactive_Source, Neutron_Source, Geiger_Counter, and Spectrometer tools and the Irradiate action.
+- **Radiation_Context**: The Radiation Interaction_Context in the Toolbar, holding the Photon_Source, Electron_Gun, Radioactive_Source, Neutron_Source, Geiger_Counter, and Spectrometer tools and the Irradiate action, and since the post-checkpoint-4 revision the Analysis control that opens the Radiation_Analysis.
 - **Photon_Source**: The Radiation_Context tool that emits photons of a chosen wavelength (a lamp or laser with a wavelength picker).
 - **Electron_Gun**: The Radiation_Context tool that emits a beam of free electrons of a chosen kinetic energy.
 - **Radioactive_Source**: The Radiation_Context tool that places or marks an atom as a chosen radioactive Nuclide.
@@ -133,6 +144,52 @@ Out of scope for this spec: a full relativistic or quantum-field treatment; buil
 - **Lazy_Page_Data**: A page data file that the Sandbox_UI fetches the first time it needs the file rather than at page load. The Nuclide_Page_Data is the first Lazy_Page_Data file.
 - **Size_Record**: The table a checkpoint writes into the design's as-built notes. For the Wasm_Build, each Reference_Table kernel copy and page copy, the committed Full_Tier JSON source, and each Lazy_Page_Data file, the Size_Record gives the size in bytes, the gzip-compressed size, and the growth of both since the previous checkpoint.
 - **Size_Ceiling**: A soft upper bound on a gzip-compressed size, used as a sanity check: a measurement above a Size_Ceiling is a flag for the maintainer, not a failure. The defaults are 2 MiB for the Wasm_Build and 2 MiB for the total of the Lazy_Page_Data (design OD18), and the maintainer can change them.
+
+Terms added by the post-checkpoint-4 revision. The first group names canvas-first-ui parts this revision builds on.
+
+- **Audio_Engine**: The Snapshot-reading sound engine of the Sandbox_UI (`src/utils/audioEngine.js` and its sibling modules; canvas-first-ui design §12 and §26).
+- **Audio_Mixer**: The Developer_Drawer mixer with one row per Mixer_Channel, the master fader, the Calm_Preset, and Reset mix (canvas-first-ui Requirement 33).
+- **Consonance_Scale**: The musical scale and key to which every tonal event pitch is quantised (`src/utils/audioScale.js` `quantise`; canvas-first-ui Requirement 23.11).
+- **Calm_Preset**: The Audio_Mixer preset that caps every Mixer_Channel at 0.6 of its default and the master at 0.7 (canvas-first-ui §26).
+- **Soft_Start**: The canvas-first-ui rule that audio is off on every load, fades in over 1.5 s when enabled, and plays nothing from the first Snapshot after an enable, a load, or a reset (canvas-first-ui Requirements 33.22–33.26).
+- **Voice_Budget**: The Audio_Engine's caps on simultaneous voices: 8 note voices and 4 collision voices, each bus ranked and capped on its own (canvas-first-ui Requirement 33.20).
+- **Bond_Note**: The canvas-first-ui bond formed or broken note, the "bloop". A bond formed at D_e = 400 kJ/mol peaks at 0.10 on the events submix, and it is the level reference for the radiation sounds.
+- **Isotope_Step**: The canvas-first-ui rule that lowers an element's Element_Note by one Consonance_Scale degree per rank up the element's ascending isotope list (canvas-first-ui Requirement 33.15).
+- **Floating_Panel**: A movable, dockable canvas-first-ui panel (`src/components/molecules/floating-panel/`).
+- **Element_Palette**: The canvas-first-ui picker of the element the Place_Tool places. The canvas-first-ui revision extends it to all 118 elements.
+- **Place_Tool**: The canvas-first-ui Tool that places the Element_Palette's element at a tapped point.
+- **Commands_File**: The JSON list of frame-stamped Commands that the CLI_Harness replays with `--commands` (`wasm-kernel/src/bin/qas_sim/commands.rs`).
+- **Track_Delivery**: The Sim_Worker message posted after each Snapshot that holds track vertices or Photon_Rays. It carries them as transferred typed arrays, numbered per epoch, so the page reads every Snapshot's vertices (design Component 19, task 3.28).
+
+New terms:
+
+- **Particle_Birth**: The kernel record of one Radiation_Particle spawned in a frame: its id, kind, kinetic energy, and position at birth.
+- **Radiation_Delivery**: The Track_Delivery extended with the Particle_Births, Decay_Events, Capture_Events, and Interaction_Events of every frame stepped since the previous Snapshot, with each event's atom slot translated to the page atom id.
+- **Radiation_Channel**: The `radiation` Mixer_Channel for the particle, decay, and transmutation sounds, separate from the Geiger_Channel.
+- **Radiation_Voice**: The sound of one Particle_Birth on the Radiation_Channel.
+- **Radiation_Timbre**: The sound shape of a Radiation_Voice, one per particle kind.
+- **Bell_Pair**: The two bell strikes that sound a positron's annihilation into two 511 keV photons.
+- **Energy_Pitch_Map**: The mapping from a particle's kinetic energy to the pitch of its Radiation_Voice: log-linear in energy within each kind's energy band, then quantised to the Consonance_Scale.
+- **Radiation_Budget**: The Radiation_Channel's own cap on simultaneous Radiation_Voices and Radiation_Textures, outside the Voice_Budget and the Geiger_Channel's budget.
+- **Radiation_Texture**: The one tonal voice per particle kind that replaces single Radiation_Voices while that kind's birth rate is high.
+- **Decay_Motif**: The short sound of one decay mode, played at the decaying atom.
+- **Transmutation_Glide**: The pitch glide from an atom's old Element_Note to its new Element_Note when its Z changes.
+- **Lift**: The ending of a Transmutation_Glide for a gained proton: a short note one Consonance_Scale degree above the new note, with the voice's filter opening.
+- **Settle**: The ending of a Transmutation_Glide for a lost proton: a short note one Consonance_Scale degree below the new note, with the voice's filter closing.
+- **Isotope_Grace_Note**: The short grace note that sounds a change of N alone.
+- **Transmutation_Band**: The pitch range C3 to C6 (131–1047 Hz) into which the transmutation sounds fold an Element_Note by whole octaves, so that heavy elements stay audible on small speakers.
+- **Audio_Clip_Renderer**: The diagnostic script `scripts/diag/audioClips.js` and its modules, which render WAV clips of the Audio_Engine for the maintainer to review (canvas-first-ui task 17.6).
+- **Z_Placement**: The kernel input channel that adds one atom by proton count Z, an optional neutron count N, and a net charge, and derives its composition at add time: `wasm_add_atom_z`, the Sim_Worker `addAtomZ` Command, and the Commands_File `addAtom` entry.
+- **Placement_Default**: The nuclide the Element_Palette places for an element when the user picks no isotope, recorded per Z in the Element_Display_Records.
+- **Decaying_Nuclide**: A Nuclide with a finite half-life that has at least one decay mode the Decay_Engine models with a positive weight. A Nuclide that decays only by an unmodelled mode, such as ²⁸²Cn by spontaneous fission, is not a Decaying_Nuclide.
+- **Decay_Speed_Control**: The Sandbox_UI control that sets the Decay_Clock factor from fixed presets, the scene's own factor, or the Auto_Clock.
+- **Auto_Clock**: The Decay_Clock factor at which the shortest half-life among the Decaying_Nuclides present shows as 1 s at 1× speed.
+- **Radiation_Analysis**: The Floating_Panel opened from the Radiation_Context, with an Energy mode, a Detector mode, a Tracks mode, and from Phase C a Spectrum mode.
+- **Energy_Histogram**: The Radiation_Analysis view of Particle_Birth counts by kind in logarithmic energy bins.
+- **Analysis_Window**: The span of simulated time the Energy_Histogram counts over.
+- **Detector_Plot**: The Radiation_Analysis view of the Geiger_Counter count rate against time.
+- **Expected_Curve**: The exponential decay curve the Detector_Plot overlays, computed from the Nuclide_Table half-life and the Decay_Clock factor.
+- **Track_Index**: The page's bounded record of each recent charged Radiation_Particle: kind, birth energy, vertices, path length, end, and parent event.
 
 ## Requirements
 
@@ -622,3 +679,194 @@ Out of scope for this spec: a full relativistic or quantum-field treatment; buil
 5. WHERE the wavelength squiggle is on, THE Track_Renderer SHALL draw an illustrative wave along a Photon_Ray whose drawn period follows the photon wavelength on a logarithmic scale and is labelled as not to scale.
 6. THE Sandbox_UI help SHALL state that a photon's energy and wavelength are one property, E = hc/λ ≈ 1239.84 eV·nm / λ, so that the second visual channel is intensity.
 7. FOR ALL photon energies, converting the energy to a wavelength and back SHALL return the energy within 1e-12 relative, and the palette position SHALL be non-decreasing in energy (round-trip and monotonicity property).
+
+### Requirement 36: Radiation Channel and Particle Timbres
+
+**User Story:** As a student, I want each kind of radiation to make its own gentle sound whose pitch follows its energy, so that I can hear what kind of radiation is present and how energetic it is without looking.
+
+#### Acceptance Criteria
+
+1. THE Audio_Mixer SHALL add a Radiation_Channel Mixer_Channel, separate from the Geiger_Channel, with its own level fader, mute, and activity meter.
+2. WHILE audio is enabled and the Subatomic_Layer flag is on, THE Audio_Engine SHALL play one Radiation_Voice on the Radiation_Channel for each Particle_Birth in a Radiation_Delivery that the Radiation_Budget admits.
+3. THE Audio_Engine SHALL give each particle kind the Radiation_Timbre of the design's timbre table: a low bowed tone for an α particle, a bright quick chirp for an electron or a positron, a pure sine ping for a photon, a soft sine at −24 dB relative to a Bond_Note peak for a neutron, and a mid-register pluck for a proton.
+4. WHEN a positron annihilates, THE Audio_Engine SHALL play a Bell_Pair at the 511 keV ping pitch, panned toward the two annihilation photons' directions, in place of two photon pings.
+5. THE Audio_Engine SHALL set each Radiation_Voice's pitch by the Energy_Pitch_Map and SHALL quantise that pitch to the current Consonance_Scale and key.
+6. THE Audio_Engine SHALL build every Radiation_Voice from oscillators, filters, and gains only, with no noise source.
+7. THE Audio_Engine SHALL pan and attenuate each Radiation_Voice by its birth point through the spatial and focus rules (`audioPan`) that the event voices use.
+8. THE Geiger_Channel SHALL keep its detector tick, its budget, and its default level unchanged by the Radiation_Channel.
+9. FOR ALL particle kinds and kinetic energies, the Radiation_Voice pitch SHALL be non-decreasing in kinetic energy within a kind and SHALL lie within that kind's pitch band (monotonicity property).
+
+### Requirement 37: Radiation Sound Budget, Texture, and Gating
+
+**User Story:** As a user, I want a strong radiation source to become a soft texture rather than a wall of sound, so that a busy scene stays pleasant and the loudness still tells me how strong the source is.
+
+#### Acceptance Criteria
+
+1. THE Audio_Engine SHALL sound at most 6 Radiation_Voices and Radiation_Textures at once, outside the Voice_Budget and the Geiger_Channel's budget, and SHALL drop the lowest-priority candidate while the Radiation_Budget is full.
+2. WHEN a particle kind's birth rate, averaged over 0.5 s of audio time, reaches 12 per second, THE Audio_Engine SHALL play that kind's further births as one Radiation_Texture instead of single Radiation_Voices until the rate falls below 8 per second.
+3. THE Radiation_Texture SHALL sound the kind's three most frequent quantised pitches of the last 0.5 s, at a level that rises by 1.5 dB per doubling of the birth rate above 12 per second, up to +6 dB.
+4. WHILE a kind's birth rate rises from 20 to 2000 per second, THE Radiation_Channel's RMS level for that kind SHALL rise by at most 6 dB.
+5. THE Radiation_Channel SHALL follow the Audio_Mixer master fader, the Calm_Preset cap, Reset mix, the Soft_Start fade, and the stored-mix migration that gives a missing channel its default level.
+6. WHILE audio is off, THE Audio_Engine SHALL create no radiation voice and no AudioContext.
+7. WHILE the Subatomic_Layer flag is off, THE Audio_Engine SHALL play no Radiation_Voice, Radiation_Texture, Decay_Motif, Transmutation_Glide, or Isotope_Grace_Note.
+8. FOR ALL sequences of Particle_Births and composition changes, the sounding Radiation_Voices and Radiation_Textures SHALL never exceed 6, and the sounding transmutation voices SHALL never exceed 4, while the radiation and transmutation audio read Radiation_Deliveries and Snapshots only and send no Command (budget invariant).
+
+### Requirement 38: Decay Motifs
+
+**User Story:** As a student, I want each kind of decay to have its own short sound at the decaying atom, so that I can hear where a nucleus decayed and by which mode.
+
+#### Acceptance Criteria
+
+1. WHEN a Radiation_Delivery carries a Decay_Event of an atom, THE Audio_Engine SHALL play the Decay_Motif of the event's mode at that atom's position, panned and attenuated through `audioPan`.
+2. THE Audio_Engine SHALL give each decay mode the Decay_Motif of the design's motif table: a heavy onset for α and the other light-ion emissions (d, t, ³He, p + α), an upward flick for β⁻, a downward flick for β⁺, a soft swell for electron capture, two soft strikes of the element's note for an isomeric transition, one Isotope_Grace_Note per emitted neutron, and one downward flick per emitted proton.
+3. WHEN a decay changes the atom's Z or N, THE Audio_Engine SHALL sound the Decay_Motif as the onset of that atom's Transmutation_Glide or Isotope_Grace_Note, in one voice.
+4. WHEN a free neutron decays, THE Audio_Engine SHALL play no Decay_Motif and SHALL sound the emitted proton and electron as Radiation_Voices.
+5. THE Decay_Motifs SHALL count against the transmutation voice cap of Requirement 39.5.
+
+### Requirement 39: Transmutation Sound
+
+**User Story:** As a student, I want to hear an atom change from one element into another, so that I notice a transmutation even when I am not looking at that atom.
+
+#### Acceptance Criteria
+
+1. WHEN an atom's composition Z differs between two consecutive mirrored Snapshots, THE Audio_Engine SHALL play a Transmutation_Glide from the old element's Element_Note to the new element's Element_Note, both folded into the Transmutation_Band, over 120 ms when Z changes by 1 and over 180 ms when Z changes by 2 or more.
+2. WHEN the atom's Z increases, THE Audio_Engine SHALL end the Transmutation_Glide with a 60 ms Lift.
+3. WHEN the atom's Z decreases, THE Audio_Engine SHALL end the Transmutation_Glide with an 80 ms Settle.
+4. WHEN only the atom's N differs between two consecutive mirrored Snapshots, THE Audio_Engine SHALL play an Isotope_Grace_Note: a 40 ms grace one Consonance_Scale degree above the element's folded Element_Note when N increased, or one degree below it when N decreased, leading into that note (with its Isotope_Step) for 120 ms.
+5. THE Audio_Engine SHALL sound at most 4 transmutation voices at once and SHALL join the transmutations beyond that cap within a 0.3 s window into one strum of their new Element_Notes.
+6. THE Audio_Engine SHALL play each Transmutation_Glide and Isotope_Grace_Note on the Radiation_Channel at the atom's position, panned and attenuated through `audioPan`.
+7. WHEN an atom appears or disappears between two mirrored Snapshots, THE Audio_Engine SHALL play no Transmutation_Glide for that atom.
+8. FOR ALL pairs of old and new compositions (Z, N) of one atom, the transmutation sound SHALL be a glide ending in a Lift exactly when Z increases, a glide ending in a Settle exactly when Z decreases, an Isotope_Grace_Note exactly when Z is equal and N differs, and silence when both are equal, and every glide SHALL start and end on the two folded Element_Notes (model property).
+
+### Requirement 40: Radiation Audio Review Clips
+
+**User Story:** As the maintainer, I want WAV clips of every radiation sound, so that I can listen to the kinds, energies, motifs, and textures and steer the tuning.
+
+#### Acceptance Criteria
+
+1. THE Audio_Clip_Renderer SHALL render a WAV clip that sounds each particle kind at a ladder of kinetic energies spanning its energy band, one kind after another.
+2. THE Audio_Clip_Renderer SHALL render a WAV clip of a source of each particle kind at birth rates of 1, 20, 100, 400, and 2000 per second.
+3. THE Audio_Clip_Renderer SHALL render WAV clips of every Decay_Motif and of a Lift glide, a Settle glide, and an Isotope_Grace_Note.
+4. THE Audio_Clip_Renderer SHALL render a WAV clip of the superheavy_chain scene from recorded Snapshots and Radiation_Deliveries.
+5. WHERE the `--calm` option is given, THE Audio_Clip_Renderer SHALL also render each radiation clip with the Calm_Preset on.
+6. THE Audio_Clip_Renderer SHALL write each radiation clip's peak, RMS, Radiation_Channel share, voice counts, and Radiation_Texture count to the clips report, and two renders with the same inputs SHALL give byte-identical WAV files.
+
+### Requirement 41: Place an Atom by Proton Count
+
+**User Story:** As a developer of the 118-element Element_Palette, I want a kernel input channel that places an atom by its proton count, so that any known element can be placed and is named from its composition.
+
+#### Acceptance Criteria
+
+1. THE Physics_Kernel SHALL provide a Z_Placement input channel that adds one atom from a proton count Z, an optional neutron count N, a net integer charge q, a position, a velocity, and a local temperature.
+2. WHEN a Z_Placement is applied, THE Physics_Kernel SHALL derive the new atom's element index, force-field parameters, mass, net charge, and Atom_Composition at that frame boundary by the rules that apply to a labelled SMILES atom, whether the Subatomic_Layer flag is on or off.
+3. WHERE N is omitted, THE Physics_Kernel SHALL give the new atom Natural_Mode with the natural nuclide of Z.
+4. IF Z lies outside 1 to 118, (Z, N) is not a bound Full_Tier ground state, q exceeds Z, q makes an Unbound_Anion, or no atom slot is free, THEN THE Physics_Kernel SHALL add no atom, change no state, and return an error code naming the reason.
+5. THE Wasm_Build SHALL export `wasm_add_atom_z`, THE Sim_Worker SHALL provide an `addAtomZ` Command that it applies at the next frame boundary and logs frame-stamped, and THE CLI_Harness SHALL accept the same placement as a Commands_File `addAtom` entry.
+6. FOR ALL Z with an Element_Table row and N omitted, a Z_Placement SHALL give the same atom columns, element index, Atom_Composition, and Snapshot record as `wasm_add_atom` with that element, its Element_Table mass, and the same charge, position, velocity, and local temperature (model property).
+7. THE `wasm_add_atom` export, the Golden_Test output, and every Start_Hash_Manifest cell SHALL stay byte-identical to their values before Z_Placement.
+8. FOR ALL sessions with Z_Placement Commands, the final state hash, the Atom_Compositions, and the Decay_Events from the CLI_Harness, the Wasm_Build, and the Sim_Worker SHALL be bitwise equal (parity property).
+9. WHEN a Z_Placement adds an atom whose Z has no Element_Table row, THE Sandbox_UI SHALL draw, name, and label the atom by its Element_Display_Record with the Unsupported_Element label.
+
+### Requirement 42: Decay Speed Control
+
+**User Story:** As a student, I want to choose how fast decay runs, or let the sandbox choose, so that a nucleus with a millisecond or a billion-year half-life decays while I watch.
+
+#### Acceptance Criteria
+
+1. WHILE the Subatomic_Layer flag is on, THE Sandbox_UI SHALL show a Decay_Speed_Control in the Inspector composition section and in the Radiation_Analysis header, offering ×1, ×10⁶, ×10¹², ×10¹⁸, ×10²⁴, Auto, and, for a scene with its own Decay_Clock default, that scene's factor.
+2. WHEN the user chooses a fixed factor, THE Sandbox_UI SHALL send one frame-stamped `decayScale` Command with that factor.
+3. WHILE Auto is chosen and at least one Decaying_Nuclide is present, THE Sandbox_UI SHALL hold the Decay_Clock factor at the Auto_Clock, clamp(t½_min / (1 s × 90 fs), 1, 10³⁰), where t½_min is the shortest half-life among the Decaying_Nuclides present and 90 fs is the simulated time per wall-clock second at 1× speed.
+4. WHILE Auto is chosen, THE Sandbox_UI SHALL re-evaluate the Auto_Clock at most once per wall-clock second and whenever the set of Nuclides present changes, and SHALL send a `decayScale` Command only when the Auto_Clock differs from the current factor by more than a factor of 2.
+5. WHILE Auto is chosen and no Decaying_Nuclide is present, THE Sandbox_UI SHALL keep the current Decay_Clock factor.
+6. THE Physics_Kernel SHALL provide a read, which changes no state, of the shortest half-life among the Decaying_Nuclides present, its Nuclide, and the number of atoms that hold it.
+7. WHEN a scene loads, THE Decay_Speed_Control SHALL select the scene's own Decay_Clock factor when the scene has one, and Auto for a layer-on scene without one.
+8. WHILE the Decay_Clock factor differs from 1, THE Decay_Speed_Control SHALL show the factor with the Illustrative_Marker and the shown half-life at 1× speed of the shortest-lived Decaying_Nuclide present.
+9. FOR ALL sets of Decaying_Nuclides and current factors, after Auto has acted the shortest shown half-life at 1× speed SHALL lie between 0.5 s and 2 s unless the Auto_Clock is clamped, and Auto SHALL send no Command while the current factor lies within a factor of 2 of the Auto_Clock (Auto property).
+
+### Requirement 43: Superheavy Placement and Decay Chain
+
+**User Story:** As a student, I want to place an element from the bottom of the periodic table and watch it decay almost at once, so that I see how short-lived the heaviest elements are.
+
+#### Acceptance Criteria
+
+1. THE QAS repository SHALL record in the Element_Display_Records a Placement_Default nuclide for every Z from 1 to 118, generated from the Full_Tier by the rule the design states, with the reason for each choice.
+2. THE Placement_Default of oganesson (Z = 118) SHALL be ²⁹⁴Og, with its NUBASE2020 half-life of 0.7 ± 0.3 ms and its α decay to ²⁹⁰Lv.
+3. WHEN a ²⁹⁴Og atom is placed in a layer-on scene, THE Decay_Engine SHALL α-decay it to ²⁹⁰Lv, ²⁹⁰Lv to ²⁸⁶Fl, and ²⁸⁶Fl to ²⁸²Cn, each with the Full_Tier ground-state Q-value and the Full_Tier half-life divided by the Decay_Clock factor.
+4. WHILE an atom holds a radioactive Nuclide that is not a Decaying_Nuclide, such as ²⁸²Cn, THE Inspector SHALL state the unmodelled decay mode and the real half-life, state that the atom will not decay in the simulation, and show the Illustrative_Marker.
+5. THE Scene_Catalog SHALL include a superheavy_chain scene with the Subatomic_Layer flag on, 12 ²⁹⁴Og atoms, a Decay_Clock default at which ²⁸⁶Fl shows a 10 s half-life at 1× speed, and a Range_Scale at which the α particles leave the box.
+6. WHEN the superheavy_chain scene is added, THE QAS repository SHALL add its Experiment_Catalog entry, its Lab_Gallery card stating how few ²⁹⁴Og atoms have ever been observed, and its Start_Hash_Manifest cells as new cells.
+7. WHILE the Subatomic_Layer flag is off, WHEN a radioactive Nuclide is placed, THE Physics_Kernel SHALL keep the atom's composition unchanged, and THE Inspector SHALL show the Nuclide's tabulated stability with the note that decay is off while the Subatomic_Layer is off, beside the Inspector's Subatomic toggle.
+8. WHEN a radioactive Nuclide is placed while the Subatomic_Layer flag is off, THE Sandbox_UI SHALL leave the flag off until the user turns it on with the Inspector's Subatomic toggle or the Developer_Drawer switch.
+9. FOR ALL Z from 1 to 118, the Placement_Default SHALL be a bound Full_Tier ground state of that Z, and for every element with a primordial isotope it SHALL be the most abundant isotope (invariant).
+
+### Requirement 44: Radiation Analysis Panel and Event Delivery
+
+**User Story:** As a student, I want a panel that collects what the radiation did, so that the tracks become something I can measure and question rather than a view that only hides the atoms.
+
+#### Acceptance Criteria
+
+1. THE Radiation_Context SHALL hold an Analysis control that opens and closes the Radiation_Analysis Floating_Panel.
+2. THE Radiation_Analysis SHALL offer an Energy mode, a Detector mode, and a Tracks mode, and SHALL reserve a Spectrum mode for Requirement 48.
+3. WHILE the Subatomic_Layer flag is on, THE Physics_Kernel SHALL record a Particle_Birth for every Radiation_Particle it spawns, per frame, up to 1024 per frame, with an overflow counter.
+4. THE Sim_Worker SHALL post, after each Snapshot whose frames produced any, a Radiation_Delivery carrying the track vertices, Photon_Rays, Particle_Births, Decay_Events, Capture_Events, and Interaction_Events of every frame stepped since the previous Snapshot, with each event's atom slot translated to the page atom id.
+5. THE CLI_Harness SHALL print the Particle_Births under a `--births` option, and THE Parity_Gates SHALL compare the Particle_Births of the CLI_Harness, the Wasm_Build, and the Sim_Worker bit for bit.
+6. THE Radiation_Analysis SHALL read Radiation_Deliveries, Snapshots, and Geiger_Counter hits only, and SHALL send no Command other than the Decay_Speed_Control's.
+7. WHILE the Radiation_Analysis is closed and the Cloud_Chamber_View is off, THE Sandbox_UI SHALL allocate no analysis buffer and do no per-delivery analysis work.
+8. WHILE the Subatomic_Layer flag is off, THE Radiation_Analysis SHALL show no data and SHALL state that the scene has the Subatomic_Layer off.
+9. FOR ALL runs, the Particle_Births, Decay_Events, Capture_Events, and Interaction_Events the page receives through Radiation_Deliveries SHALL equal, in order and bit for bit, the per-frame logs the CLI_Harness prints for the same inputs, with no event lost or repeated while the per-delivery capacities hold (delivery property).
+
+### Requirement 45: Energy Histogram
+
+**User Story:** As a student, I want an energy histogram of the radiation by kind, so that I can see real spectra: the β continuum with its endpoint and the sharp α and γ lines.
+
+#### Acceptance Criteria
+
+1. THE Energy_Histogram SHALL count Particle_Births by kind (α, electrons including β⁻, positrons, photons, neutrons, and protons) in logarithmic energy bins of 1/100 decade from 1 meV to 100 MeV.
+2. THE Energy_Histogram SHALL count over a chosen Analysis_Window of 10 s, 60 s, or the time since the panel opened, measured in simulated time at 1× speed.
+3. WHEN the user presses Freeze, THE Energy_Histogram SHALL keep its counts unchanged while the simulation runs, until the user presses Freeze again.
+4. WHILE the simulation is paused, THE Energy_Histogram SHALL keep its counts and its Analysis_Window position.
+5. THE Energy_Histogram SHALL let the user show or hide each kind, SHALL draw each kind with its own colour and line pattern, and SHALL offer a linear and a logarithmic count axis.
+6. THE Energy_Histogram SHALL label each line it shows with its source from the linked events: an α line with its parent Nuclide, a photon line with its parent decay or capture, a photon of exactly m_ec² with no parent event as annihilation, and each β emitter's endpoint with its Q-value.
+7. WHEN the Energy_Histogram shows an energy that the Decay_Engine flags as illustrative, THE Energy_Histogram SHALL show the Illustrative_Marker with that line or series.
+8. THE Energy_Histogram SHALL reproduce, within one bin, the reference spectra of the design's spectrum table: tritium_decay's β⁻ continuum ending at 18.59 keV, decay_chain's photon lines at 511 and 1274.5 keV, the 2224.6 keV photon line of neutron capture on ¹H, and superheavy_chain's three α lines.
+9. FOR ALL sequences of Particle_Births, each birth SHALL be counted once, in the bin whose energy range holds its energy, the counts of a kind SHALL sum to that kind's births in the Analysis_Window, and the bin index SHALL be non-decreasing in energy (counting property).
+
+### Requirement 46: Detector Plot
+
+**User Story:** As a student, I want to plot the Geiger counter's rate over time against the expected decay curve, so that I can see the exponential law and check the half-life.
+
+#### Acceptance Criteria
+
+1. WHILE a Geiger_Counter is placed, THE Detector_Plot SHALL plot its count rate in bins of 1 s of simulated time at 1× speed over the last 120 s.
+2. THE Detector_Plot SHALL overlay an Expected_Curve R(t) = R₀ · 2^(−(t − t₀)/T_shown) for a chosen radioactive Nuclide, where T_shown is the Nuclide_Table half-life divided by the Decay_Clock factor and by 90 fs of simulated time per second.
+3. THE Detector_Plot SHALL take t₀ as the latest of the plot opening, the last emitting source stopping, a Decay_Clock change, a scene load, and a Re-anchor press, and R₀ as the mean measured rate over the 5 s after t₀.
+4. THE Detector_Plot SHALL default the chosen Nuclide to the parent with the most Decay_Events since t₀ and SHALL let the user choose any radioactive Nuclide present.
+5. WHEN the Decay_Clock factor changes, THE Detector_Plot SHALL re-anchor the Expected_Curve and mark the change on the time axis.
+6. THE Detector_Plot SHALL label the Expected_Curve with the Nuclide, its table half-life, the Decay_Clock factor, the shown half-life, and the Illustrative_Marker.
+7. WHILE no Geiger_Counter is placed, THE Detector_Plot SHALL state how to place one.
+8. FOR ALL sequences of Geiger_Counter hits, the plotted bins SHALL sum to the hits in their span, and FOR ALL Nuclides, factors, and anchors, the Expected_Curve SHALL fall by half over every T_shown (counting and decay-law property).
+
+### Requirement 47: Track Inspection
+
+**User Story:** As a student, I want to tap a track and read what made it, so that I can connect a track to its particle, its energy, and the decay or capture that produced it.
+
+#### Acceptance Criteria
+
+1. WHILE the Radiation_Analysis is in its Tracks mode or the Cloud_Chamber_View is on, WHEN the user taps within 24 CSS pixels of a visible Ionisation_Track and no atom lies within the atom pick radius, THE Sandbox_UI SHALL pick that track.
+2. WHEN a track is picked, THE Radiation_Analysis SHALL show the particle's kind, its initial kinetic energy, its path length in pm and as the equivalent air range at the Range_Scale, how it ended (stopped, escaped, annihilated, or captured), and its parent: a decay with its mode, Nuclides, and Q-value, a capture with its target and excitation energy, a source, or an interaction.
+3. THE Radiation_Analysis SHALL list the 50 most recent births, decays, and captures, newest first, and WHEN the user picks an entry, SHALL show that entry's details and highlight its track while the track is visible.
+4. WHILE a track is picked, THE Track_Renderer SHALL draw it highlighted at full opacity, including after its fade would have hidden it, until the user picks another track or closes the details.
+5. THE track details SHALL state the Range_Scale with the Illustrative_Marker and the particle's real CSDA range in dry air.
+6. THE event list and the track details SHALL be keyboard operable, with 44-by-44 CSS pixel targets and accessible names.
+7. FOR ALL Radiation_Delivery sequences, a picked particle's reported initial energy SHALL equal its Particle_Birth energy, and its reported parent SHALL be the event whose emitted-particle id range holds its id (linking property).
+
+### Requirement 48: Spectrum Mode of the Radiation Analysis
+
+**User Story:** As a student, I want the emission spectrum to be one view of the same analysis panel, so that I read energies, wavelengths, and lines in one place.
+
+#### Acceptance Criteria
+
+1. THE Spectrum_Readout SHALL be the Spectrum mode of the Radiation_Analysis, drawing photon intensity against wavelength from the photon records that the Energy_Histogram counts.
+2. WHEN the user activates the Spectrometer, THE Sandbox_UI SHALL open the Radiation_Analysis in its Spectrum mode for the scene or for the selected region.
+3. WHERE absorbed photons are published (Phase C), THE Spectrum mode SHALL draw emission and absorption as separate series.
+4. THE Spectrum mode and the Energy_Histogram SHALL share one accumulator, so that each photon is counted once in each view.

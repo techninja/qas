@@ -15,6 +15,16 @@ The work runs in five phases, each ending with a checkpoint that stops for the m
 - **Phase A follow-ups** (tasks 11–12, numbered 11 onward because 1–10 are used, run after checkpoint 2 and before Phase B). They add the Full_Tier of the Nuclide_Table, so every known nuclide is reachable; teaching reasons for unbound nuclides; Element_Display_Records for all 118 elements; Composition_Clouds that follow e and Z; and the composition docs with the "what if it fused" note. Checkpoint 12 closes them.
 - **Phase B additions** (tasks 3.17–3.34, listed after 3.16; the graph runs 3.17 first in Phase B). They add the Ionization_Table, so electron ops book real energies; Unbound_Breakup; nucleon particles; neutron and proton capture with the Coulomb barrier; charged-particle slowing-down and scattering; the cloud-chamber Track_Renderer, Photon_Rays and the photon energy palette; the Neutron_Source; and the iodine neutron-activation scene.
 
+**Post-checkpoint-4 revision.** The maintainer's feedback on Phase B adds **Phase B follow-ups** (task group 13, closed by checkpoint 14). They are numbered 13–14 because 1–12 are used, and the graph runs them after checkpoint 4 and before Phase C. They add:
+
+- the radiation sound: a Radiation_Channel with a timbre per particle kind and pitch from log energy, its budget and texture, decay motifs, transmutation glides, and review clips (Requirements 36–40);
+- any-Z placement: the kernel Z_Placement channel for the canvas-first-ui 118-element Element_Palette (Requirement 41);
+- the Decay_Speed_Control with its Auto_Clock (Requirement 42);
+- the Placement_Defaults and the superheavy_chain scene from ²⁹⁴Og (Requirement 43);
+- the Radiation_Analysis panel, with its Energy_Histogram, Detector_Plot and track inspection, fed by the Radiation_Delivery (Requirements 44–47).
+
+The not-started tasks 5.10, 5.11 and 7.6 and checkpoint 6 are amended so that the Spectrum_Readout is the Spectrum mode of the same panel (Requirement 48). The line limits stay a gate that checkpoint 14 applies, not a per-task check.
+
 Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and JavaScript ES modules in `scripts/` and `src/` (tests with `node --test` + `fast-check`, browser tests with web-test-runner). Every JS/CSS file added or changed passes `node scripts/spec.js imports` when its task completes (`#` import aliases; worker-scope files use relative imports). Keep modules small and split along real seams as you go. The line limits are the File_Size_Gate (code 150, tests 300, docs 500 lines; design Component 20): during a task a file over its limit is recorded as a flag in the task's as-built notes and the task continues, and each checkpoint, once the tests pass, decomposes every changed file that is over its limit before it commits. No task runs `node scripts/spec.js all`. Rust kernel files stay modular in the `physics::` layout.
 
 **Opt-in, byte-identical off (every task).** Every new process is gated by `State.subatomic`; while off, `state_hash`, the Golden_Test, and the Start_Hash_Manifest are byte-identical (Property 1). New scenes set the flag on and get their own golden baselines and manifest cells via `capture-start.js --add-new`. No task edits an existing KernelConfig_Preset, scene, or the realism-expansion parked physics.
@@ -355,10 +365,159 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - `docs/physics-subatomic-capture.md`: the Capture_Table and its channel caveat; 1/v; the Cross_Section_Scale; the Compound_Nucleus and the γ cascade; the Coulomb barrier and why thermal protons never fuse; the Szilard–Chalmers recoil; the slowing-down and scattering models; the Track_Renderer styles and fade; the photon palette and E = hc/λ; the exact-versus-illustrative split; and the roadmap link to D + T fusion
     - _Requirements: 25.5, 23.1, 23.2, 24.5_
 
-- [-] 4. Checkpoint - Phase B decay and particles
+- [x] 4. Checkpoint - Phase B decay and particles
   - The tritium, decay-chain and neutron-activation scenes run; the half-life and iodine-128 Target_Tests pass within tolerance; decay conserves nucleons, charge, momentum, and energy (Property 11); captures conserve them too (Property 25); the ledger closes (Property 14); electron ops book Ionization_Table energies; tracks fade, neutral particles leave none, and the Cloud_Chamber_View shows only tracks; the perf budgets hold with tracks on; the Geiger clicks; Golden_Test, Property 1, and the 15 Gate_Tests pass
   - Write the first Size_Record against checkpoint 12's sizes (design Component 14, "Size policy"): the Wasm_Build, each Reference_Table kernel and page copy, the Full_Tier JSON and the Lazy_Page_Data, each with its gzip size and growth. Flag a gzip total above its Size_Ceiling in the report and continue (Requirements 26.5, 26.6)
   - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 12 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 13. Phase B follow-ups (checkpoint 4 feedback)
+  - [-] 13.1 Record Particle_Births and deliver every frame's events
+    - Kernel: `physics/tracks.rs` gains the births buffer (`MAX_BIRTHS` 1024 × `BIRTH_STRIDE` 6: `[id, kind, ke_kev, x, y, z]`), `tracks::birth` called by `particles::spawn` after a successful spawn, and `TrackStats::birth_overflow`; `lib.rs` adds `get_particle_births` and `wasm_birth_len`, and `wasm_track_stats` appends the overflow
+    - CLI: `--births` prints the `PB` lines and adds `births=… birth_overflow=…` to the `[tracks]` line, only with the flag; `tests/alloc.rs` covers the step and `tests/support/layer_off.rs` adds "no Particle_Birth"
+    - Worker: the new `src/sim/simCoreEvents.js` collects, after every step, the births and the frame's `wasm_decay_log`, `wasm_capture_log` and `wasm_interact_log` rows, translating the slot column to the page id; `radiationDelivery` extends `trackDelivery` and is posted when any count is above 0; `simProtocolTracks.js` gains `BIRTH_STRIDE` and the per-Snapshot caps, with drops in `trackInfo.snapshotDropped`
+    - Parity: a `births` part in `scripts/parity/tracks.js` and the four legs (the Property 6 and 7 extension). Measure the worker step time on the perf harness and record it (design R12)
+    - Rebuild the Wasm, confirm that `capture-start.js --check` reports every existing cell unchanged, and record the sizes in the as-built notes
+    - Design Component 26, D24
+    - _Requirements: 44.3, 44.4, 44.5, 6.5_
+
+  - [ ]* 13.2 Write the property test for the Radiation_Delivery
+    - `scripts/parity/delivery.test.js`
+    - **Property 35: The Radiation_Delivery carries every frame's births and events exactly once**
+    - **Validates: Requirements 44.3, 44.4, 44.9**
+
+  - [~] 13.3 Add the Z_Placement channel
+    - Kernel: `atom_add.rs::place_z` validates before it writes (codes 3, 4, 6, 7, 8, 11 and 12, and the new 13 `noFreeSlot` and 14 `badInput`), takes the lowest free slot, places with `atom_add::place`, and sets the composition with `init_natural` for a Z with an Element_Table row and N omitted, else with `apply_label` and `derive`, whether the layer is on or off; `lib.rs::wasm_add_atom_z` returns the slot or −code
+    - CLI: the Commands_File `addAtom` entry (`protons`, `neutrons`, `x`, `y`, `z`, `vx`, `vy`, `vz`, `charge`, `tEff`) in `commands.rs`, applied before frame f + 1, with the `[add]` stderr line
+    - Worker: the new `src/sim/simCoreAddAtomZ.js` (`addAtomZ`, applied in `applyDue` and logged frame-stamped in the Commands_File spelling), merged into `simCore.js`; `simClient.addAtomZ` and `wasmBridgeCommands.js::wasmAddAtomZ`
+    - Parity: an `addAtom` branch in `scripts/parity/caseCommands.js` and a case generator (Z 1–118, N natural or a listed bound N, q −1 to +2); `wasm_add_atom` and `addAtom` are unchanged, and `capture-start.js --check` reports every existing cell unchanged
+    - Browser check: an Og placed by Z draws and is named by its Element_Display_Record with the Unsupported_Element label. Record the interface for the canvas-first-ui palette (design Component 23, OD22)
+    - Design Component 23, D25
+    - _Requirements: 41.1, 41.2, 41.3, 41.4, 41.5, 41.7, 41.8, 41.9_
+
+  - [ ]* 13.4 Write the property test for Z_Placement
+    - `wasm-kernel/tests/add_atom_z.rs`
+    - **Property 33: Z_Placement places a labelled atom and refuses invalid input unchanged**
+    - **Validates: Requirements 41.2, 41.3, 41.4, 41.6**
+
+  - [~] 13.5 Add the Decay_Speed_Control and the Auto_Clock
+    - Kernel: `decay::shortest` and `decay_modes::modelled_weight` (the channel weights without a β CDF), exported read-only as `wasm_decay_shortest`; the worker `decayInfo` read gains `shortest`
+    - Page: `src/sim/decaySpeed.js` (the presets, `autoClock`, `autoSend`), `src/sim/decaySpeedState.js` and `src/sim/decaySpeedControl.js`, mounted in the Inspector composition section through `inspectorCompPanel.js`; each choice sends one frame-stamped `decayScale` Command; the load defaults of OD19; the factor with its Illustrative_Marker and the shortest nuclide's shown half-life
+    - Update the tests that assumed a factor of 1 in atom_builder. Browser tests: the menu at 1024 × 768 and 768 × 1024, Auto retargeting along a placed ²⁹⁴Og chain, and "Scene" restoring tritium_decay's factor
+    - Design Component 24
+    - _Requirements: 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 42.7, 42.8, 9.4, 23.3_
+
+  - [ ]* 13.6 Write the property test for the Auto_Clock
+    - `src/sim/decaySpeed.test.js`, on the vendored Wasm_Build
+    - **Property 34: The Auto_Clock shows the shortest decaying half-life near 1 s**
+    - **Validates: Requirements 42.3, 42.4, 42.5, 42.6, 42.9**
+
+  - [~] 13.7 Add the Placement_Defaults and the superheavy_chain scene
+    - Tables: `scripts/tables/elements/placement.js` (the `abundant`, `measured` and `natural` rules over `reference/nuclides.full.v1.json`), called by `build.js` and `check.js`; the generated `src/data/elementsAll*.js` records gain `place: { n, a, reason }`, and the Inspector's nuclide tooltip shows the reason
+    - Kernel: `scenes.rs` `SUPERHEAVY_CHAIN_COMPONENTS` (12 `[294Og]`), the `superheavy_chain` SceneDef (Fill, a 1600 pm periodic cube, 298 K, γ 0.05, seed 313), and the `SCENE_LAYERS` entry (Decay_Clock 1.44·10¹¹, Range_Scale 10⁷); `tests/superheavy_chain.rs` with the chain example; `decay_scenes.rs`, `subatomic_flag.rs` and `catalog_smiles.rs` take the scene
+    - Catalog and gallery: the `experimentCatalogSubatomic.js` entry with its `decayClock` record and the Lab_Gallery card text of design Component 25; `capture-start.js --check --add-new` records the 132 new cells only
+    - Inspector: the note for a radioactive nuclide that is not a Decaying_Nuclide (`inspectorCompFull.js`), and the layer-off note beside the canvas-first-ui Subatomic toggle (OD20)
+    - Design Component 25
+    - _Requirements: 43.1, 43.2, 43.3, 43.4, 43.5, 43.6, 43.7, 43.8, 20.1, 20.3, 20.4_
+
+  - [ ]* 13.8 Write the property test for the Placement_Defaults
+    - `scripts/tables/elements/placement.test.js`
+    - **Property 39: Placement defaults are bound ground states chosen by their rule**
+    - **Validates: Requirements 43.1, 43.9**
+
+  - [ ]* 13.9 Write the property test for the superheavy chain
+    - `wasm-kernel/tests/superheavy_chain.rs` (the proptest beside task 13.7's example)
+    - **Property 40: The superheavy chain follows the Full_Tier**
+    - **Validates: Requirements 43.3**
+
+  - [~] 13.10 Add the Radiation_Channel and the particle voices
+    - `src/utils/audioChannels.js` gains `radiation: channel('events', 0.5)` after `geiger`; `audioMixerLabels.js`, `audioPrefs.js` and the migration follow; the new `audioRadiationMap.js` (bands and the Energy_Pitch_Map), `audioRadiationVoice.js` (the timbres and the Bell_Pair) and `audioRadiation.js` (the delivery reader); `src/pages/sandbox/sandboxAudioRadiation.js` subscribes to `onTrackDelivery` with the audio, layer and Soft_Start gates
+    - Node tests on the fake AudioContext: one voice per kind with its timbre, the Bell_Pair in place of two pings, no noise node, panning through `audioPan`, and the Geiger_Channel unchanged. Browser test `audio-mixer-radiation.test.js`: the row, the meter and the mute at both tablet viewports
+    - Design Component 21, D22
+    - _Requirements: 36.1, 36.2, 36.3, 36.4, 36.5, 36.6, 36.7, 36.8_
+
+  - [ ]* 13.11 Write the property test for the radiation pitch
+    - `src/utils/audioRadiationMap.test.js`
+    - **Property 30: Radiation pitch rises with energy within a kind**
+    - **Validates: Requirements 36.5, 36.9**
+
+  - [~] 13.12 Add the Radiation_Budget, the Radiation_Texture and the gates
+    - `src/utils/audioRadiationTexture.js` (the per-kind rate average with hysteresis, the three-partial texture and its level law); `audioRadiation.js` gains the priority, stealing and dropping; `sandboxAudioRadiation.js` gains the first-delivery rule and the Calm, Reset mix and audio-off gates
+    - An OfflineAudioContext render checks that a kind's RMS rises at most 6 dB from 20 to 2000 births per second
+    - Design Component 21
+    - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.5, 37.6, 37.7_
+
+  - [~] 13.13 Add the decay motifs and the transmutation sounds
+    - The new `src/utils/audioDecayMotif.js` (the motif table), `audioTransmute.js` (the Snapshot difference, the pairing with Decay_Events, the fold into the Transmutation_Band, the gesture plan and the strum beyond four) and `audioTransmuteVoice.js` (the glide with its Lift or Settle, the Isotope_Grace_Note); wired in `sandboxAudioRadiation.js`
+    - Node tests: one case per decay mode code, a free neutron's decay, a Composition_API +p and +n, a born and an erased atom, and a burst of 12 giving one strum
+    - Design Components 21 and 22, D23
+    - _Requirements: 38.1, 38.2, 38.3, 38.4, 38.5, 39.1, 39.2, 39.3, 39.4, 39.5, 39.6, 39.7_
+
+  - [ ]* 13.14 Write the property test for the budgets
+    - `src/utils/audioRadiationBudget.test.js`
+    - **Property 31: The radiation and transmutation budgets are never exceeded**
+    - **Validates: Requirements 36.2, 37.1, 37.2, 37.8, 38.5, 39.5**
+
+  - [ ]* 13.15 Write the property test for the transmutation sound
+    - `src/utils/audioTransmute.test.js`
+    - **Property 32: The transmutation sound follows the composition change**
+    - **Validates: Requirements 38.3, 39.1, 39.2, 39.3, 39.4, 39.7, 39.8**
+
+  - [~] 13.16 Add the radiation review clips
+    - `scripts/diag/audioClipsRadiation.js` (the synthetic deliveries and Snapshots on a seeded Poisson schedule); `audioClips.js` gains `radiation-kinds`, `radiation-rates`, `decay-motifs`, `transmutations` and `superheavy-chain`, written to `.check/audio-clips-radiation/` by default; `audioClipsScenes.js` records the superheavy_chain scene with its Radiation_Deliveries; `audioClipsReport.js` adds the radiation columns
+    - A clip test renders one synthetic clip twice and compares the bytes. Never start or stop the dev server
+    - Design Component 21
+    - _Requirements: 40.1, 40.2, 40.3, 40.4, 40.5, 40.6_
+
+  - [~] 13.17 Add the Radiation_Analysis panel, its store and the Track_Index
+    - `src/components/organisms/radiation-analysis/` (`radiation-analysis.js`, `radiationAnalysisTemplate.js`, `radiation-analysis.css`), a Floating_Panel with the Energy, Detector, Tracks and disabled Spectrum tabs, Freeze, the window choice and the Decay_Speed_Control (task 13.5's control)
+    - The `analysis` toggle in the Radiation group (`toolbarRadiation.js` `ANALYSIS_ITEM`, `toolbarContexts.js`, `uiIconsRadiation.js`, `toolbarText.js`), placed so the canvas-first-ui accordion groups can take it
+    - `src/sim/radiationStore.js` (the birth ring, `links`, the event list; subscribed only while the panel is open or the chamber view is on) and `src/sim/trackIndex.js` (kind, birth energy, vertices, path length, end, parent)
+    - Browser tests: the open and close, the layer-off message, no work while closed, and only `decayScale` sent
+    - Design Component 26, D27
+    - _Requirements: 44.1, 44.2, 44.6, 44.7, 44.8, 42.1_
+
+  - [~] 13.18 Add the Energy_Histogram
+    - `src/sim/radiationHistogram.js` (the 1/100-decade bins, the sliding window over the birth ring, Freeze) and `radiationHistogramDraw.js` (the log-energy axis, per-kind colours and dashes, the linear or log count axis, the line labels and β endpoint ticks, the Illustrative_Marker), shown in the panel's Energy mode
+    - Integration through the worker: the reference spectra of design Component 26 (tritium_decay, decay_chain, neutron_activation, superheavy_chain and the three sources), each line within one bin
+    - _Requirements: 45.1, 45.2, 45.3, 45.4, 45.5, 45.6, 45.7, 45.8_
+
+  - [ ]* 13.19 Write the property test for the Energy_Histogram
+    - `src/sim/radiationHistogram.test.js`
+    - **Property 36: The Energy_Histogram counts each birth once in its energy bin**
+    - **Validates: Requirements 45.1, 45.2, 45.9**
+
+  - [~] 13.20 Add the Detector_Plot
+    - `src/sim/radiationDetector.js` (the 120 bins of 60 frames from `onGeigerHit`, the anchor rule, R₀, the Expected_Curve) and `radiationDetectorDraw.js` (the plot, the clock-change marks, the labels, the no-detector state), shown in the panel's Detector mode; the source and Neutron_Source stop hooks feed the anchor
+    - Browser check: in neutron_activation, after the beam stops, the plotted rate follows the ¹²⁸I Expected_Curve (T_shown ≈ 5 s)
+    - _Requirements: 46.1, 46.2, 46.3, 46.4, 46.5, 46.6, 46.7_
+
+  - [ ]* 13.21 Write the property test for the Detector_Plot
+    - `src/sim/radiationDetector.test.js`
+    - **Property 37: Detector bins conserve hits and the Expected_Curve halves every shown half-life**
+    - **Validates: Requirements 46.1, 46.2, 46.8**
+
+  - [~] 13.22 Add track inspection
+    - `src/sim/trackPick.js` (atom first, then the nearest Track_Index segment within 24 CSS px) with the router hook in `sandboxFieldExplore.js` and `sandboxFieldRadiation.js`; `src/sim/rendererTracksPick.js` (the held highlight) called from `rendererTracks.js`; the Tracks mode's details card and its 50-row event list with a roving tab stop
+    - Browser tests: a tapped α track's details at the default Range_Scale, a pick in the chamber view, a pick from the list, the highlight held past the fade, keyboard operation with 44 px targets
+    - _Requirements: 47.1, 47.2, 47.3, 47.4, 47.5, 47.6_
+
+  - [ ]* 13.23 Write the property test for track inspection
+    - `src/sim/trackIndex.test.js`
+    - **Property 38: Track inspection reports the birth energy and the parent event**
+    - **Validates: Requirements 47.1, 47.7**
+
+  - [~] 13.24 Document the Phase B follow-ups
+    - The new `docs/physics-subatomic-sound.md` (the channel, the timbre and motif tables, the Energy_Pitch_Map, the budgets, the clips and how to render them) and `docs/physics-subatomic-analysis.md` (Z_Placement, the Placement_Default rule, the Decay_Speed_Control and the Auto_Clock, the superheavy chain and what is illustrative in it, the Radiation_Delivery, the panel's views); links from `docs/physics-subatomic-decay.md` and the README
+    - Mark every new illustrative quantity in the UI and in the docs' exact-versus-illustrative tables
+    - _Requirements: 25.5, 23.1, 23.2, 23.3_
+
+- [~] 14. Checkpoint - Phase B follow-ups
+  - Run `node scripts/test.js node|browser`, `cargo test --release --features cli`, `capture-start.js --check` (every existing cell unchanged; the 132 superheavy_chain cells new), `parity-presets.js baseline` and `--all --scenes superheavy_chain`, `scripts/parity/experiments.js`, the Gate_Tests (15/15), the elements table check, and the perf harness (knallgas_3d ≥ 57 fps and water_liquid ≥ 28.5 fps with the delivery and the radiation audio on)
+  - Render the radiation clips (`node scripts/diag/audioClips.js --clips=radiation-kinds,radiation-rates,decay-motifs,transmutations,superheavy-chain --calm`) for the maintainer and record their levels
+  - Live check on `/sandbox`: in atom_builder an Og placed with Auto runs ²⁹⁴Og → ²⁹⁰Lv → ²⁸⁶Fl → ²⁸²Cn with the motifs and glides, and ²⁸²Cn shows its fission note; the superheavy_chain card and its three α lines in the Energy_Histogram; tritium_decay's β⁻ continuum ending at 18.59 keV; neutron_activation's Detector_Plot after the beam stops against the ¹²⁸I curve; a tapped track's details; an Og placed with the layer off shows the decay-off note beside the Subatomic toggle
+  - Write the Size_Record against checkpoint 4's (design Component 14, "Size policy"), and flag a gzip total above its Size_Ceiling without failing (Requirements 26.5, 26.6)
+  - Apply the File_Size_Gate (code 150, tests 300, docs 500 lines) to the code, test and doc files in the codebase changed since checkpoint 4 (not `.check/`) and decompose every file over its limit before committing. The gate runs here, not per task (Requirements 25.6–25.8)
+  - Report the open decisions OD19–OD26 to the maintainer. Commit in logical commits that stage explicit paths, and push without force. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 5. Phase C: Photons and excitation
   - [~] 5.1 Build the Spectral_Table
@@ -404,13 +563,16 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 18: Annihilation produces two opposite 511 keV photons**
     - **Validates: Requirements 12.7**
 
-  - [~] 5.10 Add the Spectrum_Readout, the Spectrometer tool, and the flame scene
-    - `src/sim/spectrumReadout.js` accumulates emitted wavelengths (intensity vs wavelength) per OD4; the Spectrometer opens it; `scenes.rs` `flame_sodium` scene with its catalog entry and gallery card; `capture-start.js --add-new`
-    - _Requirements: 14.5, 15.3, 17.6, 20.1, 20.3_
+  - [~] 5.10 Add the Spectrum mode of the Radiation_Analysis, the Spectrometer tool, and the flame scene
+    - Amended after checkpoint 4: the Spectrum_Readout is the Radiation_Analysis panel's Spectrum mode (task 13.17, design Component 26), not a separate panel or `spectrumReadout.js`
+    - The mode reads the photon births of `src/sim/radiationStore.js`, the accumulator the Energy_Histogram already uses, and draws intensity against wavelength (λ = hc/E, the `particlePalette.js` constant) with the visible-colour strip, per OD4. Emitted photons and, from task 5.6 on, absorbed photons (`PR_ABSORBED` rays) are separate series. Extend Property 36's test to the wavelength view, so each photon counts once in each view
+    - The Spectrometer tool in the Radiation context opens the panel in Spectrum mode for the scene, or for a region dragged on the canvas
+    - `scenes.rs` `flame_sodium` scene with its catalog entry and gallery card; `capture-start.js --add-new`
+    - _Requirements: 14.5, 15.3, 17.6, 20.1, 20.3, 48.1, 48.2, 48.3, 48.4_
 
   - [~] 5.11 Add emission-line audio tones
-    - a visible emission line plays a tone whose pitch follows the element's Element_Note scale or the line wavelength, voice-budgeted, Soft_Start and Calm_Preset applied
-    - _Requirements: 19.3_
+    - Amended after checkpoint 4: the tones play on the Radiation_Channel through task 13.10's voice path. A visible or ultraviolet photon, which the Energy_Pitch_Map holds at C4 below 1 keV, takes a pitch from the element's Element_Note or from the line wavelength (Req 19.3). The pitch is quantised, shares the Radiation_Budget and the Radiation_Texture of task 13.12, and follows the Soft_Start and the Calm_Preset; extend Property 30's test to the optical band
+    - _Requirements: 19.3, 36.5, 37.1_
 
   - [~] 5.12 Register the Phase C validation and parity
     - `scripts/validate/tests/subC.js`: Balmer-line, photoelectric-threshold, Compton-shift, and 511 keV annihilation Target_Tests; parity extended to the Phase C scenes; the 15 Gate_Tests stay green
@@ -422,8 +584,8 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
 
 - [~] 6. Checkpoint - Phase C photons and excitation
   - Flame colours and emission spectra appear; the Balmer, photoelectric-threshold, Compton-shift, and annihilation Target_Tests pass within tolerance; excitation conserves energy (Property 20); the knallgas flash does not change its MD trajectory; Golden_Test, Property 1, and the 15 Gate_Tests pass
-  - Write the Size_Record against checkpoint 4's (design Component 14, "Size policy"), adding the Spectral_Table, and flag a gzip total above its Size_Ceiling without failing (Requirements 26.5, 26.6)
-  - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 4 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
+  - Write the Size_Record against checkpoint 14's (design Component 14, "Size policy"), adding the Spectral_Table, and flag a gzip total above its Size_Ceiling without failing (Requirements 26.5, 26.6)
+  - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 14 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 7. Phase D: Electrons and X-rays
   - [~] 7.1 Build the Xray_Table
@@ -449,8 +611,8 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Validates: Requirements 16.6**
 
   - [~] 7.6 Add the X-ray-tube scene and the spectrometer display
-    - `scenes.rs` `xray_tube` (electron beam onto a target, `subatomic: true`) with its catalog entry and gallery card; the Spectrometer shows the bremsstrahlung continuum and the characteristic lines; the non-visible palette labels X-ray photons; `capture-start.js --add-new`
-    - _Requirements: 16.4, 16.5, 18.2, 20.1, 20.3_
+    - `scenes.rs` `xray_tube` (electron beam onto a target, `subatomic: true`) with its catalog entry and gallery card; the Spectrometer opens the Radiation_Analysis Spectrum mode (task 5.10, amended after checkpoint 4), which shows the bremsstrahlung continuum and the characteristic lines, and the Energy_Histogram shows the same photons on its energy axis; the non-visible palette labels X-ray photons; `capture-start.js --add-new`
+    - _Requirements: 16.4, 16.5, 18.2, 20.1, 20.3, 48.1_
 
   - [~] 7.7 Register the Phase D validation and parity
     - `scripts/validate/tests/subD.js`: the Moseley Kα-trend Target_Test; parity extended to the X-ray scenes; the 15 Gate_Tests stay green
@@ -508,6 +670,14 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
   - *What stays.* Large page data stays lazily loaded, and the kernel keeps its zero-copy table reads.
   - *Deferred.* Hosting (compressed transfer with gzip or brotli, and long-cache headers) belongs to deployment and has no task here (design Future Work, "Deferred note: hosting").
   - *Amended tasks.* The not-started tasks 3.17 and 3.22 and the checkpoints 4, 6, 8 and 10. No completed task (1.x, 2, 11.x, 12) changed, and no task, requirement or property number changed.
+- **Post-checkpoint-4 revision** (Requirements 36–48, design Components 21–26, Properties 30–40, OD19–OD26):
+  - *Placement.* Tasks 13–14 are numbered 13 onward because 1–12 are used. The graph runs them after checkpoint 4 and before Phase C, and it sets their order: the list groups each property test under its feature, while the graph runs, for example, the audio task 13.10 beside the kernel task 13.3. Each wave holds at most one task that rebuilds the Wasm_Build (13.1, 13.3, 13.5, 13.7), and no task in that wave reads the vendored build or the CLI binary.
+  - *Kernel tasks.* 13.1 (Particle_Births), 13.3 (Z_Placement), 13.5 (the read-only shortest-half-life query) and 13.7 (the superheavy_chain scene) are additive. Every existing trajectory, Golden_Test output and Start_Hash_Manifest cell stays byte-identical; only the scene's 132 cells are new. `wasm_add_atom` is not changed.
+  - *UI-only tasks.* 13.10–13.24, apart from the page parts of 13.3, 13.5 and 13.7.
+  - *Coordination with canvas-first-ui.* Its 118-element Element_Palette calls `addAtomZ` with the `place` records of task 13.7 for every Z outside the 16 page elements (OD22). Its Inspector Subatomic toggle hosts task 13.7's layer-off note (OD20). Its accordion groups and View group may move the Cloud_Chamber_View toggle; task 13.17's Analysis control stays in the Radiation group.
+  - *Amended tasks.* The not-started 5.10 (the Spectrum mode of the Radiation_Analysis), 5.11 (emission tones on the Radiation_Channel), 7.6 (the Spectrometer opens that mode) and checkpoint 6 (sizes and the gate since checkpoint 14). No completed task changed (1.x, 2, 11.x, 12, the completed 3.x and 4), and no task, requirement or property number changed.
+  - *Properties.* Numbering continues at 30. Z_Placement and Particle_Birth parity extend Properties 6 and 7, and task 5.10 extends Property 36.
+  - *Line limits.* Checkpoint 14 applies the File_Size_Gate. A file over its limit during a group 13 task is a flag in its as-built notes, not a blocker (Requirements 25.6–25.8).
 
 ## Task Dependency Graph
 
@@ -565,29 +735,40 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     { "id": 48, "tasks": ["3.15"] },
     { "id": 49, "tasks": ["3.16", "3.34"] },
     { "id": 50, "tasks": ["4"] },
-    { "id": 51, "tasks": ["5.1"] },
-    { "id": 52, "tasks": ["5.2"] },
-    { "id": 53, "tasks": ["5.3", "5.4"] },
-    { "id": 54, "tasks": ["5.5"] },
-    { "id": 55, "tasks": ["5.6"] },
-    { "id": 56, "tasks": ["5.7", "5.8", "5.9"] },
-    { "id": 57, "tasks": ["5.10"] },
-    { "id": 58, "tasks": ["5.11"] },
-    { "id": 59, "tasks": ["5.12"] },
-    { "id": 60, "tasks": ["5.13"] },
-    { "id": 61, "tasks": ["6"] },
-    { "id": 62, "tasks": ["7.1"] },
-    { "id": 63, "tasks": ["7.2"] },
-    { "id": 64, "tasks": ["7.3"] },
-    { "id": 65, "tasks": ["7.4"] },
-    { "id": 66, "tasks": ["7.5"] },
-    { "id": 67, "tasks": ["7.6"] },
-    { "id": 68, "tasks": ["7.7"] },
-    { "id": 69, "tasks": ["7.8"] },
-    { "id": 70, "tasks": ["7.9"] },
-    { "id": 71, "tasks": ["8"] },
-    { "id": 72, "tasks": ["9.1"] },
-    { "id": 73, "tasks": ["10"] }
+    { "id": 51, "tasks": ["13.1"] },
+    { "id": 52, "tasks": ["13.3", "13.10"] },
+    { "id": 53, "tasks": ["13.2", "13.4", "13.11", "13.12"] },
+    { "id": 54, "tasks": ["13.5", "13.13"] },
+    { "id": 55, "tasks": ["13.7", "13.14", "13.15"] },
+    { "id": 56, "tasks": ["13.6", "13.8", "13.9", "13.17"] },
+    { "id": 57, "tasks": ["13.16", "13.18"] },
+    { "id": 58, "tasks": ["13.19", "13.20"] },
+    { "id": 59, "tasks": ["13.21", "13.22"] },
+    { "id": 60, "tasks": ["13.23", "13.24"] },
+    { "id": 61, "tasks": ["14"] },
+    { "id": 62, "tasks": ["5.1"] },
+    { "id": 63, "tasks": ["5.2"] },
+    { "id": 64, "tasks": ["5.3", "5.4"] },
+    { "id": 65, "tasks": ["5.5"] },
+    { "id": 66, "tasks": ["5.6"] },
+    { "id": 67, "tasks": ["5.7", "5.8", "5.9"] },
+    { "id": 68, "tasks": ["5.10"] },
+    { "id": 69, "tasks": ["5.11"] },
+    { "id": 70, "tasks": ["5.12"] },
+    { "id": 71, "tasks": ["5.13"] },
+    { "id": 72, "tasks": ["6"] },
+    { "id": 73, "tasks": ["7.1"] },
+    { "id": 74, "tasks": ["7.2"] },
+    { "id": 75, "tasks": ["7.3"] },
+    { "id": 76, "tasks": ["7.4"] },
+    { "id": 77, "tasks": ["7.5"] },
+    { "id": 78, "tasks": ["7.6"] },
+    { "id": 79, "tasks": ["7.7"] },
+    { "id": 80, "tasks": ["7.8"] },
+    { "id": 81, "tasks": ["7.9"] },
+    { "id": 82, "tasks": ["8"] },
+    { "id": 83, "tasks": ["9.1"] },
+    { "id": 84, "tasks": ["10"] }
   ]
 }
 ```
