@@ -450,6 +450,28 @@ mod wasm_api {
         })
     }
 
+    /// Z_Placement (subatomic task 13.3, Req 41; design Component 23): add
+    /// one atom from its proton count `protons`, neutron count `neutrons`
+    /// (−1: Natural_Mode, the natural nuclide of Z) and net integer charge
+    /// `charge`, at the lowest free slot, with its element, force-field
+    /// columns, mass and Atom_Composition derived now, layer on or off
+    /// (`atom_add::place_z`). Returns the slot, or −code with nothing
+    /// changed: 14 a non-finite position, velocity or `t_eff` or a neutron
+    /// count below −1, 3 Z < 1, 4 Z above 118, 8 an N outside the listed
+    /// ground states of Z, 11 a listed Particle_Unbound_Nuclide, 6 a charge
+    /// above Z, 7 more than 255 electrons, 12 an Unbound_Anion, 13 no free
+    /// slot. `wasm_add_atom` is unchanged.
+    #[wasm_bindgen]
+    pub fn wasm_add_atom_z(
+        x: f64, y: f64, z: f64,
+        vx: f64, vy: f64, vz: f64,
+        protons: u32, neutrons: i32, charge: i32,
+        t_eff: f64,
+    ) -> f64 {
+        let a = atom_add::NewAtomZ { pos: [x, y, z], vel: [vx, vy, vz], z: protons, n: neutrons, q: charge, t_eff };
+        STATE.with(|s| atom_add::place_z(&mut s.borrow_mut(), &a).map_or_else(|e| -(e.code() as f64), |slot| slot as f64))
+    }
+
     #[wasm_bindgen]
     pub fn wasm_remove_atom(slot: usize) {
         STATE.with(|s| {

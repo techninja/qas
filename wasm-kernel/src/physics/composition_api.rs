@@ -153,34 +153,41 @@ pub enum CompError {
     /// e would exceed 255 (the `Composition::ne` range).
     NeOverflow = 7,
     /// Tasks 11.3–11.4: the new (Z, N) was outside the listed ground-state N
-    /// range of its Z. Not returned since task 3.19 (Unbound_Breakup); the
-    /// code stays reserved.
+    /// range of its Z. No op returns it since task 3.19 (Unbound_Breakup);
+    /// Z_Placement (task 13.3) does, for an explicit N outside that range.
     NoNuclide = 8,
     /// The Subatomic_Layer is off (`tickle` only).
     LayerOff = 9,
     /// `st.pending_ops` is full (`tickle` only; counted).
     QueueFull = 10,
     /// Task 11.4: the new (Z, N) was a listed Particle_Unbound_Nuclide such
-    /// as ⁴H. Not returned since task 3.19 (Unbound_Breakup); the code stays
-    /// reserved.
+    /// as ⁴H. No op returns it since task 3.19 (Unbound_Breakup);
+    /// Z_Placement (task 13.3) does, in both layer states.
     Unbound = 11,
     /// +e would make an Unbound_Anion: charge −2 or lower, or the anion of an
     /// element the Ionization_Table lists as unbound, such as N⁻ (task 3.17,
     /// Req 30.7; `ionization::makes_unbound_anion`).
     UnboundAnion = 12,
+    /// Z_Placement only (task 13.3, Req 41.4; `atom_add::place_z`): every
+    /// atom slot is taken. `wasm_add_atom` overwrites slot 0 then; the
+    /// Z_Placement channel refuses.
+    NoFreeSlot = 13,
+    /// Z_Placement only (task 13.3): a non-finite position, velocity or
+    /// local temperature, or a neutron count below −1 (`N_NATURAL`).
+    BadInput = 14,
 }
 
 impl CompError {
-    pub const ALL: [CompError; 12] = [CompError::BadSlot, CompError::BadOp, CompError::ZBelowOne,
+    pub const ALL: [CompError; 14] = [CompError::BadSlot, CompError::BadOp, CompError::ZBelowOne,
         CompError::ZAboveMax, CompError::NNegative, CompError::NeNegative, CompError::NeOverflow,
         CompError::NoNuclide, CompError::LayerOff, CompError::QueueFull, CompError::Unbound,
-        CompError::UnboundAnion];
+        CompError::UnboundAnion, CompError::NoFreeSlot, CompError::BadInput];
     pub fn code(self) -> u8 { self as u8 }
     pub fn from_code(code: u8) -> Option<CompError> { CompError::ALL.into_iter().find(|e| e.code() == code) }
     /// The name the CLI prints and the worker returns (`badSlot`, `zBelowOne`, …).
     pub fn name(self) -> &'static str {
         ["badSlot", "badOp", "zBelowOne", "zAboveMax", "nNegative", "neNegative", "neOverflow",
-         "noNuclide", "layerOff", "queueFull", "unbound", "unboundAnion"][self as usize - 1]
+         "noNuclide", "layerOff", "queueFull", "unbound", "unboundAnion", "noFreeSlot", "badInput"][self as usize - 1]
     }
 }
 
@@ -537,11 +544,14 @@ mod tests {
             assert_eq!((a.0 + b.0, a.1 + b.1, a.2 + b.2), (0, 0, 0));
         }
         assert_eq!((Op::from_code(6), Op::parse("e"), Op::parse("+E")), (None, None, None));
-        assert_eq!(CompError::ALL.map(CompError::code), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+        assert_eq!(CompError::ALL.map(CompError::code), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
         for e in CompError::ALL { assert_eq!(CompError::from_code(e.code()), Some(e)); }
         assert_eq!((CompError::from_code(0), CompError::NoNuclide.name()), (None, "noNuclide"));
         assert_eq!((CompError::from_code(11), CompError::Unbound.name()), (Some(CompError::Unbound), "unbound"));
-        assert_eq!((CompError::from_code(13), CompError::UnboundAnion.name()), (None, "unboundAnion"));
+        assert_eq!(CompError::UnboundAnion.name(), "unboundAnion");
+        // Task 13.3: the two Z_Placement codes.
+        assert_eq!([CompError::NoFreeSlot.name(), CompError::BadInput.name()], ["noFreeSlot", "badInput"]);
+        assert_eq!(CompError::from_code(15), None);
         assert_eq!([Cause::User, Cause::Decay].map(Cause::name), ["user", "decay"]);
     }
 

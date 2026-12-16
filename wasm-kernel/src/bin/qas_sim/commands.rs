@@ -127,6 +127,25 @@
 //! frame <f> <kind>: <reason>`; a full buffer drops the rest of a burst
 //! silently and counts them in the `[particles]` line's `dropped`.
 //!
+//! An `addAtom` entry places one atom by proton count (Z_Placement,
+//! subatomic-expansion task 13.3, Req 41.5; `atom_add::place_z`, the
+//! `wasm_add_atom_z` call behind the worker `addAtomZ` command, which logs
+//! its placements in this spelling). `"z"` is the coordinate, as in the
+//! `particle` entry, so the counts are `protons` and `neutrons`; `neutrons`
+//! (−1, Natural_Mode), the velocity (0), `charge` (0) and `tEff` (298 K) are
+//! optional, the position is required:
+//!
+//! ```json
+//! [{"atFrame": 12, "type": "addAtom", "protons": 118, "neutrons": 176, "x": 900, "y": 600, "z": 0,
+//!   "vx": 0, "vy": 0, "vz": 0, "charge": 0, "tEff": 298}]
+//! ```
+//!
+//! `protons` is an unsigned 32-bit integer and `neutrons` and `charge` are
+//! 32-bit integers; the kernel decides the rest. Every entry prints
+//! `[add] frame=<f> slot=<s> z=<Z> n=<N> q=<q> code=<c>` to stderr: the slot
+//! and code 0, or slot −1 and the refusal code (`CompError`: 3, 4, 6, 7, 8,
+//! 11, 12, 13 `noFreeSlot`, 14 `badInput`), with nothing placed.
+//!
 //! A command with `atFrame: f` is applied after `f` frames, before frame
 //! f+1 is stepped and before a `--spark-at f` ignition; commands of the same
 //! frame apply in file order. This is the order of `simCore.js` (due
@@ -136,6 +155,7 @@
 //! matching `wasm_*` export.
 use super::single::LoadedScene;
 use serde_json::Value;
+use wasm_kernel::physics::atom_add::{self, NewAtomZ};
 use wasm_kernel::physics::composition_api::{self, Op};
 use wasm_kernel::physics::particles::{self, Kind, Spawn};
 use wasm_kernel::physics::beam::{self, Beam, Spectrum};
@@ -176,6 +196,8 @@ pub enum Command {
     Particle(Spawn),
     /// `wasm_emit_nucleon(...)`: a burst of neutrons or protons (subatomic task 3.32).
     Beam(Beam),
+    /// `wasm_add_atom_z(...)`: one atom by proton count (Z_Placement, subatomic task 13.3).
+    AddAtom(NewAtomZ),
 }
 
 /// A command and the frame it applies at.
@@ -280,6 +302,28 @@ fn nucleon_beam(e: &Value, i: usize) -> Result<Beam, String> {
     Ok(Beam { kind, pos: v(["x", "y", "z"])?, dir: v(["dx", "dy", "dz"])?, spectrum, ke_kev, count })
 }
 
+/// An `addAtom` entry (task 13.3): `protons` an unsigned 32-bit integer,
+/// `neutrons` and `charge` 32-bit integers (−1 and 0 when absent), a finite
+/// position, and a finite velocity and `tEff` (0 and 298 when absent).
+fn add_atom(e: &Value, i: usize) -> Result<NewAtomZ, String> {
+    let any = |_: f64| true;
+    let opt = |k: &str, d: f64| if e.get(k).is_some() { num(e, k, i, any) } else { Ok(d) };
+    let int = |k: &str, d: i32| match e.get(k) {
+        None => Ok(d),
+        Some(v) => v.as_i64().and_then(|x| i32::try_from(x).ok()).ok_or_else(|| bad(i, &format!("'{k}' must be a 32-bit integer"))),
+    };
+    let z = e.get("protons").and_then(Value::as_u64).and_then(|p| u32::try_from(p).ok())
+        .ok_or_else(|| bad(i, "'protons' must be an unsigned 32-bit integer"))?;
+    Ok(NewAtomZ {
+        pos: [num(e, "x", i, any)?, num(e, "y", i, any)?, num(e, "z", i, any)?],
+        vel: [opt("vx", 0.0)?, opt("vy", 0.0)?, opt("vz", 0.0)?],
+        z,
+        n: int("neutrons", -1)?,
+        q: int("charge", 0)?,
+        t_eff: opt("tEff", 298.0)?,
+    })
+}
+
 /// Parse a command list, stable-sorted by frame (file order within a frame).
 pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
     let v: Value = serde_json::from_str(json).map_err(|e| format!("--commands: JSON parse error: {e}"))?;
@@ -316,9 +360,10 @@ pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
             Some("rangeScale") => Command::RangeScale(num(e, "scale", i, |x| x >= 0.0)?),
             Some("particle") => Command::Particle(particle(e, i)?),
             Some("emitNucleon") => Command::Beam(nucleon_beam(e, i)?),
+            Some("addAtom") => Command::AddAtom(add_atom(e, i)?),
             other => return Err(bad(i, &format!(
                 "unknown type {other:?} (bath, gamma, config, spark, trap, impulse, tickle, subatomic, decayScale, \
-                 crossSectionScale, rangeScale, particle, emitNucleon)"))),
+                 crossSectionScale, rangeScale, particle, emitNucleon, addAtom)"))),
         };
         out.push(Timed { frame, cmd });
     }
@@ -361,8 +406,12 @@ pub fn load(path: &str) -> Result<Vec<Timed>, String> {
 }
 
 /// Apply one command to the run state. Returns the stderr line of a rejected
-/// tickle or particle, else None.
+/// tickle or particle, and of every `addAtom` (`[add]`), else None.
 pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<String> {
+    if let Command::AddAtom(a) = cmd {
+        let (slot, code) = atom_add::place_z(st, a).map_or_else(|e| (-1, e.code()), |s| (s as i64, 0));
+        return Some(format!("[add] frame={} slot={slot} z={} n={} q={} code={code}", st.frame_count, a.z, a.n, a.q));
+    }
     if let Command::Tickle { slot, op } = cmd {
         let e = composition_api::tickle(st, *slot, *op).err()?;
         return Some(format!("[tickle] frame {} slot {slot} {}: {}", st.frame_count, op.name(), e.name()));
@@ -393,7 +442,7 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         Command::DecayScale(s) => { decay::set_scale(st, *s); }
         Command::CrossSectionScale(k) => { capture::set_scale(st, *k); }
         Command::RangeScale(r) => { stopping::set_range_scale(st, *r); }
-        Command::Tickle { .. } | Command::Particle(_) | Command::Beam(_) => {}
+        Command::Tickle { .. } | Command::Particle(_) | Command::Beam(_) | Command::AddAtom(_) => {}
     }
     None
 }
@@ -683,6 +732,42 @@ mod tests {
         assert_eq!(apply(&mut st, &scene, &tick), None);
         apply(&mut st, &scene, &Command::Subatomic(false));
         assert_eq!((st.subatomic, st.n_pending), (false, 0));
+    }
+
+    /// subatomic-expansion task 13.3: an `addAtom` entry parses the worker's
+    /// logged shape (the counts spelled out, the defaults −1, 0, 0, 298), a
+    /// malformed one names its entry, and `apply` places through
+    /// `atom_add::place_z` with the layer off and prints the `[add]` line,
+    /// the slot or the refusal code.
+    #[test]
+    fn add_atom_entries_place_by_proton_count() {
+        let c = parse(r#"[{"atFrame":3,"type":"addAtom","protons":118,"neutrons":176,"x":900,"y":600,"z":0,
+                          "vx":0.5,"vy":0,"vz":-1,"charge":1,"tEff":500,"id":42},
+                         {"atFrame":1,"type":"addAtom","protons":54,"x":100,"y":200,"z":-5}]"#).unwrap();
+        let og = NewAtomZ { pos: [900.0, 600.0, 0.0], vel: [0.5, 0.0, -1.0], z: 118, n: 176, q: 1, t_eff: 500.0 };
+        let xe = NewAtomZ { pos: [100.0, 200.0, -5.0], vel: [0.0; 3], z: 54, n: -1, q: 0, t_eff: 298.0 };
+        assert_eq!(c, vec![Timed { frame: 1, cmd: Command::AddAtom(xe) }, Timed { frame: 3, cmd: Command::AddAtom(og) }]);
+        let base = r#""type":"addAtom","x":0,"y":0,"z":0"#;
+        for bad in [format!(r#"[{{"atFrame":1,{base}}}]"#), format!(r#"[{{"atFrame":1,{base},"protons":-1}}]"#),
+                    format!(r#"[{{"atFrame":1,{base},"protons":1.5}}]"#), format!(r#"[{{"atFrame":1,{base},"protons":4294967296}}]"#),
+                    format!(r#"[{{"atFrame":1,{base},"protons":1,"neutrons":0.5}}]"#),
+                    format!(r#"[{{"atFrame":1,{base},"protons":1,"charge":"1"}}]"#),
+                    format!(r#"[{{"atFrame":1,{base},"protons":1,"charge":2147483648}}]"#),
+                    format!(r#"[{{"atFrame":1,{base},"protons":1,"tEff":null}}]"#),
+                    r#"[{"atFrame":1,"type":"addAtom","protons":1,"x":0,"y":0}]"#.into()] {
+            assert!(parse(&bad).unwrap_err().starts_with("--commands: entry 0: '"), "{bad}");
+        }
+        let (mut st, scene) = knallgas();
+        assert!(!st.subatomic, "knallgas loads with the layer off");
+        let n = st.n_atoms;
+        assert_eq!(apply(&mut st, &scene, &Command::AddAtom(og)).unwrap(), format!("[add] frame=0 slot={n} z=118 n=176 q=1 code=0"));
+        assert_eq!((st.n_atoms, st.comp.z[n], st.comp.n[n], st.comp.ne[n], st.comp.unsupported[n]), (n + 1, 118, 176, 117, true));
+        let refused = NewAtomZ { z: 1, n: 3, ..og };
+        assert_eq!(apply(&mut st, &scene, &Command::AddAtom(refused)).unwrap(), "[add] frame=0 slot=-1 z=1 n=3 q=1 code=11");
+        step_frame_inner(&mut st);
+        let line = apply(&mut st, &scene, &Command::AddAtom(xe)).unwrap();
+        assert_eq!(line, format!("[add] frame=1 slot={} z=54 n=-1 q=0 code=0", n + 1));
+        assert_eq!(st.n_atoms, n + 2);
     }
 
     /// Fresh knallgas and its scene, as `build_state` loads a built-in id.

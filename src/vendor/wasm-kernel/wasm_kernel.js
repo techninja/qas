@@ -244,6 +244,35 @@ export function wasm_add_atom(x, y, z, vx, vy, vz, mass, charge, el_idx, t_eff) 
 }
 
 /**
+ * Z_Placement (subatomic task 13.3, Req 41; design Component 23): add
+ * one atom from its proton count `protons`, neutron count `neutrons`
+ * (−1: Natural_Mode, the natural nuclide of Z) and net integer charge
+ * `charge`, at the lowest free slot, with its element, force-field
+ * columns, mass and Atom_Composition derived now, layer on or off
+ * (`atom_add::place_z`). Returns the slot, or −code with nothing
+ * changed: 14 a non-finite position, velocity or `t_eff` or a neutron
+ * count below −1, 3 Z < 1, 4 Z above 118, 8 an N outside the listed
+ * ground states of Z, 11 a listed Particle_Unbound_Nuclide, 6 a charge
+ * above Z, 7 more than 255 electrons, 12 an Unbound_Anion, 13 no free
+ * slot. `wasm_add_atom` is unchanged.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} z
+ * @param {number} vx
+ * @param {number} vy
+ * @param {number} vz
+ * @param {number} protons
+ * @param {number} neutrons
+ * @param {number} charge
+ * @param {number} t_eff
+ * @returns {number}
+ */
+export function wasm_add_atom_z(x, y, z, vx, vy, vz, protons, neutrons, charge, t_eff) {
+    const ret = wasm.wasm_add_atom_z(x, y, z, vx, vy, vz, protons, neutrons, charge, t_eff);
+    return ret;
+}
+
+/**
  * Add a velocity impulse to a single atom by slot (pm/fs).
  * @param {number} slot
  * @param {number} dvx

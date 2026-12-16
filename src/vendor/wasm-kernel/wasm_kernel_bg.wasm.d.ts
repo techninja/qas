@@ -20,6 +20,7 @@ export const step_frame: () => number;
 export const transitions_len: () => number;
 export const transitions_ptr: () => number;
 export const wasm_add_atom: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
+export const wasm_add_atom_z: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
 export const wasm_add_impulse: (a: number, b: number, c: number) => void;
 export const wasm_atoms_born: () => number;
 export const wasm_birth_len: () => number;
