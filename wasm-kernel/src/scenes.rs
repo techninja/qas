@@ -592,6 +592,15 @@ pub const NA_I2: usize = 8;
 static NEUTRON_ACTIVATION_COMPONENTS: &[Component] = &[
     Component{smiles:"[127I][127I]",count:NA_I2,charges:&[],bond_de:&[151.0]},
 ];
+// superheavy_chain (task 13.7, Req 43.5, OD23): 12 ²⁹⁴Og atoms as a gas in a
+// 1600 pm periodic cube. ²⁹⁴Og (0.7 ms, α) → ²⁹⁰Lv (9 ms, α) → ²⁸⁶Fl (130
+// ms; α 59 %, its 41 % fission dropped, `DF_RENORMALISED`) → ²⁸²Cn, which
+// never decays here: its one measured mode is fission (OD9). All four are
+// Full_Tier only (ground state to ground state, `DF_ILLUSTRATIVE`) and have
+// no Element_Table row, so they stay on the inert Unsupported_Fallback.
+static SUPERHEAVY_CHAIN_COMPONENTS: &[Component] = &[
+    Component{smiles:"[294Og]",count:12,charges:&[],bond_de:&[]},
+];
 /// The neutron_activation scene's moderated source (task 3.33): one thermal
 /// neutron (a Maxwellian flux at the bath temperature, `beam::Spectrum`)
 /// every `every` frames (1.33 a second at 1×) from a point in the left pad,
@@ -650,6 +659,12 @@ pub static SCENE_LAYERS: &[SceneLayer] = &[
     // thermal neutron passing within 100 pm of an ¹²⁷I p = 0.86 at 25.3 meV
     // (0.75 at the flux mean 2kT): a capture every few seconds.
     SceneLayer{id:"neutron_activation",decay_scale:3.33e15,range_scale:Some(0.0),xs_scale:Some(1e8)},
+    // ²⁸⁶Fl t½ 130 ms ÷ 1.44·10¹¹ = 602 frames: 10.0 s at 1×; ²⁹⁰Lv 41.7
+    // frames (0.69 s) and ²⁹⁴Og 3.24 frames (0.054 s, a decay chance of 0.19
+    // a frame). Range_Scale 10⁷, as decay_chain: the 10–12 MeV α ranges run
+    // past the 2771 pm box diagonal, so each α leaves the box instead of
+    // stopping as a He²⁺ atom that heats the gas.
+    SceneLayer{id:"superheavy_chain",decay_scale:1.44e11,range_scale:Some(1e7),xs_scale:None},
 ];
 
 /// The load-time Subatomic_Layer parameters of scene `id`, if it has any.
@@ -975,6 +990,14 @@ pub static SCENES: &[SceneDef] = &[
         width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,subatomic:true,
         ignition:Ignition::Beam(NEUTRON_ACTIVATION_BEAM),
         geometry:Geometry::Fill{components:NEUTRON_ACTIVATION_COMPONENTS,min_sep_pm:150.0,seed:325}},
+    // The superheavy α chain (task 13.7, Req 43.5, OD23): 12 ²⁹⁴Og in the
+    // decay scenes' 1600 pm periodic cube (pad 100), 298 K, γ 0.05, no
+    // ignition, ≥ 300 pm between atoms, and its own Decay_Clock and
+    // Range_Scale (`SCENE_LAYERS`).
+    SceneDef{id:"superheavy_chain",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
+        width_pm:1600.0,height_pm:1600.0,depth_pm:1600.0,pad_pm:100.0,k_iso:0.0,subatomic:true,
+        ignition:Ignition::None,
+        geometry:Geometry::Fill{components:SUPERHEAVY_CHAIN_COMPONENTS,min_sep_pm:300.0,seed:313}},
 ];
 /// The neutron_activation thermostat γ (fs⁻¹; task 3.33). With 8 I₂, a
 /// neutron every 45 frames and the medium off, the recoil broke the I–I bond

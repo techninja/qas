@@ -10,9 +10,10 @@
 //! does and that no catalog atom carries a label that applies, so the
 //! grammar change keeps every start-of-feature hash.
 //!
-//! The Subatomic_Layer scenes (`subatomic: true`, task 3.11's decay scenes)
-//! are new and use labels by design (`[3H]`, `[210Bi]`, `[22Na]`); the guard
-//! covers the scenes that predate the feature, and
+//! The Subatomic_Layer scenes (`subatomic: true`, task 3.11's decay scenes,
+//! task 3.33's activation scene and task 13.7's superheavy chain) are new and
+//! use labels by design (`[3H]`, `[210Bi]`, `[22Na]`, `[127I]`, `[294Og]`);
+//! the guard covers the scenes that predate the feature, and
 //! `opted_in_scenes_label_their_nuclides` checks that the new labels apply.
 //!
 //! Run: `cargo test --release --features cli --test catalog_smiles`
@@ -122,4 +123,10 @@ fn opted_in_scenes_label_their_nuclides() {
         let m = parse_smiles(smi);
         assert!(m.labels.iter().all(|l| l.applies() && l.a > 0), "{id}: {smi:?} labels every atom's isotope");
     }
+    // Task 13.7: the superheavy chain's one component is ²⁹⁴Og, read through
+    // the 118-symbol bracket grammar of task 1.6 (Og has no EL_SYMS row).
+    let og: Vec<_> = new.iter().filter(|(id, _)| *id == "superheavy_chain").map(|(_, s)| *s).collect();
+    assert_eq!(og, ["[294Og]"]);
+    let l = parse_smiles(og[0]).labels[0];
+    assert_eq!((l.z, l.a, l.charge, EL_SYMS.contains(&"Og")), (118, 294, None, false));
 }

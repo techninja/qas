@@ -288,10 +288,13 @@ proptest! {
     }
 
     /// Any catalog scene and any seed under `baseline` keeps its fixed
-    /// charges and leaves the Charge_Model counters at 0.
+    /// charges and leaves the Charge_Model counters at 0. A Subatomic_Layer
+    /// scene is left out: its decays change charges by design (³H → ³He⁺;
+    /// superheavy_chain's ²⁹⁴Og decays within a few frames, task 13.7).
     #[test]
     fn prop_any_seed_keeps_fixed_charges(pick in any::<Index>(), seed in any::<u64>(), frames in 1u64..=20) {
-        let scene = SCENES[pick.index(SCENES.len())].id;
+        let scenes: Vec<&str> = SCENES.iter().map(|d| d.id).filter(|id| start_scene(id)).collect();
+        let scene = scenes[pick.index(scenes.len())];
         for path in CODE_PATHS {
             if let Err(e) = run_checked(DEFAULT_CONFIG, scene, Some(seed), frames, path) {
                 return Err(TestCaseError::fail(format!("{scene} seed {seed} [{}]: {e}", path.name)));
