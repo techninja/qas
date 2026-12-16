@@ -12,7 +12,7 @@
  * species channel. The master is the master fader, not a channel.
  *
  * Also here: the per-channel gain targets (a muted channel is 0) and the
- * migration of a stored four-fader `ui.audio` record (Req 33.39, 42.12, 19.1). Pure: the
+ * migration of a stored four-fader `ui.audio` record (Req 33.39, 42.12, 19.1, 37.5). Pure: the
  * Web Audio nodes are in `audioChannelBus.js`.
  * @module utils/audioChannels
  */
@@ -45,9 +45,10 @@ const channel = (/** @type {Channel['submix']} */ submix, /** @type {number} */ 
  * strum is raised to 1.3, about 5 dB under the notes; the cue is a little
  * under the notes, and the noise texture is off (Req 33.31). The
  * Geiger_Channel (subatomic task 3.14, Req 19.1), one tick per particle the
- * Geiger_Counter detects (`audioGeiger.js`), sits at a modest 0.5. The
- * Tool_Channel (task 32.2, Req 42.8, 42.12), the user's own grab, hum,
- * release, launch, place and erase sounds (`audioTool.js`), sits last at 0.5.
+ * Geiger_Counter detects (`audioGeiger.js`), sits at a modest 0.5, and the
+ * Radiation_Channel (subatomic task 13.10, Req 36.1), a voice per particle by
+ * kind and energy (`audioRadiation.js`), beside it at 0.5. The Tool_Channel
+ * (task 32.2, Req 42.8, 42.12), the user's own sounds (`audioTool.js`), sits last at 0.5.
  */
 export const CHANNELS = Object.freeze({
   pad: channel('ambience', 0.25),
@@ -58,6 +59,7 @@ export const CHANNELS = Object.freeze({
   cue: channel('events', 0.6),
   noise: channel('ambience', 0),
   geiger: channel('events', 0.5),
+  radiation: channel('events', 0.5),
   tool: channel('events', 0.5),
 });
 /** @typedef {keyof typeof CHANNELS} ChannelName */
@@ -108,9 +110,9 @@ export const DEFAULT_CHANNEL = Object.freeze({
  * The four-fader key each channel's level migrates from (Req 33.39): the
  * ambience to the pad, the events to the bond notes and the strum, and the
  * collisions to the clicks. The master keeps its own key; the cue, the
- * noise, the geiger and the tool channels take their defaults, so a
- * four-fader record, a seven-channel one (before task 32.2) or an
- * eight-channel one (before subatomic task 3.14) loads `geiger` and `tool` at 0.5.
+ * noise, the geiger, the radiation and the tool channels take their
+ * defaults, so a record from before task 32.2, subatomic task 3.14 or 13.10
+ * loads `tool`, `geiger` and `radiation` at 0.5.
  */
 export const MIGRATE_FROM = Object.freeze({
   pad: 'ambience',

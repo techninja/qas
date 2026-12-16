@@ -5,7 +5,8 @@
  * mixer state of `#utils/audioMixer.js`:
  * - one row for the master and one per Mixer_Channel (pad, formed, broken,
  *   clicks, strum, cue, noise, the Geiger_Channel `geiger`, subatomic task
- *   3.14, and the Tool_Channel `tool`, task 32.2): a
+ *   3.14, the Radiation_Channel `radiation`, subatomic task 13.10, and the
+ *   Tool_Channel `tool`, task 32.2): a
  *   fader, a mute (for the session) and an activity meter, refreshed once
  *   per render frame while the section is open (audioMixerMeters.js);
  * - the Calm_Preset and Reset mix buttons;

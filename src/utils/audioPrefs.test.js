@@ -34,7 +34,7 @@ function memoryStorage() {
 const FOUR = { master: 0.8, ambience: 0.5, events: 0.7, collisions: 0.5 };
 const CHOICES = { scale: 'pentatonic', key: 'C', tempCoupling: true, preset: false };
 
-test('the defaults: master and nine channels, a pentatonic scale, coupling on, no preset, arm off, no enable flag', () => {
+test('the defaults: master and ten channels, a pentatonic scale, coupling on, no preset, arm off, no enable flag', () => {
   assert.deepEqual(Object.keys(AUDIO_DEFAULTS), [
     'master',
     'pad',
@@ -45,6 +45,7 @@ test('the defaults: master and nine channels, a pentatonic scale, coupling on, n
     'cue',
     'noise',
     'geiger',
+    'radiation',
     'tool',
     'scale',
     'key',

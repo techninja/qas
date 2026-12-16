@@ -16,6 +16,7 @@ export const LEVEL_LABELS = Object.freeze({
   cue: 'Cue',
   noise: 'Noise',
   geiger: 'Geiger',
+  radiation: 'Radiation',
   tool: 'Tools',
 });
 /** What each row's source is (its tooltip). */
@@ -29,6 +30,8 @@ export const LEVEL_TITLES = Object.freeze({
   cue: 'Reaction cue swell',
   noise: 'Filtered-noise texture (off by default)',
   geiger: 'Geiger counter: one tick per particle the detector counts',
+  radiation:
+    'Radiation: a sound for each particle by kind and energy, each decay and each change of element',
   tool: 'Your tools: grab and release ticks, the tether hum, the slingshot swoop, place and erase',
 });
 /** Consonance_Scale labels, in `SCALES` order. */

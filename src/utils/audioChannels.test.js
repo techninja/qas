@@ -28,15 +28,17 @@ import { nodesOf } from './audioTestKit.js';
 import { mixerRig } from './audioMixerKit.js';
 
 test('one channel per source on its submix; no species channel (folded into the pad)', () => {
-  const names = ['pad', 'formed', 'broken', 'clicks', 'strum', 'cue', 'noise', 'geiger', 'tool'];
-  assert.deepEqual(CHANNEL_NAMES, names);
+  const names = ['pad', 'formed', 'broken', 'clicks', 'strum', 'cue', 'noise', 'geiger'];
+  assert.deepEqual(CHANNEL_NAMES, [...names, 'radiation', 'tool']);
   const sub = Object.fromEntries(CHANNEL_NAMES.map((n) => [n, CHANNELS[n].submix]));
   assert.deepEqual(sub, {
     ...{ pad: 'ambience', noise: 'ambience', clicks: 'collisions', geiger: 'events' },
     ...{ formed: 'events', broken: 'events', strum: 'events', cue: 'events', tool: 'events' },
+    radiation: 'events',
   });
   const want = { master: 0.8, pad: 0.25, formed: 0.7, broken: 0.7, clicks: 0.5, strum: 1.3 };
-  assert.deepEqual(MIX_DEFAULTS, { ...want, cue: 0.6, noise: 0, geiger: 0.5, tool: 0.5 });
+  const rest = { cue: 0.6, noise: 0, geiger: 0.5, radiation: 0.5, tool: 0.5 };
+  assert.deepEqual(MIX_DEFAULTS, { ...want, ...rest });
 });
 
 test('the Tool_Channel (task 32.2): events submix, a modest 0.5, Calm at CALM_SCALE, +6 dB top', () => {
@@ -63,6 +65,7 @@ test('each fader tops out about 6 dB above its default (1 for noise); Calm caps 
     cue: 1.2,
     noise: 1,
     geiger: 1,
+    radiation: 1,
     tool: 1,
   });
   assert.equal(levelCeiling('master'), 1);
@@ -74,7 +77,8 @@ test('each fader tops out about 6 dB above its default (1 for noise); Calm caps 
   }
   assert.ok(CALM_SCALE >= 0.5 && CALM_SCALE <= 0.6);
   const calm = { master: 0.7, pad: 0.15, formed: 0.42, broken: 0.42, clicks: 0.3, strum: 0.78 };
-  assert.deepEqual(CALM_CAPS, { ...calm, cue: 0.36, noise: 0, geiger: 0.3, tool: 0.3 });
+  const rest = { cue: 0.36, noise: 0, geiger: 0.3, radiation: 0.3, tool: 0.3 };
+  assert.deepEqual(CALM_CAPS, { ...calm, ...rest });
   assert.deepEqual([headroom(0), headroom(0.25), headroom(0.9)], [1, 0.5, 1.8]);
   assert.deepEqual(
     [clampLevel('formed', 3), clampLevel('pad', -2), clampLevel('x', 2)],
