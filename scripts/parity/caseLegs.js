@@ -37,6 +37,7 @@ import { cliCaptures } from './capture.js';
 import { cliLedger } from './ledger.js';
 import { cliBorn, cliParticleRefusals, cliParticles } from './particles.js';
 import { cliBirths, cliRays, cliTracks } from './tracks.js';
+import { cliAdds } from './addAtoms.js';
 import { wasmLeg } from './caseLegWasm.js';
 import { workerLeg } from './caseLegWorker.js';
 const root = new URL('../../', import.meta.url);
@@ -53,9 +54,9 @@ export const BIN =
  * `particleRefusals` the `[particle]` lines (task 3.5); `born` the BORN
  * lines (task 3.21); `tracks` and `rays` every frame's TV and PR lines
  * (`--tracks`, task 3.27); `births` every PB line (`--births`, task 13.1);
- * `interacts` and `captures` every IX and NC line (`--events`, task 3.15).
- * Everything is read from stderr.
- * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][], decays: number[][], interacts: number[][], captures: number[][], particles: number[][], particleRefusals: any[][], born: number[][], tracks: number[][], rays: number[][], births: number[][]}>}
+ * `interacts` and `captures` every IX and NC line (`--events`, task 3.15);
+ * `adds` every `[add]` line (task 13.3). Everything is read from stderr.
+ * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][], decays: number[][], interacts: number[][], captures: number[][], particles: number[][], particleRefusals: any[][], born: number[][], tracks: number[][], rays: number[][], births: number[][], adds: number[][]}>}
  */
 export async function cliLeg(c, bin = BIN) {
   const args = [c.scene, String(c.frames), '--state-hash', '--molecules', '--no-timing'];
@@ -88,6 +89,7 @@ export async function cliLeg(c, bin = BIN) {
       tracks: cliTracks(err),
       rays: cliRays(err),
       births: cliBirths(err),
+      adds: cliAdds(err), // task 13.3: the `[add]` lines of the Z_Placements
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });

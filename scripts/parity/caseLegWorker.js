@@ -13,10 +13,11 @@
  * 3.5), track vertex and Photon_Ray (`trackVerts`, `photonRays`, 3.27),
  * Particle_Birth (`particleBirths`, 13.1), the atoms the kernel made from
  * stopped particles (`bornAtoms`, 3.21) and the final Snapshot's composition
- * through the mirror (`atom.comp`), by load index, a born atom's by slot.
+ * through the mirror (`atom.comp`), by load index, a born or Z-placed (13.3) atom's by slot.
  * @module scripts/parity/caseLegWorker
  */
 import { workerCommand } from './caseCommands.js';
+import { placedSlots } from './addAtoms.js';
 import { mirrorSymbol } from './compareComp.js';
 import { encodeRows, eventRows } from './composition.js';
 import { decayRows } from './decay.js';
@@ -121,9 +122,8 @@ export async function workerLeg(c, log) {
     (x) => sym.get(x),
     SimState.bonds.map((b) => [b.a, b.b]),
   );
-  // Final Snapshot composition (Req 5.6) by load index, the caller maps it to
-  // slots; a kernel-born atom (task 3.21) by its kernel slot, from its page id.
-  const bornSlot = new Map(born.map(([slot, , id]) => [id, slot]));
+  // Final Snapshot composition (Req 5.6) by load index, mapped by the caller; born (3.21) and placed atoms by slot.
+  const bornSlot = new Map([...born.map(([slot, , id]) => [id, slot]), ...placedSlots(c.commands, applied)]); // prettier-ignore
   const unmirrored = born.find(([, p, id]) => id !== BORN_ID_BASE + p || !SimState.atoms.some((a) => a.id === id)); // prettier-ignore
   if (unmirrored)
     throw new Error(`kernel-born atom [slot, particle, id] ${unmirrored} not mirrored by its id`);

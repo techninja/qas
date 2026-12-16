@@ -10,6 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import fc from 'fast-check';
 import { BIN } from './caseLegs.js';
+import { addAtoms } from './addAtomArb.js';
 import { compositionCommands, layerOnCommands } from './compArb.js';
 import { sceneAtoms, trapImpulseCommands } from './trapArb.js';
 
@@ -129,8 +130,8 @@ export function caseArb(scenes) {
 /**
  * Property 6: half the cases on atom_builder, half on any other scene, whose
  * ops need the layer switched on mid-run (`layerOnCommands`), with trap and
- * impulse gestures; any seed, accepted preset and frame count. The scene
- * shrinks toward atom_builder.
+ * impulse gestures and up to two Z_Placements (`addAtomArb.js`, task 13.3);
+ * any seed, accepted preset and frame count. The scene shrinks toward atom_builder.
  */
 export function compCaseArb(scenes) {
   const builder = scenes.find((s) => s.id === BUILDER);
@@ -141,9 +142,8 @@ export function compCaseArb(scenes) {
     fc.constant(builder),
     fc.constantFrom(...others),
   );
+  // prettier-ignore
   return start(scene).chain((b) =>
-    fc
-      .tuple(layerOnCommands(b.s, b.frames), trapImpulseCommands(b.s, b.frames, 2))
-      .map(([comp, kernel]) => caseOf(b, [...comp, ...kernel])),
-  );
+    fc.tuple(layerOnCommands(b.s, b.frames), trapImpulseCommands(b.s, b.frames, 2), addAtoms(b.s, b.frames))
+      .map(([comp, kernel, placed]) => caseOf(b, [...comp, ...kernel, ...placed])));
 }

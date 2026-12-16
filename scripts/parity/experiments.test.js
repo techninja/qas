@@ -63,6 +63,7 @@ import { expectsApplied } from './caseCommands.js';
 import { compReplyMismatch, legsCompMismatch } from './compareComp.js';
 import { decodeRows } from './composition.js';
 import { particleReplyMismatch } from './particles.js';
+import { addReplyMismatch } from './addAtoms.js';
 import { loadWasm } from '../validate/tests/parityWasm.js';
 import { TRACK_FLAG } from '../../src/sim/simProtocolTracks.js';
 const w = existsSync(BIN) ? await loadWasm() : null;
@@ -133,7 +134,7 @@ test(
   async (t) => {
     const slotsOf = new Map(scenes().map((s) => [s.id, s.slots]));
     const t0 = performance.now();
-    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, interacts: 0, captures: 0, particles: 0, spawns: 0, beams: 0, nucleons: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0, births: 0 }; // prettier-ignore
+    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, interacts: 0, captures: 0, particles: 0, spawns: 0, beams: 0, nucleons: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0, births: 0, placed: 0, refused: 0 }; // prettier-ignore
     await fc.assert(
       fc.asyncProperty(compCaseArb(scenes()), async (c) => {
         const { cli, wasm, worker } = await runCase(c);
@@ -157,6 +158,8 @@ test(
         assert.equal(replies, null, `rejection codes: ${why}`);
         const spawned = particleReplyMismatch(c.commands, wasm.replies, worker.applied, cli.particleRefusals); // prettier-ignore
         assert.equal(spawned, null, `particle replies: ${why}`);
+        const placed = addReplyMismatch(c.commands, wasm.replies, worker.applied, cli.adds); // task 13.3
+        assert.equal(placed, null, `Z_Placement replies: ${why}`);
         assert.deepEqual(again.replies, wasm.replies, `Wasm_Build repeat replies: ${why}`);
         assert.deepEqual(worker.late, [], `applied off its frame: ${why}`);
         Object.assign(stats, {
@@ -178,6 +181,8 @@ test(
           tracks: stats.tracks + cli.tracks.length, // task 3.27
           rays: stats.rays + cli.rays.length,
           births: stats.births + cli.births.length, // task 13.1
+          placed: stats.placed + cli.adds.filter((r) => r[5] === 0).length, // task 13.3
+          refused: stats.refused + cli.adds.filter((r) => r[5] !== 0).length,
         });
       }),
       { numRuns: 32, seed: envSeed('QAS_P6_SEED') },
@@ -190,7 +195,8 @@ test(
         `${stats.interacts} Interaction_Events, ${stats.captures} Capture_Events, ` +
         `${stats.spawns} particles spawned, ${stats.beams} beams (${stats.nucleons} nucleons), ` +
         `${stats.particles} particle rows, ${stats.born} atoms born, ` +
-        `${stats.tracks} track vertices, ${stats.rays} Photon_Rays, ${stats.births} Particle_Births, ${stats.rejected} rejected ops`,
+        `${stats.tracks} track vertices, ${stats.rays} Photon_Rays, ${stats.births} Particle_Births, ${stats.rejected} rejected ops, ` +
+        `${stats.placed} Z_Placements (${stats.refused} refused)`,
     );
   },
 );
