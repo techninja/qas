@@ -3088,6 +3088,82 @@ pub fn wasm_add_atom_z(x: f64, y: f64, z: f64, vx: f64, vy: f64, vz: f64,
 
 - *Defaults (Req 42.7; OD19).* On a load, a scene with a `SCENE_LAYERS` clock (tritium_decay, decay_chain, neutron_activation, superheavy_chain) selects "Scene" and sends nothing. A layer-on scene without one (atom_builder, or a chemistry scene with the layer turned on) selects Auto. The mode is not persisted.
 - *Display (Req 42.8).* The factor with the Illustrative_Marker and "shortest: ²⁹⁴Og, t½ 0.7 ms, shown ≈ 1.0 s at 1×". Task 3.16's badge text and Geiger line are unchanged.
+- As built (task 13.5; logs and screenshots in `.check/subatomic-13.5/`):
+  - *Kernel read (Req 42.6).*
+    - `decay_modes::modelled_weight(k)` builds the channels of row k through a `BetaRows` trait object. The `BetaCache` gives the β rows as before. `NoRows` gives none and a β⁺ phase space of 0, so `ec_share` sends a split all to capture and the split keeps its weight. The result is `channels(k).total()` up to the rounding of a split. The new unit test checks that for all 4378 rows: the two agree within 10⁻¹² relative and are positive together, 63 rows with a half-life have no modelled channel, and ²⁸²Cn's weight is 0. A trait object rather than a generic keeps one copy of the channel code in the Wasm_Build: the generic version cost 9,818 B.
+    - `decay::half_life_s(k)` is the half-life λ is taken from, and `lambda` now divides ln 2 by it, with the same bits. `decay::is_decaying(k)` is `lambda(k) > 0 && modelled_weight(k) > 0`. `decay::shortest(&State) -> Option<Shortest { t_half_s, row, count }>` scans the active slots and asks `modelled_weight` only of a row that would become the shortest. Two rows with the same half-life go to the lower row. With the Subatomic_Layer off it returns None, because nothing decays. It writes nothing.
+    - *Deviation:* `wasm_decay_shortest` returns `[t_half_s, row, count, z, n, isomer]` (`Shortest::record`), so the page names the nuclide without the Nuclide_Page_Data. With none present it returns `[0, −1, 0]`, as designed.
+  - *Worker.* `simCoreDecayCmds.js::shortestOf(wasm)` turns the record into `{ halfLifeS, nuclide, count, z, n, isomer }`, or null for none or an older build. `decayInfo` returns `{ scale, shortest }` and is still a read that is not logged. At load it gives ³H ×1 in atom_builder, ³H ×48 in tritium_decay, ²¹⁰Bi ×16 (5.012 d) in decay_chain, and null in neutron_activation before a capture.
+  - *Page.*
+    - `src/sim/decaySpeed.js` (pure): `PRESETS`, `autoTarget(t)`, `autoClock(t)`, `autoClamped(t)`, `autoSend(current, target)`, `choices(sceneFactor)`, `checkedKey`, `buttonText`, `halfLifeText`, `halfLifeLabel` and `noteView`. `autoTarget` is the unrounded clamp(t½ / 90 fs, 1, 10³⁰) of Req 42.3, and `autoClock` is that value to two significant digits. The table above holds: 7.8·10⁹, 1.0·10¹¹, 1.4·10¹², 1.7·10¹⁶, 4.3·10²¹, 10³⁰ (²³⁸U, clamped, shown 1.6 s) and 1 (⁸Be, clamped).
+    - `src/sim/decaySpeedState.js`: the shared mode, the OD19 defaults, the Auto loop, `choose(key)`, `subscribe` and `speedView`. `bindDecaySpeed()` is bound at sandbox boot in `sandboxEventsControls.js`, beside the drawer's layer switch, so Auto runs whether or not the Inspector is open.
+    - `src/sim/decaySpeedControl.js` (DOM) and `src/sim/inspectorCompDecaySpeed.js`. `inspectorCompPanel.js::renderCompCard` mounts the control once in `#inspComp`, before `#inspCompWhy`, and redraws it on every render. The style is `src/styles/decay-speed.css`, imported from `components.css`.
+  - *Auto as built (Req 42.3–42.5).*
+    - Each mirrored Snapshot runs `tick` while the layer is on. It asks `decayInfo` once a second, or 250 ms after the last read when a signature of the Snapshot's (Z, N, flags) changed. One read is in flight at a time, and none while a `decayScale` is.
+    - A reply with a shortest present sends `autoClock(t)` when `autoSend(scale, autoTarget(t))`. With none present it keeps the factor.
+    - *Decision:* the factor-of-2 window is measured against the unrounded Auto_Clock. A factor kept inside the window then shows the shortest between 0.5 s and 2 s exactly, which is Req 42.9. Against the rounded value, a kept factor could show up to 2.1 s.
+    - A reply to a request made before a load or reset (the client's `epoch()` moved) is dropped, so a Command never carries an old scene's clock.
+  - *Commands (Req 42.2).* Each choice is one `request('decayScale', { scale })`. It is sent without `atFrame`, so the worker applies it on arrival between two steps and logs it with its frame, as `addAtomZ` (task 13.3). The command is posted before the control redraws, so a stability-line read asked for by that redraw sees the new factor.
+  - *Load defaults (OD19, Req 42.7).* A new client epoch (a load, a reset or a clear) selects a mode from the catalog entry of `SimState.activeExperiment`:
+
+    | Scene | Mode at load | Factor |
+    | --- | --- | --- |
+    | tritium_decay | Scene | 4.32·10²⁰, nothing sent |
+    | decay_chain | Scene | 1.33·10¹⁹, nothing sent |
+    | neutron_activation | Scene | 3.33·10¹⁵, nothing sent |
+    | superheavy_chain (task 13.7) | Scene | from its `decayClock` record |
+    | atom_builder | Auto | 4.3·10²¹ (³H) at the first read |
+    | a chemistry scene | Auto | nothing read while the layer is off; Auto acts once it is turned on |
+
+  - *Display (Req 42.1, 42.8, 9.4, 23.3).*
+    - The button reads "Decay ×10¹²", "Decay · Auto ×7.8×10⁹" or "Decay · Scene ×4.3×10²⁰". *Deviation:* Scene mode names itself, as Auto does.
+    - The menu is a grid of 44 px `menuitemradio` buttons in the flow under the button, so the panel's scroll box never clips it. It offers ×1, ×10⁶, ×10¹², ×10¹⁸, ×10²⁴ and Auto, plus "Scene ×…" for a scene with its own clock. It supports Escape, the arrow keys, and closing on a press outside.
+    - The note reads "shortest: ²⁹⁴Og, t½ 0.7 ms · shown ≈ 1 s (clock ×7.8×10⁹)". This is `decayClock.js::clockSuffix`, so the factor sits next to the half-life (Req 9.4). It ends in " · real half-life" at ×1, and "no decaying nuclide here" when none is present. "(n atoms)" follows the nuclide when more than one atom holds it, and " · Auto clamped at ×10³⁰" follows a clamp.
+    - The Illustrative_Marker shows while the factor is not 1. Its reason is `clockWhy(s)`, "…runs every decay … times faster than in nature…" (Req 23.3).
+    - The half-life is NUBASE2020's text from the Nuclide_Page_Data. The control fetches the page data once. Until it arrives, `halfLifeText` gives four significant digits, for example "700 µs".
+    - *Placement deviation:* the control is at the foot of the composition section, not beside the stability badge. The header row stays as task 11.6 laid it out.
+  - *The stability line follows (`decayClock.js`).* A factor change calls `staleDecayScale()` and renders the section again. A `decayScale` reply now re-renders the newest caller when that render asked while an older read was in flight, which covers both a stale mark and a new scene. The task 3.16 tests are unchanged and pass.
+  - *Interface for task 13.17 (the Radiation_Analysis header).*
+
+    | Call | Returns |
+    | --- | --- |
+    | `decaySpeedControl.js::mountDecaySpeed(host, { before? })` | `{ el, render, open(on), destroy() }`. Every mount draws the one shared state; `destroy` unsubscribes and removes the element |
+    | `decaySpeedState.js::speedView()` | `{ mode: 'scene' \| 'fixed' \| 'auto', factor, sceneFactor, shortest }` |
+    | `decaySpeedState.js::subscribe(fn)` | the unsubscribe |
+    | `decaySpeedState.js::choose(key)` | a Promise; `key` is a preset's `String(factor)`, `'auto'` or `'scene'` |
+
+    The panel mounts the control in its header and calls `destroy()` when it closes. It must not bind a second Auto loop, because `bindDecaySpeed` already runs from boot. The control's `decayScale` is then the only Command the panel sends (Req 44.6).
+  - *Tests.*
+    - *Kernel:* `decay_modes::tests::the_modelled_weight_is_the_channel_total_without_a_cache`, and `tests/decay_shortest.rs` with 3 tests. Those cover ³H at atom_builder's load and two placed ²⁹⁴Og counted twice; ²⁸²Cn not decaying, and the layer off; and a ²⁹⁴Og chain at ×10⁴⁰ moving the shortest Og → Lv → Fl → none, with a run that reads every frame stepping the same atoms, compositions and decay counters as one that does not.
+    - *Node:* `decaySpeed.test.js` (4): the table, the window, the menu, and the note with and without the page data. `decaySpeedState.test.js` (3), on the vendored Wasm_Build through the worker core: the load defaults and one Command per choice logged at its frame, Auto along a placed ²⁹⁴Og chain (7.8·10⁹, 1.0·10¹¹, 1.4·10¹², then nothing for 120 frames with ²⁸²Cn), and a pre-load reply dropped. `simCoreDecayCmds.test.js`'s `decayInfo` test now checks `shortest`.
+    - *Browser:* `inspector-decay-speed.test.js` (3), with the real worker and the shipped markup. It covers the menu at 1024 × 768 and 768 × 1024, Auto along a placed ²⁹⁴Og chain, and Scene restoring tritium_decay's factor with the stability line following.
+    - *The tests that assumed ×1 in atom_builder.* Auto runs only where `bindDecaySpeed` is bound, which is the sandbox page. No node or browser test binds it, and the kernel and the CLI still start every load at 1. The only expectation that changed is the exact `{ scale: 1 }` shape of the `decayInfo` test. The scratch live scripts of earlier tasks (`.check/subatomic-13.3/live.mjs` places ²⁹⁴Og in atom_builder) would now meet Auto. They are not part of any suite.
+  - *Finding: a nuclide placed under a much larger factor.* In atom_builder, Auto holds ³H's 4.3·10²¹, and ³H decays within a second or two. With nothing left decaying, Req 42.5 keeps that factor. A ²⁹⁴Og placed afterwards then has p = 1 at its first frame boundary, and the whole α chain reaches ²⁸²Cn in three frames, about 50 ms. That is before Auto's next read, which comes at the earliest 250 ms after a Snapshot shows the change. The browser test and the live check therefore choose ×1, place ²⁹⁴Og, and then choose Auto. Checkpoint 14 can choose among these:
+    - (a) keep this: the decay is "nearly instant";
+    - (b) let a placement in Auto send the new nuclide's Auto_Clock ahead of the `addAtomZ` Command, from the page data's half-life;
+    - (c) have Auto fall back to a factor of 1 once no Decaying_Nuclide is left, which changes Req 42.5.
+  - *Sizes.* The Wasm_Build is 765,188 B and 318,766 B with `gzip -9` (sha256 `324701fa…`): +1,993 B and +1,431 B against task 13.3's 763,195 B and 317,335 B. The compressed size is 15.2 % of the 2 MiB Size_Ceiling, so there is no flag.
+  - *Verification.*
+
+    | Check | Result |
+    | --- | --- |
+    | `cargo test --release --features cli --no-fail-fast` in its own target directory (`cargo-test.out`) | 722 passed, 0 failed, 25 ignored: 718 plus the 4 above. `start_hashes.rs` took 3045.4 s; `obs_pressure.rs` passed |
+    | `capture-start.js --check` (`capture-start-check.out`) | 5474 identical, 62 `baseline` cells within `allowed_changes`, 8 load rejections unchanged, of 5536 cells (4370.4 s): every existing cell is unchanged |
+    | `parity-presets.js baseline` (`parity-baseline.out`) | 42 scenes, 0 mismatched, 4 with the layer on |
+    | `parity-presets.js --all --scenes atom_builder,tritium_decay,decay_chain,neutron_activation` (`parity-all-4scenes.out`) | 66 presets × 4 scenes, 0 mismatched |
+    | `scripts/parity/experiments.js` (`parity-experiments.out`) | 18 experiments, 0 mismatched |
+    | `validate.js --gates-only` (`gates.out`); `validate.js sub.halflife sub.i128` (`target-tests.out`) | 15/15; 5/5 and 1/1 |
+    | `scripts/test.js node` (`test-node.out`) | 1451/1451: 1420, plus 7 from this task and 24 from task 13.13, which landed in the same tree |
+    | `scripts/test.js browser` (`test-browser.out`) | 269/269 in 65 files: 266 plus 3 |
+    | Live page (`live.mjs`, `live.out`, five screenshots) | At 1024 × 768 and 768 × 1024, with touch taps, atom_builder loads on "Decay · Auto ×4.3×10²¹". The six choices are 44 px targets on screen, with Auto checked. The note reads "shortest: ³H, t½ 12.32 y · shown ≈ 1 s (clock ×4.3×10²¹)" with its marker. At ×1, ³H was removed and ²⁹⁴Og placed by Z; Auto then sent 7.8·10⁹ (note "t½ 0.7 ms · shown ≈ 1 s"), 1.0·10¹¹ and 1.4·10¹² at frames 37, 365 and 398, and nothing in the next 2 s, with one ²⁸²Cn and "no decaying nuclide here". tritium_decay loads on "Decay · Scene ×4.3×10²⁰" and sends nothing; ×1 drops the clock from the stability line; Scene sends 4.32·10²⁰ and the clock is back. There are no page errors |
+    | `spec.js imports`, prettier, eslint | clean |
+
+  - *File sizes (flags, not fixed).*
+    - Code over 150 lines: `decaySpeedState.js` 198, and `inspectorCompPanel.js` 152 (it was 150; one import and one call).
+    - Near the limit: `simCoreDecayCmds.js` 135, `decaySpeedControl.js` 134, `decaySpeed.js` 131, `decayClock.js` 130.
+    - Tests: `inspector-decay-speed.test.js` 182, `decaySpeedState.test.js` 127, `decaySpeed.test.js` 118.
+    - Rust, already past the limit: `decay.rs` 480 (was 424) and `decay_modes.rs` 426 (was 370), both with their tests.
+    - This design document, already past the docs limit, grows by this note.
 
 ### 25. Placement defaults and the superheavy chain (Req 43)
 
