@@ -19,8 +19,9 @@
  *
  * Task 13.13's decay motifs and transmutation voices share a budget of their
  * own, `createVoiceBudget(TRANSMUTE_VOICES)` (4, Req 38.5, 39.5), with their
- * own priority: any slot with `priority`, `id` and `end` fits. Nothing here
- * touches Web Audio or sends a Command.
+ * own priority: any slot with `priority`, `id` and `end` fits. `beyondCap`
+ * splits their overflow into the one strum. Nothing here touches Web Audio
+ * or sends a Command.
  * @module utils/audioRadiationBudget
  */
 
@@ -48,6 +49,20 @@ export const radiationPriority = (keV, spot) =>
 const rank = (s) => (Number.isFinite(s.priority) ? s.priority : -Infinity);
 /** Whether slot `a` ranks before slot `b`. @param {Slot} a @param {Slot} b */
 export const outranks = (a, b) => rank(a) > rank(b) || (rank(a) === rank(b) && a.id < b.id);
+
+/**
+ * For a budget whose overflow joins one aggregate voice (task 13.13's strum,
+ * Req 39.5): which arriving candidates sound alone. All do while the
+ * sounding and the arriving fit in `cap`; else those in the top `cap` − 1 of
+ * both together, and the rest join the aggregate, which takes the last voice.
+ * @template {Slot} C @param {readonly Slot[]} sounding @param {C[]} cands @param {number} cap
+ */
+export function beyondCap(sounding, cands, cap) {
+  if (sounding.length + cands.length <= cap) return { singles: cands, joiners: /** @type {C[]} */ ([]) }; // prettier-ignore
+  const ranked = [...sounding, ...cands].sort((a, b) => (outranks(a, b) ? -1 : outranks(b, a) ? 1 : 0)); // prettier-ignore
+  const top = new Set(ranked.slice(0, cap - 1));
+  return { singles: cands.filter((c) => top.has(c)), joiners: cands.filter((c) => !top.has(c)) };
+}
 
 /**
  * A budget of `cap` voices.
