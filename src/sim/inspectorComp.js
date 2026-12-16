@@ -23,6 +23,8 @@ import { configIllustrative, configText } from '#sim/shellConfig.js';
 import { Z_ABOVE_MAX_WHY } from '#sim/inspectorCompWhy.js';
 import { fullTierView, MASS_ESTIMATED_WHY } from '#sim/inspectorCompFull.js';
 import { anionReason, ionizationView } from '#sim/inspectorCompIon.js';
+import { detailedNoDecay } from '#sim/inspectorCompNoDecay.js';
+import { isPlacementDefault, placementWhy } from '#data/elementPlacement.js';
 
 /** @typedef {{ z: number, n: number, ne: number, net: number, flags: number }} CompRecord */
 /** @typedef {'stable' | 'radioactive' | 'unknown'} Tone */
@@ -39,6 +41,17 @@ export const CONFIG_WHY =
 export const MASS_WHY =
   'This nuclide is not in the nuclide table, so its mass is an estimate (Z + N u, or the ' +
   'β-stability line for an element with no tabulated isotope): illustrative.';
+
+/**
+ * The nuclide tooltip's reason when (z, n) is its element's Placement_Default
+ * (task 13.7, Req 43.1): "the longest-lived oganesson isotope with a measured
+ * half-life and decay energy, the isotope placed by default; ", else ''.
+ * @param {CompRecord} c @param {number} isomer
+ */
+function placedWhy(c, isomer) {
+  const why = isomer === 0 && isPlacementDefault(c.z, c.n) ? placementWhy(c.z) : '';
+  return why ? `${why}, the isotope placed by default; ` : '';
+}
 
 /**
  * Display fields of a composition record.
@@ -64,7 +77,7 @@ export function compositionView(c) {
     nuclide: natural ? `${symbolOf(c.z)} (natural)` : exact,
     nuclideTitle: natural
       ? `Natural isotopic mix at the standard atomic weight, counted as ${exact}`
-      : `${exact}: ${c.z} protons and ${c.n} neutrons`,
+      : `${exact}: ${placedWhy(c, isomer)}${c.z} protons and ${c.n} neutrons`,
     net: `net ${signed(c.net)}`,
     ...{ stabilityIllustrative: false, stabilityWhy: '', pending: null },
     ...(full ?? stabilityOf(row, has(COMP_FLAG.RADIOACTIVE), untabulated)),
@@ -93,10 +106,14 @@ function stabilityOf(row, radioactive, untabulated) {
   if (!radioactive)
     return { stability: 'stable', tone: 'stable', stabilityTitle: 'Stable (NUBASE2020).' };
   const d = decayText(row);
+  const title = `Half-life ${d.halfLife}; decay ${d.branches} (NUBASE2020).`;
+  // ¹²⁸Te decays only by 2β⁻, which is not modelled (task 13.7, Req 43.4).
+  const stops = detailedNoDecay(row, d.halfLife, title);
+  if (stops) return stops;
   return {
     stability: `radioactive · ${d.modes} · t½ ${d.halfLife}`,
     tone: 'radioactive',
-    stabilityTitle: `Half-life ${d.halfLife}; decay ${d.branches} (NUBASE2020).`,
+    stabilityTitle: title,
     halfLifeS: halfLifeSeconds(row[COL.HALF_LIFE]), // for the Decay_Clock (decayClock.js, task 3.16)
   };
 }

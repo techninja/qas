@@ -25,6 +25,8 @@ import { captureLine } from '#sim/inspectorCompCapture.js';
 import { barrierLine } from '#sim/inspectorCompBarrier.js';
 import { clockFields, decayScale } from '#sim/decayClock.js'; // t½'s clock, task 3.16
 import { inspectorDecaySpeed } from '#sim/inspectorCompDecaySpeed.js'; // task 13.5
+import { layerFields } from '#sim/inspectorCompLayer.js'; // task 13.7
+import { subatomicOn } from '#sim/wasmBridgeComp.js';
 
 /** Id of the atom the composition section shows, or null (the buttons act on it). */
 let shownId = /** @type {number | null} */ (null);
@@ -108,7 +110,7 @@ export function renderCompCard(atom) {
   shownMass = atom.mass;
   const again = () => shownId === atom.id && renderCompCard({ ...atom, comp: shownComp ?? c });
   inspectorDecaySpeed(again); // the Decay_Speed_Control (task 13.5)
-  const v = clockFields(compositionView(c), decayScale(again));
+  const v = layerFields(clockFields(compositionView(c), decayScale(again)), subatomicOn()); // OD20
   if (v.pending && !waiting) {
     waiting = true;
     void v.pending.then(rerender);
@@ -131,6 +133,7 @@ export function renderCompCard(atom) {
   setText('inspNetCharge', v.net);
   setText('inspStability', v.stability);
   setAttr($('inspStability'), 'data-tone', v.tone);
+  setAttr($('inspStability'), 'data-decay', v.decayOff ? 'off' : 'on'); // the canvas-first-ui toggle's hook
   setAttr($('inspStability'), 'title', v.stabilityTitle);
   tag('inspStabilityTag', v.stabilityIllustrative, v.stabilityWhy);
   setText('inspUnsupported', UNSUPPORTED_TEXT);

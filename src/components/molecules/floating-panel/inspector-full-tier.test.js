@@ -4,7 +4,8 @@
  * markup is mounted and the atoms carry Snapshot compositions, as the mirror
  * leaves them. `fetch` is stubbed: it counts the page-data requests, holds
  * them until a test releases them, and answers with the committed
- * `src/data/nuclidesFull.json` or a failure.
+ * `src/data/nuclidesFull.json` or a failure. Task 13.7 adds the notes of a
+ * nuclide that will not decay and of the layer off (Req 43.4, 43.7, 43.8).
  */
 import { expect } from '@open-wc/testing';
 import SimState from '#store/SimState.js';
@@ -27,9 +28,13 @@ const COMP = {
   I126: [53, 73, 53, R], // ¹²⁷I − n
   Ta180m: [73, 107, 73, F.ISOMER | F.UNSUPPORTED],
   Og293: [118, 175, 118, R | F.UNSUPPORTED | F.ESTIMATED],
+  Og294: [118, 176, 118, R | F.UNSUPPORTED], // the Placement_Default (task 13.7)
+  Cn282: [112, 170, 112, R | F.UNSUPPORTED], // fission only: not a Decaying_Nuclide
 };
 const I126_LINE = 'radioactive · β⁺+EC / β⁻ · t½ 12.93 d';
-const KEYS = ['atoms', 'bonds', 'selectedMoleculeIds', 'selectedAtomId'];
+// The compositions come from composition ops, which need the Subatomic_Layer on; with it off
+// the stability line would add task 13.7's "decay is off" note.
+const KEYS = ['atoms', 'bonds', 'selectedMoleculeIds', 'selectedAtomId', 'subatomic'];
 
 const $ = (id) => document.getElementById(id);
 const text = (id) => $(id).textContent.trim();
@@ -63,6 +68,7 @@ let gate = Promise.resolve();
 let answer = () => new Response(data);
 before(async () => {
   saved = Object.fromEntries(KEYS.map((k) => [k, SimState[k]]));
+  SimState.subatomic = true;
   await loadStyles(['../../../styles/inspector-comp.css']);
   const html = await (await fetch('/src/index.html')).text();
   data = await (await fetch('/src/data/nuclidesFull.json')).text();
@@ -175,5 +181,33 @@ describe('Inspector Nuclide_Page_Data', () => {
     expect($('inspMassTag').title).to.match(/^AME2020 estimates this mass from systematics/);
     inspect('I128');
     expect(shown('inspStabilityTag'), 'cleared for a measured nuclide').to.equal(false);
+  });
+
+  it('task 13.7: ²⁸²Cn will not decay; with the layer off ²⁹⁴Og says decay is off', () => {
+    inspect('Cn282');
+    expect(line()).to.deep.equal([
+      '²⁸²Cn',
+      'radioactive · spontaneous fission ≈ 100 % · t½ 1.1 ms · fission is not modelled, so this atom will not decay here', // prettier-ignore
+    ]);
+    expect(shown('inspStabilityTag')).to.equal(true);
+    expect($('inspStabilityTag').title).to.match(/only in ways the simulation does not model/);
+    inspect('Og294');
+    expect([text('inspStability'), $('inspStability').dataset.decay]).to.deep.equal([
+      'radioactive · α · t½ 0.7 ms',
+      'on',
+    ]);
+    expect($('inspNuclide').title).to.match(/^²⁹⁴Og: the longest-lived oganesson isotope with a measured half-life and decay energy, the isotope placed by default;/); // prettier-ignore
+    SimState.subatomic = false; // a placement in a layer-off scene (OD20)
+    try {
+      inspect('Og294');
+      expect([text('inspStability'), $('inspStability').dataset.decay]).to.deep.equal([
+        'radioactive · α · t½ 0.7 ms · decay is off: the subatomic layer is off',
+        'off',
+      ]);
+      expect($('inspStability').title).to.match(/Developer drawer’s Subatomic layer switch\.$/);
+      expect(SimState.subatomic, 'nothing turned the layer on').to.equal(false);
+    } finally {
+      SimState.subatomic = true;
+    }
   });
 });

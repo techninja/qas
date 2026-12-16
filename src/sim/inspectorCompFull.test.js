@@ -115,7 +115,8 @@ test('¹²⁷I + p → ¹²⁸Xe stable; ¹²⁷I + n → ¹²⁸I with its β�
     i.stabilityTitle,
     'Half-life 24.99 min; decay β⁻ 93.1 %, EC 6.897 %, β⁺ 0.002593 % (NUBASE2020).',
   );
-  assert.equal(view(52, 76, 53, R).stability, 'radioactive · 2β⁻ · t½ 2.25 Yy', '¹²⁸Te');
+  // ¹²⁸Te decays only by 2β⁻, which is not modelled (task 13.7, inspectorCompNoDecay.test.js).
+  assert.match(view(52, 76, 53, R).stability, /^radioactive · double β⁻ decay 100 % · t½ 2\.25 Yy · double β decay is not modelled/, '¹²⁸Te'); // prettier-ignore
   // The Full_Tier-only example of the same kind: ¹²⁷I − n → ¹²⁶I, ¹²⁷I − p → ¹²⁶Te.
   setFullTier(DOC);
   const te = view(52, 74, 53, F.UNSUPPORTED);
@@ -176,7 +177,10 @@ test('estimated and limit values carry the Illustrative_Marker', () => {
     assert.match(s.stability, flags & FULL_FLAG.STABLE ? /^stable$/ : /^radioactive · .*t½ \S/, id);
     assert.doesNotMatch(s.stabilityTitle, /\bB[-+]|undefined|NaN/, id);
     const branchMarked = modes.some((t, k) => k % 2 === 1 && /[#<>]/.test(t));
-    const want = !(flags & FULL_FLAG.STABLE) && (Boolean(flags & hlMarked) || branchMarked);
+    // Task 13.7: a bound nuclide that will not decay here (no channel, no half-life) is marked too.
+    const never = !(flags & FULL_FLAG.UNBOUND) && Boolean(flags & (FULL_FLAG.NO_CHANNEL | FULL_FLAG.HL_NONE)); // prettier-ignore
+    const want =
+      !(flags & FULL_FLAG.STABLE) && (Boolean(flags & hlMarked) || branchMarked || never);
     assert.equal(s.stabilityIllustrative, want, id);
   }
 });

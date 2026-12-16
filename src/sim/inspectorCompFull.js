@@ -6,7 +6,11 @@
  * tooltip "Half-life 24.99 min (NUBASE2020). Branches, in % of all decays:
  * β⁻ 93.1 % · β⁺+EC 6.9 %." The line names the main modes; the tooltip has
  * every item in NUBASE2020's order (`inspectorCompFullText.js`). Estimated
- * (#) and limit (<, >) values carry the Illustrative_Marker.
+ * (#) and limit (<, >) values carry the Illustrative_Marker. A radioactive
+ * nuclide the Decay_Engine cannot decay (the `NO_CHANNEL` bit, or no
+ * half-life) says so instead, marked too: ²⁸²Cn reads "radioactive ·
+ * spontaneous fission ≈ 100 % · t½ 1.1 ms · fission is not modelled, so
+ * this atom will not decay here" (task 13.7, `inspectorCompNoDecay.js`).
  *
  * Until the data is there the line shows the Snapshot's stability and says
  * the decay data is loading or unavailable (Req 26.8). The first such
@@ -23,6 +27,7 @@ import {
   loadFullTier,
 } from '#sim/nuclideFull.js';
 import { decayItems, halfLifeOf, markedWhy } from '#sim/inspectorCompFullText.js';
+import { noDecayFields } from '#sim/inspectorCompNoDecay.js';
 import { halfLifeSeconds } from '#sim/nuclideFormat.js';
 
 /** @typedef {import('#sim/nuclideFull.js').FullEntry} FullEntry */
@@ -65,6 +70,13 @@ export function fullStability(e, radioactive) {
   ];
   const title = `Half-life ${hl.text} (NUBASE2020).${notes.join('')}`;
   const vals = [{ label: 't½', v: hl }, ...items.map((m) => ({ label: m.name, v: m.branch }))];
+  // Not a Decaying_Nuclide (task 13.7, Req 43.4): it will not decay here, whatever the clock.
+  const stop =
+    e.flags & FULL_FLAG.UNBOUND ? 0 : e.flags & (FULL_FLAG.NO_CHANNEL | FULL_FLAG.HL_NONE);
+  if (stop) {
+    const v = { shown, keys: items.map((m) => m.key), hl: hl.text, title, marked: markedWhy(vals) };
+    return noDecayFields(stop & FULL_FLAG.NO_CHANNEL ? 'modes' : 'halfLife', v);
+  }
   const f = fields(`radioactive · ${modes}t½ ${hl.text}`, 'radioactive', title, markedWhy(vals));
   return { ...f, halfLifeS: halfLifeSeconds(e.halfLife) }; // for the Decay_Clock (task 3.16)
 }
