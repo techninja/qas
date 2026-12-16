@@ -7,11 +7,15 @@
  * one published between two page frames is never read; a snapshot with
  * track vertices or Photon_Rays is therefore followed by a `tracks` message
  * with the same two blocks (`trackDelivery`, subatomic task 3.28), which the
- * ordered message channel delivers every one of. Relative imports only
+ * ordered message channel delivers every one of. Since task 13.1 the
+ * message is the Radiation_Delivery (`radiationDelivery`): it also carries
+ * the Particle_Births and the Decay, Capture and Interaction_Events, and a
+ * snapshot with any of them is followed by one. Relative imports only
  * (worker scope has no import map).
  * @module sim/simWorkerPublish
  */
 import { H, createTripleBuffer, tripleWriter } from './simProtocol.js';
+import { deliveryBuffers } from './simCoreEvents.js';
 
 const PUBLISH_HZ = 60;
 const STATS_HZ = 4;
@@ -51,11 +55,8 @@ export function createPublisher(core, port, now) {
         pub.snapInFlight = true;
         port.post({ type: 'snap', buf: f.buffer }, [f.buffer]);
       }
-      // Every snapshot's track blocks, in order, on the message channel (task 3.28).
-      if (tracks) {
-        const bufs = [tracks.trackVerts.buffer, tracks.photonRays.buffer];
-        port.post({ type: 'tracks', ...tracks }, bufs);
-      }
+      // Every snapshot's track blocks, births and events, in order, on the message channel (3.28, 13.1).
+      if (tracks) port.post({ type: 'tracks', ...tracks }, deliveryBuffers(tracks));
       pub.lastPublish = t;
       pub.dirty = false;
     },

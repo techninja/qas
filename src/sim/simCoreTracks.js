@@ -11,8 +11,9 @@
  * snapshot hands the record over and clears it (`takeTracks`, as the bond
  * events), keeping at most `MAX_SNAP_TRACK_VERTS` vertices and
  * `MAX_SNAP_PHOTON_RAYS` rays; more are dropped and counted (`trackInfo`). A
- * load starts a new epoch and drops the record. Merged into
- * `simCoreParticleCmds.js`. Relative imports only (worker scope).
+ * load starts a new epoch and drops the record. The record also holds the
+ * Particle_Births and event rows of `simCoreEvents.js` (task 13.1). Merged
+ * into `simCoreParticleCmds.js`. Relative imports only (worker scope).
  * @module sim/simCoreTracks
  */
 import {
@@ -22,12 +23,21 @@ import {
   TRACK_STRIDE,
 } from './simProtocolTracks.js';
 
-/** The core's record for the current epoch. @param {any} c */
-function record(c) {
-  if (c.st.tracks?.epoch !== c.st.epoch)
-    c.st.tracks = { epoch: c.st.epoch, verts: [], rays: [], dropped: [0, 0] };
+/**
+ * The core's record for the current epoch: the vertices and rays, the
+ * births and the Decay, Capture and Interaction_Event rows (task 13.1), and
+ * the records dropped at the snapshot caps since the load, in that order.
+ * @param {any} c
+ */
+export function trackRecord(c) {
+  if (c.st.tracks?.epoch !== c.st.epoch) {
+    const [verts, rays, births, decays, captures, interacts] = [[], [], [], [], [], []];
+    const dropped = [0, 0, 0, 0, 0, 0];
+    c.st.tracks = { epoch: c.st.epoch, verts, rays, births, decays, captures, interacts, dropped };
+  }
   return c.st.tracks;
 }
+const record = trackRecord;
 
 /** Append `flat` to `list` up to `cap` numbers; count the records dropped in `dropped[k]`. */
 function append(t, list, flat, cap, stride, k) {
@@ -72,11 +82,14 @@ export function takeTracks(c) {
  * Null, allocating nothing, when both are empty. `n` numbers the epoch's
  * deliveries from 0, so the page can tell a lost one. Display data only:
  * no reply, no log, no kernel call, and the snapshot blocks are unchanged.
+ * `more` counts the other records of a Radiation_Delivery (task 13.1), which
+ * is built even when both blocks are empty.
  * @param {any} c @param {{ verts: number[], rays: number[], nv: number, nr: number }} t
+ * @param {number} [more]
  * @returns {TrackDelivery | null}
  */
-export function trackDelivery(c, t) {
-  if (t.nv + t.nr === 0) return null;
+export function trackDelivery(c, t, more = 0) {
+  if (t.nv + t.nr + more === 0) return null;
   const st = c.st;
   if (st.trackDeliveries?.epoch !== st.epoch) st.trackDeliveries = { epoch: st.epoch, n: 0 };
   return {
@@ -91,7 +104,7 @@ export function trackDelivery(c, t) {
 }
 
 /** The reads of this module: not logged (`simCore.js` READS). */
-export const TRACK_READS = ['trackVerts', 'photonRays', 'trackInfo'];
+export const TRACK_READS = ['trackVerts', 'photonRays', 'particleBirths', 'trackInfo'];
 
 /** @type {Record<string, (c: any, cmd: any) => any>} */
 export const TRACK_COMMANDS = {
@@ -114,22 +127,20 @@ export const TRACK_COMMANDS = {
   trackVerts: (c) => Array.from(c.wasm.get_track_verts?.() ?? []),
   /** Read: the last frame's Photon_Rays, `RAY_STRIDE` numbers each (the PR lines). */
   photonRays: (c) => Array.from(c.wasm.get_photon_rays?.() ?? []),
+  /** Read (task 13.1): the last frame's Particle_Births, `BIRTH_STRIDE` numbers each (the PB lines). */
+  particleBirths: (c) => Array.from(c.wasm.get_particle_births?.() ?? []),
   /**
    * Read: `{ rangeScale, verts, rays, vertOverflow, rayOverflow,
-   * thermalised, annihilated, snapshotDropped: [verts, rays] }`, the
+   * thermalised, annihilated, births, birthOverflow, snapshotDropped }`, the
    * kernel's counters since the load (`wasm_track_stats`) and the worker's
-   * drops at the snapshot caps since the load.
+   * drops at the snapshot caps since the load: `[verts, rays, births,
+   * decays, captures, interactions]` (the last four task 13.1's).
    */
   trackInfo(c) {
     const s = Array.from(c.wasm.wasm_track_stats?.() ?? []);
     const names = [
-      'rangeScale',
-      'verts',
-      'rays',
-      'vertOverflow',
-      'rayOverflow',
-      'thermalised',
-      'annihilated',
+      ...['rangeScale', 'verts', 'rays', 'vertOverflow', 'rayOverflow'],
+      ...['thermalised', 'annihilated', 'births', 'birthOverflow'],
     ];
     return {
       ...Object.fromEntries(names.map((k, i) => [k, s[i] ?? 0])),

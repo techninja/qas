@@ -18,7 +18,8 @@ import {
   snapshotLen,
 } from './simProtocol.js';
 import { WB } from './simCoreReads.js';
-import { takeTracks, trackDelivery } from './simCoreTracks.js';
+import { takeTracks } from './simCoreTracks.js';
+import { radiationDelivery } from './simCoreEvents.js';
 
 const MAX_TRANSITIONS = 512;
 const NO_PARTICLES = new Float64Array(0);
@@ -79,15 +80,16 @@ function fillHeader(f, st, n, nb, nTrans, ne, off, on, g) {
 
 /**
  * Build the next snapshot: returns its length, a fill function that writes
- * it into a Float64Array of at least that length, and its Track_Delivery
- * (`tracks`, null without vertices or rays). Bond events since the previous
- * snapshot are handed over and cleared.
+ * it into a Float64Array of at least that length, and its Radiation_Delivery
+ * (`tracks`, null without vertices, rays, births or events; task 13.1). Bond
+ * events since the previous snapshot are handed over and cleared.
  * @param {any} c  Core context.
  */
 export function snapshot(c) {
   const { wasm, st, slotToId } = c;
   const g = { ...gather(wasm, c.memory), tracks: tracksOf(c) };
-  const tracks = trackDelivery(c, g.tracks); // the same blocks for the ordered channel (3.28)
+  // The same blocks for the ordered channel (3.28), with the births and events (13.1).
+  const tracks = radiationDelivery(c, g.tracks);
   const n = g.slots.length;
   const nb = g.bonds.length / WB;
   const ne = c.events.length / EVENT_STRIDE;

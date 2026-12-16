@@ -125,7 +125,8 @@ test('rangeScale sets the Range_Scale until the next load; trackInfo counts', ()
   core.submit({ type: 'step', n: 1 });
   assert.equal(snap(core).nPhotonRays, 256);
   const info = ask(core, { type: 'trackInfo' });
-  assert.deepEqual([info.rays, info.rayOverflow, info.snapshotDropped], [356, 44, [0, 100]]);
+  // snapshotDropped: [verts, rays, births, decays, captures, interactions] (task 13.1).
+  assert.deepEqual([info.rays, info.rayOverflow, info.snapshotDropped], [356, 44, [0, 100, 0, 0, 0, 0]]); // prettier-ignore
 });
 
 test(

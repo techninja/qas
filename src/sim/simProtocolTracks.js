@@ -7,7 +7,9 @@
  * `VERSION` stays 2. A snapshot carries the vertices and rays of every frame
  * stepped since the previous snapshot, in step order, up to
  * `MAX_SNAP_TRACK_VERTS` and `MAX_SNAP_PHOTON_RAYS` (more are dropped and
- * counted by the worker). Relative imports only (worker scope).
+ * counted by the worker). The Radiation_Delivery (task 13.1) adds the
+ * Particle_Births and event rows, which no Snapshot block carries.
+ * Relative imports only (worker scope).
  * @module sim/simProtocolTracks
  */
 
@@ -45,3 +47,17 @@ export const RAY_FLAG = Object.freeze({ ESCAPED: 1, ABSORBED: 2, SCATTERED: 4, A
 /** Vertices and rays a snapshot carries at most (the kernel's per-frame caps). */
 export const MAX_SNAP_TRACK_VERTS = 1024;
 export const MAX_SNAP_PHOTON_RAYS = 256;
+/**
+ * Particle_Birth (`get_particle_births`, `tracks::BIRTH_STRIDE`, task 13.1):
+ * id, kind (`PARTICLE_KINDS` code), ke (keV) at birth, x, y, z (pm, box).
+ */
+export const BIRTH_STRIDE = 6;
+/** Field offsets inside a Particle_Birth. */
+export const BIRTH_F = Object.freeze({ ID: 0, KIND: 1, KE: 2, X: 3 });
+/**
+ * Per-Snapshot caps of a Radiation_Delivery (design Component 26): births,
+ * and rows of each of the Decay, Capture and Interaction_Event logs; more
+ * are dropped and counted in `trackInfo.snapshotDropped`.
+ */
+export const MAX_SNAP_BIRTHS = 2048;
+export const MAX_SNAP_EVENT_ROWS = 1024;

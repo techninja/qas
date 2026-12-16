@@ -7,6 +7,7 @@
 import { EVENT_STRIDE, MAX_EVENTS } from './simProtocol.js';
 import { captureBreakups } from './simCoreBreakup.js';
 import { collectTracks } from './simCoreTracks.js';
+import { collectRadiation } from './simCoreEvents.js';
 
 const KERNEL_EVENT_STRIDE = 3;
 /**
@@ -70,13 +71,15 @@ export function adoptBorn(c) {
 
 /**
  * After a step: adopt the kernel-born atoms, keep the watched breakups
- * (task 3.19) and the frame's track vertices and Photon_Rays (task 3.27),
- * then collect the `n` bond events.
+ * (task 3.19), the frame's track vertices and Photon_Rays (task 3.27) and
+ * its Particle_Births and Decay, Capture and Interaction_Events (task
+ * 13.1, by page id), then collect the `n` bond events.
  */
 export function afterStep(c, n) {
   adoptBorn(c);
   captureBreakups(c);
   collectTracks(c);
+  collectRadiation(c);
   if (n > 0) collectEvents(c, n);
 }
 
