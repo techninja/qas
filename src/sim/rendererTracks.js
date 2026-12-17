@@ -21,8 +21,10 @@
  *   their energy legend (rendererTracksLegend.js); no Photon_Ray.
  * - No work while off (Req 34.10): while the Subatomic_Layer is off, or the
  *   newest segment, flash or ray is t_max old (and the ray key's hold is
- *   over), `drawTracks` returns before any loop or allocation; with the ray
- *   toggle off no ray is kept or drawn.
+ *   over) and no track is picked, `drawTracks` returns before any loop or
+ *   allocation; with the ray toggle off no ray is kept or drawn.
+ * - A picked track (task 13.22, Req 47.4) is highlighted after the tracks
+ *   at full opacity, past its fade (rendererTracksPick.js).
  * @module sim/rendererTracks
  */
 import SimState from '#store/SimState.js';
@@ -36,6 +38,7 @@ import { drawFlashes } from '#sim/rendererTracksFlash.js';
 import { drawTrackLegend } from '#sim/rendererTracksLegend.js';
 import { drawRays, newestRay, raysOn, squiggleOn } from '#sim/rendererTracksRays.js';
 import { LEGEND_HOLD_S, drawRayLegend } from '#sim/rendererTracksRayLegend.js';
+import { drawHeldTrack, heldTrack } from '#sim/rendererTracksPick.js';
 
 /** The Cloud_Chamber_View's background: near black, a touch of blue. */
 export const CHAMBER_BG = '#030509';
@@ -64,7 +67,7 @@ export const chamberView = () =>
   Boolean(/** @type {any} */ (SimState.view)?.cloudChamber) && subatomicOn();
 
 /** What the last pass drew and how long it took, ms (perf harness, tests). */
-const stats = { ms: 0, segments: 0, buckets: 0, strokes: 0, flashes: 0, rays: 0, rayPaths: 0, rayStrokes: 0, legend: false, at: 0 }; // prettier-ignore
+const stats = { ms: 0, segments: 0, buckets: 0, strokes: 0, flashes: 0, rays: 0, rayPaths: 0, rayStrokes: 0, legend: false, picked: 0, at: 0 }; // prettier-ignore
 export const trackPassStats = () => ({ ...stats });
 
 /**
@@ -86,22 +89,24 @@ export function drawTracks(ctx, g, chamber = false, ms = undefined) {
   const rays = !chamber && raysOn();
   const legend = rays && now - newestRay(page) < LEGEND_HOLD_S;
   const visible = tracksVisible(page, now);
-  if (!visible && !legend) return;
+  const held = heldTrack(page.epoch); // a picked track, held past its fade (task 13.22)
+  if (!visible && !legend && !held) return;
   const t0 = performance.now();
-  let [segments, buckets, strokes, flashes, r] = [0, 0, 0, 0, [0, 0, 0]];
-  if (visible) {
+  let [segments, buckets, strokes, flashes, r, picked] = [0, 0, 0, 0, [0, 0, 0], 0];
+  if (visible || held) {
     const f = trackFrame(g.view, g.w, g.h);
     ctx.save();
     [ctx.lineCap, ctx.lineJoin] = ['round', 'round'];
-    segments = page.count ? bucketTracks(page, f, now) : 0;
+    segments = visible && page.count ? bucketTracks(page, f, now) : 0;
     [buckets, strokes] = segments ? strokeTracks(ctx, segments) : [0, 0];
-    if (rays) r = drawRays(ctx, page, f, now, squiggleOn());
-    flashes = drawFlashes(ctx, page, f, now);
+    picked = drawHeldTrack(ctx, f, held);
+    if (visible && rays) r = drawRays(ctx, page, f, now, squiggleOn());
+    if (visible) flashes = drawFlashes(ctx, page, f, now);
     ctx.restore();
   }
   if (legend) drawRayLegend(ctx, g.w, g.h, squiggleOn());
   const [took, [nRays, rayPaths, rayStrokes]] = [performance.now() - t0, r];
-  Object.assign(stats, { ms: took, segments, buckets, strokes, flashes, rays: nRays, rayPaths, rayStrokes, legend, at: t0 }); // prettier-ignore
+  Object.assign(stats, { ms: took, segments, buckets, strokes, flashes, rays: nRays, rayPaths, rayStrokes, legend, picked, at: t0 }); // prettier-ignore
 }
 
 /**

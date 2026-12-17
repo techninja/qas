@@ -15,6 +15,8 @@ const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 let rangeScale = NaN;
 /** The Range_Scale of the loaded scene (NaN until read). @param {number} r */
 export const setLegendRangeScale = (r) => void (rangeScale = Number(r));
+/** The Range_Scale last read (NaN before), which the track details state too (task 13.22). */
+export const legendRangeScale = () => rangeScale;
 
 /** `r` as "7.25×10⁷" (or "10⁷"). @param {number} r */
 export function sciText(r) {

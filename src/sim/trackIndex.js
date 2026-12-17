@@ -8,7 +8,8 @@
  *   5 proton), the birth energy in keV, the birth frame, the parent event
  *   (the store's `links` entry, or null for a source, a beam, or an
  *   annihilation photon's pair), up to `MAX_VERTS` vertices, the path
- *   length, the end and the wall-clock second its last vertex arrived.
+ *   length, the end and the second its last vertex arrived (the store
+ *   passes the Track_Renderer's fade clock, task 13.22's visible rule).
  * - Vertices: `[x, y, z, flags]` per vertex (box pm, the `TRACK_FLAG` bits).
  *   Past `MAX_VERTS` the newest overwrites the last slot, so the kept
  *   polyline still ends where the track ends.

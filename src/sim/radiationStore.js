@@ -17,6 +17,7 @@
  */
 import { onTrackDelivery } from '#sim/snapshotTick.js';
 import { createRadiationStore, ingestRadiation } from '#sim/radiationIngest.js';
+import { trackClock } from '#sim/rendererTracks.js';
 
 export * from '#sim/radiationIngest.js';
 export { EVENT_CAP, LINK_CAP, PARENT_CAP, eventList } from '#sim/radiationLinks.js';
@@ -31,10 +32,15 @@ let store = /** @type {RadiationStore | null} */ (null);
 /** @type {Set<(s: RadiationStore) => void>} */
 const listeners = new Set();
 
-/** The delivery listener: ingest, then tell the listeners (the panel). @param {any} d */
+/**
+ * The delivery listener: ingest at the Track_Renderer's fade clock (which
+ * holds while paused, so a track's record is visible for track picking
+ * exactly while it is drawn, task 13.22), then tell the listeners.
+ * @param {any} d
+ */
 function onDelivery(d) {
   store ??= createRadiationStore();
-  ingestRadiation(store, d, performance.now() / 1000);
+  ingestRadiation(store, d, trackClock());
   for (const fn of listeners) fn(store);
 }
 
