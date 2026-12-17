@@ -7,7 +7,8 @@
  * - `entryText`: an event-list row, its line and its detail.
  * - `parentText`: the event that emitted a particle: a decay with its mode,
  *   nuclides and Q, a capture with its target and E*, an interaction, or
- *   a source or a beam; `eventWhy` its Illustrative_Marker's reason.
+ *   a source or a beam; `eventWhy` its Illustrative_Marker's reason, and
+ *   `entryWhy` an event-list entry's.
  * - `endText`: how a track ended (the kernel's ends: an α or a proton
  *   stopped becomes He²⁺ or H⁺, an electron is captured by an ion or joins
  *   the gas, a positron annihilates, a particle escapes after one box
@@ -103,6 +104,9 @@ export function eventWhy(ev) {
   if (ev?.type === 'capture' && ev.row[C.flags] & CAPTURE_FLAGS.SPLIT) return WHY.capture;
   return undefined;
 }
+
+/** An event-list entry's Illustrative_Marker reason (a birth's from its parent), or undefined. @param {any} e */
+export const entryWhy = (e) => eventWhy(e.type === 'birth' ? e.event : e);
 
 /**
  * A birth's frame: its parent event's, which is exact, else its delivery's

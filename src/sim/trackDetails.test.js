@@ -6,22 +6,23 @@
  * gives its path as air with the Illustrative_Marker and the real ASTAR
  * range; the electron's names its parent decay with its Q; a decay entry
  * highlights its particle's track; the list rows; the CSDA range below the
- * table is a bound.
- * **Validates: Requirements 47.2, 47.3, 47.5**
+ * table is a bound. A decay flagged illustrative marks its electron's
+ * energy, its parent row and its list entries (task 13.24, Req 23.1).
+ * **Validates: Requirements 47.2, 47.3, 47.5, 23.1**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RANGE_SCALE_DEFAULT } from '#data/stopping.js';
-import { DECAY_COLUMNS, DECAY_STRIDE } from './simCoreDecayCmds.js';
+import { DECAY_COLUMNS, DECAY_FLAGS, DECAY_STRIDE } from './simCoreDecayCmds.js';
 import { TRACK_FLAG, TRACK_KIND_SHIFT } from './simProtocolTracks.js';
 import { createRadiationStore, eventList, ingestRadiation, trackOf } from './radiationStore.js';
-import { WHY, csdaRange, entryText, entryTrack, pickDetails } from './trackDetails.js';
+import { WHY, csdaRange, entryText, entryTrack, entryWhy, pickDetails } from './trackDetails.js';
 
 const { START, END, CAPTURE } = TRACK_FLAG;
-/** One delivery: the ³H β⁻ decay of atom 40 emitting particles 10 (e⁻) and 11 (ν̄), and an α (12) from a source. */
-function store() {
+/** One delivery: the ³H β⁻ decay (with `flags`) of atom 40 emitting particles 10 (e⁻) and 11 (ν̄), and an α (12) from a source. */
+function store(flags = 0) {
   const row = Array(DECAY_STRIDE).fill(0);
-  const set = { frame: 1234, slot: 40, z0: 1, n0: 2, z1: 2, n1: 1, mode: 1, q_kev: 18.59202, n_particles: 2, first_particle: 10, parent_particle: -1 }; // prettier-ignore
+  const set = { frame: 1234, slot: 40, z0: 1, n0: 2, z1: 2, n1: 1, mode: 1, q_kev: 18.59202, flags, n_particles: 2, first_particle: 10, parent_particle: -1 }; // prettier-ignore
   for (const [k, x] of Object.entries(set)) row[DECAY_COLUMNS.indexOf(k)] = x;
   const v = (/** @type {number} */ id, /** @type {number} */ kind, /** @type {number[][]} */ pts) => pts.flatMap(([x, ke, f]) => [id, x, 0, 0, ke, f | (kind << TRACK_KIND_SHIFT)]); // prettier-ignore
   const verts = [...v(10, 1, [[0, 14.2, START], [61, 0, END | CAPTURE]]), ...v(12, 3, [[100, 5485.56, START], [660, 1e-5, END]])]; // prettier-ignore
@@ -91,4 +92,17 @@ test('the CSDA range is the table’s, a bound below its first energy', () => {
   const rec = { ...trackOf(s.index, 10), keV: 5 };
   const rows = pickDetails({ entry: { ...birth(s, 10), keV: 5 }, rec: /** @type {any} */ (rec) }, 1e7).rows; // prettier-ignore
   assert.equal(rows[3].text, 'under 2.4 mm (the table starts at 10.00 keV), CSDA (NIST ESTAR)');
+});
+
+test('an illustrative parent marks the birth energy, the parent and the list entries', () => {
+  const mark = (/** @type {any} */ s) => pickDetails({ entry: birth(s, 10), rec: trackOf(s.index, 10) }, RANGE_SCALE_DEFAULT).rows.filter((r) => r.why).map((r) => [r.label, r.why]); // prettier-ignore
+  assert.deepEqual(
+    mark(store()),
+    [['Path', WHY.range(RANGE_SCALE_DEFAULT)]],
+    'a Detailed_Tier decay',
+  );
+  const s = store(DECAY_FLAGS.ILLUSTRATIVE);
+  assert.deepEqual(mark(s), [['Energy at birth', WHY.decay], ['Path', WHY.range(RANGE_SCALE_DEFAULT)], ['From', WHY.decay]]); // prettier-ignore
+  assert.deepEqual(eventList(s).map(entryWhy), [undefined, WHY.decay, WHY.decay], 'the source α, the electron, the decay'); // prettier-ignore
+  assert.deepEqual(eventList(store()).map(entryWhy), [undefined, undefined, undefined]);
 });

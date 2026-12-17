@@ -5,7 +5,8 @@
  * records (trackIndex.js); the words are trackText.js, re-exported here.
  *
  * - `pickDetails`: the details card. A birth: its kind and id, its birth
- *   energy (the Particle_Birth's, Req 47.7), its path in pm and as air at
+ *   energy (the Particle_Birth's, Req 47.7; with its parent's
+ *   Illustrative_Marker, task 13.24), its path in pm and as air at
  *   the Range_Scale (with the Illustrative_Marker while the Range_Scale is
  *   not 1), its real CSDA range in dry air, its end, its parent (from
  *   `links`) and its frame; a photon or a neutron has no track. A decay:
@@ -56,7 +57,7 @@ function birthRows(e, r, rs) {
   /** @type {DetailRow[]} */
   const rows = [
     { label: 'Particle', text: `${KIND_NAMES[e.kind] ?? 'particle'}, id ${e.id}` },
-    { label: 'Energy at birth', text: energyLabel(e.keV, e.kind) },
+    { label: 'Energy at birth', text: energyLabel(e.keV, e.kind), why: eventWhy(e.event) },
   ];
   const table = csdaRange(e.kind, e.keV);
   if (!table)

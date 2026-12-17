@@ -10,11 +10,12 @@
  * - `paintCard`: the card's title, rows (`trackDetails.js` `pickDetails`)
  *   with their Illustrative_Markers, and whether the track is highlighted;
  * - `paintEvents`: the rows, keyed by entry, so a row that stays keeps its
- *   node (and its focus); `aria-selected` on the picked one and one roving
- *   tab stop (the picked row, else the last focused, else the first).
+ *   node (and its focus), each with the Illustrative_Marker when its parent
+ *   is illustrative (task 13.24); `aria-selected` on the picked one and one
+ *   roving tab stop (the picked row, else the last focused, else the first).
  * @module components/organisms/radiation-analysis/radiationAnalysisTracksDom
  */
-import { entryText, pickDetails } from '#sim/trackDetails.js';
+import { entryText, entryWhy, pickDetails } from '#sim/trackDetails.js';
 
 /** The mode's content. */
 export const TRACKS_MARKUP =
@@ -69,7 +70,11 @@ function row(e, key) {
   b.setAttribute('role', 'option');
   b.dataset.raEvent = key;
   const span = (/** @type {string} */ cls, /** @type {string} */ text) => Object.assign(document.createElement('span'), { className: cls, textContent: text }); // prettier-ignore
-  b.append(span('ra-event-main', t.main), span('ra-event-sub', t.sub));
+  const sub = span('ra-event-sub', t.sub);
+  // An illustrative parent's marker; an option's children are presentational, so it reads "illustrative".
+  const why = entryWhy(e);
+  if (why) sub.append(' ', Object.assign(span('illustrative-tag', 'illustrative'), { title: why }));
+  b.append(span('ra-event-main', t.main), sub);
   return b;
 }
 
