@@ -134,21 +134,22 @@ The 50 stable entries are every stable isotope of the 21 kernel elements plus ²
 
 Sizes are recorded, not capped (Req 26.5, 26.6). Each checkpoint writes a Size_Record with every item's size, gzip size and growth since the previous checkpoint, and a task that rebuilds the Wasm or regenerates a table records its sizes in its notes. A gzip size above its Size_Ceiling, 2 MiB (2,097,152 B) for the Wasm_Build and 2 MiB for the total of the lazily loaded page data, is flagged for the maintainer and fails nothing. gzip is `gzip -9` for the Wasm and Node's `zlib.gzipSync` default for the tables.
 
-| Item | Checkpoint 12 | Checkpoint 4 (Phase B) |
-| --- | --- | --- |
-| `wasm_kernel_bg.wasm` | 560,769 B, 236,478 B gzip | 759,250 B, 317,324 B gzip (+198,481 B, +80,846 B) |
-| `reference/nuclides.full.v1.json` | 667,258 B | 667,269 B (the 3 new Detailed_Tier links) |
-| `wasm-kernel/src/tables/nuclides_full.bin` | 163,280 B, 67,276 B gzip | 163,280 B, 67,280 B gzip (3 flag bytes) |
-| `src/data/nuclidesFull.json` (fetched on first use) | 183,757 B, 36,759 B gzip | 183,760 B, 36,766 B gzip; since task 13.7 183,885 B, 36,872 B gzip (+125 B, +106 B: the page-only `NO_CHANNEL` bit) |
-| `wasm-kernel/src/tables/nuclides.inc` (Detailed_Tier, compiled in) | 27,380 B, 7,150 B gzip | 36,078 B, 9,867 B gzip (60 entries) |
-| `wasm-kernel/src/tables/ionization.inc` (Rust literals, compiled in) | — | 79,619 B, 20,126 B gzip |
-| `wasm-kernel/src/tables/capture.inc` (compiled in) | — | 12,483 B, 3,640 B gzip |
-| `wasm-kernel/src/tables/stopping.inc` (compiled in) | — | 20,213 B, 5,966 B gzip |
-| `src/data/ionization.js` and its two halves (imported, not lazy) | — | 49,499 B, 18,676 B gzip |
-| `src/data/stopping.js` (imported, not lazy) | — | 16,853 B, 5,274 B gzip |
-| `reference/ionization.subatomic.v1.json` | — | 197,295 B, 41,985 B gzip |
+| Item | Checkpoint 12 | Checkpoint 4 (Phase B) | Checkpoint 14 (Phase B follow-ups) |
+| --- | --- | --- | --- |
+| `wasm_kernel_bg.wasm` | 560,769 B, 236,478 B gzip | 759,250 B, 317,324 B gzip (+198,481 B, +80,846 B) | 765,441 B, 318,910 B gzip (+6,191 B, +1,586 B: Particle_Births, Z_Placement, the shortest-half-life read and superheavy_chain) |
+| `reference/nuclides.full.v1.json` | 667,258 B | 667,269 B (the 3 new Detailed_Tier links) | unchanged |
+| `wasm-kernel/src/tables/nuclides_full.bin` | 163,280 B, 67,276 B gzip | 163,280 B, 67,280 B gzip (3 flag bytes) | unchanged |
+| `src/data/nuclidesFull.json` (fetched on first use) | 183,757 B, 36,759 B gzip | 183,760 B, 36,766 B gzip | 183,885 B, 36,872 B gzip (+125 B, +106 B: the page-only `NO_CHANNEL` bit) |
+| `wasm-kernel/src/tables/nuclides.inc` (Detailed_Tier, compiled in) | 27,380 B, 7,150 B gzip | 36,078 B, 9,867 B gzip (60 entries) | unchanged |
+| `wasm-kernel/src/tables/ionization.inc` (Rust literals, compiled in) | — | 79,619 B, 20,126 B gzip | unchanged |
+| `wasm-kernel/src/tables/capture.inc` (compiled in) | — | 12,483 B, 3,640 B gzip | unchanged |
+| `wasm-kernel/src/tables/stopping.inc` (compiled in) | — | 20,213 B, 5,966 B gzip | unchanged |
+| `src/data/ionization.js` and its two halves (imported, not lazy) | — | 49,499 B, 18,676 B gzip | unchanged |
+| `src/data/stopping.js` (imported, not lazy) | — | 16,853 B, 5,274 B gzip | unchanged |
+| `reference/ionization.subatomic.v1.json` | — | 197,295 B, 41,985 B gzip | unchanged |
+| `src/data/elementsAll.js` and its two halves (imported, not lazy) | 8,307 B, 3,939 B gzip | unchanged | 11,327 B, 4,666 B gzip (+3,020 B, +727 B: the Placement_Default columns) |
 
-Both gzip totals are far below their 2 MiB Size_Ceilings: the Wasm_Build is at 15 % of its ceiling and the lazily loaded page data at 1.8 %. The design's Size_Record (Component 14, "Size policy") has every row.
+Both gzip totals are far below their 2 MiB Size_Ceilings: the Wasm_Build is at 15.2 % of its ceiling and the lazily loaded page data at 1.8 % (checkpoint 14). The design's Size_Record (Component 14, "Size policy") has every row.
 
 The blob stores one column per field, widest first: 24 B per nuclide and 8 B per mode. The mass is an integer count of 10⁻¹² u that converts to the JSON's f64 bit for bit. The kernel reads every field in place with `from_le_bytes` from an `include_bytes!` slice, so the CLI and the Wasm build read the same bytes and nothing is copied. A per-Z offset table and a binary search find a (Z, N, isomer) in at most 7 probes.
 

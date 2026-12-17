@@ -95,7 +95,7 @@ The line adds no "shown ≈ …" for the Decay_Clock. An unbound nuclide gets no
 
 ### The control
 
-`src/sim/decaySpeedControl.js` is a 44 px menu button. It mounts at the foot of the Inspector's composition section and in the Radiation_Analysis header, and both mounts draw the one shared state (`decaySpeedState.js`).
+`src/sim/decaySpeedControl.js` is a 44 px menu button. It mounts at the foot of the Inspector's composition section and in the Radiation_Analysis header, and both mounts draw the one shared state (`decaySpeedStore.js`; the Commands and the Auto loop are `decaySpeedState.js`).
 
 - **Button.** "Decay ×10¹²", "Decay · Auto ×7.8×10⁹" or "Decay · Scene ×4.3×10²⁰".
 - **Menu.** 44 px `menuitemradio` buttons: ×1, ×10⁶, ×10¹², ×10¹⁸, ×10²⁴, Auto, and "Scene ×…" for a scene with its own clock. Escape, the arrow keys and a press outside close it.
@@ -258,11 +258,11 @@ Track inspection picks a track on the canvas, shows what made it, and lists the 
 
 ## Known Limitations
 
-- **No 511 keV line in decay_chain.** At its Range_Scale 10⁷ every ²²Na positron leaves the box before it stops (none of 13 annihilated in 60 s), so no annihilation photon is born. The β⁺ source at the default Range_Scale gives the line. A scene change in the kernel would be needed.
+- **No 511 keV line in decay_chain.** At its Range_Scale 10⁷ nearly every ²²Na positron leaves the box before it stops (none of 13 annihilated in 60 s at task 13.18; 1 of 19 in about 40 s at speed 4 at checkpoint 14), so the 511 keV bin stays under the five counts a line needs. The β⁺ source at the default Range_Scale gives the line. A scene change in the kernel would be needed.
 - **No 2224.6 keV line in neutron_activation.** The scene holds 8 I₂ and no ¹H. The n + ¹H line is checked in water_cluster instead.
 - **neutron_activation's beam cannot be stopped from the page.** It is the kernel's `Ignition::Beam`, one thermal neutron every 45 frames, and no Command clears it. Its 16 iodine atoms give few ¹²⁸I decays (11 ¹²⁸I against 59 free-neutron decays in 60 s), so the Detector_Plot there follows the free neutrons' decay and then sits on the beam's background of 0.3–0.6 /s. With 120 ¹²⁸I placed by Z_Placement, the rate follows the ¹²⁸I curve over its first 10 s.
 - **The Geiger_Counter sees about 20 % of straight β tracks** in neutron_activation (a 100 pm disc, Range_Scale 0).
-- **Auto keeps a factor after its nuclide is gone.** In atom_builder Auto holds ³H's 4.3·10²¹, the ³H decays within a second or two, and with nothing left decaying the factor stays (Req 42.5). A ²⁹⁴Og placed afterwards then runs its whole chain in about 50 ms, before Auto's next read. Choosing ×1 before placing avoids it. The options are open for the maintainer at checkpoint 14: keep it; let a placement in Auto send the new nuclide's Auto_Clock ahead of the placement; or fall back to ×1 once nothing decays.
+- **Auto keeps a factor after its nuclide is gone.** In atom_builder Auto holds ³H's 4.3·10²¹, the ³H decays within a second or two, and with nothing left decaying the factor stays (Req 42.5). A ²⁹⁴Og placed afterwards decays at its first frame boundary, and the placement's nuclide change asks for a read at once, so the outcome is a race with the reply's `decayScale`. In 14 checkpoint 14 runs Auto caught ²⁹⁴Og itself once, ²⁹⁰Lv 8 times and ²⁸⁶Fl 5 times; the chain never ran to ²⁸²Cn within 6 frames. Choosing ×1 before placing avoids it. The options are open for the maintainer at checkpoint 14: keep it; let a placement in Auto send the new nuclide's Auto_Clock ahead of the placement; or fall back to ×1 once nothing decays.
 - **Two α tracks can run within half a pixel** of each other in decay_chain; a tap then picks the nearer.
 
 ---

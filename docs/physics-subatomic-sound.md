@@ -123,7 +123,7 @@ A strong source would otherwise be a wall of sound. Above a birth rate of 12 per
 
 - **Audio off** (`SimState.audioEnabled`): no engine, no AudioContext and no voice is made, and the readers fade what sounds and forget their state.
 - **Layer off** (`subatomicOn`): nothing plays.
-- **The first delivery** after an enable, a scene load or a reset (a new worker epoch), or after audio was seen off, plays nothing. It fades the radiation voices and forgets the rates, as the Soft_Start rule does with the first Snapshot, and its decays and the changes they cause are absorbed.
+- **The first delivery** after an enable, a scene load or a reset (a new worker epoch), or after audio was seen off, plays nothing. It fades the radiation voices and forgets the rates, as the Soft_Start rule does with the first Snapshot, and its decays and the changes they cause are absorbed. A scene with no radiation before a decay therefore loses that decay's sound: in atom_builder at ×1 with the ³H removed, the first α of a placed ²⁹⁴Og is the load's first delivery, so its chain sounds two gestures of three (checkpoint 14).
 - **The first Snapshot** after an enable, a new epoch or the layer seen off fades the transmutation voices and is only stored, to compare the next one with.
 - **The mixer.** The master fader, the channel fader and mute, the Calm_Preset (0.3), Reset mix (0.5) and the Soft_Start fade act on the channel gain, and the limiter on the mix, as for any other source.
 
@@ -253,7 +253,7 @@ The clips found one fault: the budget's rank mapped the strum's infinite priorit
 | Part                      | Files                                                                                                                                                                                                                  |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Channel                   | `src/utils/audioChannels.js`, `audioPrefs.js`, `src/components/organisms/audio-mixer/audioMixerLabels.js`                                                                                                              |
-| Particle voices           | `audioRadiationMap.js`, `audioRadiationVoice.js`, `audioRadiationCandidates.js`, `audioRadiation.js`                                                                                                                   |
+| Particle voices           | `audioRadiationMap.js`, `audioRadiationTone.js`, `audioRadiationVoice.js`, `audioRadiationCandidates.js`, `audioRadiation.js`                                                                                          |
 | Budget and texture        | `audioRadiationBudget.js`, `audioRadiationTexture.js`, `audioRadiationTextureVoice.js`, `audioRadiationModes.js`                                                                                                       |
 | Motifs and transmutations | `audioDecayMotif.js`, `audioTransmute.js`, `audioTransmuteNotes.js`, `audioTransmutePlan.js`, `audioTransmutePair.js`, `audioTransmuteVoice.js`, `audioTransmuteAudio.js`, `audioTransmuteKit.js`                      |
 | Page wiring               | `src/pages/sandbox/sandboxAudioRadiation.js`                                                                                                                                                                           |
