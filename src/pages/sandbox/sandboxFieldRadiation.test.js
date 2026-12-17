@@ -15,7 +15,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptySelection } from '#pages/sandbox/sandboxFieldSelect.js';
 import { MOL, EMPTY, PAST_WINDOW, at, detach, harness } from './sandboxFieldRouteTestKit.js';
-import { EMIT, emitAim, isRadiationTool, radiationTap } from './sandboxFieldRadiation.js';
+import { EMIT, emitAim, isRadiationTool, radiationTap, trackTap } from './sandboxFieldRadiation.js';
 import { SECONDARY_BUTTON } from './sandboxFieldGesture.js';
 
 afterEach(detach);
@@ -106,6 +106,34 @@ test('a Geiger_Counter tap anywhere runs the Radiation tap; a drag pans', () => 
   ]);
   assert.deepEqual(state.sel, MOL());
   assert.ok(names(calls).includes('camera.update'), 'the drag pans');
+});
+
+test('a tap no Tool took asks the track pick with its atom; a picked track selects nothing', () => {
+  // The page's pick (sandboxTrackPick.js): the atom first, else a track is near.
+  for (const tool of ['explore', 'tweezer']) {
+    const asked = [];
+    const track = (p, atomId) => (asked.push([p, atomId]), atomId < 0);
+    const { router, state, calls } = harness(MOL(), { tool, track });
+    router.down(1, at(3));
+    router.up(1);
+    assert.equal(state.sel.atomId, 3, `${tool}: a tap on an atom still selects it`);
+    router.down(2, EMPTY);
+    router.up(2);
+    assert.equal(state.sel.atomId, 3, `${tool}: the track was picked; the Selection stays`);
+    assert.deepEqual(asked, [[at(3), 3], [EMPTY, -1]], tool); // prettier-ignore
+    router.down(3, EMPTY);
+    router.move(3, { x: 50, y: 440 });
+    router.up(3);
+    assert.equal(asked.length, 2, `${tool}: a drag is no tap`);
+    assert.ok(!names(calls).includes('aim.begin'));
+  }
+  // The Tools' own taps come first: a source placed, the track not asked.
+  const asked = [];
+  const { router } = harness(emptySelection(), { tool: 'source', radiation: () => true, track: (p) => (asked.push(p), true) }); // prettier-ignore
+  router.down(1, EMPTY);
+  router.up(1);
+  assert.deepEqual(asked, []);
+  assert.equal(trackTap(undefined, /** @type {any} */ ({ p0: EMPTY, atomId: -1 })), false);
 });
 
 test('radiationTap and emitAim', () => {

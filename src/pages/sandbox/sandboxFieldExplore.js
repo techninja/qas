@@ -65,6 +65,11 @@ export function downGesture(gestures, hit, p, button, toolId, t) {
 /**
  * What a Camera gesture released as a tap selects: its atom (a tap under
  * the Explore_Tool), else empty space, which empties the Selection (Req 5.3).
+ * Before it selects, the router asks the track pick (subatomic task 13.22,
+ * `sandboxFieldRadiation.js` `trackTap`, through `editTap`): with no atom
+ * under the tap, a track drawn within 24 CSS px is picked instead, and the
+ * Selection is left as it was. So a tap on an atom still selects it, but
+ * in the Cloud_Chamber_View, which draws no atom, where a track comes first.
  * @param {Gesture} g
  */
 export const tapHit = (g) => (g.atomId >= 0 ? { id: g.atomId } : null);

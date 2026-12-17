@@ -16,6 +16,9 @@
  *   to the "more" button holding it. Its `close` does not reach the
  *   Panels_Menu, which reopens only the default-view panels.
  * - Every `<app-toolbar>`'s `analysisOpen` gives the toggle its `aria-pressed`.
+ * - Track inspection (task 13.22): `tracksShown` tells the track tap that
+ *   the panel is in its Tracks mode, and `showTracks` opens it there for a
+ *   pick in the Cloud_Chamber_View (sandboxTrackPick.js).
  * The analysis sends no Command of its own (Req 44.6).
  * @module pages/sandbox/sandboxRadiationAnalysis
  */
@@ -24,10 +27,13 @@ import '#organisms/radiation-analysis/index.js';
 import { closePanel } from '#molecules/floating-panel/floatingPanelPlace.js';
 import { REOPEN_STATE, loadPanel, savePanel } from '#utils/panelState.js';
 import { releasePanel } from '#pages/sandbox/sandboxPanelsHide.js';
+import { setTrackPanel } from '#pages/sandbox/sandboxTrackPick.js';
 
 /** The toolbar item key and its `toolbar-action`, and the panel's `panel-id`. */
 export const ANALYSIS_ACTION = 'analysis';
 export const ANALYSIS_PANEL_ID = 'radiation-analysis';
+/** The panel's track inspection mode (radiationAnalysisModes.js). */
+export const TRACKS_MODE = 'tracks';
 /**
  * The panel's markup on open: parsed, as index.html's panels are, so the
  * Floating_Panel takes its attributes as it upgrades. Constants only.
@@ -103,6 +109,24 @@ export function closeAnalysis(doc = document, keyboard = false) {
   return p !== null;
 }
 
+/** The open panel's content, or null. @param {Document} [doc] @returns {any} */
+const analysisContent = (doc = document) => analysisPanel(doc)?.querySelector('radiation-analysis') ?? null; // prettier-ignore
+
+/** True while the panel is open in its Tracks mode (a tap picks a track, task 13.22). @param {Document} [doc] */
+export const tracksShown = (doc = document) => analysisContent(doc)?.mode === TRACKS_MODE;
+
+/**
+ * Open the panel in its Tracks mode, out of its bar state: a pick in the
+ * Cloud_Chamber_View opens its details (task 13.22). @param {Document} [doc]
+ */
+export function showTracks(doc = document) {
+  const p = openAnalysis(doc);
+  if (p && /** @type {any} */ (p).state === 'bar') /** @type {any} */ (p).state = REOPEN_STATE;
+  const el = analysisContent(doc);
+  if (el && el.mode !== TRACKS_MODE) el.mode = TRACKS_MODE;
+  return el;
+}
+
 /** Open or close the panel; returns whether it is open now. @param {Document} [doc] */
 export function toggleAnalysis(doc = document) {
   if (!closeAnalysis(doc)) openAnalysis(doc);
@@ -115,6 +139,10 @@ export function bindRadiationAnalysis(doc = document) {
     if (/** @type {CustomEvent} */ (e).detail?.action === ANALYSIS_ACTION) toggleAnalysis(doc);
   };
   doc.addEventListener('toolbar-action', onAction);
+  setTrackPanel({ shown: () => tracksShown(doc), show: () => void showTracks(doc) });
   syncAnalysis(doc);
-  return () => doc.removeEventListener('toolbar-action', onAction);
+  return () => {
+    doc.removeEventListener('toolbar-action', onAction);
+    setTrackPanel({ shown: () => false, show: () => {} });
+  };
 }

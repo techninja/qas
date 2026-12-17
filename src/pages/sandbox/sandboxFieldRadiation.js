@@ -19,6 +19,10 @@
  * promotion cancels a beam aim with no source placed. A tap while the scene
  * has the Subatomic_Layer off places nothing (the page's `tap` returns
  * false) and selects, as under the Explore_Tool.
+ * - Track inspection (task 13.22, `trackTap`): a tap that no Tool took and
+ *   that would select, under any Tool, first asks the page's track pick,
+ *   which picks the track drawn nearest it unless an atom is under it; a
+ *   picked track selects nothing.
  * @module pages/sandbox/sandboxFieldRadiation
  */
 import { GEIGER, SOURCE } from '#sim/trapToolRegistry.js';
@@ -47,6 +51,18 @@ export const isRadiationTool = (toolId) => RADIATION_TOOLS.includes(/** @type {s
 export function radiationTap(tap, toolId, g) {
   if (!tap || !isRadiationTool(toolId)) return false;
   return tap(toolId, { x: g.p0.x, y: g.p0.y }) === true;
+}
+
+/**
+ * Run the track pick for the released tap `g` (subatomic task 13.22, Req
+ * 47.1), after the Tools' own taps, in place of the selection: `pick` gets
+ * the down point and the atom the tap began on (−1 for none), which comes
+ * first (`sandboxTrackPick.js`).
+ * @param {((p: Pt, atomId: number) => boolean) | undefined} pick @param {Gesture} g
+ * @returns {boolean} true when the tap picked a track (it then selects nothing)
+ */
+export function trackTap(pick, g) {
+  return pick?.({ x: g.p0.x, y: g.p0.y }, g.atomId) === true;
 }
 
 /**

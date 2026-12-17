@@ -33,6 +33,9 @@ import * as G from '#pages/sandbox/sandboxFieldGesture.js';
  *   down time t ms under the Erase_Tool (`sandboxFieldErase.js`, task 30.2); none: no erasing
  * @property {(toolId: string, p: Pt) => boolean} [radiation]  a tap at canvas point p under a
  *   Radiation Tool (`sandboxFieldRadiation.js`, subatomic task 3.13); none: no Radiation taps
+ * @property {(p: Pt, atomId: number) => boolean} [track]  a tap no Tool took, at canvas point p
+ *   on atom atomId (−1: none), picks a track (`sandboxTrackPick.js`, subatomic task 13.22);
+ *   none: no track picking
  */
 
 /**
