@@ -12,12 +12,13 @@
  * Snapshot while its mode shows; true asks for a redraw (task 13.18: a
  * window that slides with no delivery). Until the mount the panel shows the
  * mode's placeholder. Energy holds the Energy_Histogram (task 13.18,
- * radiationAnalysisEnergy.js); later tasks fill Detector with the
- * Detector_Plot (13.20), Tracks with track inspection (13.22), and
- * Spectrum, disabled until then, in Phase C (5.10).
+ * radiationAnalysisEnergy.js) and Detector the Detector_Plot (task 13.20,
+ * radiationAnalysisDetector.js); later tasks fill Tracks with track
+ * inspection (13.22) and Spectrum, disabled until then, in Phase C (5.10).
  * @module components/organisms/radiation-analysis/radiationAnalysisModes
  */
 import { mountEnergy } from './radiationAnalysisEnergy.js';
+import { mountDetector } from './radiationAnalysisDetector.js';
 
 /** The shortest gap between two redraws, ms: at most 10 a second. */
 export const REDRAW_MS = 100;
@@ -58,7 +59,8 @@ export const MODES = Object.freeze([
     key: 'detector',
     label: 'Detector',
     placeholder: () =>
-      'The detector plot is not drawn yet. It will plot a placed Geiger counter’s count rate against the expected decay curve.',
+      'The detector plot shows a placed Geiger counter’s count rate against the expected decay curve.',
+    mount: mountDetector,
   },
   {
     key: 'tracks',
