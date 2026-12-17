@@ -1498,7 +1498,7 @@ New registry files `scripts/validate/tests/subA.js`…`subD.js` (split into modu
   - *How gzip is measured.* `gzip -9` for the Wasm_Build, and Node's `zlib.gzipSync` at its default level for the tables and page data, as tasks 11.1–11.4 measured, so the records stay comparable.
   - *Baseline.* Checkpoint 12's sizes (Component 20, "As built (checkpoint 12)"): the Wasm_Build 560,769 B and 236,478 B gzip, `nuclides_full.bin` 163,280 B and 67,276 B gzip, `src/data/nuclidesFull.json` 183,757 B and 36,759 B gzip, and the JSON source 667,258 B.
   - *Between checkpoints.* A task that rebuilds the Wasm or regenerates a table records its sizes and the growth in its as-built notes, and goes on.
-  - *Records.* Checkpoint 4 wrote the first (Component 20, "As built (checkpoint 4)"). The Wasm_Build is at 317,324 B gzip, 15.1 % of its ceiling, and the Lazy_Page_Data at 36,766 B gzip, 1.8 %. There is no flag.
+  - *Records.* Checkpoint 4 wrote the first (Component 20, "As built (checkpoint 4)"). The Wasm_Build is at 317,324 B gzip, 15.1 % of its ceiling, and the Lazy_Page_Data at 36,766 B gzip, 1.8 %. There is no flag. Checkpoint 14 wrote the second (Component 20, "As built (checkpoint 14)"): the Wasm_Build at 318,910 B gzip, 15.2 %, and the Lazy_Page_Data at 36,872 B gzip, 1.8 %. There is no flag.
 - *Size_Ceilings (soft).* The defaults are 2 MiB (2,097,152 B) gzip for the Wasm_Build and 2 MiB gzip for the total of the Lazy_Page_Data. The maintainer can change them by editing this paragraph and OD18. A measurement above a ceiling is a flag in the Size_Record and in the checkpoint report that names the item, its size and the ceiling. It fails no task, test or checkpoint (Req 26.6).
   - *Why 2 MiB.* At the baseline the Wasm_Build is about 11 % of its ceiling and the Lazy_Page_Data about 2 %. The ceilings sit far above the growth Phase B–D are expected to add. They are there to catch an accident, such as an uncompressed table, a debug build or a table compiled in twice.
 - *What stays.* Large page data stays lazily loaded (Req 26.7), because that keeps it off the first paint. The kernel keeps reading its tables in place without a copy (`include_bytes!`, "Kernel encoding" below), so a larger table costs no load-time copy or allocation, and the CLI and the Wasm read the same bytes.
@@ -2801,6 +2801,109 @@ What `scripts/spec.js` enforces (through `@techninja/clearstack` 0.4.x and `.env
     - Then this spec commit.
     - *Order (deviation).* The tables commit comes before the catalog. `experimentCatalogSubatomic.test.js` reads ¹²⁸I from `reference/nuclides.subatomic.v1.json`, and the kernel's own table copies went with the kernel that includes them.
     - The app-button files and `.check/` were not staged.
+- As built (checkpoint 14, Phase B follow-ups; Req 26.5, 26.6, 25.6–25.9, 36–48). Logs and screenshots are in `.check/subatomic-14/`. The checkpoint ran on `dca68da` (group 13 committed and pushed). Its only code changes are the five File_Size_Gate splits below, which keep behaviour identical. It corrected three docs and wrote the second Size_Record.
+  - *Verification* (`runall.mjs` logs each check with its time and load average).
+
+    | Check | Result |
+    | --- | --- |
+    | `cargo test --release --features cli --no-fail-fast` in its own target directory (`cargo-test.out`) | 726 passed, 0 failed, 25 ignored (5146 s, beside `capture-start.js`); `start_hashes.rs` 3415.2 s; `obs_pressure.rs` passed on this run's seed, so it was not rerun |
+    | `capture-start.js --check` (`capture-start-check.out`) | 5606 cells identical, 62 `baseline` cells within `allowed_changes`, 8 load rejections unchanged (5668 manifest cells: 43 scenes × 66 presets × 2 seeds = 5676 less the 8; checkpoint 4's 5474 identical plus the 132 superheavy_chain cells of task 13.7; 3973.9 s) |
+    | `parity-presets.js baseline` (`parity-baseline.out`) | 43 scenes, 0 mismatched, layer-on 5 (439.5 s) |
+    | `parity-presets.js --all --scenes atom_builder,tritium_decay,decay_chain,neutron_activation,superheavy_chain` (`parity-all-5scenes.out`) | 66 presets × 5 scenes, 0 mismatched (177.2 s) |
+    | `scripts/parity/experiments.js` (`parity-experiments.out`) | 19 experiments, 0 mismatched (423.4 s) |
+    | `validate.js --gates-only` (`gates.out`); `validate.js sub.halflife sub.i128` (`target-tests.out`) | 15/15; 5/5 and 1/1 with checkpoint 4's fits (³H z +0.09, ²²Na +1.52, ²¹⁰Po −0.14, ¹²⁸I −0.29, ²¹¹Po −0.38; `sub.i128` 1467 s, z +0.75) |
+    | `scripts/test.js node` (`test-node.out`) | 1500/1500 (68.6 s) |
+    | `scripts/test.js browser` (`test-browser.out`) | 281/281 in 70 files (31.7 s). The known long-press and 2 s timeouts did not flap |
+    | `tables/subatomic/check.js`, `tables/elements/check.js`, `spec.js tables` | the Nuclide_Table, Full_Tier, Ionization_Table, Capture_Table and Stopping_Table OK; the Element_Display_Records OK, also after the `emit.js` split |
+    | `fitOrbitals.js --check`, `fitTextbook.js --check`, `fitOrbitalsExt.js --check` | 12, 5, and 7 + 4 committed modules identical (191 s, 90 s, 172 s) |
+    | Perf harness, noReload, audio on (`simFps.out`, `simFps-2.out`) | Fails on load: 9 of 16 budgets pass on run 1 and 13 on run 2. An A/B against checkpoint 4 shows no render regression (below) |
+    | Radiation clips (`clips.out`) | the 10 WAVs byte-identical to task 13.16's renders, which also exercises the `audioRadiationVoice.js` split |
+    | Live check (`live.mjs`, `live.out`, `live-og2.out`) | 119 of 121 and 44 of 45 checks pass. The 3 failures are the script's own expectation for finding 1, which the runs changed (below) |
+    | `spec.js imports`; prettier and eslint on the 15 changed JS files | clean. eslint's 3 unused-variable warnings in `caseCommands.js`'s `workerCommand` destructuring (line 94 at checkpoint 4, 97 now) predate the checkpoint. `caseCommands.test.js` was not prettier-formatted at `dca68da`, and only its import lines changed |
+    | markdownlint on the 3 changed docs | 0 errors |
+    | `.check/subatomic-2/treeClosure.mjs c64c4dd` (`tree-closure.out`) | 54 commits checked. All 11 unresolved references are the tool's misreads: 9 `export const [A, B] = …` exports in `0bab747`, `d786a1c` and `d3dd0ee` (finding 7), and the two `import` lines inside `emitIndex.js`'s string literals, which checkpoint 12 noted for `emit.js` |
+  - *Perf* (`audioOn.mjs` turns audio on through the Toolbar's `toggleAudio` after the first load, with `--autoplay-policy=no-user-gesture-required`, so the Snapshot reader, the Geiger_Channel and the Radiation_Channel run; the radiation reader took 2276 and 2378 births in the track rows). The machine carried its constant background load.
+
+    | Budget | Run 1 (load 5.4 → 10.2) | Run 2 (load 6.4 → 6.2) |
+    | --- | --- | --- |
+    | knallgas_3d render (≥ 57) | 53.4 fps FAIL | 57.8 fps |
+    | water_liquid (≥ 28.5) | 29.3 fps | 28.4 fps FAIL |
+    | isolation 1× / max (≤ 5 %) | 0.5 % / 37.0 % FAIL (base 116 steps/s) | 0.2 % / 0.3 % |
+    | Selection, Trap Command, Trap drawn, Slingshot | 1 frame, 1.5 ms, 2 frames (the accepted tail), 1 frame | 1 frame, 2.1 ms, 2 frames, 1 frame |
+    | track pass, full ring (≤ 2 ms) and knallgas_3d+tracks | 2.1 ms FAIL; 52.3 fps FAIL | 1.8 ms; 53.2 fps FAIL |
+    | tritium_decay β⁻ source: pass and fps | 0.1 ms; 60.0 fps | 0.1 ms; 59.8 fps |
+    | ray ring on knallgas_3d: pass and fps | 2.7 ms FAIL; 47.9 fps FAIL | 0.6 ms; 59.4 fps |
+    | tritium_decay at max ray rate: pass and fps | 1.0 ms; 58.4 fps | 0.7 ms; 59.4 fps |
+
+    - *A/B against checkpoint 4* (`ab/ab.mjs`, `ab/runs.jsonl`, `ab/analysis.md`; 7 rounds in ABBA order, audio on both sides, load 5.5–9.2). The old side was a temporary worktree of `c64c4dd` (Wasm sha256 `39d23ebc…`) served on port 6343, with the git-ignored `src/vendor/hybrids`, `src/vendor/tailwind` and `src/icons.json` copied in. The worktree was removed afterwards. Medians, old against new: knallgas_3d 57.7 against 57.2 fps (p = 0.43), water_liquid 28.6 against 28.7 fps (p = 0.56), isolation max 1.7 % against 1.8 % (p = 0.55). So group 13 did not regress the render budgets, and the failing rows above are load, as at checkpoint 4. One measure did move: the worker's max-speed step rate on knallgas_3d (layer off), 167.6 against 162.1 steps/s (−3.3 %, p = 0.001). No budget covers it; the isolation budget measures relative change. The old page also logs two hybrids `<slot>` TypeErrors per load that the new one does not.
+  - *Radiation clips* (`node scripts/diag/audioClips.js --clips=radiation-kinds,radiation-rates,decay-motifs,transmutations,superheavy-chain --calm`, to `.check/audio-clips-radiation/`; peak and RMS in dBFS). Every level equals task 13.16's.
+
+    | Clip | Length | Defaults | Calm_Preset |
+    | --- | --- | --- | --- |
+    | radiation-kinds | 17.55 s | −11.3 / −30.8 | −16.9 / −36.4 |
+    | radiation-rates | 66.75 s | −3.7 / −18.1 | −8.7 / −23.7 |
+    | decay-motifs | 8.75 s | −5.9 / −23.9 | −11.4 / −29.5 |
+    | transmutations | 8.25 s | −3.5 / −22.5 | −7.4 / −27.8 |
+    | superheavy-chain | 20.5 s | −3.0 / −24.0 | −10.3 / −33.5 |
+
+  - *Live check* (`live.mjs`; the running dev server, never started or stopped; noReload and `webgpuArgs.mjs`; 1024 × 768 and 768 × 1024 with CDP touches; audio on from the Toolbar's Audio toggle). Both viewports gave the same results:
+    - *atom_builder as task 13.5 did it.* Auto at ³H's ×4.3×10²¹ on load, then ×1, the ³H removed and ²⁹⁴Og placed by Z with its Placement_Default N 176, then Auto. The atom ran 118 → 116 → 114 → 112, and Auto sent 7.8·10⁹, 1.0·10¹¹ and 1.4·10¹². The ²⁹⁰Lv → ²⁸⁶Fl and ²⁸⁶Fl → ²⁸²Cn steps each sounded the α heavy-onset Decay_Motif into a glide ending in a Settle. The ²⁹⁴Og → ²⁹⁰Lv step was silent: with the ³H removed it is the load's first Radiation_Delivery, which plays nothing (Req 37.7; new finding below). ²⁸²Cn shows "radioactive · spontaneous fission ≈ 100 % · t½ 1.1 ms · fission is not modelled, so this atom will not decay here" with its marker, and the control "Decay · Auto ×1.4×10¹²" with "no decaying nuclide here".
+    - *atom_builder as written (Auto from load), 7 runs per viewport.* Auto held ×4.3×10²¹ after the ³H decayed (frame 365) and sent nothing more. A ²⁹⁴Og placed afterwards always reached ²⁸²Cn with its fission note. All three gestures sounded, because the ³H's decay had used up the first-delivery rule. The timing is under finding 1.
+    - *superheavy_chain.* The Lab_Gallery card reads "Watch the heaviest element decay" with the design's three sentences and "decay clock ×1.4×10¹¹". A tap on it, with the Radiation_Analysis open on "Since open", loads the scene with the layer on. The Energy_Histogram lists and draws "²⁸⁶Fl α 10.21 MeV · 5", "²⁹⁰Lv α 10.85 MeV · 12" and "²⁹⁴Og α 11.71 MeV · 12", each marked illustrative.
+    - *tritium_decay.* The β⁻ continuum carries the "³H endpoint 18.59 keV" tick. The 12 electron births span 1.42–16.33 keV, none above 18.59 keV.
+    - *A tapped track (decay_chain, speed 4).* A touch tap 8 px off a ²¹⁰Po α track gives "α particle · 5.30 MeV": path "2770 pm, about 2.8 cm of air at the Range_Scale 10⁷" with its marker, real range "4 cm, CSDA (NIST ASTAR)", "escaped after one box diagonal with 2.20 MeV left", and "²¹⁰Po α decay → ²⁰⁶Pb, Q 5407.5 keV".
+    - *neutron_activation's Detector_Plot, both ways (finding 2).* A Geiger_Counter at the centre, a thermal Neutron_Source for 20 s, then stopped. After the stop the scene's own beam emitted 50 and 51 more neutrons in 35 s. The default curve is the free neutron's (shown 2.0 s; fit over the bins from t₀ + 5 s: 7 observed against 0.7 expected, and 8 against 0.2). The ¹²⁸I curve picked from the menu (shown 5.0 s) gives 7 against 2.9 and 8 against 1.0. With 120 ¹²⁸I placed by Z_Placement and Re-anchor, the plot takes ¹²⁸I by default and gives 16 against 5.8 and 18 against 8.7. Its first bins follow the curve, and the beam and free-neutron background sits above its tail, as task 13.20 found (26 against 11.6 and 23 against 9.7 there).
+    - *Layer off (knallgas_3d).* A ²⁹⁴Og placed by Z reads "radioactive · α · t½ 0.7 ms · decay is off: the subatomic layer is off" with `data-decay="off"`, and is still ²⁹⁴Og with the layer still off 3 s later. The screenshot shows the note beside the Developer drawer's open "Subatomic layer (this scene)" switch (`#chkSubatomic`, off), because the Inspector toggle does not exist yet (finding 4).
+    - *The toolbar row* (finding 6) at 768, 1024, 1280, 1440 and 1600 px. No page errors.
+    - Screenshots: `{1024x768,768x1024}-{og1-294Og-x1,og1-282Cn-fission-note,og1-282Cn,og2-282Cn-after-auto-from-load,shc-gallery-card,shc-286Fl-inspector,shc-energy-three-alpha-lines,h3-energy-beta-continuum,dc-tapped-alpha-track,dc-tapped-alpha-track-panel,dc-energy-40s,na-after-stop-default,na-after-stop-128I,na-placed-128I,na-energy,off-294Og-decay-off-note,off-note-and-drawer-switch}.png`.
+  - *The group 13 findings* (for the maintainer; no spec-level behaviour was changed):
+    1. *Auto and a later placement: changed in detail.* Under the held ×4.3×10²¹ a placed ²⁹⁴Og decays at its first frame boundary. The placement's nuclide change asks for `decayInfo` at once whenever the last read is 250 ms old or more, so its reply's `decayScale` races the next steps. Task 13.5's "250 ms after the change" understated how soon that read comes. In 14 runs Auto caught ²⁹⁴Og itself once (its own 1 s clock then applied), ²⁹⁰Lv 8 times and ²⁸⁶Fl 5 times. The chain never ran to ²⁸²Cn within 6 frames, so the "whole chain in about 50 ms" did not reproduce. In 5 runs Auto first sent ²⁹⁴Og's 7.8·10⁹ after ²⁹⁴Og had gone, so ²⁹⁰Lv (4 runs) or ²⁸⁶Fl (1 run) held that factor until the next read 15–17 frames later. Options (a), (b) and (c) of Component 24 stand. (b) would make the outcome deterministic. The live script's og2 summary check failed three times. In `live.out` its first form (²⁹⁴Og seen to decay within 3 frames) failed at both viewports, because some runs showed ²⁹⁴Og only after it had decayed, or 4 frames on. In `live-og2.out` its corrected form (within 6 frames) failed at 768 × 1024, in the run where Auto caught ²⁹⁴Og.
+    2. *neutron_activation's Detector_Plot: confirmed.* The scene's `Ignition::Beam` keeps running after the page's sources stop, and its 16 iodine give no ¹²⁸I to plot. The plot follows the free-neutron decay and the beam background, and it follows ¹²⁸I only with placed ¹²⁸I.
+    3. *No 511 keV or 2224.6 keV line: confirmed, with a nuance.* In about 40 s of decay_chain at speed 4, 1 of 19 positrons annihilated (2 photons of 510.999 keV), below `MIN_LINE` = 5, so no line. neutron_activation lists no 2224.6 keV line, and at 1024 × 768 it shows the n + ¹²⁷I capture γ at 6825.9 keV instead.
+    4. *The Subatomic toggle does not exist yet: confirmed.* `#inspStability`'s span holds only `#inspStabilityTag`, and the note's title names the Developer drawer's switch.
+    5. *²⁸⁶Fl's Inspector line: confirmed.* The line reads "radioactive · α / SF · t½ 130 ms · shown ≈ 10 s (clock ×1.4×10¹¹)". Its tooltip gives "α 59 % · SF 41 %", and neither the line, its tooltip nor its marker's reason says that the SF share is dropped and the α renormalised, though every ²⁸⁶Fl decay carries `DF_RENORMALISED`. ²⁸²Cn's note covers the case where nothing is modelled.
+    6. *The toolbar row: confirmed in the page.* Step is in "more" at 768 px, Audio at 1280 px and the Developer_Drawer button at 1440 px, and everything fits at 1600 px. canvas-first-ui task 38 replaces this layout.
+    7. *treeClosure.mjs: confirmed.* It also misreads `export const [A, B] = …` in `0bab747` and `d3dd0ee`, and the generated `import` lines in `emitIndex.js`'s strings.
+    - *New: the first-delivery rule can silence a decay.* A load whose first Radiation_Delivery is a decay plays nothing for it (Req 37.7), as for the first Snapshot after an enable. In atom_builder at ×1 with the ³H removed that is the placed ²⁹⁴Og's first α, so its chain sounds two gestures of three. The sound doc now says so.
+    - *New: the worker's max-speed step rate* is 3.3 % lower than at checkpoint 4 on knallgas_3d with the layer off (the A/B above). No budget fails on it.
+  - *Size_Record (the second, Component 14 "Size policy"; growth since checkpoint 4, `c64c4dd`; `sizes.mjs`, `sizes.out`).* gzip is `gzip -9 -c <file>` for the Wasm_Build, with the 20 B name in its header as before, and Node's `zlib.gzipSync` default for the rest. Each checkpoint 4 value is re-measured from the `c64c4dd` blob.
+
+    | Item | Size | gzip | Growth since checkpoint 4 |
+    | --- | --- | --- | --- |
+    | `src/vendor/wasm-kernel/wasm_kernel_bg.wasm` (sha256 `eb95e561…`, was `39d23ebc…`) | 765,441 B | 318,910 B | +6,191 B, +1,586 B gzip |
+    | `src/vendor/wasm-kernel/wasm_kernel.js` (its glue, imported) | 43,833 B | 11,612 B | +3,082 B, +753 B gzip |
+    | `wasm-kernel/src/tables/nuclides_full.bin`, `nuclides_full.inc`, `nuclides.inc` | 163,280, 7,472, 36,078 B | 67,280, 2,702, 9,867 B | unchanged |
+    | `wasm-kernel/src/tables/ionization.inc`, `capture.inc`, `stopping.inc` | 79,619, 12,483, 20,213 B | 20,126, 3,640, 5,966 B | unchanged |
+    | `src/data/nuclidesFull.json` (Lazy_Page_Data) | 183,885 B | 36,872 B | +125 B, +106 B gzip (the page-only `NO_CHANNEL` bit, task 13.7) |
+    | `src/data/nuclides.js`, `ionization.js`, `ionizationZ1to59.js`, `ionizationZ60to118.js`, `stopping.js` (imported) | 3,512, 2,487, 14,862, 32,150, 16,853 B | 1,311, 1,390, 6,642, 10,644, 5,274 B | unchanged |
+    | `src/data/elementsAll.js`, `elementsAllP1to5.js`, `elementsAllP6to7.js` (imported) | 3,638, 3,370, 4,319 B | 1,776, 1,335, 1,555 B | +1,090, +856, +1,074 B; +452, +124, +151 B gzip (the Placement_Default columns, task 13.7) |
+    | `reference/nuclides.full.v1.json` (Full_Tier JSON source) | 667,269 B | 197,917 B | unchanged |
+    | `reference/nuclides.subatomic.v1.json`, `ionization.subatomic.v1.json`, `capture.subatomic.v1.json`, `stopping.subatomic.v1.json` | 116,041, 197,295, 26,215, 34,260 B | 15,217, 41,985, 7,329, 9,402 B | unchanged |
+    | Size_Ceiling totals | Wasm_Build 318,910 B gzip of 2,097,152 B (15.2 %, was 15.1 %); Lazy_Page_Data 36,872 B gzip of 2,097,152 B (1.8 %) | | no flag |
+
+    The composition doc's sizes table gains a checkpoint 14 column with these values.
+  - *File_Size_Gate.*
+    - *Whole tree.* Before the splits the three commands gave 17 code violations (the 12 legacy `scripts/` files and 5 changed since checkpoint 4), 1 test (`fidelity.test.js`, 405) and 3 docs (`UPGRADE_TODO.md`, `physics-engine.md`, `physics-gaps.md`). After them: 12, 1 and 3, the legacy baseline (`gate-*-before.out`, `gate-*.out`).
+    - *Changed since checkpoint 4.* `changedSince.mjs c64c4dd` counts 200 gated files before the splits (136 code, 59 test, 5 docs) and 208 after (142, 61, 5), the uncommitted app-button pair among them. The 5 over the limit were split along these seams:
+      - `src/utils/audioRadiationVoice.js` 201 → 133, with the pure `audioRadiationTone.js` 91: the timbres, the Bell_Pair constants, `bowCutoff`, `radiationTone`, `bellTone` and `peakOfDb`. The voice module re-exports it, so no importer changed.
+      - `src/sim/decaySpeedState.js` 198 → 134, with `decaySpeedStore.js` 90: the shared state, the view, the subscribers and the OD19 load default. The state is now one object changed in place, with `Object.assign(state, fresh(), …)` where a reset replaced it, and every reader goes through the module, so nothing holds an old object. The Commands and the Auto loop stay in `decaySpeedState.js`, which re-exports `speedView`, `subscribe` and `forgetDecaySpeed`.
+      - `src/sim/inspectorCompPanel.js` 155 → 128, with `inspectorCompDom.js` 47: `$`, `setAttr`, the marker `tag` and `clearCompFields`.
+      - `scripts/parity/caseCommands.js` 155 → 104, with `caseCommandsWasm.js` 63: `wasmApply`, which `caseLegWasm.js` and four tests now import from there (`damping` is exported for it). Moving it avoids an import cycle that a re-export would make.
+      - `scripts/tables/elements/emit.js` 153 → 69, with `emitIndex.js` 106: the text of `src/data/elementsAll.js` and the `q` quoting helper. `check.js` regenerates the same bytes.
+    - *Within 3 lines of the limit (20 code files).* At 150 lines: `caseLegWorker.js`, `compareComp.js`, `app-toolbar.js`, `inspectorComp.js`, `radiationHistogram.js`, `simCore.js`, `simCoreTracks.js`, `audioRadiationModes.js`, `audioSynth.js` and `audioTransmuteAudio.js`. At 149: `caseArb.js`, `parity/particles.js`, `radiationAnalysisDetector.js` and `wasmBridgeCommands.js`. At 148: `radiationAnalysisTracks.js`, `sandboxRadiationAnalysis.js`, `radiationHistogramLines.js` and `simClient.js`. At 147: `experimentsWorker.js` and `audioTransmutePair.js`. The largest tests are `experiments.test.js` 283 and `simCoreAddAtomZ.test.js` 237.
+    - *Docs.* `physics-subatomic-composition.md` 455, `physics-subatomic-decay.md` 389, `physics-subatomic-analysis.md` 319, `physics-subatomic-sound.md` 280 and the README 431.
+    - *Rust (outside the gate, as at checkpoints 4 and 12).* Among the kernel files group 13 changed, `scenes.rs` has 1311 lines, `bin/qas_sim/commands.rs` 865, `lib.rs` 809, `decay.rs` 480, `decay_modes.rs` 426, `tracks.rs` 300 and `atom_add.rs` 276, each with its unit tests. None was split.
+    - This design document stays outside the gate (`.kiro/`), as at the earlier checkpoints.
+  - *Open decisions OD19–OD26, as built.* Each was built as its recommended default.
+    - OD19: Scene for a scene with its own clock and Auto for a layer-on scene without one, not persisted; finding 1 and its options (a)–(c) are open.
+    - OD20: decay off with the layer off, with the note in `#inspStability` (`data-decay`) waiting for canvas-first-ui's Inspector toggle, which is task 39.3.
+    - OD21: the `abundant`, `measured` and `natural` rules: 84, 34 and 0 elements, ²⁹⁴Og among the measured.
+    - OD22: `addAtomZ` with `placementNeutrons` for every Z outside the 16 page elements; the palette is canvas-first-ui task 41.
+    - OD23: the superheavy_chain scene with its 132 cells.
+    - OD24: the kernel Particle_Birth record.
+    - OD25: one Radiation_Channel with budgets of 6 and 4.
+    - OD26: no analysis work while the panel is closed and the chamber view is off.
+  - *Commits.* `2ff2609` (the audio split), `27d9d80` (the parity split), `dd9e8ce` (the Decay_Speed_Control split), `5305140` (the Inspector split), `85373c7` (the elements emitter split), `91bea86` (the three docs), then this spec commit, which also carries the orchestrator's status edits to `tasks.md` and `tasks.meta.json`. The app-button files and `.check/` were not staged.
 
 ### Post-checkpoint-4 revision: data flow
 

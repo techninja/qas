@@ -370,8 +370,8 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
   - Write the first Size_Record against checkpoint 12's sizes (design Component 14, "Size policy"): the Wasm_Build, each Reference_Table kernel and page copy, the Full_Tier JSON and the Lazy_Page_Data, each with its gzip size and growth. Flag a gzip total above its Size_Ceiling in the report and continue (Requirements 26.5, 26.6)
   - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 12 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 13. Phase B follow-ups (checkpoint 4 feedback)
-  - [-] 13.1 Record Particle_Births and deliver every frame's events
+- [x] 13. Phase B follow-ups (checkpoint 4 feedback)
+  - [x] 13.1 Record Particle_Births and deliver every frame's events
     - Kernel: `physics/tracks.rs` gains the births buffer (`MAX_BIRTHS` 1024 × `BIRTH_STRIDE` 6: `[id, kind, ke_kev, x, y, z]`), `tracks::birth` called by `particles::spawn` after a successful spawn, and `TrackStats::birth_overflow`; `lib.rs` adds `get_particle_births` and `wasm_birth_len`, and `wasm_track_stats` appends the overflow
     - CLI: `--births` prints the `PB` lines and adds `births=… birth_overflow=…` to the `[tracks]` line, only with the flag; `tests/alloc.rs` covers the step and `tests/support/layer_off.rs` adds "no Particle_Birth"
     - Worker: the new `src/sim/simCoreEvents.js` collects, after every step, the births and the frame's `wasm_decay_log`, `wasm_capture_log` and `wasm_interact_log` rows, translating the slot column to the page id; `radiationDelivery` extends `trackDelivery` and is posted when any count is above 0; `simProtocolTracks.js` gains `BIRTH_STRIDE` and the per-Snapshot caps, with drops in `trackInfo.snapshotDropped`
@@ -385,7 +385,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 35: The Radiation_Delivery carries every frame's births and events exactly once**
     - **Validates: Requirements 44.3, 44.4, 44.9**
 
-  - [~] 13.3 Add the Z_Placement channel
+  - [x] 13.3 Add the Z_Placement channel
     - Kernel: `atom_add.rs::place_z` validates before it writes (codes 3, 4, 6, 7, 8, 11 and 12, and the new 13 `noFreeSlot` and 14 `badInput`), takes the lowest free slot, places with `atom_add::place`, and sets the composition with `init_natural` for a Z with an Element_Table row and N omitted, else with `apply_label` and `derive`, whether the layer is on or off; `lib.rs::wasm_add_atom_z` returns the slot or −code
     - CLI: the Commands_File `addAtom` entry (`protons`, `neutrons`, `x`, `y`, `z`, `vx`, `vy`, `vz`, `charge`, `tEff`) in `commands.rs`, applied before frame f + 1, with the `[add]` stderr line
     - Worker: the new `src/sim/simCoreAddAtomZ.js` (`addAtomZ`, applied in `applyDue` and logged frame-stamped in the Commands_File spelling), merged into `simCore.js`; `simClient.addAtomZ` and `wasmBridgeCommands.js::wasmAddAtomZ`
@@ -399,7 +399,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 33: Z_Placement places a labelled atom and refuses invalid input unchanged**
     - **Validates: Requirements 41.2, 41.3, 41.4, 41.6**
 
-  - [~] 13.5 Add the Decay_Speed_Control and the Auto_Clock
+  - [x] 13.5 Add the Decay_Speed_Control and the Auto_Clock
     - Kernel: `decay::shortest` and `decay_modes::modelled_weight` (the channel weights without a β CDF), exported read-only as `wasm_decay_shortest`; the worker `decayInfo` read gains `shortest`
     - Page: `src/sim/decaySpeed.js` (the presets, `autoClock`, `autoSend`), `src/sim/decaySpeedState.js` and `src/sim/decaySpeedControl.js`, mounted in the Inspector composition section through `inspectorCompPanel.js`; each choice sends one frame-stamped `decayScale` Command; the load defaults of OD19; the factor with its Illustrative_Marker and the shortest nuclide's shown half-life
     - Update the tests that assumed a factor of 1 in atom_builder. Browser tests: the menu at 1024 × 768 and 768 × 1024, Auto retargeting along a placed ²⁹⁴Og chain, and "Scene" restoring tritium_decay's factor
@@ -411,7 +411,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 34: The Auto_Clock shows the shortest decaying half-life near 1 s**
     - **Validates: Requirements 42.3, 42.4, 42.5, 42.6, 42.9**
 
-  - [~] 13.7 Add the Placement_Defaults and the superheavy_chain scene
+  - [x] 13.7 Add the Placement_Defaults and the superheavy_chain scene
     - Tables: `scripts/tables/elements/placement.js` (the `abundant`, `measured` and `natural` rules over `reference/nuclides.full.v1.json`), called by `build.js` and `check.js`; the generated `src/data/elementsAll*.js` records gain `place: { n, a, reason }`, and the Inspector's nuclide tooltip shows the reason
     - Kernel: `scenes.rs` `SUPERHEAVY_CHAIN_COMPONENTS` (12 `[294Og]`), the `superheavy_chain` SceneDef (Fill, a 1600 pm periodic cube, 298 K, γ 0.05, seed 313), and the `SCENE_LAYERS` entry (Decay_Clock 1.44·10¹¹, Range_Scale 10⁷); `tests/superheavy_chain.rs` with the chain example; `decay_scenes.rs`, `subatomic_flag.rs` and `catalog_smiles.rs` take the scene
     - Catalog and gallery: the `experimentCatalogSubatomic.js` entry with its `decayClock` record and the Lab_Gallery card text of design Component 25; `capture-start.js --check --add-new` records the 132 new cells only
@@ -429,7 +429,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 40: The superheavy chain follows the Full_Tier**
     - **Validates: Requirements 43.3**
 
-  - [~] 13.10 Add the Radiation_Channel and the particle voices
+  - [x] 13.10 Add the Radiation_Channel and the particle voices
     - `src/utils/audioChannels.js` gains `radiation: channel('events', 0.5)` after `geiger`; `audioMixerLabels.js`, `audioPrefs.js` and the migration follow; the new `audioRadiationMap.js` (bands and the Energy_Pitch_Map), `audioRadiationVoice.js` (the timbres and the Bell_Pair) and `audioRadiation.js` (the delivery reader); `src/pages/sandbox/sandboxAudioRadiation.js` subscribes to `onTrackDelivery` with the audio, layer and Soft_Start gates
     - Node tests on the fake AudioContext: one voice per kind with its timbre, the Bell_Pair in place of two pings, no noise node, panning through `audioPan`, and the Geiger_Channel unchanged. Browser test `audio-mixer-radiation.test.js`: the row, the meter and the mute at both tablet viewports
     - Design Component 21, D22
@@ -440,13 +440,13 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 30: Radiation pitch rises with energy within a kind**
     - **Validates: Requirements 36.5, 36.9**
 
-  - [~] 13.12 Add the Radiation_Budget, the Radiation_Texture and the gates
+  - [x] 13.12 Add the Radiation_Budget, the Radiation_Texture and the gates
     - `src/utils/audioRadiationTexture.js` (the per-kind rate average with hysteresis, the three-partial texture and its level law); `audioRadiation.js` gains the priority, stealing and dropping; `sandboxAudioRadiation.js` gains the first-delivery rule and the Calm, Reset mix and audio-off gates
     - An OfflineAudioContext render checks that a kind's RMS rises at most 6 dB from 20 to 2000 births per second
     - Design Component 21
     - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.5, 37.6, 37.7_
 
-  - [~] 13.13 Add the decay motifs and the transmutation sounds
+  - [x] 13.13 Add the decay motifs and the transmutation sounds
     - The new `src/utils/audioDecayMotif.js` (the motif table), `audioTransmute.js` (the Snapshot difference, the pairing with Decay_Events, the fold into the Transmutation_Band, the gesture plan and the strum beyond four) and `audioTransmuteVoice.js` (the glide with its Lift or Settle, the Isotope_Grace_Note); wired in `sandboxAudioRadiation.js`
     - Node tests: one case per decay mode code, a free neutron's decay, a Composition_API +p and +n, a born and an erased atom, and a burst of 12 giving one strum
     - Design Components 21 and 22, D23
@@ -462,13 +462,13 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 32: The transmutation sound follows the composition change**
     - **Validates: Requirements 38.3, 39.1, 39.2, 39.3, 39.4, 39.7, 39.8**
 
-  - [~] 13.16 Add the radiation review clips
+  - [x] 13.16 Add the radiation review clips
     - `scripts/diag/audioClipsRadiation.js` (the synthetic deliveries and Snapshots on a seeded Poisson schedule); `audioClips.js` gains `radiation-kinds`, `radiation-rates`, `decay-motifs`, `transmutations` and `superheavy-chain`, written to `.check/audio-clips-radiation/` by default; `audioClipsScenes.js` records the superheavy_chain scene with its Radiation_Deliveries; `audioClipsReport.js` adds the radiation columns
     - A clip test renders one synthetic clip twice and compares the bytes. Never start or stop the dev server
     - Design Component 21
     - _Requirements: 40.1, 40.2, 40.3, 40.4, 40.5, 40.6_
 
-  - [~] 13.17 Add the Radiation_Analysis panel, its store and the Track_Index
+  - [x] 13.17 Add the Radiation_Analysis panel, its store and the Track_Index
     - `src/components/organisms/radiation-analysis/` (`radiation-analysis.js`, `radiationAnalysisTemplate.js`, `radiation-analysis.css`), a Floating_Panel with the Energy, Detector, Tracks and disabled Spectrum tabs, Freeze, the window choice and the Decay_Speed_Control (task 13.5's control)
     - The `analysis` toggle in the Radiation group (`toolbarRadiation.js` `ANALYSIS_ITEM`, `toolbarContexts.js`, `uiIconsRadiation.js`, `toolbarText.js`), placed so the canvas-first-ui accordion groups can take it
     - `src/sim/radiationStore.js` (the birth ring, `links`, the event list; subscribed only while the panel is open or the chamber view is on) and `src/sim/trackIndex.js` (kind, birth energy, vertices, path length, end, parent)
@@ -476,7 +476,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - Design Component 26, D27
     - _Requirements: 44.1, 44.2, 44.6, 44.7, 44.8, 42.1_
 
-  - [~] 13.18 Add the Energy_Histogram
+  - [x] 13.18 Add the Energy_Histogram
     - `src/sim/radiationHistogram.js` (the 1/100-decade bins, the sliding window over the birth ring, Freeze) and `radiationHistogramDraw.js` (the log-energy axis, per-kind colours and dashes, the linear or log count axis, the line labels and β endpoint ticks, the Illustrative_Marker), shown in the panel's Energy mode
     - Integration through the worker: the reference spectra of design Component 26 (tritium_decay, decay_chain, neutron_activation, superheavy_chain and the three sources), each line within one bin
     - _Requirements: 45.1, 45.2, 45.3, 45.4, 45.5, 45.6, 45.7, 45.8_
@@ -486,7 +486,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 36: The Energy_Histogram counts each birth once in its energy bin**
     - **Validates: Requirements 45.1, 45.2, 45.9**
 
-  - [~] 13.20 Add the Detector_Plot
+  - [x] 13.20 Add the Detector_Plot
     - `src/sim/radiationDetector.js` (the 120 bins of 60 frames from `onGeigerHit`, the anchor rule, R₀, the Expected_Curve) and `radiationDetectorDraw.js` (the plot, the clock-change marks, the labels, the no-detector state), shown in the panel's Detector mode; the source and Neutron_Source stop hooks feed the anchor
     - Browser check: in neutron_activation, after the beam stops, the plotted rate follows the ¹²⁸I Expected_Curve (T_shown ≈ 5 s)
     - _Requirements: 46.1, 46.2, 46.3, 46.4, 46.5, 46.6, 46.7_
@@ -496,7 +496,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 37: Detector bins conserve hits and the Expected_Curve halves every shown half-life**
     - **Validates: Requirements 46.1, 46.2, 46.8**
 
-  - [~] 13.22 Add track inspection
+  - [x] 13.22 Add track inspection
     - `src/sim/trackPick.js` (atom first, then the nearest Track_Index segment within 24 CSS px) with the router hook in `sandboxFieldExplore.js` and `sandboxFieldRadiation.js`; `src/sim/rendererTracksPick.js` (the held highlight) called from `rendererTracks.js`; the Tracks mode's details card and its 50-row event list with a roving tab stop
     - Browser tests: a tapped α track's details at the default Range_Scale, a pick in the chamber view, a pick from the list, the highlight held past the fade, keyboard operation with 44 px targets
     - _Requirements: 47.1, 47.2, 47.3, 47.4, 47.5, 47.6_
@@ -506,12 +506,12 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 38: Track inspection reports the birth energy and the parent event**
     - **Validates: Requirements 47.1, 47.7**
 
-  - [~] 13.24 Document the Phase B follow-ups
+  - [x] 13.24 Document the Phase B follow-ups
     - The new `docs/physics-subatomic-sound.md` (the channel, the timbre and motif tables, the Energy_Pitch_Map, the budgets, the clips and how to render them) and `docs/physics-subatomic-analysis.md` (Z_Placement, the Placement_Default rule, the Decay_Speed_Control and the Auto_Clock, the superheavy chain and what is illustrative in it, the Radiation_Delivery, the panel's views); links from `docs/physics-subatomic-decay.md` and the README
     - Mark every new illustrative quantity in the UI and in the docs' exact-versus-illustrative tables
     - _Requirements: 25.5, 23.1, 23.2, 23.3_
 
-- [~] 14. Checkpoint - Phase B follow-ups
+- [-] 14. Checkpoint - Phase B follow-ups
   - Run `node scripts/test.js node|browser`, `cargo test --release --features cli`, `capture-start.js --check` (every existing cell unchanged; the 132 superheavy_chain cells new), `parity-presets.js baseline` and `--all --scenes superheavy_chain`, `scripts/parity/experiments.js`, the Gate_Tests (15/15), the elements table check, and the perf harness (knallgas_3d ≥ 57 fps and water_liquid ≥ 28.5 fps with the delivery and the radiation audio on)
   - Render the radiation clips (`node scripts/diag/audioClips.js --clips=radiation-kinds,radiation-rates,decay-motifs,transmutations,superheavy-chain --calm`) for the maintainer and record their levels
   - Live check on `/sandbox`: in atom_builder an Og placed with Auto runs ²⁹⁴Og → ²⁹⁰Lv → ²⁸⁶Fl → ²⁸²Cn with the motifs and glides, and ²⁸²Cn shows its fission note; the superheavy_chain card and its three α lines in the Energy_Histogram; tritium_decay's β⁻ continuum ending at 18.59 keV; neutron_activation's Detector_Plot after the beam stops against the ¹²⁸I curve; a tapped track's details; an Og placed with the layer off shows the decay-off note beside the Subatomic toggle
