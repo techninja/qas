@@ -9,7 +9,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { cliCommand, wasmApply, workerCommand } from './caseCommands.js';
+import { cliCommand, workerCommand } from './caseCommands.js';
+import { wasmApply } from './caseCommandsWasm.js';
 import { PLACED_ID_BASE, addReplyMismatch, cliAdds, placedSlots, zReply } from './addAtoms.js';
 import { BOUND_N, addAtoms } from './addAtomArb.js';
 

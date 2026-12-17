@@ -20,7 +20,7 @@
  * whose module has run other cases (Property 6's repeat run).
  * @module scripts/parity/caseLegWasm
  */
-import { wasmApply } from './caseCommands.js';
+import { wasmApply } from './caseCommandsWasm.js';
 import { encodeRows } from './composition.js';
 import { snapRows } from './compareComp.js';
 import { bornRows } from './particles.js';

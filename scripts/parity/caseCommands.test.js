@@ -10,7 +10,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { cliCommand, expectsApplied, wasmApply, workerCommand } from './caseCommands.js';
+import { cliCommand, expectsApplied, workerCommand } from './caseCommands.js';
+import { wasmApply } from './caseCommandsWasm.js';
 import { CAPS, DAMPING, SPEED_CAP, trapImpulseCommands } from './trapArb.js';
 
 const single = {

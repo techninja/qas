@@ -8,7 +8,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { cliCommand, wasmApply, workerCommand } from './caseCommands.js';
+import { cliCommand, workerCommand } from './caseCommands.js';
+import { wasmApply } from './caseCommandsWasm.js';
 import { particle } from './compArb.js';
 import { beam } from './beamArb.js';
 import { beamArg } from './beams.js';

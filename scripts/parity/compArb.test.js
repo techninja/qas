@@ -11,7 +11,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { cliCommand, wasmApply, workerCommand } from './caseCommands.js';
+import { cliCommand, workerCommand } from './caseCommands.js';
+import { wasmApply } from './caseCommandsWasm.js';
 import { compReplyMismatch } from './compareComp.js';
 import { compositionCommands } from './compArb.js';
 import * as cp from './composition.js';

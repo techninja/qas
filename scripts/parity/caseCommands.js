@@ -45,14 +45,14 @@
  *   worker:   ['emitNucleon', { kind, x, …, count }]     → the number spawned or the reason
  *   Wasm:     wasm_emit_nucleon(code, x, …, spectrum code, ke, count) → the number or −code
  *   case/CLI: { atFrame, type: 'addAtom', protons, neutrons, x, …, charge, tEff } (13.3, addAtoms.js)
+ *
+ * The raw Wasm_Build leg, `wasmApply`, is `caseCommandsWasm.js`.
  * @module scripts/parity/caseCommands
  */
-import { TICKLE_OPS } from '../../src/sim/simCoreCompCmds.js';
-import { wasmSpawn } from './particles.js';
-import { placedId, wasmAddAtom } from './addAtoms.js';
+import { placedId } from './addAtoms.js';
 
 /** The damping of a damped case trap, or nothing. */
-const damping = (m) => (m.c === undefined ? [] : [m.c, m.vx, m.vy]);
+export const damping = (m) => (m.c === undefined ? [] : [m.c, m.vx, m.vy]);
 
 /** True for a trap clear (`slot: -1`). */
 export const isClear = (m) => m.type === 'trap' && m.slot === -1;
@@ -101,55 +101,4 @@ export function workerCommand(m, idBase) {
   if (type !== 'trap' && type !== 'impulse') return [type, args];
   const who = atoms ? { ids: atoms.map((i) => idBase + i) } : { id: idBase + atom };
   return [type, { ...args, ...who }];
-}
-
-/**
- * Apply case command `m` to the raw Wasm_Build by kernel slot, through the
- * export the worker handler calls (`simCoreControlCmds.js`).
- */
-export function wasmApply(w, m) {
-  switch (m.type) {
-    case 'bath':
-      return w.wasm_set_bath(m.t, m.morseScale ?? 1);
-    case 'gamma':
-      return w.wasm_set_gamma(m.g);
-    case 'config':
-      return w.wasm_set_config(m.name);
-    case 'spark':
-      return w.wasm_fire_ignition();
-    case 'trap':
-      if (isClear(m)) return w.wasm_clear_trap(m.trapId);
-      return m.slots
-        ? w.wasm_set_group_trap(
-            m.trapId,
-            Uint32Array.from(m.slots),
-            m.k,
-            m.cap,
-            m.x,
-            m.y,
-            ...damping(m),
-          )
-        : w.wasm_set_trap(m.trapId, m.slot, m.k, m.cap, m.x, m.y, ...damping(m));
-    case 'impulse':
-      for (const s of m.slots ?? [m.slot]) w.wasm_add_impulse(s, m.dvx, m.dvy);
-      return true;
-    case 'tickle':
-      return w.wasm_tickle(m.slot, TICKLE_OPS.indexOf(m.op));
-    case 'subatomic':
-      w.wasm_set_subatomic(m.on === true);
-      return w.wasm_get_subatomic();
-    case 'decayScale':
-      return w.wasm_set_decay_scale(m.scale);
-    case 'crossSectionScale':
-      return w.wasm_set_cross_section_scale(m.scale);
-    case 'rangeScale': // task 3.15's fixed case: a track that continues across frames
-      return w.wasm_set_range_scale(m.scale);
-    case 'particle':
-    case 'emitNucleon': // task 3.32: `wasmSpawn` takes a beam to `wasm_emit_nucleon`
-      return wasmSpawn(w, m);
-    case 'addAtom': // task 13.3, Z_Placement
-      return wasmAddAtom(w, m);
-    default:
-      throw new Error(`unknown command ${m.type}`);
-  }
 }
