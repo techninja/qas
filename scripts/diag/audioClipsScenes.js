@@ -7,6 +7,10 @@
  * clip also carries the view the page draws right after the load (the 2D
  * whole-box view fitted to the canvas, as `experimentSync.js` fits it), so
  * the Audio_Engine pans and attenuates events as it does in the sandbox.
+ * Each Snapshot's Radiation_Delivery (its Particle_Births and Decay_Events,
+ * task 13.1) is kept beside it, the deliveries the worker would post, so
+ * the radiation review clip superheavy-chain (`audioClipsRadiation.js`,
+ * subatomic-expansion task 13.16) is recorded here like any scene.
  * @module scripts/diag/audioClipsScenes
  */
 import { readFileSync } from 'node:fs';
@@ -59,7 +63,9 @@ export function panView(box) {
  * @param {(typeof CLIPS)[number]} clip
  * @returns {{ clip: any, meta: any, view: any, frames: number, offsets: number[],
  *   data: Float64Array, hand: Record<string, any> | null, fracs: number[] | null,
- *   formed: number, broken: number }}  `fracs`: the held Trap's |F|/cap by frame
+ *   formed: number, broken: number, deliveries: { i: number, d: any }[] }}  `fracs`: the
+ *   held Trap's |F|/cap by frame; `deliveries`: each Snapshot `i`'s Radiation_Delivery, where
+ *   it has one (none while the Subatomic_Layer is off)
  */
 export function recordClip(clip) {
   const core = createSimCore(kernel, () => memory);
@@ -72,10 +78,13 @@ export function recordClip(clip) {
   const frames = Math.round(clip.seconds * FPS);
   /** @type {Float64Array[]} */
   const bufs = [];
+  /** @type {{ i: number, d: any }[]} */
+  const deliveries = [];
   const take = () => {
-    const { len, fill } = core.snapshot();
+    const { len, fill, tracks } = core.snapshot();
     const b = new Float64Array(len);
     fill(b);
+    if (tracks) deliveries.push({ i: bufs.length, d: tracks });
     bufs.push(b);
     return decodeSnapshot(b);
   };
@@ -103,5 +112,6 @@ export function recordClip(clip) {
     fracs: drag?.fracs ?? null,
     formed,
     broken,
+    deliveries,
   };
 }

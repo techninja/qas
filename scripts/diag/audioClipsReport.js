@@ -7,13 +7,15 @@
  * events, collisions, the notes, clicks and strums they became, voices,
  * reaction cues, the temperature and its coupling level, the Force_Hand's
  * grab, break and release times, and the tour's notes), so a sound can be
- * matched to its cause, and what measures oddly.
+ * matched to its cause, and what measures oddly. A radiation clip (task
+ * 13.16) adds the radiation columns (`audioClipsRadiationReport.js`).
  * @module scripts/diag/audioClipsReport
  */
 import { CEILING } from '#utils/audioBus.js';
 import { countOver, levels, rmsTimeline } from './audioClipsWav.js';
 import { SILENT_DB, mixLines } from './audioClipsMix.js';
 import { formatVersus } from './audioClipsBaseline.js';
+import { radiationColumns, radiationLines } from './audioClipsRadiationReport.js';
 
 export { SILENT_DB } from './audioClipsMix.js';
 const WIN = 0.5;
@@ -67,6 +69,7 @@ export function summarize(file, rec, r, fps) {
     kernelCounters: { formed: rec.formed, broken: rec.broken },
     hand,
     tour: r.tour ?? null,
+    radiation: r.radiation ? radiationColumns(rec, r) : null,
     mix: r.mix ?? null,
     limiter: r.limiter ?? null,
     rmsTimeline: { windowS: WIN, dbfs: rms },
@@ -102,11 +105,13 @@ export function formatSummary(c) {
   ];
   if (c.versus !== undefined) lines.push(formatVersus(c.versus));
   if (c.tour) lines.push(...tourLines(c.tour));
+  else if (c.radiation && !c.scene) lines.push(...radiationLines(c));
   else
     lines.push(
       `  ${n.formed} formed, ${n.broken} broken, ${n.hits} collisions -> ${n.notes} notes, ` +
         `${n.clicks} clicks, ${n.strums} strums; ${n.played} voices played ` +
         `(max ${n.maxVoices} at once), ${n.muted} muted; reaction cues: ${cues}`,
+      ...radiationLines(c),
     );
   const T = c.temperatureK?.length ? `; T ${c.temperatureK.join('-')} K` : '';
   const k = c.couplingLevel?.length ? `, coupling level ${c.couplingLevel.join('-')}` : '';
