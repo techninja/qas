@@ -23,7 +23,8 @@
  *   (its decays and their changes are absorbed), and the first Snapshot is
  *   the one the next is compared with.
  * The render sums every node input in a fixed order (`audioClipsSum.js`),
- * so two renders of one clip give the same bytes.
+ * so two renders of one clip give the same bytes. The per-second counts are
+ * `audioClipsRadiationTally.js`'s.
  * @module scripts/diag/audioClipsRadiationPage
  */
 import { createAudioEngine } from '#utils/audioEngine.js';
@@ -38,8 +39,8 @@ import { decodeSnapshot } from '#sim/simProtocol.js';
 import { TAP_CHANNELS, TRACKS, mixStats, tapChannels, toBase64 } from './audioClipsTaps.js';
 import { limiterReduction } from './audioClipsGr.js';
 import { fixSummation } from './audioClipsSum.js';
+import { createTally } from './audioClipsRadiationTally.js';
 
-const ZERO = { formed: 0, broken: 0, hits: 0, notes: 0, clicks: 0, strums: 0, played: 0, muted: 0, voices: 0, radiation: 0, gestures: 0 }; // prettier-ignore
 /** A Map-backed `ui.audio` store, so the mixer's Calm_Preset leaves the page's storage alone. */
 const memory = () => {
   const m = new Map();
@@ -75,41 +76,16 @@ async function render({ name, steps, scene, view, rate, fps, seconds, calm }) {
   const [voice, trans] = [createRadiationAudio(engine, opts), createTransmuteAudio(engine, opts)];
   const mixer = calm ? createAudioMixer({ engine, reader: () => reader, storage: memory() }) : null;
   const prefs = mixer ? mixer.set({ preset: true }) : AUDIO_DEFAULTS;
-  const [secs, cues, errors] = [/** @type {any[]} */ ([]), /** @type {number[]} */ ([]), /** @type {string[]} */ ([])]; // prettier-ignore
-  const span = { T: /** @type {number[]} */ ([]), level: /** @type {number[]} */ ([]) };
-  const widen = (/** @type {'T' | 'level'} */ k, /** @type {number} */ v) => (span[k] = [Math.min(span[k][0] ?? v, v), Math.max(span[k][1] ?? v, v)]); // prettier-ignore
-  const second = (/** @type {number} */ at) => (secs[Math.floor(at)] ??= { t: Math.floor(at), ...ZERO }); // prettier-ignore
-  /** Count what a reader started at `at` under `k`. @param {number} at @param {any[] | null} list @param {string} k */
-  const tally = (at, list, k) => {
-    if (!list?.length) return;
-    const s = second(at);
-    s[k] += list.length;
-    s.played += list.length;
-  };
+  const [count, errors] = [createTally(ctx, engine), /** @type {string[]} */ ([])];
   /** A synthetic step at its time: the delivery, then the Snapshot. @param {any} s */
   const step = (s) => {
     if (s.births || s.decays) {
       const rows = (s.decays ?? []).map((r) => decayRow({ frame: s.frame, ...r }));
       const d = delivery(rows, { frame: s.frame, births: s.births ?? [] });
-      tally(s.at, voice.deliver(d, s.at), 'radiation');
-      tally(s.at, trans.deliver(d, s.at), 'gestures');
+      count.started(s.at, voice.deliver(d, s.at), 'radiation');
+      count.started(s.at, trans.deliver(d, s.at), 'gestures');
     }
-    if (s.atoms) tally(s.at, trans.snapshot(compSnapshot(s.atoms, s.frame), s.at), 'gestures');
-  };
-  /** The Snapshot reader's frame result, counted as `audioClipsRender.js` counts it. @param {number} at @param {any} r */
-  const sounded = (at, r) => {
-    if (!r) return;
-    const s = second(at);
-    for (const e of r.read.bonds) s[e.kind]++;
-    s.hits += r.read.collisions.length;
-    for (const p of r.plays) s[p.kind === 'strum' ? 'strums' : p.event.kind === 'collision' ? 'clicks' : 'notes']++; // prettier-ignore
-    [s.played, s.muted] = [s.played + r.played, s.muted + r.muted];
-    s.voices = Math.max(s.voices, engine.pool.count('events') + engine.pool.count('collisions'));
-    if (r.cued) cues.push(Math.round(ctx.currentTime * 1000) / 1000);
-    if (!r.ambient) return;
-    [s.T, s.level] = [Math.round(r.ambient.temp), Math.round(r.ambient.level * 1000) / 1000];
-    widen('T', s.T);
-    widen('level', s.level);
+    if (s.atoms) count.started(s.at, trans.snapshot(compSnapshot(s.atoms, s.frame), s.at), 'gestures'); // prettier-ignore
   };
   if (scene) {
     const data = new Float64Array(await (await fetch(`/__clip/${name}.bin`)).arrayBuffer());
@@ -122,13 +98,13 @@ async function render({ name, steps, scene, view, rate, fps, seconds, calm }) {
       if (x) {
         const d = typed(x);
         if (first) voice.reset();
-        else tally(at, voice.deliver(d), 'radiation');
-        tally(at, trans.deliver(d, undefined, first), 'gestures');
+        else count.started(at, voice.deliver(d), 'radiation');
+        count.started(at, trans.deliver(d, undefined, first), 'gestures');
         first = false;
       }
       const snap = decodeSnapshot(data.subarray(scene.offsets[i], scene.offsets[i + 1]));
-      sounded(at, reader?.frame(snap));
-      tally(at, trans.snapshot(snap), 'gestures');
+      count.sounded(at, reader?.frame(snap));
+      count.started(at, trans.snapshot(snap), 'gestures');
     };
     frame(0);
     for (let i = 1; i < scene.offsets.length - 1; i++)
@@ -149,6 +125,7 @@ async function render({ name, steps, scene, view, rate, fps, seconds, calm }) {
   const ch = (/** @type {number} */ c) => out.getChannelData(c);
   const sum = 2 * (TRACKS.length - 1);
   const limiter = limiterReduction([ch(0), ch(1)], [ch(sum), ch(sum + 1)], out.sampleRate);
+  const { secs, span, cues } = count;
   return {
     channels: [0, 1].map((c) => toBase64(ch(c))),
     rate: out.sampleRate,
