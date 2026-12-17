@@ -27,7 +27,7 @@ export async function styles() {
   await setup();
   if (ready) return;
   ready = true;
-  await loadStyles(['../../../styles/decay-speed.css', '../../organisms/radiation-analysis/radiation-analysis.css']); // prettier-ignore
+  await loadStyles(['../../../styles/decay-speed.css', '../../organisms/radiation-analysis/radiation-analysis.css', '../../organisms/radiation-analysis/radiation-analysis-tracks.css']); // prettier-ignore
 }
 
 /** @type {HTMLElement | null} */

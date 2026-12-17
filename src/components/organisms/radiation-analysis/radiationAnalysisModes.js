@@ -12,13 +12,15 @@
  * Snapshot while its mode shows; true asks for a redraw (task 13.18: a
  * window that slides with no delivery). Until the mount the panel shows the
  * mode's placeholder. Energy holds the Energy_Histogram (task 13.18,
- * radiationAnalysisEnergy.js) and Detector the Detector_Plot (task 13.20,
- * radiationAnalysisDetector.js); later tasks fill Tracks with track
- * inspection (13.22) and Spectrum, disabled until then, in Phase C (5.10).
+ * radiationAnalysisEnergy.js), Detector the Detector_Plot (task 13.20,
+ * radiationAnalysisDetector.js) and Tracks track inspection (task 13.22,
+ * radiationAnalysisTracks.js); Spectrum, disabled until then, comes in
+ * Phase C (5.10).
  * @module components/organisms/radiation-analysis/radiationAnalysisModes
  */
 import { mountEnergy } from './radiationAnalysisEnergy.js';
 import { mountDetector } from './radiationAnalysisDetector.js';
+import { mountTracks } from './radiationAnalysisTracks.js';
 
 /** The shortest gap between two redraws, ms: at most 10 a second. */
 export const REDRAW_MS = 100;
@@ -66,7 +68,8 @@ export const MODES = Object.freeze([
     key: 'tracks',
     label: 'Tracks',
     placeholder: (c) =>
-      `Track details are not built yet. Tracks indexed: ${c.tracks}; recent births, decays and captures: ${c.events}.`,
+      `Tap a track to read what made it. Tracks indexed: ${c.tracks}; recent births, decays and captures: ${c.events}.`,
+    mount: mountTracks,
   },
   {
     key: 'spectrum',
