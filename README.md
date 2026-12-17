@@ -410,7 +410,7 @@ wasm-kernel/src/
 
 See `docs/clearstack/` for the full Clearstack spec this project follows.
 
-The physics references are in `docs/`. Start with [physics-engine.md](docs/physics-engine.md) for the force field and the integrator. [physics-subatomic-composition.md](docs/physics-subatomic-composition.md) covers each atom's protons, neutrons and electrons, the nuclide tables and the composition clouds. [physics-subatomic-decay.md](docs/physics-subatomic-decay.md) covers radioactive decay, the Decay_Clock, the particle transport and the energy ledger, and [physics-subatomic-capture.md](docs/physics-subatomic-capture.md) covers neutron and proton capture, the Coulomb barrier and the particle tracks.
+The physics references are in `docs/`. Start with [physics-engine.md](docs/physics-engine.md) for the force field and the integrator. [physics-subatomic-composition.md](docs/physics-subatomic-composition.md) covers each atom's protons, neutrons and electrons, the nuclide tables and the composition clouds. [physics-subatomic-decay.md](docs/physics-subatomic-decay.md) covers radioactive decay, the Decay_Clock, the particle transport and the energy ledger, and [physics-subatomic-capture.md](docs/physics-subatomic-capture.md) covers neutron and proton capture, the Coulomb barrier and the particle tracks. [physics-subatomic-analysis.md](docs/physics-subatomic-analysis.md) covers placing any element by its proton count, the Decay_Speed_Control, the superheavy α chain and the Radiation_Analysis panel, and [physics-subatomic-sound.md](docs/physics-subatomic-sound.md) covers the radiation, decay and transmutation sounds and their review clips.
 
 ---
 

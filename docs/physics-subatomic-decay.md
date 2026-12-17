@@ -4,6 +4,8 @@ This page describes Phase B of the subatomic-expansion spec as built: how a nucl
 
 Related pages: [physics-subatomic-composition.md](physics-subatomic-composition.md) covers Z, N and e, the two tiers of the Nuclide_Table and the Inspector's composition buttons. [physics-subatomic-capture.md](physics-subatomic-capture.md) covers neutron and proton capture, the Coulomb barrier, the slowing-down and scattering models, the Track_Renderer and the photon palette. The design and the full as-built record are in `.kiro/specs/subatomic-expansion/design.md`, Components 4, 5, 6, 10–14 and 18.
 
+The Phase B follow-ups have pages of their own. [physics-subatomic-analysis.md](physics-subatomic-analysis.md) covers placing an atom by its proton count, the Placement_Defaults, the Decay_Speed_Control and its Auto_Clock, the superheavy_chain scene, the Radiation_Delivery and the Radiation_Analysis panel. [physics-subatomic-sound.md](physics-subatomic-sound.md) covers the radiation, decay and transmutation sounds and their review clips.
+
 "Exact" here means the number comes from a cited evaluation or follows from a stated rule without approximation. "Illustrative" means it is a simplification, and the UI marks it with an Illustrative_Marker where it is shown. The table near the end collects both.
 
 Everything on this page runs only while the scene has the Subatomic_Layer on. With the layer off the kernel calls none of it, and every existing scene keeps its start-of-feature hashes.
@@ -125,7 +127,7 @@ The cap is illustrative: it is a limit of the force field, not of the physics. T
 
 ### The rule
 
-The Decay_Clock factor s multiplies every λ in `frame_probability` and is read nowhere else, so it changes when atoms decay and nothing about how they move (Req 9.3). It is 1 after every load. Any finite s ≥ 0 is accepted; 0 stops every decay (a deviation from Req 9.1's s ≥ 1). The setters are the CLI `--decay-scale <s>`, the Commands_File `decayScale` entry, `wasm_set_decay_scale` and the worker's `decayScale` command. A scene can carry its own default in `scenes.rs::SCENE_LAYERS`, and every setter overrides it.
+The Decay_Clock factor s multiplies every λ in `frame_probability` and is read nowhere else, so it changes when atoms decay and nothing about how they move (Req 9.3). It is 1 after every load. Any finite s ≥ 0 is accepted; 0 stops every decay (a deviation from Req 9.1's s ≥ 1). The setters are the CLI `--decay-scale <s>`, the Commands_File `decayScale` entry, `wasm_set_decay_scale` and the worker's `decayScale` command. A scene can carry its own default in `scenes.rs::SCENE_LAYERS`, and every setter overrides it. On the page the Decay_Speed_Control (task 13.5) sends the factor: the scene's own, a preset, or the Auto_Clock, which holds the shortest half-life present near 1 s ([physics-subatomic-analysis.md](physics-subatomic-analysis.md)).
 
 At 1× the worker steps 60 frames a second, 90 fs of simulated time, so a half-life t½ shows as t½ / (s · 90 fs) seconds.
 
@@ -137,6 +139,9 @@ At 1× the worker steps 60 frames a second, 90 fs of simulated time, so a half-l
 | decay_chain | 1.33·10¹⁹ | ²²Na | 2.6019 y | 69 s |
 | neutron_activation | 3.33·10¹⁵ | ¹²⁸I | 24.99 min | 5 s |
 | neutron_activation | 3.33·10¹⁵ | free neutron | 609.8 s | 2 s |
+| superheavy_chain | 1.44·10¹¹ | ²⁹⁴Og | 0.7 ms | 0.054 s |
+| superheavy_chain | 1.44·10¹¹ | ²⁹⁰Lv | 9 ms | 0.69 s |
+| superheavy_chain | 1.44·10¹¹ | ²⁸⁶Fl | 130 ms | 10 s |
 
 One clock serves a scene (OD3). That is why decay_chain uses ²¹⁰Bi → ²¹⁰Po → ²⁰⁶Pb with ²²Na rather than ¹⁴C: ¹⁴C's 5.70 ky is 15,000 times ²¹⁰Po's half-life, so a factor that shows ²¹⁰Po in seconds would show ¹⁴C in 42 hours.
 
@@ -146,7 +151,9 @@ Wherever a half-life or a decay count is shown and s is not 1 (Req 9.4, 23.3), w
 
 - **Inspector.** The stability badge reads "radioactive · β⁻ · t½ 12.32 y · shown ≈ 10 s (clock ×4.3×10²⁰)". Its tooltip and the marker's tooltip say that decays run that many times faster than in nature and that the shown time is illustrative while the half-life is NUBASE2020's. A long press shows both tooltips on a touch screen. The factor comes from the worker's `decayInfo` read, asked at most once a second and again after a scene load (`src/sim/decayClock.js`). At s = 0 the badge reads "decays stopped (clock 0)".
 - **Geiger_Counter.** Under the reading "2.5 /s · 46" a second line reads "ideal counter · decay clock ×4.3×10²⁰ · illustrative".
-- **Lab_Gallery card.** The description quotes the factor and the shown half-life, and a marker line reads "illustrative decay clock ×4.3×10²⁰" (neutron_activation: "decay clock ×3.3×10¹⁵ · cross sections ×10⁸").
+- **Lab_Gallery card.** The description quotes the factor and the shown half-life, and a marker line reads "illustrative decay clock ×4.3×10²⁰" (neutron_activation: "decay clock ×3.3×10¹⁵ · cross sections ×10⁸"; superheavy_chain: "decay clock ×1.4×10¹¹").
+- **Decay_Speed_Control** (task 13.5), in the Inspector's composition section and the Radiation_Analysis header: the factor and the shortest-lived decaying nuclide's shown half-life, "shortest: ²⁹⁴Og, t½ 0.7 ms · shown ≈ 1 s (clock ×7.8×10⁹)".
+- **Detector_Plot** (task 13.20): the Expected_Curve's label gives the factor and the shown half-life.
 - **CLI.** `qas_sim` ends a run with `[decay] decay_scale=4.32e20 decays=28 log_overflow=0 void_ec=0` when the scene has its own clock or `--decay-scale` is given.
 
 ### Validation
@@ -333,6 +340,13 @@ The energies are the named nuclides' main lines (NNDC NuDat 3, ENSDF); the rates
 | Geiger_Counter efficiency | illustrative, marked | ideal counter |
 | Cross_Section_Scale, capture γ split | illustrative, marked | [physics-subatomic-capture.md](physics-subatomic-capture.md) |
 | Photon colours outside the visible band | stand-in, marked | [physics-subatomic-capture.md](physics-subatomic-capture.md) |
+| Decay_Speed_Control factor, Auto_Clock and the shown half-life | illustrative, marked | the control's note; [physics-subatomic-analysis.md](physics-subatomic-analysis.md) |
+| A radioactive nuclide with no modelled mode (²⁸²Cn) | the real mode and half-life; it stays, marked | Inspector stability line |
+| Superheavy α energies and dropped fission branches | illustrative, marked | Energy_Histogram "≈", track details, Lab_Gallery card |
+| Energy_Histogram lines and endpoints | exact where the parent is; marked where it is illustrative | [physics-subatomic-analysis.md](physics-subatomic-analysis.md) |
+| Detector_Plot and its Expected_Curve | ideal counter and scaled clock, marked | the curve label |
+| A track's path as air at the Range_Scale; its CSDA range | illustrative, marked; exact data | the track details card |
+| Radiation, decay and transmutation sounds | a convention chosen to be heard; no number shown | [physics-subatomic-sound.md](physics-subatomic-sound.md) |
 
 ---
 
