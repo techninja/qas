@@ -1,17 +1,15 @@
 /**
- * The Decay_Speed_Control's state and its Auto_Clock (subatomic-expansion
- * task 13.5; Req 42.2–42.5, 42.7; design Component 24, OD19), shared by
- * every mount of `decaySpeedControl.js`: the Inspector's and the
- * Radiation_Analysis header's (task 13.17).
+ * The Decay_Speed_Control's Commands and its Auto_Clock (subatomic-expansion
+ * task 13.5; Req 42.2–42.5; design Component 24), over the shared state of
+ * `decaySpeedStore.js` that every mount of `decaySpeedControl.js` draws: the
+ * Inspector's and the Radiation_Analysis header's (task 13.17). The store's
+ * `speedView`, `subscribe` and `forgetDecaySpeed` are re-exported here.
  *
  * - *Mode.* `scene` (the loaded scene's own Decay_Clock, the catalog
  *   `decayClock` record), `fixed` (a preset) or `auto`. Each choice sends
  *   one `decayScale` Command, which the Sim_Worker applies at its next frame
- *   boundary and logs with its frame, so a session replays on the CLI.
- * - *Load (OD19).* A new epoch of the client (a load, a reset, a clear)
- *   selects `scene` for a scene with its own clock, sending nothing, and
- *   `auto` otherwise: atom_builder, or a chemistry scene once the layer is
- *   turned on. The mode is not persisted.
+ *   boundary and logs with its frame, so a session replays on the CLI. The
+ *   load default (OD19) is the store's.
  * - *Auto.* While the layer is on, each Snapshot may ask the worker's
  *   `decayInfo` read: once a second, or after 250 ms when the nuclides in
  *   the Snapshot changed. With a shortest Decaying_Nuclide present and the
@@ -24,78 +22,16 @@
  * @module sim/decaySpeedState
  */
 import SimState from '#store/SimState.js';
-import { getExperiment } from '#data/experimentCatalog.js';
 import { COMP_STRIDE } from '#sim/simProtocol.js';
 import { onSnapshot } from '#sim/snapshotTick.js';
-import { bridge } from '#sim/wasmBridgeState.js';
 import { autoClock, autoSend, autoTarget } from '#sim/decaySpeed.js';
+import { client, current, notify, state as s } from '#sim/decaySpeedStore.js';
+
+export { forgetDecaySpeed, speedView, subscribe } from '#sim/decaySpeedStore.js';
 
 /** Ask `decayInfo` at most this often (ms, Req 42.4), and after a nuclide change this soon. */
 export const POLL_MS = 1000;
 export const EARLY_MS = 250;
-
-/** @typedef {import('#sim/decaySpeed.js').SpeedView} SpeedView */
-const fresh = () => ({
-  /** @type {import('#sim/decaySpeed.js').SpeedMode} */ mode: 'auto',
-  /** @type {number | null} */ factor: null,
-  /** @type {number | null} */ sceneFactor: null,
-  /** @type {import('#sim/decaySpeed.js').ShortestNuclide | null} */ shortest: null,
-  epoch: -1,
-  /** @type {boolean | null} */ layer: null,
-  sig: '',
-  at: -Infinity,
-  busy: false,
-  sending: false,
-});
-let s = fresh();
-/** @type {Set<(v: SpeedView) => void>} */
-const listeners = new Set();
-
-/** The state the control draws. @returns {SpeedView} */
-export const speedView = () => ({
-  mode: s.mode,
-  factor: s.factor,
-  sceneFactor: s.sceneFactor,
-  shortest: s.shortest,
-});
-
-/** Run `fn` after every change; returns the unsubscribe. @param {(v: SpeedView) => void} fn */
-export function subscribe(fn) {
-  listeners.add(fn);
-  return () => void listeners.delete(fn);
-}
-function notify() {
-  const v = speedView();
-  for (const fn of listeners) fn(v);
-}
-
-/** Forget everything, as a page load does (tests). */
-export function forgetDecaySpeed() {
-  s = fresh();
-  notify();
-}
-
-const epochOf = (/** @type {any} */ c) => (typeof c?.epoch === 'function' ? c.epoch() : 0);
-/** A reply to a request made in `epoch` still applies: no load or reset since. */
-const current = (/** @type {number} */ epoch) =>
-  s.epoch === epoch && epochOf(bridge.client) === epoch;
-
-/** A new epoch: the OD19 default of the scene `SimState.activeExperiment` names. */
-function loaded(/** @type {number} */ epoch) {
-  const own = Number(getExperiment(String(SimState.activeExperiment ?? ''))?.decayClock?.scale);
-  const scene = own > 0 ? own : null;
-  s = { ...fresh(), epoch, mode: scene ? 'scene' : 'auto', sceneFactor: scene, factor: scene };
-  notify();
-}
-
-/** The client, its epoch checked: a new one resets the mode first. */
-function client() {
-  const c = bridge.client;
-  if (typeof c?.request !== 'function') return null;
-  const epoch = epochOf(c);
-  if (epoch !== s.epoch) loaded(epoch);
-  return c;
-}
 
 /** Send one `decayScale` Command; its reply sets the factor. */
 function send(/** @type {any} */ c, /** @type {number} */ scale) {
