@@ -45,8 +45,8 @@ export const MIN_KEV = 1e-6;
 export const radiationPriority = (keV, spot) =>
   Math.log10(keV > MIN_KEV ? keV : MIN_KEV) / 5 + (spot?.proximity || 0);
 
-/** A slot's priority, NaN as the lowest. @param {Slot} s */
-const rank = (s) => (Number.isFinite(s.priority) ? s.priority : -Infinity);
+/** A slot's priority, NaN as the lowest; +Infinity (the strum's) stays the highest. @param {Slot} s */
+const rank = (s) => (s.priority >= -Infinity ? s.priority : -Infinity);
 /** Whether slot `a` ranks before slot `b`. @param {Slot} a @param {Slot} b */
 export const outranks = (a, b) => rank(a) > rank(b) || (rank(a) === rank(b) && a.id < b.id);
 

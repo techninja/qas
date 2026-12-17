@@ -57,6 +57,9 @@ test('the budget: the top six by priority, ties by the lower id; a steal takes t
   const next = b.choose([s(0.6, 4), s(0.5, 0), s(0.5, 5)], 0.5);
   assert.deepEqual([ids(next.admitted.map((c) => ({ candidate: c }))), next.stolen], [[4], [held[0]]]); // prettier-ignore
   assert.deepEqual([b.count(1.5), b.count(2), B.outranks(s(1, 2), s(1, 3)), B.outranks(s(NaN, 0), s(-9, 9))], [1, 0, true, false]); // prettier-ignore
+  const strum = s(Infinity, -1); // task 13.16: the transmutation strum takes a full budget's last voice
+  b.hold({ ...s(9, 6), end: 3 });
+  assert.deepEqual([b.choose([strum], 1.5).admitted, B.outranks(strum, s(9, 0))], [[strum], true]); // prettier-ignore
 });
 
 test('at most six at once, outside the Voice_Budget: the lowest candidates dropped; a higher one steals the lowest sounding', () => {
