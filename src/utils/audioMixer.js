@@ -40,6 +40,10 @@ export {
   resetMix,
 } from '#utils/audioMixerState.js';
 
+/** Reset mixes so far, by any mixer: the radiation audio's first-delivery rule reads it (Req 50.1). */
+let resets = 0;
+export const mixResets = () => resets;
+
 /** @typedef {import('#utils/audioPrefs.js').AudioPrefs} AudioPrefs */
 /** @typedef {AudioPrefs & { mute: boolean, mutes: Record<string, boolean> }} MixerState */
 /** @typedef {Partial<AudioPrefs> & { mute?: boolean, mutes?: Record<string, boolean> }} MixerPatch */
@@ -107,9 +111,11 @@ export function createAudioMixer({ engine, reader = () => null, storage }) {
     /**
      * Reset mix (Req 33.37): the master and every channel back to its default
      * level and every channel unmuted (capped under Calm, whose off then
-     * restores the defaults). The master mute and the choices stay.
+     * restores the defaults). The master mute and the choices stay. Counted
+     * in `mixResets`, so the next Radiation_Delivery plays nothing.
      */
     reset() {
+      resets++;
       for (const k of CHANNEL_NAMES) mutes[k] = false;
       const { next, restore } = resetMix(prefs);
       if (restore) beforeCalm = restore;

@@ -1,18 +1,21 @@
 /**
  * The Radiation_Channel's page wiring (subatomic-expansion tasks 13.10,
- * 13.12, 13.13; design Components 21, 22) over the fake AudioContext and a
- * recording sim client: after the first, each Radiation_Delivery
- * (`notifyTrackDelivery`) sounds one voice per Particle_Birth on the
- * radiation channel, in the Snapshot reader's key; the first delivery after
- * an enable, a scene load or a reset (a new epoch) plays nothing and fades
- * what sounds; with the Subatomic_Layer off or audio off nothing sounds, and
- * with audio off no engine and no AudioContext is made; the voices follow
- * the master fader, the Calm_Preset cap and Reset mix through the channel; a
- * free neutron's decay plays no motif, its proton and electron voices; the
- * Snapshots (`notifySnapshot`) give a Composition_API +p its glide after
- * the wait, under the same gates; and the audio posts no Command.
+ * 13.12, 13.13, 15.3; design Components 21, 22, 27) over the fake
+ * AudioContext and a recording sim client: after the first, each
+ * Radiation_Delivery (`notifyTrackDelivery`) sounds one voice per
+ * Particle_Birth on the radiation channel, in the Snapshot reader's key;
+ * the first delivery after an enable, audio seen off or a Reset mix plays
+ * nothing and fades what sounds, while a scene load's (a new epoch) sounds,
+ * its burst bounded by the Radiation_Budget and the texture, and the
+ * transmutation audio forgets the old scene's Snapshot; with the
+ * Subatomic_Layer off or audio off nothing sounds, and with audio off no
+ * engine and no AudioContext is made; the voices follow the master fader,
+ * the Calm_Preset cap and Reset mix through the channel; a free neutron's
+ * decay plays no motif, its proton and electron voices; the Snapshots
+ * (`notifySnapshot`) give a Composition_API +p its glide after the wait,
+ * under the same gates; and the audio posts no Command.
  *
- * **Validates: Requirements 36.2, 36.5, 37.5, 37.6, 37.7, 38.4, 39.1, 39.6**
+ * **Validates: Requirements 36.2, 36.5, 37.5, 37.6, 37.7, 38.4, 39.1, 39.6, 50.1, 50.2, 50.3, 50.4**
  */
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +30,11 @@ import { freqToNote } from '#utils/audioScale.js';
 import { STEAL_FADE } from '#utils/audioTone.js';
 import { compSnapshot, decayRow, delivery } from '#utils/audioTransmuteKit.js';
 import { FLUSH_MS, bindRadiationAudio, radiationAudioStats } from './sandboxAudioRadiation.js';
-import { transmuteAudioState, transmuteAudioStats } from './sandboxAudioRadiation.js';
+import {
+  radiationAudioState,
+  transmuteAudioState,
+  transmuteAudioStats,
+} from './sandboxAudioRadiation.js';
 
 let unbind = () => {};
 afterEach(() => {
@@ -84,7 +91,7 @@ test('after the first, each delivery sounds one voice per birth on the radiation
   assert.equal(Math.round(freqToNote(inE.pings()[0].frequency.calls[0][1])), 85, 'C♯6 in E');
 });
 
-test('the first delivery after an enable, a load or a reset, or with audio seen off, plays nothing and fades what sounds', () => {
+test('the first delivery after an enable, or with audio seen off, plays nothing and fades what sounds; a load with audio on sounds its first', () => {
   const s = setup();
   const played = () => s.pings().length;
   notifyTrackDelivery(gammas(1));
@@ -97,16 +104,27 @@ test('the first delivery after an enable, a load or a reset, or with audio seen 
   notifyTrackDelivery(gammas(1, 5));
   assert.equal(played(), 2);
   notifyTrackDelivery(gammas(3, 1, 2)); // a load or a reset: the worker's next epoch
-  assert.equal(played(), 2, 'a new epoch: nothing');
-  notifyTrackDelivery(gammas(1, 4, 2));
-  assert.equal(played(), 3);
+  assert.equal(played(), 5, "a new epoch with audio on: the load's first delivery sounds");
+  assert.deepEqual(s.pings()[1].stops.at(-1), STEAL_FADE + 0.005, "the old scene's ping faded");
   s.state.audio = false;
   notifyTrackDelivery(gammas(2, 5, 2));
   s.state.audio = true;
   notifyTrackDelivery(gammas(2, 7, 2));
-  assert.equal(played(), 3, 'audio off, then on: nothing for both');
+  assert.equal(played(), 5, 'audio off, then on: nothing for both');
   notifyTrackDelivery(gammas(1, 9, 2));
-  assert.deepEqual([played(), s.posted], [4, []]);
+  assert.deepEqual([played(), s.posted], [6, []]);
+});
+
+test("the Radiation_Budget and the texture bound a load's first-delivery burst", () => {
+  const s = setup();
+  notifyTrackDelivery(gammas(1));
+  notifyTrackDelivery(gammas(1, 2));
+  notifyTrackDelivery(gammas(40, 3, 2)); // a load whose first delivery carries 40 photons
+  const [st, now] = [radiationAudioStats(), radiationAudioState()];
+  assert.deepEqual([st?.births, st?.textures, st?.absorbed], [41, 1, 40], 'one γ texture takes the burst'); // prettier-ignore
+  assert.ok((st?.most ?? 0) <= 6 && (now?.sounding ?? 0) <= 6, 'six at most');
+  assert.deepEqual(now?.textures, ['photon']);
+  assert.deepEqual(s.posted, []);
 });
 
 test('layer off or audio off: no voice; with audio off no engine and no AudioContext', () => {
@@ -129,7 +147,7 @@ test('layer off or audio off: no voice; with audio off no engine and no AudioCon
   assert.equal(audioEngine().context, null, 'no AudioContext');
 });
 
-test('the voices follow the master fader, the Calm_Preset cap and Reset mix through the radiation channel', () => {
+test('the voices follow the master fader, the Calm_Preset cap and Reset mix; the delivery after a Reset mix plays nothing', () => {
   const s = setup();
   const store = new Map();
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
@@ -148,6 +166,9 @@ test('the voices follow the master fader, the Calm_Preset cap and Reset mix thro
   mixer.set({ master: 0.4 });
   assert.equal(lastTarget(s.engine.bus.master.gain), 0.4, 'the master fader');
   notifyTrackDelivery(gammas(1, 4));
+  assert.equal(s.pings().length, 2, 'the first delivery after Reset mix (`mixResets`): nothing');
+  assert.deepEqual(s.pings()[1].stops.at(-1), STEAL_FADE + 0.005, 'and the sounding ping faded');
+  notifyTrackDelivery(gammas(1, 5));
   assert.deepEqual([s.pings().length, s.posted], [3, []]);
 });
 
@@ -218,4 +239,27 @@ test('the Snapshots: a Composition_API +p glides I → Xe after the wait; the ga
   for (let f = 0; f < 3; f++)
     notifySnapshot(/** @type {any} */ (compSnapshot([[3, 53 + f, 74]], f)));
   assert.deepEqual([off.pings().length, off.made(), off.posted], [0, 0, []]);
+});
+
+test("a load with audio on: the old scene's Snapshot is forgotten, and the first delivery's decays sound", () => {
+  const s = setup();
+  const st = () => transmuteAudioStats();
+  const snap = (/** @type {number[][]} */ atoms, frame = 0, epoch = 1) =>
+    notifySnapshot(/** @type {any} */ (compSnapshot(atoms, frame, epoch)));
+  snap([[3, 53, 74]], 9);
+  notifyTrackDelivery(gammas(1)); // the enable's silent delivery
+  // The load's Snapshot first: only stored, so id 3's new nuclide is no (Z, N) jump.
+  snap([[3, 84, 126], [4, 1, 2]], 0, 2); // prettier-ignore
+  const beta = decayRow({ slot: 4, z0: 1, n0: 2, z1: 2, n1: 1, mode: 1 });
+  notifyTrackDelivery(/** @type {any} */ (delivery([beta], { frame: 1, epoch: 2 })));
+  snap([[3, 84, 126], [4, 2, 1]], 1, 2); // prettier-ignore
+  assert.deepEqual([st()?.gestures, st()?.lifts, st()?.withMotif, transmuteAudioState()?.last?.id], [1, 1, 1, 4], "the first delivery's ³H β⁻ glides with its motif"); // prettier-ignore
+  // The load's delivery first: it forgets the old scene; its α waits, then sounds its motif alone.
+  const alpha = decayRow({ slot: 3, z0: 84, n0: 126, z1: 82, n1: 124, mode: 0 });
+  notifyTrackDelivery(/** @type {any} */ (delivery([alpha], { frame: 1, epoch: 3 })));
+  snap([[3, 82, 124]], 1, 3);
+  s.ctx.currentTime = 0.5;
+  while (s.timers.length) s.timers.shift()?.();
+  assert.deepEqual([st()?.gestures, st()?.glides, st()?.motifs], [2, 1, 1], 'a motif, no jump');
+  assert.deepEqual(s.posted, []);
 });

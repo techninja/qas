@@ -19,9 +19,9 @@
  *   frame, and the frame's recorded Radiation_Delivery (if any) and
  *   Snapshot are read at `currentTime`, in the scene's fitted view, by the
  *   two readers and by the Snapshot reader (`audioSnapshot.js`). As in
- *   `bindRadiationAudio`, the first delivery after the load plays nothing
- *   (its decays and their changes are absorbed), and the first Snapshot is
- *   the one the next is compared with.
+ *   `bindRadiationAudio` for a load with audio already on (task 15.3, Req
+ *   50.2), the first delivery after the load sounds, and the first Snapshot
+ *   is the one the next is compared with.
  * The render sums every node input in a fixed order (`audioClipsSum.js`),
  * so two renders of one clip give the same bytes. The per-second counts are
  * `audioClipsRadiationTally.js`'s.
@@ -90,17 +90,14 @@ async function render({ name, steps, scene, view, rate, fps, seconds, calm }) {
   if (scene) {
     const data = new Float64Array(await (await fetch(`/__clip/${name}.bin`)).arrayBuffer());
     const by = new Map(scene.deliveries.map((/** @type {any} */ x) => [x.i, x]));
-    let first = true;
     /** Frame `i` at `currentTime`, as the page reads it. @param {number} i */
     const frame = (i) => {
       const at = i / fps;
       const x = by.get(i);
       if (x) {
         const d = typed(x);
-        if (first) voice.reset();
-        else count.started(at, voice.deliver(d), 'radiation');
-        count.started(at, trans.deliver(d, undefined, first), 'gestures');
-        first = false;
+        count.started(at, voice.deliver(d), 'radiation');
+        count.started(at, trans.deliver(d), 'gestures');
       }
       const snap = decodeSnapshot(data.subarray(scene.offsets[i], scene.offsets[i + 1]));
       count.sounded(at, reader?.frame(snap));
