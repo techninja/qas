@@ -123,8 +123,9 @@ A strong source would otherwise be a wall of sound. Above a birth rate of 12 per
 
 - **Audio off** (`SimState.audioEnabled`): no engine, no AudioContext and no voice is made, and the readers fade what sounds and forget their state.
 - **Layer off** (`subatomicOn`): nothing plays.
-- **The first delivery** after an enable, a scene load or a reset (a new worker epoch), or after audio was seen off, plays nothing. It fades the radiation voices and forgets the rates, as the Soft_Start rule does with the first Snapshot, and its decays and the changes they cause are absorbed. A scene with no radiation before a decay therefore loses that decay's sound: in atom_builder at ×1 with the ³H removed, the first α of a placed ²⁹⁴Og is the load's first delivery, so its chain sounds two gestures of three (checkpoint 14).
-- **The first Snapshot** after an enable, a new epoch or the layer seen off fades the transmutation voices and is only stored, to compare the next one with.
+- **The first delivery** after an enable, after audio was seen off, or after a Reset mix (`mixResets` in `audioMixer.js`) plays nothing. It fades the radiation voices and forgets the rates, as the Soft_Start rule does with the first Snapshot, and its decays and the changes they cause are absorbed.
+- **A scene load or reset** (a new worker epoch) with audio already on sounds its first delivery (task 15.3). The old scene's voices fade and its rates are forgotten first, and the Radiation_Budget and the Radiation_Texture bound a burst as they bound any delivery. So in atom_builder at ×1 with the ³H removed, the first α of a placed ²⁹⁴Og is no longer lost when it is the load's first delivery (checkpoint 14 heard two gestures of three).
+- **The first Snapshot** after an enable, a Reset mix or the layer seen off fades the transmutation voices and is only stored, to compare the next one with. On a new epoch the transmutation reader forgets the old scene and fades its voices once, at the delivery or the Snapshot that comes first. The new scene's first Snapshot is then only stored, so a load does not read the new scene's atoms as transmuted, while the load's first decays wait for their change: a glide when a later Snapshot shows it, else the motif alone.
 - **The mixer.** The master fader, the channel fader and mute, the Calm_Preset (0.3), Reset mix (0.5) and the Soft_Start fade act on the channel gain, and the limiter on the mix, as for any other source.
 
 The page wiring is `src/pages/sandbox/sandboxAudioRadiation.js` (`bindRadiationAudio`), bound beside the Geiger audio in `sandboxEventsControls.js`.
@@ -212,21 +213,21 @@ node scripts/diag/audioClips.js --clips=radiation-kinds,radiation-rates,decay-mo
 | transmutations   | 8.25 s  | ¹²⁷I + p → ¹²⁸Xe, ²¹⁰Po α → ²⁰⁶Pb, ¹²⁷I + n → ¹²⁸I, Ne + p → Na, the ²⁹⁴Og chain to ²⁸²Cn on one atom, then a burst of twelve +p in one Snapshot                            |
 | superheavy-chain | 20.5 s  | the scene recorded for 20 s at 1× with the vendored Wasm: 27 deliveries, 32 α decays, 32 α and 57 e⁻ births                                                                 |
 
-**How they are made.** The synthetic clips drive `createRadiationAudio` and `createTransmuteAudio` with hand-built deliveries and Snapshots (`audioTransmuteKit.js`), each scheduled at its own audio time before the render, in C major pentatonic with no drawn view, so every voice is centred. Births follow `radiationSchedule.js`'s seeded Poisson schedule. superheavy-chain is sounded as the page sounds it, with the Snapshot reader's pad too, and its first delivery plays nothing.
+**How they are made.** The synthetic clips drive `createRadiationAudio` and `createTransmuteAudio` with hand-built deliveries and Snapshots (`audioTransmuteKit.js`), each scheduled at its own audio time before the render, in C major pentatonic with no drawn view, so every voice is centred. Births follow `radiationSchedule.js`'s seeded Poisson schedule. superheavy-chain is sounded as the page sounds it, with the Snapshot reader's pad too, and as a load with audio already on, so its first delivery sounds.
 
 **Determinism (Req 40.6).** Chromium sums the connections into one node input in a hash-set order, and floating-point addition is not associative, so two renders differed by about −132 dBFS where three or more sources met. `scripts/diag/audioClipsSum.js` patches `AudioNode.prototype.connect` during a render so that no input sums more than two connections, and x + y = y + x exactly. All ten WAVs were byte-identical over two runs, and the clip test renders transmutations twice and compares the bytes.
 
 **Levels** as built, peak and RMS in dBFS, default (Calm):
 
-| Clip             | Peak          | RMS           | Counts                                                                     |
-| ---------------- | ------------- | ------------- | -------------------------------------------------------------------------- |
-| radiation-kinds  | −11.3 (−16.9) | −30.8 (−36.4) | 31 voices and the Bell_Pair, one at a time                                 |
-| radiation-rates  | −3.7 (−8.7)   | −18.1 (−23.7) | 62 voices, 6 textures absorbing 29 978 births, 1 dropped, 6 at once        |
-| decay-motifs     | −5.9 (−11.4)  | −23.9 (−29.5) | 6 glides (2 Lifts, 4 Settles), 1 grace, 1 IT strike pair                   |
-| transmutations   | −3.5 (−7.4)   | −22.5 (−27.8) | 9 glides, 1 grace, one strum of nine, 4 at once                            |
-| superheavy-chain | −3.0 (−10.3)  | −24.0 (−33.5) | 31 voices, 3 textures, 20 glides and one strum; the channel's share 72.9 % |
+| Clip             | Peak          | RMS           | Counts                                                                      |
+| ---------------- | ------------- | ------------- | --------------------------------------------------------------------------- |
+| radiation-kinds  | −11.3 (−16.9) | −30.8 (−36.4) | 31 voices and the Bell_Pair, one at a time                                  |
+| radiation-rates  | −3.7 (−8.7)   | −18.1 (−23.7) | 62 voices, 6 textures absorbing 29 978 births, 1 dropped, 6 at once         |
+| decay-motifs     | −5.9 (−11.4)  | −23.9 (−29.5) | 6 glides (2 Lifts, 4 Settles), 1 grace, 1 IT strike pair                    |
+| transmutations   | −3.5 (−7.4)   | −22.5 (−27.8) | 9 glides, 1 grace, one strum of nine, 4 at once                             |
+| superheavy-chain | −3.5 (−12.0)  | −23.7 (−33.2) | 29 voices, 3 textures, 23 glides and two strums; the channel's share 75.5 % |
 
-The report (`clips.json` and the printed summary) adds the channel's share, the radiation reader's and the transmutation reader's counters, and a per-second timeline. Two things to listen for: superheavy-chain's first half second peaks at +1.5 dBFS on the channel before the limiter, and the recorded scene heats from 258 K to 64 654 K, so its pad sounds throughout.
+The report (`clips.json` and the printed summary) adds the channel's share, the radiation reader's and the transmutation reader's counters, and a per-second timeline. Two things to listen for: superheavy-chain's first half second peaks at +0.9 dBFS on the channel before the limiter (+1.5 before task 15.3 sounded its first delivery), and the recorded scene heats from 258 K to 64 654 K, so its pad sounds throughout.
 
 The clips found one fault: the budget's rank mapped the strum's infinite priority to −∞, so a strum that arrived while four gestures sounded was dropped with its joiners. It now keeps +∞.
 
