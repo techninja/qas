@@ -64,13 +64,14 @@ export function drawMarks(ctx, p, marks) {
   return shown.length;
 }
 
-/** The legend over the plot: the rate, the curve's `legend` ('' for none), and the "≈". */
+/** The legend over the plot: the rate's `rate` (what it counts), the curve's `legend` ('' for none), and the "≈". */
 export function drawLegend(
   /** @type {Ctx} */ ctx,
   /** @type {Plot} */ p,
   /** @type {string} */ legend,
+  rate = 'counts /s',
 ) {
-  const items = [[RATE_COLOR, [], 'counts /s'], [CURVE_COLOR, CURVE_DASH, legend]].filter((it) => it[2]); // prettier-ignore
+  const items = [[RATE_COLOR, [], rate], [CURVE_COLOR, CURVE_DASH, legend]].filter((it) => it[2]); // prettier-ignore
   let x = p.x0;
   ctx.textAlign = 'left';
   for (const [color, dash, text] of /** @type {[string, number[], string][]} */ (items)) {

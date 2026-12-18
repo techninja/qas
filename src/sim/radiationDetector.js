@@ -14,9 +14,12 @@
  * - Expected_Curve: R(t) = R₀·2^(−(t − t₀)/T_shown), t in frames, drawn
  *   from t₀ + 5 s. A Decay_Clock change within an epoch is marked and
  *   re-anchors (`trackClock`, Req 46.5); an epoch's first factor is the load's.
+ * - Attribution (task 15.6, Req 53): `attributedHit` (radiationDetectorFrom.js).
  * @module sim/radiationDetector
  */
 import { FRAMES_PER_S } from '#pages/sandbox/sandboxFieldUnits.js';
+
+export { attributedHit } from '#sim/radiationDetectorFrom.js';
 
 /** Frames per bin (1 s at 1×), whole bins plotted (120 s), the R₀ window's bins (5 s), the ring (120 + 1). */
 export const [BIN_FRAMES, N_BINS, ANCHOR_BINS, RING] = [FRAMES_PER_S, 120, 5, 121];

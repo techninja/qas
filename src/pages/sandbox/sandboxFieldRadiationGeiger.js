@@ -26,7 +26,7 @@ export const GEIGER_RADIUS_PM = 100;
 export const GEIGER_WINDOW_FRAMES = 120;
 
 /** @typedef {{ x: number, y: number, z: number, r: number }} Detector  box pm */
-/** @typedef {import('#sim/geigerCount.js').GeigerHit & { frame: number, total: number }} GeigerEvent */
+/** @typedef {import('#sim/geigerCount.js').GeigerHit & { frame: number, epoch?: number, total: number }} GeigerEvent */
 
 const state = {
   /** @type {Detector | null} */
@@ -89,7 +89,7 @@ export function countGeiger(d) {
   for (const h of hits) {
     state.total++;
     state.frames.push(snap.frame);
-    const e = { ...h, frame: snap.frame, total: state.total };
+    const e = { ...h, frame: snap.frame, epoch: snap.epoch, total: state.total };
     for (const fn of listeners) {
       try {
         fn(e);
@@ -116,7 +116,9 @@ export function geigerReading(frame) {
 /**
  * Call `fn` once per particle the Geiger_Counter detects, with its id (−1 for
  * a photon), kind ('charged' or 'photon'), keV at the hit, Snapshot frame,
- * and the running total: the hook for the Geiger click (task 3.14).
+ * the delivery's epoch (task 15.6: the Detector_Plot's attribution waits for
+ * a store of that epoch), and the running total: the hook for the Geiger
+ * click (task 3.14).
  * @param {(e: GeigerEvent) => void} fn
  * @returns {() => void} unsubscribe
  */

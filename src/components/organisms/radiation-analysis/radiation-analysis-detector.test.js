@@ -7,16 +7,18 @@
  * Decay_Speed_Control:
  * - mounted, it replaces the placeholder and, with no detector, says how
  *   to place one; its Re-anchor and nuclide picker are 44 px targets;
- * - placing the detector anchors; hits falling as ¹²⁸I at
- *   neutron_activation's clock give an Expected_Curve with T_shown 5.0 s
- *   and R₀ the rate at t₀, which the later bins follow; the label names
- *   the nuclide, t½, the factor, T_shown and the Illustrative_Marker;
+ * - placing the detector anchors; γ hits falling as ¹²⁸I at
+ *   neutron_activation's clock are not counted under the default ¹²⁸I
+ *   decays (task 15.6), and under All hits give an Expected_Curve with
+ *   T_shown 5.0 s and R₀ the rate at t₀, which the later bins follow; the
+ *   label names the nuclide, t½, the factor, T_shown, what it counts and
+ *   the Illustrative_Marker;
  * - a Decay_Clock change is marked and anchors; so do the last source
  *   stopping, the scene beam stopping (task 15.5, Req 52.5) and Re-anchor;
  *   Freeze holds the bins;
  * - removing the detector brings back the no-detector state; closing the
  *   panel unsubscribes (a later hit reaches no plot).
- * **Validates: Requirements 46.1, 46.2, 46.3, 46.4, 46.5, 46.6, 46.7, 52.5**
+ * **Validates: Requirements 46.1, 46.2, 46.3, 46.4, 46.5, 46.6, 46.7, 52.5, 53.2**
  */
 import { expect } from '@open-wc/testing';
 import SimState from '#store/SimState.js';
@@ -89,7 +91,7 @@ describe('Radiation_Analysis Detector_Plot', () => {
       expect([$('[data-ra-panel="detector"] [data-ra-placeholder]').hidden, note(), view().view.drawn.message, $('[data-ra-curve-label]').hidden]).to.deep.equal([true, `${NO_DETECTOR_TEXT}.`, NO_DETECTOR_TEXT, true]); // prettier-ignore
       const canvas = $('[data-ra-detector-canvas]');
       expect([Math.round(box(canvas).width) > 250, Math.round(box(canvas).height)], `${w}×${h}`).to.deep.equal([true, 180]); // prettier-ignore
-      for (const c of [$('[data-ra-reanchor]'), $('[data-ra-nuclide]')]) {
+      for (const c of [$('[data-ra-reanchor]'), $('[data-ra-nuclide]'), $('[data-ra-from]')]) {
         c.scrollIntoView({ block: 'nearest' });
         const r = box(c);
         expect([r.width >= 44, r.height >= 44, r.left >= 0 && r.right <= innerWidth], `${c.getAttribute('aria-label')} at ${w}×${h}`).to.deep.equal([true, true, true]); // prettier-ignore
@@ -100,10 +102,16 @@ describe('Radiation_Analysis Detector_Plot', () => {
       notifyTrackDelivery(/** @type {any} */ (decays(10, 3)));
       for (let k = 0; k < 20; k++) expect(hits(60 * k + 30, count(k))).to.equal(count(k));
       await at(60 * 21);
+      // Task 15.6 (Req 53.2): the counts default to ¹²⁸I's decays, which these γ rays are not; All hits counts them.
+      const from = /** @type {HTMLSelectElement} */ ($('[data-ra-from]'));
+      expect([from.value, view().view.counted, view().view.drawn.max, note()]).to.deep.equal(['nuclide', '53:75', 0, '0 counts from ¹²⁸I decays in the last 120 s; t₀ 21 s ago (the detector was placed).']); // prettier-ignore
+      from.value = 'all';
+      from.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
       const c = view().view.curve;
       expect([c.t0, c.tShownS.toFixed(3), Math.abs(c.r0 - 40) < 1.5], 'R₀ is the rate at t₀').to.deep.equal([0, '5.003', true]); // prettier-ignore
       for (let k = 5; k < 20; k++) expect(Math.abs(curveRate(c, 60 * k + 30) - count(k)), `second ${k}`).to.be.below(1.5); // prettier-ignore
-      expect(label()).to.match(/^Expected curve: ¹²⁸I · t½ 24\.99 min \(NUBASE2020\) · decay clock ×3\.3×10¹⁵ · shown half-life 5\.0 s · R₀ \d+\.\d \/s at t₀ \(5 s mean \d+\.\d+ \/s\)\. illustrative$/); // prettier-ignore
+      expect(label()).to.match(/^Expected curve: ¹²⁸I · t½ 24\.99 min \(NUBASE2020\) · decay clock ×3\.3×10¹⁵ · shown half-life 5\.0 s · R₀ \d+\.\d \/s at t₀ \(5 s mean \d+\.\d+ \/s\)\. Counting every hit\. illustrative$/); // prettier-ignore
       expect($('[data-ra-curve-label] .illustrative-tag').getAttribute('aria-label')).to.contain('ideal counter'); // prettier-ignore
       const total = Array.from({ length: 20 }, (_, k) => count(k)).reduce((a, n) => a + n, 0);
       expect(note()).to.equal(`${total} counts in the last 120 s; t₀ 21 s ago (the detector was placed).`); // prettier-ignore

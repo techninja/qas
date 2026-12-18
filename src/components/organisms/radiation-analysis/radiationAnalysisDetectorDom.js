@@ -10,12 +10,18 @@
  * - `noteText`: the counts in the window and when and why t₀ was set, or
  *   how to place a detector;
  * - `paintLabel`: the curve's label with its Illustrative_Marker;
- * - `paintPicker`: "Most decays" and one option per nuclide.
+ * - `paintPicker`: "Most decays" and one option per nuclide;
+ * - `paintFrom` (task 15.6, Req 53.1, 53.2): the counts-from choice, the
+ *   curve's nuclide's decays (the default) or every hit, a native select.
  * @module components/organisms/radiation-analysis/radiationAnalysisDetectorDom
  */
 import { nuclideText } from '#sim/nuclideFormat.js';
 import { BIN_FRAMES } from '#sim/radiationDetector.js';
+import { FROM_ALL } from '#sim/radiationDetectorCounts.js';
 import { NO_DETECTOR_TEXT } from '#sim/radiationDetectorDraw.js';
+
+/** The counts-from choice of the curve's nuclide (the default; the other is `FROM_ALL`). */
+export const FROM_NUCLIDE = 'nuclide';
 
 /** The mode's content. */
 export const DETECTOR_MARKUP =
@@ -23,7 +29,8 @@ export const DETECTOR_MARKUP =
   '<p class="ra-energy-note" data-ra-detector-note role="status"></p>' +
   '<p class="ra-energy-note" data-ra-curve-label></p>' +
   '<div class="ra-row"><button type="button" class="ra-btn" data-ra-reanchor aria-label="Re-anchor the expected curve now">Re-anchor</button>' +
-  '<label class="ra-energy-note">Curve <select class="ra-btn" data-ra-nuclide aria-label="Nuclide of the expected curve"></select></label></div></div>'; // prettier-ignore
+  '<label class="ra-energy-note">Curve <select class="ra-btn" data-ra-nuclide aria-label="Nuclide of the expected curve"></select></label>' +
+  '<label class="ra-energy-note">Counts <select class="ra-btn" data-ra-from aria-label="What the plot counts: the curve nuclide’s decays or every hit"></select></label></div></div>'; // prettier-ignore
 
 /** Why t₀ was set, by `Detector.why`. */
 export const WHY = Object.freeze({
@@ -37,15 +44,16 @@ export const WHY = Object.freeze({
 });
 
 /**
- * The note: the counts in the window, and t₀'s age and reason.
- * @param {{ placed: boolean, total: number, ago: number, why: string }} v  `ago`: s from t₀ to the plot's end, negative while t₀ is ahead
+ * The note: the counts in the window, from what (`from`, "¹²⁸I decays"; '' for every hit), and
+ * t₀'s age and reason.
+ * @param {{ placed: boolean, total: number, ago: number, why: string, from?: string }} v  `ago`: s from t₀ to the plot's end, negative while t₀ is ahead
  */
 export function noteText(v) {
   if (!v.placed) return `${NO_DETECTOR_TEXT}.`;
   const s = Math.round(Math.abs(v.ago));
   const at = s === 0 ? 'now' : v.ago > 0 ? `${s} s ago` : `in ${s} s`;
   const why = /** @type {Record<string, string>} */ (WHY)[v.why] ?? v.why;
-  return `${v.total} counts in the last 120 s; t₀ ${at} (${why}).`;
+  return `${v.total} count${v.total === 1 ? '' : 's'}${v.from ? ` from ${v.from}` : ''} in the last 120 s; t₀ ${at} (${why}).`; // prettier-ignore
 }
 
 /** Seconds of 1× time from frame `a` to `b`. @param {number} a @param {number} b */
@@ -69,13 +77,13 @@ export function paintCanvas(canvas, w, h, draw) {
 }
 
 /**
- * The canvas's accessible name: the rate's range and the curve, or the note.
- * @param {{ placed: boolean, bins: { counts: Int32Array }, legend: string }} view @param {string | null} note
+ * The canvas's accessible name: the rate's range, what it counts and the curve, or the note.
+ * @param {{ placed: boolean, bins: { counts: Int32Array }, legend: string, from?: string }} view @param {string | null} note
  */
 export function canvasLabel(view, note) {
   if (!view.placed) return note ?? '';
   const curve = view.legend ? `, with the ${view.legend}` : '';
-  return `Detector count rate over the last 120 s, up to ${Math.max(0, ...view.bins.counts)} per second${curve}`; // prettier-ignore
+  return `Detector count rate${view.from ? ` of ${view.from}` : ''} over the last 120 s, up to ${Math.max(0, ...view.bins.counts)} per second${curve}`; // prettier-ignore
 }
 
 /**
@@ -100,10 +108,36 @@ export function paintPicker(sel, list, chosen) {
   const name = (/** @type {import('#sim/radiationDetectorNuclide.js').NuclideChoice} */ c) => nuclideText(c.z, c.n); // prettier-ignore
   const opts = [['auto', `Most decays${list[0] ? `: ${name(list[0])}` : ''}`]];
   for (const c of list) opts.push([c.key, `${name(c)} · ${c.decays} decays · ${c.atoms} atoms`]);
+  paintOptions(sel, opts, chosen);
+}
+
+/** Set `sel`'s options `[value, text][]`, rebuilt only when they change, and its value. */
+function paintOptions(
+  /** @type {HTMLSelectElement} */ sel,
+  /** @type {string[][]} */ opts,
+  /** @type {string} */ value,
+) {
   const sig = JSON.stringify(opts);
   if (sel.dataset.sig !== sig) {
     sel.replaceChildren(...opts.map(([value, text]) => Object.assign(document.createElement('option'), { value, textContent: text }))); // prettier-ignore
     sel.dataset.sig = sig;
   }
-  sel.value = chosen;
+  sel.value = value;
+}
+
+/**
+ * The counts-from choice: the decays of the curve's nuclide `pick` (`FROM_NUCLIDE`, the
+ * default; every hit while there is none) or every hit (`FROM_ALL`), with `from` selected.
+ * @param {HTMLSelectElement} sel @param {{ z: number, n: number } | null} pick @param {string} from
+ */
+export function paintFrom(sel, pick, from) {
+  const mine = pick ? `${nuclideText(pick.z, pick.n)} decays` : 'Curve nuclide’s decays';
+  paintOptions(
+    sel,
+    [
+      [FROM_NUCLIDE, mine],
+      [FROM_ALL, 'All hits'],
+    ],
+    from,
+  );
 }

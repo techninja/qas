@@ -30,7 +30,8 @@ const LABEL_S = 30;
  * @typedef {CanvasRenderingContext2D} Ctx
  * @typedef {{ placed: boolean, bins: { first: number, counts: Int32Array }, t0: number,
  *   curve: import('#sim/radiationDetector.js').ExpectedCurve | null,
- *   marks: import('#sim/radiationDetector.js').ClockMark[], legend: string }} DetectorView
+ *   marks: import('#sim/radiationDetector.js').ClockMark[], legend: string,
+ *   rate?: string }} DetectorView  `rate`: the rate's legend, "¹²⁸I counts /s" (task 15.6)
  * @typedef {{ message: string, top: number, max: number, points: number, marks: number,
  *   t0Shown: boolean }} DetectorDrawn
  */
@@ -115,7 +116,7 @@ export function drawDetector(ctx, size, v) {
   const marks = drawMarks(ctx, p, v.marks);
   drawRate(ctx, p, v.bins.counts);
   drawCurve(ctx, p, pts);
-  drawLegend(ctx, p, v.legend);
+  drawLegend(ctx, p, v.legend, v.rate);
   ctx.restore();
   return { message: '', top, max, points: pts.length, marks, t0Shown };
 }

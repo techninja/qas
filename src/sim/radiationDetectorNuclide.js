@@ -14,10 +14,10 @@
  *   free neutron's decays count as ¹n's.
  * - Half-life: the Detailed_Tier row's NUBASE2020 text, else the
  *   Full_Tier's once the page data is loaded (¹n 609.8 s).
- * - Label (Req 46.6): the nuclide, its table half-life, the Decay_Clock
- *   factor, the shown half-life T_shown = t½ / (s · 90 fs), and R₀ with the
- *   5 s mean it comes from; `detectorWhy` gives the Illustrative_Marker's
- *   reasons: the ideal counter always, the clock, a Full_Tier-only nuclide.
+ * - Label (Req 46.6): the nuclide, its table t½, the Decay_Clock factor,
+ *   T_shown = t½ / (s · 90 fs), R₀ with its 5 s mean, and what the plot
+ *   counts (task 15.6, Req 53.1: `countsText`, `countsName`); `detectorWhy`:
+ *   the marker's reasons (the ideal counter, the clock, a Full_Tier nuclide).
  * @module sim/radiationDetectorNuclide
  */
 import { COL } from '#data/nuclides.js';
@@ -134,6 +134,12 @@ export function curveLabel(c, s, curve) {
   parts.push(curve ? `R₀ ${rateText(curve.r0)} /s at t₀ (5 s mean ${rateText(curve.mean)} /s)` : 'R₀: measuring the 5 s after t₀'); // prettier-ignore
   return `${parts.join(' · ')}.`;
 }
+
+/** What the plot counts, short: "¹²⁸I decays", or "all hits" for null. @param {NuclideChoice | null} c */
+export const countsName = (c) => (c ? `${nuclideText(c.z, c.n)} decays` : 'all hits');
+/** What the plot counts, for the label (Req 53.1, 53.3). @param {NuclideChoice | null} c */
+export const countsText = (c) =>
+  c ? `Counting ${countsName(c)} only: a hit counts when its particle came from a ${nuclideText(c.z, c.n)} decay; γ rays have no track and count only under All hits.` : 'Counting every hit.'; // prettier-ignore
 
 /** Why the plot carries the Illustrative_Marker. @param {number | null} s @param {boolean} full */
 export function detectorWhy(s, full) {
