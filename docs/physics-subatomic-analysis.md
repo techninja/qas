@@ -95,7 +95,7 @@ The line adds no "shown ≈ …" for the Decay_Clock. An unbound nuclide gets no
 
 ### The control
 
-`src/sim/decaySpeedControl.js` is a 44 px menu button. It mounts at the foot of the Inspector's composition section and in the Radiation_Analysis header, and both mounts draw the one shared state (`decaySpeedStore.js`; the Commands and the Auto loop are `decaySpeedState.js`).
+`src/sim/decaySpeedControl.js` is a 44 px menu button. It mounts at the foot of the Inspector's composition section and in the Radiation_Analysis header, and both mounts draw the one shared state (`decaySpeedStore.js`; the choices, the Auto loop and the placement clock are `decaySpeedState.js`, its two worker requests `decaySpeedCmds.js`, and the placed nuclide's lookup `decaySpeedPlace.js`).
 
 - **Button.** "Decay ×10¹²", "Decay · Auto ×7.8×10⁹" or "Decay · Scene ×4.3×10²⁰".
 - **Menu.** 44 px `menuitemradio` buttons: ×1, ×10⁶, ×10¹², ×10¹⁸, ×10²⁴, Auto, and "Scene ×…" for a scene with its own clock. Escape, the arrow keys and a press outside close it.
@@ -111,6 +111,7 @@ Auto_Clock = clamp(t½ / (1 s × 90 fs), 1, 10³⁰), sent rounded to two signif
 
 - **When it reads.** Each mirrored Snapshot runs the Auto loop while the layer is on. It asks `decayInfo` once a second, or 250 ms after the last read when the Snapshot's set of (Z, N, flags) changed. One read is in flight at a time. A reply to a request made before a load or a reset is dropped.
 - **When it sends.** Only when the factor in use lies outside a factor of 2 of the unrounded Auto_Clock. So after Auto has acted, the shortest half-life shows between 0.5 s and 2 s unless the clock is clamped. With no Decaying_Nuclide present it keeps the factor.
+- **A placement (task 15.1).** In Auto, a page placement of a Decaying_Nuclide sends that nuclide's Auto_Clock as a `decayScale` Command first, unless a shorter-lived one is already present. This covers `wasmAddAtomZ` and `createAtomPm` (the Place_Tool, Centre_Place, the drawer's molecule spawn and Edit_Undo's re-add). The worker logs the Command before the placement, so a ²⁹⁴Og placed into atom_builder after the ³H has decayed runs at 7.8·10⁹ from its first frame. The half-life comes from the page data, which Auto fetches. Before the data arrives, the placement goes out alone and the next read sets Auto.
 - **Where it runs.** `bindDecaySpeed()` is bound at sandbox boot, so Auto runs whether or not the Inspector or the panel is open. The kernel and the CLI still start every load at the scene's own clock or at ×1; the page sends any other factor.
 
 | Shortest present | t½           | Auto_Clock     | Shown at 1×                  |
@@ -262,7 +263,7 @@ Track inspection picks a track on the canvas, shows what made it, and lists the 
 - **No 2224.6 keV line in neutron_activation.** The scene holds 8 I₂ and no ¹H. The n + ¹H line is checked in water_cluster instead.
 - **neutron_activation's beam cannot be stopped from the page.** It is the kernel's `Ignition::Beam`, one thermal neutron every 45 frames, and no Command clears it. Its 16 iodine atoms give few ¹²⁸I decays (11 ¹²⁸I against 59 free-neutron decays in 60 s), so the Detector_Plot there follows the free neutrons' decay and then sits on the beam's background of 0.3–0.6 /s. With 120 ¹²⁸I placed by Z_Placement, the rate follows the ¹²⁸I curve over its first 10 s.
 - **The Geiger_Counter sees about 20 % of straight β tracks** in neutron_activation (a 100 pm disc, Range_Scale 0).
-- **Auto keeps a factor after its nuclide is gone.** In atom_builder Auto holds ³H's 4.3·10²¹, the ³H decays within a second or two, and with nothing left decaying the factor stays (Req 42.5). A ²⁹⁴Og placed afterwards decays at its first frame boundary, and the placement's nuclide change asks for a read at once, so the outcome is a race with the reply's `decayScale`. In 14 checkpoint 14 runs Auto caught ²⁹⁴Og itself once, ²⁹⁰Lv 8 times and ²⁸⁶Fl 5 times; the chain never ran to ²⁸²Cn within 6 frames. Choosing ×1 before placing avoids it. The options are open for the maintainer at checkpoint 14: keep it; let a placement in Auto send the new nuclide's Auto_Clock ahead of the placement; or fall back to ×1 once nothing decays.
+- **Auto keeps a factor after its nuclide is gone.** In atom_builder Auto holds ³H's 4.3·10²¹, the ³H decays within a second or two, and with nothing left decaying the factor stays (Req 42.5). Before task 15.1 a ²⁹⁴Og placed afterwards raced Auto's next read: in 14 checkpoint 14 runs Auto caught ²⁹⁴Og itself once, ²⁹⁰Lv 8 times and ²⁸⁶Fl 5 times. A placement now sends its Auto_Clock first. In 10 live runs ²⁹⁴Og lived 122–130 frames under 7.8·10⁹, and Auto then sent 1.0·10¹¹ and 1.4·10¹². Only a placement made before the page data has loaded still waits for Auto's next read. A decay product that is shorter-lived than its parent also waits for that read.
 - **Two α tracks can run within half a pixel** of each other in decay_chain; a tap then picks the nearer.
 
 ---
@@ -295,7 +296,7 @@ Track inspection picks a track on the canvas, shows what made it, and lists the 
 
 1. Open "Watch the heaviest element decay" in the Lab_Gallery's "Atoms & nuclei". The twelve ²⁹⁴Og become ²⁹⁰Lv within a second, ²⁸⁶Fl within a few, and ²⁸²Cn over the next minute. Tap a ²⁸²Cn: the Inspector says fission is not modelled and the atom will not decay here.
 2. Open the Radiation context's **Analysis**. The Energy mode shows the three α lines with their "≈"; hide e⁻ to separate them.
-3. Until canvas-first-ui's 118-element palette lands, a page Z_Placement goes through `wasmAddAtomZ`, as the live checks did. In atom_builder, choose "Decay ×1" in the Inspector, place ²⁹⁴Og with `wasmAddAtomZ({ id, x, y, protons: 118, neutrons: placementNeutrons(118) })`, then choose Auto: the factor steps 7.8·10⁹, 1.0·10¹¹, 1.4·10¹² along the chain.
+3. Until canvas-first-ui's 118-element palette lands, a page Z_Placement goes through `wasmAddAtomZ`, as the live checks did. In atom_builder, let the ³H decay under Auto, then place ²⁹⁴Og with `wasmAddAtomZ({ id, x, y, protons: 118, neutrons: placementNeutrons(118) })`. The factor steps 7.8·10⁹ (sent ahead of the placement), 1.0·10¹¹ and 1.4·10¹² along the chain.
 4. Load "A radioactive decay chain", open the Analysis in its Tracks mode, pause and tap an α track: the card gives its path at the Range_Scale 10⁷ and its real 4 cm range in air.
 5. In "Make iodine radioactive with neutrons", place a Geiger_Counter and open the Detector mode to see the rate against the Expected_Curve.
 
