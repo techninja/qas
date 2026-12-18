@@ -1,22 +1,26 @@
 /**
- * The Decay_Speed_Control's Commands and its Auto_Clock (subatomic-expansion
- * task 13.5; Req 42.2–42.5; design Component 24), over the shared state of
- * `decaySpeedStore.js` that every mount of `decaySpeedControl.js` draws: the
- * Inspector's and the Radiation_Analysis header's (task 13.17). The store's
- * `speedView`, `subscribe` and `forgetDecaySpeed` are re-exported here.
+ * The Decay_Speed_Control's choices, its Auto_Clock and the clock a
+ * placement sends first (subatomic-expansion tasks 13.5 and 15.1; Req
+ * 42.2–42.5, 49.1–49.4; design Components 24 and 27), over the shared state
+ * of `decaySpeedStore.js` that every mount of `decaySpeedControl.js` draws:
+ * the Inspector's and the Radiation_Analysis header's (task 13.17). The
+ * worker requests are `decaySpeedCmds.js`. The store's `speedView`,
+ * `subscribe` and `forgetDecaySpeed` are re-exported here.
  *
  * - *Mode.* `scene` (the loaded scene's own Decay_Clock, the catalog
  *   `decayClock` record), `fixed` (a preset) or `auto`. Each choice sends
- *   one `decayScale` Command, which the Sim_Worker applies at its next frame
- *   boundary and logs with its frame, so a session replays on the CLI. The
- *   load default (OD19) is the store's.
+ *   one `decayScale` Command. The load default (OD19) is the store's.
  * - *Auto.* While the layer is on, each Snapshot may ask the worker's
  *   `decayInfo` read: once a second, or after 250 ms when the nuclides in
  *   the Snapshot changed. With a shortest Decaying_Nuclide present and the
  *   factor outside a factor of 2 of its Auto_Clock, it sends the Auto_Clock;
  *   with none present it keeps the factor. One read is in flight at a time
- *   and none while a `decayScale` is, and a reply from an older epoch is
- *   dropped, so one change sends one Command.
+ *   and none while a `decayScale` is, so one change sends one Command. Auto
+ *   also fetches the Nuclide_Page_Data once, for the placements.
+ * - *A placement (OD27).* `autoForPlacement(z, n)` runs before the page
+ *   posts the `addAtomZ` or `addAtom` Command: in Auto, a Decaying_Nuclide
+ *   that would be the shortest present sends its Auto_Clock first, so it
+ *   decays under that clock from its first frame (`decaySpeedPlace.js`).
  *
  * Nothing here calls the kernel; `bindDecaySpeed` runs the Snapshot hook.
  * @module sim/decaySpeedState
@@ -24,55 +28,16 @@
 import SimState from '#store/SimState.js';
 import { COMP_STRIDE } from '#sim/simProtocol.js';
 import { onSnapshot } from '#sim/snapshotTick.js';
-import { autoClock, autoSend, autoTarget } from '#sim/decaySpeed.js';
-import { client, current, notify, state as s } from '#sim/decaySpeedStore.js';
+import { fullTierStatus, loadFullTier } from '#sim/nuclideFull.js';
+import { placementClock } from '#sim/decaySpeedPlace.js';
+import { poll, send } from '#sim/decaySpeedCmds.js';
+import { client, notify, state as s } from '#sim/decaySpeedStore.js';
 
 export { forgetDecaySpeed, speedView, subscribe } from '#sim/decaySpeedStore.js';
 
 /** Ask `decayInfo` at most this often (ms, Req 42.4), and after a nuclide change this soon. */
 export const POLL_MS = 1000;
 export const EARLY_MS = 250;
-
-/** Send one `decayScale` Command; its reply sets the factor. */
-function send(/** @type {any} */ c, /** @type {number} */ scale) {
-  const epoch = s.epoch;
-  s.sending = true;
-  return Promise.resolve(c.request('decayScale', { scale }))
-    .then((r) => {
-      if (current(epoch) && Number.isFinite(Number(r?.scale))) s.factor = Number(r.scale);
-      return r?.ok === true;
-    })
-    .catch(() => false)
-    .finally(() => {
-      if (s.epoch === epoch) s.sending = false;
-      notify();
-    });
-}
-
-/** A `decayInfo` reply: the factor and the shortest, then Auto's one Command if due. */
-function onInfo(/** @type {any} */ c, /** @type {any} */ info) {
-  const scale = Number(info?.scale);
-  if (!Number.isFinite(scale)) return null; // an older worker, or a stand-in client
-  s.factor = scale;
-  s.shortest = info.shortest ?? null;
-  const t = s.shortest?.halfLifeS ?? NaN;
-  if (s.mode === 'auto' && s.shortest && autoSend(scale, autoTarget(t)))
-    return send(c, autoClock(t));
-  notify();
-  return null;
-}
-
-/** Ask the worker's `decayInfo` now. */
-function poll(/** @type {any} */ c, /** @type {number} */ now) {
-  const epoch = s.epoch;
-  Object.assign(s, { busy: true, at: now });
-  return Promise.resolve(c.request('decayInfo'))
-    .then((info) => (current(epoch) ? onInfo(c, info) : null))
-    .catch(() => null)
-    .finally(() => {
-      if (s.epoch === epoch) s.busy = false;
-    });
-}
 
 /** A signature of the nuclides in Snapshot `snap`: it changes when any atom's (Z, N, flags) does. */
 function nuclideSig(/** @type {any} */ snap) {
@@ -100,7 +65,9 @@ export function tick(snap, now = Date.now()) {
     s.layer = on; // the mounts show or hide with the layer
     notify();
   }
-  if (!c || !on || s.busy || s.sending) return null;
+  if (!c || !on) return null;
+  if (s.mode === 'auto' && fullTierStatus() === 'idle') void loadFullTier('decaySpeed'); // Req 49.2
+  if (s.busy || s.sending) return null;
   const sig = nuclideSig(snap);
   if (now - s.at < (sig === s.sig ? POLL_MS : EARLY_MS)) return null;
   s.sig = sig;
@@ -128,6 +95,29 @@ export function choose(key) {
   const sent = send(c, scale); // posted first, so a read a redraw asks for sees the new factor
   notify();
   return sent;
+}
+
+/**
+ * Call just before posting the placement of (z, n), n −1 for Natural_Mode
+ * (Req 49.1–49.4; OD27). While Auto is chosen and the layer is on, a placed
+ * Decaying_Nuclide whose half-life is no longer than the shortest present
+ * sends its Auto_Clock as one `decayScale` Command, which the worker applies
+ * and logs before the placement that follows it on the same port. Nothing
+ * is sent for a stable or an unmodelled nuclide, for one a shorter-lived
+ * nuclide outruns (Auto already holds that one's clock), or before the page
+ * data is loaded: the next `decayInfo` read then sets Auto (Req 49.3).
+ * Returns the Command's promise, or null when nothing was sent.
+ * @param {number} z @param {number} [n]
+ */
+export function autoForPlacement(z, n = -1) {
+  const c = client();
+  if (!c || s.mode !== 'auto' || s.layer !== true) return null;
+  const clock = placementClock(z, n);
+  if (!clock) return null;
+  const shorter = (s.shortest?.halfLifeS ?? Infinity) < clock.halfLifeS * (1 - 1e-6); // the kernel's is f32
+  if (shorter) return null;
+  s.placed++; // a read asked before this describes the field without the atom
+  return send(c, clock.scale);
 }
 
 /** Run the Snapshot hook on the page (sandbox boot); returns the unbind. */

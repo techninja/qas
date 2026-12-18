@@ -31,6 +31,8 @@ const fresh = () => ({
   at: -Infinity,
   busy: false,
   sending: false,
+  /** Placements that sent their Auto_Clock (task 15.1): a read asked before one is dropped. */
+  placed: 0,
 });
 /** The shared state: the view's fields, the epoch, and the Auto loop's bookkeeping. */
 export const state = fresh();

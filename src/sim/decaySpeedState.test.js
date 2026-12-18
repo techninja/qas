@@ -5,8 +5,11 @@
  * for a layer-on scene without one; each choice sends one `decayScale`
  * Command, logged with its frame; "Scene" restores tritium_decay's factor;
  * Auto retargets along a placed ²⁹⁴Og chain and settles once only ²⁸²Cn is
- * left; a reply from before a load is dropped.
- * **Validates: Requirements 42.2, 42.3, 42.4, 42.5, 42.7**
+ * left; a reply from before a load is dropped. A placement into Auto
+ * (task 15.1) sends its Auto_Clock before the placement, and nothing for a
+ * stable, an unmodelled, a longer-lived or an unloaded nuclide; a read asked
+ * before it is dropped.
+ * **Validates: Requirements 42.2, 42.3, 42.4, 42.5, 42.7, 49.1, 49.2, 49.3, 49.4**
  */
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,15 +20,19 @@ import { createSimCore } from './simCore.js';
 import { decodeSnapshot } from './simProtocol.js';
 import SimState from '#store/SimState.js';
 import { bridge } from '#sim/wasmBridgeState.js';
-import { POLL_MS, choose, forgetDecaySpeed, speedView, tick } from '#sim/decaySpeedState.js';
+import { forgetFullTier, setFullTier } from '#sim/nuclideFull.js';
+import { POLL_MS, autoForPlacement, choose, forgetDecaySpeed, speedView, tick } from '#sim/decaySpeedState.js'; // prettier-ignore
 
 const WASM = fileURLToPath(new URL('../vendor/wasm-kernel/wasm_kernel_bg.wasm', import.meta.url));
 const out = kernel.initSync({ module: readFileSync(WASM) });
+const DOC = JSON.parse(readFileSync(new URL('../data/nuclidesFull.json', import.meta.url), 'utf8'));
+const OG = { id: 9000, x: 1000, y: 600, protons: 118, neutrons: 176 };
 const saved = { client: bridge.client, scene: SimState.activeExperiment };
 afterEach(() => {
   Object.assign(bridge, { client: saved.client });
   SimState.activeExperiment = saved.scene;
   forgetDecaySpeed();
+  forgetFullTier();
 });
 
 /** A core behind a client-shaped stand-in: `request` submits, `epoch` counts the loads. */
@@ -129,4 +136,62 @@ test('a reply from before a load is dropped', async () => {
   assert.deepEqual(h.sent, [], 'the atom_builder reply would have sent ³H’s Auto_Clock');
   await tick(snap(), 1);
   assert.deepEqual([speedView().mode, speedView().factor, h.sent], ['scene', 4.32e20, []]);
+});
+
+/** The `decayScale` and `addAtom` entries of the worker's log: [frame, type, scale or Z]. */
+const placeLog = (/** @type {(m: any) => any} */ ask) =>
+  ask({ type: 'eventLog' })
+    .filter((/** @type {any} */ e) => ['decayScale', 'addAtom'].includes(e.cmd.type))
+    .map((/** @type {any} */ e) => [e.frame, e.cmd.type, e.cmd.scale ?? e.cmd.protons]);
+
+test('a placement into Auto sends the placed nuclide’s Auto_Clock before the placement', async () => {
+  setFullTier(DOC);
+  const { h, load, snap, ask } = session();
+  load('atom_builder');
+  await tick(snap(), 0);
+  ask({ type: 'removeAtom', id: 104 }); // as if the ³H had decayed
+  await tick(snap(), POLL_MS);
+  assert.deepEqual([speedView().shortest, speedView().factor], [null, 4.3e21], 'Req 42.5: kept');
+  ask({ type: 'step', n: 3 });
+  const sent = autoForPlacement(118, 176); // as wasmAddAtomZ does: the clock, then the placement
+  ask({ type: 'addAtomZ', ...OG });
+  assert.equal(await sent, true);
+  assert.deepEqual(placeLog(ask), [[0, 'decayScale', 4.3e21], [3, 'decayScale', 7.8e9], [3, 'addAtom', 118]]); // prettier-ignore
+  const info = ask({ type: 'decayInfo' });
+  assert.deepEqual([info.scale, info.shortest?.z, info.shortest?.n, speedView().factor], [7.8e9, 118, 176, 7.8e9]); // prettier-ignore
+  await tick(snap(), 2 * POLL_MS);
+  assert.deepEqual(h.sent, [4.3e21, 7.8e9], 'Auto reads ²⁹⁴Og at its own clock: nothing more');
+});
+
+test('no clock for a stable, unmodelled, longer-lived or unloaded nuclide, or outside Auto', async () => {
+  setFullTier(DOC);
+  const { h, load, snap, ask } = session();
+  load('atom_builder');
+  await tick(snap(), 0); // ³H's 4.3×10²¹
+  const none = [autoForPlacement(11), autoForPlacement(2, 2), autoForPlacement(112, 170)];
+  assert.deepEqual(none, [null, null, null], 'natural ²³Na, ⁴He and ²⁸²Cn (fission only)');
+  assert.equal(autoForPlacement(92), null, 'natural ²³⁸U: the ³H present is shorter-lived');
+  await choose('1');
+  assert.equal(autoForPlacement(118, 176), null, 'a fixed factor stays');
+  await choose('auto');
+  forgetFullTier();
+  ask({ type: 'removeAtom', id: 104 });
+  assert.equal(autoForPlacement(118, 176), null, 'the page data is not loaded');
+  ask({ type: 'addAtomZ', ...OG });
+  await tick(snap(), Date.now() + POLL_MS); // choose('auto') read at Date.now()
+  assert.deepEqual(h.sent, [4.3e21, 1, 4.3e21, 7.8e9], 'Req 49.3: the next read sets Auto');
+});
+
+test('a read asked before a placement is dropped, so it cannot undo the placement’s clock', async () => {
+  setFullTier(DOC);
+  const { h, load, snap, ask } = session();
+  load('atom_builder');
+  const asked = tick(snap(), 0); // sees ³H at ×1: its reply would send 4.3×10²¹
+  ask({ type: 'removeAtom', id: 104 });
+  const sent = autoForPlacement(118, 176);
+  ask({ type: 'addAtomZ', ...OG });
+  await Promise.all([asked, sent]);
+  assert.deepEqual([h.sent, ask({ type: 'decayInfo' }).scale], [[7.8e9], 7.8e9]);
+  await tick(snap(), POLL_MS);
+  assert.deepEqual([h.sent, speedView().shortest?.z], [[7.8e9], 118], 'the next read finds ²⁹⁴Og');
 });
