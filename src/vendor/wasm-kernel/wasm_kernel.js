@@ -693,6 +693,21 @@ export function wasm_remove_atom(slot) {
 }
 
 /**
+ * The Scene_Beam_Switch (subatomic task 15.5, Req 52.1–52.3;
+ * `beam::set_scene_beam`, the worker and Commands_File `sceneBeam`):
+ * the loaded scene's `Ignition::Beam` emits from the next frame boundary
+ * on, or (`on` false) not at all; nothing else changes, and the Spark
+ * still fires its burst. Every load and `wasm_init` turn it on. Returns
+ * whether the loaded scene has a beam. Not in `state_hash`.
+ * @param {boolean} on
+ * @returns {boolean}
+ */
+export function wasm_scene_beam(on) {
+    const ret = wasm.wasm_scene_beam(on);
+    return ret !== 0;
+}
+
+/**
  * @param {number} slot_i
  * @param {number} slot_j
  * @param {number} de

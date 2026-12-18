@@ -29,6 +29,7 @@ export const DETECTOR_MARKUP =
 export const WHY = Object.freeze({
   open: 'the plot opened',
   source: 'the last source stopped',
+  beam: 'the scene beam stopped',
   clock: 'the decay clock changed',
   load: 'the scene loaded',
   press: 'Re-anchor',

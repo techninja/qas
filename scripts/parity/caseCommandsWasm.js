@@ -57,6 +57,8 @@ export function wasmApply(w, m) {
       return wasmSpawn(w, m);
     case 'addAtom': // task 13.3, Z_Placement
       return wasmAddAtom(w, m);
+    case 'sceneBeam': // task 15.5, the Scene_Beam_Switch: whether the scene has a beam
+      return w.wasm_scene_beam(m.on === true);
     default:
       throw new Error(`unknown command ${m.type}`);
   }

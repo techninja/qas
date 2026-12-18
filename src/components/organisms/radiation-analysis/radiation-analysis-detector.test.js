@@ -12,10 +12,11 @@
  *   and R₀ the rate at t₀, which the later bins follow; the label names
  *   the nuclide, t½, the factor, T_shown and the Illustrative_Marker;
  * - a Decay_Clock change is marked and anchors; so do the last source
- *   stopping and Re-anchor; Freeze holds the bins;
+ *   stopping, the scene beam stopping (task 15.5, Req 52.5) and Re-anchor;
+ *   Freeze holds the bins;
  * - removing the detector brings back the no-detector state; closing the
  *   panel unsubscribes (a later hit reaches no plot).
- * **Validates: Requirements 46.1, 46.2, 46.3, 46.4, 46.5, 46.6, 46.7**
+ * **Validates: Requirements 46.1, 46.2, 46.3, 46.4, 46.5, 46.6, 46.7, 52.5**
  */
 import { expect } from '@open-wc/testing';
 import SimState from '#store/SimState.js';
@@ -27,6 +28,7 @@ import { curveRate } from '#sim/radiationDetector.js';
 import { NO_DETECTOR_TEXT } from '#sim/radiationDetectorDraw.js';
 import { countGeiger, placeGeiger, removeGeiger } from '#pages/sandbox/sandboxFieldRadiationGeiger.js'; // prettier-ignore
 import { clearSources, placeSource, stopSources } from '#pages/sandbox/sandboxFieldRadiationSource.js'; // prettier-ignore
+import { setSceneBeam } from '#pages/sandbox/sandboxFieldBeamControl.js';
 import { sessionOf } from './radiationAnalysisSession.js';
 import { REDRAW_MS } from './radiationAnalysisModes.js';
 import { $, TABLETS, box, content, delivery, item, leave, page, settle, styles } from './radiationAnalysisTestKit.js'; // prettier-ignore
@@ -133,6 +135,15 @@ describe('Radiation_Analysis Detector_Plot', () => {
       stopSources();
       await at(700);
       expect(view().detector.why, 'the last source stopping anchors').to.equal('source');
+      // Task 15.5 (Req 52.5): the scene beam stopping anchors too; restarting it does not.
+      SimState.currentIgnition = /** @type {any} */ ({ type: 'beam', mode: 'thermal', el_a: 4, count: 1, frames: 45 }); // prettier-ignore
+      setSceneBeam(false, document, () => {});
+      await at(705);
+      expect([view().detector.why, view().detector.t0]).to.deep.equal(['beam', 720]);
+      expect(note()).to.match(/^0 counts in the last 120 s; t₀ in 1 s \(the scene beam stopped\)\.$/); // prettier-ignore
+      setSceneBeam(true, document, () => {});
+      expect(view().detector.why, 'a restart does not anchor').to.equal('beam');
+      SimState.currentIgnition = null;
       $('[data-ra-reanchor]').click();
       await settle();
       expect([view().detector.why, view().detector.t0]).to.deep.equal(['press', 720]);

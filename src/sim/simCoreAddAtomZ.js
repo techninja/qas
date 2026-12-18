@@ -6,7 +6,7 @@
  * between two steps, or with `atFrame: f` before frame f + 1 is stepped
  * (`simCore.js` `applyDue`), as `tickle` is. Unlike the immediate
  * `addAtom`, the event log holds it in the Commands_File spelling
- * (`LOG_FORMS`), so `zPlacementEntries` turns a session's log into
+ * (`simCoreLogForms.js`), so `zPlacementEntries` turns a session's log into
  * `qas_sim --commands` entries that replay it. Relative imports only
  * (worker scope has no import map).
  * @module sim/simCoreAddAtomZ
@@ -51,9 +51,6 @@ export function zPlacementEntry(cmd) {
     id: cmd.id,
   };
 }
-
-/** How the event log holds a command whose log form is not the command itself (no prototype). */
-export const LOG_FORMS = Object.freeze(Object.assign(Object.create(null), { addAtomZ: zPlacementEntry })); // prettier-ignore
 
 /** Whether log entry `e` is a Z_Placement (the immediate `addAtom` has no `protons`). */
 const isZPlacement = (/** @type {any} */ e) => e.cmd.type === 'addAtom' && 'protons' in e.cmd;

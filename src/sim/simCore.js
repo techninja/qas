@@ -1,7 +1,6 @@
 /**
- * Sim_Worker core: owns the Wasm kernel, the slot ↔ atom-id map, the frame
- * counter and the command queue. It has no timers and no messaging, so the
- * worker shell (`simWorker.js`) and node tests drive it directly.
+ * Sim_Worker core: owns the Wasm kernel, the slot ↔ atom-id map, the frame counter and the
+ * command queue. With no timers or messaging, `simWorker.js` and node tests drive it directly.
  *
  * Commands are applied only between `step_frame` calls (frame boundaries).
  * A command with `atFrame: N` waits until N frames have been stepped since
@@ -11,9 +10,9 @@
  *
  * Command handlers live in `simCoreSceneCmds.js` / `simCoreControlCmds.js`, for the
  * Subatomic_Layer `simCoreCompCmds.js` / `simCoreDecayCmds.js` / `simCoreParticleCmds.js`,
- * Z_Placement `simCoreAddAtomZ.js`; the snapshot builder in `simCoreSnapshot.js`,
- * read-only queries in `simCoreReads.js`; they share the context object `c`.
- * Relative imports only (worker scope has no import map).
+ * Z_Placement `simCoreAddAtomZ.js`, the log forms `simCoreLogForms.js`; the snapshot builder
+ * in `simCoreSnapshot.js`, read-only queries in `simCoreReads.js`; they share the context
+ * object `c`. Relative imports only (worker scope has no import map).
  * @module sim/simCore
  */
 import { SCENE_COMMANDS, stripLarge } from './simCoreSceneCmds.js';
@@ -21,7 +20,8 @@ import { CONTROL_COMMANDS } from './simCoreControlCmds.js';
 import { COMP_COMMANDS } from './simCoreCompCmds.js';
 import { DECAY_COMMANDS, DECAY_READS } from './simCoreDecayCmds.js';
 import { PARTICLE_COMMANDS, PARTICLE_READS } from './simCoreParticleCmds.js';
-import { ADD_ATOM_Z_COMMANDS, LOG_FORMS } from './simCoreAddAtomZ.js';
+import { ADD_ATOM_Z_COMMANDS } from './simCoreAddAtomZ.js';
+import { LOG_FORMS } from './simCoreLogForms.js';
 import { snapshot } from './simCoreSnapshot.js';
 import { products, stateHash, status } from './simCoreReads.js';
 import { initialState, afterStep } from './simCoreState.js';

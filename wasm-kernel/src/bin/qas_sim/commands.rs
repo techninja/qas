@@ -146,6 +146,21 @@
 //! and code 0, or slot −1 and the refusal code (`CompError`: 3, 4, 6, 7, 8,
 //! 11, 12, 13 `noFreeSlot`, 14 `badInput`), with nothing placed.
 //!
+//! A `sceneBeam` entry is the Scene_Beam_Switch (subatomic-expansion task
+//! 15.5, Req 52.1, 52.2; `beam::set_scene_beam`, the `wasm_scene_beam` call
+//! behind the worker `sceneBeam` command, which logs it in this spelling):
+//! `on` false stops the loaded scene's `Ignition::Beam` from frame f + 1 on,
+//! true restarts it; a scene without a beam takes it and changes nothing:
+//!
+//! ```json
+//! [{"atFrame": 90, "type": "sceneBeam", "on": false}]
+//! ```
+//!
+//! Every entry prints `[beam] frame=<f> on=<true|false>` to stderr. The
+//! `--scene-beam <frame>:<on|off>` option adds the same entry, after the
+//! file's and the other options' entries of the same frame
+//! (`add_scene_beams`).
+//!
 //! A command with `atFrame: f` is applied after `f` frames, before frame
 //! f+1 is stepped and before a `--spark-at f` ignition; commands of the same
 //! frame apply in file order. This is the order of `simCore.js` (due
@@ -198,6 +213,8 @@ pub enum Command {
     Beam(Beam),
     /// `wasm_add_atom_z(...)`: one atom by proton count (Z_Placement, subatomic task 13.3).
     AddAtom(NewAtomZ),
+    /// `wasm_scene_beam(on)`: the Scene_Beam_Switch (subatomic task 15.5).
+    SceneBeam(bool),
 }
 
 /// A command and the frame it applies at.
@@ -361,9 +378,11 @@ pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
             Some("particle") => Command::Particle(particle(e, i)?),
             Some("emitNucleon") => Command::Beam(nucleon_beam(e, i)?),
             Some("addAtom") => Command::AddAtom(add_atom(e, i)?),
+            Some("sceneBeam") => Command::SceneBeam(
+                e.get("on").and_then(Value::as_bool).ok_or_else(|| bad(i, "'on' must be true or false"))?),
             other => return Err(bad(i, &format!(
                 "unknown type {other:?} (bath, gamma, config, spark, trap, impulse, tickle, subatomic, decayScale, \
-                 crossSectionScale, rangeScale, particle, emitNucleon, addAtom)"))),
+                 crossSectionScale, rangeScale, particle, emitNucleon, addAtom, sceneBeam)"))),
         };
         out.push(Timed { frame, cmd });
     }
@@ -399,6 +418,13 @@ pub fn add_decay_scales(cmds: &mut Vec<Timed>, scales: &[(u64, f64)]) {
     cmds.sort_by_key(|t| t.frame);
 }
 
+/// Add the `--scene-beam <frame>:<on|off>` options (subatomic task 15.5):
+/// each after the entries of its frame, in option order (a stable sort by frame).
+pub fn add_scene_beams(cmds: &mut Vec<Timed>, switches: &[(u64, bool)]) {
+    cmds.extend(switches.iter().map(|&(frame, on)| Timed { frame, cmd: Command::SceneBeam(on) }));
+    cmds.sort_by_key(|t| t.frame);
+}
+
 /// Read and parse a `--commands` file.
 pub fn load(path: &str) -> Result<Vec<Timed>, String> {
     let s = std::fs::read_to_string(path).map_err(|e| format!("Cannot read {path}: {e}"))?;
@@ -406,8 +432,13 @@ pub fn load(path: &str) -> Result<Vec<Timed>, String> {
 }
 
 /// Apply one command to the run state. Returns the stderr line of a rejected
-/// tickle or particle, and of every `addAtom` (`[add]`), else None.
+/// tickle or particle, and of every `addAtom` (`[add]`) and `sceneBeam`
+/// (`[beam] frame=… on=…`), else None.
 pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<String> {
+    if let Command::SceneBeam(on) = cmd {
+        beam::set_scene_beam(st, *on);
+        return Some(format!("[beam] frame={} on={on}", st.frame_count));
+    }
     if let Command::AddAtom(a) = cmd {
         let (slot, code) = atom_add::place_z(st, a).map_or_else(|e| (-1, e.code()), |s| (s as i64, 0));
         return Some(format!("[add] frame={} slot={slot} z={} n={} q={} code={code}", st.frame_count, a.z, a.n, a.q));
@@ -442,7 +473,7 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         Command::DecayScale(s) => { decay::set_scale(st, *s); }
         Command::CrossSectionScale(k) => { capture::set_scale(st, *k); }
         Command::RangeScale(r) => { stopping::set_range_scale(st, *r); }
-        Command::Tickle { .. } | Command::Particle(_) | Command::Beam(_) | Command::AddAtom(_) => {}
+        Command::Tickle { .. } | Command::Particle(_) | Command::Beam(_) | Command::AddAtom(_) | Command::SceneBeam(_) => {}
     }
     None
 }
@@ -768,6 +799,37 @@ mod tests {
         let line = apply(&mut st, &scene, &Command::AddAtom(xe)).unwrap();
         assert_eq!(line, format!("[add] frame=1 slot={} z=54 n=-1 q=0 code=0", n + 1));
         assert_eq!(st.n_atoms, n + 2);
+    }
+
+    /// subatomic-expansion task 15.5: a `sceneBeam` entry parses a boolean
+    /// `on`, a malformed one names its entry, the `--scene-beam` options go
+    /// after the file's entries of their frame, and `apply` sets the
+    /// Scene_Beam_Switch and prints the `[beam]` line, on a scene with or
+    /// without a beam.
+    #[test]
+    fn scene_beam_entries_switch_the_scene_beam() {
+        let mut c = parse(r#"[{"atFrame":4,"type":"sceneBeam","on":false},{"atFrame":2,"type":"spark"},
+                              {"atFrame":4,"type":"sceneBeam","on":true,"seq":7}]"#).unwrap();
+        add_scene_beams(&mut c, &[(4, false), (0, true)]);
+        assert_eq!(c.iter().map(|t| (t.frame, t.cmd.clone())).collect::<Vec<_>>(),
+                   vec![(0, Command::SceneBeam(true)), (2, Command::Spark), (4, Command::SceneBeam(false)),
+                        (4, Command::SceneBeam(true)), (4, Command::SceneBeam(false))]);
+        for bad in [r#"[{"atFrame":1,"type":"sceneBeam"}]"#, r#"[{"atFrame":1,"type":"sceneBeam","on":0}]"#,
+                    r#"[{"atFrame":1,"type":"sceneBeam","on":"false"}]"#] {
+            assert!(parse(bad).unwrap_err().starts_with("--commands: entry 0: 'on'"), "{bad}");
+        }
+        let (mut st, scene) = knallgas();
+        assert!(st.scene_beam_on && st.scene_beam.is_none());
+        assert_eq!(apply(&mut st, &scene, &Command::SceneBeam(false)).as_deref(), Some("[beam] frame=0 on=false"));
+        assert!(!st.scene_beam_on);
+        let mut na = State::new();
+        load_scene_by_id_seeded(&mut na, "neutron_activation", None);
+        let scene = LoadedScene::Builtin(find_scene("neutron_activation").unwrap());
+        assert!(na.scene_beam_on && na.scene_beam.is_some(), "on at the load");
+        step_frame_inner(&mut na);
+        assert_eq!(apply(&mut na, &scene, &Command::SceneBeam(false)).as_deref(), Some("[beam] frame=1 on=false"));
+        assert_eq!(apply(&mut na, &scene, &Command::SceneBeam(true)).as_deref(), Some("[beam] frame=1 on=true"));
+        assert!(na.scene_beam_on);
     }
 
     /// Fresh knallgas and its scene, as `build_state` loads a built-in id.

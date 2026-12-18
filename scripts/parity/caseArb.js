@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import fc from 'fast-check';
 import { BIN } from './caseLegs.js';
 import { addAtoms } from './addAtomArb.js';
+import { hasBeam, sceneBeams } from './sceneBeams.js';
 import { compositionCommands, layerOnCommands } from './compArb.js';
 import { sceneAtoms, trapImpulseCommands } from './trapArb.js';
 
@@ -128,22 +129,19 @@ export function caseArb(scenes) {
 }
 
 /**
- * Property 6: half the cases on atom_builder, half on any other scene, whose
- * ops need the layer switched on mid-run (`layerOnCommands`), with trap and
- * impulse gestures and up to two Z_Placements (`addAtomArb.js`, task 13.3);
- * any seed, accepted preset and frame count. The scene shrinks toward atom_builder.
+ * Property 6: a third of the cases on atom_builder, a third on a scene with a
+ * beam (task 15.5), a third on any other, whose ops need the layer switched on
+ * mid-run (`layerOnCommands`), with trap and impulse gestures, up to two
+ * Z_Placements (`addAtomArb.js`, task 13.3) and three Scene_Beam_Switches
+ * (`sceneBeams.js`); any seed, accepted preset and frame count. The scene shrinks toward atom_builder.
  */
 export function compCaseArb(scenes) {
   const builder = scenes.find((s) => s.id === BUILDER);
   if (!builder) throw new Error(`${BUILDER} is not in the Scene_Catalog`);
-  const others = scenes.filter((s) => s !== builder);
-  const scene = fc.oneof(
-    { withCrossShrink: true },
-    fc.constant(builder),
-    fc.constantFrom(...others),
-  );
+  const [others, beamed] = [scenes.filter((s) => s !== builder), scenes.filter(hasBeam)];
+  const scene = fc.oneof({ withCrossShrink: true }, fc.constant(builder), fc.constantFrom(...beamed), fc.constantFrom(...others)); // prettier-ignore
   // prettier-ignore
   return start(scene).chain((b) =>
-    fc.tuple(layerOnCommands(b.s, b.frames), trapImpulseCommands(b.s, b.frames, 2), addAtoms(b.s, b.frames))
-      .map(([comp, kernel, placed]) => caseOf(b, [...comp, ...kernel, ...placed])));
+    fc.tuple(layerOnCommands(b.s, b.frames), trapImpulseCommands(b.s, b.frames, 2), addAtoms(b.s, b.frames), sceneBeams(b.frames))
+      .map(([comp, kernel, placed, switches]) => caseOf(b, [...comp, ...kernel, ...placed, ...switches])));
 }

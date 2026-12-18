@@ -5,9 +5,9 @@
  *   (bin b holds [60b, 60b + 60)), so a count is a rate per second at 1×;
  *   a ring keeps the 120 whole bins and the current one.
  * - Anchor: t₀ is an event's frame rounded up to the next bin edge, so the
- *   R₀ window is the 5 whole bins after the plot opening, the last source
- *   stopping, a Decay_Clock change, a scene load, a Re-anchor press or (a
- *   decision) a detector placement.
+ *   R₀ window is the 5 whole bins after the plot opening, the last source or
+ *   the scene beam (task 15.5) stopping, a Decay_Clock change, a scene load,
+ *   a Re-anchor press or (a decision) a detector placement.
  * - R₀: the rate at t₀ of a decay whose 5 s mean is the measured one
  *   (`unbiasedR0`; a curve through the mean itself runs 28 % low at
  *   T = 5 s; the maintainer's choice over Req 46.3's wording).

@@ -18,10 +18,13 @@
  * - The teaching hint: protons fuse only above the Coulomb barrier, which
  *   the Inspector shows for a selected atom (task 3.24).
  * - An Illustrative_Marker note on the spectra and the rates.
+ * - While the loaded scene has a beam, its on/off (task 15.5,
+ *   `sandboxFieldBeamControl.js`), which task 15.15's Beam_Control extends.
  * @module pages/sandbox/sandboxFieldRadiationNeutron
  */
 import { BARRIER_HINT, NUCLEON_KINDS, NUCLEON_NOTE } from '#sim/radiationNucleons.js';
 import { SPRITES } from '#sim/rendererParticles.js';
+import { sceneBeamChildren } from '#pages/sandbox/sandboxFieldBeamControl.js';
 
 /** The accessible name of a nucleon kind's toggle. @param {import('#sim/radiationSources.js').SourceKind} k */
 export function nucleonName(k) {
@@ -68,5 +71,6 @@ export function nucleonPaletteChildren(doc, armed) {
   });
   const cap = el(doc, 'p', { class: 'tb-pal-cap tb-ray-cap' }, label);
   const barrier = el(doc, 'p', { class: 'tb-pal-hint', role: 'note' }, BARRIER_HINT);
-  return [cap, row, barrier, el(doc, 'p', { class: 'tb-pal-hint', role: 'note' }, NUCLEON_NOTE)];
+  const note = el(doc, 'p', { class: 'tb-pal-hint', role: 'note' }, NUCLEON_NOTE);
+  return [cap, row, barrier, note, ...sceneBeamChildren(doc)]; // the scene beam's on/off (task 15.5)
 }

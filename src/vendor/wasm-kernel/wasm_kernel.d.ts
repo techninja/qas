@@ -363,6 +363,16 @@ export function wasm_load_scene_seeded(id: string, seed: bigint): boolean;
 
 export function wasm_remove_atom(slot: number): void;
 
+/**
+ * The Scene_Beam_Switch (subatomic task 15.5, Req 52.1–52.3;
+ * `beam::set_scene_beam`, the worker and Commands_File `sceneBeam`):
+ * the loaded scene's `Ignition::Beam` emits from the next frame boundary
+ * on, or (`on` false) not at all; nothing else changes, and the Spark
+ * still fires its burst. Every load and `wasm_init` turn it on. Returns
+ * whether the loaded scene has a beam. Not in `state_hash`.
+ */
+export function wasm_scene_beam(on: boolean): boolean;
+
 export function wasm_seed_bond(slot_i: number, slot_j: number, de: number, r0: number, alpha: number): void;
 
 /**
@@ -595,6 +605,7 @@ export interface InitOutput {
     readonly wasm_load_scene: (a: number, b: number) => number;
     readonly wasm_load_scene_seeded: (a: number, b: number, c: bigint) => number;
     readonly wasm_remove_atom: (a: number) => void;
+    readonly wasm_scene_beam: (a: number) => number;
     readonly wasm_seed_bond: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasm_set_align: (a: number) => void;
     readonly wasm_set_angles: (a: number, b: number) => void;

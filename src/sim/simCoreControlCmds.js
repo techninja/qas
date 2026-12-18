@@ -1,11 +1,11 @@
 /**
- * Sim_Worker core: interaction (drag, trap, impulse), thermostat,
- * loop-control and read commands (split from simCore.js). Each handler takes
- * the core context `c` and the command. Commands address atoms by id and the
- * handlers map ids → kernel slots; `trap` and `impulse` with `atFrame: f`
- * are applied by `simCore.js` `applyDue` before frame f+1 is stepped, as the
- * CLI `--commands` replay applies them. Relative imports only (worker scope
- * has no import map).
+ * Sim_Worker core: interaction (drag, trap, impulse), thermostat, the
+ * Scene_Beam_Switch, loop-control and read commands (split from simCore.js).
+ * Each handler takes the core context `c` and the command. Commands address
+ * atoms by id and the handlers map ids → kernel slots; `trap`, `impulse` and
+ * `sceneBeam` with `atFrame: f` are applied by `simCore.js` `applyDue` before
+ * frame f+1 is stepped, as the CLI `--commands` replay applies them.
+ * Relative imports only (worker scope has no import map).
  * @module sim/simCoreControlCmds
  */
 import { applyConfig } from './simCoreSceneCmds.js';
@@ -102,6 +102,14 @@ export const CONTROL_COMMANDS = {
     return c.st.align;
   },
   fireIgnition: (c) => Boolean(c.wasm.wasm_fire_ignition()),
+  /**
+   * Scene_Beam_Switch (task 15.5): the scene beam from the next boundary on, `on` as the logged
+   * boolean (`simCoreLogForms.js`); `{ on, beam }`, `beam` whether the scene has one.
+   */
+  sceneBeam(c, cmd) {
+    const on = Boolean(cmd.on);
+    return { on, beam: Boolean(c.wasm.wasm_scene_beam(on)) };
+  },
   spark(c, cmd) {
     if (c.wasm.wasm_fire_ignition()) return 'ignition';
     c.wasm.wasm_spark(cmd.cx ?? c.st.box[0] / 2, cmd.cy ?? c.st.box[1] / 2);

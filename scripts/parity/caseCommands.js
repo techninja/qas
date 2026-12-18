@@ -3,7 +3,8 @@
  * Req 13.4, 13.5). A case command is a Sim_Worker message with an
  * `atFrame`: `bath`, `gamma`, `config`, `spark`, `trap`, `impulse`,
  * `tickle`, `subatomic`, `decayScale`, `crossSectionScale`, `rangeScale`,
- * `particle`, `emitNucleon` or `addAtom` (the worker's `addAtomZ`).
+ * `particle`, `emitNucleon`, `addAtom` (the worker's `addAtomZ`) or
+ * `sceneBeam`.
  *
  * Trap and Impulse Commands name their atoms twice, from one choice of the
  * case generator (`trapArb.js`): `slot` / `slots` are kernel slots at scene
@@ -45,6 +46,9 @@
  *   worker:   ['emitNucleon', { kind, x, …, count }]     → the number spawned or the reason
  *   Wasm:     wasm_emit_nucleon(code, x, …, spectrum code, ke, count) → the number or −code
  *   case/CLI: { atFrame, type: 'addAtom', protons, neutrons, x, …, charge, tEff } (13.3, addAtoms.js)
+ *   case/CLI: { atFrame, type: 'sceneBeam', on }  (task 15.5, sceneBeams.js)
+ *   worker:   ['sceneBeam', { on }]                      → { on, beam }
+ *   Wasm:     wasm_scene_beam(on)                        → whether the scene has a beam
  *
  * The raw Wasm_Build leg, `wasmApply`, is `caseCommandsWasm.js`.
  * @module scripts/parity/caseCommands

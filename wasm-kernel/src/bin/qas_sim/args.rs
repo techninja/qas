@@ -60,6 +60,10 @@ pub struct Args {
     /// `emitNucleon` entry (a number is a mono energy in keV; a zero
     /// direction is isotropic).
     pub beam:         Vec<(u64, Beam)>,
+    /// `--scene-beam <frame>:<on|off>` (repeatable; subatomic task 15.5,
+    /// Req 52.2): the Scene_Beam_Switch after `frame` frames, like a
+    /// Commands_File `sceneBeam` entry (after every other entry of that frame).
+    pub scene_beam:   Vec<(u64, bool)>,
     /// `--seed <u64>`: override the scene layout seed.
     pub seed:         Option<u64>,
     /// `--dump-init`: print the frame-0 state as JSON and exit.
@@ -477,6 +481,13 @@ pub fn parse<S: AsRef<str>>(argv: &[S]) -> Result<Args, ArgError> {
                     "--beam must be <frame>:<n|p>:<thermal|ambe|keV>:<x>,<y>,<z>:<dx>,<dy>,<dz>:<count> with \
                      finite numbers and an unsigned count, got '{v}'")))?);
             }
+            "--scene-beam" => {
+                let v = value_of(&mut it, "--scene-beam")?;
+                let on = |s: &str| match s { "on" => Some(true), "off" => Some(false), _ => None };
+                let sw = v.split_once(':').and_then(|(f, s)| Some((f.parse().ok()?, on(s)?)));
+                a.scene_beam.push(sw.ok_or_else(|| ArgError::Msg(format!(
+                    "--scene-beam must be <frame>:<on|off>, got '{v}'")))?);
+            }
             "--pair-profile" => a.pair_profile = Some(value_of(&mut it, "--pair-profile")?.to_string()),
             "--path-profile" => a.path_profile = Some(value_of(&mut it, "--path-profile")?.to_string()),
             "--sato-o" => {
@@ -678,6 +689,18 @@ mod tests {
             assert_eq!(parse_beam(v), None, "{v}");
             let e = parse(&["atom_builder", "10", "--beam", v]).unwrap_err();
             assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--beam must be")), "{v}: {e:?}");
+        }
+    }
+    /// subatomic-expansion task 15.5: `--scene-beam <frame>:<on|off>` is
+    /// repeatable, keeps option order, and rejects a malformed value.
+    #[test]
+    fn scene_beam_options_parse() {
+        let a = parse(&["neutron_activation", "10", "--scene-beam", "4:off", "--scene-beam", "0:on"]).unwrap();
+        assert_eq!(a.scene_beam, vec![(4, false), (0, true)]);
+        assert!(parse(&["atom_builder", "10"]).unwrap().scene_beam.is_empty());
+        for v in ["", "4", "4:", "4:true", "4:Off", "-1:off", "x:on", "4:off:1"] {
+            let e = parse(&["atom_builder", "10", "--scene-beam", v]).unwrap_err();
+            assert!(matches!(&e, ArgError::Msg(m) if m.starts_with("--scene-beam must be")), "{v}: {e:?}");
         }
     }
     /// subatomic-expansion task 1.9 (Req 3.7): `--tickle <frame>:<slot>:<op>`

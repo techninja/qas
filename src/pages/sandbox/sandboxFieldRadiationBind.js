@@ -1,6 +1,7 @@
 /**
  * The Radiation context's page binding (subatomic-expansion tasks 3.13 and
- * 3.28; Req 17.4, 17.5, 17.8, 18.3–18.5, 34.9): the source palette, the layer
+ * 3.28; Req 17.4, 17.5, 17.8, 18.3–18.5, 34.9): the source palette with its
+ * scene-beam toggle (task 15.5, `sandboxFieldBeamControl.js`), the layer
  * gate, the Cloud_Chamber_View toggle, and two listeners.
  *
  * On every new Snapshot the page mirrors (`onSnapshot`, `snapshotTick.js`), in
@@ -32,7 +33,11 @@ import { ingestTracks } from '#sim/rendererTracks.js';
 import { setLegendRangeScale } from '#sim/rendererTracksLegend.js';
 import { clearSources, emitSources } from '#pages/sandbox/sandboxFieldRadiationSource.js';
 import { countGeiger, removeGeiger } from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
-import { bindSourcePalette } from '#pages/sandbox/sandboxFieldRadiationPalette.js';
+import {
+  bindSourcePalette,
+  renderSourcePalette,
+} from '#pages/sandbox/sandboxFieldRadiationPalette.js';
+import { bindSceneBeam } from '#pages/sandbox/sandboxFieldBeamControl.js';
 import { bindRadiationGate } from '#pages/sandbox/sandboxFieldRadiationGate.js';
 import { bindCloudChamber } from '#pages/sandbox/sandboxCloudChamber.js';
 
@@ -104,11 +109,13 @@ export function radiationTracks(ingest = ingestTracks) {
  */
 export function bindRadiation(doc = document) {
   bindSourcePalette(doc);
+  const stopBeam = bindSceneBeam(doc, () => renderSourcePalette(doc)); // task 15.5
   const stopGate = bindRadiationGate(doc);
   const stopChamber = bindCloudChamber(doc);
   const off = onSnapshot(radiationListener(doc));
   const offTracks = onTrackDelivery(radiationTracks());
   return () => {
+    stopBeam();
     stopGate();
     stopChamber();
     off();

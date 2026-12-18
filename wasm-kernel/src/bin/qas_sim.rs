@@ -563,6 +563,7 @@ fn main() {
     commands::add_particles(&mut params.commands, &args.particle);
     commands::add_beams(&mut params.commands, &args.beam);
     commands::add_decay_scales(&mut params.commands, &args.decay_at);
+    commands::add_scene_beams(&mut params.commands, &args.scene_beam);
     let n_frames = params.frames;
     let sep      = args.sep();
     let cfg      = params.preset;

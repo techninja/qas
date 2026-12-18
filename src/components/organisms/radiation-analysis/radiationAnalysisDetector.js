@@ -6,7 +6,8 @@
  * While mounted (the tab has shown and the panel is open; nothing runs while
  * closed) it listens to `onGeigerHit` (each hit's frame into the 1 s bins,
  * radiationDetector.js), the sources' SOURCE_EVENT (the last
- * Radioactive_Source or Neutron_Source, one list, stopping anchors) and the
+ * Radioactive_Source or Neutron_Source, one list, stopping anchors), the
+ * SCENE_BEAM_EVENT (the scene beam stopping anchors, task 15.5, Req 52.5) and the
  * Decay_Speed_Control's state (a factor change is marked and anchors). Each
  * Snapshot (`tick`) and draw checks for a new epoch (a load empties the
  * plot and anchors) and a detector placed or moved (decision: anchors, or
@@ -28,6 +29,7 @@ import * as N from '#sim/radiationDetectorNuclide.js';
 import { drawDetector } from '#sim/radiationDetectorDraw.js';
 import { geiger, onGeigerHit } from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
 import { SOURCE_EVENT, sources } from '#pages/sandbox/sandboxFieldRadiationSource.js';
+import { SCENE_BEAM_EVENT } from '#pages/sandbox/sandboxFieldBeamControl.js';
 import { DETECTOR_MARKUP, canvasLabel, noteText, paintCanvas } from './radiationAnalysisDetectorDom.js'; // prettier-ignore
 import { paintLabel, paintPicker, secondsBetween } from './radiationAnalysisDetectorDom.js';
 
@@ -108,19 +110,18 @@ export function mountDetector(el, ctx) {
     base = N.decayBase(radiationStore());
     paint(v.last);
   });
-  const onSource = () => {
+  const repaintAt = (/** @type {string} */ why) => (anchor(why), paint(v.last));
+  // The last source stopping, or the scene beam (task 15.5): `why` 'source' or 'beam'.
+  const onSource = (/** @type {Event} */ e) => {
     const was = v.had;
     v.had = sources().length > 0;
-    if (!was || v.had) return; // only the last source stopping
-    anchor('source');
-    paint(v.last);
+    const why = e.type === SCENE_BEAM_EVENT ? (/** @type {CustomEvent} */ (e).detail?.on === false ? 'beam' : '') : was && !v.had ? 'source' : ''; // prettier-ignore
+    if (why) repaintAt(why);
   };
-  document.addEventListener(SOURCE_EVENT, onSource);
+  for (const t of [SOURCE_EVENT, SCENE_BEAM_EVENT]) document.addEventListener(t, onSource);
   void loadFullTier().then(() => void (v.dirty = true)); // ¹n's and the Full_Tier-only half-lives
   el.addEventListener('click', (e) => {
-    if (!(/** @type {HTMLElement} */ (e.target).closest?.('[data-ra-reanchor]'))) return;
-    anchor('press');
-    paint(v.last);
+    if (/** @type {HTMLElement} */ (e.target).closest?.('[data-ra-reanchor]')) repaintAt('press');
   });
   sel.addEventListener('change', () => {
     v.chosen = sel.value;
@@ -139,7 +140,7 @@ export function mountDetector(el, ctx) {
     destroy() {
       offHit();
       offClock();
-      document.removeEventListener(SOURCE_EVENT, onSource);
+      for (const t of [SOURCE_EVENT, SCENE_BEAM_EVENT]) document.removeEventListener(t, onSource);
       el.replaceChildren();
       if (placeholder) placeholder.hidden = false;
     },

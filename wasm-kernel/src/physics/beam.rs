@@ -47,8 +47,16 @@
 // the load. `scene_step`, the first stage of `subatomic_frame`, emits it at
 // every boundary whose frame count is a multiple of `every` (frame 0
 // included; `every` 0: never), so a scene starts with its beam. The Spark
-// button (`SceneDef::fire_ignition`) emits one burst more. Nothing here
-// allocates.
+// button (`SceneDef::fire_ignition`) emits one burst more.
+//
+// Scene_Beam_Switch (subatomic-expansion task 15.5, Req 52.1–52.3; design
+// Component 28, D30): `set_scene_beam` sets `st.scene_beam_on`, the worker
+// and Commands_File `sceneBeam { on }`. While it is off, `scene_step` returns
+// at once, so no beam burst is emitted and nothing else changes: the run is
+// the one of the same scene with no beam from that boundary on. The flag is
+// true after every load; it is not in `state_hash`. The Spark button still
+// fires its one burst while the beam is off (a decision: the switch stops the
+// scene's own emission, not the user's Spark). Nothing here allocates.
 use super::decay::KJ_PER_KEV;
 use super::particles::{self, Kind, Spawn, SpawnError, MAX_PARTICLES};
 use super::rng::{self, Stream};
@@ -178,9 +186,18 @@ pub fn emit_code(st: &mut State, kind: u8, pos: [f64; 3], dir: [f64; 3], spectru
     emit(st, &Beam { kind, pos, dir, spectrum, ke_kev, count }).map_or_else(|e| -(e as u8 as f64), |n| n as f64)
 }
 
+/// The Scene_Beam_Switch (see the module comment): the loaded scene's beam
+/// on or off from the next boundary on. It writes only `st.scene_beam_on`
+/// and returns whether the loaded scene has a beam.
+pub fn set_scene_beam(st: &mut State, on: bool) -> bool {
+    st.scene_beam_on = on;
+    st.scene_beam.is_some()
+}
+
 /// The scene beam's emission at this boundary (see the module comment).
 #[inline]
 pub fn scene_step(st: &mut State) {
+    if !st.scene_beam_on { return; }
     let Some(sb) = st.scene_beam else { return };
     if sb.every == 0 || st.frame_count % sb.every != 0 { return; }
     let _ = emit(st, &sb.beam);

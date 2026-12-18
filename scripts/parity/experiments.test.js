@@ -21,8 +21,8 @@
  * The generators are in `caseArb.js`.
  *
  * Property 6 (subatomic-expansion task 1.15) runs the same three legs on
- * composition cases (`compCaseArb`): half on atom_builder, half on another
- * scene with the Subatomic_Layer switched on mid-run, `tickle` ops and
+ * composition cases (`compCaseArb`): on atom_builder, on a scene with a beam
+ * or on another scene with the Subatomic_Layer switched on mid-run, `tickle` ops and
  * switches interleaved with traps and impulses. Bitwise per case: the state
  * hash; the final per-atom Z, N, e, net charge and Snapshot flags (bit 0 the
  * Unsupported_Element marker) from `qas_sim --comp`, `get_composition` and
@@ -40,9 +40,12 @@
  * every Interaction_Event and Capture_Event (IX and NC lines,
  * `wasm_interact_log` and `wasm_capture_log`, worker `interactLog` and
  * `captureLog` reads; task 3.15, which closes the gaps tasks 3.9 and 3.23
- * left); and the rejection codes and spawn replies. A fixed case (task 3.15)
- * adds a 1 keV α at a Range_Scale of 10⁵, whose track continues across
- * frame ends. The Wasm_Build leg runs a second time in this process,
+ * left); and the rejection codes and spawn replies; since task 15.5 a third
+ * of the cases run on a scene with a beam and every case draws up to three
+ * Scene_Beam_Switches, whose replies and `[beam]` lines agree too. A fixed
+ * case (task 3.15) adds a 1 keV α at a Range_Scale of 10⁵, whose track
+ * continues across frame ends; `sceneBeamCase.test.js` (task 15.5) stops
+ * and restarts neutron_activation's beam around a Spark. The Wasm_Build leg runs a second time in this process,
  * whose module has run every earlier case, and must give the same result
  * (Property 7's Wasm half). Failures shrink (toward atom_builder, 1 frame,
  * fewer commands); a failing case prints its first difference.
@@ -64,6 +67,7 @@ import { compReplyMismatch, legsCompMismatch } from './compareComp.js';
 import { decodeRows } from './composition.js';
 import { particleReplyMismatch } from './particles.js';
 import { addReplyMismatch } from './addAtoms.js';
+import { hasBeam, sceneBeamReplyMismatch } from './sceneBeams.js';
 import { loadWasm } from '../validate/tests/parityWasm.js';
 import { TRACK_FLAG } from '../../src/sim/simProtocolTracks.js';
 const w = existsSync(BIN) ? await loadWasm() : null;
@@ -134,7 +138,7 @@ test(
   async (t) => {
     const slotsOf = new Map(scenes().map((s) => [s.id, s.slots]));
     const t0 = performance.now();
-    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, interacts: 0, captures: 0, particles: 0, spawns: 0, beams: 0, nucleons: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0, births: 0, placed: 0, refused: 0 }; // prettier-ignore
+    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, interacts: 0, captures: 0, particles: 0, spawns: 0, beams: 0, nucleons: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0, births: 0, placed: 0, refused: 0, switches: 0 }; // prettier-ignore
     await fc.assert(
       fc.asyncProperty(compCaseArb(scenes()), async (c) => {
         const { cli, wasm, worker } = await runCase(c);
@@ -160,6 +164,8 @@ test(
         assert.equal(spawned, null, `particle replies: ${why}`);
         const placed = addReplyMismatch(c.commands, wasm.replies, worker.applied, cli.adds); // task 13.3
         assert.equal(placed, null, `Z_Placement replies: ${why}`);
+        const beamed = hasBeam(scenes().find((s) => s.id === c.scene) ?? {}); // task 15.5
+        assert.equal(sceneBeamReplyMismatch(c.commands, wasm.replies, worker.applied, cli.sceneBeams, beamed), null, `Scene_Beam_Switch replies: ${why}`); // prettier-ignore
         assert.deepEqual(again.replies, wasm.replies, `Wasm_Build repeat replies: ${why}`);
         assert.deepEqual(worker.late, [], `applied off its frame: ${why}`);
         Object.assign(stats, {
@@ -183,6 +189,7 @@ test(
           births: stats.births + cli.births.length, // task 13.1
           placed: stats.placed + cli.adds.filter((r) => r[5] === 0).length, // task 13.3
           refused: stats.refused + cli.adds.filter((r) => r[5] !== 0).length,
+          switches: stats.switches + (beamed ? cli.sceneBeams.length : 0), // task 15.5: on a beam scene
         });
       }),
       { numRuns: 32, seed: envSeed('QAS_P6_SEED') },
@@ -196,7 +203,7 @@ test(
         `${stats.spawns} particles spawned, ${stats.beams} beams (${stats.nucleons} nucleons), ` +
         `${stats.particles} particle rows, ${stats.born} atoms born, ` +
         `${stats.tracks} track vertices, ${stats.rays} Photon_Rays, ${stats.births} Particle_Births, ${stats.rejected} rejected ops, ` +
-        `${stats.placed} Z_Placements (${stats.refused} refused)`,
+        `${stats.placed} Z_Placements (${stats.refused} refused), ${stats.switches} Scene_Beam_Switches on a beam`,
     );
   },
 );

@@ -252,6 +252,16 @@ mod wasm_api {
                              count: u32) -> f64 {
         STATE.with(|s| beam::emit_code(&mut s.borrow_mut(), kind, [x, y, z], [dx, dy, dz], spectrum, ke_kev, count))
     }
+    /// The Scene_Beam_Switch (subatomic task 15.5, Req 52.1–52.3;
+    /// `beam::set_scene_beam`, the worker and Commands_File `sceneBeam`):
+    /// the loaded scene's `Ignition::Beam` emits from the next frame boundary
+    /// on, or (`on` false) not at all; nothing else changes, and the Spark
+    /// still fires its burst. Every load and `wasm_init` turn it on. Returns
+    /// whether the loaded scene has a beam. Not in `state_hash`.
+    #[wasm_bindgen]
+    pub fn wasm_scene_beam(on: bool) -> bool {
+        STATE.with(|s| beam::set_scene_beam(&mut s.borrow_mut(), on))
+    }
     /// The last frame's track vertices (subatomic task 3.27, Req 34.1),
     /// `tracks::TRACK_STRIDE` (6) f64 each: `[id, x, y, z, ke_kev, flags]`,
     /// per charged Radiation_Particle in walk order, box coordinates in pm,

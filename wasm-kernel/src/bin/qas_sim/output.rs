@@ -11,7 +11,7 @@ use wasm_kernel::scenes::SCENES;
 pub use wasm_kernel::layout::EL_SYMS;
 
 pub fn print_usage() {
-    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger] [--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>] [--beam <frame>:<n|p>:<thermal|ambe|keV>:<x,y,z>:<dx,dy,dz>:<count>] [--particles] [--decay-scale [<frame>:]<s>] [--cross-section-scale <k>] [--range-scale <r>] [--tracks] [--births]");
+    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger] [--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>] [--beam <frame>:<n|p>:<thermal|ambe|keV>:<x,y,z>:<dx,dy,dz>:<count>] [--scene-beam <frame>:<on|off>] [--particles] [--decay-scale [<frame>:]<s>] [--cross-section-scale <k>] [--range-scale <r>] [--tracks] [--births]");
     eprintln!("Built-in scenes: {}", SCENES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "));
 }
 

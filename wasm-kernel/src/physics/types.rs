@@ -413,6 +413,11 @@ pub struct State {
     /// `Ignition::Beam`, `physics::beam::scene_step`), or None. Set at the
     /// load only; not part of `state_hash`.
     pub scene_beam:   Option<super::beam::SceneBeam>,
+    /// The Scene_Beam_Switch (subatomic task 15.5, `beam::set_scene_beam`):
+    /// while false, `beam::scene_step` emits no burst. True after every load
+    /// and `wasm_init`; only the `sceneBeam` Command changes it. Not part of
+    /// `state_hash`, as `decay_scale` is not.
+    pub scene_beam_on: bool,
 }
 
 impl State {
@@ -501,6 +506,7 @@ impl State {
             range_scale:  super::stopping::RANGE_SCALE_DEFAULT,
             tracks:       super::tracks::Tracks::new(),
             scene_beam:   None,
+            scene_beam_on: true,
         }
     }
 

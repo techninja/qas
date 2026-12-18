@@ -3,7 +3,8 @@
  * spawn script stays inside the run, a spawn is one `--particle` value and
  * one `wasm_spawn_particle` call, the P-line reader returns the kernel rows
  * bit for bit, a differing row or spawn reply is named, and the Property 6
- * generator spawns any kind inside the box.
+ * generator spawns any kind inside the box; the fixed Scene_Beam_Switches
+ * (task 15.5) map to each leg and their replies and `[beam]` lines compare.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,19 +15,23 @@ import { particle } from './compArb.js';
 import { beam } from './beamArb.js';
 import { beamArg } from './beams.js';
 import * as pp from './particles.js';
+import * as sb from './sceneBeams.js';
 
 test('the spawn script stays inside the run and maps to each leg', () => {
   for (const frames of [1, 16, 300]) {
     const all = pp.particleScript(frames);
     // Task 3.32: the three nucleon beams follow the spawns.
     assert.deepEqual(
-      all.slice(12).map((b) => [b.type, b.kind, b.spectrum, b.count]),
+      all.slice(12, 15).map((b) => [b.type, b.kind, b.spectrum, b.count]),
       [
         ['emitNucleon', 'neutron', 'thermal', 3],
         ['emitNucleon', 'neutron', 'ambe', 2],
         ['emitNucleon', 'proton', 'mono', 2],
       ],
     );
+    // Task 15.5: then the Scene_Beam_Switch off at 5/16 of the run and on at 9/16.
+    const f = (/** @type {number} */ x) => Math.min(frames - 1, Math.floor(x * frames));
+    assert.deepEqual(all.slice(15), [{ atFrame: f(5 / 16), type: 'sceneBeam', on: false }, { atFrame: f(9 / 16), type: 'sceneBeam', on: true }]); // prettier-ignore
     assert.ok(all.every((p) => p.atFrame >= 0 && p.atFrame < frames));
     const s = all.slice(0, 12);
     assert.deepEqual([s[6].kind, s[6].ke], ['proton', 2.53e-5], 'a thermal proton that becomes H⁺');
@@ -67,6 +72,37 @@ test('the spawn script stays inside the run and maps to each leg', () => {
     [5, 1500, 600, 0, -1, 0.1, 0, 0, 5000, 2],
     [6, 1500, 600, 0, -1, 0.1, 0, 255, 0, 2],
   ]);
+  // Task 15.5: a switch is one `--scene-beam` value, the case command on the worker and the
+  // Commands_File, and one `wasm_scene_beam` call, which says whether the scene has a beam.
+  const [off] = pp.particleScript(300).slice(15);
+  assert.deepEqual(pp.cliParticleArgs([off]), ['--particles', '--tracks', '--births', '--scene-beam', '93:off']); // prettier-ignore
+  assert.deepEqual([cliCommand(off), workerCommand(off, 100)], [off, ['sceneBeam', { on: false }]]);
+  const sw = { wasm_scene_beam: (/** @type {boolean} */ on) => (calls.push([on]), true) };
+  assert.deepEqual([pp.wasmSpawn(sw, off), wasmApply(sw, { ...off, on: true }), calls.slice(3)], [true, true, [[false], [true]]]); // prettier-ignore
+});
+
+test('the Scene_Beam_Switch replies and [beam] lines agree, or the first difference is named', () => {
+  const cmds = [
+    { atFrame: 4, type: 'sceneBeam', on: true },
+    { atFrame: 1, type: 'spark' },
+    { atFrame: 2, type: 'sceneBeam', on: false },
+  ];
+  const lines = sb.cliSceneBeams('[beam] frame 2 alpha: badKind\n[beam] frame=2 on=false\nHASH\t0\n[beam] frame=4 on=true\n'); // prettier-ignore
+  assert.deepEqual(lines, [[2, false], [4, true]]); // prettier-ignore
+  const worker = [{ on: true, beam: true }, 'ignition', { on: false, beam: true }];
+  assert.equal(sb.sceneBeamReplyMismatch(cmds, [true, true, true], worker, lines, true), null);
+  assert.match(sb.sceneBeamReplyMismatch(cmds, [true, true, false], worker, lines, true), /command 2/); // prettier-ignore
+  assert.match(sb.sceneBeamReplyMismatch(cmds, [true, true, true], worker, lines.slice(1), true), /\[beam\] lines/); // prettier-ignore
+  const none = [{ on: true, beam: false }, 'spark', { on: false, beam: false }];
+  assert.equal(sb.sceneBeamReplyMismatch(cmds, [false, true, false], none, lines, false), null);
+  fc.assert(
+    fc.property(sb.sceneBeams(30), (list) => {
+      assert.ok(list.length <= 3);
+      for (const m of list) assert.ok(m.type === 'sceneBeam' && m.atFrame >= 0 && m.atFrame < 30 && typeof m.on === 'boolean'); // prettier-ignore
+    }),
+    { numRuns: 100 },
+  );
+  assert.deepEqual([sb.hasBeam({ ignition: { type: 'beam' } }), sb.hasBeam({ ignition: null })], [true, false]); // prettier-ignore
 });
 
 test('the P lines read back to the kernel rows and a difference is named', () => {
