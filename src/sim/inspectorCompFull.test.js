@@ -13,6 +13,7 @@ import { COMP_FLAG as F } from './simProtocol.js';
 import { compositionView } from './inspectorComp.js';
 import { fullStability } from './inspectorCompFull.js';
 import { decayItems, halfLifeOf, kindName, valueOf } from './inspectorCompFullText.js';
+import { unmodelledOf } from './inspectorCompNoDecay.js';
 import { FULL_FLAG, FULL_TIER_URL, fullTierEntry, fullTierStatus } from './nuclideFull.js';
 import { forgetFullTier, loadFullTier, setFullTier } from './nuclideFull.js';
 
@@ -179,8 +180,11 @@ test('estimated and limit values carry the Illustrative_Marker', () => {
     const branchMarked = modes.some((t, k) => k % 2 === 1 && /[#<>]/.test(t));
     // Task 13.7: a bound nuclide that will not decay here (no channel, no half-life) is marked too.
     const never = !(flags & FULL_FLAG.UNBOUND) && Boolean(flags & (FULL_FLAG.NO_CHANNEL | FULL_FLAG.HL_NONE)); // prettier-ignore
+    // Task 15.4: an unmodelled item beside a modelled channel adds the note, marked too.
+    const renorm = !(flags & FULL_FLAG.STABLE) && !never && modes.some((t, k) => k % 2 === 0 && unmodelledOf(t)); // prettier-ignore
+    assert.equal(/ not modelled here; /.test(s.stability), renorm, id);
     const want =
-      !(flags & FULL_FLAG.STABLE) && (Boolean(flags & hlMarked) || branchMarked || never);
+      !(flags & FULL_FLAG.STABLE) && (Boolean(flags & hlMarked) || branchMarked || never || renorm);
     assert.equal(s.stabilityIllustrative, want, id);
   }
 });

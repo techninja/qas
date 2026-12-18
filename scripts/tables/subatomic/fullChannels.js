@@ -65,7 +65,12 @@ export function qOf(rows) {
  * The modelled weight of a Full_Tier-only row (the kernel's `modelled_weight`).
  * @param {any[]} r @param {(r: any[], m: any[]) => number | null} q
  */
-export function modelledWeight(r, q) {
+export const modelledWeight = (r, q) => itemWeights(r, q).reduce((s, w) => s + w, 0);
+/**
+ * The channel weight each item of row `r` makes, in item order (task 15.4's Inspector check).
+ * @param {any[]} r @param {(r: any[], m: any[]) => number | null} q @returns {number[]}
+ */
+export function itemWeights(r, q) {
   const modes = /** @type {any[][]} */ (r[9]);
   const z = r[0];
   const unknown = (/** @type {any[]} */ m) => m[1] === '?';
@@ -80,14 +85,16 @@ export function modelledWeight(r, q) {
   const parts = Boolean(listed('e+') || listed('EC'));
   const total = parts ? modes.find((m) => (ALIAS[m[0]] ?? m[0]) === 'B+') : undefined;
   const sTotal = !total ? 1 : w(total) > 0 ? Math.max(0, 1 - subPlus / w(total)) : 0;
-  let sum = 0;
-  /** Add a channel of weight `wt` whose steps change Z by `dzs`, if Z stays ≥ 1. */
+  const out = modes.map(() => 0);
+  let i = -1;
+  /** Add a channel of item `i` of weight `wt` whose steps change Z by `dzs`, if Z stays ≥ 1. */
   const push = (/** @type {number} */ wt, /** @type {number[]} */ dzs) => {
     let zz = z;
     for (const d of dzs) if ((zz += d) < 1) return;
-    if (wt > 0) sum += wt;
+    if (wt > 0) out[i] += wt;
   };
   for (const m of modes) {
+    i++;
     const key = ALIAS[m[0]] ?? m[0];
     const kind = KINDS.get(key);
     if (!kind || key === 'cluster' || UNMODELLED.has(key)) continue;
@@ -109,7 +116,7 @@ export function modelledWeight(r, q) {
     else if (delayedPlus(c)) push(wm, [-1, /** @type {number} */ (kind.dz) + 1]);
     else push(wm, [/** @type {number} */ (kind.dz)]);
   }
-  return sum;
+  return out;
 }
 
 /**

@@ -7,7 +7,10 @@
  * half-life); an unbound one is left to its breakup. With the layer off a
  * radioactive nuclide that would decay adds "decay is off: the subatomic
  * layer is off", and the nuclide tooltip names a Placement_Default's reason.
- * **Validates: Requirements 43.1, 43.4, 43.7**
+ * Task 15.4 (design Component 27, OD29): a nuclide with a modelled and an
+ * unmodelled branch says which share is not modelled and how the modelled
+ * ones run, marked (²⁸⁶Fl, ²⁹⁴Og, ¹⁷⁸Tl, ²⁴⁸Md, ⁴⁸Ca).
+ * **Validates: Requirements 43.1, 43.4, 43.7, 51.1, 51.2, 51.3, 51.4**
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +19,7 @@ import { COMP_FLAG as F } from './simProtocol.js';
 import { compositionView } from './inspectorComp.js';
 import { clockFields } from './decayClock.js';
 import { DECAY_OFF_NOTE, layerFields } from './inspectorCompLayer.js';
-import { NO_DECAY_WHY, unmodelledOf } from './inspectorCompNoDecay.js';
+import { NO_DECAY_WHY, RENORM_TITLE, RENORM_WHY, unmodelledOf } from './inspectorCompNoDecay.js';
 import { setFullTier } from './nuclideFull.js';
 
 setFullTier(
@@ -61,12 +64,49 @@ test('double β, a Detailed_Tier row, a Q-less α and a missing half-life', () =
   ]);
 });
 
+test('task 15.4: a modelled and an unmodelled branch: the modelled run scaled up, marked', () => {
+  const fl = shown(114, 172);
+  assert.equal(
+    fl.stability,
+    'radioactive · α / SF · SF 41 % not modelled here; α runs as 100 % · t½ 130 ms · shown ≈ 10 s ' +
+      '(clock ×1.4×10¹¹)',
+  );
+  assert.ok(
+    fl.stabilityIllustrative && fl.stabilityWhy.startsWith(`${RENORM_WHY} The decay clock`),
+  );
+  assert.ok(fl.stabilityTitle.includes(`α 59 % · SF 41 %. ${RENORM_TITLE}`));
+  assert.ok(!fl.noDecay, 'it decays, so the layer-off note applies as well');
+  // ²⁹⁴Og and ²⁹⁰Lv list SF as `?`, which weighs nothing: α already runs as 100 %.
+  for (const [z, n, hl] of [[118, 176, '0.7 ms'], [116, 174, '9 ms']]) // prettier-ignore
+    assert.match(shown(z, n).stability, new RegExp(`^radioactive · α · SF \\? not modelled here; α runs as 100 % · t½ ${hl} · shown ≈ `)); // prettier-ignore
+  // Several modelled branches share what is left; ¹⁷⁸Tl's β⁺SF is carved out of its β⁺+EC.
+  assert.match(shown(81, 97).stability, /· β⁺SF 0\.15 % not modelled here; α runs as 62\.1 % and β⁺\+EC as 37\.9 % ·/); // prettier-ignore
+  // A limit is taken at its value and stays marked as a limit.
+  const md = shown(101, 147);
+  assert.match(md.stability, /· β⁺SF < 0\.05 % not modelled here; β⁺\+EC runs as 80 % and α as 20 % ·/); // prettier-ignore
+  assert.match(md.stabilityWhy, /^NUBASE2020 gives β⁺SF < 0\.05 % only as a limit.*In nature this nuclide also decays/); // prettier-ignore
+  // Every item `?`: ⁴⁸Ca's β⁻ takes the dropped 2β⁻'s equal weight.
+  assert.match(shown(20, 28).stability, /^radioactive · 2β⁻ \/ β⁻ · 2β⁻ \? not modelled here; β⁻ runs as 100 % · t½ 56 Ey/); // prettier-ignore
+  // No modelled channel (²⁸²Cn), or 2β⁻ only (¹³⁰Te, ¹²⁸Te): the "will not decay" note, as before.
+  for (const [z, n] of [
+    [112, 170],
+    [52, 78],
+    [52, 76],
+  ]) {
+    const v = shown(z, n);
+    assert.ok(
+      /will not decay here$/.test(v.stability) && !v.stability.includes('not modelled here;'),
+    );
+  }
+});
+
 test('the layer off: a decaying nuclide adds the note, a stable one does not (OD20)', () => {
+  const og = 'radioactive · α · SF ? not modelled here; α runs as 100 % · t½ 0.7 ms';
   const on = shown(118, 176);
-  assert.match(on.stability, /^radioactive · α · t½ 0\.7 ms · shown ≈ /);
+  assert.ok(on.stability.startsWith(`${og} · shown ≈ `));
   assert.equal(on.decayOff, false);
   const off = layerFields(compositionView({ z: 118, n: 176, ne: 118, net: 0, flags: R }), false);
-  assert.equal(off.stability, `radioactive · α · t½ 0.7 ms · ${DECAY_OFF_NOTE}`);
+  assert.equal(off.stability, `${og} · ${DECAY_OFF_NOTE}`);
   assert.equal(DECAY_OFF_NOTE, 'decay is off: the subatomic layer is off');
   assert.match(off.stabilityTitle, /Developer drawer’s Subatomic layer switch\.$/);
   assert.ok(off.decayOff);

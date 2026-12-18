@@ -5,7 +5,8 @@
  * leaves them. `fetch` is stubbed: it counts the page-data requests, holds
  * them until a test releases them, and answers with the committed
  * `src/data/nuclidesFull.json` or a failure. Task 13.7 adds the notes of a
- * nuclide that will not decay and of the layer off (Req 43.4, 43.7, 43.8).
+ * nuclide that will not decay and of the layer off (Req 43.4, 43.7, 43.8),
+ * and task 15.4 the note of an unmodelled branch beside a modelled one (Req 51).
  */
 import { expect } from '@open-wc/testing';
 import SimState from '#store/SimState.js';
@@ -30,7 +31,10 @@ const COMP = {
   Og293: [118, 175, 118, R | F.UNSUPPORTED | F.ESTIMATED],
   Og294: [118, 176, 118, R | F.UNSUPPORTED], // the Placement_Default (task 13.7)
   Cn282: [112, 170, 112, R | F.UNSUPPORTED], // fission only: not a Decaying_Nuclide
+  Fl286: [114, 172, 114, R | F.UNSUPPORTED], // α 59 %, SF 41 %: α runs as 100 % (task 15.4)
 };
+/** ²⁹⁴Og lists SF as `?` beside its α (task 15.4). */
+const OG294_LINE = 'radioactive · α · SF ? not modelled here; α runs as 100 % · t½ 0.7 ms';
 const I126_LINE = 'radioactive · β⁺+EC / β⁻ · t½ 12.93 d';
 // The compositions come from composition ops, which need the Subatomic_Layer on; with it off
 // the stability line would add task 13.7's "decay is off" note.
@@ -193,7 +197,7 @@ describe('Inspector Nuclide_Page_Data', () => {
     expect($('inspStabilityTag').title).to.match(/only in ways the simulation does not model/);
     inspect('Og294');
     expect([text('inspStability'), $('inspStability').dataset.decay]).to.deep.equal([
-      'radioactive · α · t½ 0.7 ms',
+      OG294_LINE,
       'on',
     ]);
     expect($('inspNuclide').title).to.match(/^²⁹⁴Og: the longest-lived oganesson isotope with a measured half-life and decay energy, the isotope placed by default;/); // prettier-ignore
@@ -201,7 +205,7 @@ describe('Inspector Nuclide_Page_Data', () => {
     try {
       inspect('Og294');
       expect([text('inspStability'), $('inspStability').dataset.decay]).to.deep.equal([
-        'radioactive · α · t½ 0.7 ms · decay is off: the subatomic layer is off',
+        `${OG294_LINE} · decay is off: the subatomic layer is off`,
         'off',
       ]);
       expect($('inspStability').title).to.match(/Developer drawer’s Subatomic layer switch\.$/);
@@ -209,5 +213,21 @@ describe('Inspector Nuclide_Page_Data', () => {
     } finally {
       SimState.subatomic = true;
     }
+  });
+
+  it('task 15.4: ²⁸⁶Fl says its SF share is not modelled and α runs as 100 %, marked; ²⁸²Cn keeps its note', () => {
+    inspect('Fl286');
+    expect(line()).to.deep.equal([
+      '²⁸⁶Fl',
+      'radioactive · α / SF · SF 41 % not modelled here; α runs as 100 % · t½ 130 ms',
+    ]);
+    expect(shown('inspStabilityTag')).to.equal(true);
+    expect($('inspStabilityTag').title).to.match(/^In nature this nuclide also decays in ways not modelled here: the simulation drops those branches and scales the others up/); // prettier-ignore
+    expect($('inspStability').title).to.match(/α 59 % · SF 41 %\. The simulation does not model fission, double β decay or cluster emission\. It keeps the half-life/); // prettier-ignore
+    inspect('Cn282');
+    expect(text('inspStability')).to.equal(
+      'radioactive · spontaneous fission ≈ 100 % · t½ 1.1 ms · fission is not modelled, so this atom will not decay here', // prettier-ignore
+    );
+    expect($('inspStabilityTag').title).to.match(/only in ways the simulation does not model/);
   });
 });

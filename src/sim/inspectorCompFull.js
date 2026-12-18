@@ -11,6 +11,9 @@
  * half-life) says so instead, marked too: ²⁸²Cn reads "radioactive ·
  * spontaneous fission ≈ 100 % · t½ 1.1 ms · fission is not modelled, so
  * this atom will not decay here" (task 13.7, `inspectorCompNoDecay.js`).
+ * One that also has a modelled mode says how it runs, marked: ²⁸⁶Fl reads
+ * "radioactive · α / SF · SF 41 % not modelled here; α runs as 100 % · t½
+ * 130 ms" (task 15.4, Req 51).
  *
  * Until the data is there the line shows the Snapshot's stability and says
  * the decay data is loading or unavailable (Req 26.8). The first such
@@ -27,7 +30,7 @@ import {
   loadFullTier,
 } from '#sim/nuclideFull.js';
 import { decayItems, halfLifeOf, markedWhy } from '#sim/inspectorCompFullText.js';
-import { noDecayFields } from '#sim/inspectorCompNoDecay.js';
+import { noDecayFields, RENORM_TITLE, RENORM_WHY, renormNote } from '#sim/inspectorCompNoDecay.js';
 import { halfLifeSeconds } from '#sim/nuclideFormat.js';
 
 /** @typedef {import('#sim/nuclideFull.js').FullEntry} FullEntry */
@@ -77,7 +80,11 @@ export function fullStability(e, radioactive) {
     const v = { shown, keys: items.map((m) => m.key), hl: hl.text, title, marked: markedWhy(vals) };
     return noDecayFields(stop & FULL_FLAG.NO_CHANNEL ? 'modes' : 'halfLife', v);
   }
-  const f = fields(`radioactive · ${modes}t½ ${hl.text}`, 'radioactive', title, markedWhy(vals));
+  // A modelled and an unmodelled branch: the modelled run scaled up (task 15.4, Req 51, OD9).
+  const note = renormNote(items);
+  const line = `radioactive · ${modes}${note ? `${note} · ` : ''}t½ ${hl.text}`;
+  const why = [markedWhy(vals), note ? RENORM_WHY : ''].filter(Boolean).join(' ');
+  const f = fields(line, 'radioactive', note ? `${title} ${RENORM_TITLE}` : title, why);
   return { ...f, halfLifeS: halfLifeSeconds(e.halfLife) }; // for the Decay_Clock (task 3.16)
 }
 
