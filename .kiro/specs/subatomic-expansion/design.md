@@ -3802,6 +3802,60 @@ canvas-first-ui task 45 reads `SimState.kernelBathTemp` for the Scene_Readout's 
 
 **Property 48** checks that every Snapshot carries the Bath_Target across a Thermal_Pulse, a `bath` Command and peroxide_decomp's load, and that the read changes nothing.
 
+- As built (task 15.23, the Bath_Read; D33; Req 63.1–63.13; logs and screenshots in `.check/subatomic-15.23/`):
+  - *Files.* Kernel: `lib.rs` (`wasm_get_bath_temp`, beside `wasm_set_bath`) and `tests/ignition.rs` (three examples and their `run_scene` helper). Protocol: `simProtocolLayout.js` (`H.BATH_T`, `HEADER_LEN`, `HEADER_LEN_V2`, `VERSION`, `headerLen`, `snapshotLenV1`, `snapshotLen` and the header comment), `simProtocolDecode.js` (`headerLen(version)`, `bathTemp`) and the header comment of `simProtocol.js`. Worker: `simCoreSnapshot.js` (`gather`, `fillHeader`). Page: `wasmBridgeMirror.js::mirrorScalars` and `src/store/SimState.js`. Tests: `simProtocol.test.js`, `simCoreSnapshot.test.js`, `inspector-composition.test.js` and `inspector-ionization.test.js`. The vendored Wasm is rebuilt. No `State` field, CLI file, golden file or manifest cell changes, and no CLI line is added (the "CLI print" decision above).
+  - *Interface as built for canvas-first-ui task 45 (Req 63.13).* As designed, with no deviation:
+
+    | Part | Name | Value |
+    | --- | --- | --- |
+    | Wasm export | `wasm_get_bath_temp() -> f64` (`lib.rs`, `wasm_api`) | `State.bath_temp` in K; borrows immutably and writes nothing |
+    | Snapshot field | `H.BATH_T` = 24, the last float of the 25-float header; `HEADER_LEN` 25, `HEADER_LEN_V2` 24, `VERSION` 3, `headerLen(version)` (`simProtocolLayout.js`) | float64, K; NaN when the vendored Wasm_Build has no getter |
+    | Decoded field | `snap.bathTemp` (`simProtocolDecode.js::decodeSnapshot`) | K; NaN for a version-1 or version-2 Snapshot |
+    | Page mirror | `SimState.kernelBathTemp` (written by `wasmBridgeMirror.js::mirrorScalars`, declared in `SimState.js`) | K; NaN by default and until the first version-3 Snapshot |
+
+    - `mirrorScalars` writes `snap.bathTemp ?? NaN`, so a hand-built Snapshot object without the field mirrors NaN rather than `undefined`.
+    - `headerLen` returns 25 for every version from 3 up, so a later version that appends blocks decodes as version 3.
+    - `SimState.bathTemp` and `SimState.targetBathTemp` are unchanged. The live check shows them as the page's control values: 450 K in peroxide_decomp while the kernel holds 220 K.
+  - *The header shift and its consumers.* `HEADER_LEN`, `snapshotLen`, `snapshotLenV1` and the `H` indices were searched for in `src/` and `scripts/`, including `scripts/parity/` and `scripts/diag/`.
+    - The one writer is `simCoreSnapshot.js`, which places the blocks from `HEADER_LEN`. The one buffer reader is `decodeSnapshot`.
+    - Every other reader decodes through `decodeSnapshot`: `simClient.js`; the parity worker legs (`caseLegWorker.js`, `experimentsWorker.js`) through the page mirror; the diag clip scripts (`audioClipsScenes.js`, `audioClipsRender.js`, `audioClipsRadiationPage.js`), whose buffers the same run writes; and the node tests that call `core.snapshot()`. None needed a change.
+    - The hand-built buffers were in `simProtocol.test.js` and the two Inspector browser tests. They are updated.
+    - Indices 0–23 keep their places, so the `H.SEQ` writers (`simTripleBuffer.js`, `simWorkerPublish.js`) are unaffected. The triple buffer is sized from each Snapshot's length, so its slots grow by one float on their own.
+    - `audioTransmuteKit.js::compSnapshot` and `audioSnapKit.js` build decoded objects rather than buffers. Nothing in the audio path reads the bath, so they are unchanged.
+  - *Kernel examples (`tests/ignition.rs`, Req 63.6, 63.7, 63.9, 63.10).* `run_scene` loads a catalog scene and fires its ignition at its catalog frame, as the worker's `sparkAt` does. Three examples use it:
+    - `methane_burn_3d_bath_target_follows_its_pulse` checks the Bath_Target after each of 2016 frames: 1500 K for frames 0–9, 3000 K for frames 10–2009 and 1500 K from frame 2010, with the pulse ended.
+    - `bath_command_inside_the_pulse_window_survives_its_end` reads 3000 K at frame 500, applies `set_bath(800 K)` and reads 800 K through frame 2015.
+    - `peroxide_decomp_bath_target_stays_at_its_scene_bath` reads 220 K at every one of 40 frames across its frame-10 Thermal_Ignition.
+    - `--test ignition` runs 10/10 in 11.1 s.
+  - *Node and browser tests.*
+    - `simProtocol.test.js`: the version-3 header (the indices and lengths, `headerLen` of versions 0–4, the Observables at 25, a NaN field). A version-2 Snapshot, built by removing `H.BATH_T` from a version-3 one, decodes every field the same with `bathTemp` NaN. A version-1 prefix decodes as before with `bathTemp` NaN. The task 3.27 and version-2 block tests now run on version-3 buffers.
+    - `simCoreSnapshot.test.js` runs on the vendored Wasm_Build. Every Snapshot's `bathTemp` equals `wasm_get_bath_temp()` in the same state. peroxide_decomp (`sparkAt: 10`) reads 220 K at load and past frame 15. methane_burn_3d (`autoSpark`) reads 1500 K after 10 frames, 3000 K after 12, and 800 K once a `bath` Command is applied. `stepPhysicsWasm` mirrors 220 K and 3000 K into `SimState.kernelBathTemp`, and `bathTemp` and `targetBathTemp` stay 298 K. The real kernel with `wasm_get_bath_temp` removed writes NaN, and the page mirrors NaN.
+    - The two Inspector browser tests write `H.BATH_T` and place their records from `headerLen(version)`, so the composition test's version-1 Snapshot is laid out as a version-1 writer leaves it. Both restore `kernelBathTemp`.
+  - *Wasm.* Rebuilt with `node scripts/build-wasm.js`: `wasm_kernel_bg.wasm` is 765,534 B and 318,941 B with `gzip -9` (sha256 `cd80de6d…`, was `eb95e561…`), +93 B and +31 B against checkpoint 14's 765,441 B and 318,910 B. The glue `wasm_kernel.js` is 44,220 B (+387 B). The Wasm_Build stays at 15.2 % of the 2 MiB Size_Ceiling.
+  - *Verification* (logs in `.check/subatomic-15.23/`).
+
+    | Check | Result |
+    | --- | --- |
+    | `cargo test --release --features cli` (`cargo-test.out`) | 729 passed, 0 failed, 25 ignored (726 at checkpoint 14 plus the 3 examples); `start_hashes.rs` 2032.9 s. The Golden_Test (`determinism.rs`) passes and no golden file changed |
+    | `capture-start.js --check` (`capture-start-check.out`) | 5606 cells identical, 62 baseline cells differ as allowed, 8 load rejections unchanged, of 5676 (1986.6 s) |
+    | `parity-presets.js baseline` (`parity-baseline.out`) | 43 scenes, 0 mismatched, layer-on 5 |
+    | `parity-presets.js --all --scenes atom_builder,tritium_decay,decay_chain,neutron_activation,superheavy_chain` (`parity-all-5scenes.out`) | 66 presets × 5 scenes, 0 mismatched |
+    | `scripts/parity/experiments.js` (`parity-experiments.out`) | 19 experiments, 0 mismatched |
+    | `validate.js --gates-only` (`gates.out`) | 15/15 |
+    | `validate.js sub.halflife sub.i128` (`target-tests.out`) | 2/2 |
+    | `scripts/test.js node` (`test-node.out`) | 1505/1505 (1500 at checkpoint 14 plus 5: 2 in `simProtocol.test.js`, 3 in `simCoreSnapshot.test.js`) |
+    | `scripts/test.js browser` (`test-browser.out`) | 281/281 (the two Inspector files updated, no new test) |
+    | `spec.js imports` (`spec-imports.out`); prettier on the changed JS | clean |
+
+    No flake came up: the `obs_pressure.rs` proptest and the three browser long-press and timeout tests passed in the full runs.
+
+  - *Live check (`live.mjs`, `live.out`, `live.json`; 1024×768 touch, WebGPU, the running dev server).*
+    - *methane_burn_3d*, from its Lab_Gallery Trigger. `SimState.kernelBathTemp` changed three times: 1500 K from the load's first Snapshot (frame 0), 3000 K from the Snapshot at frame 11 (the pulse fires at frame 10), and 1500 K from frame 2012, the first Snapshot after the window ends at 2010; an earlier run caught 2011. It read 3000 K at frame 53. The worker ran 60.0 frames/s at 1×; after 20 s the check raised the speed to reach the window's end, then set it back. `SimState.targetBathTemp` stayed the page's 1500 K. The one exception is the load's frame-0 Snapshot, mirrored before `syncSceneState` ran, where the page still showed 298 K and the mirror already read the kernel's 1500 K.
+    - *peroxide_decomp*, from its Trigger. `kernelBathTemp` read 220 K at frame 26 while `targetBathTemp` showed 450 K, the page model that canvas-first-ui task 45.2 removes. It still read 220 K at frame 68, after `wasmFireIgnition` fired the Thermal_Ignition ("ignition").
+    - No page errors. Screenshots: `1024x768-methane-pulse.png`, `1024x768-peroxide-loaded.png`.
+  - *File sizes.* Flag: `src/sim/simProtocolLayout.js` is 155 lines, over the 150-line code limit (144 before), for checkpoint 16 to decompose. The other changed JS files are within their limits. Code: `simProtocolDecode.js` 136, `simCoreSnapshot.js` 138, `wasmBridgeMirror.js` 147, `SimState.js` 122, `simProtocol.js` 30. Tests: `simProtocol.test.js` 209, `simCoreSnapshot.test.js` 165, `inspector-composition.test.js` 292, `inspector-ionization.test.js` 147. The Rust files are outside the JS limits (`lib.rs` 818, `tests/ignition.rs` 192).
+  - *Deviations.* None from the design or the task text.
+
 ## Data Models
 
 ### KernelConfig and State additions
