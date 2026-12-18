@@ -558,6 +558,15 @@ mod wasm_api {
         STATE.with(|s| set_bath(&mut s.borrow_mut(), bath_temp, morse_scale));
     }
 
+    /// The Bath_Read (subatomic-expansion Req 63.1; design Component 33):
+    /// the Bath_Target `State.bath_temp` in K, as the scene load, a `bath`
+    /// Command or a Thermal_Pulse left it. Borrows immutably and writes
+    /// nothing, so no state hash moves (Req 63.11).
+    #[wasm_bindgen]
+    pub fn wasm_get_bath_temp() -> f64 {
+        STATE.with(|s| s.borrow().bath_temp)
+    }
+
     #[wasm_bindgen]
     pub fn wasm_set_gamma(gamma: f64) {
         STATE.with(|s| set_gamma(&mut s.borrow_mut(), gamma));

@@ -35,6 +35,7 @@ export const wasm_decay_shortest: () => [number, number];
 export const wasm_emit_nucleon: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
 export const wasm_fire_ignition: () => number;
 export const wasm_get_align: () => number;
+export const wasm_get_bath_temp: () => number;
 export const wasm_get_config: () => [number, number];
 export const wasm_get_cross_section_scale: () => number;
 export const wasm_get_decay_scale: () => number;

@@ -261,6 +261,14 @@ export function wasm_fire_ignition(): boolean;
 export function wasm_get_align(): boolean;
 
 /**
+ * The Bath_Read (subatomic-expansion Req 63.1; design Component 33):
+ * the Bath_Target `State.bath_temp` in K, as the scene load, a `bath`
+ * Command or a Thermal_Pulse left it. Borrows immutably and writes
+ * nothing, so no state hash moves (Req 63.11).
+ */
+export function wasm_get_bath_temp(): number;
+
+/**
  * Name of the active KernelConfig_Preset.
  */
 export function wasm_get_config(): string;
@@ -571,6 +579,7 @@ export interface InitOutput {
     readonly wasm_emit_nucleon: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly wasm_fire_ignition: () => number;
     readonly wasm_get_align: () => number;
+    readonly wasm_get_bath_temp: () => number;
     readonly wasm_get_config: () => [number, number];
     readonly wasm_get_cross_section_scale: () => number;
     readonly wasm_get_decay_scale: () => number;

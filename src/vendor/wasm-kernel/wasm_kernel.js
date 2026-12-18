@@ -484,6 +484,18 @@ export function wasm_get_align() {
 }
 
 /**
+ * The Bath_Read (subatomic-expansion Req 63.1; design Component 33):
+ * the Bath_Target `State.bath_temp` in K, as the scene load, a `bath`
+ * Command or a Thermal_Pulse left it. Borrows immutably and writes
+ * nothing, so no state hash moves (Req 63.11).
+ * @returns {number}
+ */
+export function wasm_get_bath_temp() {
+    const ret = wasm.wasm_get_bath_temp();
+    return ret;
+}
+
+/**
  * Name of the active KernelConfig_Preset.
  * @returns {string}
  */

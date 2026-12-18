@@ -3,8 +3,10 @@
 //!
 //! The scene definitions are built here from the `knallgas_3d` layout
 //! (64 H₂ + 32 O₂), since no catalog scene uses the new kinds yet.
+//! The Bath_Target examples (subatomic-expansion task 15.23, design
+//! Component 33) run the catalog's methane_burn_3d and peroxide_decomp.
 //!
-//! **Validates: Requirements 12.3, 13.3, 17.1**
+//! **Validates: Requirements 12.3, 13.3, 17.1** (and subatomic-expansion 63.6–63.10)
 //!
 //! Run: `cargo test --release --features cli --test ignition`
 use proptest::prelude::*;
@@ -132,6 +134,49 @@ fn thermal_pulse_keeps_overridden_bath() {
     def.fire_ignition(&mut st, None);
     for _ in 0..3 { step_frame_inner(&mut st); }
     assert_eq!(st.bath_temp, 350.0);
+}
+/// Load the catalog scene `id` and step `to` frames, firing its ignition at
+/// its catalog frame as the worker's `sparkAt` does; `at(k, st)` runs after
+/// frame k. The Bath_Read (`wasm_get_bath_temp`) returns `st.bath_temp`.
+fn run_scene(id: &str, to: u64, mut at: impl FnMut(u64, &mut State)) -> State {
+    let def = find_scene(id).expect("catalog scene");
+    let mut st = State::new();
+    load_scene_def(&mut st, def);
+    let start = def.ignition_spec().0;
+    for k in 0..to {
+        if k == start { def.fire_ignition(&mut st, None); }
+        step_frame_inner(&mut st);
+        at(k, &mut st);
+    }
+    st
+}
+#[test]
+fn methane_burn_3d_bath_target_follows_its_pulse() {
+    // Bath_Read amendment (Req 63.6, 63.7): 1500 K, 3000 K for frames 10–2009, 1500 K.
+    let st = run_scene("methane_burn_3d", 2016, |k, st| {
+        let want = if (10..2010).contains(&k) { 3000.0 } else { 1500.0 };
+        assert_eq!(st.bath_temp, want, "Bath_Target during frame {k}");
+    });
+    assert_eq!(st.pulse_end, u64::MAX, "pulse over");
+}
+#[test]
+fn bath_command_inside_the_pulse_window_survives_its_end() {
+    // Req 63.8, 63.9: a `bath` Command ends the pulse; its temperature stays.
+    let st = run_scene("methane_burn_3d", 2016, |k, st| {
+        if k == 500 {
+            assert_eq!(st.bath_temp, 3000.0, "inside the window");
+            set_bath(st, 800.0, 1.0);
+        }
+        if k >= 500 { assert_eq!(st.bath_temp, 800.0, "Bath_Target after frame {k}"); }
+    });
+    assert_eq!(st.pulse_end, u64::MAX, "the Command ended the pulse");
+}
+#[test]
+fn peroxide_decomp_bath_target_stays_at_its_scene_bath() {
+    // Req 63.10: the Thermal_Ignition is a discharge; the 450 K never reaches the bath.
+    let def = find_scene("peroxide_decomp").unwrap();
+    assert_eq!((def.bath_temp, def.ignition_spec().0), (220.0, 10));
+    run_scene("peroxide_decomp", 40, |k, st| assert_eq!(st.bath_temp, 220.0, "frame {k}"));
 }
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(24))]
