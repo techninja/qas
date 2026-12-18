@@ -8,6 +8,9 @@
  * Observables, atoms, bonds, Transition_Pairs, events, then (v2)
  * compositions, Radiation_Particles, track vertices and Photon_Rays (the
  * last two since task 3.27, `simProtocolTracks.js`).
+ * Version 3 (task 15.23, design Component 33) adds a 25th header float,
+ * `H.BATH_T`, the kernel's Bath_Target, so every block starts one float
+ * later; a reader takes the header length from `headerLen(version)`.
  * @module sim/simProtocolLayout
  */
 import { RAY_STRIDE, TRACK_STRIDE } from './simProtocolTracks.js';
@@ -46,10 +49,17 @@ export const H = Object.freeze({
   SUBATOMIC: 22,
   /** Photon_Rays (v2, task 3.27; 0 from an older writer). */
   N_PHOTON_RAYS: 23,
+  /** The Bath_Target in K (`wasm_get_bath_temp`; v3, task 15.23); NaN without the getter. */
+  BATH_T: 24,
 });
-export const HEADER_LEN = 24;
+/** Header floats of a version-3 snapshot. */
+export const HEADER_LEN = 25;
+/** Header floats of a version-1 or version-2 snapshot (no `H.BATH_T`). */
+export const HEADER_LEN_V2 = 24;
 /** Layout version the worker writes in `H.VERSION`. */
-export const VERSION = 2;
+export const VERSION = 3;
+/** Header floats of a snapshot of layout `version`. @param {number} version */
+export const headerLen = (version) => (version >= 3 ? HEADER_LEN : HEADER_LEN_V2);
 /**
  * Observables index of External_Work (kJ/mol done by Traps and Impulses since
  * the last scene load or clear), `OBS_EXT_WORK` in wasm-kernel/src/physics/types.rs.
@@ -123,7 +133,7 @@ export const PARTICLE_KINDS = Object.freeze([
  * @param {number} nAtoms @param {number} nBonds @param {number} nTrans @param {number} nEvents
  */
 export const snapshotLenV1 = (nAtoms, nBonds, nTrans, nEvents) =>
-  HEADER_LEN +
+  HEADER_LEN_V2 +
   OBS_LEN +
   nAtoms * ATOM_STRIDE +
   nBonds * BOND_STRIDE +
@@ -131,14 +141,15 @@ export const snapshotLenV1 = (nAtoms, nBonds, nTrans, nEvents) =>
   nEvents * EVENT_STRIDE;
 
 /**
- * Float64 length of a (version-2) snapshot with these counts.
+ * Float64 length of a version-3 snapshot with these counts: a version-2
+ * one's and the `H.BATH_T` float (task 15.23).
  * @param {number} nAtoms @param {number} nBonds @param {number} nTrans @param {number} nEvents
  * @param {number} [nParticles] @param {number} [nVerts] @param {number} [nRays]
  */
 // prettier-ignore
 export const snapshotLen = (nAtoms, nBonds, nTrans, nEvents, nParticles = 0, nVerts = 0, nRays = 0) =>
-  snapshotLenV1(nAtoms, nBonds, nTrans, nEvents) + nAtoms * COMP_STRIDE + nParticles * PARTICLE_STRIDE +
-  nVerts * TRACK_STRIDE + nRays * RAY_STRIDE;
+  snapshotLenV1(nAtoms, nBonds, nTrans, nEvents) + HEADER_LEN - HEADER_LEN_V2 + nAtoms * COMP_STRIDE +
+  nParticles * PARTICLE_STRIDE + nVerts * TRACK_STRIDE + nRays * RAY_STRIDE;
 
 /** Layout version of snapshot `buf`: `H.VERSION`, or 1 when unset. @param {Float64Array} buf */
 export const snapshotVersion = (buf) => (buf[H.VERSION] >= 2 ? buf[H.VERSION] : 1);

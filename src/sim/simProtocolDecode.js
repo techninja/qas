@@ -5,7 +5,6 @@
  */
 import {
   H,
-  HEADER_LEN,
   OBS_LEN,
   ATOM_STRIDE,
   BOND_STRIDE,
@@ -13,6 +12,7 @@ import {
   EVENT_STRIDE,
   COMP_STRIDE,
   PARTICLE_STRIDE,
+  headerLen,
   snapshotVersion,
 } from './simProtocolLayout.js';
 import { RAY_STRIDE, TRACK_STRIDE } from './simProtocolTracks.js';
@@ -41,7 +41,10 @@ import { RAY_STRIDE, TRACK_STRIDE } from './simProtocolTracks.js';
  * @property {Float64Array} trans  stride TRANS_STRIDE
  * @property {number} nEvents
  * @property {Float64Array} events  stride EVENT_STRIDE
- * @property {number} version  Layout version (1 or 2).
+ * @property {number} version  Layout version (1, 2 or 3).
+ * @property {number} bathTemp  The kernel's Bath_Target in K (`H.BATH_T`, task
+ *   15.23); NaN in a version-1 or version-2 snapshot, or from a Wasm_Build
+ *   without `wasm_get_bath_temp`.
  * @property {Float64Array | null} comp  stride COMP_STRIDE, one record per atom
  *   record in the same order; null in a version-1 snapshot.
  * @property {number} nParticles  Live Radiation_Particles; 0 in a version-1 snapshot.
@@ -60,21 +63,24 @@ import { RAY_STRIDE, TRACK_STRIDE } from './simProtocolTracks.js';
  */
 
 /**
- * Decode a snapshot of version 1 or 2. The typed arrays are subarray views
- * into `buf`: copy them if the buffer can be overwritten before use. Every
- * field of a version-1 snapshot keeps its name and meaning; version 2 adds
- * `comp`, `particles` and (task 3.27) `trackVerts` and `photonRays`, which
- * are null for a version-1 snapshot (Req 5.2).
- * A later version that appends further blocks decodes as version 2.
+ * Decode a snapshot of version 1, 2 or 3. The typed arrays are subarray
+ * views into `buf`: copy them if the buffer can be overwritten before use.
+ * Every field of a version-1 snapshot keeps its name and meaning; version 2
+ * adds `comp`, `particles` and (task 3.27) `trackVerts` and `photonRays`,
+ * which are null for a version-1 snapshot (Req 5.2). Version 3 (task 15.23)
+ * adds `bathTemp` in a 25th header float, so its blocks start one float
+ * later (`headerLen`); `H.VERSION` is index 20 in every version.
+ * A later version that appends further blocks decodes as version 3.
  * @param {Float64Array} buf
  * @returns {Snapshot}
  */
 export function decodeSnapshot(buf) {
+  const version = snapshotVersion(buf);
   const nAtoms = buf[H.N_ATOMS];
   const nBonds = buf[H.N_BONDS];
   const nTrans = buf[H.N_TRANS];
   const nEvents = buf[H.N_EVENTS];
-  let o = HEADER_LEN;
+  let o = headerLen(version);
   const take = (n) => {
     const v = buf.subarray(o, o + n);
     o += n;
@@ -85,7 +91,6 @@ export function decodeSnapshot(buf) {
   const bonds = take(nBonds * BOND_STRIDE);
   const trans = take(nTrans * TRANS_STRIDE);
   const events = take(nEvents * EVENT_STRIDE);
-  const version = snapshotVersion(buf);
   const v2 = version >= 2;
   const nParticles = v2 ? buf[H.N_PARTICLES] : 0;
   const comp = v2 ? take(nAtoms * COMP_STRIDE) : null;
@@ -126,5 +131,6 @@ export function decodeSnapshot(buf) {
     trackVerts,
     nPhotonRays,
     photonRays,
+    bathTemp: version >= 3 ? buf[H.BATH_T] : NaN,
   };
 }

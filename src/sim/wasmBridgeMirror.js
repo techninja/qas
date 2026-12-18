@@ -85,7 +85,7 @@ function mirrorBonds(snap, byId) {
   }
 }
 
-/** Mirror domain, Observables, Transition_Pairs and rates. */
+/** Mirror domain, Observables, Transition_Pairs, rates and the kernel's Bath_Target. */
 function mirrorScalars(snap) {
   [SimState.domainW, SimState.domainH, SimState.domainDepth] = snap.box;
   if (!bridge.obs) bridge.obs = new Float64Array(OBS_LEN);
@@ -100,6 +100,7 @@ function mirrorScalars(snap) {
   SimState.simSpeed = snap.speed;
   SimState.cmdSeq = snap.cmdSeq;
   SimState.subatomic = snap.subatomic === true; // Subatomic_Layer (task 1.13)
+  SimState.kernelBathTemp = snap.bathTemp ?? NaN; // the kernel's Bath_Target, K (task 15.23)
   if (SimState.pendingIgnition && snap.frame > (SimState.pendingIgnition.frame ?? 10)) {
     SimState.pendingIgnition = null;
   }

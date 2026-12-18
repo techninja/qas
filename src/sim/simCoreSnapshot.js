@@ -42,7 +42,9 @@ function gather(wasm, memory) {
   const layer = wasm.wasm_get_subatomic?.() === true; // the Inspector's buttons (task 1.13)
   // [id, kind, x, y, z, ke] per live Radiation_Particle, ascending id (task 3.5); none while off.
   const parts = wasm.get_particles?.() ?? NO_PARTICLES;
-  return { kin, props, formal, slots, bonds, trans, nTrans, obs, comp, layer, parts };
+  // The Bath_Target in K (task 15.23, Req 63.2); NaN from a Wasm_Build without the read.
+  const bathTemp = wasm.wasm_get_bath_temp?.() ?? NaN;
+  return { kin, props, formal, slots, bonds, trans, nTrans, obs, comp, layer, parts, bathTemp };
 }
 
 /** The track vertices and Photon_Rays since the previous snapshot (task 3.27), and their counts. */
@@ -51,7 +53,7 @@ function tracksOf(c) {
   return { ...t, nv: t.verts.length / TRACK_STRIDE, nr: t.rays.length / RAY_STRIDE };
 }
 
-/** Write the snapshot header; `g` the kernel reads (layer state, particles). */
+/** Write the snapshot header; `g` the kernel reads (layer state, particles, Bath_Target). */
 function fillHeader(f, st, n, nb, nTrans, ne, off, on, g) {
   f[H.EPOCH] = st.epoch;
   f[H.FRAME] = st.frame;
@@ -76,6 +78,7 @@ function fillHeader(f, st, n, nb, nTrans, ne, off, on, g) {
   f[H.SUBATOMIC] = g.layer ? 1 : 0;
   f[H.N_TRACK_VERTS] = g.tracks.nv;
   f[H.N_PHOTON_RAYS] = g.tracks.nr;
+  f[H.BATH_T] = g.bathTemp;
 }
 
 /**

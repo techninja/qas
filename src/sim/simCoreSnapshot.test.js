@@ -4,7 +4,10 @@
  * records aligned after it, and the page mirror exposes it through
  * `wasmObs()` / `wasmExtWork()` and the snapshot tick. Runs the real
  * vendored wasm.
- * **Validates: Requirements 10.1, 10.2, 10.3, 10.4**
+ * The Bath_Read (subatomic-expansion task 15.23, design Component 33): every
+ * Snapshot carries `wasm_get_bath_temp()` in `H.BATH_T`, NaN from a build
+ * without it, and the page mirrors it as `SimState.kernelBathTemp`.
+ * **Validates: Requirements 10.1, 10.2, 10.3, 10.4** (and subatomic-expansion 63.2, 63.4–63.6, 63.8, 63.10)
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +15,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as kernel from '../vendor/wasm-kernel/wasm_kernel.js';
 import { createSimCore } from '#sim/simCore.js';
-import { decodeSnapshot, ATOM_F, OBS_LEN, OBS_EXT_WORK } from '#sim/simProtocol.js';
+import { decodeSnapshot, ATOM_F, OBS_LEN, OBS_EXT_WORK, VERSION } from '#sim/simProtocol.js';
+import SimState from '#store/SimState.js';
 import { bridge } from '#sim/wasmBridgeState.js';
 import { stepPhysicsWasm } from '#sim/wasmBridgeMirror.js';
 import { wasmObs, wasmExtWork } from '#sim/wasmBridgeStatus.js';
@@ -109,6 +113,51 @@ test('the snapshot tick runs once per fresh Snapshot, so the Energy_Readout foll
   } finally {
     off();
   }
+});
+
+/** Load catalog scene `id` into a core on `wasm` (sparkAt / autoSpark as the page sends them). */
+function scene(id, opts = {}, wasm = kernel) {
+  const core = createSimCore(wasm, () => out.memory);
+  core.submit({ type: 'loadScene', id, idBase: ID0, ...opts });
+  return core;
+}
+/** Step `n` frames, then the Snapshot's Bath_Target, checked against the Bath_Read in the same state. */
+function bathAfter(core, n) {
+  core.submit({ type: 'step', n });
+  const s = snap(core);
+  assert.equal(s.bathTemp, kernel.wasm_get_bath_temp(), 'the Snapshot carries the Bath_Read');
+  return s.bathTemp;
+}
+/** Mirror Snapshot `s` into SimState as the page does; returns `SimState.kernelBathTemp`. */
+function mirrored(s) {
+  Object.assign(bridge, { client: { latest: () => s, pause() {} }, ready: true, lastSeq: -1 });
+  assert.equal(stepPhysicsWasm(), true);
+  return SimState.kernelBathTemp;
+}
+
+test('Bath_Read: peroxide_decomp stays at its 220 K bath past its frame-10 ignition (task 15.23)', () => {
+  const core = scene('peroxide_decomp', { sparkAt: 10 });
+  assert.equal(bathAfter(core, 0), 220, 'at load');
+  assert.equal(bathAfter(core, 15), 220, 'past frame 10: the Thermal_Ignition is a discharge');
+  assert.equal(mirrored(snap(core)), 220);
+});
+
+test('Bath_Read: methane_burn_3d reads 1500 K, 3000 K once its pulse fires, then a bath Command', () => {
+  const core = scene('methane_burn_3d', { autoSpark: true });
+  assert.equal(bathAfter(core, 10), 1500, 'frames 0–9, before the pulse');
+  assert.equal(bathAfter(core, 2), 3000, 'the Thermal_Pulse at frame 10');
+  assert.equal(mirrored(snap(core)), 3000, 'SimState.kernelBathTemp');
+  core.submit({ type: 'bath', t: 800 });
+  assert.equal(bathAfter(core, 1), 800, 'the bath Command ends the pulse');
+  assert.deepEqual([SimState.bathTemp, SimState.targetBathTemp], [298, 298], 'the page control values are not the mirror'); // prettier-ignore
+});
+
+test('Bath_Read: a Wasm_Build without the getter writes NaN, and the page mirrors NaN', () => {
+  const stale = { ...kernel, wasm_get_bath_temp: undefined };
+  const s = snap(scene('methane_burn_3d', {}, stale));
+  assert.deepEqual([s.version, s.nAtoms > 0], [VERSION, true]);
+  assert.ok(Number.isNaN(s.bathTemp), `bathTemp ${s.bathTemp}`);
+  assert.ok(Number.isNaN(mirrored(s)));
 });
 
 after(() => {

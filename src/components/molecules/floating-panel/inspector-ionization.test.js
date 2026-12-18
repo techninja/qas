@@ -4,8 +4,9 @@
  * under the p⁺ n⁰ e⁻ buttons names what − e and + e book from the
  * Ionization_Table, the Illustrative_Marker shows for a theoretical value and
  * a Slater estimate, and a refused + e on nitrogen explains `unboundAnion`.
- * Snapshot v2 buffers are built by hand and mirrored as the page does; a
- * stand-in Sim_Worker client answers the `tickle`.
+ * Snapshot buffers of the current layout (version 3 since task 15.23, with
+ * the Bath_Target in `H.BATH_T`) are built by hand and mirrored as the page
+ * does; a stand-in Sim_Worker client answers the `tickle`.
  */
 import { expect } from '@open-wc/testing';
 import SimState from '#store/SimState.js';
@@ -33,6 +34,7 @@ const KEYS = [
   'paused',
   'subatomic',
   'bathTemp',
+  'kernelBathTemp',
 ];
 const $ = (id) => document.getElementById(id);
 const text = (id) => $(id).textContent.trim();
@@ -47,7 +49,7 @@ function publish() {
   const ids = Object.keys(ATOMS).map(Number);
   const f = new Float64Array(snapshotLen(ids.length, 0, 0, 0));
   Object.assign(f, { [H.SEQ]: 1, [H.N_ATOMS]: ids.length, [H.VERSION]: VERSION, [H.SUBATOMIC]: 1 });
-  Object.assign(f, { [H.BOX_W]: 2000, [H.BOX_H]: 1200 });
+  Object.assign(f, { [H.BOX_W]: 2000, [H.BOX_H]: 1200, [H.BATH_T]: 298 });
   ids.forEach((id, k) => {
     const [el, mass, comp] = ATOMS[id];
     f.set([id, el, mass, comp[3], 0, 0, 0, 0, 0, 0, NaN], HEADER_LEN + OBS_LEN + k * ATOM_STRIDE);

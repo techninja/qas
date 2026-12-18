@@ -3,8 +3,11 @@
  *
  * A snapshot is one Float64Array: a fixed header, the Observables, then
  * per-atom, reported-bond, Transition_Pair and bond-event records, and from
- * layout version 2 one composition record per atom and the
- * Radiation_Particle records. Atom ids (not kernel slots) are used
+ * layout version 2 one composition record per atom, the Radiation_Particle
+ * records, the track vertices and the Photon_Rays. Layout version 3
+ * (subatomic-expansion task 15.23) lengthens the header from 24 to 25
+ * floats for the kernel's Bath_Target (`H.BATH_T`), so the decoder takes
+ * the header length from the version. Atom ids (not kernel slots) are used
  * everywhere, so the main thread never needs the slot map.
  *
  * The triple buffer lives in one SharedArrayBuffer: an Int32 control block

@@ -18,6 +18,7 @@
  * @property {number} pointerY
  * @property {number} bathTemp
  * @property {number} targetBathTemp
+ * @property {number} kernelBathTemp  the kernel's Bath_Target in K from the newest Snapshot, NaN without one
  * @property {boolean} paused
  * @property {boolean} showGaussian
  * @property {boolean} showMonteCarlo
@@ -94,6 +95,13 @@ const SimState = {
   ehtStep: 0,
   /** The Subatomic_Layer is on in the newest Snapshot (subatomic task 1.13). */
   subatomic: false,
+  /**
+   * The kernel's Bath_Target in K from the newest Snapshot (`snap.bathTemp`,
+   * subatomic task 15.23), NaN until a version-3 Snapshot carries one. Only
+   * the Snapshot mirror writes it; `bathTemp` and `targetBathTemp` stay the
+   * page's control values.
+   */
+  kernelBathTemp: NaN,
   /** Sequence number of the last Command the newest Snapshot has applied. */
   cmdSeq: 0,
   /** 0..1 — 1=realtime, <1=slow-motion when step_frame() exceeds budget */

@@ -1,14 +1,15 @@
 /**
  * Browser tests for the Inspector's composition section (subatomic-expansion
  * task 1.13; Req 5.3, 5.4, 5.5, 23.4). The shipped #panelInspector markup is
- * mounted; Snapshot v2 buffers are built by hand, decoded, and mirrored by
+ * mounted; Snapshot buffers (layout version 3 since task 15.23, and one of
+ * version 1) are built by hand, decoded, and mirrored by
  * `stepPhysicsWasm` as the page does, and a stand-in Sim_Worker client
  * records the `tickle` requests and answers them.
  */
 import { expect } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import SimState from '#store/SimState.js';
-import { H, HEADER_LEN, OBS_LEN, ATOM_STRIDE, COMP_STRIDE, VERSION } from '#sim/simProtocol.js';
+import { H, OBS_LEN, ATOM_STRIDE, COMP_STRIDE, VERSION, headerLen } from '#sim/simProtocol.js';
 import { COMP_FLAG as F, decodeSnapshot, snapshotLen } from '#sim/simProtocol.js';
 import { stepPhysicsWasm } from '#sim/wasmBridgeMirror.js';
 import { bridge } from '#sim/wasmBridgeState.js';
@@ -37,7 +38,7 @@ const NAMES = {
   '-e': 'Remove an electron',
   '+e': 'Add an electron',
 };
-const KEYS = ['atoms', 'bonds', 'selectedMoleculeIds', 'selectedAtomId', 'paused', 'subatomic'];
+const KEYS = ['atoms', 'bonds', 'selectedMoleculeIds', 'selectedAtomId', 'paused', 'subatomic', 'kernelBathTemp']; // prettier-ignore
 
 const $ = (id) => document.getElementById(id);
 const text = (id) => $(id).textContent.trim();
@@ -46,16 +47,18 @@ const btn = (op) => panel.querySelector(`[data-comp-op="${op}"]`);
 /** @type {any} */
 let current = null;
 let seq = 0;
-/** Mirror a v2 Snapshot of `atoms` (default all) with the layer `on`, as the page does. */
+/** Mirror a Snapshot (layout `version`) of `atoms` (default all) with the layer `on`, as the page does. */
 function publish({ on = true, atoms = ATOMS, version = VERSION } = {}) {
   const ids = Object.keys(atoms).map(Number);
   const f = new Float64Array(snapshotLen(ids.length, 0, 0, 0));
+  const at = headerLen(version) + OBS_LEN; // the atom records (v3: after the 25-float header)
   Object.assign(f, { [H.SEQ]: ++seq, [H.N_ATOMS]: ids.length, [H.VERSION]: version });
   Object.assign(f, { [H.SUBATOMIC]: on ? 1 : 0, [H.BOX_W]: 2000, [H.BOX_H]: 1200 });
+  if (version >= 3) f[H.BATH_T] = 298;
   ids.forEach((id, k) => {
     const [el, mass, comp] = atoms[id];
-    f.set([id, el, mass, comp[3], 0, 0, 0, 0, 0, 0, NaN], HEADER_LEN + OBS_LEN + k * ATOM_STRIDE);
-    f.set(comp, HEADER_LEN + OBS_LEN + ids.length * ATOM_STRIDE + k * COMP_STRIDE);
+    f.set([id, el, mass, comp[3], 0, 0, 0, 0, 0, 0, NaN], at + k * ATOM_STRIDE);
+    f.set(comp, at + ids.length * ATOM_STRIDE + k * COMP_STRIDE);
   });
   current = decodeSnapshot(f);
   stepPhysicsWasm();
