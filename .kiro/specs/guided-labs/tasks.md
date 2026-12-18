@@ -5,7 +5,7 @@
 The work runs in three building phases and one recorded-only phase, each building phase ending with a checkpoint that stops for the maintainer:
 
 1. **Phase A — Current experiment and picker.** The experiment state, the Current_Experiment_Chip and Experiment_Details (absorbing the Experiment_HUD), the Lab_Picker sheet with Thumbnails, and the Complexity_Rating, estimate and Slow_Device_Warning for the Experiment_Catalog. Checkpoint 2 stops for the maintainer's confirmation of the open decisions.
-2. **Phase B — Guided labs.** The Package_Schema (the lab parts), the Condition_Vocabulary, the Lab_Observer, the Lab_Engine, the Lab_Coach and Hint_Ladder, Show_Me, the Tool_Gate, the Completion_Moment, the Lab_Progress_Store, the Lab_Boot, the Lab_Scene, the five Launch_Labs and the Lab_Walkthrough_Test. Checkpoint 4.
+2. **Phase B — Guided labs.** The Package_Schema (the lab parts), the Condition_Vocabulary, the Lab_Observer, the Lab_Engine, the Lab_Coach and Hint_Ladder, Show_Me, the Tool_Gate, the Completion_Moment, the Lab_Progress_Store, the Lab_Boot, the Lab_Scene, the first four Launch_Labs and the Lab_Walkthrough_Test (3.1–3.29). Then the Beam_Labs (3.30–3.44, listed after 3.27): the Transmutation_Ledger, the `transmuted`, `placed`, `beam` and `analysis` leaves, the beam settings and Demo_Actions, the Bonus_Goal, "Turn iodine into xenon" on the Beam_Target_Scene and "Into the beam". Tasks 3.30–3.44 wait for subatomic-expansion task group 15 (through its checkpoint 16), and 3.44 also for canvas-first-ui task 41 (see Notes). Checkpoint 4.
 3. **Phase C — Experiment packages.** The full Package_Validator (media and limits), the Package_Codec, file import and export, Share_Links and the Import_Review. Checkpoint 6.
 4. **Phase D — Authoring, deferred.** Recorded in the design (Component 26); no task here.
 
@@ -279,15 +279,112 @@ The work runs in three building phases and one recorded-only phase, each buildin
     - **Property 19: Boot chooses exactly one path**
     - **Validates: Requirements 20.9, 20.10**
 
-  - [ ] 3.26 Author the five Launch_Labs
-    - `src/data/labs/make-water.qaslab.json`, `build-water.qaslab.json`, `snap-a-bond.qaslab.json`, `tritium-decay.qaslab.json`, `iodine-xenon.qaslab.json` in Canonical_Form; `src/data/labs/labList.js` in launch order; capture their Thumbnails and Screenshots (`captureThumbs.js --shots`) and their Ratings_File records (`measureComplexity.js --only`)
-    - Design Component 19
+  - [ ] 3.26 Author the first four Launch_Labs
+    - `src/data/labs/make-water.qaslab.json`, `build-water.qaslab.json`, `snap-a-bond.qaslab.json`, `tritium-decay.qaslab.json` in Canonical_Form; `src/data/labs/labList.js` in launch order; capture their Thumbnails and Screenshots (`captureThumbs.js --shots`) and their Ratings_File records (`measureComplexity.js --only`)
+    - The two Beam_Labs, "Turn iodine into xenon" and "Into the beam", are authored by tasks 3.43 and 3.44 and appended to `labList.js` there
+    - Design Component 19 (labs 1–4)
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.6, 26.3_
 
   - [ ] 3.27 Build the Lab_Walkthrough_Test and confirm lab values
     - `scripts/labs/walkthrough.test.js`, `walkthroughKit.js`: solve every Built_in_Package by its own Show_Me against the vendored Wasm_Build through `createSimCore` on 4 seeds, each step within 3,600 frames, each lab under 18,000 frames; set the labs' "to confirm" values
     - Design Component 21
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5, 21.5_
+
+  - [ ] 3.30 Add the beam members to the Package_Schema and the Condition_Vocabulary
+    - **Dependency.** This needs subatomic-expansion task group 15, through its checkpoint 16: the Beam_Target_Scene id, the Beam_Control's particle and energy preset keys, the Nuclide_Population mode key, and the scene-beam flag of its catalog entries. Before starting, confirm that group 15 has landed. If it has not, stop and ask the user.
+    - `src/data/labs/experiment-package.v1.schema.json`: the `transmuted`, `placed`, `beam` and `analysis` leaves, the `beam` and `analysis` Demo_Actions, the Layer_Settings `beam` and `decayClock: "auto"`, `lab.bonus`, and the `beam` highlight key
+    - `src/sim/labCondition.js`: the four leaves' parameter sets and limits (`fromZ`/`toZ` 1–118, `particle`, the mode keys), 15 leaf kinds in all
+    - `src/sim/labConditionBeam.js` (new) and `src/sim/labConditionEval.js`: evaluate the four leaves from the Step_Baseline and the Lab_Observation (the ledger slice, the Placed_Atom slice, the Beam_Path distance by minimum image, the beam and analysis state)
+    - Design Components 9, 10, 22
+    - _Requirements: 11.1, 12.1, 12.2, 12.11, 12.12, 12.14, 12.15, 12.16, 12.17, 35.1, 36.1_
+
+  - [ ] 3.31 Build the Transmutation_Ledger and extend the Lab_Observation
+    - **Dependency.** As task 3.30: group 15's Beam_Control page state and Radiation_Analysis mode key.
+    - `src/sim/labTransmute.js` (new, pure): `foldDelivery` over the Radiation_Delivery's Decay_Event and Capture_Event rows (page id ≥ 0, `z1 ≠ z0`), `reconcile` from the Snapshot compositions once the ledger is folded through the observation's frame, the epoch reset, and the 10,000 cap with `overflow`
+    - `src/sim/labObserve.js`: add the Placed_Atom prefix and positions, the beam state and Beam_Path, the Radiation_Analysis state, and the ledger prefix and length; no Sim_Worker read and no kernel call
+    - Design Component 11
+    - _Requirements: 13.4, 13.7, 13.8, 13.9, 13.10_
+
+  - [ ]* 3.32 Write the property test for the Transmutation_Ledger
+    - `src/sim/labTransmute.test.js`: generated Z histories rendered as Snapshots and delivery rows, with dropped rows, late deliveries and epoch changes
+    - **Property 24: The Transmutation_Ledger matches the atoms' Z histories**
+    - **Validates: Requirements 13.8, 13.9, 13.10, 13.11**
+
+  - [ ]* 3.33 Extend the condition-evaluation property test to the beam leaves
+    - `src/sim/labConditionEval.test.js` (task 3.6): the generators and the reference interpreter cover `transmuted`, `placed`, `beam` and `analysis`, Placed_Atoms of every Z 1–118, Beam_Paths across periodic axes, and ledger prefixes; it stays one test
+    - **Property 10: Condition evaluation matches the reference interpreter**
+    - **Validates: Requirements 12.14, 12.15, 12.16, 12.17, 13.7, 33.3**
+
+  - [ ] 3.34 Add the Bonus_Goal to the engine and the progress store
+    - **Dependency.** As task 3.30, for the schema's `lab.bonus`; the reducer itself uses no group 15 code.
+    - `src/sim/labEngineBonus.js` (new) and `src/sim/labEngine.js`: the latch against the Lab_Start_Baseline in `running`, `completing`, `summary` and `bonus`, `tryBonus`, the "Bonus done" effect and the progress write; the step logic unchanged
+    - `src/sim/labProgress.js`: the per-lab `bonus` flag, false when absent
+    - Design Components 12, 17
+    - _Requirements: 36.1, 36.2, 36.3, 36.4, 36.8, 19.1_
+
+  - [ ]* 3.35 Write the property test for the Bonus_Goal
+    - `src/sim/labEngine.bonus.test.js`: the same lab with and without its Bonus_Goal over generated observation sequences
+    - **Property 25: The Bonus_Goal latches on its own and never changes the steps**
+    - **Validates: Requirements 36.1, 36.2, 36.3, 36.4, 36.9**
+
+  - [ ]* 3.36 Extend the progress property test to the bonus flag
+    - `src/sim/labProgress.test.js` (task 3.20): the generated states carry `bonus`; it stays one test
+    - **Property 18: Progress round-trips through storage**
+    - **Validates: Requirements 19.1, 36.8**
+
+  - [ ] 3.37 Add the beam to the layer mapping, the Show_Me translation and the highlights
+    - **Dependency.** As task 3.30: the Beam_Control's setter and Command builder. If group 15 does not export them as pure functions, expose them here with the Beam_Command unchanged byte for byte (design Component 1).
+    - `src/sim/labLayers.js`: the `"auto"` Decay_Clock as the Decay_Speed_Control's Auto-mode page op, and the beam setting last, as the Beam_Control page op
+    - `src/sim/labDemo.js`: the `beam` and `analysis` Demo_Actions through the Beam_Control and Radiation_Analysis paths, the missing-Beam_Control stop; `arm` and `place` keep the Place_Tool builder (`atomPlacer.js::placement` from canvas-first-ui task 41 on)
+    - `src/sim/labHighlight.js`: the `beam` key's Reveal_Target (the on/off control, else the Toolbar_Item that opens the Beam_Control, then the usual chain); `labFace` leaves the Beam_Control enabled, which Property 17 already covers through the item list
+    - Design Components 9, 14, 15
+    - _Requirements: 1.1, 11.5, 16.1, 16.9, 35.2, 35.3, 35.4, 35.5, 35.6, 35.7, 35.8_
+
+  - [ ]* 3.38 Extend the layer-mapping property test to the beam setting
+    - `src/sim/labLayers.test.js` (task 3.9): generated Layer_Settings with `beam` and `"auto"`; it stays one test
+    - **Property 9: Layer settings map to the fixed Command sequence**
+    - **Validates: Requirements 1.1, 11.5, 35.2, 35.3**
+
+  - [ ]* 3.39 Extend the Show_Me translation property test to the beam actions
+    - `src/sim/labDemo.test.js` (task 3.16): `beam` and `analysis` actions, compared with the Beam_Control builder; elements outside the Page_Elements compared with the placer; it stays one test
+    - **Property 16: Show Me translation is closed over existing Commands**
+    - **Validates: Requirements 1.1, 16.9, 35.4, 35.5**
+
+  - [ ] 3.40 Wire the Beam_Labs and the Bonus_Goal into the page
+    - **Dependency.** As task 3.30: the Beam_Control, the Radiation_Analysis's Nuclide_Population mode and the Nucleus_View in the served page.
+    - `src/pages/sandbox/sandboxLabBeam.js` (new): fold every Radiation_Delivery from `onTrackDelivery` into the ledger before the next poll; read the Beam_Control, Radiation_Analysis and Decay_Speed_Control state; record the Placed_Atom ids from the Place_Tool path
+    - `src/pages/sandbox/sandboxLab.js`, `sandboxLabDemo.js`, `sandboxLabHighlight.js`: carry out the beam and Auto-mode ops at load and reset, the `beam` and `analysis` Demo_Actions, and the Beam_Control ring
+    - `src/components/molecules/lab-coach/` and `lab-summary/`: the bonus line under the dots, the `bonus` status card, the summary's bonus row with Try the bonus, the "Bonus done" announcement
+    - Design Components 11, 13, 14, 15, 16
+    - _Requirements: 13.7, 35.2, 35.3, 35.6, 36.3, 36.5, 36.6, 36.7_
+
+  - [ ]* 3.41 Write browser tests for the beam wiring and the bonus
+    - `lab-beam.test.js`, `lab-bonus.test.js`: the Beam_Control shows the lab's state after a load and a reset; the ring finds the Beam_Control visible and hidden; a `beam` action with no Beam_Control stops the Show_Me; the bonus line, the summary row, Try the bonus and "Bonus done"
+    - _Requirements: 35.2, 35.6, 35.8, 36.5, 36.6, 36.7_
+
+  - [ ] 3.42 Extend the Lab_Walkthrough_Test for the Beam_Labs and the Bonus_Goal
+    - **Dependency.** As task 3.30: the Beam_Target_Scene and the Beam_Command in the vendored Wasm_Build and the Sim_Worker core.
+    - `scripts/labs/walkthroughBeam.js` (new) and `walkthroughKit.js`: the Placed_Atom ids, a Beam_Control stand-in with its own Command builder, the Radiation_Analysis mode, the ledger folded from each `core.snapshot()` delivery, and the Auto_Clock rule of `decaySpeedState.js` at most once per 60 frames
+    - `scripts/labs/walkthrough.test.js`: evaluate a Bonus_Goal on every observation; play its Show_Me when it is not done at the last step; fail naming the lab, the seed and the Bonus_Goal; count its frames toward the 18,000
+    - Design Component 21
+    - _Requirements: 23.4, 23.6, 23.7, 21.5_
+
+  - [ ] 3.43 Author "Turn iodine into xenon" on the Beam_Target_Scene
+    - **Dependency.** As task 3.30 (group 15 through its checkpoint 16). Iodine is a Page_Element, so this lab does not need canvas-first-ui task 41. If the maintainer chose OD27's alternative, author the lab on `neutron_activation` with its four steps instead.
+    - `src/data/labs/iodine-xenon.qaslab.json` in Canonical_Form with the six steps of design Component 19 (lab 5); append it fifth to `src/data/labs/labList.js`
+    - Run the Lab_Walkthrough_Test to set the "to confirm" values (the Cross_Section_Scale, the fixed Decay_Clock for 5–20 s, the place points) on 4 seeds
+    - Add its `thumbPlan.js` entry (Thumbnail after the `beam-on` Show_Me), capture its Thumbnail and Screenshots (`captureThumbs.js --shots --only=iodine-xenon`) and its Ratings_File record (`measureComplexity.js --only=iodine-xenon`)
+    - Design Component 19 (lab 5), Component 6
+    - _Requirements: 34.1, 34.2, 34.3, 34.4, 34.5, 34.6, 34.7, 34.8, 35.9, 21.1, 21.4, 21.5, 21.6_
+
+  - [ ] 3.44 Author "Into the beam"
+    - **Dependency.** This needs subatomic-expansion task group 15 (through its checkpoint 16) and canvas-first-ui task 41, whose 118-element Element_Palette places gold through Z_Placement. Before starting, confirm that both have landed. If either has not, stop and ask the user.
+    - `src/data/labs/into-the-beam.qaslab.json` in Canonical_Form with the four steps, the Bonus_Goal "Make mercury-198" and the Lab_Summary of design Component 19 (lab 6); append it sixth to `src/data/labs/labList.js`, so the fifth lab's Next lab opens it
+    - Run the Lab_Walkthrough_Test, with the Bonus_Goal, on 4 seeds within 18,000 frames, and set the "to confirm" values (the place point on the beam line, any Cross_Section_Scale)
+    - Check the Lab_Summary's Coulomb_Barrier for ¹⁹⁷Au against `proton_barrier_kev` and name a Beam_Control proton preset above it, if group 15 offers one
+    - Add its `thumbPlan.js` entry, capture its Thumbnail and Screenshots (`captureThumbs.js --shots --only=into-the-beam`) and its Ratings_File record (`measureComplexity.js --only=into-the-beam`)
+    - Design Component 19 (lab 6), Component 6
+    - _Requirements: 33.1, 33.2, 33.3, 33.4, 33.5, 33.6, 33.7, 33.8, 33.9, 33.10, 33.11, 35.9, 21.1, 21.2, 21.4, 21.5, 21.6_
 
   - [ ] 3.28 Wire the Lab_Engine into the page
     - `src/pages/sandbox/sandboxLab.js`: subscribe to the snapshot tick, `experiment-change` and `toolbar-action`; feed the engine one Lab_Observation per poll shared with `reactionRules.js`; carry out its effects (Commands, coach, Tool_Gate, chip, progress); the ≤ 150 ms throttle and the Nudge_Delay clock; fill the Experiment_Details step list, Restart lab, Exit guide and Reset progress
@@ -298,23 +395,23 @@ The work runs in three building phases and one recorded-only phase, each buildin
     - _Requirements: 18.1, 18.6, 20.3, 20.5, 20.6_
 
 - [ ] 4. Checkpoint - Phase B: guided labs
-  - Run `node scripts/test.js node` (including the Lab_Walkthrough_Test and the `lab_water` sweep) and `node scripts/test.js browser`; both pass. Run `npm run check`: the Golden_Test and the Parity_Gates pass; the Start_Hash_Test passes with every pre-feature cell unchanged and only the new `lab_water` cells added
-  - Run the Lab_Engine micro-benchmark and confirm ≤ 2 ms per evaluation at 512 atoms
-  - Run the Touch_Check at 390/768/1024/1280: the Starter_Lab opens on a First_Visit, the Lab_Coach keeps its gaps to the Toolbar, chip and Mode_Chip, Hint, Show_Me and Skip work on touch, the completion shows; save frames to `.check/labs-4/`
+  - Run `node scripts/test.js node` (including the Lab_Walkthrough_Test over all six Launch_Labs with the Bonus_Goal, and the `lab_water` sweep) and `node scripts/test.js browser`; both pass. Run `npm run check`: the Golden_Test and the Parity_Gates pass; the Start_Hash_Test passes with every pre-feature cell unchanged and only the new `lab_water` cells added by this feature (the Beam_Target_Scene's cells are subatomic-expansion group 15's)
+  - Run the Lab_Engine micro-benchmark and confirm ≤ 2 ms per evaluation at 512 atoms, with the ledger fold and reconcile included
+  - Run the Touch_Check at 390/768/1024/1280: the Starter_Lab opens on a First_Visit, the Lab_Coach keeps its gaps to the Toolbar, chip and Mode_Chip, Hint, Show_Me and Skip work on touch, the completion shows, and "Into the beam" runs through Show_Me with the Beam_Control ring found at each viewport; save frames to `.check/labs-4/`
   - Apply the File_Size_Gate to the changed files and decompose any over the limit; write the Size_Record of `src/data/labs/` and the new thumbnails
   - Commit and push in logical commits staging explicit paths, leave other specs' files unstaged, and stop for the maintainer. Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 32.1, 32.2, 32.3, 32.4, 32.5, 32.6, 32.7, 32.8_
 
 - [ ] 5. Phase C: Experiment packages
   - [ ] 5.1 Complete the Package_Schema media and the full validator
-    - Add the data-URL media, the limits and the complexity block to `experiment-package.v1.schema.json`; `src/sim/labPackageCheck.js`, `src/sim/labPackageMedia.js`: the limits (file 1 MiB, JSON 64 KiB, thumbnail 60 KB, screenshot 200 KB, 1280×800, depth 12), the media signature and MIME checks (reject SVG), the build-scene-id check, the 5-error cap, totality
+    - Add the data-URL media, the limits and the complexity block to `experiment-package.v1.schema.json`; `src/sim/labPackageCheck.js`, `src/sim/labPackageMedia.js`: the limits (file 1 MiB, JSON 64 KiB, thumbnail 60 KB, screenshot 200 KB, 1280×800, depth 12), the media signature and MIME checks (reject SVG), the build-scene-id check, the beam-scene check (a beam setting, `beam` leaf, `beam` action or Beam_Control highlight only on a scene with a scene beam), the single Bonus_Goal and its unique id, the 5-error cap, totality
     - Design Component 23
-    - _Requirements: 24.4, 24.5, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7_
+    - _Requirements: 24.4, 24.5, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7, 25.9, 36.1_
 
   - [ ]* 5.2 Write the property test for package validation
-    - `src/sim/labPackageCheck.test.js`: every single invalid edit rejected with its path; the schema rejects it too; totality over arbitrary strings
+    - `src/sim/labPackageCheck.test.js`: every single invalid edit rejected with its path, including the beam-scene, Layer_Settings `beam` and Bonus_Goal edits; the schema rejects it too; totality over arbitrary strings
     - **Property 20: Package validation rejects every single invalid edit**
-    - **Validates: Requirements 11.1, 11.2, 11.3, 11.4, 12.1, 12.2, 12.11, 12.12, 24.2, 24.3, 25.2, 25.3, 25.8**
+    - **Validates: Requirements 11.1, 11.2, 11.3, 11.4, 12.1, 12.2, 12.11, 12.12, 24.2, 24.3, 25.2, 25.3, 25.8, 25.9, 35.1, 36.1**
 
   - [ ]* 5.3 Write the schema-agreement and built-in package tests
     - `src/sim/labSchemaCheck.agreement.test.js`: the subset checker agrees with the committed schema on valid and invalid cases, and fails on a schema keyword it does not implement; `src/data/labs/labList.test.js`: every Built_in_Package is present, valid, in Canonical_Form, with its Thumbnail and Ratings_File record
@@ -369,12 +466,14 @@ The work runs in three building phases and one recorded-only phase, each buildin
 
 - Tasks marked `*` are optional test sub-tasks and can be skipped for a faster path; core implementation sub-tasks are never optional.
 - Each task references specific requirement sub-clauses; each property sub-task names its design Correctness Property and the requirements it validates.
-- **Page-side guarantee.** Only task 3.14 touches the kernel, adding the `lab_water` `SceneDef`; checkpoints 4 and 6 re-prove the Golden_Test, the Start_Hash_Test (pre-feature cells unchanged, `lab_water` cells new) and the Parity_Gates. Every other task reads Snapshots and sends existing Commands (Requirement 1).
+- **Page-side guarantee.** Only task 3.14 touches the kernel, adding the `lab_water` `SceneDef`; checkpoints 4 and 6 re-prove the Golden_Test, the Start_Hash_Test (pre-feature cells unchanged, `lab_water` cells new) and the Parity_Gates. Every other task reads Snapshots (and, for the Beam_Labs, Radiation_Deliveries) and sends existing Commands or, through the Beam_Control, the Beam_Command (Requirement 1). The Beam_Target_Scene and the Beam_Command are subatomic-expansion's; no task here changes them.
 - **File_Size_Gate.** Code 150 lines (`.js`/`.css`, not tests; `node scripts/spec.js code lines`), tests 300 (`node scripts/spec.js tests`), docs 500 (the clearstack docs check). During a task a file over its limit is a flag in the as-built notes; each checkpoint decomposes every changed file over its limit after the tests pass and before it commits. `node scripts/spec.js imports` runs for every task; no task runs `node scripts/spec.js all`.
 - **Scripts and the server.** The Thumbnail_Script, the Complexity_Script and the Touch_Check use the development server on port 6342 as found; no task starts or stops it.
-- **Open decisions.** The 25 open decisions (design "Open Decisions") have recommended defaults built in; checkpoint 2 stops for the maintainer to confirm them. A change to a confirmed default is a follow-up task, not a rework of a completed one.
+- **Open decisions.** The 28 open decisions (design "Open Decisions": OD1–OD7, OD10–OD30) have recommended defaults built in; checkpoint 2 stops for the maintainer to confirm them, including the beam-lab decisions OD26–OD30, before any Beam_Lab task starts. A change to a confirmed default is a follow-up task, not a rework of a completed one.
+- **Cross-spec dependencies (tasks 3.30–3.44).** These tasks need subatomic-expansion task group 15, through its checkpoint 16: the Beam_Target_Scene, the Beam_Control, the frame-stamped Beam_Command with CLI_Harness parity, the Nuclide_Population mode of the Radiation_Analysis and the Nucleus_View. Task 3.44 ("Into the beam") also needs canvas-first-ui task 41, the 118-element Element_Palette routed through Z_Placement. Before starting task 3.30, and again before task 3.44, confirm that these have landed; if they have not, stop and ask the user. Group 15's scene id and names are not final: use them as landed, and record the names used in the design's as-built notes. The rest of Phase B (3.1–3.29) does not wait for them. Tasks 3.34–3.36 (the Bonus_Goal) use no group 15 code and may run earlier if the maintainer asks.
 - **Phase D** (authoring and inline scenes) is recorded in design Component 26 with no task; task 5.11 only confirms that record.
-- **Property numbering** runs 1–23, matching the design's Correctness Properties. Properties 1–8 are Phase A, 9–20 and 23 are Phase B, and 20–22 are Phase C (Property 20 is implemented in Phase C with the full validator, though the lab-only validator exists from Phase B).
+- **Property numbering** runs 1–25, matching the design's Correctness Properties. Properties 1–8 are Phase A, 9–20 and 23–25 are Phase B, and 20–22 are Phase C (Property 20 is implemented in Phase C with the full validator, though the lab-only validator exists from Phase B). Tasks 3.33, 3.36, 3.38 and 3.39 extend the single tests of Properties 10, 18, 9 and 16 to the beam members; each property keeps one test.
+- **Task order.** Tasks 3.30–3.44 are listed after 3.27, beside the Launch_Lab tasks, and numbered from 3.30 because 3.28 and 3.29 are taken. The graph runs them after 3.29 and before checkpoint 4, so the rest of Phase B never waits on the other specs.
 
 ## Task Dependency Graph
 
@@ -400,13 +499,17 @@ The work runs in three building phases and one recorded-only phase, each buildin
     { "id": 16, "tasks": ["3.22", "3.25", "3.26"] },
     { "id": 17, "tasks": ["3.27", "3.28"] },
     { "id": 18, "tasks": ["3.29"] },
-    { "id": 19, "tasks": ["4"] },
-    { "id": 20, "tasks": ["5.1", "5.4"] },
-    { "id": 21, "tasks": ["5.2", "5.3", "5.5", "5.6"] },
-    { "id": 22, "tasks": ["5.7", "5.8"] },
-    { "id": 23, "tasks": ["5.9", "5.11"] },
-    { "id": 24, "tasks": ["5.10"] },
-    { "id": 25, "tasks": ["6"] }
+    { "id": 19, "tasks": ["3.30", "3.31", "3.34", "3.37"] },
+    { "id": 20, "tasks": ["3.32", "3.33", "3.35", "3.36", "3.38", "3.39", "3.40", "3.42"] },
+    { "id": 21, "tasks": ["3.41", "3.43"] },
+    { "id": 22, "tasks": ["3.44"] },
+    { "id": 23, "tasks": ["4"] },
+    { "id": 24, "tasks": ["5.1", "5.4"] },
+    { "id": 25, "tasks": ["5.2", "5.3", "5.5", "5.6"] },
+    { "id": 26, "tasks": ["5.7", "5.8"] },
+    { "id": 27, "tasks": ["5.9", "5.11"] },
+    { "id": 28, "tasks": ["5.10"] },
+    { "id": 29, "tasks": ["6"] }
   ]
 }
 ```

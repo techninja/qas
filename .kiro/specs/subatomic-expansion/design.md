@@ -35,6 +35,16 @@ It also moves the file-size limits to a checkpoint gate (Component 20). The teac
 - **Coordination.** The canvas-first-ui revision builds the 118-element palette, the accordion toolbar groups, the View group and the Inspector's Subatomic toggle. Placing a radioactive element with the layer off leaves decay off, and the Inspector says so beside that toggle (D26, OD20).
 - **Process.** The File_Size_Gate stays a checkpoint gate (Req 25.6–25.8, D20). Checkpoint 14 applies it.
 
+**Post-checkpoint-14 revision.** Checkpoint 14 is complete and pushed (`01fd829`). The maintainer accepted every checkpoint 14 recommendation and raised three themes. This revision adds Requirements 49–62, Properties 41–47, Components 27–32, decisions D28–D32 and OD27–OD40, built by task group 15 and closed by checkpoint 16 (run after checkpoint 14 and before Phase C). No earlier requirement, property, component or task number changes.
+
+- **Checkpoint 14 decisions (Component 27; Req 49–51).** A placement into Auto sends the placed nuclide's Auto_Clock as a frame-stamped `decayScale` ahead of the placement, so the decay is deterministic (D27 of Component 24's finding 1, option (b); OD27). The silent first delivery (Req 37.7) applies only to an audio enable and a Reset mix, not to a scene load while audio is on (OD28). A nuclide with a modelled and an unmodelled branch gets an Inspector line that the unmodelled share is dropped and the rest scaled up (OD29, from checkpoint 14's finding 5). The accepted 3.3 % lower max-speed worker step rate (checkpoint 14's second new finding) is recorded as accepted.
+- **Stoppable scene beam and detector attribution (Component 28; Req 52, 53).** A frame-stamped Scene_Beam_Switch Command turns `st.scene_beam` emission off or on, logged in the Commands_File spelling, taken by the CLI and parity (OD30); the Detector_Plot anchors on the scene-beam stop and gains a "counts from" choice attributed through the Radiation_Store links, defaulting to the curve's nuclide (OD31). neutron_activation's contents are unchanged, so its cells hold.
+- **Emitters and emissions you can see (Component 29; Req 54–56).** An Emitter_Marker at every scene source, drawn from a read-only Emitter_Read of the kernel's beam and photolysis definitions (OD32). Neutrons drawn visibly with a short page-side trail, the chamber view honest (OD34, D29). Photon_Rays from a Light_Source marker to each photolysed molecule, from a read-only Photolysis_Record written in `bonds::kick_pair`, the one photon-kick path, so it covers the photolysis scenes and the photon-mode Spark (OD33, D28). All of this is read-side only and leaves every hash, golden file and manifest cell unchanged (Property 43).
+- **A beam to put things into (Components 30, 31; Req 57–59).** A `beam_target` scene with a steady visible beam and an empty target zone, Auto decay, and a Beam_Control; the kernel models neutron capture and proton capture above the Coulomb_Barrier, so the beam offers those and defers α-induced reactions (OD35, OD36). A Nuclide_Population mode of the Radiation_Analysis shows what the beam made, with no work while hidden (OD37).
+- **A nucleus and quark view (Component 32; Req 60–62).** A Nucleus_View in the Inspector that packs the atom's nucleons, animates every composition and decay change, and zooms a nucleon to its valence quarks, gluon flux and sea pairs (D31, OD38, OD39). The Phase E roadmap orders quark-level editing after fusion and keeps the nucleon as the kernel unit (D32, OD40; Future Work item 1).
+- **Coordination.** canvas-first-ui round 3 builds the 118-element Element_Palette (its task 41), the accordion Radiation group (task 38) and the Subatomic_Switch (task 39.3); the Beam_Control and the Beam_Target placement use `addAtomZ` through that palette when it lands and the Place tool until then. guided-labs may use the Beam_Target scene and the Scene_Beam_Switch; this spec owns both and states their interfaces in Components 28 and 30.
+- **Bath_Read amendment (Component 33; Req 63; D33; 2026-12-17).** canvas-first-ui's Scene_Readout (its Requirement 53, design §45) first showed a page model of the scene's thermal pulse, because the Snapshot carried no bath. The model is wrong in methane_burn_3d (the Thermal_Pulse moves the Bath_Target to 3000 K) and in peroxide_decomp (the page shows 450 K while the Bath_Target stays at 220 K). The maintainer chose a read-only kernel export instead: `wasm_get_bath_temp()` returns `State.bath_temp`, the Sim_Worker writes it into a new Snapshot header field `H.BATH_T` (layout version 3), and the page mirrors it as `SimState.kernelBathTemp`. Task 15.23 builds it first in group 15, so canvas-first-ui task 45 can use it, and its property test 15.24 checks Property 48. It reads existing state only, so every hash, golden file and manifest cell holds.
+
 ### Findings from the code that shape the design
 
 Read before writing; these pin the design to what exists.
@@ -174,6 +184,20 @@ Research for the post-checkpoint-4 revision. Nuclear values are read from the co
 - **D25. Placement by Z derives at add time (Req 41).** `wasm_add_atom_z` validates, takes the lowest free slot, places the atom with `atom_add::place`, and then runs the SMILES label rule of task 1.6 (`apply_label` and `derive`). This is the second place where `derive` runs with the layer off, and it touches only the new slot. `wasm_add_atom` is not changed, so every existing caller, the Golden_Test and the Start_Hash_Manifest keep their bytes. *As built (task 13.3):* a kernel element with N omitted skips the label path and keeps `place`'s own `init_natural` composition, so it is the `wasm_add_atom` atom by construction. Every other placement derives in `place_z`, layer on or off. The validation order, the two new codes and the interface the palette uses are in Component 23, As built (task 13.3).
 - **D26. Decay stays off with the layer off (Req 43.7, 43.8; OD20).** Placing a radioactive element while the layer is off places it with its real identity and inert physics, and it does not decay (Req 1.5). The Inspector shows its tabulated stability with "decay is off: the subatomic layer is off" beside the canvas-first-ui Subatomic toggle. That toggle is the offer; nothing turns the layer on by itself, which keeps task 3.13's rule that no tool button changes a scene's physics.
 - **D27. The analysis is page-side and display-only (Req 44–48).** The Radiation_Analysis reads deliveries, Snapshots and Geiger hits, keeps bounded rings, and sends no Command except the Decay_Speed_Control's frame-stamped `decayScale`, which is logged and replays. The Spectrum_Readout of Phase C becomes a mode of this panel over the same photon records (OD4's UI accumulation, unchanged).
+
+Decisions added by the post-checkpoint-14 revision:
+
+- **D28. The emitter and photolysis reads are read-side only (Req 54, 56; OD32, OD33).** The emitter markers reuse the existing scene-meta read; the Photon_Rays read a new Photolysis_Record written only in `bonds::kick_pair`, the one photon-kick path, into a scratch buffer outside `state_hash`. Nothing in the forces, the integrator or the hash changes, so every golden file and manifest cell holds (Property 43). The record covers the photolysis scenes and the photon-mode Spark because both reach `kick_pair`; recomputing targets on the page is rejected, because the kernel's Fisher–Yates shuffle over the Ignition stream cannot be matched outside the kernel.
+- **D29. Visible neutrons are a page-side trail; the chamber stays honest (Req 55; OD34).** Neutrons are drawn brighter with a short trail of their recent mirrored positions, page-side. A kernel neutron track vertex is rejected: Req 34.8 keeps the track block charged-only, and the chamber view draws no neutron track because a neutron is neutral — the legend says so. The trail is in no hash.
+- **D30. The scene beam stops by a real frame-stamped Command (Req 52; OD30).** A `scene_beam_on` flag toggled by the Scene_Beam_Switch, logged and replayed on the CLI, so a session with a stopped beam reproduces bitwise (Property 6 extension). A page-side "ignore the beam's hits" filter is rejected: the CLI could not reproduce it, and the Detector_Plot's anchor needs the beam actually to stop.
+- **D31. The Nucleus_View is illustrative, view-only and drawn only while visible (Req 60, 61).** It reads the Snapshot composition and the Radiation_Store events, draws nothing while hidden, and changes no kernel state. It succeeds `renderQuarkInspector` rather than adding a second nucleon drawing. For a large A it caps the drawn nucleons within a frame budget (OD39).
+- **D32. The nucleon stays the kernel unit (Req 62; the maintainer's question).** The maintainer asked whether to "reconsider protons and neutrons as just valency quarks and stuff". The answer, recorded in Future Work item 1: drawing a nucleon as three valence quarks in a sea of gluons and quark–antiquark pairs is the right *picture* (the Nucleus_View draws it), but it is not a better *simulation unit* at this sandbox's scale. Confinement forbids a free quark: pulling one out makes new hadrons (the QCD string breaks into pions, [Bali et al. 2005](https://arxiv.org/abs/hep-lat/0505012)), so the kernel keeps the nucleon whole. A future quark edit d↔u is a β transition, already a composition op (n↔p), so quark-level editing is ordered after fusion and needs no new simulation unit. Content was rephrased for compliance with licensing restrictions.
+
+Decision added by the Bath_Read amendment:
+
+- **D33. The page shows the kernel's bath through a read-only export (Req 63; maintainer decision, 2026-12-17).** canvas-first-ui's Scene_Readout needs the bath the atoms feel. The Bath_Read returns the existing `State.bath_temp`, and a 25th Snapshot header field carries it (layout version 3, Component 33). This spec owns it because it owns the Snapshot layout (Component 9). Rejected alternatives:
+  - *A page model of the scene's ignitions* (canvas-first-ui's first design). It repeats the kernel's pulse schedule on the page, and it was already wrong for two catalog scenes.
+  - *A worker-side mirror built from the Commands the worker forwards.* The worker would still have to model the pulse's start, its restart rule and its end to follow the kernel.
 
 ## Architecture
 
@@ -3635,6 +3659,149 @@ pub fn wasm_add_atom_z(x: f64, y: f64, z: f64, vx: f64, vy: f64, vz: f64,
   - *File sizes.* No file is over its limit. The largest: `radiationAnalysisTracks.js` and `sandboxRadiationAnalysis.js` 148, `rendererTracks.js` 123, `trackText.js` 121, `trackPick.js` 109, `radiationAnalysisTracksDom.js` 108, `trackDetails.js` 93, the CSS 91. Tests: `radiation-analysis-tracks.test.js` 211, `sandboxFieldRadiation.test.js` 174. This design document, already past the docs limit, grows by this note.
   - *For task 13.23.* Property 38 can feed generated deliveries to `ingestRadiation` and check, for each picked record, that `pickDetails`' "Energy at birth" is its Particle_Birth's and that its `From` row is the `links` event whose emitted id range holds its id. For Req 47.1, `pickTrack` takes a frame from `trackFrame` over a plain 2D view, as `trackPick.test.js` builds it.
 
+### Post-checkpoint-14 revision: what is read-side only
+
+Components 27–32 add almost no kernel state. The only kernel changes are:
+
+- a `scene_beam_on` flag that the Scene_Beam_Switch Command toggles, read by `beam::scene_step` (Component 28); it is not in `state_hash`, as `decay_scale` is not, and no existing scene issues the Command, so every cell holds;
+- a read-only Photolysis_Record written in `bonds::kick_pair`, the one photon-kick path, excluded from `state_hash` and the golden output (Component 29);
+- (Bath_Read amendment) a read-only getter `wasm_get_bath_temp` of the existing `bath_temp`. It adds no State field and writes nothing (Component 33).
+
+Everything else is page-side: the deterministic-placement `decayScale` (Component 27), the emitter markers, the neutron trail and the photon rays (Component 29), the Beam_Control, the Nuclide_Population mode and the Nucleus_View (Components 30–32). The maintainer's guarantee — every hash, golden file and Start_Hash_Manifest cell unchanged, proven at checkpoint 16 — holds because the kernel's forces, integrator and `state_hash` are untouched (Property 43).
+
+### 27. Checkpoint 14 decisions, built (Req 49, 50, 51)
+
+The maintainer accepted every checkpoint 14 recommendation. Three are built here; the fourth (the scene beam) is Component 28, and the fifth (the worker step rate) is a recorded note.
+
+- **Deterministic decay speed on placement in Auto (Req 49; OD27).** Component 24's finding 1 showed that under a held Auto factor a placed ²⁹⁴Og decays at its first boundary, before Auto's next read, so the chain's outcome varied run to run. Option (b): when the Decay_Speed_Control is in Auto and a placement is a Decaying_Nuclide, the page sends a frame-stamped `decayScale` carrying that nuclide's Auto_Clock *before* the placement Command.
+  - *Where.* `src/sim/decaySpeedState.js` gains `autoForPlacement(z, n)`, called by the placement path (canvas-first-ui task 41.1's `atomPlacer.js`, and the existing `spawnAtWorld`/`addAtomZ` callers) before it sends `addAtomZ` or `addAtom`. It looks the placed nuclide up: the (Z, N) the placer sends (N from the Placement_Default record, or the natural N for Natural_Mode), and its half-life from the Nuclide_Page_Data (`nuclideFull.js`, already loaded by the control). While Auto and the nuclide is a Decaying_Nuclide, it sends `decayScale { scale: autoClock(halfLifeS) }` at the placement's frame, then the placement.
+  - *Not loaded yet (Req 49.3).* When the page data has no row for the nuclide, the page sends the placement and lets the next `decayInfo` read set Auto, as today; the decay is then the one-read-late case, not a wrong-factor race.
+  - *Keep the last factor (Req 42.5).* Unchanged when no Decaying_Nuclide is present. `autoForPlacement` sends nothing for a stable or an unmodelled nuclide.
+  - *Property 41* checks the ordering on the worker: for any placed Decaying_Nuclide, the logged `decayScale` with its Auto_Clock precedes the placement Command.
+- **First delivery sound scope (Req 50; OD28).** `sandboxAudioRadiation.js` silences the first Radiation_Delivery when `fresh` is true, where `fresh = d.epoch !== epoch || starts() !== start`. The change: the *silence* decision drops the epoch term and keeps only an audio enable (`audioStarts` rose, or audio was seen off) and a Reset mix; a new worker epoch (a scene load) while the enable count holds now sounds its first delivery. The transmutation baseline (`audioTransmuteAudio.js`) still resets on the epoch change, so a scene load does not spuriously sound a (Z, N) jump.
+  - *Reset-mix signal.* `audioMixer.js::reset()` already re-applies the defaults; it bumps a `mixResets()` counter the radiation reader adds to its enable test, so a Reset mix silences the next delivery like an enable. The budget and texture bound a first delivery that carries a burst (Req 50.3), as for any delivery.
+  - This is the one place checkpoint 14's "new: the first-delivery rule can silence a decay" finding is resolved: in atom_builder a ²⁹⁴Og placed after the ³H decayed now sounds its first α, because the load's enable is long past.
+- **Unmodelled decay branch note (Req 51; OD29).** Checkpoint 14's finding 5: ²⁸⁶Fl's Inspector line did not say that its SF 41 % is dropped and the α renormalised, though every ²⁸⁶Fl decay carries `DF_RENORMALISED`. `inspectorCompNoDecay.js` (which already writes the "will not decay" note for a nuclide with *no* modelled channel) gains a sibling line for a nuclide with a modelled *and* an unmodelled branch: it reads the page-data `modes` list (names and shares, e.g. `["A","59","SF","41"]`), names the unmodelled modes (SF, cluster emission, 2β) and their share, and states the modelled branches run scaled up ("SF 41 % not modelled here; α runs as 100 %"). It carries the Illustrative_Marker; `#inspStability`'s existing marker reason gains the OD9 renormalisation rule. The no-modelled-channel note of Req 43.4 (²⁸²Cn) is unchanged.
+- **Worker step rate accepted (checkpoint 14's second new finding).** The A/B against checkpoint 4 measured the worker's max-speed step rate on knallgas_3d (layer off) 3.3 % lower (167.6 → 162.1 steps/s, p = 0.001). No budget covers it (the isolation budget measures relative change). The maintainer accepted it; it is recorded here so a later A/B rebases against checkpoint 14, not checkpoint 4.
+
+### 28. Stoppable scene beam and detector attribution (Req 52, 53)
+
+- **Scene_Beam_Switch (Req 52; OD30).** `beam.rs::scene_step` emits the loaded scene's beam at every `every`-th frame; today nothing stops it (Component 26's Detector_Plot finding, checkpoint 14's finding 2). Add a `State::scene_beam_on: bool` (true at load) read first in `scene_step` (`if !st.scene_beam_on { return }`). The Command is `sceneBeam { on: bool }`:
+  - *Kernel.* `lib.rs::wasm_scene_beam(on)` sets the flag. It writes only that flag; it is not in `state_hash` (as `decay_scale` is not), and its effect — no beam burst — only changes future frames.
+  - *CLI.* `commands.rs` adds `Command::SceneBeam(bool)` from `{"atFrame": f, "type": "sceneBeam", "on": false}`, applied before frame f + 1, printing `[beam] frame=f on=false`.
+  - *Worker.* `simCoreControlCmds.js` gains `sceneBeam(c, cmd)`, logged frame-stamped in the Commands_File spelling (`simCore.js::LOG_FORMS`), so a session replays on the CLI.
+  - *Page.* The Beam_Control (Component 30) and a Radiation-group control stop and restart the loaded scene's beam. The Detector_Plot's SOURCE_EVENT family (`radiationAnalysisDetector.js`) gains a scene-beam stop, so stopping the beam anchors the Expected_Curve (Req 52.5).
+  - *Parity.* `scripts/parity/caseCommands.js` gains a `sceneBeam` branch and the case generator toggles it on a scene with a beam; the four legs compare as for `decayScale`. This extends Property 6; it adds no number. Existing cells hold, because no existing cell issues it (Req 52.7).
+  - *Interface for guided-labs.* The Command is `{ atFrame?, type: 'sceneBeam', on }` on the worker and the Commands_File, and `wasm_scene_beam(on)` on the Wasm_Build; a lab's `sceneBeam` step maps straight to it.
+- **Detector_Plot source attribution (Req 53; OD31).** Checkpoint 14's finding 2 and task 13.20's findings: neutron_activation's beam and the free-neutron background dominate the raw hit rate, so the plot does not follow the ¹²⁸I curve. The Detector_Plot gains a counts-from choice:
+  - *All hits* (today's behaviour), or *one nuclide's decays* attributed through the Radiation_Store `links`.
+  - *Attribution.* A charged Geiger hit carries the crossing particle's id (`geigerCount.js::GeigerHit`). The store's `links` map (task 13.17) takes a particle id to its parent event; a hit counts under a nuclide when its particle links to a Decay_Event of that (Z, N). A photon hit (id −1) has no track id, so it counts only under "all hits"; the design states this, and the neutron_activation case is charged β either way (¹n and ¹²⁸I).
+  - *Default (Req 53.2).* The curve's nuclide, so the plot that draws the ¹²⁸I curve counts ¹²⁸I's β.
+  - *Where.* `radiationDetector.js` gains an `attributedHit(hit, nuclide)` filter reading `radiationStore().links`; `radiationAnalysisDetector.js` adds the choice to the header; `radiationDetectorNuclide.js` names it. No kernel change; neutron_activation's contents are unchanged (Req 53.4).
+  - *Property 42* checks that the attributed rate counts a hit exactly when its particle links to the chosen nuclide's decay.
+  - This makes task 13.20's neutron_activation check ("after the beam stops the plot follows the ¹²⁸I curve") achievable: stop the scene beam (Req 52), count from ¹²⁸I (Req 53), and the attributed rate follows the curve against the free-neutron and beam background.
+
+### 29. Emitter markers and visible emission (Req 54, 55, 56)
+
+The maintainer's first theme: the UV lamp of `ozone` and the neutron source of `neutron_activation` have no visible origin, and neutrons are drawn faint with no track. All view-side.
+
+- **Emitter_Read (Req 54.2; finding).** The beam origin and direction are already in the scene meta (`wasm_get_scene_meta`, which the loader keeps in `SimState.activeExperimentSpec`): `ignition.pos`, `ignition.dir`, `el_a` (kind code), `mode` (spectrum) and `energy_kj` (the mono energy, or the photon energy for a photolysis). `sceneBeam.js` already reads it to draw a source disc. So the Emitter_Read reuses that read; no new kernel export is needed for the beam. For a Light_Source (a photolysis or a photon-mode Spark) the kernel has no spatial origin — the photon kick is applied along bond axes — so the lamp is drawn at a page-chosen placement (the box edge toward the reacting gas) and its wavelength comes from the scene meta's ignition energy (ozone 984 kJ/mol → 121.6 nm, `hc/E`).
+- **Emitter_Marker (Req 54.1, 54.3, 54.4; OD32).** `rendererRadiation.js` and a new `src/sim/emitterMarker.js` draw a labelled marker at each scene source: a beam gets an arrow from its origin along its direction with a label (kind, energy, source name — "Thermal neutrons · 25 meV · moderated source"); a Light_Source gets a lamp glyph with its wavelength ("UV lamp · 121.6 nm"). The Lab_Gallery and the catalog card text (`experimentCatalogSubatomic.js`, `experimentCatalogPhaseA2.js` for ozone) gain a sentence naming where the light or the beam comes from. A Light_Source marker draws whether the layer is on or off (Req 54.4), because photolysis scenes keep the flag off; a beam marker follows the Radiation overlay's 40 % dim while the layer is off, as the placed sources do.
+- **Visible neutrons in flight (Req 55; OD34, D29).** `rendererParticles.js` draws a neutron as a brighter ring (not the 40 % faint one) with a short fading trail from a page-side ring of its recent mirrored positions by id (`src/sim/neutronTrail.js`). Thermal neutrons (3.3 pm a frame) drift visibly and leave a readable trail; a fast Am-Be neutron (42 nm a frame) flashes across, as it must. The Cloud_Chamber_View draws no neutron track (Req 34.8 is unchanged), and `rendererTracksLegend.js` adds "neutrons: neutral, no track". The trail is page-side and in no hash (Req 55.3).
+- **Photon rays from light sources (Req 56; OD33, D28).**
+  - *Photolysis_Record.* `bonds::kick_pair(st, i, j, …)` is the one path both `inject_photolysis` (ozone, knallgas_3d_ign, h2_cl2) and `inject_photon` (the Spark photon mode of knallgas, knallgas_3d, h2_f2, and the Spark tool) call. A read-only record of the kicked (i, j) slots is written there into `st.tracks` beside the births (`PhotolysisHit`, `[i, j]`, a small fixed buffer), cleared each frame like the births, and sealed by `tracks::end_frame`. `state_hash` is FNV over positions, velocities and element ids, so the record is invisible to it; the golden output and the manifest cells hold (Property 43). `get_photolysis_hits()` and `wasm_photolysis_len()` export it; the CLI prints `PH\tframe\ti\tj` only with a flag, so no golden entry moves.
+  - *Delivery.* `simCoreEvents.js` collects the record after a step, as it collects births, and `radiationDelivery` carries a `photolysis` block (slot pairs translated to page ids). It rides the existing Track_Delivery (Req 56.5).
+  - *Rays.* `rendererTracks.js` draws a Photon_Ray from the Light_Source Emitter_Marker to each kicked atom at the firing frame, coloured by `particlePalette.js` for the photon energy (ozone's 121.6 nm UV in the UV palette), fading like the other rays.
+  - *Property 44* checks the record equals the kicked pairs across the CLI, the Wasm_Build and the worker; *Property 43* that the reads change no state.
+
+### 30. Beam_Target scene and Beam_Control (Req 57, 58)
+
+The maintainer's second theme: "sending things into the beam … high energy particles making real changes to the makeup of the matter they hit over time".
+
+- **Modelled kinds (finding; OD36).** `capture::captures()` is true only for Neutron and Proton; `beam::emit` accepts only Neutron and Proton. So the beam offers thermal neutrons, Am-Be neutrons and a proton beam (captured only above the Coulomb_Barrier, Req 32). α-induced reactions are not modelled and are recorded as deferred (Req 57.5, Future Work item 3's machinery).
+- **The scene (Req 57; OD35).** `scenes.rs` `beam_target`: `subatomic: true`, an empty target zone (a periodic box with no atoms at load, `Geometry::Fill` over an empty component list, as a Fill scene with zero components), and a steady collimated `Ignition::Beam` — a thermal-neutron beam with a non-zero direction across the zone, `every` chosen for a visible steady rate — with its Emitter_Marker.
+  - *Clocks.* The catalog entry has **no** `decayClock` record, so OD19's page rule selects **Auto** on load (Req 57.2). `SCENE_LAYERS` sets `{ decay_scale: 1.0, range_scale: Some(0.0), xs_scale: Some(1e8) }`: the kernel loads at factor 1 and Auto takes over on the first `decayInfo` read; the Cross_Section_Scale ×10⁸ makes captures happen within seconds (as neutron_activation); the medium off lets the free β and protons leave the box.
+  - *What the user does.* Place any element into the beam with Z_Placement (the 118-element palette, canvas-first-ui task 41; the Place tool's elements until then) and watch captures, transmutations and decays. The scene adds no new physics, so Properties 6, 11, 25 and 40 cover it; it needs no property of its own.
+  - *Catalog, gallery, cells (Req 57.6).* `experimentCatalogSubatomic.js` entry under "Atoms & nuclei" with the Emitter_Marker text and the crossSection marker; a Lab_Gallery card; `capture-start.js --check --add-new` adds its cells (a near-empty scene, so few) and changes none.
+- **Beam_Control (Req 58; OD36).** A Radiation-group control for the scene beam: its on/off is the Scene_Beam_Switch (Component 28); its aim reuses the Radiation tools' beam aim; and its kind and energy presets, offered only for the modelled kinds, drive the beam. Changing the kind or energy stops the scene beam (Scene_Beam_Switch off) and runs the chosen beam from the page through the existing `emitNucleon` path (`radiationNucleons.js`, the Neutron_Source machinery) along the aim, so no new reconfigure-the-scene-beam Command is needed. `src/pages/sandbox/sandboxFieldBeamControl.js` holds it.
+- **Interface for guided-labs and canvas-first-ui.** A lab loads `beam_target` and drives the beam with the Scene_Beam_Switch and `emitNucleon`; the palette (canvas-first-ui task 41) places elements through `addAtomZ`, which Auto's `autoForPlacement` (Component 27) precedes with the right `decayScale`.
+
+### 31. Nuclide_Population mode (Req 59)
+
+A fourth mode of the Radiation_Analysis (beside Energy, Detector, Tracks, Spectrum), so the user can read "what the beam made".
+
+- *Files.* `src/sim/nuclidePopulation.js` (pure: the time-series accumulator), `radiationAnalysisPopulation.js` (the mode's `mount`), `radiationAnalysisPopulationDom.js` (markup, legend) and `radiationPopulationDraw.js` (the canvas), added to `radiationAnalysisModes.js::MODES` and the tab list in `radiation-analysis.js`.
+- *Sampling (OD37, OD26).* The mode's `mount` reads each mirrored Snapshot's compositions while the tab shows (the session's `tick`), counting atoms by (Z, N). It keeps a bounded time series (a ring of samples, each a map of nuclide → count), appended at most a few times a second. While the tab is hidden the mode is not mounted, so no sampling and no buffer (OD26, as the other modes). The Snapshot already carries z, n, ne per atom, so no kernel read is added.
+- *Draw.* A stacked area or line chart of the most populous nuclides over the window, each in its element colour, with a legend and the Illustrative_Marker on the Cross_Section_Scale and Decay_Clock that shaped the run (Req 59.3). The nuclide names come from `nuclideFull.js` as elsewhere.
+- *Property 45* checks that each sampled Snapshot's population count of a nuclide equals the atoms of that composition, and that nothing accumulates while hidden.
+
+### 32. Nucleus_View and the nucleon/quark zoom (Req 60, 61, 62)
+
+The maintainer's third theme: "a better visualization of the atom internals as the user messes with the subatomic buttons", building toward quark-level play "after we get fusion".
+
+- **Where it builds from (finding).** `inspectorAtom.js::renderQuarkInspector` already draws nucleons with uud/udd triplets on `#quarkCanvas` in the Developer_Drawer and reads "Zp + Nn = 3A quarks". The Nucleus_View is its successor: the same idea, in the Inspector composition section, animated, and zoomable.
+- **Layout (Req 60.1, 60.10).** `src/sim/nucleusLayout.js` (pure) packs Z + N nucleon markers in a projected sphere of radius R = 1.2·A^⅓ fm (A = Z + N), scaled to the panel; protons and neutrons are distinguished by colour (the renderQuarkInspector palette). It draws exactly Z proton and N neutron markers (Property 46). `src/sim/nucleusView.js` (canvas) and `nucleusViewAnim.js` (the transitions) render it; `inspectorCompPanel.js` mounts it in `#inspComp`, and a control enlarges it into a Floating_Panel (`nucleus-view` panel, Req 60.2).
+- **Animated transitions (Req 60.3, 60.4).** The view subscribes, while visible, to the selected atom's Composition_Events and Decay_Events through the Radiation_Store (`links`, the event list) and to the Snapshot (Z, N) diff for the selected id:
+  - an added p or n flies in from the edge;
+  - an α leaves as a 2p2n cluster;
+  - a β⁻ flips one neutron to a proton, drawing d → u with a W⁻ → e⁻ + ν̄ sketch; β⁺ and EC do the reverse (p → n, W⁺ → e⁺ + ν, or EC);
+  - a γ or isomeric transition flashes;
+  - a capture draws the incoming nucleon merging, and an Unbound_Breakup the shed nucleons leaving.
+- **Nucleon zoom (Req 61).** Tapping a nucleon zooms in (`nucleusZoom.js`) to show its three Valence_Quarks with colour charges (uud for a proton, udd for a neutron), Gluon_Flux lines between them, and Sea_Quark pairs that appear and vanish with zero net flavour. A mass note states the valence quark rest masses are about 1 % of the nucleon mass and the rest is the gluon-field and sea energy, citing PDG: [u ≈ 2.16 MeV, d ≈ 4.70 MeV](https://pdg.lbl.gov/2024/tables/rpp2024-sum-quarks.pdf) (ū 2.16, d̄ 4.70 MeV, M̄S at 2 GeV), proton 938.272 MeV, neutron 939.565 MeV; the "about 1 %" matches the [lattice-QCD proton mass decomposition](https://arxiv.org/abs/1808.08677) (valence quark masses a few MeV of 938). Content was rephrased for compliance with licensing restrictions. Property 47 checks the flavour content and the zero-net sea pairs.
+- **Counts, accessibility, markers (Req 60.5, 60.6, 61.6).** The count line "Z p (uud) + N n (udd) = 3A valence quarks" (as `renderQuarkInspector`). Reduced_Motion stills the orbit, the sea pairs and the flux (the view reads `matchMedia('(prefers-reduced-motion)')`). The Illustrative_Marker names the drawing as a teaching picture, not a simulation.
+- **Draw only while visible, and the perf budget (Req 60.7, 60.8; OD39).** The view mounts and unmounts with the Inspector section and the Floating_Panel, so it computes and draws nothing while hidden. For a large A (²⁹⁴Og, 294 nucleons) it draws all nucleons up to a cap and then a representative packed shell within a stated per-frame budget, so the panel stays within the render budget (OD39).
+- **Developer_Drawer (Req 61.7; OD38).** The drawer's `#quarkCanvas` is pointed at the Nucleus_View (one implementation); `renderQuarkInspector` is replaced by the view's render, and `inspectorMolecule.js::renderInspectors` calls the view. The drawer keeps its box and its summary.
+- **Phase E roadmap (Req 62; D32; Future Work item 1).** The roadmap orders quark-level editing after fusion, maps d↔u to a β composition op (n↔p), and keeps the nucleon as the kernel unit because of confinement; the Future Work section states the answer to the maintainer's "valence quarks plus stuff" question. View-only: no kernel, worker or Wasm change (Req 60.9, Property 43).
+
+### 33. Bath_Read for the canvas-first-ui Scene_Readout (Req 63; D33)
+
+canvas-first-ui round 3 shows the bath temperature in its Scene_Readout and in the Scene_Panel's bath label (its Requirements 53 and 54, design §45). The Snapshot carried no bath, so its first design modelled the scene's ignitions on the page, and that model is wrong in two scenes. The maintainer chose (2026-12-17) to show the kernel's value through a small read-only export. This spec builds it in task 15.23, the first task of group 15.
+
+**What the kernel stores (findings, `physics/types.rs`, `physics/ignition.rs`, `scenes.rs`).**
+- *The Bath_Target.* `State.bath_temp` is the scene-wide thermostat target. `ignition::set_bath_temp` writes it and the O-step target `atoms[b + 13]` of every active slot except `drag_slot`. Its writers are:
+  - the scene load: `def.bath_temp` from `scenes.rs`, and in the CLI also the JSON loader and `--bath`;
+  - `set_bath`, behind `wasm_set_bath` and the Commands_File `bath` event. It also ends an active pulse (`pulse_end = u64::MAX`);
+  - `start_thermal_pulse`, behind `Ignition::ThermalPulse`, which `SceneDef::fire_ignition` fires at the catalog frame (the worker's `sparkAt`, the CLI `--spark`). It saves the current bath in `pulse_restore_temp`, sets `pulse_end = frame_count + frames` and sets the pulse temperature. A pulse fired while one is active restarts the window and keeps the first restore temperature;
+  - `apply_ignition_schedule`, at the start of `step_frame_inner`, which sets the Bath_Target back to `pulse_restore_temp` once `frame_count >= pulse_end`.
+- *methane_burn_3d.* `ThermalPulse { start: 10, frames: 2000, temp_k: 3000 }` over a 1500 K scene bath: the Bath_Target is 1500 K, then 3000 K for 2000 frames from frame 10, then 1500 K again. The page never sees the change, because no Command carries it.
+- *peroxide_decomp.* `Ignition::Thermal { temp_k: 450 }` over a 220 K scene bath. `fire_ignition` sends a Thermal_Ignition to `inject_energy` as a discharge, so the Bath_Target stays at 220 K. The page's `experimentSync.js::syncSceneState` moves `SimState.targetBathTemp` and the slider to 450 K without sending a `bath` Command, which is where the 450 K comes from. canvas-first-ui task 45.2 removes that branch.
+- *Per-atom targets.* `atoms[b + 13]` differs from `bath_temp` for a dragged atom, which keeps its old target, and for an atom placed with its own `t_eff` (`wasm_add_atom`, `wasm_add_atom_z`) until the next `set_bath_temp`. The Bath_Read reports the scene-wide Bath_Target, not a per-atom target.
+- *Hash.* `state_hash` is FNV over positions, velocities and element ids and does not read `bath_temp`. The Bath_Target reaches the trajectory only through the O step.
+
+**The reported value (Req 63.1, 63.6–63.10).** The Bath_Target `State.bath_temp`, in kelvin, as it stands when the Sim_Worker writes the Snapshot, which is after the frames it stepped since the last one. So:
+- methane_burn_3d reads 1500 K until the pulse fires at frame 10, 3000 K through the pulse's window, and 1500 K after it;
+- peroxide_decomp reads 220 K before and after its ignition;
+- after a `bath` Command it reads that Command's temperature, and a pulse that the Command ended does not restore its old temperature.
+
+**Export (Req 63.1, 63.11).** `lib.rs::wasm_get_bath_temp() -> f64` is `STATE.with(|s| s.borrow().bath_temp)`, beside `wasm_set_bath`. The maintainer's example name was `wasm_bath_temp`; the `wasm_get_` prefix follows `wasm_get_decay_scale`, `wasm_get_cross_section_scale` and `wasm_get_subatomic`. It borrows immutably, writes nothing and adds no State field, so `state_hash`, the Golden_Test and every Start_Hash_Manifest cell stay unchanged (Property 48). The `wasm_api` module compiles for wasm32 only, so the Rust tests read `st.bath_temp` directly, and the node tests call the getter on the vendored Wasm_Build.
+
+**Snapshot field (Req 63.2, 63.3, 63.5).** The 24 header slots 0–23 are all in use (Component 9; tasks 1.13 and 3.27 took the last free ones), so the field needs a 25th slot.
+- *Layout.* `H.BATH_T = 24` holds the Bath_Target in K as a float64. `HEADER_LEN` becomes 25 and `VERSION` becomes 3. `HEADER_LEN_V2 = 24` stays the header length of a version-1 or version-2 Snapshot, and `headerLen(version)` returns the one that applies. `snapshotLenV1` keeps the version-1 length, and `snapshotLen` gives the version-3 length, one float longer than before.
+- *Decode.* `decodeSnapshot` reads `H.VERSION` first, which is index 20 in every version, and then reads the blocks from `headerLen(version)`. A version-3 Snapshot gives `bathTemp`. A version-1 or version-2 Snapshot gives `bathTemp` NaN and decodes every other field as before (Req 5.2).
+- *Why the version changes.* Tasks 1.13 and 3.27 kept version 2 because they used free header slots or appended blocks, so an older reader still read every field it knew. A longer header moves every block by one float, so the reader must know which header it has.
+- *Rejected: a one-float block after the Photon_Rays.* It would keep version 2, but a scalar after variable-length blocks needs a header count to be found, and no header slot is free for that count.
+- *Rejected: an Observable `OBS_BATH_T`.* It also grows a block (`OBS_LEN` 12 → 13 in the kernel and the page). The Observables are per-frame measurements and the Bath_Target is a setting. The CLI's `--obs` rows would change too.
+- *Size.* One float64 more per Snapshot.
+
+**Worker (Req 63.2, 63.5).** `simCoreSnapshot.js::gather` calls `wasm.wasm_get_bath_temp?.()` once per Snapshot, and `fillHeader` writes the value into `H.BATH_T`, or NaN when the vendored Wasm_Build has no getter.
+
+**Page (Req 63.4, 63.5).** `wasmBridgeMirror.js::mirrorScalars` sets `SimState.kernelBathTemp = snap.bathTemp` on every Snapshot, and `src/store/SimState.js` declares it with the default NaN. `SimState.bathTemp` and `SimState.targetBathTemp` stay the page's control values: what the page last sent, or the scene's at load. Only displays read `kernelBathTemp`.
+
+**CLI print (Req 63.12; decision: none).** No CLI line is added. The CLI_Harness and the Wasm_Build run the same `ignition.rs` and `set_bath` code on the same logged Commands. With the Thermostat on, the Bath_Target feeds every O step through `atoms[b + 13]`, so a divergence shows in the state hash that the Parity_Gates already compare. With γ = 0 the Bath_Target has no effect on the trajectory, so there is nothing for parity to catch. A printed line would add an output format that nothing reads. If a diagnosis needs one later, a flag-gated line like `--photolysis`'s `PH` lines keeps the golden output unchanged.
+
+**Interface for canvas-first-ui (Req 63.13).**
+
+| Part | Name | Value |
+|---|---|---|
+| Wasm export | `wasm_get_bath_temp() -> f64` | the Bath_Target `State.bath_temp`, in K; writes nothing |
+| Snapshot field | `H.BATH_T`, index 24 of the 25-float header, layout version 3 (`simProtocolLayout.js`) | float64, K; NaN when the vendored Wasm_Build has no getter |
+| Decoded field | `snap.bathTemp` (`simProtocolDecode.js::decodeSnapshot`) | K; NaN for a version-1 or version-2 Snapshot |
+| Page mirror | `SimState.kernelBathTemp` (`wasmBridgeMirror.js::mirrorScalars`) | K; NaN until the first version-3 Snapshot |
+
+canvas-first-ui task 45 reads `SimState.kernelBathTemp` for the Scene_Readout's Bath line and the Scene_Panel's `#labelTemp`, and keeps no page model of a pulse. It confirms that task 15.23 has landed before it starts.
+
+**Property 48** checks that every Snapshot carries the Bath_Target across a Thermal_Pulse, a `bath` Command and peroxide_decomp's load, and that the read changes nothing.
+
 ## Data Models
 
 ### KernelConfig and State additions
@@ -3679,6 +3846,7 @@ Atom_Capacity for the new per-atom buffers follows the current `MAX_ATOMS` sizin
 - Radiation_Particle block: `nParticles` in the header, then `[kind, x, y, z, ke]` per particle.
 - `snapshotLen(nAtoms, nBonds, nTrans, nEvents, nParticles)` extended. Version-1 decode path kept.
 - Checkpoint 2: the particle record is `[id, kind, x, y, z, ke]`, followed by the track-vertex block (`H.N_TRACK_VERTS`, stride 6) and the Photon_Ray block (`H.N_PHOTON_RAYS`, stride 8), as Component 9 describes; the composition flags gain bit 32 `ESTIMATED`.
+- Bath_Read amendment (task 15.23, Component 33): layout version 3. The header grows to 25 floats with `H.BATH_T = 24`, the Bath_Target in K. Every block after the header moves by one float. `HEADER_LEN_V2 = 24` and `headerLen(version)` keep the version-1 and version-2 decode paths, which give `bathTemp` NaN.
 
 ### Reference tables (JSON → Rust include; Req 7)
 
@@ -3733,6 +3901,19 @@ Atom_Capacity for the new per-atom buffers follows the current `MAX_ATOMS` sizin
 - *Worker read.* `decayInfo` → `{ scale, shortest: { halfLifeS, nuclide, count } | null }`.
 - *Page data.* `src/data/elementsAll*.js` records gain `place: { n, a, reason }` (Component 25). `ui.audio` gains the `radiation` level. Nothing else is persisted: the Decay_Speed_Control mode, the histogram window and the Track_Index are per session.
 - *Page rings* (allocated on first use, never resized): the birth ring (65 536 × 4 numbers), `links` (8192 ids), the Track_Index (4096 ids × at most 256 vertices), the event list (50), the detector bins (120).
+
+### Post-checkpoint-14 additions
+
+- *Kernel State.* `scene_beam_on: bool` (true at load; the Scene_Beam_Switch toggles it, read by `beam::scene_step`). `tracks.photolysis: [u16; MAX_PHOTOLYSIS × 2]` with `n_photolysis` (the kicked slot pairs of the frame, written in `bonds::kick_pair`, cleared and sealed like the births). Neither is in `state_hash`.
+- *New wasm exports.* `wasm_scene_beam(on: bool)`, `get_photolysis_hits()`, `wasm_photolysis_len()`. No emitter export is added; the beam origin and direction are already in the scene meta (`wasm_get_scene_meta`).
+- *Commands.* The worker and Commands_File `sceneBeam { atFrame?, on }` (Scene_Beam_Switch), logged frame-stamped. No other Command is added: a placement into Auto sends the existing `decayScale` ahead of the existing `addAtomZ`/`addAtom`.
+- *Radiation_Delivery.* Extended with `photolysis: Uint16Array` and `nPhotolysis` (slot pairs translated to page ids), posted on a frame that kicked any. The CLI prints `PH\tframe\ti\tj` only with a flag, so no golden entry moves.
+- *Page data and persistence.* Nothing new is persisted. The Nuclide_Population time series, the Nucleus_View animation state, the neutron trail ring and the Beam_Control choice are per session.
+- *Page rings* (allocated on first use): the neutron trail (a few positions per live neutron id), the Nuclide_Population series (a bounded ring of per-nuclide counts).
+- *Bath_Read amendment (task 15.23).*
+  - Kernel: the export `wasm_get_bath_temp() -> f64`, reading the existing `State.bath_temp`. No State field is added.
+  - Snapshot: `H.BATH_T = 24`, `HEADER_LEN` 25, `VERSION` 3, decoded as `snap.bathTemp` (K, NaN before version 3).
+  - Page: `SimState.kernelBathTemp` (K, default NaN), written only by the Snapshot mirror. Nothing is persisted and no Command is added.
 
 ## Correctness Properties
 
@@ -3998,6 +4179,65 @@ The prework for Requirements 36–48 found eleven universal statements once redu
 
 **Validates: Requirements 43.3**
 
+### Post-checkpoint-14 revision
+
+The prework for Requirements 49–62 found seven universal statements. The Scene_Beam_Switch parity (52.6) extends Property 6 and adds no number. The Beam_Target scene (57) adds no physics, so Properties 6, 11, 25 and 40 cover it. The view-only guarantee of Requirements 54, 55 and 60 is one hash-unchanged property (43). The rest are the checkpoint-14 decisions, the attribution, the records, the population count, and the nucleus and quark drawing.
+
+### Property 41: A placement into Auto sets the nuclide's clock first
+
+*For any* Decaying_Nuclide placed while the Decay_Speed_Control is in Auto, the frame-stamped `decayScale` Command that carries that nuclide's Auto_Clock is logged at a frame no later than the placement Command's frame, and no `decayScale` is sent for a stable or an unmodelled placed nuclide.
+
+**Validates: Requirements 49.1, 49.5**
+
+### Property 42: The detector's attributed rate follows one nuclide's decays
+
+*For any* sequence of detected Geiger hits and Radiation_Deliveries, with the counts-from choice set to a Nuclide, the Detector_Plot counts a hit exactly when the hit's Radiation_Particle links through the Radiation_Store to a Decay_Event of that Nuclide, and the all-hits choice counts every detected hit.
+
+**Validates: Requirements 53.3, 53.5**
+
+### Property 43: The emitter, photolysis and nucleus reads change no state
+
+*For all* scenes, seeds, presets and frame counts, reading the Emitter_Read, the Photolysis_Record and the Nucleus_View's composition leaves the final state hash, the Decay_Log, the Composition_Events and the standard output bitwise equal to a run that does not read them, and equal to the Start_Hash_Manifest and the Golden_Test recorded before this revision.
+
+**Validates: Requirements 54.5, 55.3, 56.2, 60.9**
+
+### Property 44: The photolysis record lists exactly the kicked slots
+
+*For any* photolysis scene or photon-mode ignition, the Photolysis_Record of each frame lists exactly the atom-slot pairs that `bonds::kick_pair` kicked that frame, in kick order, and the record delivered to the page through the Radiation_Delivery equals, bit for bit, the pairs the CLI_Harness prints for the same inputs (with each slot translated to its page id).
+
+**Validates: Requirements 56.1, 56.6**
+
+### Property 45: The Nuclide_Population counts each atom's nuclide once
+
+*For any* sampled Snapshot, the Nuclide_Population count of a Nuclide equals the number of atoms whose composition is that Nuclide in that Snapshot, the counts over all nuclides sum to the atom count, and no sample is taken while the mode is hidden.
+
+**Validates: Requirements 59.1, 59.2, 59.4**
+
+### Property 46: The Nucleus_View draws the composition's nucleons
+
+*For any* composition (Z, N), the Nucleus_View draws exactly Z proton markers and N neutron markers, packed within a projected sphere of radius 1.2·(Z + N)^⅓ fm, and draws nothing while hidden.
+
+**Validates: Requirements 60.1, 60.7, 60.10**
+
+### Property 47: The nucleon zoom shows the right quarks and neutral sea pairs
+
+*For any* nucleon, the zoom shows three Valence_Quarks whose flavours are uud for a proton and udd for a neutron, and every Sea_Quark pair it draws has zero net flavour (a quark and its antiquark of the same flavour).
+
+**Validates: Requirements 61.2, 61.8**
+
+### Bath_Read amendment
+
+The prework for Requirement 63 found one universal statement. Every Snapshot carries the Bath_Target the kernel holds when the Snapshot is written, under any session, and the read is read-only; both are checked by one test. The end of a pulse's window (63.7) and peroxide_decomp's Thermal_Ignition (63.10) are fixed scene facts, checked by examples in task 15.23, and peroxide_decomp is also in the property's scene set. The Golden_Test and Start_Hash_Manifest half of 63.11 is an integration check. Property 43 is unchanged.
+
+### Property 48: Every Snapshot carries the kernel's bath target, and reading it changes nothing
+
+*For any* scene drawn from methane_burn_3d, peroxide_decomp and small Scene_Catalog scenes, any frame count up to 40, and any session of frame-stamped `bath` Commands and scene ignitions (fired at the catalog frame by the load, or by a `spark`), run through the Sim_Worker core on the vendored Wasm_Build:
+- every Snapshot's `bathTemp` equals `wasm_get_bath_temp()` read in the same state;
+- that value equals the target model: the scene's `bath_temp`, then a Thermal_Pulse's `temp_k` once the pulse fires, and the temperature of the last `bath` Command once one is applied, which also ends a pulse. A Thermal_Ignition leaves the scene's `bath_temp`, so peroxide_decomp reads 220 K and never 450 K;
+- calling `wasm_get_bath_temp()` at any frame leaves `state_hash` unchanged.
+
+**Validates: Requirements 63.2, 63.6, 63.8, 63.9, 63.11, 63.14**
+
 ## Error Handling
 
 - **Invalid composition operation.** `apply_op` validates before mutating; on `ZBelowOne`, `NNegative`, `NeNegative`, `NoNuclide`, or `BadSlot` it returns the error and leaves the atom unchanged (Property 4). `wasm_tickle` returns the code; the Inspector disables a button that would be invalid for the selected atom.
@@ -4021,6 +4261,10 @@ The prework for Requirements 36–48 found eleven universal statements once redu
   - *Unknown parent or nuclide.* A birth with no linked event shows as "source or beam". A Full_Tier row the page data cannot name (data still loading) shows its (Z, N), and the label fills in when the Nuclide_Page_Data arrives (Req 26.8).
   - *Audio failures.* With no Web Audio, or a context that throws, the radiation audio does nothing and warns once, as the engine does. A voice that cannot start is counted as dropped.
   - *Auto with nothing decaying.* The kernel read returns `[0, −1, 0]`, and Auto keeps the factor (Req 42.5). An Auto_Clock outside [1, 10³⁰] is clamped, and the control shows the clamp.
+- **Bath_Read amendment (task 15.23).**
+  - *An older Snapshot.* A version-1 or version-2 Snapshot is decoded with its 24-float header and gives `bathTemp` NaN (Req 63.3, 63.5). Every other field decodes as before.
+  - *A stale vendored Wasm_Build.* With no `wasm_get_bath_temp`, the worker writes NaN into `H.BATH_T` and goes on. The page mirrors NaN, and canvas-first-ui's readers show "–" rather than a page estimate.
+  - *A non-finite Bath_Target.* `set_bath` takes any value the page sends. The field carries whatever the kernel holds, and the readers treat a non-finite value as no value.
 
 ## Testing Strategy
 
@@ -4050,6 +4294,12 @@ The prework for Requirements 36–48 found eleven universal statements once redu
   - *Histogram integration.* The reference spectra of Component 26, from 1–3 kernel runs per scene through the worker (Req 45.8).
   - *Kernel.* `tests/superheavy_chain.rs` for the chain, and the scene and catalog tests. `single.rs` for `--births` and the `[add]` line. `commands.rs` for the `addAtom` entry. `alloc.rs` for the births and `place_z`.
   - *Regression.* The Golden_Test, `capture-start.js --check` (the existing cells unchanged, 132 new cells), `parity-presets.js baseline` and the 15 Gate_Tests.
+- **Bath_Read amendment (tasks 15.23, 15.24).**
+  - *Property 48.* `src/sim/simCoreBath.test.js` (fast-check, 100 runs, kernel state through the Sim_Worker core on the vendored Wasm_Build, as Property 34's `decaySpeed.test.js` is), tagged `Feature: subatomic-expansion, Property 48: Every Snapshot carries the kernel's bath target, and reading it changes nothing`.
+  - *Kernel examples* (`tests/ignition.rs`, native, so the whole 2000-frame window runs fast). methane_burn_3d's `st.bath_temp` is 1500 K before frame 10, 3000 K inside the pulse's window and 1500 K after it (Req 63.6, 63.7). A `set_bath` inside the window survives the window's end (Req 63.9). peroxide_decomp stays at 220 K before and after its ignition (Req 63.10).
+  - *Protocol examples* (`simProtocol.test.js`). The 25-float version-3 header with distinct indices below `HEADER_LEN`, `bathTemp` from a version-3 Snapshot, and a version-2 and a version-1 Snapshot decoding every other field as before with `bathTemp` NaN (Req 63.3, 63.5). The hand-built Snapshots of `inspector-composition.test.js` and `inspector-ionization.test.js` follow the new header.
+  - *Worker examples* (`simCoreSnapshot.test.js`). peroxide_decomp past frame 10 reads 220 K. methane_burn_3d reads 1500 K before frame 10, 3000 K once its pulse fires, and a `bath` Command's value after that Command. A fake `wasm` without the getter writes NaN (Req 63.2, 63.4, 63.5).
+  - *Regression.* The Golden_Test and `capture-start.js --check`, with every existing cell unchanged (Req 63.11).
 
 ### Dual approach
 
@@ -4130,11 +4380,30 @@ Open decisions added after checkpoint 4. Each has a recommended default that the
 - **OD25. One Radiation_Channel.** *Default:* the particle voices, textures, motifs and transmutation sounds share the `radiation` channel, with two own budgets. *Alternative:* a separate `transmute` channel. *Reason:* the mixer has ten rows already, and the maintainer asked for one radiation channel. A split can follow from the clips if he wants the transmutations without the particles.
 - **OD26. Analysis work while closed.** *Default:* none while the panel is closed and the chamber view is off. The histogram and the plot start empty when opened. *Alternative:* always accumulate in the background. *Reason:* no cost for users who never open it. The Detector_Plot's 120 s history is the one thing lost, and a detector placed after opening fills it.
 
+Open decisions added after checkpoint 14. Each has a recommended default that task group 15 builds; checkpoint 16 can revise any of them without reworking the group.
+
+- **OD27. A placement into Auto and the race (Req 49; checkpoint 14 finding 1, option (b)).** *Default:* when Auto is on, send the placed nuclide's Auto_Clock as a frame-stamped `decayScale` ahead of the placement, from the page data's half-life, so the decay is deterministic. *Alternatives:* (a) keep the "nearly instant" decay of Component 24's finding; (c) have Auto fall back to a factor of 1 once no Decaying_Nuclide is left, which changes Req 42.5. *Reason:* (b) is the only option that makes the outcome reproducible without weakening Req 42.5; the half-life is already in the Nuclide_Page_Data the control loads.
+- **OD28. First-delivery silence scope (Req 50).** *Default:* silence only on an audio enable and a Reset mix; a scene load while audio is on sounds its first delivery, with the budget and texture bounding any burst. *Alternatives:* keep silencing every first delivery (today, which drops a loaded scene's first decays); silence on every worker epoch. *Reason:* the maintainer wants a radioactive scene loaded with sound on to be heard at once; the burst guards already cap a loud first frame.
+- **OD29. Unmodelled-branch note (Req 51).** *Default:* an Inspector line naming the unmodelled share and that the modelled branches are scaled up, with the Illustrative_Marker ("SF 41 % not modelled here; α runs as 100 %"). *Alternatives:* a tooltip only; an annotation on the Energy_Histogram line. *Reason:* the Inspector is where the user reads a nuclide's stability, and checkpoint 14's finding 5 asked for the note there; it extends the ²⁸²Cn "will not decay" note.
+- **OD30. Scene-beam stop mechanism (Req 52).** *Default:* a frame-stamped `sceneBeam { on }` Command toggling `st.scene_beam_on`, logged, taken by the CLI, with parity, and a Radiation-group control. *Alternatives:* a page-side filter that ignores the beam's hits (the CLI cannot reproduce it, and the plot's anchor needs the beam to stop); a per-scene "beam off after N frames" baked in. *Reason:* a real Command keeps CLI/Wasm/Worker parity and lets the Detector_Plot anchor on the stop; guided-labs can drive it too.
+- **OD31. Detector counts-from (Req 53).** *Default:* a counts-from choice between all hits and one nuclide's decays attributed through the Radiation_Store links, defaulting to the curve's nuclide. *Alternatives:* always all hits (today, which the beam and the free-neutron background swamp); always the chosen nuclide. *Reason:* the maintainer wants the plot to follow the curve's nuclide, and the attribution is already available through the store's `links`.
+- **OD32. Emitter marker source (Req 54).** *Default:* reuse the scene-meta read for the beam origin and direction (already exported), and for a Light_Source draw a page-placed lamp with its wavelength from the scene-meta ignition energy. *Alternatives:* a new kernel export of a light-source origin (the kernel has none — photolysis kicks along bond axes); hardcode each scene's marker on the page. *Reason:* the beam origin is already a read-only export, and a photolysis has no spatial origin to export, so the lamp placement is honestly a drawing choice.
+- **OD33. Photolysis-target record (Req 56).** *Default:* record the kicked slots in `bonds::kick_pair`, the one photon-kick path, into a scratch buffer outside `state_hash`, delivered with the Radiation_Delivery. *Alternatives:* recompute the targets on the page from the Snapshot (cannot match the kernel's Fisher–Yates shuffle over the Ignition stream); a neutral-kind track vertex (mixes a neutral into the charged-only track block). *Reason:* one write in the shared path covers every photon-kick scene and the Spark tool, and the scratch record touches no hash.
+- **OD34. Visible neutron trail (Req 55).** *Default:* draw neutrons brighter with a short page-side trail of recent positions; the chamber view keeps no neutron track. *Alternatives:* a kernel neutron track vertex (violates Req 34.8); the current faint ring with no trail. *Reason:* the maintainer wants to follow a neutron to its target, and a page-side trail needs no kernel change and keeps the chamber honest.
+- **OD35. Beam_Target scene contents (Req 57).** *Default:* an empty target zone (no atoms at load) with a steady collimated thermal-neutron beam, and the user places elements. *Alternatives:* seed it with a sample element; several preset targets. *Reason:* an empty zone lets the player choose what to irradiate, which is the maintainer's "sending things into the beam"; a seeded target is one tap away through the palette.
+- **OD36. Beam_Target offered kinds (Req 57, 58).** *Default:* thermal neutron, Am-Be neutron and proton presets (the kinds the kernel captures), with α-induced reactions deferred. *Alternatives:* neutron only; an α beam that is drawn but does nothing (misleading). *Reason:* `capture::captures()` and `beam::emit` model only neutron and proton, so offering α would show a beam that never changes the target.
+- **OD37. Nuclide_Population sampling (Req 59).** *Default:* sample each mirrored Snapshot's compositions while the mode is shown, no work while hidden (OD26). *Alternatives:* sample every Radiation_Delivery; a kernel population export. *Reason:* the Snapshot already carries every atom's (Z, N), so the count is a page read with no kernel change and no cost while hidden.
+- **OD38. The Developer_Drawer quark canvas (Req 61.7).** *Default:* point the drawer's `#quarkCanvas` at the Nucleus_View and retire `renderQuarkInspector`, so there is one nucleon drawing. *Alternatives:* keep the old drawer canvas and add the new view beside it (two drawings to maintain). *Reason:* the new view is the drawer canvas's successor; one implementation avoids drift.
+- **OD39. Nucleus_View budget for large A (Req 60.8).** *Default:* draw every nucleon up to a cap, then a representative packed shell, within a stated per-frame budget, and draw only while visible. *Alternatives:* draw every nucleon always (²⁹⁴Og is 294); a zoom-dependent level of detail. *Reason:* a cap keeps the panel within the render budget while still showing the nucleus fill; the exact cap is measured at the task.
+- **OD40. Quark-edit roadmap and the nucleon unit (Req 62; D32).** *Default:* order quark-level editing after fusion, map d↔u to a β composition op, and keep the nucleon as the kernel unit because confinement forbids a free quark (string breaking makes pions). *Alternatives:* model quarks as the simulation unit now (far beyond this sandbox's scale and the classical kernel). *Reason:* the drawing is the teaching value; the simulation gains nothing from a quark unit at nanometre, femtosecond scale, and the β op already expresses d↔u.
+
 ## Future Work (deferred roadmap, out of scope for this spec — Req 24)
 
 Recorded, not built. No task in this spec implements any of these.
 
-1. **Nucleon and quark structure inside the nucleus.** Give the nucleus explicit protons and neutrons (and illustrative quark triplets, as the Inspector already draws) with a binding model, so the mass defect and the exploding erase have a physical basis. First, because the exploding erase and fission/fusion depend on a binding-energy model.
+1. **Nucleon and quark structure inside the nucleus.** Give the nucleus explicit protons and neutrons (and illustrative quark triplets) with a binding model, so the mass defect and the exploding erase have a physical basis. First, because the exploding erase and fission/fusion depend on a binding-energy model.
+   - *What exists after the post-checkpoint-14 revision.* The Nucleus_View (Component 32, Req 60, 61) already *draws* the nucleus — Z protons and N neutrons in a projected sphere, animated by every Composition_Event and Decay_Event, with a nucleon zoom to three valence quarks, gluon flux and sea pairs. It is illustrative and view-only; it adds no binding model.
+   - *Quark-level editing, ordered after fusion (Req 62; D32; OD40).* The maintainer asked whether to "reconsider protons and neutrons as just valency quarks and stuff". The answer: that picture is right to *draw* (the Nucleus_View draws it) but is not a better *simulation unit* at this sandbox's scale. A future quark edit — pulling a d to a u inside a nucleon — is a β transition, which is already a composition op (n↔p), so it needs no new unit. Confinement forbids a free quark: pulling one out does not free it but makes new hadrons (the QCD string breaks into a pion pair, [Bali et al., Phys. Rev. D 71, 114513 (2005)](https://arxiv.org/abs/hep-lat/0505012)), so the kernel keeps the nucleon as its unit. Quark-level editing is therefore ordered *after* fusion (item 3): it reuses the composition op and the breakup machinery, and the eventual goal of "messing with quarks inside a proton or neutron" is a drawing-and-op layer on the Nucleus_View, not a new solver. Content was rephrased for compliance with licensing restrictions.
 2. **The exploding erase.** The canvas-first-ui spec deferred an erase that, once nuclei are modelled, releases the nuclear Binding_Energy_Release (the mass defect from the Nuclide_Table) as particles that affect neighbours. Built on item 1; it is the maintainer's named "sounds like fun" feature. It reuses the Particle_System and the Impulse_Channel; the energy is the mass defect, so it needs the binding model to be honest rather than a fixed number.
 3. **Fission and fusion.** Neutron-induced fission and light-nucleus fusion, with the Q-values from the Nuclide_Table. After item 1; shares the decay and particle machinery. The checkpoint 2 capture machinery (Component 18) is its foundation (Req 24.5).
    - *What exists after Phase B.* Nucleon particles, the Coulomb_Barrier gate, Compound_Nucleus formation with exact momentum merge, γ de-excitation with exact two-body recoil, the Cross_Section_Scale, and per-capture conservation checks (Property 25).

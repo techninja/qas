@@ -4,16 +4,28 @@
 
 The maintainer asked for three things and one open question ("something to think on"): a game layer that teaches how to complete a lab experiment, a first load where the answer is to put things together and see something happen, a picker that is lighter and always says what is loaded, and a sharable format with screenshots and a CPU complexity rating. This design answers each with a page-side system that reads Snapshots and sends only the Commands that exist today:
 
-1. **Guided labs (Phase B).** A Guided_Lab adds a Lab_Goal, ordered Lab_Steps and a Lab_Summary to a scene. Each Lab_Step has an instruction, up to three Hints, a Show_Me demonstration, an optional Tool_Restriction and Tool_Highlight, and a Success_Condition from a closed Condition_Vocabulary of eleven leaf kinds and two Combinators. The Lab_Engine evaluates the current step on each mirrored Snapshot, latches it when true, and ends with a Completion_Moment: a short visual, the Celebration_Cue on the existing `cue` Mixer_Channel, and a summary of what happened and why.
-2. **Start with a lab (Phase B).** A First_Visit opens the Starter_Lab "Make water": the user pushes O₂ into H₂ with the Force_Hand, presses Spark, and water forms with a bang. Four more Launch_Labs climb from easy to advanced. Returning visitors continue, pick, or play freely, and Skip is always one tap away.
+1. **Guided labs (Phase B).** A Guided_Lab adds a Lab_Goal, ordered Lab_Steps, a Lab_Summary and an optional Bonus_Goal to a scene. Each Lab_Step has an instruction, up to three Hints, a Show_Me demonstration, an optional Tool_Restriction and Tool_Highlight, and a Success_Condition from a closed Condition_Vocabulary of fifteen leaf kinds and two Combinators. The Lab_Engine evaluates the current step on each mirrored Snapshot, latches it when true, and ends with a Completion_Moment: a short visual, the Celebration_Cue on the existing `cue` Mixer_Channel, and a summary of what happened and why.
+2. **Start with a lab (Phase B).** A First_Visit opens the Starter_Lab "Make water": the user pushes O₂ into H₂ with the Force_Hand, presses Spark, and water forms with a bang. Five more Launch_Labs climb from easy to advanced; the last two, "Turn iodine into xenon" and "Into the beam", are Beam_Labs on the Beam_Target_Scene. Returning visitors continue, pick, or play freely, and Skip is always one tap away.
 3. **Picker and chip (Phase A).** A Current_Experiment_Chip over the canvas always names the loaded experiment and its progress, and opens the Experiment_Details. The full-canvas Lab_Gallery becomes the Lab_Picker, a responsive sheet (side sheet in landscape, bottom sheet in portrait) with Thumbnails, hooks, Difficulty, a Complexity_Rating badge, Continue and Start here sections, search and filters.
 4. **Complexity rating (Phase A).** A Complexity_Script measures every built-in entry on the Reference_Device with the perf harness instruments, rates it 1–5 from its render and simulation cost, and commits the Ratings_File. The page estimates unmeasured entries and warns when an entry is predicted to overload the device it runs on.
 5. **Experiment packages (Phase C).** The versioned Experiment_Package JSON carries the Scene_Ref, Layer_Settings, Guided_Lab, Package_Meta, Package_Media and a complexity block. It is validated against a committed JSON Schema before anything loads, exported as a `.qaslab.json` file, and shared by link. The Launch_Labs ship as packages from Phase B on, so Phase C adds import and export without migrating them.
 6. **Authoring (Phase D, deferred).** "Save this as an experiment" and Inline_Scenes are recorded with options, without tasks (Component 26).
 
+### Beam labs revision
+
+The maintainer wants players to send things into a beam and see what happens: high-energy particles making real changes to the matter they hit, over time. The maintainer also found that the radiation scenes have no clear emitter or visible emission. subatomic-expansion task group 15 answers the second point with the Beam_Target_Scene (a steady, visible beam from an Emitter_Marker across an empty target zone), the Beam_Control (particle, energy preset, on/off), the frame-stamped Beam_Command with CLI_Harness parity, the Nuclide_Population mode of the Radiation_Analysis, and the Nucleus_View in the Inspector. canvas-first-ui task 41 puts all 118 elements in the Element_Palette, placed through Z_Placement. This revision builds the game side on them:
+
+- **"Into the beam"** (Component 19, lab 6; Requirement 33): place any element in the beam, turn the beam on, watch a Placed_Atom transmute, and read the Nuclide_Population. The Bonus_Goal is to make ¹⁹⁸Hg, which the Show_Me reaches by putting gold in the neutron beam. It is the sixth Launch_Lab (OD26).
+- **"Turn iodine into xenon" moves to the Beam_Target_Scene** (Component 19, lab 5; Requirement 34), so its beam is visible and the user switches it off to watch ¹²⁸I decay with no new captures (OD27).
+- **Four new Condition_Leaf kinds**, `transmuted`, `placed`, `beam` and `analysis` (Component 10), read from the Snapshot compositions, a Transmutation_Ledger folded from the Radiation_Deliveries the page already receives, and page state (Component 11). No kernel call is added on the main thread.
+- **Beam settings, demonstrations and highlights** (Components 9, 14, 15; Requirement 35): a `beam` Layer_Setting, a Decay_Clock of `"auto"`, the `beam` and `analysis` Demo_Actions, and a Beam_Control Tool_Highlight.
+- **The Bonus_Goal** (Components 12, 13, 16; Requirement 36; OD28): one optional extra goal per lab that never blocks completion.
+
+The scene id and the exact names of group 15 are not final; this design names them by role. The Beam_Labs' tasks wait for subatomic-expansion group 15 (through its checkpoint 16) and, for "Into the beam", canvas-first-ui task 41.
+
 ### Guiding rules
 
-- **Byte-identical kernel.** No Command type, Snapshot field or kernel function is added. The only kernel change is an optional Lab_Scene for the Starter_Lab, which adds new Start_Hash_Manifest cells through `capture-start.js --check --add-new` and changes no existing cell (Requirement 1).
+- **Byte-identical kernel.** This feature adds no Command type, Snapshot field or kernel function. The only kernel change is an optional Lab_Scene for the Starter_Lab, which adds new Start_Hash_Manifest cells through `capture-start.js --check --add-new` and changes no existing cell (Requirement 1). The Beam_Target_Scene, the Beam_Control and the Beam_Command belong to subatomic-expansion task group 15, which records their own cells and parity; the lab system only uses them.
 - **Declarative, no code.** Conditions and demonstrations are JSON objects from closed sets; package text is inserted as text and images only through `<img>` (Requirements 12, 16, 25).
 - **Same paths as the user.** A Show_Me performs a step through the same page functions and Commands the Tools use, so a demonstration can do nothing a user could not (Requirement 16).
 - **Touch first.** 44 px targets, keyboard operation, accessible names, Reduced_Motion (Requirement 31).
@@ -24,7 +36,7 @@ The maintainer asked for three things and one open question ("something to think
 | Phase | Builds | Ends with |
 | --- | --- | --- |
 | A | Current_Experiment_Chip, Experiment_Details, Lab_Picker sheet, Thumbnails, Complexity_Rating and Slow_Device_Warning for the Experiment_Catalog | Checkpoint 2 |
-| B | Package_Schema v1 for labs, Condition_Vocabulary, Lab_Observer, Lab_Engine, Lab_Coach, Hint_Ladder, Show_Me, Tool_Gate, Completion_Moment, Lab_Progress_Store, Lab_Boot, Lab_Scene, five Launch_Labs, Lab_Walkthrough_Test | Checkpoint 4 |
+| B | Package_Schema v1 for labs, Condition_Vocabulary, Lab_Observer, Lab_Engine, Lab_Coach, Hint_Ladder, Show_Me, Tool_Gate, Completion_Moment, Lab_Progress_Store, Lab_Boot, Lab_Scene, six Launch_Labs, Lab_Walkthrough_Test; then, after subatomic-expansion group 15 and canvas-first-ui task 41, the Transmutation_Ledger, the beam leaves and settings, the Bonus_Goal and the two Beam_Labs | Checkpoint 4 |
 | C | Full Package_Validator (media, limits), Package_Codec, Package_File export and import, Share_Links, Import_Review, schema agreement test | Checkpoint 6 |
 | D | Authoring_Flow and Inline_Scenes, recorded only (Component 26) | No build; its notes land with checkpoint 6 |
 
@@ -41,6 +53,11 @@ Each has a recommended default and alternatives in "Open Decisions" at the end.
 | Starter scene | New Lab_Scene `lab_water` with H₂ and O₂ apart, gated by a feasibility test; fallback `knallgas` | OD10 |
 | Package validation | A subset interpreter of the committed JSON Schema, plus semantic checks | OD18 |
 | Inline scenes | Deferred to Phase D | OD24 |
+| "Into the beam" placement | The sixth Launch_Lab, after "Turn iodine into xenon", Advanced | OD26 |
+| "Turn iodine into xenon" scene | The Beam_Target_Scene, beam off at load, stopped by the user | OD27 |
+| Optional second goal | One Bonus_Goal per lab, measured from the lab start, never blocking completion | OD28 |
+| "Into the beam" decay clock | The Decay_Speed_Control's Auto mode (`decayClock: "auto"`) | OD29 |
+| New leaf names | `transmuted`, `placed`, `beam` with `on`, `analysis`; nuclide presence through `atoms` | OD30 |
 
 ## Research Findings
 
@@ -66,6 +83,18 @@ These findings were confirmed in the repository on 2026-12-16 and shape the desi
 - **Place adds atoms only.** Molecule_Stamps are deferred in canvas-first-ui (design §30), so a lab cannot stamp an H₂ or O₂ molecule; the Starter_Lab therefore starts with the molecules in the scene.
 - **JSON Schema tooling.** The only `ajv` in `node_modules` is 6.15.0, a transitive dependency of eslint, which supports draft-07 but not draft 2020-12.
 
+### What the code offers the Beam_Labs
+
+Confirmed in the repository on 2026-12-17, after subatomic-expansion checkpoint 14:
+
+- **The Radiation_Delivery reaches the page.** `radiationDelivery` (`src/sim/simCoreEvents.js`, subatomic task 13.1) follows each Snapshot whose frames produced any births or events, and `onTrackDelivery` (`src/sim/snapshotTick.js`) hands the page every delivery in order, including those of Snapshots the newest-only mirror skipped. No delivery arrives while the Subatomic_Layer is off. A Decay_Event row has 19 f64 columns (`DECAY_COLUMNS` in `src/sim/simCoreDecayCmds.js`: `frame`, `sub`, `slot`, `z0`, `n0`, `z1`, `n1`, `parent`, `daughter`, `mode`, …) and a Capture_Event row 22 (`CAPTURE_COLUMNS` in `src/sim/simCoreCaptureCmds.js`: `frame`, `particle`, `kind`, `slot`, `z0`, `n0`, `z1`, `n1`, …). The delivery's copy turns `slot` into the page atom id, −1 for none (a free neutron's decay). A delivery keeps at most `MAX_SNAP_EVENT_ROWS` = 1,024 rows of each log and counts the rest in `trackInfo.snapshotDropped` (`src/sim/simProtocolTracks.js`). `audioTransmute.js::atomDecays` and `radiationIngest.js` already read these rows, so the lab reads data the page already receives.
+- **Z_Placement exists.** The worker's `addAtomZ` (`src/sim/simCoreAddAtomZ.js`) and `wasmAddAtomZ` (`src/sim/wasmBridgeAddAtomZ.js`) landed with subatomic task 13.3. The 16 Page_Elements (`EL_SYMBOLS` in `src/sim/simCoreReads.js`) keep `addAtom`; canvas-first-ui task 41.1 adds `src/sim/atomPlacer.js::placement`, which routes the other 102 elements through `addAtomZ`. Gold (Z 79) therefore needs task 41; iodine is a Page_Element and does not.
+- **Scene beams start on and cannot be stopped today.** `wasm-kernel/src/physics/beam.rs` emits a scene's `Ignition::Beam` at every frame boundary whose count is a multiple of `every`, from frame 0, so a scene starts with its beam, and no Command stops it. That is why `neutron_activation`'s beam runs for the whole scene. The Beam_Command of group 15 adds on and off.
+- **Capture physics.** `capture.rs` captures a neutron with probability from the Capture_Table's thermal cross section (Sears 1992), scaled as 1/v and by the Cross_Section_Scale, and captures a proton only above the Coulomb_Barrier V_C = 1,440 keV·fm × Z / (1.2 fm × (1 + A^⅓)) (`proton_barrier_kev`: 10.55 MeV for ¹²⁷I in its test, and 13.9 MeV for ¹⁹⁷Au by the same formula). The Compound_Nucleus sheds its excitation as 1 to 3 γ photons. Capture_Table rows: ¹⁹⁷Au 98.65 b, ¹¹⁵In 202 b, ¹⁰⁷Ag 37.6 b, ¹²⁷I 6.15 b, ²⁷Al 0.231 b.
+- **Half-lives** (`src/data/nuclidesFull.json`): ¹⁹⁸Au 2.695 d, 100 % β⁻; ¹²⁸I 24.99 min, 93.1 % β⁻ and 6.9 % β⁺/EC; ²⁸Al 2.245 min, 100 % β⁻.
+- **The Radiation_Analysis** (`src/components/organisms/radiation-analysis/`) has the modes `energy`, `detector`, `tracks` and `spectrum` (`radiationAnalysisModes.js`) and opens from the `analysis` Toolbar_Item in the Radiation context (`ANALYSIS_KEY`, `src/utils/toolbarRadiation.js`). Group 15 adds the Nuclide_Population mode.
+- **The Decay_Speed_Control** (`src/sim/decaySpeedState.js`, `decaySpeedStore.js`) offers fixed factors and Auto. Auto uses the worker's shortest-half-life read (subatomic-expansion Requirement 42.6); that read belongs to the control, so selecting Auto adds no read to the lab.
+
 ### External references
 
 - The Compression Streams API is supported in all current browsers since 2023 ([web.dev](https://web.dev/blog/compressionstreams)), and the `deflate-raw` format is available to about 96 % of users ([caniuse](https://caniuse.com/mdn-api_compressionstream_compressionstream_deflate-raw)). Node 18 and later also expose `CompressionStream`, so the Share_Link codec runs unchanged in node tests. Content was rephrased for compliance with licensing restrictions.
@@ -84,6 +113,10 @@ flowchart LR
     Engine --> Demo[Demo_Runner]
     Engine --> Obs[Lab_Observer]
     Obs --> Eval[Condition_Evaluator]
+    Ledger[Transmutation_Ledger] --> Obs
+    Beam[Beam_Control, group 15] -- page state --> Obs
+    RA[Radiation_Analysis mode] -- page state --> Obs
+    Demo -- beam Demo_Action --> Beam
     Engine --> Store[Lab_Progress_Store]
     Picker --> Rate[Complexity lookup and Estimator]
     Probe[Device_Probe] --> Picker
@@ -97,6 +130,8 @@ flowchart LR
   Demo -- existing Commands through Tool paths --> Core
   Core -- Snapshots --> Obs
   Core -- Snapshots --> State
+  Core -- Radiation_Deliveries --> Ledger
+  Beam -- Beam_Command --> Core
   subgraph Repo["Committed data"]
     Pkgs[src/data/labs/*.qaslab.json]
     Thumbs[src/data/thumbs/*.webp]
@@ -151,8 +186,13 @@ stateDiagram-v2
   Completing --> Summary: visual ≤ 1.5 s
   Summary --> Idle: Keep playing / Pick another
   Summary --> Loading: Replay / Next lab
+  Summary --> Bonus: Try the bonus (Bonus_Goal not done)
+  Bonus --> Summary: Bonus_Goal done
+  Bonus --> Idle: Skip / Exit guide / load another entry
   Running --> Idle: Skip / Exit guide / load another entry
 ```
+
+The Bonus_Goal is evaluated in Running, Completing, Summary and Bonus against the Lab_Start_Baseline and latches on its own; it never moves the engine out of Running (Property 25).
 
 ### Module map
 
@@ -194,6 +234,11 @@ New modules are split along real seams so each stays within the 150-line code li
 | `src/components/molecules/lab-coach/`, `lab-summary/`, `welcome-back/` | Lab surfaces | B |
 | `src/utils/audioLabCue.js` | Celebration_Cue | B |
 | `src/data/labs/labList.js`, `src/data/labs/*.qaslab.json` | Built_in_Packages and launch order | B |
+| `src/sim/labTransmute.js` | Transmutation_Ledger: fold Radiation_Deliveries, reconcile with Snapshot compositions | B (beam) |
+| `src/sim/labConditionBeam.js` | Evaluation of `transmuted`, `placed`, `beam` and `analysis`, so `labConditionEval.js` stays within 150 lines | B (beam) |
+| `src/sim/labEngineBonus.js` | Bonus_Goal latch and the `bonus` status of the reducer | B (beam) |
+| `src/pages/sandbox/sandboxLabBeam.js` | Page adapter: feeds the ledger from `onTrackDelivery`, reads the Beam_Control, Radiation_Analysis and Decay_Speed_Control state, records Placed_Atoms | B (beam) |
+| `scripts/labs/walkthroughBeam.js` | Walkthrough shim for the Beam_Control, the Radiation_Analysis mode, the Auto_Clock rule and the ledger | B (beam) |
 | `src/sim/labPackageCheck.js`, `labPackageMedia.js` | Full Package_Validator: limits, media, scene ids | C |
 | `src/sim/labPackageCodec.js` | Canonical_Form serialize and parse | C |
 | `src/sim/labLink.js` | Share_Link encode and decode | C |
@@ -207,12 +252,15 @@ New modules are split along real seams so each stays within the 150-line code li
 The lab system is page code. It may:
 
 - read decoded Snapshots, `SimState`, the Toolbar state, the Selection and the Geiger_Counter page state;
-- send the Commands listed in "What the code offers today" through `simClient`, directly or through the existing Tool and Toolbar paths;
+- read the Radiation_Deliveries through `onTrackDelivery`, and the page state of the Beam_Control, the Radiation_Analysis and the Decay_Speed_Control (Beam_Labs);
+- send the Commands listed in "What the code offers today" through `simClient`, directly or through the existing Tool and Toolbar paths, and the Beam_Command only through the Beam_Control's own path;
 - add one Lab_Scene `SceneDef` (Component 20).
 
 It does not add a Command type, a Snapshot field, a worker read or a kernel export. Requirement 1.7 holds because the Tool_Gate is the only code in the input path, and with no Guided_Lab running it returns every item's original face and passes every input through unchanged (Property 17).
 
-Small refactors of existing Tool modules expose pure Command builders that the Demo_Runner shares: the Place_Tool's addAtom arguments, the tweezer and Force_Hand trap parameters, the Radioactive_Source emission schedule (already pure), and the Selection setter. Each refactor keeps the Commands byte-for-byte equal, which the existing tool tests and the Commands_File parity legs confirm.
+Small refactors of existing Tool modules expose pure Command builders that the Demo_Runner shares: the Place_Tool's addAtom arguments, the tweezer and Force_Hand trap parameters, the Radioactive_Source emission schedule (already pure), and the Selection setter. Each refactor keeps the Commands byte-for-byte equal, which the existing tool tests and the Commands_File parity legs confirm. From canvas-first-ui task 41 on, the Place_Tool's builder is `atomPlacer.js::placement`, which gives `addAtomZ` for an element outside the Page_Elements; the Demo_Runner uses it unchanged. For the Beam_Labs the Demo_Runner and the Lab_Engine also use the Beam_Control's Command builder and setter. If group 15 does not export them as pure functions, the beam-lab task exposes them the same way, keeping the Commands equal.
+
+The lab adds no worker read for the Beam_Labs. The beam state, the Beam_Path and the Radiation_Analysis mode are page state the controls already hold; the Transmutations come from the Radiation_Deliveries the page already receives and from the Snapshot compositions.
 
 ### Component 2: Current entry state
 
@@ -327,7 +375,9 @@ node scripts/labs/captureThumbs.js [url=http://localhost:6342/sandbox] [--only=a
 - **Server.** The script checks the URL first; unreachable means a message and exit code 1. It never starts or stops a server.
 - **Check.** `scripts/labs/thumbs.test.js` reads every catalog id and Built_in_Package and checks that the file exists, has the RIFF/WEBP signature, decodes to the right dimensions (the VP8/VP8L/VP8X header), and is within its byte limit.
 
-At about 15–25 KB per Thumbnail, 48 Thumbnails come to about 1 MB and the 5 labs' Screenshots to about 1 MB more. Each checkpoint's Size_Record lists them.
+At about 15–25 KB per Thumbnail, 48 Thumbnails come to about 1 MB and the 6 labs' Screenshots to about 1.2 MB more. Each checkpoint's Size_Record lists them.
+
+**Beam_Labs.** Their plan entries capture the Thumbnail after the Show_Me of the `beam-on` step, so the card shows the beam, its Emitter_Marker and the target atoms (Requirement 35.9). The Screenshots follow the same rule as the other labs: each after a given number of Show_Me steps, the last one after the transmutation.
 
 ### Component 7: Complexity_Rating
 
@@ -408,20 +458,24 @@ A Guided_Lab is the `lab` member of an Experiment_Package (Component 22). The mo
 | `steps[].instruction` | string ≤ 280 |
 | `steps[].hints` | 0–3 strings ≤ 200 |
 | `steps[].success` | Success_Condition (Component 10) |
-| `steps[].tools` | `{ only?: Restrictable_Item[], highlight?: Toolbar_Item key[], why?: string ≤ 80 }` |
+| `steps[].tools` | `{ only?: Restrictable_Item[], highlight?: (Toolbar_Item key or `beam` for the Beam_Control)[], why?: string ≤ 80 }` |
 | `steps[].showMe` | 1–16 Demo_Actions (Component 14) |
 | `summary` | `{ what: ≤ 600, why: ≤ 600, equation?: ≤ 80, dH?: ≤ 16 }` |
+| `bonus` | optional; one Lab_Step with the same fields and limits, its id unique among the step ids (Requirement 36) |
 
 **Scene_Ref** is `{ "builtin": "<Scene_Catalog id>", "seed"?: integer ≥ 0 }` or `{ "empty": { "box_pm": [w, h, d], "bath_k": T, "gamma": γ } }` with 400 ≤ w, h ≤ 12,000, 200 ≤ d ≤ 12,000, 1 ≤ T ≤ 5,000, 0 ≤ γ ≤ 1.
 
-**Layer_Settings** is `{ "config"?: preset name, "subatomic"?: boolean, "decayClock"?: ≥ 1, "crossSection"?: ≥ 1, "rangeScale"?: ≥ 0 }`.
+**Layer_Settings** is `{ "config"?: preset name, "subatomic"?: boolean, "decayClock"?: ≥ 1 or "auto", "crossSection"?: ≥ 1, "rangeScale"?: ≥ 0, "beam"?: { "on": boolean, "particle"?: "neutron" | "proton", "energy"?: Beam_Control preset key } }`. A `beam` setting needs a scene with a scene beam (Requirement 25.9).
 
-**Load order** (`labLayers.js`, pure; Property 8):
+**Load order** (`labLayers.js`, pure; Property 9):
 
 1. a built-in Scene_Ref: `loadClassicExperiment(id, { seed, frame: true })`, which sends `loadScene`; an empty-box Scene_Ref: `clear`, `setBounds { w, h, d }`, `bath { t }`, `gamma { g }`, and the experiment state becomes `kind: 'empty'` with the package's title;
-2. then, for each setting present, in this order: `config { name }`, `subatomic { on }`, `decayScale { scale }`, `crossSectionScale { scale }`, `rangeScale { scale }`.
+2. then, for each setting present, in this order: `config { name }`, `subatomic { on }`, `decayScale { scale }` (or, for `"auto"`, the page op `decayMode: 'auto'`, which selects the Decay_Speed_Control's Auto mode and sends no Command at load), `crossSectionScale { scale }`, `rangeScale { scale }`;
+3. then the beam setting, as the page op `beam { on, particle, energy }`, which calls the Beam_Control's setter. The Beam_Control sends its own Commands (the Beam_Command), so the control shows the lab's state and a later tap on it starts from there (Requirement 35.2).
 
-A Reset during a Guided_Lab replays this list, so an empty-box lab resets to its own box (`resetExperiment` alone would do nothing, since an empty box has no Scene_Catalog id).
+`labLayers.js` returns direct Commands and page ops in one ordered list; the page adapter carries out the ops, and the walkthrough shim carries them out with the same builders (Component 21).
+
+A Reset during a Guided_Lab replays this list, so an empty-box lab resets to its own box (`resetExperiment` alone would do nothing, since an empty box has no Scene_Catalog id), and a Beam_Lab resets with its beam off.
 
 Package text is plain Unicode; formulas use Unicode sub- and superscripts as the catalog does.
 
@@ -442,14 +496,29 @@ A Success_Condition is a JSON object with `kind` and only that kind's parameters
 | `selected` | `element`, `nuclide` or `formula` | the Selection is an atom of that element or nuclide, or a molecule of that formula |
 | `elapsed` | `frames` | that many simulated frames passed since the Step_Baseline (it holds still while paused) |
 | `temperature` | `op`, `kelvin` | the Observables temperature compares true |
+| `transmuted` | `fromZ`?, `toZ`?, `placed`?, `op`, `value` | the number of distinct atom ids with at least one Transmutation in the Transmutation_Ledger since the Step_Baseline (filtered by the Z before, the Z after, and the Placed_Atoms when `placed` is true) compares true |
+| `placed` | `element`?, `inBeam`?, `op`, `value` | the number of Placed_Atoms placed since the Step_Baseline and present now (of that element; inside the Beam_Path when `inBeam` is true) compares true |
+| `beam` | `on`, `particle`? | the Beam_Control reports the scene beam on (`on: true`) or off (`on: false`), with that particle when given |
+| `analysis` | `mode` | the Radiation_Analysis is open in that mode (for example the Nuclide_Population mode) |
 | `all` | `of`: 1–8 conditions | every child is true |
 | `any` | `of`: 1–8 conditions | at least one child is true |
 
-**Limits** (Requirement 12.11): depth ≤ 3, at most 8 leaves, counts 0–10,000, `within_pm` 10–5,000, `kelvin` 1–20,000, `frames` 1–36,000, element symbols from the Element_Display_Records (Z 1–118), nuclides as `<symbol>-<A>` with A from Z to 300, formulas matching `^[A-Z][A-Za-z0-9+−-]{0,31}$`, tool and action keys from fixed lists.
+**Limits** (Requirement 12.11): depth ≤ 3, at most 8 leaves, counts 0–10,000, `within_pm` 10–5,000, `kelvin` 1–20,000, `frames` 1–36,000, element symbols from the Element_Display_Records (Z 1–118), nuclides as `<symbol>-<A>` with A from Z to 300, `fromZ` and `toZ` integers 1–118, `particle` `neutron` or `proton`, `mode` from the Radiation_Analysis mode keys (`energy`, `detector`, `tracks`, `spectrum` and the Nuclide_Population key of group 15), formulas matching `^[A-Z][A-Za-z0-9+−-]{0,31}$`, tool and action keys from fixed lists.
 
 **Atom_Selector**: `{ "formula": "O2" }`, `{ "element": "H" }` or `{ "nuclide": "He-3" }`, with an optional `"nearest": [fx, fy]` (box fractions 0–1) for demonstrations; `near` ignores `nearest`.
 
-**Why these eleven.** They cover the maintainer's examples ("a water molecule forms": `molecules`; "an atom changes element": `changed`; "the Geiger counts 10 particles": `geiger`; "a bond breaks": `bonds`) and what the Launch_Labs need to teach a tool (`tool`, `action`, `selected`), to ask for a gesture (`near`), and to pace a step (`elapsed`, `temperature`). There is deliberately no `not` and no arithmetic: a step says what should happen, and without negation a condition cannot be true "vacuously" at the step start.
+**What the beam leaves read** (Requirements 12.14–12.17, 13.4, 13.7). None makes a worker read or a kernel call on the main thread.
+
+| Leaf | Reads | Source |
+| --- | --- | --- |
+| `transmuted` | the Transmutations after the Step_Baseline's ledger length, up to the observation's | the Transmutation_Ledger: Decay_Event and Capture_Event rows of the Radiation_Deliveries (`slot` as page id, `z0`, `z1`, `frame`), reconciled with the Snapshot compositions' Z (Component 11) |
+| `placed` | the Placed_Atom ids after the Step_Baseline's count, each atom's element and position | page state: the Place_Tool path reports each placed id; the element and the position come from the Snapshot (Z from the composition block while the layer is on) |
+| `beam` | on/off, particle, energy preset | page state the Beam_Control keeps when it sends the Beam_Command |
+| `analysis` | open, mode | page state of the Radiation_Analysis panel |
+
+`placed` with `inBeam` tests the atom's distance from the beam axis against the Beam_Path half-width, from the Beam_Control's page state, and across a periodic axis by the minimum image. `transmuted` with `placed` keeps only Transmutations of Placed_Atom ids, so an atom born from the beam (a stopped proton that picks up an electron) cannot complete a step meant for the user's target.
+
+**Why these fifteen.** The first eleven cover the maintainer's examples ("a water molecule forms": `molecules`; "an atom changes element": `changed`; "the Geiger counts 10 particles": `geiger`; "a bond breaks": `bonds`) and what the Launch_Labs need to teach a tool (`tool`, `action`, `selected`), to ask for a gesture (`near`), and to pace a step (`elapsed`, `temperature`). The Beam_Labs add four. `transmuted` counts Transmutations as events: unlike `changed`, it sees an atom placed after the baseline's start, and a chain such as ¹⁹⁷Au → ¹⁹⁸Au → ¹⁹⁸Hg as one Z change from 79 to 80. `placed` asks for "an atom of any element in the beam", which `atoms` cannot say. `beam` with `on` covers both "turn the beam on" and "stop the beam" without negation. `analysis` checks that the user opened the view the step teaches. A nuclide's presence (the brief's `nuclidePresent { z, n }`) is already `{ "kind": "atoms", "nuclide": "Hg-198", "measure": "total" }`, so no fifth leaf is added (OD30). There is deliberately no `not` and no arithmetic: a step says what should happen, and without negation a condition cannot be true "vacuously" at the step start.
 
 **Latching.** A step completes the first time its condition is true on an observation after it became current. A condition that later turns false does not undo it (Property 13).
 
@@ -463,16 +532,28 @@ A Success_Condition is a JSON object with `kind` and only that kind's parameters
  *   elementOf: Map<number, string>, bonds: Set<string>, bondPairs: Map<string, number>,
  *   formed: number, broken: number, temperature: number, box: number[],
  *   tool: string, selection: { id: number, element: string, nuclide: string, formula: string } | null,
- *   geiger: { placed: boolean, total: number }, actions: Map<string, number> }} LabObservation */
-export function observe(snap, page) {}
+ *   geiger: { placed: boolean, total: number }, actions: Map<string, number>,
+ *   placed: readonly number[], placedAt: Map<number, number[]>,
+ *   beam: { present: boolean, on: boolean, particle: '' | 'neutron' | 'proton', energy: string,
+ *           path: { origin: number[], dir: number[], halfWidthPm: number } | null },
+ *   analysis: { open: boolean, mode: string },
+ *   transmutations: readonly Transmutation[], ledgerLen: number }} LabObservation
+ * @typedef {{ id: number, z0: number, z1: number, frame: number, source: 'decay' | 'capture' | 'composition' }} Transmutation */
+export function observe(snap, page, ledger) {}
 ```
 
 - **Molecules** (`labObserveMolecules.js`): union-find over the Snapshot's reported bonds by atom id, then `classifyCluster` on each component's atoms for the formula key. This equals `detectMolecules` on the page mirror (Property 12) and costs O(n + bonds).
 - **Elements**: Z from the composition block while `H.SUBATOMIC` is 1, else the element index's symbol; nuclides as `<symbol>-<Z+N>` from the composition (Natural_Mode N resolved by the kernel).
 - **Bonds**: the reported bonds as `min(id):max(id)` keys, and a per-element-pair count; `formed` and `broken` from the header counters.
 - **Page state**: the active Tool (the Toolbar's `tool`), the Selection (`SimState.selectedAtomId` and its molecule), the Geiger_Counter (`geiger()` and its total), and the per-action counters that `sandboxLabEvents.js` keeps from `toolbar-action` events since the last load.
+- **Beam_Lab page state** (`sandboxLabBeam.js`, Requirement 13.7): the Placed_Atom ids in placement order, which the Place_Tool path reports beside its `noteEdit` call and a load, reset or clear empties; `placedAt`, the current positions of the Placed_Atoms still present, from the Snapshot; the Beam_Control's on/off, particle, energy preset and Beam_Path (`present: false` on a scene without a scene beam); and the Radiation_Analysis's open state and mode. Each list is append-only within an epoch, so an observation holds a read-only prefix and its length, and a Step_Baseline's length marks "since the baseline".
+- **Transmutation_Ledger** (`labTransmute.js`, pure; Requirements 13.8–13.11, Property 24). One ledger per epoch, folded by the page adapter from every Radiation_Delivery that `onTrackDelivery` hands it, before the next poll reads it:
+  - `foldDelivery(ledger, d)` appends one Transmutation for each Decay_Event row and each Capture_Event row with a page atom id ≥ 0 and `z1 ≠ z0`, in row order, and sets `through` to the delivery's frame. A neutron capture keeps Z, so only a decay or a proton capture is a Transmutation. A row of a free particle (id −1) is skipped.
+  - `reconcile(ledger, obs)` runs only for an observation whose frame is at most `through`, so the delivery that follows a Snapshot is always folded first. For each atom present both now and at the previous reconciled observation whose Z differs, with no Transmutation of that atom in the ledger since then, it appends one `composition` Transmutation from the earlier Z to the later Z. This covers rows a delivery dropped over `MAX_SNAP_EVENT_ROWS`.
+  - A delivery or Snapshot of another epoch starts a new ledger. The ledger keeps at most 10,000 Transmutations and counts the rest in `overflow`; the counts it feeds never exceed the vocabulary's 10,000 limit.
+  - The Snapshot composition block also gives `atoms` and `selected` their nuclides, as before, so `{ "kind": "atoms", "nuclide": "Xe-128", "measure": "total" }` and the Nucleus_View read the same Z and N.
 - **Sharing**: the page adapter computes one observation per poll and hands its molecule map to `reactionRules.js` through an optional argument of `countFormulas`, so the molecules are found once per poll (Requirement 14.10).
-- **Cost**: for 512 atoms the observation is a few linear passes and one union-find; `near` uses the candidate atoms of the two selectors only. The target is ≤ 2 ms per evaluation on the Reference_Device (Requirement 14.9), checked by a node micro-benchmark at the checkpoint.
+- **Cost**: for 512 atoms the observation is a few linear passes and one union-find; `near` uses the candidate atoms of the two selectors only; the ledger fold is linear in a delivery's rows (at most 1,024 per log) and the reconcile linear in the atoms. The target is ≤ 2 ms per evaluation on the Reference_Device (Requirement 14.9), checked by a node micro-benchmark at the checkpoint.
 
 ### Component 12: Lab_Engine
 
@@ -494,6 +575,7 @@ export function stop(state, reason) {}                 // skip, exit, other entr
 - **Last step done**: status `completing`, effects: the Completion_Moment, the progress write with `done` and the time.
 - **New epoch while running** (a Reset, Restart lab, or a reload): restart at step 1 (OD17).
 - **Stop**: lift the Tool_Gate, close the coach, write progress, status `idle`.
+- **Bonus_Goal** (`labEngineBonus.js`, pure; Requirement 36, Property 25, OD28). `EngineState` gains `bonus: { done: boolean } | null` and the status `bonus`. On every observation in `running`, `completing`, `summary` and `bonus`, the reducer evaluates the Bonus_Goal's condition against the Lab_Start_Baseline (step 1's baseline in this epoch) and latches `done` the first time it is true, with the effects "Bonus done" on the live region and a progress write. The step logic never reads `bonus`, so the steps complete as they would without it. `tryBonus(state)` from `summary` sets status `bonus`, the coach shows the Bonus_Goal as a step (its Hints, Show_Me and Tool_Restriction apply), and the latch returns the engine to `summary`. A new epoch restarts the lab and clears the latch; the stored progress keeps `bonus: true` once earned.
 
 The adapter (`sandboxLab.js`) subscribes to the snapshot tick that `stepPhysics` already runs, to `experiment-change`, and to `toolbar-action`; it holds no timer of its own except the Nudge_Delay clock, which counts unpaused frames from the Snapshots.
 
@@ -512,6 +594,7 @@ Now press Spark to give the mixture a kick.
 - On completion of a step: the dot fills, a polite live region says "Step 2 done", and the next instruction shows within 300 ms (Requirement 15.7).
 - The card takes pointer events only inside itself (Requirement 31.6).
 - Skip calls `stop('skip')`; on a First_Visit it also sets the first-visit flag done.
+- A lab with a Bonus_Goal shows one more line under the dots, "☆ Bonus: Make mercury-198", which turns to "★ Bonus done" when it latches; the line is not a dot and not counted in "Step k of n" (Requirement 36.5). In the `bonus` status the card reads "Bonus · Make mercury-198" with the Bonus_Goal's instruction and the usual Hint, Show me and Skip.
 
 **Hint_Ladder** (`labHints.js`, pure): state `{ revealed: number, nudged: boolean }` per step. `hint()` reveals hint `revealed + 1` while one is left. `tick(frames)` sets `nudged` once after the Nudge_Delay of 25 s of unpaused time (1,500 frames at 1×) and the coach pulses the Hint button once and labels it "Need a hint?" (Reduced_Motion: no pulse). Once no hint is left (or the step has none), Show me becomes the primary button. Hints and Show_Me runs are counted in the Lab_Progress; there is no score (OD16).
 
@@ -528,6 +611,10 @@ Now press Spark to give the mixture a kick.
 | `source` | `kind`, `at`, `aim`? | the Radioactive_Source placement, a beam when `aim` is given; its emissions are the existing `particle` Commands |
 | `select` | `target`: Atom_Selector | the Selection setter (opens the Inspector) |
 | `wait` | `frames` (1–1,800) or `until: "success"` with `max` frames | waits on simulated frames |
+| `beam` | `on`, `particle`?, `energy`? | the Beam_Control's setter, the path a tap on the control takes; the control sends the Beam_Command (Requirement 35.4) |
+| `analysis` | `mode` | the Radiation_Analysis opener of the `analysis` Toolbar_Item, then its mode switch (Requirement 35.5) |
+
+For an element outside the Page_Elements, `arm` and `place` go through the 118-element Element_Palette and `atomPlacer.js::placement`, so a demonstrated gold atom is the same `addAtomZ` a tap sends. A `beam` action on a page without the Beam_Control (a scene without a scene beam, or a build before group 15) stops the Show_Me with the unmatched-selector message (Requirement 35.8).
 
 `labDemo.js` translates one action and the newest Snapshot into effects: `{ ghost: [x, y] }` for the pointer, `{ page: op, args }` for page paths, `{ commands: [...] }` for direct Commands, `{ wait }`. Every Command builder it uses is the one the Tool uses, so the Commands are the same (Property 16). `labDemoSelect.js` resolves an Atom_Selector: the matching molecules or atoms, then the one nearest `nearest` (default the box centre), by minimum image.
 
@@ -554,11 +641,14 @@ export function labFace(f, key, v) {}
 
 **Highlights** (`labHighlight.js`, pure; `sandboxLabHighlight.js`, DOM): `revealTarget(key, layout)` returns the item when visible; otherwise its collapsed Accordion_Group header (from the canvas-first-ui accordion revision, identified by its context key), the More button of the Toolbar_Overflow, or the Toolbar_Handle, the first visible. The DOM side draws a 3 px ring with a 2 px dark halo (at least 3:1 against both the bar and the canvas) around the target's bounding box and pulses it at 1 Hz (Reduced_Motion: steady). A `MutationObserver` on the Toolbar and the `toolbar-action`/popover events move the ring within one animation frame when the target becomes visible (Requirement 17.7). Until the accordion revision lands, the header step is skipped; the function takes the layout as data, so it is tested with both layouts.
 
+**Beam_Control highlight** (Requirement 35.6). The highlight key `beam` names the Beam_Control. `revealTarget('beam', layout)` returns the Beam_Control's on/off control while it is visible; otherwise it takes the Toolbar_Item that opens the Beam_Control (from group 15's layout) through the same chain: the item, its collapsed Accordion_Group header, More, the Toolbar_Handle. The Beam_Control is not a Restrictable_Item, so `labFace` never disables it (Requirement 35.7).
+
 ### Component 16: Completion_Moment
 
 - **Visual** (`sandboxLabCelebrate.js`): three ring waves through the existing `SimState.waves` at the centroid of the molecules the last step counted (or the canvas centre), and the Lab_Coach's check badge scaling in, all within 1.2 s. Reduced_Motion: no waves, a static badge (Requirement 18.4).
 - **Celebration_Cue** (`audioLabCue.js`): a rising major triad (root, third, fifth) of the lab's first product element's Element_Note, quantised to the Consonance_Scale, about 600 ms, through `startTone` into the `cue` Mixer_Channel's gain, so the master fader, the Calm_Preset and the mute apply and the Voice_Budget counts its three voices. It plays only while the Audio_Engine is on; the visual and the summary are the same without it (OD15).
 - **Lab_Summary card** (`<lab-summary>`): "What happened" and "Why", the equation and ΔH, the Illustrative_Markers (the scene's `marker` and the Layer_Settings factors), the time taken, and Next lab (the next Launch_Lab in `labList.js`), Replay, Keep playing, Pick another. A polite live region says "Lab complete: Make water".
+- **Bonus row** (Requirement 36.6): for a lab with a Bonus_Goal, a row under the summary: "★ Bonus done: Make mercury-198", or "☆ Bonus: Make mercury-198" with Try the bonus. Try the bonus closes the card and starts the `bonus` status; when the Bonus_Goal latches the card shows again with the row done.
 
 ### Component 17: Lab_Progress_Store
 
@@ -571,7 +661,9 @@ export function labFace(f, key, v) {}
   "last": "make-water",
   "labs": {
     "make-water": { "step": 3, "doneSteps": ["push", "spark", "water"], "done": true,
-                    "doneAt": "2026-12-20T10:03:12Z", "hints": 1, "demos": 0, "played": "2026-12-20T10:03:12Z" }
+                    "doneAt": "2026-12-20T10:03:12Z", "hints": 1, "demos": 0, "played": "2026-12-20T10:03:12Z" },
+    "into-the-beam": { "step": 4, "doneSteps": ["place", "beam-on", "change", "population"], "done": true,
+                       "doneAt": "2026-12-21T09:40:02Z", "bonus": true, "hints": 0, "demos": 2, "played": "2026-12-21T09:40:02Z" }
   }
 }
 ```
@@ -602,7 +694,7 @@ export function bootChoice({ hash, progress, starterOk }) {}
 
 ### Component 19: Launch_Labs
 
-All five are Built_in_Packages in `src/data/labs/`, listed in this order in `labList.js`. Values marked "to confirm" are set by the Lab_Walkthrough_Test before the package is committed.
+All six are Built_in_Packages in `src/data/labs/`, listed in this order in `labList.js`. Values marked "to confirm" are set by the Lab_Walkthrough_Test before the package is committed. Labs 1–4 need nothing new; labs 5 and 6 are the Beam_Labs and wait for subatomic-expansion group 15, and lab 6 also for canvas-first-ui task 41.
 
 **1. Make water** (`make-water`, the Starter_Lab). Scene `lab_water` (Component 20; fallback `knallgas`). Beginner, about 3 min. Goal: "Make water from hydrogen and oxygen."
 
@@ -647,16 +739,49 @@ Summary: the H–Cl bond holds with about 431 kJ/mol; the Force hand is a sandbo
 
 Feasibility (OD12): with the default Range_Scale a tritium β⁻ stops within about 100 pm, so only decays within about 200 pm of the 100 pm detector's axis are counted: roughly 5 % of the 1,600 × 1,600 pm cross-section, about 2–3 counts from all 48 decays. Ten counts from tritium alone are out of reach, so step `count` teaches range: "Tritium's electrons are slow and stop within a few atoms, so few reach the detector. Aim a stronger β⁻ source at it." A ⁹⁰Sr-like β⁻ source emits 4 per second at 1×, and its 546 keV electrons cross the box, so an aimed beam reaches 10 counts in a few seconds. The summary states the ideal-counter marker and the decay clock.
 
-**5. Turn iodine into xenon** (`iodine-xenon`). Scene `neutron_activation` (Cross_Section_Scale ×10⁸, Decay_Clock ×3.3×10¹⁵). Advanced, about 5 min.
+**5. Turn iodine into xenon** (`iodine-xenon`, a Beam_Lab; Requirement 34, OD27). Scene: the Beam_Target_Scene (id from group 15). Layer_Settings: `subatomic: true`, `crossSection: 1e8` (the `neutron_activation` value, to confirm), a fixed `decayClock` at which ¹²⁸I's 24.99 min shows as about 10 s at 1× (about 1.7×10¹⁵, to confirm), and `beam: { on: false, particle: "neutron" }`. Advanced, about 5 min. Iodine is a Page_Element, so this lab needs group 15 but not canvas-first-ui task 41.
 
 | Step | Success_Condition | Tools | Show_Me |
 | --- | --- | --- | --- |
-| `chamber` "See the tracks" | `action` chamber ≥ 1 | — ; highlight chamber | `action` chamber |
-| `capture` "Catch a neutron" | `atoms` nuclide I-128 ≥ 1 | — | `wait` until success, max 1,800 |
-| `inspect` "Read its half-life" | `selected` nuclide I-128 | highlight chamber | `action` chamber; `select` {nuclide I-128} |
-| `xenon` "Watch it become xenon" | `changed` from I to Xe ≥ 1 | — | `wait` until success, max 1,800 |
+| `iodine` "Put iodine in the beam" | `placed` element I, `inBeam`, ≥ 3 | only place, tweezer, erase, undo; highlight place | `tool` place; `arm` I; `place` three points on the beam line (to confirm) |
+| `beam-on` "Turn on the neutrons" | `beam` on, particle neutron | same; highlight beam | `beam` on, neutron |
+| `capture` "Catch a neutron" | `atoms` nuclide I-128 ≥ 1 | same | `wait` until success, max 1,800 |
+| `inspect` "Read its half-life" | `selected` nuclide I-128 | same | `select` {nuclide I-128} |
+| `beam-off` "Stop the beam" | `beam` off | same; highlight beam | `beam` off |
+| `xenon` "Watch it become xenon" | `atoms` element Xe ≥ 1, `measure: total` | same | `wait` until success, max 1,800 |
 
-Summary: ¹²⁷I + n → ¹²⁸I + γ, then ¹²⁸I → ¹²⁸Xe⁺ + e⁻ + ν̄ (93 %; 7 % capture an electron and become tellurium). The masses, half-lives and branchings are NUBASE2020's; the cross sections and the decay clock are illustrative.
+Instructions (shortened): `inspect` says "Tap the iodine-128. The Nucleus_View shows 53 protons and 75 neutrons, and its half-life is 25 minutes, shown here in about 10 s. Press Pause first if it moves too fast." `beam-off` says "No beam, no new iodine-128: from now on the count only falls." The xenon test counts the total, so a ¹²⁸I that decayed during the earlier steps still completes it. Inspecting comes before the beam stops, so a fresh ¹²⁸I can still form if the first one decays before the tap. Hint for `capture`: "Turn on the cloud chamber to see the γ flash when a nucleus catches a neutron."
+
+Summary: ¹²⁷I + n → ¹²⁸I + γ, then ¹²⁸I → ¹²⁸Xe⁺ + e⁻ + ν̄ (93.1 %; 6.9 % become tellurium by β⁺ or electron capture). With the beam off, no new ¹²⁸I forms, so its count only falls, halving every 25 minutes of real time. The masses, half-lives and branchings are NUBASE2020's; the Cross_Section_Scale and the decay clock are illustrative. Equation ¹²⁷I + n → ¹²⁸I → ¹²⁸Xe + e⁻ + ν̄.
+
+**Alternative (OD27).** On `neutron_activation` with group 15's Emitter_Marker, the lab keeps its four steps (`chamber` → `capture` → `inspect` → `xenon` with `changed` from I to Xe), its scene and its factors, and loses the beam-off step.
+
+**6. Into the beam** (`into-the-beam`, a Beam_Lab; Requirement 33, OD26). Scene: the Beam_Target_Scene. Layer_Settings: `subatomic: true`, `decayClock: "auto"` (OD29), `crossSection` only if the walkthrough needs one (to confirm), and `beam: { on: false, particle: "neutron" }`. Advanced, about 5 min. Goal: "Put an element in a particle beam and see what it turns into."
+
+| Step | Success_Condition | Tools | Show_Me |
+| --- | --- | --- | --- |
+| `place` "Into the beam" | `placed` `inBeam` ≥ 1 | only place, tweezer, erase, undo; highlight place | `tool` place; `arm` Au; `place` a point on the beam line (to confirm) |
+| `beam-on` "Turn the beam on" | `beam` on | same; highlight beam | `beam` on, neutron |
+| `change` "Watch it change" | `transmuted` `placed` ≥ 1 | same | `wait` until success, max 1,800 |
+| `population` "Count the nuclides" | `analysis` mode = the Nuclide_Population key | same; highlight analysis | `analysis` the Nuclide_Population key |
+
+Bonus_Goal `mercury` "Make mercury-198": `atoms` nuclide Hg-198 ≥ 1, `measure: total`, measured from the Lab_Start_Baseline. Instruction: "Gold-197 is the only stable gold. Put gold in a neutron beam and make mercury-198." Show_Me: `tool` place; `arm` Au; `place` on the beam line; `beam` on, neutron; `wait` until success, max 1,800.
+
+Instructions and hints (shortened): `place` says "Pick Place, choose any element from the periodic table, and drop one atom on the beam line." Its hints are "Every element is in the Place palette.", then "Drop it on the dashed beam line, or drag it in with the tweezer." `change` says "Most neutrons fly straight through. Now and then a nucleus catches one, flashes a γ ray, and later β-decays into the next element." Its hints are "More atoms in the beam means more catches.", then "Gold catches neutrons far more readily than most elements." `population` says "Open the analysis panel's nuclide view: each line is one nuclide's count over time."
+
+**Why gold for the Show_Me.** ¹⁹⁷Au is the only stable gold isotope, so the Natural_Mode gives one nuclide. Its thermal cross section, 98.65 b, is 16 times iodine's, so captures come quickly at a modest Cross_Section_Scale. ¹⁹⁸Au β⁻ decays to ¹⁹⁸Hg in 100 % of cases (2.695 d), so one path gives one answer, and turning gold into mercury is a memorable hook. Gold is not a Page_Element, so this lab needs canvas-first-ui task 41. Because the Show_Me places gold, a user who follows it finishes the Bonus_Goal on the way. A user who places another element sees "Try the bonus" on the summary card.
+
+**Why Auto for the decay clock (OD29).** The user may place any element. The Auto_Clock shows the shortest half-life present as about 1 s at 1×, so ²⁸Al (2.2 min), ¹²⁸I (25 min), ¹⁹⁸Au (2.7 d) and ⁶⁰Co (5.3 y) each change in view. Any fixed factor that suits gold would run aluminium in a blink and leave cobalt frozen. The Auto_Clock is the Decay_Speed_Control's, so the lab sends no `decayScale` of its own.
+
+Summary (each text within 600 characters):
+
+- **What happened**: "You put atoms in a neutron beam. A nucleus caught a neutron and became a heavier isotope of the same element, flashing a γ ray as it settled. That isotope was unstable: β⁻ decay turned one of its neutrons into a proton, so the atom became the next element up. With gold: gold-197 became gold-198, then mercury-198. The Nuclide population view shows each nuclide's count over time."
+- **Why**: "A neutron has no charge, so nothing pushes it away and a nucleus can catch it at any energy. The new nucleus is excited and sheds the extra energy as γ rays; β⁻ decay then changes the element. A proton must first beat the Coulomb barrier, about 13.9 MeV for gold-197 here, so only a fast proton beam is caught. Exact: the Q-values and the half-lives from the nuclide tables. Illustrative: the decay clock, the cross-section scale and the Range_Scale."
+- **Equation**: ¹⁹⁷Au + n → ¹⁹⁸Au + γ; ¹⁹⁸Au → ¹⁹⁸Hg + e⁻ + ν̄.
+
+The Coulomb_Barrier of the summary is the kernel's own V_C for ¹⁹⁷Au (Research Findings); if a proton energy preset of the Beam_Control lies above it, the "Why" text names that preset, and otherwise it says that the page's presets stay below it.
+
+**Media and rating.** The Thumbnail is captured after the `beam-on` Show_Me, with the gold atom in the beam and the Emitter_Marker in view (Requirement 35.9). The Screenshots are taken after `beam-on`, at the first capture (the γ flash), and after `change` (the mercury atom). The Complexity_Script measures it while its Show_Me runs (Requirement 8.5); a few atoms and one beam are expected to rate Very light or Light.
 
 ### Component 20: Lab_Scene `lab_water`
 
@@ -680,8 +805,11 @@ The catalog entry goes in a new split `src/data/experimentCatalogLabs.js`: `laym
 3. For each step: translate its Show_Me with `labDemo.js` against the newest decoded Snapshot; apply direct Commands with `atFrame` stamps; apply page effects to a page-state shim (Tool, armed element, Selection, Geiger detector, action counters, sources) that builds the same Commands the page builds (the Place_Tool's addAtom builder, the trap builder, the source schedule); step the core; decode a Snapshot every frame for labs with a `geiger` condition (so the counting rule sees every track) and every 10 frames otherwise; observe; evaluate.
 4. A step must be true within 3,600 frames after its Show_Me starts; otherwise the test fails with "<lab> seed <s> step <id>: not done after 3600 frames" and the last observation's relevant counts.
 5. Record the frames each step took; the sum is the lab's walkthrough time, which must be under 5 minutes of simulated time at 1× (18,000 frames, Requirement 21.5).
+6. For a lab with a Bonus_Goal, evaluate it on every observation against the Lab_Start_Baseline. If it is not done when the last step completes, play its Show_Me and require it true within 3,600 frames; the bonus frames count toward the 18,000 (Requirements 23.6, 21.5).
 
 The same run measures the `lab_water` feasibility (Component 20) and confirms the "to confirm" values of Component 19 before each package is committed.
+
+**Beam_Labs** (`walkthroughBeam.js`, Requirements 23.4, 23.7, 33.11). The shim extends the page state with the Placed_Atom ids (from each `place` it applies), a Beam_Control stand-in that holds on/off, particle, energy and the Beam_Path from the scene and builds the Beam_Command with the Beam_Control's own builder, and the Radiation_Analysis mode. It folds the delivery that `core.snapshot()` returns into the Transmutation_Ledger before it observes, and while `decayClock` is `"auto"` it applies the Decay_Speed_Control's Auto_Clock rule (`decaySpeedState.js`) to the core with the same shortest-half-life read the page uses, at most once per 60 frames (one wall-clock second at 1×). The Place_Tool builder is `atomPlacer.js::placement`, so a gold atom is the same `addAtomZ` the page sends. Snapshots are decoded every 10 frames, as for the other labs; the ledger misses nothing because each delivery covers every frame since the previous Snapshot.
 
 ### Component 22: Experiment_Package and Package_Schema
 
@@ -702,8 +830,8 @@ The same run measures the `lab_water` feasibility (Component 20) and confirms th
 | `meta.category` | string | 1–24 | an unknown category is listed after the known ones |
 | `meta.created` | string | ISO date, optional | |
 | `scene` | Scene_Ref | Component 9 | `builtin` must be an id this build's Experiment_Catalog lists |
-| `layers` | Layer_Settings | Component 9 | optional |
-| `lab` | Guided_Lab | Components 9, 10, 14 | optional; absent = Free_Scene |
+| `layers` | Layer_Settings | Component 9 | optional; `decayClock` a number ≥ 1 or `"auto"`; `beam` only on a scene with a scene beam |
+| `lab` | Guided_Lab | Components 9, 10, 14 | optional; absent = Free_Scene; `lab.bonus` optional (Requirement 36) |
 | `media.thumbnail` | Image_Ref | | required |
 | `media.screenshots` | Image_Ref[] | 0–3 | |
 | `complexity` | `{ rating 1–5, source: measured or estimated, atoms }` | | informational; the page recomputes it (Requirement 9.5) |
@@ -758,7 +886,7 @@ Demo_Actions use `do` for their kind so that a Success_Condition's `kind` and an
 
 **Core: a schema subset interpreter (OD18).** `labSchemaCheck.js` walks a value against the committed schema using only the keywords the schema uses: `type`, `const`, `enum`, `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `multipleOf: 1` for integers, `items`, `minItems`, `maxItems`, `uniqueItems`, `properties`, `required`, `additionalProperties: false`, `$ref` to `$defs`, and `oneOf` keyed by a discriminator (`kind` for conditions, `do` for Demo_Actions, `builtin`/`empty` for Scene_Refs). It reports JSON Pointer paths and stops after 5 errors. A keyword it does not know fails a node test, so the schema cannot drift into keywords the page ignores.
 
-**Semantic checks** (`labPackageCheck.js`, `labCondition.js`, `labPackageMedia.js`): the Scene_Catalog id exists in this build (from the Experiment_Catalog ids); element symbols and nuclides exist; condition depth ≤ 3 and leaves ≤ 8; step ids unique; Tool and action keys known; the media `data:` URL's MIME is WebP, PNG or JPEG and its decoded leading bytes match (`RIFF....WEBP`, `\x89PNG\r\n\x1a\n`, `\xFF\xD8\xFF`); decoded sizes ≤ 60 KB (Thumbnail) and ≤ 200 KB (Screenshot); image dimensions from the header ≤ 1280 × 800; the JSON without media ≤ 64 KiB; nesting ≤ 12 levels.
+**Semantic checks** (`labPackageCheck.js`, `labCondition.js`, `labPackageMedia.js`): the Scene_Catalog id exists in this build (from the Experiment_Catalog ids); a `beam` Layer_Setting, `beam` leaf, `beam` Demo_Action or `beam` highlight appears only on a scene with a scene beam, from the scene-beam flag that group 15 publishes for its catalog entries (Requirement 25.9); the `beam` energy preset and the `analysis` mode are keys the Beam_Control and the Radiation_Analysis define; element symbols and nuclides exist; `fromZ` and `toZ` lie in 1–118; condition depth ≤ 3 and leaves ≤ 8; step ids, with the Bonus_Goal's id, unique; Tool and action keys known; the media `data:` URL's MIME is WebP, PNG or JPEG and its decoded leading bytes match (`RIFF....WEBP`, `\x89PNG\r\n\x1a\n`, `\xFF\xD8\xFF`); decoded sizes ≤ 60 KB (Thumbnail) and ≤ 200 KB (Screenshot); image dimensions from the header ≤ 1280 × 800; the JSON without media ≤ 64 KiB; nesting ≤ 12 levels.
 
 **Totality.** `checkPackage(text | value)` parses inside a `try`, measures depth with an explicit stack before walking (so a deeply nested input cannot overflow the call stack), and returns `{ ok: true, pkg } | { ok: false, errors }` for every input (Requirement 25.3).
 
@@ -802,9 +930,9 @@ Recommendation: defer; when authoring is built, use option 1 with a new `scene.i
 Each phase ends with a Phase_Checkpoint (tasks 2, 4 and 6):
 
 1. `node scripts/test.js node` and `node scripts/test.js browser` pass.
-2. `npm run check`: the Golden_Test, the Start_Hash_Test (pre-feature cells unchanged; `lab_water` cells new) and the Parity_Gates pass.
+2. `npm run check`: the Golden_Test, the Start_Hash_Test (pre-feature cells unchanged; `lab_water` cells new; the Beam_Target_Scene's cells are subatomic-expansion's, recorded by its group 15) and the Parity_Gates pass.
 3. The File_Size_Gate over the files changed since the previous checkpoint (`git diff --name-only` against its commit plus uncommitted changes): `node scripts/spec.js code lines`, `node scripts/spec.js tests`, `node scripts/spec.js imports`, and the docs line check through `check(process.cwd(), 'docs')`. Each changed file over its limit is decomposed and the tests re-run before the commit. Pre-existing violations in untouched files are listed and left.
-4. The Touch_Check (`scripts/labs/touchCheck.js`, Playwright, served page on 6342): 390 × 844, 768 × 1024 and 1024 × 768 with `hasTouch` and touch taps, and 1280 × 800 with a mouse. It opens the Lab_Picker, scrolls, opens Lab_Details, starts a lab, uses Hint and Show_Me, completes the Starter_Lab through Show_Me (Phase B on), and checks that every control is at least 44 × 44, that the chip, the Lab_Coach, the Toolbar and the Mode_Chip keep their 8 px gaps, and that no surface needs a horizontal scroll. Screenshots go to `.check/labs-<checkpoint>/`.
+4. The Touch_Check (`scripts/labs/touchCheck.js`, Playwright, served page on 6342): 390 × 844, 768 × 1024 and 1024 × 768 with `hasTouch` and touch taps, and 1280 × 800 with a mouse. It opens the Lab_Picker, scrolls, opens Lab_Details, starts a lab, uses Hint and Show_Me, completes the Starter_Lab through Show_Me (Phase B on), runs "Into the beam" through Show_Me with the Beam_Control ring found at each viewport (once the Beam_Labs land), and checks that every control is at least 44 × 44, that the chip, the Lab_Coach, the Toolbar and the Mode_Chip keep their 8 px gaps, and that no surface needs a horizontal scroll. Screenshots go to `.check/labs-<checkpoint>/`.
 5. A Size_Record of `src/data/thumbs/`, `src/data/labs/` and the Ratings_File.
 6. Logical commits staging explicit paths, push without force to the working branch, other specs' files and the maintainer's uncommitted changes left unstaged; then stop for the maintainer.
 
@@ -825,11 +953,19 @@ Leaf       := { "kind": "molecules", "formula": F, "op"?: Op, "value": N, "measu
             | { "kind": "selected", ("element": E | "nuclide": U | "formula": F) }
             | { "kind": "elapsed", "frames": 1..36000 }
             | { "kind": "temperature", "op": Op, "kelvin": 1..20000 }
-Op         := ">=" | "<=" | "=="            N := integer 0..10000
+            | { "kind": "transmuted", "fromZ"?: Z, "toZ"?: Z, "placed"?: true, "op"?: Op, "value": N }
+            | { "kind": "placed", "element"?: E, "inBeam"?: true, "op"?: Op, "value": N }
+            | { "kind": "beam", "on": true | false, "particle"?: Particle }
+            | { "kind": "analysis", "mode": ModeKey }
+Op         := ">=" | "<=" | "=="            N := integer 0..10000          Z := integer 1..118
 Sel        := { ("formula": F | "element": E | "nuclide": U), "nearest"?: [0..1, 0..1] }
 ToolKey    := explore | tweezer | afm | hand | slingshot | place | erase | source | geiger
 ActionKey  := spark | hot | cold | reset | chamber | fit | pause | clouds
+Particle   := neutron | proton
+ModeKey    := energy | detector | tracks | spectrum | <the Nuclide_Population key of group 15>
 ```
+
+The brief's `transmuted { fromZ?, toZ?, count }` is written here in the vocabulary's comparison form: `value` is the count and `op` defaults to `>=`, as for every counting leaf.
 
 ### Demo_Action grammar
 
@@ -843,15 +979,31 @@ Action := { "do": "tool", "tool": ToolKey }
         | { "do": "source", "kind": alpha | beta- | beta+ | gamma | <nucleon kind>, "at": [fx, fy], "aim"?: [fx, fy] }
         | { "do": "select", "target": Sel }
         | { "do": "wait", "frames": 1..1800 } | { "do": "wait", "until": "success", "max": 1..1800 }
+        | { "do": "beam", "on": true | false, "particle"?: Particle, "energy"?: EnergyKey }
+        | { "do": "analysis", "mode": ModeKey }
+EnergyKey := a preset key of the Beam_Control (group 15)
+```
+
+### Layer_Settings and Bonus_Goal
+
+```
+Layers := { "config"?: Preset, "subatomic"?: boolean, "decayClock"?: number ≥ 1 | "auto",
+            "crossSection"?: number ≥ 1, "rangeScale"?: number ≥ 0,
+            "beam"?: { "on": boolean, "particle"?: Particle, "energy"?: EnergyKey } }
+Lab    := { "goal", "steps": [Step × 1..12], "summary", "bonus"?: Step }
 ```
 
 ### Lab_Observation
 
 As in Component 11. Maps are keyed by formula key, element symbol, nuclide string (`H-3`), bond key `a:b` and element-pair key `Cl-H` (sorted symbols).
 
+### Transmutation_Ledger
+
+`{ epoch, through: frame, list: Transmutation[] (≤ 10,000), overflow: number, lastZ: Map<id, Z> }`, one per epoch (Component 11). `list` only grows within an epoch; an observation holds its length, and a leaf reads the slice between the Step_Baseline's length and its own.
+
 ### Lab_Progress record
 
-As in Component 17. Defaults: `{ v: 1, firstVisitDone: false, last: '', labs: {} }`.
+As in Component 17, with `bonus: boolean` per lab, false when absent. Defaults: `{ v: 1, firstVisitDone: false, last: '', labs: {} }`.
 
 ### Ratings_File
 
@@ -865,9 +1017,11 @@ As in Components 5 and 3.
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-This feature's pure cores suit property-based testing: the Condition_Evaluator, the Lab_Observer, the Lab_Engine reducer, the Hint_Ladder, the Tool_Gate faces, the Demo_Action translation, the Complexity_Rating and estimate, the Device_Speed rule, the picker sections and filters, the chip and card faces, the layer-to-Command mapping, the Package_Validator and the Package_Codec. These are the parts where behaviour varies with input and 100+ generated cases find edge cases a handful of examples miss. The DOM surfaces (the chip, the Experiment_Details, the Lab_Picker sheet, the Lab_Coach, the carousel, the Import_Review), the scripts (Thumbnail_Script, Complexity_Script) and the kernel-touching gates (Golden_Test, Start_Hash_Test, Parity_Gates, the live Touch_Check and the perf measurement) are covered by example-based browser tests, node fixture tests, and the existing integration gates instead, as the prework classified them.
+This feature's pure cores suit property-based testing: the Condition_Evaluator, the Lab_Observer, the Transmutation_Ledger, the Lab_Engine reducer and its Bonus_Goal latch, the Hint_Ladder, the Tool_Gate faces, the Demo_Action translation, the Complexity_Rating and estimate, the Device_Speed rule, the picker sections and filters, the chip and card faces, the layer-to-Command mapping, the Package_Validator and the Package_Codec. These are the parts where behaviour varies with input and 100+ generated cases find edge cases a handful of examples miss. The DOM surfaces (the chip, the Experiment_Details, the Lab_Picker sheet, the Lab_Coach, the carousel, the Import_Review), the scripts (Thumbnail_Script, Complexity_Script) and the kernel-touching gates (Golden_Test, Start_Hash_Test, Parity_Gates, the live Touch_Check and the perf measurement) are covered by example-based browser tests, node fixture tests, and the existing integration gates instead, as the prework classified them.
 
 After the prework the properties were consolidated to remove redundancy: the many per-leaf condition criteria (12.4–12.10) fold into one evaluation property driven by a reference interpreter; the model limits of Requirements 11, 12 and 24 fold into the condition and package validation properties; the "only pre-existing Commands" criteria (1.1, 1.7, 16.2) fold into the demo-closure, layer-mapping and Tool_Gate properties; and the several monotonicity criteria (8.9, 9.6, 10.8) stay as three distinct properties because each ranges over different inputs.
+
+The beam labs revision was reflected the same way. The four new leaves (12.14–12.17) and the observation fields (13.7) extend Property 10's reference interpreter rather than adding one property per leaf. The ledger criteria (13.8–13.11) become Property 24, and the Bonus_Goal criteria (36.1–36.4, 36.9) become Property 25. The beam setting and the Auto Decay_Clock (35.2, 35.3) extend Property 9, the `beam` and `analysis` Demo_Actions (35.4, 35.5) extend Property 16, the Beam_Control's enabled face (35.7) extends Property 17, the bonus flag (36.8) extends Property 18, and the beam-scene and bonus limits (25.9, 35.1, 36.1) extend Property 20. The Beam_Lab packages, their summaries and their walkthroughs (33, 34, 21.5, 23.6, 23.7) are fixed content on the real kernel, covered by example tests and the Lab_Walkthrough_Test.
 
 ### Property 1: Chip face states the entry and its progress
 
@@ -919,15 +1073,15 @@ After the prework the properties were consolidated to remove redundancy: the man
 
 ### Property 9: Layer settings map to the fixed Command sequence
 
-*For any* valid Scene_Ref and Layer_Settings, the Lab_Engine's load produces exactly the Commands of the mapping (a `loadScene`, or `clear`/`setBounds`/`bath`/`gamma` for an empty box, followed by `config`, `subatomic`, `decayScale`, `crossSectionScale`, `rangeScale` only for the settings present) in the fixed order, with no layer Command for empty Layer_Settings, and every Command of a kind the Command_Channel accepted at the start of this feature.
+*For any* valid Scene_Ref and Layer_Settings, the Lab_Engine's load produces exactly the Commands and page ops of the mapping (a `loadScene`, or `clear`/`setBounds`/`bath`/`gamma` for an empty box, followed by `config`, `subatomic`, `decayScale` or the Auto-mode op for `"auto"`, `crossSectionScale`, `rangeScale`, and last the Beam_Control op, only for the settings present) in the fixed order, with no layer Command for empty Layer_Settings, and every Command of a kind the Command_Channel accepted at the start of this feature or the Beam_Command that the Beam_Control's builder gives for the beam setting.
 
-**Validates: Requirements 1.1, 11.5, 11.6, 11.9**
+**Validates: Requirements 1.1, 11.5, 11.6, 11.9, 35.2, 35.3**
 
 ### Property 10: Condition evaluation matches the reference interpreter
 
-*For any* Success_Condition, Step_Baseline and Lab_Observation, the Condition_Evaluator returns the same truth value as a straightforward reference interpreter of the Condition_Vocabulary (relative counts measured from the baseline, `near` by minimum image, `all`/`any` as boolean conjunction and disjunction), returns a boolean without throwing, and depends only on the baseline and the observation.
+*For any* Success_Condition over the fifteen Condition_Leaf kinds, Step_Baseline and Lab_Observation, the Condition_Evaluator returns the same truth value as a straightforward reference interpreter of the Condition_Vocabulary (relative counts measured from the baseline; `near` by minimum image; `transmuted` as the distinct atom ids in the ledger slice after the baseline's length, filtered by Z before, Z after and Placed_Atoms; `placed` as the Placed_Atoms after the baseline's count that are present, of the element and within the Beam_Path half-width of the axis by a brute-force distance; `beam` and `analysis` as equality on the page state; `all`/`any` as boolean conjunction and disjunction), returns a boolean without throwing, and depends only on the baseline and the observation.
 
-**Validates: Requirements 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10, 12.13**
+**Validates: Requirements 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10, 12.13, 12.14, 12.15, 12.16, 12.17, 13.7, 33.3**
 
 ### Property 11: The near leaf is invariant under periodic shifts
 
@@ -961,21 +1115,21 @@ After the prework the properties were consolidated to remove redundancy: the man
 
 ### Property 16: Show Me translation is closed over existing Commands
 
-*For any* Demo_Action and any Snapshot, the Demo_Runner's translation produces only Commands of the kinds the Command_Channel accepted at the start of this feature, with finite parameters inside the box and inside each Command's limits, equal to the Commands the matching Tool builds for the resolved target; an Atom_Selector is resolved against that Snapshot; and a selector that matches no atom yields an error effect and no Command.
+*For any* Demo_Action (including `beam` and `analysis`) and any Snapshot and page state, the Demo_Runner's translation produces only Commands of the kinds the Command_Channel accepted at the start of this feature and the Beam_Command, the latter equal to the Beam_Control builder's, with finite parameters inside the box and inside each Command's limits, equal to the Commands the matching Tool builds for the resolved target; an Atom_Selector is resolved against that Snapshot; and a selector that matches no atom yields an error effect and no Command.
 
-**Validates: Requirements 1.1, 16.2, 16.5, 16.6, 16.9**
+**Validates: Requirements 1.1, 16.2, 16.5, 16.6, 16.9, 35.4, 35.5**
 
 ### Property 17: Restrictions apply and lift without residue
 
-*For any* Tool_Restriction and Toolbar state, applying then lifting the restriction restores every Toolbar_Item face; every Always_Available_Item keeps its enabled face while a restriction applies; each Restrictable_Item outside the allow list takes the explanatory disabled face; and with no Guided_Lab running (`labAllow` null) every item face is returned unchanged.
+*For any* Tool_Restriction and Toolbar state, applying then lifting the restriction restores every Toolbar_Item face; every Always_Available_Item keeps its enabled face while a restriction applies; each Restrictable_Item outside the allow list takes the explanatory disabled face; the Beam_Control keeps its enabled face under every restriction; and with no Guided_Lab running (`labAllow` null) every item face is returned unchanged.
 
-**Validates: Requirements 1.7, 17.1, 17.2, 17.3, 17.10**
+**Validates: Requirements 1.7, 17.1, 17.2, 17.3, 17.10, 35.7**
 
 ### Property 18: Progress round-trips through storage
 
-*For any* Lab_Progress state, writing the `ui.labs` record and reading it back gives the same state, and a record that is absent, of an unknown version, or carrying a malformed per-lab entry falls back to the defaults or drops only that entry.
+*For any* Lab_Progress state, including the Bonus_Goal done flags, writing the `ui.labs` record and reading it back gives the same state, and a record that is absent, of an unknown version, or carrying a malformed per-lab entry falls back to the defaults or drops only that entry.
 
-**Validates: Requirements 19.1, 19.3, 19.4, 19.6**
+**Validates: Requirements 19.1, 19.3, 19.4, 19.6, 36.8**
 
 ### Property 19: Boot chooses exactly one path
 
@@ -985,9 +1139,9 @@ After the prework the properties were consolidated to remove redundancy: the man
 
 ### Property 20: Package validation rejects every single invalid edit
 
-*For any* valid Experiment_Package and any single edit of a kind the spec lists (an unknown key, a wrong type, an out-of-range value, an unknown Condition_Vocabulary or Demo_Action kind, a missing build scene id, or a `schemaVersion` other than 1), the Package_Validator rejects the edited package with an error whose JSON Pointer names the edited path, the committed JSON Schema rejects it too, and the Package_Validator returns a result for every input—including non-JSON text, deeply nested values and very large numbers—without throwing.
+*For any* valid Experiment_Package and any single edit of a kind the spec lists (an unknown key, a wrong type, an out-of-range value, an unknown Condition_Vocabulary or Demo_Action kind, a missing build scene id, a beam setting, `beam` leaf, `beam` action or Beam_Control highlight on a scene without a scene beam, a second Bonus_Goal or a Bonus_Goal id equal to a step id, or a `schemaVersion` other than 1), the Package_Validator rejects the edited package with an error whose JSON Pointer names the edited path, the committed JSON Schema rejects it too, and the Package_Validator returns a result for every input—including non-JSON text, deeply nested values and very large numbers—without throwing.
 
-**Validates: Requirements 11.1, 11.2, 11.3, 11.4, 12.1, 12.2, 12.11, 12.12, 24.2, 24.3, 25.2, 25.3, 25.8**
+**Validates: Requirements 11.1, 11.2, 11.3, 11.4, 12.1, 12.2, 12.11, 12.12, 24.2, 24.3, 25.2, 25.3, 25.8, 25.9, 35.1, 36.1**
 
 ### Property 21: Canonical form round-trips
 
@@ -1007,6 +1161,18 @@ After the prework the properties were consolidated to remove redundancy: the man
 
 **Validates: Requirements 11.8, 15.9, 25.6**
 
+### Property 24: The Transmutation_Ledger matches the atoms' Z histories
+
+*For any* Z histories of atoms within one epoch, rendered as Snapshots and as Radiation_Deliveries that each follow their Snapshot, polled in any order the Sim_Worker allows and with any event rows dropped, the folded and reconciled Transmutation_Ledger holds each atom's Transmutations as a chain whose Z before equals the previous Z after and that ends at the atom's latest reconciled Z; with no row dropped it holds each Z-changing Decay_Event and Capture_Event of an atom exactly once and nothing else; a row of a free particle or a Z-keeping capture adds nothing; and a new epoch starts it empty.
+
+**Validates: Requirements 13.8, 13.9, 13.10, 13.11**
+
+### Property 25: The Bonus_Goal latches on its own and never changes the steps
+
+*For any* Guided_Lab with a Bonus_Goal and any sequence of Lab_Observations within one epoch, the Lab_Engine completes the Lab_Steps, and starts the Completion_Moment, at the same observations as for the same lab without the Bonus_Goal; it marks the Bonus_Goal done at the first observation on which the Bonus_Goal's condition is true against the Lab_Start_Baseline, keeps it done for the rest of the epoch, and leaves it out of the n of "Step k of n".
+
+**Validates: Requirements 36.1, 36.2, 36.3, 36.4, 36.9**
+
 ## Error Handling
 
 - **A malformed or unsafe package** is rejected by the Package_Validator before any Command is sent, with up to 5 JSON-Pointer-tagged errors (Requirement 25). File import, Share_Link decode and the Import_Review show the errors and keep the loaded scene; the validator returns a result for every input and never throws (Property 20).
@@ -1018,7 +1184,12 @@ After the prework the properties were consolidated to remove redundancy: the man
 - **A missing Thumbnail or Ratings_File record** is a card that shows the category tile and an estimated rating; the committed node tests fail the build so a built-in entry is never shipped without them (Requirements 7.7, 8.8, 26.4).
 - **An unreachable dev server** makes the Thumbnail_Script and Complexity_Script print the reason and exit 1, starting no server (Requirements 7.2, 8.7).
 - **A WebGPU loss or absence** changes only the Renderer_Path the Device_Probe and the Complexity lookup read; the picker still rates and warns, and the Lab_Details note the plain-glow fallback over 64 atoms (Requirement 10.6).
-- **A kernel or tool change that strands a step** is caught by the Lab_Walkthrough_Test, which fails naming the lab, seed and step (Requirement 23.3).
+- **A kernel or tool change that strands a step** is caught by the Lab_Walkthrough_Test, which fails naming the lab, seed and step (Requirement 23.3), or the Bonus_Goal (Requirement 23.6).
+- **Dropped delivery rows** (more than 1,024 rows of a log in one Snapshot's delivery) are recovered by the ledger's reconcile from the Snapshot compositions, one Transmutation per atom whose Z changed, so `transmuted` still sees the change (Requirement 13.9, Property 24). A ledger over 10,000 Transmutations counts the rest in `overflow` and logs one warning per epoch.
+- **A late delivery** (the Radiation_Delivery follows its Snapshot) cannot cause a double count: the reconcile waits until the ledger is folded through the observation's frame.
+- **A beam lab without its beam**: a package that sets a beam, or uses the `beam` leaf, action or highlight, on a scene without a scene beam is rejected by the Package_Validator (Requirement 25.9). A `beam` Demo_Action that finds no Beam_Control stops the Show_Me with "Couldn't show this step here. Try Reset." (Requirement 35.8).
+- **A Placed_Atom that leaves the box or is erased** no longer counts for `placed`, and its earlier Transmutations stay in the ledger, so a step already latched stays done.
+- **A Beam_Lab in a build without group 15 or canvas-first-ui task 41** cannot ship: its Scene_Ref fails the build-scene check, and the Lab_Walkthrough_Test cannot place gold or turn the beam on. The tasks stop and ask before they start (tasks notes).
 
 ## Testing Strategy
 
@@ -1028,8 +1199,8 @@ The feature uses the repository's two runners: `node scripts/test.js node` (node
 
 Each property above is implemented by one fast-check test, at least 100 runs, tagged `Feature: guided-labs, Property N: <property text>`:
 
-- **Pure cores** (node): the Condition_Evaluator (Properties 10, 11), the Lab_Observer (Property 12), the Lab_Engine reducer (Properties 13, 14), the Hint_Ladder (Property 15), the Demo_Action translation (Property 16), the Tool_Gate faces (Property 17), the layer mapping (Property 9), the Complexity_Rating and estimate (Properties 6, 7), the Device_Speed rule (Property 8), the picker sections and filters (Properties 3, 4), the card and chip faces (Properties 1, 2, 5), the Package_Validator (Property 20), the Package_Codec (Property 21), the Share_Link codec (Property 22), and progress storage (Property 18).
-- **Generators** build valid Guided_Labs and Experiment_Packages, random Lab_Observations (atoms, bonds, compositions, page state), random Success_Conditions within the limits, random Demo_Actions, and random layout rectangles. The condition and package properties compare against small reference interpreters; the observation property compares against `detectMolecules`; the demo-closure property compares against the Tool builders.
+- **Pure cores** (node): the Condition_Evaluator (Properties 10, 11), the Lab_Observer (Property 12), the Transmutation_Ledger (Property 24), the Lab_Engine reducer (Properties 13, 14) and its Bonus_Goal latch (Property 25), the Hint_Ladder (Property 15), the Demo_Action translation (Property 16), the Tool_Gate faces (Property 17), the layer mapping (Property 9), the Complexity_Rating and estimate (Properties 6, 7), the Device_Speed rule (Property 8), the picker sections and filters (Properties 3, 4), the card and chip faces (Properties 1, 2, 5), the Package_Validator (Property 20), the Package_Codec (Property 21), the Share_Link codec (Property 22), and progress storage (Property 18).
+- **Generators** build valid Guided_Labs (with and without a Bonus_Goal) and Experiment_Packages, random Lab_Observations (atoms, bonds, compositions, page state, Placed_Atoms of any Z 1–118, beam state and Beam_Path, Radiation_Analysis mode, ledger prefixes), random Success_Conditions over the fifteen leaf kinds within the limits, random Demo_Actions including `beam` and `analysis`, random Z histories rendered as Snapshots and delivery rows with drops and interleavings (Property 24), and random layout rectangles. The condition and package properties compare against small reference interpreters; the observation property compares against `detectMolecules`; the demo-closure property compares against the Tool builders.
 - **Property 23** (text as text) runs in the browser: it renders each surface with a text that contains `<img onerror>`-style markup and asserts the markup appears as characters and loads nothing.
 
 ### Unit and example tests
@@ -1039,7 +1210,8 @@ Each property above is implemented by one fast-check test, at least 100 runs, ta
 
 ### Integration and walkthrough
 
-- **Lab_Walkthrough_Test** (node, Requirement 23): every Built_in_Package solved by its own Show_Me against the vendored Wasm_Build through `createSimCore`, on 4 seeds, each step true within 3,600 frames, each lab under 18,000 frames. It also runs the `lab_water` feasibility sweep (Component 20) and fixes the "to confirm" lab values.
+- **Lab_Walkthrough_Test** (node, Requirement 23): every Built_in_Package solved by its own Show_Me against the vendored Wasm_Build through `createSimCore`, on 4 seeds, each step and each unfinished Bonus_Goal true within 3,600 frames, each lab under 18,000 frames. It also runs the `lab_water` feasibility sweep (Component 20) and fixes the "to confirm" lab values. The Beam_Labs run with the beam shim, the ledger fold and the Auto_Clock rule (Component 21); "Into the beam" places gold through `addAtomZ`.
+- **Beam_Lab examples** (node and browser): the package tests check both Beam_Labs' scene, layers, step kinds, order and summary terms (the capture chain, the Coulomb_Barrier value, the exact and illustrative lists) and the Decay_Clock arithmetic of Requirement 34.3; `labHighlight` unit tests cover the Beam_Control ring with the control visible, hidden behind its Toolbar_Item and behind a collapsed group; `thumbPlan` tests check that the Beam_Labs' Thumbnails follow the `beam-on` Show_Me; browser tests cover the Beam_Control state after a load and a reset, the coach's bonus line and the summary's bonus row.
 - **Checkpoint gates**: `npm run check` (Golden_Test, Start_Hash_Test with pre-feature cells unchanged and `lab_water` cells new, Parity_Gates), the File_Size_Gate, the Lab_Engine micro-benchmark (≤ 2 ms at 512 atoms), the Touch_Check at 390/768/1024/1280, and the Complexity_Script and Thumbnail_Script runs with their Size_Record.
 
 ### Not property-tested, and why
@@ -1070,9 +1242,17 @@ Each has a recommended default (built in) and alternatives, for the maintainer t
 - **OD20 — Unknown package keys.** *Default:* reject (`additionalProperties: false`). *Alternative:* ignore unknown keys for forward compatibility. *Why:* rejecting keeps a v1 reader from silently dropping meaning; forward compatibility is handled by the `schemaVersion` bump instead.
 - **OD21 — Link limit.** *Default:* 4,000 characters for the fragment. *Alternative:* 2,000 (safest across old proxies) or 8,000. *Why:* 4,000 comfortably carries a compressed lab without media while staying under common URL limits; a larger lab uses Export.
 - **OD22 — Imported package persistence.** *Default:* session-only; an imported package is kept while the page is open and must be re-imported or re-opened by link next time. *Alternative:* persist imported packages in `ui.labs`. *Why:* persisting arbitrary shared data (with inlined images) grows local storage without a clear cap; a link or file re-opens it cheaply.
-- **OD23 — Catalog scenes as Free_Scenes.** *Default:* every Experiment_Catalog entry is a Free_Scene in the picker, and a Guided_Lab is added only for the five Launch_Labs. *Alternative:* wrap more scenes in short guided labs now. *Why:* the five cover the ladder; more labs are content the maintainer can add as packages without code.
+- **OD23 — Catalog scenes as Free_Scenes.** *Default:* every Experiment_Catalog entry is a Free_Scene in the picker, and a Guided_Lab is added only for the six Launch_Labs. *Alternative:* wrap more scenes in short guided labs now. *Why:* the six cover the ladder; more labs are content the maintainer can add as packages without code.
 - **OD24 — Inline scenes.** *Default:* deferred to Phase D; version 1 Scene_Refs are built-in ids or empty boxes only. *Alternative:* ship a page-side Inline_Scene (Component 26, option 2) now. *Why:* a page-side inline scene cannot be reproduced by the CLI, so it would break the parity guarantee for shared scenes; the kernel export (option 1) is the right way and belongs with authoring.
 - **OD25 — Lab_Details step detail.** *Default:* show the Lab_Goal and the number of steps, not every instruction, before Start. *Alternative:* list every step's title. *Why:* a short "what you'll do" entices without spoiling; the step titles are a small change if the maintainer prefers them.
+
+The beam labs revision adds OD26–OD30 (OD8 and OD9 are unused numbers). They have recommended defaults built in, and the maintainer confirms them with the others at checkpoint 2, before any Beam_Lab task starts.
+
+- **OD26 — "Into the beam" placement.** *Default:* the sixth Launch_Lab, after "Turn iodine into xenon", Advanced: it is in the Featured_Section, and the fifth lab's Lab_Summary offers it as Next lab. *Alternative:* a Guided_Lab outside the ladder, listed only in the Radiation category. `labList.js` would then gain a list of built-in labs outside the launch order, and Requirements 21.1, 21.4 and 33.10 would move it there. *Why:* it is the open-ended payoff of the radiation labs and reuses the Beam_Control that lab 5 teaches. *Against:* the ladder's last lab then depends on two other specs (group 15 and canvas-first-ui task 41). If only task 41 slips, the ladder stops at five labs until it lands; if group 15 slips, at four, because lab 5 needs it too under OD27's default.
+- **OD27 — "Turn iodine into xenon" scene.** *Default:* the Beam_Target_Scene with the beam off at load; the user places iodine, turns the neutron beam on, and later stops it to watch ¹²⁸I decay with no new captures (Component 19, lab 5). *Alternative:* keep `neutron_activation` with group 15's Emitter_Marker and the lab's four steps. *Why:* the beam is visible and stoppable, which answers the maintainer's finding, and stopping it shows a half-life on its own. *Against:* two more steps, a new walkthrough tuning (Cross_Section_Scale, Decay_Clock), recaptured media and rating, and a wait for group 15. With the alternative, this lab needs group 15 only for the marker.
+- **OD28 — The optional second goal.** *Default:* one Bonus_Goal per lab, shaped like a Lab_Step, measured from the Lab_Start_Baseline, latched on its own, never blocking completion, and offered from the summary card with Try the bonus (Requirement 36). *Alternative:* an optional last Lab_Step that the user may skip. *Why:* a skippable step makes "complete" ambiguous and changes the step latch and the chip's "Step k of n"; a separate Bonus_Goal leaves the step model unchanged (Property 25).
+- **OD29 — "Into the beam" decay clock.** *Default:* `decayClock: "auto"`, which selects the Decay_Speed_Control's Auto mode, so the shortest half-life present shows as about 1 s for any element placed. *Alternative:* a fixed Decay_Clock tuned for gold. *Why:* the user picks the element; a factor that suits ¹⁹⁸Au (2.7 d) runs ²⁸Al (2.2 min) in a blink and leaves ⁶⁰Co (5.3 y) frozen. "Turn iodine into xenon" keeps a fixed factor because its ¹²⁸I must live long enough to be tapped.
+- **OD30 — Names of the new leaves.** *Default:* `transmuted { fromZ?, toZ?, placed?, op, value }`, `placed { element?, inBeam?, op, value }`, `beam { on, particle? }` and `analysis { mode }`, with a nuclide's presence tested by the existing `{ "kind": "atoms", "nuclide": "Hg-198", "measure": "total" }`. *Alternative:* the brief's names, `nuclidePresent { z, n, count }` and `beamOn`, with a `beamOff` for the stop step. *Why:* one meaning per leaf; `beam` with `on` covers both the "turn on" and "stop" steps without negation; the counting leaves keep the vocabulary's `op` and `value` form. Adding `nuclidePresent` as an alias would cost a schema branch and an evaluator case for no new test.
 
 ## Deferred / Future Work
 
@@ -1080,3 +1260,4 @@ Each has a recommended default (built in) and alternatives, for the maintainer t
 - **Server-side sharing and accounts:** out of scope; sharing is by file and link only.
 - **A `/labs` launcher page** (OD1, option D): a possible later addition that reuses the Picker_Card and Lab_Details views.
 - **Remembering the last Free_Scene** across visits (OD14) and **persisting imported packages** (OD22): small follow-ups if wanted.
+- **More beam labs:** a proton-beam lab built around the Coulomb_Barrier (step the energy preset past the barrier and watch captures begin), and a lab that shows the other Radiation scenes' sources with group 15's Emitter_Marker. Both are packages on the same vocabulary, with no new code.

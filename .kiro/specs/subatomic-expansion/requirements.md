@@ -47,6 +47,15 @@ The work is one spec in five phases, in this order, each ending with a checkpoin
 - **Coordination with canvas-first-ui.** That spec is revised in parallel. It builds the 118-element Element_Palette, the accordion toolbar groups, the View group and the Inspector's Subatomic toggle. This spec owns the kernel channel the palette needs, and the decision on placing a radioactive element while the layer is off: decay stays off, and the Inspector says so beside the Subatomic toggle (Requirement 43.7).
 - **Process.** The File_Size_Gate stays a checkpoint gate (Requirements 25.6–25.8). Checkpoint 14 applies it, and a line count blocks no task in group 13.
 
+**Post-checkpoint-14 revision.** Checkpoint 14 is complete and pushed (`01fd829`). The maintainer accepted every checkpoint 14 recommendation and asked for three things: emitters and emissions a player can see (the UV lamp of the `ozone` experiment and the neutron source of `neutron_activation` have no visible origin today), a beam to put elements into so that high-energy particles visibly change matter over time, and a better look inside the nucleus as the subatomic buttons are pressed. This revision adds Requirements 49–62, Properties 41–47, design Components 27–32 and open decisions OD27–OD40, closed by **task group 15 and checkpoint 16**, which run after checkpoint 14 and before Phase C (task 5.1):
+
+- **Checkpoint 14 decisions, now built** (Requirements 49–53): a placement into Auto first sends the placed nuclide's Auto_Clock as a frame-stamped `decayScale` so the decay is deterministic (Requirement 49); the silent first delivery applies only to an audio enable and a Reset mix, not to a scene load while audio is on (Requirement 50); a nuclide with an unmodelled branch gets an Inspector line that the share is not simulated and the other branches are scaled up (Requirement 51); a frame-stamped Command stops and restarts a scene's `Ignition::Beam`, and the Detector_Plot gains a "counts from" choice attributed through the Radiation_Store links (Requirements 52, 53). The accepted 3.3 % lower max-speed worker step rate is recorded in the design.
+- **Emitters and emissions you can see** (Requirements 54–56): an Emitter_Marker at every scene radiation or light source, drawn from a read-only kernel export; neutrons drawn visibly with a short trail in the normal view while the chamber view stays honest; and Photon_Rays from a light-source marker to each photolysed molecule, from a read-only kernel record of the kicked slots. Every change here is view-only and leaves every state hash, Golden_Test output and Start_Hash_Manifest cell unchanged.
+- **A beam to put things into** (Requirements 57–59): a Beam_Target scene with a steady visible beam and an empty target zone, a Beam_Control, Z_Placement of any element into the beam, Auto decay by default, and a Nuclide_Population mode of the Radiation_Analysis that shows what the beam made.
+- **A nucleus and quark view** (Requirements 60–62): a Nucleus_View that packs the selected atom's protons and neutrons, animates every composition and decay change, zooms a nucleon to its valence quarks, gluon flux and sea pairs, and updates the Phase E roadmap (Requirement 24) to order quark-level editing after fusion.
+- **Coordination with canvas-first-ui and guided-labs.** canvas-first-ui round 3 builds the 118-element Element_Palette (task 41), the accordion toolbar with a Radiation group (task 38) and the Subatomic_Switch (task 39.3); this spec's Beam_Control and the Beam_Target placement use that palette when it lands and the existing Place tool until then. The guided-labs spec may use the Beam_Target scene and the scene-beam Command; this spec owns both.
+- **Bath_Read amendment (2026-12-17, maintainer decision)** (Requirement 63): canvas-first-ui's Scene_Readout and Scene_Panel show the bath temperature. They first modelled a scene's thermal pulse on the page, because the Snapshot carried no bath, and that model is wrong in two scenes: methane_burn_3d's Thermal_Pulse moves the Bath_Target to 3000 K, and after peroxide_decomp loads the page shows 450 K while the Bath_Target stays at 220 K. The maintainer chose to show the Bath_Target itself through a small read-only kernel export that the Snapshot carries. This spec owns it, because it owns the Snapshot layout. It adds Requirement 63 and Property 48 and is built by task 15.23, the first task of group 15, with its property test 15.24. No earlier requirement, property or task number changes.
+
 Out of scope for this spec: a full relativistic or quantum-field treatment; building any Phase E item; GPU acceleration (recorded as future work by the previous specs); and hosting. Hosting covers compressed transfer (gzip or brotli) and long-cache headers for the Wasm_Build and the page data; it belongs to deployment and is recorded as a deferred note in the design. Every data table committed by this spec is sourced. The Detailed_Tier stays small, and the sizes of the Wasm_Build and of every table are recorded at each checkpoint (Requirement 26).
 
 ## Glossary
@@ -190,6 +199,29 @@ New terms:
 - **Detector_Plot**: The Radiation_Analysis view of the Geiger_Counter count rate against time.
 - **Expected_Curve**: The exponential decay curve the Detector_Plot overlays, computed from the Nuclide_Table half-life and the Decay_Clock factor.
 - **Track_Index**: The page's bounded record of each recent charged Radiation_Particle: kind, birth energy, vertices, path length, end, and parent event.
+
+Terms added by the post-checkpoint-14 revision:
+
+- **Emitter_Marker**: The Sandbox_UI marker drawn at a scene radiation or light source's kernel origin and direction, labelled with the source's kind, energy, and name.
+- **Light_Source**: A scene's photon emitter: the lamp of a photolysis scene or the photon-mode Spark of an ignition, drawn by an Emitter_Marker.
+- **Emitter_Read**: The read-only Physics_Kernel export of each scene source's origin, direction, kind, and energy, taken from the scene's `Ignition::Beam` or photolysis definition; it changes no state.
+- **Photolysis_Record**: The read-only per-frame kernel record of the atom slots a photolysis or a photon-mode ignition kicked, excluded from the state hash and delivered to the page.
+- **Scene_Beam_Switch**: The frame-stamped Command, and its Sandbox_UI control, that turns the loaded scene's `Ignition::Beam` emission off or on.
+- **Beam_Target**: The Scene_Catalog scene (id `beam_target`) with a steady visible beam across an otherwise empty target zone, into which the user places elements to watch captures, transmutations, and decays.
+- **Beam_Control**: The Sandbox_UI control of the Beam_Target scene's beam: its kind, its energy presets, its on/off through the Scene_Beam_Switch, and its aim.
+- **Nuclide_Population**: The Radiation_Analysis mode that plots the count of each Nuclide over time from the Snapshot compositions.
+- **Nucleus_View**: The illustrative, view-only Inspector view that packs the selected atom's Z protons and N neutrons, animates its Composition_Events and Decay_Events, and zooms a nucleon to its quark structure.
+- **Valence_Quark**: A nucleon's three bound quarks, uud for a proton and udd for a neutron, drawn with colour charges in the Nucleus_View's nucleon zoom.
+- **Sea_Quark**: A transient quark–antiquark pair of zero net flavour drawn appearing and vanishing inside a zoomed nucleon.
+- **Gluon_Flux**: The flux lines drawn between a nucleon's valence quarks in the nucleon zoom.
+- **Reduced_Motion**: The `prefers-reduced-motion` accessibility setting the Sandbox_UI honours, under which the Nucleus_View stills its animations.
+
+Terms added by the Bath_Read amendment:
+
+- **Bath_Target**: The Physics_Kernel's scene-wide thermostat target temperature in kelvin, `State.bath_temp`. `ignition::set_bath_temp` writes it, and with it the O-step target of every active atom except a dragged one. It is the scene's `bath_temp` at load, the temperature of the last `bath` Command, a Thermal_Pulse's temperature during the pulse's window, and the restored temperature after the window.
+- **Bath_Read**: The read-only Physics_Kernel export of the Bath_Target (`wasm_get_bath_temp`). The Sim_Worker writes it into every Snapshot (`H.BATH_T`) and the Sandbox_UI mirrors it as `SimState.kernelBathTemp`.
+- **Thermal_Pulse**: The scene ignition `Ignition::ThermalPulse` (methane_burn_3d). When it fires, the Bath_Target becomes the pulse's `temp_k` for the pulse's `frames` frames and then returns to the Bath_Target in effect when the pulse started (`ignition::start_thermal_pulse`, `apply_ignition_schedule`).
+- **Thermal_Ignition**: The scene ignition `Ignition::Thermal` (peroxide_decomp, 450 K). Its `temp_k` is scene metadata only: the ignition fires as an energy injection and leaves the Bath_Target unchanged.
 
 ## Requirements
 
@@ -870,3 +902,199 @@ New terms:
 2. WHEN the user activates the Spectrometer, THE Sandbox_UI SHALL open the Radiation_Analysis in its Spectrum mode for the scene or for the selected region.
 3. WHERE absorbed photons are published (Phase C), THE Spectrum mode SHALL draw emission and absorption as separate series.
 4. THE Spectrum mode and the Energy_Histogram SHALL share one accumulator, so that each photon is counted once in each view.
+
+### Requirement 49: Deterministic Decay Speed When Placing Into Auto
+
+**User Story:** As a student, I want a radioactive atom I place while Auto decay speed is on to decay at a steady, repeatable rate, so that its decay looks the same each time instead of racing ahead of the control.
+
+#### Acceptance Criteria
+
+1. WHILE the Decay_Speed_Control is in Auto, WHEN a Z_Placement or an addAtom places a Decaying_Nuclide, THE Sandbox_UI SHALL send a frame-stamped `decayScale` Command carrying that nuclide's Auto_Clock before the placement Command.
+2. THE Sandbox_UI SHALL compute that Auto_Clock from the placed nuclide's half-life in the page data.
+3. WHERE the placed nuclide's half-life is not yet loaded, THE Sandbox_UI SHALL send the placement Command and apply the Auto_Clock at the next `decayInfo` read.
+4. WHILE Auto is chosen and no Decaying_Nuclide is present, THE Decay_Speed_Control SHALL keep the last factor, as Requirement 42.5 states.
+5. FOR ALL placements of a Decaying_Nuclide into Auto, the `decayScale` Command that sets the nuclide's Auto_Clock SHALL be logged at a frame no later than the placement Command's frame (ordering property).
+
+### Requirement 50: First Delivery Sound Scope
+
+**User Story:** As a user, I want a radioactive scene I load with sound already on to make its radiation sounds at once, so that I do not lose the first decays after a scene change.
+
+#### Acceptance Criteria
+
+1. WHEN audio is first enabled, or a Reset mix occurs, THE Audio_Engine SHALL play nothing from the first Radiation_Delivery, as Requirement 37.7 states.
+2. WHEN a scene loads or resets while audio is already enabled, THE Audio_Engine SHALL sound the first Radiation_Delivery of the new scene.
+3. WHILE a first delivery carries a burst, THE Radiation_Budget and the Radiation_Texture SHALL bound its voices, as they bound any delivery.
+4. WHILE the Subatomic_Layer flag is off, THE Audio_Engine SHALL play no Radiation_Voice, Radiation_Texture, Decay_Motif, Transmutation_Glide, or Isotope_Grace_Note (Requirement 37.7).
+
+### Requirement 51: Unmodelled Decay Branch Note
+
+**User Story:** As a student, I want the Inspector to tell me when a nucleus has a decay path the simulation leaves out, so that I understand why its decays look simpler than the real nuclide's.
+
+#### Acceptance Criteria
+
+1. WHERE a Nuclide's listed decay modes include a mode the Decay_Engine does not model (spontaneous fission, cluster emission, or double β decay) together with at least one modelled mode, WHEN a user selects an atom of that Nuclide, THE Inspector SHALL show a line stating the unmodelled mode, its branching share, and that the modelled branches are scaled up to account for it.
+2. THE Inspector SHALL show that line for ²⁸⁶Fl as "SF 41 % not modelled here; α runs as 100 %".
+3. THE unmodelled-branch line SHALL carry the Illustrative_Marker.
+4. WHERE a Nuclide's only listed mode is unmodelled, THE Inspector SHALL keep the existing "will not decay" note of Requirement 43.4.
+
+### Requirement 52: Stoppable Scene Beam
+
+**User Story:** As a student, I want to stop and restart a scene's built-in beam, so that I can watch what the beam already made settle and decay without new particles arriving.
+
+#### Acceptance Criteria
+
+1. THE Physics_Kernel SHALL accept a frame-stamped Scene_Beam_Switch Command that turns the loaded scene's `Ignition::Beam` emission off or on, applied at a frame boundary.
+2. THE CLI_Harness SHALL accept the Scene_Beam_Switch as a Commands_File entry, and THE Sim_Worker SHALL provide it as a frame-stamped, logged Command.
+3. WHILE a scene's beam is off, THE Physics_Kernel SHALL emit no beam burst and SHALL leave every other process unchanged.
+4. THE Sandbox_UI SHALL stop and restart the loaded scene's beam from the Radiation Interaction_Context.
+5. WHEN the loaded scene's beam stops, THE Detector_Plot SHALL re-anchor its Expected_Curve on that stop, as it does on an emitting source stopping (Requirement 46.3).
+6. FOR ALL sessions with Scene_Beam_Switch Commands, the final state hash, the Atom_Compositions, and the Decay_Events from the CLI_Harness, the Wasm_Build, and the Sim_Worker SHALL be bitwise equal (parity property).
+7. THE Scene_Beam_Switch SHALL leave every existing scene's Golden_Test output and Start_Hash_Manifest cell unchanged, because no existing cell issues it.
+
+### Requirement 53: Detector Plot Source Attribution
+
+**User Story:** As a student, I want the detector plot to count one nuclide's decays, so that its curve follows that nuclide even when a beam and the free-neutron background add other hits.
+
+#### Acceptance Criteria
+
+1. THE Detector_Plot SHALL offer a counts-from choice between every detected hit and the decays of one Nuclide attributed through the Radiation_Store links.
+2. THE Detector_Plot SHALL default the counts-from choice to the Nuclide of its Expected_Curve.
+3. WHILE the counts-from choice is one Nuclide, THE Detector_Plot SHALL count a detected hit only when the hit's Radiation_Particle links to a Decay_Event of that Nuclide.
+4. THE Scene_Catalog SHALL leave the neutron_activation scene's contents unchanged, so that its Start_Hash_Manifest cells are unchanged.
+5. FOR ALL sequences of detected hits, the attributed rate SHALL count a hit exactly when the hit's particle links through the Radiation_Store to a Decay_Event of the chosen Nuclide (attribution property).
+
+### Requirement 54: Radiation Source Emitter Markers
+
+**User Story:** As a student, I want to see where a scene's radiation or light comes from, so that I can tell which part of the view is the source and what it emits.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL draw an Emitter_Marker at the kernel origin and direction of every scene radiation source, with a label naming the source's kind, energy, and name.
+2. THE Physics_Kernel SHALL provide the Emitter_Read, a read-only export of each scene source's origin, direction, kind, and energy, taken from the scene's `Ignition::Beam` or photolysis definition.
+3. THE Lab_Gallery card of a scene with a radiation or light source SHALL state where the light or the beam comes from.
+4. THE Sandbox_UI SHALL draw a Light_Source Emitter_Marker whether the Subatomic_Layer flag is on or off, because the photolysis scenes keep the flag off.
+5. THE Emitter_Marker and the Emitter_Read SHALL change no state hash, Golden_Test output, or Start_Hash_Manifest cell (view-only invariant).
+
+### Requirement 55: Visible Neutrons in Flight
+
+**User Story:** As a student, I want to follow a neutron across the scene, so that I can see the beam's particles travel to the atoms they hit.
+
+#### Acceptance Criteria
+
+1. WHILE the normal view is shown and the Subatomic_Layer flag is on, THE Sandbox_UI SHALL draw each in-flight neutron visibly, with a short trail along its recent path.
+2. WHILE the Cloud_Chamber_View is on, THE Sandbox_UI SHALL draw no neutron track, and THE Track_Renderer legend SHALL state that a neutron is neutral and leaves no track.
+3. THE neutron trail SHALL change no state hash, Golden_Test output, or Start_Hash_Manifest cell (view-only invariant).
+
+### Requirement 56: Photon Rays From Light Sources
+
+**User Story:** As a student, I want to see the light reach the molecules it breaks, so that a photolysis or a photon spark shows rays from the lamp to each molecule it splits.
+
+#### Acceptance Criteria
+
+1. THE Physics_Kernel SHALL keep the Photolysis_Record, a read-only per-frame record of the atom slots a photolysis or a photon-mode ignition kicked.
+2. THE Physics_Kernel SHALL exclude the Photolysis_Record from the state hash, the Golden_Test output, and the Start_Hash_Manifest.
+3. WHEN a photolysis scene or a photon-mode ignition fires, THE Track_Renderer SHALL draw a Photon_Ray from the scene's Light_Source Emitter_Marker to each kicked molecule, coloured by the Particle_Palette for the photon's energy.
+4. THE Track_Renderer SHALL draw the Photon_Rays of the ozone, knallgas_3d_ign, h2_cl2, knallgas, knallgas_3d, and h2_f2 scenes and of the Spark tool in photon mode.
+5. THE Sandbox_UI SHALL deliver the Photolysis_Record with the Radiation_Delivery or a sibling read.
+6. FOR ALL photolysis and photon-mode ignitions, the recorded target slots SHALL equal the slots the Physics_Kernel kicked (record property).
+
+### Requirement 57: Beam Target Scene
+
+**User Story:** As a student, I want a scene with a beam and an empty target, so that I can drop any element into the beam and watch high-energy particles change it over time.
+
+#### Acceptance Criteria
+
+1. THE Scene_Catalog SHALL include a Beam_Target scene with the Subatomic_Layer flag on, a steady visible beam across an otherwise empty target zone, and the beam's Emitter_Marker.
+2. WHEN the Beam_Target scene loads, THE Decay_Speed_Control SHALL select Auto.
+3. WHILE the Beam_Target scene is loaded, THE Sandbox_UI SHALL let the user place any element into the beam through Z_Placement and the Place_Tool.
+4. THE Beam_Target scene SHALL offer only beam kinds the Physics_Kernel models: neutron capture and proton capture above the Coulomb_Barrier.
+5. THE design document SHALL record α-induced reactions as deferred, because the Physics_Kernel does not model them.
+6. WHEN the Beam_Target scene is added, THE QAS repository SHALL add its Experiment_Catalog entry, its Lab_Gallery card, and its Start_Hash_Manifest cells as new cells.
+7. THE Sandbox_UI SHALL mark the Beam_Target scene's illustrative quantities (its Cross_Section_Scale and its Decay_Clock factor) with the Illustrative_Marker.
+
+### Requirement 58: Beam Control
+
+**User Story:** As a student, I want to aim and tune the beam, so that I can choose what the beam fires and where.
+
+#### Acceptance Criteria
+
+1. THE Beam_Control SHALL offer the beam kind, the energy presets of that kind, and an on/off toggle.
+2. THE Beam_Control SHALL reuse the existing beam aim of the Radiation tools where the scene allows it.
+3. WHEN the user turns the beam off or on, THE Beam_Control SHALL send the Scene_Beam_Switch Command of Requirement 52.
+4. THE Beam_Control SHALL offer only the modelled beam kinds of Requirement 57.4.
+
+### Requirement 59: Nuclide Population Analysis Mode
+
+**User Story:** As a student, I want to see how many of each nuclide the beam has made over time, so that I can read what the beam produced.
+
+#### Acceptance Criteria
+
+1. THE Radiation_Analysis SHALL offer a Nuclide_Population mode that plots the count of each Nuclide over time from the Snapshot compositions.
+2. WHILE the Nuclide_Population mode is hidden, THE Radiation_Analysis SHALL do no population work and allocate no population buffer (OD26 pattern).
+3. THE Radiation_Analysis SHALL mark every illustrative quantity in the Nuclide_Population mode with the Illustrative_Marker.
+4. FOR ALL sampled Snapshots, the Nuclide_Population count of a Nuclide SHALL equal the number of atoms whose composition is that Nuclide in the sampled Snapshot (counting property).
+
+### Requirement 60: Nucleus View
+
+**User Story:** As a student, I want to see the protons and neutrons inside the nucleus change as I use the subatomic buttons, so that I can watch the nucleus rebuild itself.
+
+#### Acceptance Criteria
+
+1. THE Nucleus_View SHALL draw Z protons and N neutrons of the selected atom packed in a projected sphere of radius R = 1.2·A^⅓ fm, with A = Z + N.
+2. THE Nucleus_View SHALL sit in the Inspector composition section and SHALL enlarge into a Floating_Panel on request.
+3. WHEN a Composition_Event or a Decay_Event changes the selected atom, THE Nucleus_View SHALL animate the change: an added proton or neutron flies in, an α leaves as a 2p2n cluster, a β⁻ flips a neutron to a proton, a β⁺ or an electron capture flips a proton to a neutron, a γ or isomeric transition flashes, and a capture or a breakup is shown.
+4. WHEN a β⁻ transition is shown, THE Nucleus_View SHALL sketch d → u with a W⁻ → e⁻ + ν̄ emission, and the reverse for β⁺ and electron capture.
+5. THE Nucleus_View SHALL show the count "Z p (uud) + N n (udd) = 3A valence quarks".
+6. THE Nucleus_View SHALL honour Reduced_Motion and SHALL carry the Illustrative_Marker.
+7. WHILE the Nucleus_View is hidden, THE Sandbox_UI SHALL neither draw it nor compute its state.
+8. WHERE the selected atom's mass number A is large, THE Nucleus_View SHALL keep its drawing within a stated per-frame budget.
+9. THE Nucleus_View SHALL change no state hash, Golden_Test output, or Start_Hash_Manifest cell (view-only invariant).
+10. FOR ALL compositions (Z, N), the Nucleus_View SHALL draw exactly Z proton markers and N neutron markers (composition property).
+
+### Requirement 61: Nucleon Zoom and Quark Structure
+
+**User Story:** As a student, I want to zoom into a proton or a neutron and see its quarks, so that I learn that a nucleon is three valence quarks in a sea of gluons and quark–antiquark pairs.
+
+#### Acceptance Criteria
+
+1. WHEN a user taps a nucleon in the Nucleus_View, THE Nucleus_View SHALL zoom into that nucleon and show its three Valence_Quarks with their colour charges.
+2. THE Nucleus_View SHALL draw a proton's Valence_Quarks as uud and a neutron's as udd.
+3. THE Nucleus_View SHALL draw Gluon_Flux lines between the Valence_Quarks.
+4. THE Nucleus_View SHALL draw Sea_Quark pairs that appear and vanish with zero net flavour.
+5. THE Nucleus_View SHALL state that the Valence_Quark rest masses are about 1 % of the nucleon mass and that the rest is the energy of the gluon field and the sea, citing PDG (u ≈ 2.16 MeV, d ≈ 4.70 MeV, proton 938.272 MeV, neutron 939.565 MeV).
+6. THE Nucleus_View SHALL honour Reduced_Motion for the Sea_Quark pairs and the Gluon_Flux and SHALL carry the Illustrative_Marker.
+7. THE QAS repository SHALL either replace the Developer_Drawer's quark canvas with the Nucleus_View or point it to the Nucleus_View, and the design document SHALL record which.
+8. FOR ALL nucleons, the zoom SHALL show three Valence_Quarks whose flavours are uud for a proton and udd for a neutron, and every Sea_Quark pair SHALL have zero net flavour (quark-content property).
+
+### Requirement 62: Quark-Level Phase E Roadmap
+
+**User Story:** As the maintainer, I want the later quark-editing physics recorded in order with its reasons, so that the next spec can pick it up without re-deciding.
+
+#### Acceptance Criteria
+
+1. THE design document SHALL order quark-level editing after fusion in the deferred roadmap of Requirement 24.
+2. THE design document SHALL map a future quark edit d↔u to an existing kernel composition op (a β transition, n↔p).
+3. THE design document SHALL state that confinement allows no free quark, that pulling a quark out makes new hadrons (string breaking into pions), and that the Physics_Kernel therefore keeps the nucleon as its unit.
+4. THE design document SHALL answer whether a nucleon is better modelled as Valence_Quarks plus the sea and the gluons: that this is the right picture to draw but not a better simulation unit at this sandbox's scale.
+5. THE deferred quark-editing items SHALL have no implementation task in this spec.
+
+### Requirement 63: Kernel Bath Temperature Read for the Page
+
+**User Story:** As a student reading canvas-first-ui's Scene_Readout, I want the page to show the bath temperature the Physics_Kernel actually uses, so that a scene's thermal pulse shows its real temperature and a scene load never shows a temperature the atoms do not feel.
+
+#### Acceptance Criteria
+
+1. THE Physics_Kernel SHALL provide the Bath_Read, a read-only export that returns the Bath_Target in kelvin.
+2. THE Sim_Worker SHALL write the Bath_Read's value into a header field of every Snapshot it publishes.
+3. THE Snapshot layout version SHALL increase to 3, and THE Sandbox_UI SHALL still decode a version-1 or version-2 Snapshot, which carries no Bath_Target.
+4. THE Sandbox_UI SHALL mirror the Bath_Target of the newest Snapshot as `SimState.kernelBathTemp`, in kelvin.
+5. IF a Snapshot carries no Bath_Target, because it is a version-1 or version-2 Snapshot or because the Wasm_Build has no Bath_Read, THEN THE Sandbox_UI SHALL set `SimState.kernelBathTemp` to NaN.
+6. WHILE a Thermal_Pulse's window is in effect, THE Bath_Read SHALL return the pulse's temperature, 3000 K in methane_burn_3d.
+7. WHEN a Thermal_Pulse's window ends, THE Bath_Read SHALL return the Bath_Target that was in effect when the pulse started.
+8. WHEN a `bath` Command is applied, THE Bath_Read SHALL return that Command's temperature.
+9. WHEN a `bath` Command is applied during a Thermal_Pulse's window, THE Physics_Kernel SHALL end the pulse, so that the Bath_Read keeps the Command's temperature after the window would have ended.
+10. WHEN a scene with a Thermal_Ignition loads or fires that ignition, THE Bath_Read SHALL return the scene's `bath_temp`, 220 K in peroxide_decomp.
+11. THE Bath_Read and the Snapshot's Bath_Target field SHALL change no state hash, Golden_Test output, or Start_Hash_Manifest cell (read-only invariant).
+12. THE design document SHALL record whether the CLI_Harness prints the Bath_Target for parity, with the reason.
+13. THE design document SHALL record the Bath_Read interface for canvas-first-ui: the export name, the Snapshot field and its index, the decoded field, the `SimState` name, and the unit.
+14. FOR ALL sessions of `bath` Commands and scene ignitions on Scene_Catalog scenes, the Bath_Target each Snapshot carries SHALL equal the Physics_Kernel's Bath_Target at the moment the Sim_Worker writes that Snapshot (read property).

@@ -65,6 +65,16 @@ No Physics_Kernel file changes. No existing requirement is renumbered.
 
 The round adds no physics. The 97 elements without a Physics_Kernel element row are placed with the subatomic-expansion Unsupported_Fallback, through the Z_Placement channel that subatomic-expansion adds for this palette (its Requirement 41) with each element's Placement_Default (its Requirement 43). Both are dependencies of this spec, which adds no kernel export or input channel of its own. The 16 Element_Table elements keep the existing addAtom path, so the Golden_Test output, the start-of-feature hashes, and CLI/Wasm/Worker parity stay byte-identical. Requirement 45 replaces the Toolbar_Overflow "more" menu of Requirements 29, 38.5, and 38.7 with the Menu_Group, and refines Requirement 39.1: the brand glyph now leads the row as the App group. Requirement 46 moves the 2D/3D switch of Requirement 20.5 out of the Developer_Drawer. Requirement 48 extends Requirements 37.2 and 43.7 to all 118 elements. No existing requirement is renumbered.
 
+**Tablet round 3 additions (2026-12-17).** Before round 3 started, subatomic-expansion's group 13 landed (its checkpoint 14). It added an `analysis` toggle to the Radiation context, the Radiation_Analysis Floating_Panel, the Decay_Speed_Control (`mountDecaySpeed`), and the layer-off note on the Inspector's stability line (its OD20). Round 3's tasks are amended to match; no requirement of round 3 changes number. The maintainer also asked for three more things, added to round 3 so that checkpoint 42 covers them:
+
+- The scene's bath temperature and the simulation speed "labeled clearly next to our dynamic scale legend there at minimum" (Requirement 53, the Scene_Readout).
+- "Some kind of panel (or permanent UI fixture with collapsed mode?) for controlling/viewing the scene properties like bath temp, and simulation speed per sim frame, other important things from developer panel" (Requirement 54, the Scene_Panel).
+- For performance, "to force the sim time step distance, basically slowing down the sim more to do less per sim frame dynamically" (Requirements 55 and 56, Auto_Speed). Auto_Speed lowers the Sim_Speed, the number of fixed kernel frames run per wall-clock second. It never changes the integrator timestep, so every frame's physics, the Golden_Test output, the start-of-feature hashes, and CLI/Wasm/Worker replay stay identical.
+
+Requirement 54 changes Requirements 15.1 and 51.6: the bath temperature, thermostat, and sim speed controls and the "Subatomic layer (this scene)" box move from the Developer_Drawer to the Scene_Panel. Requirement 56 refines Requirement 18.4 and the parked-physics rule that a slow render frame never lowers kernel steps per second. That rule still holds while Auto_Speed is off; with Auto_Speed on, the governor's `speed` Command is the only path from the render rate to the steps per second. No Physics_Kernel file changes and no existing requirement is renumbered.
+
+**Bath from the kernel (maintainer decision, 2026-12-17).** The first design of Requirement 53 showed the bath from a page model of the scene's thermal pulse, because the Snapshot did not carry the kernel's bath target. That model is already wrong in two scenes. methane_burn_3d's thermal pulse moves the kernel's target to 3000 K, which no page value follows. After peroxide_decomp loads, the page shows 450 K while the kernel stays at 220 K. The maintainer chose the alternative: show the kernel's actual bath target through a small read-only export. subatomic-expansion owns the export, because it owns the Snapshot layout (its Requirement 63, task 15.23). The Snapshot carries the value from layout version 3, and the page mirrors it as `SimState.kernelBathTemp`. Requirement 53.2 changes and Requirement 53 gains criteria 23–25. Requirement 54 gains criterion 27 for the Scene_Panel's bath label. This spec's tasks still edit no Physics_Kernel file, and no requirement is renumbered.
+
 | Phase | Requirements |
 |---|---|
 | Phase 1 (shell, interaction, kernel commands) | 1–19 |
@@ -81,6 +91,8 @@ The round adds no physics. The 97 elements without a Physics_Kernel element row 
 | Tablet round 2 feedback (legacy Spawn retired, file-size gate timing) | 19.9–19.14 (set the timing of 19.1, 19.4, and 19.5), 43 (the Place_Tool with its Element_Palette becomes the spawn control of 4.1) |
 | Tablet round 2 follow-up (start-up loader, gate scope) | 19.15–19.18 (narrow the File_Size_Gate scope of 19.9), 44 |
 | Tablet round 3 (toolbar groups, element colours, all elements, flicker, subatomic switch) | 45 (replaces the "more" menu of 29, 38.5, and 38.7 with the Menu_Group; refines 39.1), 46 (moves the 2D/3D switch of 20.5 out of the drawer), 47, 48 (extends 37.2 and 43.7 to 118 elements), 49, 50, 51, 52 |
+| Tablet round 3 additions (scene readout, scene panel, automatic speed) | 53, 54 (changes 15.1 and 51.6), 55, 56 (refines 18.4) |
+| Tablet round 3 additions, bath from the kernel (maintainer decision) | 53.2 (changed), 53.23–53.25, 54.27 (all read subatomic-expansion Requirement 63) |
 
 ## Glossary
 
@@ -109,7 +121,7 @@ The round adds no physics. The 97 elements without a Physics_Kernel element row 
 - **Long_Press_Slop**: The distance, in CSS pixels, that a press may move during the long-press time and still count as a long press.
 - **Tool**: A selectable pointer-interaction mode of the Sandbox_UI (for example Optical_Tweezer, AFM_Tip, Force_Hand, Slingshot). Exactly one Tool is active at a time.
 - **Default_Tools**: The Tools and controls shown in the default view: Optical_Tweezer grab, AFM_Tip, Force_Hand, Slingshot, the Lab_Gallery opener, a spawn control, a temperature control, the Spark control, the Audio toggle, pause and step, and reset and clear. Since tablet round 2 the spawn control is the Place_Tool with its Element_Palette (Requirement 43).
-- **Developer_Drawer**: The advanced panel holding the developer-oriented controls moved out of the default view: the quark and nucleon view, the Morse-well and electronegativity view, the KernelConfig preset selector, the raw physics sliders, single-step, plane alignment, and the temperature and total-energy chart with raw statistics.
+- **Developer_Drawer**: The advanced panel holding the developer-oriented controls moved out of the default view: the quark and nucleon view, the Morse-well and electronegativity view, the KernelConfig preset selector, the raw physics sliders, single-step, plane alignment, and the temperature and total-energy chart with raw statistics. From the tablet round 3 additions, the bath temperature, thermostat, and sim speed controls and the "Subatomic layer (this scene)" box move to the Scene_Panel (Requirement 54).
 - **Selection**: The current user selection: a selected molecule (a set of atom ids), a marked atom within a selection, or nothing.
 - **Trap**: A kernel-applied external spring force on one atom, F = −k·(x_atom − x_target), optionally with a damping term −c·(v_atom − v_target), limited by a Force_Cap, where x_target is the pointer position in simulation coordinates. A Trap is set, updated, and cleared through the Trap_Command.
 - **Optical_Tweezer**: The piconewton Trap Tool, with a Force_Cap on the order of piconewtons, too weak to break a covalent bond or to drag a molecule against thermal motion.
@@ -214,7 +226,7 @@ The round adds no physics. The 97 elements without a Physics_Kernel element row 
 - **Live_Reload_Pill**: The "Updated · tap to reload" button that `src/utils/liveReload.js` shows away from localhost when the development server reports a change. The `?live=auto` and `?live=off` parameters change when it shows (`auto` reloads by itself, `off` opens no reload stream).
 - **Toolbar_Group**: One labelled, tinted set of Toolbar controls that opens and closes as one accordion section (tablet round 3, Requirement 45). There are eight: the four Tool_Groups and the four Setting_Groups. Every control outside the Pinned_Controls belongs to exactly one Toolbar_Group.
 - **Tool_Group**: A Toolbar_Group holding Tools and their controls, in its Interaction_Context tint: **Explore** (the Explore_Tool), **Push/pull** (the Optical_Tweezer, AFM_Tip, Force_Hand, and Slingshot), **Build** (the Place_Tool, the Erase_Tool, and Edit_Undo), and **Radiation** (the Subatomic_Switch toggle, the Radioactive_Source, the Geiger_Counter, and the Radiation_Analysis toggle of subatomic-expansion task 13.17).
-- **Setting_Group**: A Toolbar_Group holding non-Tool controls: **Scene** (the Lab_Gallery opener, Heat, Cool, Spark, Reset, and Clear), **View** (the Projection_Toggle, the Cloud_Mode control, the Lobe_Style control, the Orbital_Colour control, the Cloud_Chamber_View toggle, Fit_View, the Toolbar_Labels setting, and the Fullscreen_Toggle), **Sound** (the Audio toggle and the Mixer_Shortcut), and **App** (the About_Sheet opener, the Developer_Drawer opener, the Hide_All_Toggle, the Panels_Menu, the Group_Mode setting, and autohide).
+- **Setting_Group**: A Toolbar_Group holding non-Tool controls: **Scene** (the Scene_Panel opener of Requirement 54, the Lab_Gallery opener, Heat, Cool, Spark, Reset, and Clear), **View** (the Projection_Toggle, the Cloud_Mode control, the Lobe_Style control, the Orbital_Colour control, the Cloud_Chamber_View toggle, Fit_View, the Toolbar_Labels setting, and the Fullscreen_Toggle), **Sound** (the Audio toggle and the Mixer_Shortcut), and **App** (the About_Sheet opener, the Developer_Drawer opener, the Hide_All_Toggle, the Panels_Menu, the Group_Mode setting, and autohide).
 - **Pinned_Controls**: Pause and Step, the controls that stay on the Toolbar row at every width, outside every Toolbar_Group.
 - **Group_Button**: The button that stands for a collapsed Toolbar_Group on the row, at least 44 by 44 CSS pixels. It shows the group's icon, or for a Tool_Group holding the active Tool that Tool's icon, with the group's tint and Toolbar_Label. A tap opens or closes its Group_Tray.
 - **Group_Tray**: The one-row set of an open Toolbar_Group's member buttons. It shows inline in the row beside its Group_Button when the row has room, and otherwise as one row attached under the bar below its Group_Button. At most one Group_Tray is open at a time.
@@ -230,7 +242,7 @@ The round adds no physics. The 97 elements without a Physics_Kernel element row 
 - **Cloud_Chamber_View**: The display mode of subatomic-expansion Requirement 34 that draws only the particle tracks and the box outline on a near-black chamber, with the atoms hidden but still simulated. From tablet round 3 its Toolbar toggle is named "Chamber view" (Requirement 52).
 - **Radiation_Analysis**: The subatomic-expansion Floating_Panel (its Requirements 44–47) with an Energy_Histogram, a Detector_Plot, and track inspection, opened from the Radiation group. It is the track analysis panel of the maintainer's feedback, specified in subatomic-expansion, not in this spec.
 - **Subatomic_Layer**: The per-scene opt-in layer of subatomic-expansion under which the Physics_Kernel models each atom's protons, neutrons, and electrons, with decay and radiation. The frame-stamped `subatomic` Command switches it for the loaded scene until the next scene load (subatomic-expansion task 1.13).
-- **Subatomic_Switch**: A control that turns the Subatomic_Layer on or off for the loaded scene through the `subatomic` Command. There are three: the Radiation group toggle, the Composition_Section button, and the Developer_Drawer box "Subatomic layer (this scene)" (tablet round 3, Requirement 51).
+- **Subatomic_Switch**: A control that turns the Subatomic_Layer on or off for the loaded scene through the `subatomic` Command. There are three: the Radiation group toggle, the Composition_Section button, and the box "Subatomic layer (this scene)" (tablet round 3, Requirement 51). The box is in the Developer_Drawer until the Scene_Panel takes it (Requirement 54).
 - **Inspector**: The `#panelInspector` Floating_Panel that shows the Selection's molecule and its marked atom (Requirement 5.9).
 - **Composition_Section**: The Inspector section titled "Composition" (subatomic-expansion task 1.13). It shows the selected atom's protons, neutrons, electrons, nuclide, and stability, with its composition buttons.
 - **Orbital_Colour**: The colouring of the Orbitals_Mode and Combined_Mode lobes, one of Element_Colour and Phase_Colour, persisted in the `ui.view` record as `orbitalColour` (tablet round 3, Requirement 47).
@@ -251,6 +263,30 @@ The round adds no physics. The 97 elements without a Physics_Kernel element row 
 - **Z_Placement**: The input channel of subatomic-expansion (its Requirement 41, task 13.3) that adds one atom by proton count Z, an optional neutron count N, and a net charge, and derives its composition at add time: the `wasm_add_atom_z` export, the Sim_Worker `addAtomZ` Command, and the Commands_File `addAtom` entry. The Element_Palette uses it for every element outside the 16 Element_Table elements (tablet round 3, Requirement 49).
 - **Drawn_Configuration**: What the Splat_Renderer draws for one atom in one frame, apart from its position and its weights: its drawn charge states, the lobe keys and phase signs of each state, the order of its lobe instances, its atom frame and hybrid set, and its Canvas_LOD membership (tablet round 3, Requirement 50).
 - **Charge_Hysteresis**: The band of partial charge around the charge an atom first drew at, with a half-width of 0.03 e by default (design §43). While the partial charge stays in the band, the atom's Drawn_Configuration changes at most once and never returns to a configuration it has left.
+- **Rate_HUD**: The `<sim-hud>` overlay at the canvas's bottom-right corner (task 24.7). It shows the KernelConfig preset, the Sim_Worker's measured steps per second, the render frames per second, and the kernel frame, refreshed every 250 ms.
+- **Kernel_Frame**: One Physics_Kernel frame: 6 BAOAB substeps of 0.25 fs (`N_SUB` and `DT` in `wasm-kernel/src/physics/types.rs`), so 1.5 fs of simulated time. Commands apply at frame boundaries, and the Commands_File stamps them by frame.
+- **Sim_Speed**: The Sim_Worker's speed setting: the Kernel_Frames it runs per wall-clock second, divided by 60. At 1× it runs 60 frames, 90 fs of simulated time, per second. At max it runs as fast as the kernel goes. The page sends it with the `speed` Command and reads it back from the Snapshot as `SimState.simSpeed`, with Infinity for max (tablet round 3 additions).
+- **Sim_Time_Rate**: The simulated time per wall-clock second: the Sim_Worker's measured steps per second (`SimState.simStepsPerSec`, from the Snapshot) times 1.5 fs.
+- **Bath_Temperature**: The thermostat target in kelvin that the Physics_Kernel uses (`State.bath_temp`, subatomic-expansion's Bath_Target). It is the scene's bath at load, the temperature of the last `bath` Command, or a scene thermal pulse's temperature during the pulse's window. From Snapshot layout version 3 the Snapshot carries it (`H.BATH_T`, subatomic-expansion Requirement 63), and the page mirrors it as `SimState.kernelBathTemp` (design §45). The page's `SimState.bathTemp` and `SimState.targetBathTemp` are the control values the page last sent or loaded, not the Bath_Temperature.
+- **Thermostat**: The Langevin friction of the integrator's O step, γ in fs⁻¹, set by the `gamma` Command. At γ = 0 the thermostat is off and the run conserves energy.
+- **Scene_Readout**: The compact labelled readout beside the Scale_Bar that shows the Bath_Temperature, the Sim_Speed, and the Sim_Time_Rate, in a collapsed and an expanded state. A tap on it opens the Scene_Panel (tablet round 3 additions, Requirement 53).
+- **Readout_Slot**: One of the two places the Scene_Readout may take: **Beside**, right of the Scale_Bar's widest box and level with its bottom edge, and **Above**, over the Scale_Bar and aligned with its left edge (design §45).
+- **Readout_Obstacle**: A box the Scene_Readout must not overlap: the Orientation_Gizmo, the Scale_Bar's widest box, the Rate_HUD, the Toolbar and the Toolbar_Handle, the Mode_Chip, the focal-depth gauge, and the Cloud_Chamber_View legend while it shows.
+- **Scene_Panel**: The Floating_Panel with the `panel-id` `scene` that holds the scene controls moved out of the Developer_Drawer, the Scene_Facts, and the Reset scene action (tablet round 3 additions, Requirement 54).
+- **Scene_Facts**: The Scene_Panel's read-only lines: the scene id and Layman_Title, the KernelConfig preset name, the layout seed, the box size with its periodicity, and the isotropic confinement where the scene has one.
+- **Speed_Ceiling**: The Sim_Speed the user chose: 0.25×, 0.5×, 1×, 2×, 4×, 8×, 16×, or max. It is 1× on every load. Auto_Speed never goes above it.
+- **Auto_Speed**: The optional governor that lowers and raises the Sim_Speed between the Speed_Floor and the Speed_Ceiling, from the render rate and the Sim_Worker's measured steps per second (tablet round 3 additions, Requirement 55).
+- **Governed_Speed**: The Sim_Speed that Auto_Speed has set, always a Speed_Ladder level.
+- **Speed_Ladder**: The Governed_Speed levels, each about √2 times the one below: 0.25, 0.35, 0.5, 0.7, 1, 1.4, 2, 2.8, 4, 5.6, 8, 11, and 16 times, then max.
+- **Speed_Floor**: 0.25×, the lowest Governed_Speed.
+- **Display_Rate**: The display's refresh rate as the page estimates it from the requestAnimationFrame timestamps, never below 60 Hz (design §47).
+- **Governor_Window**: One 500 ms sample for Auto_Speed: the render frames per second over the window, the Display_Rate, the measured steps per second from the newest Snapshot, and whether the simulation is paused, held by a Slingshot aim, or on a hidden page.
+- **Render_Lag**: A Governor_Window whose render rate is below 85 % of the Display_Rate.
+- **Worker_Lag**: A Governor_Window, at a finite Governed_Speed, whose measured steps per second are below 90 % of the 60 × Governed_Speed steps per second asked for.
+- **Headroom**: A Governor_Window whose render rate is at least 95 % of the Display_Rate and, at a finite Governed_Speed, whose measured steps per second are at least 97 % of those asked for.
+- **Failed_Level**: A Speed_Ladder level that Auto_Speed raised to and then lowered from within 10 s. Auto_Speed does not raise to it again until the next Governor_Reset.
+- **Render_Bound**: The latch Auto_Speed sets when lowering the Governed_Speed for Render_Lag did not raise the render rate. While it is set, Render_Lag lowers nothing.
+- **Governor_Reset**: An event after which Auto_Speed clears its Failed_Levels and its Render_Bound latch: a scene load, reset, or clear; a Speed_Ceiling change; Auto_Speed turned on; a projection, Cloud_Mode, or renderer-kind change; a canvas resize; or an atom count 10 % or more away from the count at the last Governor_Reset.
 
 ## Requirements
 
@@ -1208,3 +1244,122 @@ The round adds no physics. The 97 elements without a Physics_Kernel element row 
 4. WHERE a Toolbar_Label is wider than its 44 px button at the label size, THE Toolbar SHALL widen that button to fit its Toolbar_Label.
 5. THE Toolbar SHALL keep the Cloud_Chamber_View's state, its persistence in the `ui.view` record as `cloudChamber`, and its disabled face while the Subatomic_Layer is off (subatomic-expansion task 3.28).
 6. THE design document SHALL reference the Radiation_Analysis panel as specified in subatomic-expansion, and THE work SHALL add no Radiation_Analysis control beyond giving its toggle a place in the Radiation group.
+
+### Requirement 53: Scene Readout Beside the Scale Bar (tablet round 3 additions)
+
+**User Story:** As a tablet user, I want the bath temperature and the simulation speed labelled next to the scale legend, so that I can see at a glance how hot the scene is and how fast simulated time runs.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL show the Scene_Readout over the canvas in a Readout_Slot beside the Scale_Bar, in the 2D view and in the 3D view.
+2. THE Scene_Readout SHALL show the Bath_Temperature that the newest Snapshot carries, in kelvin, under the label "Bath".
+3. WHILE the Thermostat is off, THE Scene_Readout SHALL show "thermostat off" with the Bath_Temperature.
+4. WHILE Auto_Speed is off, THE Scene_Readout SHALL show the Sim_Speed under the label "Speed" as "N×" for a finite speed or as "max".
+5. WHILE Auto_Speed is on, THE Scene_Readout SHALL show the Governed_Speed under the label "Speed" as "Auto ×N" or as "Auto max".
+6. WHILE the simulation runs, THE Scene_Readout SHALL show the Sim_Time_Rate in femtoseconds per second below 1000 fs/s and in picoseconds per second from 1000 fs/s.
+7. WHILE the simulation is paused, THE Scene_Readout SHALL show "paused" in place of the Sim_Time_Rate.
+8. WHILE the Scene_Readout is collapsed, THE Scene_Readout SHALL show the Bath_Temperature on one line and the speed with the Sim_Time_Rate on a second line.
+9. WHILE the Scene_Readout is expanded, THE Scene_Readout SHALL add the Speed_Ceiling, the measured steps per second, the simulated time per rendered frame, the kinetic temperature from the Observables, and the Auto_Speed reason of Requirement 55.21.
+10. WHEN the user activates the Scene_Readout's expand control, THE Scene_Readout SHALL switch between collapsed and expanded and SHALL persist the state in the `ui.scene` record as `readout`.
+11. THE Scene_Readout SHALL start collapsed when no `readout` value is stored.
+12. IF a stored `readout` value is neither `collapsed` nor `expanded`, THEN THE Scene_Readout SHALL restore collapsed and SHALL keep the rest of the `ui.scene` record.
+13. WHEN the user taps the Scene_Readout outside its expand control, THE Sandbox_UI SHALL open the Scene_Panel, or SHALL move keyboard focus to the Scene_Panel when the Scene_Panel already shows.
+14. THE Scene_Readout SHALL lie inside the canvas and SHALL overlap no Readout_Obstacle at 390 × 844, 768 × 1024, 1024 × 768, and 1280 × 800 CSS pixels, with touch and with a mouse, in the 2D view and in the 3D view.
+15. IF no Readout_Slot holds the Scene_Readout's current state clear of every Readout_Obstacle, THEN THE Scene_Readout SHALL take its collapsed state in the first Readout_Slot that holds the collapsed state.
+16. IF no Readout_Slot holds the collapsed state, THEN THE Scene_Readout SHALL show a 44 by 44 CSS pixel chip that opens the Scene_Panel in the first Readout_Slot that holds the chip, and SHALL hide when no Readout_Slot holds the chip.
+17. WHEN the canvas resizes, the projection changes, the Toolbar moves, hides, or shows, the Mode_Chip shows or hides, or the Cloud_Chamber_View legend shows or hides, THE Scene_Readout SHALL choose its Readout_Slot again before the next drawn frame.
+18. THE Scene_Readout SHALL refresh its values every 250 ms, as the Rate_HUD does.
+19. THE Scene_Readout SHALL read the Snapshot mirrors and page state only and SHALL send no Command.
+20. THE Scene_Readout's face and expand control SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17, with the face's accessible name reading the values in words, for example "Bath 298 kelvin, speed 1 times, 90 femtoseconds of simulated time per second; opens the Scene panel".
+21. THE Sandbox_UI SHALL remove the `#speedBadge` slow-motion badge, which no code shows while `SimState.timeScale` stays at 1, so that the bottom-left corner holds only the Orientation_Gizmo, the Scale_Bar, and the Scene_Readout.
+22. THE design document SHALL record the Readout_Slots, the Readout_Obstacles, and the Scene_Readout boxes measured at the four viewports of criterion 14 in the 2D view and in the 3D view.
+23. THE Scene_Readout SHALL take the Bath_Temperature from the Snapshot mirror `SimState.kernelBathTemp` and SHALL keep no page model of a scene's ignition.
+24. IF the newest Snapshot carries no Bath_Temperature, THEN THE Scene_Readout SHALL show "Bath –" in place of a temperature.
+25. WHEN the Bath_Temperature that the Snapshot carries differs from the bath the page last sent or loaded, as during methane_burn_3d's thermal pulse (3000 K) or after peroxide_decomp loads (220 K), THE Scene_Readout SHALL show the Snapshot's value.
+
+### Requirement 54: Scene Panel (tablet round 3 additions)
+
+**User Story:** As a user, I want one panel that shows and sets the scene's temperature, thermostat, and speed beside the scene's key facts, so that I can steer the scene without opening the Developer drawer.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL provide the Scene_Panel as a closable Floating_Panel with the `panel-id` `scene` and the three Panel_States of Requirement 3.
+2. THE Scene_Panel SHALL start closed when no `ui.panel.scene` record is stored.
+3. THE Sandbox_UI SHALL persist the Scene_Panel's Panel_State, position, and closed state in `ui.panel.scene`, as it does for the other Floating_Panels (Requirements 3.6 and 40.4), and SHALL restore them on the next load.
+4. WHEN the user activates the Scene group's Scene_Panel member or taps the Scene_Readout while the Scene_Panel is closed, THE Sandbox_UI SHALL reopen the Scene_Panel as a `window` and SHALL move keyboard focus to the Scene_Panel's Panel_Header.
+5. WHEN the user opens the Scene_Panel while a Hide_All is in effect, THE Sandbox_UI SHALL show the Scene_Panel and SHALL leave the other panels hidden.
+6. WHILE the Scene_Panel shows, THE Scene group's Scene_Panel member SHALL be pressed.
+7. WHEN the user activates the pressed Scene_Panel member, THE Sandbox_UI SHALL close the Scene_Panel.
+8. THE Scene_Panel SHALL hold the Bath_Temperature control with its temperature presets and its thermal domain line, moved from the Developer_Drawer.
+9. THE Scene_Panel SHALL hold a Thermostat switch and the friction γ control moved from the Developer_Drawer.
+10. WHEN the user turns the Thermostat switch off, THE Sandbox_UI SHALL send γ = 0 in one `gamma` Command and SHALL keep the γ in effect before.
+11. WHEN the user turns the Thermostat switch on, THE Sandbox_UI SHALL send the kept γ in one `gamma` Command, or 0.05 fs⁻¹ when no γ above 0 was kept.
+12. THE Scene_Panel SHALL hold the Speed_Ceiling choice and the Auto_Speed switch of Requirement 55.
+13. WHEN the user chooses a Speed_Ceiling while Auto_Speed is off, THE Sandbox_UI SHALL send the Speed_Ceiling in one `speed` Command.
+14. THE Scene_Panel SHALL show the time scale that the Sim_Time_Rate gives, as the simulated time one wall-clock second runs and the factor by which simulated time is slowed, for example "1 s here = 90 fs simulated, slowed ×1.1×10¹³".
+15. THE Scene_Panel SHALL hold a Decay_Speed_Control, mounted through subatomic-expansion's `mountDecaySpeed`, that shares the state of the Decay_Speed_Control's other mounts and shows while the Subatomic_Layer is on.
+16. THE Scene_Panel SHALL hold the "Subatomic layer (this scene)" Subatomic_Switch, moved from the Developer_Drawer (changing Requirement 51.6).
+17. THE Scene_Panel SHALL show the Scene_Facts.
+18. WHEN a scene loads, resets, or clears, or the box size changes, THE Scene_Panel SHALL show the new Scene_Facts within 250 ms.
+19. THE Scene_Panel SHALL hold a Reset scene action that reloads the loaded scene as the Toolbar's Reset does.
+20. WHILE the Scene_Panel is in the `bar` Panel_State, THE Scene_Panel's Panel_Header SHALL show the Scene_Readout's collapsed text as its summary.
+21. THE Scene_Panel's controls SHALL send only the existing `bath`, `gamma`, `speed`, `subatomic`, `decayScale`, and scene-load Commands, and THE work SHALL add no Command type and no Physics_Kernel behaviour.
+22. THE Developer_Drawer SHALL keep every control that the Scene_Panel does not hold (changing Requirement 15.1).
+23. THE Developer_Drawer SHALL show, where the moved controls were, a line naming the controls that moved and a button that closes the Developer_Drawer and opens the Scene_Panel.
+24. THE Developer_Drawer's physics controls SHALL hold only the KernelConfig preset selector, the locality control, the volume control, plane alignment, and single step.
+25. THE Scene_Panel's controls SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17.
+26. THE design document SHALL record the choice of a Floating_Panel over a collapsible fixed fixture, with the alternative, and the moved controls with their element ids.
+27. WHEN a Snapshot arrives whose Bath_Temperature differs from the one the Scene_Panel's bath label shows, THE Scene_Panel SHALL show that Bath_Temperature in the bath label and its thermal domain line.
+
+### Requirement 55: Auto_Speed Governor (tablet round 3 additions)
+
+**User Story:** As a tablet user, I want the simulation to slow itself when the screen or the simulation cannot keep up, and to speed up again when both can, so that motion stays smooth without my choosing a speed.
+
+#### Acceptance Criteria
+
+1. THE Sandbox_UI SHALL provide Auto_Speed as an on/off setting persisted in the `ui.scene` record as `auto`.
+2. THE Auto_Speed setting SHALL default to on when no `auto` value is stored.
+3. IF a stored `auto` value is not a boolean, THEN THE Sandbox_UI SHALL restore the default and SHALL keep the rest of the `ui.scene` record.
+4. WHILE Auto_Speed is off, THE Sandbox_UI SHALL run the simulation at the Speed_Ceiling, as before tablet round 3.
+5. WHILE Auto_Speed is on, THE Auto_Speed governor SHALL keep the Governed_Speed on the Speed_Ladder from the Speed_Floor up to the Speed_Ceiling.
+6. WHEN Auto_Speed turns on, THE Auto_Speed governor SHALL start at the Speed_Ceiling.
+7. WHEN Auto_Speed turns off, THE Sandbox_UI SHALL send the Speed_Ceiling in one `speed` Command.
+8. WHEN the user chooses a Speed_Ceiling below the Governed_Speed while Auto_Speed is on, THE Auto_Speed governor SHALL set the Governed_Speed to the new Speed_Ceiling at once, in one `speed` Command.
+9. WHILE Auto_Speed is on, THE Auto_Speed governor SHALL take one Governor_Window every 500 ms.
+10. WHEN three consecutive counted Governor_Windows at a finite Governed_Speed show Render_Lag or Worker_Lag, THE Auto_Speed governor SHALL lower the Governed_Speed by one Speed_Ladder level, to no lower than the Speed_Floor.
+11. WHEN three consecutive counted Governor_Windows at the max Governed_Speed show Render_Lag, THE Auto_Speed governor SHALL lower the Governed_Speed to the highest Speed_Ladder level at or below 0.9 × the measured steps per second ÷ 60, to no lower than the Speed_Floor.
+12. WHEN ten consecutive counted Governor_Windows show Headroom, THE Auto_Speed governor SHALL raise the Governed_Speed by one Speed_Ladder level, to no higher than the Speed_Ceiling and to no Failed_Level.
+13. WHEN a counted Governor_Window shows none of Render_Lag, Worker_Lag, and Headroom, THE Auto_Speed governor SHALL keep the Governed_Speed and SHALL restart both dwell counts.
+14. WHEN the Auto_Speed governor lowers the Governed_Speed within 10 s of raising the Governed_Speed to that level, THE Auto_Speed governor SHALL record the level the Governed_Speed left as a Failed_Level.
+15. IF a lowering made for Render_Lag raises the mean render rate of the next three counted Governor_Windows by less than 3 % of the Display_Rate over the mean of the three counted Governor_Windows before the lowering, THEN THE Auto_Speed governor SHALL return to the level before the lowering and SHALL set the Render_Bound latch.
+16. WHILE the Render_Bound latch is set, THE Auto_Speed governor SHALL lower the Governed_Speed for Worker_Lag only.
+17. WHILE the simulation is paused, a Slingshot aim holds the simulation, or the page is hidden, THE Auto_Speed governor SHALL count no Governor_Window and SHALL keep the Governed_Speed.
+18. WHEN a pause, a Slingshot aim, or a hidden page ends, a Governor_Reset occurs, or the Governed_Speed changes, THE Auto_Speed governor SHALL count neither of the next two Governor_Windows.
+19. IF a Governor_Window brings no new Snapshot, THEN THE Auto_Speed governor SHALL leave that Governor_Window out of both dwell counts.
+20. WHEN a Governor_Reset occurs, THE Auto_Speed governor SHALL clear the Failed_Levels and the Render_Bound latch.
+21. WHILE Auto_Speed holds the Governed_Speed below the Speed_Ceiling, THE Scene_Readout and the Scene_Panel SHALL show the reason: Render_Lag, Worker_Lag, a Failed_Level above the Governed_Speed, or the Render_Bound latch.
+22. WHEN the Auto_Speed governor changes the Governed_Speed after a Governor_Window, THE Sandbox_UI SHALL send the Governed_Speed in one `speed` Command through the existing path, at least 1.5 s after the previous `speed` Command.
+23. THE Auto_Speed governor SHALL send `speed` Commands only.
+24. THE Sandbox_UI SHALL estimate the Display_Rate from the requestAnimationFrame timestamps, at no less than 60 Hz.
+25. WHEN the page is resized or becomes visible again, THE Sandbox_UI SHALL restart the Display_Rate estimate.
+26. THE Scene_Readout and the Scene_Panel SHALL show the Governed_Speed that the newest Snapshot carries.
+27. THE Auto_Speed switch SHALL keep the 44-by-44 CSS pixel touch target, keyboard operation, and accessible name of Requirement 17, with an accessible name stating that Auto_Speed changes how fast simulated time runs and not the physics of each step.
+28. THE design document SHALL record the control loop with its thresholds, dwell counts, and Speed_Ladder, the reason for each value, and the default of Auto_Speed with its alternative.
+
+### Requirement 56: Auto_Speed Keeps the Physics and Replay Identical (tablet round 3 additions)
+
+**User Story:** As a maintainer, I want the automatic speed to change only how many fixed frames run per second, so that the validated physics, the golden output, and replay stay exactly as they are.
+
+#### Acceptance Criteria
+
+1. THE Auto_Speed governor SHALL change only the number of Kernel_Frames per wall-clock second, leaving the integrator timestep of 0.25 fs, the 6 substeps per Kernel_Frame, and every other per-step quantity unchanged.
+2. THE work SHALL edit no Physics_Kernel file.
+3. THE Sim_Worker SHALL reach the same state hash at every Kernel_Frame for any session of frame-stamped Commands under any sequence of `speed` Commands as with no `speed` Command.
+4. THE Golden_Test output, the Start_Hash_Test cells, and every CLI/Wasm/Worker parity cell SHALL stay byte-identical with Auto_Speed on and with Auto_Speed off.
+5. WHEN a session recorded with Auto_Speed on is replayed on the CLI_Harness from the Sim_Worker's frame-stamped log, THE CLI_Harness SHALL reach the Sim_Worker's final state hash.
+6. THE Finger_Speed_Map SHALL give the same injected velocity for a pointer speed at every Governed_Speed, so that a gesture's injected velocity and Kick_Energy are the same with Auto_Speed on and off.
+7. WHILE Auto_Speed is off, THE Sim_Worker SHALL keep its steps per second unchanged within the measurement tolerance while a render frame is deliberately slowed (Requirement 18.4).
+8. WHILE Auto_Speed is on, THE Sandbox_UI SHALL change the Sim_Worker's steps per second from the render rate through the Auto_Speed governor's `speed` Commands only, and THE Sim_Worker SHALL keep stepping without waiting on the renderer.
+9. THE performance harness SHALL measure the simulation isolation budget of Requirement 18.4 with Auto_Speed off.
+10. THE performance harness SHALL report, with Auto_Speed on, the Governed_Speed changes over 20 s on `knallgas_3d` at a 1× Speed_Ceiling, and on `knallgas_3d` at the max Speed_Ceiling with every render frame deliberately slowed.
+11. THE design document SHALL state why the integrator timestep is not varied: a varied timestep changes every trajectory, breaks the Golden_Test, the start-of-feature hashes, the validated results, and CLI/Wasm/Worker replay, and can destabilise the integrator for the fastest bond vibrations.

@@ -191,18 +191,18 @@ The maintainer's tablet round 3 feedback comes mostly from a Pixel Tablet. It be
    - *"All gold with the occasional blue, I guess for polarity?"* No. The amber and the blue are the two signs of the orbital wave function, for example the two lobes of a p orbital or the small back lobe of a hybrid. They are the same for every element by design (task 23.3), because the labels name the atoms. The partial charge is only a tint of at most 25 %. Polarity has its own overlay, the drawer's Dipoles (Δχ) arrows.
 4. **All 118 elements (Requirements 48 and 49, §42).** The Element_Palette's 16-element grid becomes a Periodic_Grid of all 118 elements, with the recent row kept. Where the cells are under 44 px, as on a phone or a portrait tablet, a Magnified_Row gives 44 px targets. The 97 elements without a kernel row place as Inert_Stand_Ins. Each element places as its Placement_Default (subatomic-expansion task 13.7), with a Half_Life_Badge when that nuclide is radioactive: oganesson places as ²⁹⁴Og, t½ 0.7 ms. The 16 page elements keep the existing addAtom path, and every other element uses subatomic-expansion's Z_Placement (`addAtomZ`, task 13.3).
 5. **Iron flicker (Requirement 50, §43).** *"Is this a superposition or just some broken rendering?"* It is a rendering artefact. The Physics_Kernel is classical (Requirement 21.5): it holds no electron wave function, so nothing in the simulation can be in a superposition. The lobes are drawn each frame from the atom's element, composition, partial charge, and bonds. A flicker is the drawing switching between two pictures as those inputs change from frame to frame. §43 lists the candidate causes, the trace that tells them apart, and the fix: hysteresis on the drawn charge states and a stable lobe order.
-6. **Subatomic switch where it is needed (Requirement 51, §44).** A Subatomic_Switch toggle leads the Radiation group, and a "Subatomic layer: off · Turn on for this scene" row heads the Composition_Section. Both send the existing frame-stamped `subatomic` Command. The Developer_Drawer box stays.
+6. **Subatomic switch where it is needed (Requirement 51, §44).** A Subatomic_Switch toggle leads the Radiation group, and a "Subatomic layer: off · Turn on for this scene" row heads the Composition_Section. Both send the existing frame-stamped `subatomic` Command. The Developer_Drawer box stays until task 43.1 moves it to the Scene_Panel.
 7. **Chamber view (Requirement 52, §40).** "Tracks" becomes "Chamber view", with a one-sentence description in its name and tooltip and a "Chamber view · atoms hidden" heading on the chamber legend. The track analysis panel is subatomic-expansion's Radiation_Analysis (its Requirements 44–47, tasks 13.17–13.23), with an Energy_Histogram, a Detector_Plot, and track inspection. Its toggle joins the Radiation group; the panel is not part of this spec.
 
 **Kernel and parity.** This round edits no Physics_Kernel file and adds no input channel. A parallel revision of subatomic-expansion (its post-checkpoint-4 revision, tasks 13–14) builds what the palette needs, and its tasks.md and design (Component 23, OD20, OD22) already record the coordination with this spec:
 - *Z_Placement* (its Requirement 41, task 13.3): the `wasm_add_atom_z` export, the Sim_Worker `addAtomZ` Command, logged frame-stamped, the Commands_File `addAtom` entry with `protons` and `neutrons`, the page's `wasmAddAtomZ`, and the parity cases.
-- *Placement_Defaults* (its Requirement 43, task 13.7): a `place: { n, a, reason }` record per Z in `src/data/elementsAll*.js`.
+- *Placement_Defaults* (its Requirement 43, task 13.7): per Z, the N and the rule, served as `PLACE` and `placeOf(z)` (`{ n, a, reason }`) by `src/data/elementsAll.js`, with `placementNeutrons` and `placementWhy` in `src/data/elementPlacement.js`.
 - *The Radiation_Analysis toggle* (task 13.17), an `analysis` item in the Radiation context.
 - *The decay-off note* (OD20), shown beside this spec's Inspector Subatomic_Switch.
 
-Task 41.1 routes the palette through Z_Placement once task 13.3 has landed, and stops to ask if it has not. The 16 page elements keep `addAtom` (OD22), so the Golden_Test output, the start-of-feature hashes, and the existing parity cells stay byte-identical.
+Task 41.1 routes the palette through Z_Placement. Tasks 13.3 and 13.7 landed at subatomic-expansion's checkpoint 14 (2026-12-17), so task 41 no longer waits; it confirms that the vendored Wasm_Build exports `wasm_add_atom_z` before it starts. The 16 page elements keep `addAtom` (OD22), so the Golden_Test output, the start-of-feature hashes, and the existing parity cells stay byte-identical.
 
-**Process.** The line limits (code 150, tests 300, docs 500) are the File_Size_Gate of checkpoint 42 (Requirement 19.9–19.14). During tasks 38–41 a file over its limit is a flag in the task report. Several files the round touches are at or near the limit today: `toolbarItems.js`, `app-toolbar.js`, `appToolbarActions.js`, and `inspectorCompPanel.js` are at 150 lines, and `appToolbarTemplate.js` is at 149.
+**Process.** The line limits (code 150, tests 300, docs 500) are the File_Size_Gate of checkpoint 42 (Requirement 19.9–19.14). During tasks 38–41 and 43–45 a file over its limit is a flag in the task report. Several files the round touches are at or near the limit today: `toolbarItems.js`, `app-toolbar.js`, and `appToolbarActions.js` are at 150 lines, and `appToolbarTemplate.js` is at 149. `inspectorCompPanel.js` is at 128 lines, since subatomic-expansion's checkpoint 14 moved its DOM writers to `inspectorCompDom.js`.
 
 **Defaults to confirm.** Each is recorded with its alternative in the section named.
 
@@ -211,7 +211,46 @@ Task 41.1 routes the palette through Z_Placement once task 13.3 has landed, and 
 - *Colour (§41).* Element_Colour as the default. The Element_Hue taken from the Density_Mode colour, so the 16 page elements keep the page palette (H sky blue `#38bdf8`) rather than Jmol CPK (H white). The tones at OKLab L = 0.86 and 0.62. The neutral threshold at OKLCH chroma 0.03. The − rim as the second cue.
 - *Palette (§42).* The Magnified_Row below 44 px cells, rather than a full-size table that scrolls sideways. RECENT_MAX kept at 4. The Placement_Default of subatomic-expansion (OD21), which gives ²⁹⁴Og (t½ 0.7 ms) as in the brief's example. The brief's wording, the natural-nuclide rule of task 11.3, would give ²⁹⁵Og (t½ 680 ms, an estimated mass). The 16 page elements on `addAtom` and the rest on Z_Placement (subatomic-expansion OD22).
 - *Flicker (§43).* A display-charge filter with τ = 0.25 s, state hysteresis at 0.08 (enter) and 0.02 (leave), and a pair band of h = 0.1 e. The final values follow the diagnosis.
-- *Subatomic switch (§44).* The Radiation group, not View, holds the toolbar switch, because View controls are render-only and the switch changes physics. The Developer_Drawer box is kept.
+- *Subatomic switch (§44).* The Radiation group, not View, holds the toolbar switch, because View controls are render-only and the switch changes physics. The Developer_Drawer box is kept by task 39.3, and task 43.1 moves it to the Scene_Panel (§46).
+
+### Tablet round 3 additions (2026-12-17)
+
+**subatomic-expansion's group 13 has landed.** Its checkpoint 14 (`01fd829`) finished group 13 after round 3 was written. What changed for this spec, and how tasks 38–41 are amended:
+
+| Landed in subatomic-expansion | Where it is in the code | Amendment to round 3 |
+|---|---|---|
+| The Radiation_Analysis toggle (task 13.17) | `ANALYSIS_ITEM` (`analysis`, a toggle, Toolbar_Label "Analysis") in `toolbarRadiation.js`, after `chamber`. `CONTEXTS.radiation.items` is `source geiger chamber analysis`. `radiationFace` leaves `analysis` enabled while the layer is off | Task 38.1 takes `chamber` out to View and keeps `analysis`. Task 39.3 puts `subatomic` first. The Radiation group is then `subatomic source geiger analysis` (§39) |
+| The Radiation_Analysis panel (tasks 13.17–13.22) | `src/components/organisms/radiation-analysis/`, added to `#panelLayer` on open by `sandboxRadiationAnalysis.js`, removed on close, and closed on every load. A keyboard close focuses its toggle "or the more button holding it" | Task 38.2 sends that focus to the Group_Button holding the toggle, or to the Menu_Group, and does the same for `sandboxPanelsMenu.js::focusMenuItem` |
+| `analysis` in the overflow order | `OVERFLOW_ORDER` in `appToolbarOverflowKeys.js` ranks it first of the context controls. Checkpoint 14 measured Step in "more" at 768 px, Audio at 1280 px, and the Developer_Drawer button at 1440 px; everything fits at 1600 px (its finding 6) | Task 38.2's Group_Layout replaces this. Pause and Step are Pinned_Controls at every width |
+| More toolbar tests that reach controls through "more" | `app-toolbar-audio`, `-brand`, `-clouds`, `-hide`, `-move`, and `-tip`, beside the tests §39 lists | Task 38.2 migrates them too |
+| The Decay_Speed_Control (task 13.5) | `mountDecaySpeed(host, { before })` in `src/sim/decaySpeedControl.js`. Its one shared state is in `decaySpeedStore.js`, and its Commands and Auto loop are in `decaySpeedState.js`. It is mounted in the Composition_Section before `#inspCompWhy` (`inspectorCompDecaySpeed.js`) and in the Radiation_Analysis header, and it hides itself while the layer is off | Task 39.3 puts the Subatomic_Switch above it. The Scene_Panel adds a third mount (§46) |
+| The layer-off note (task 13.7, OD20) | `src/sim/inspectorCompLayer.js` (pure: `layerFields`, `DECAY_OFF_NOTE`, `DECAY_OFF_WHY`). `inspectorCompPanel.js` writes the note into the text of `#inspStability` and sets `data-decay="off"`. The hook for this spec is the header span that holds `#inspStability` and `#inspStabilityTag`: the toggle mounts after the tag | Task 39.3's row is the new `src/sim/inspectorCompSwitch.js`, since the name `inspectorCompLayer.js` is taken, and it mounts in that span. There is no `#inspCompLayerNote` slot. `DECAY_OFF_WHY` names the Inspector's switch in place of the drawer's (§44) |
+| Z_Placement and the Placement_Defaults (tasks 13.3, 13.7) | `wasmAddAtomZ` in `src/sim/wasmBridgeAddAtomZ.js`, re-exported by `wasmBridgeCommands.js`. It registers the pending page atom and resolves `{ slot, code }`. The codes are `Z_PLACEMENT_RESULTS` in `simCoreAddAtomZ.js`. The defaults are `PLACE` and `placeOf(z)` (`{ n, a, reason }`) in `src/data/elementsAll.js`, with `placementNeutrons(z)` (−1, the Natural_Mode, for `abundant`) and `placementWhy(z)` in `src/data/elementPlacement.js` | Task 41 no longer waits on them, and uses these names (§42) |
+
+**Three additions (Requirements 53–56, §45–§47).** The maintainer asked for three more things. They are built by tasks 43–45, which run after task 41 and before checkpoint 42, so the checkpoint covers them.
+
+1. **Scene_Readout (Requirement 53, §45).** A compact, labelled readout beside the Scale_Bar: the Bath_Temperature, the Sim_Speed or "Auto ×…", and the simulated time per second, or "paused". It has a collapsed and an expanded state, and a tap opens the Scene_Panel. It takes one of two Readout_Slots clear of the gizmo, the Rate_HUD, the Toolbar, the Mode_Chip, and the chamber legend, and sends nothing.
+2. **Scene_Panel (Requirement 54, §46).** A Floating_Panel opened from the Scene_Readout and from the Scene group. It holds the bath, the Thermostat and γ, the Speed_Ceiling and Auto_Speed, a Decay_Speed_Control, the "Subatomic layer (this scene)" box, the Scene_Facts, and Reset scene. The moved controls leave the Developer_Drawer, which points to the panel. Every change uses an existing Command.
+3. **Auto_Speed (Requirements 55 and 56, §47).** A governor that lowers the Sim_Speed on a √2 Speed_Ladder when the render rate falls below 85 % of the Display_Rate or the worker cannot keep up, and raises it after 5 s of Headroom. It never goes above the user's Speed_Ceiling. Hysteresis bands, dwell counts, Failed_Level memory, and a Render_Bound latch stop it oscillating. It never changes the 0.25 fs timestep.
+
+**What the code says about speed, the timestep, and the HUD (detail in §45–§47).**
+- *Sim speed today.* `SimState.simSpeed` is the worker's multiplier of 60 Kernel_Frames per wall second, read back from the Snapshot header (`H.SPEED`, −1 for max). 1× is 60 frames of 1.5 fs, 90 fs of simulated time per second. Max steps as fast as the kernel goes in 8 ms slices. The page sends it with the `speed` Command (`wasmSetSpeed` → `simClient.setSpeed`). It is not persisted: each load runs at 1×. The measured rate is `SimState.simStepsPerSec` (`H.STEPS_PER_SEC`, 500 ms windows, 0 while paused). It is lower than asked for when the kernel cannot keep up, because the worker drops a debt older than 1 s.
+- *`SimState.timeScale`* is a different, legacy 0–1 page factor that nothing lowers any more. It only scales the Finger_Speed_Map and drives the hidden `#speedBadge`. The glossary's Time_Scale, the ratio of wall time to simulated time, is 1.1 × 10¹³ at 1×.
+- *Timestep.* `DT` = 0.25 fs and `N_SUB` = 6 are compile-time kernel constants. The thermostat coefficients and the Charge_Model interval derive from them. Nothing at run time changes them.
+- *Rate_HUD.* `<sim-hud>`, bottom-right, shows the preset, the worker's steps per second, the render fps (`noteRenderFrame`, 500 ms windows), and the frame, every 250 ms. The page does not estimate the display's refresh rate, so §47 adds the Display_Rate.
+- *Bath temperature.* Today the Snapshot does not carry it. `SimState.bathTemp` is the page's last sent or scene value. Two cases differ from the kernel. A `thermal_pulse` ignition (methane_burn_3d) moves the kernel's bath to 3000 K for 2000 frames. After a `thermal` ignition load (peroxide_decomp), the page's label shows 450 K while the kernel stays at 220 K. **Decided by the maintainer (2026-12-17):** the page shows the kernel's actual value through a read-only export that subatomic-expansion adds in its task 15.23 (its Requirement 63, Component 33). It is `wasm_get_bath_temp()`, carried in the Snapshot header field `H.BATH_T` (layout version 3) and mirrored as `SimState.kernelBathTemp`, in kelvin. §45 reads that mirror and keeps no page model of a pulse.
+- *The rule Auto_Speed refines.* "A slow render frame … never lowers kernel steps per second" (Requirement 18.4). It still holds with Auto_Speed off, and the isolation row runs that way (Requirement 56).
+
+**Room for subatomic-expansion's group 15.** Group 15, written in parallel, adds Emitter_Markers, a Beam_Control, a Nuclide_Population mode, and a Nucleus_View.
+- *Radiation group.* It has 4 members: `subatomic`, `source`, `geiger`, and `analysis`. In the §39 estimate it expands inline at 1024 px with no entry to spare (19 of about 19), so a fifth member makes it a Group_Button at 1024 px, one more tap. At 768 px and 390 px it is a Group_Button already. A fifth member therefore costs nothing at 768 px and one tap at 1024 px.
+- *Recommended placement, so that none needs a toolbar member.* The Beam_Control goes in the Radioactive_Source's palette, which already offers the proton beam. The Nuclide_Population mode goes in a Radiation_Analysis mode beside Energy, Detector, Tracks, and Spectrum. The Nucleus_View goes in the Composition_Section's body as a `<details>` under the Decay_Speed_Control, so the Inspector's `window` stays within 40 % of the layer height. The Emitter_Markers are canvas overlays and need no control. A View-group toggle is also possible: View has 8 members and stays a Group_Button at every reference width, so a ninth member changes no row.
+- *Inspector.* After task 39.3 the Composition_Section header holds the stability line, its Illustrative_Marker, and the Subatomic_Switch, and wraps under the title on a narrow panel. Group 15 should not add to that header.
+- *Bottom-left corner.* After task 45 it holds the Orientation_Gizmo, the Scale_Bar, and the Scene_Readout. Canvas overlays that group 15 draws near the bottom-left (an emitter legend, for example) should register a Readout_Obstacle box, as the chamber legend does (§45).
+
+**Defaults to confirm.** Each is recorded with its alternative in the section named.
+- *Readout (§45).* Simulated time per second in the collapsed face, and per rendered frame in the expanded one. A DOM readout anchored on the Scale_Bar's widest box. Collapsed on a first load. (The bath source is no longer a default to confirm: the maintainer chose the kernel's value through subatomic-expansion's read-only export, §45.)
+- *Panel (§46).* A Floating_Panel for the controls, with the Scene_Readout as the fixed fixture. Declared closed in `src/index.html`, so the moved controls keep their ids. A Thermostat switch that sends γ = 0 and restores the kept γ. The moved controls leave the drawer, which points to the panel. The Scene_Panel opener first in the Scene group, which may stop the Scene group expanding at 1280 px.
+- *Auto_Speed (§47).* On by default. The thresholds 0.85 and 0.95 of the Display_Rate and 0.90 and 0.97 of the asked-for steps. Dwell counts of 3 windows down and 10 up, with a 2-window warm-up, a 10 s probe window, and a 3 % no-effect margin. The √2 Speed_Ladder with a 0.25× floor. The Finger_Speed_Map left at the 1× rate.
 
 ## Architecture
 
@@ -268,8 +307,13 @@ Three loops, as today: the interaction loop (pointer events → Commands) on the
   - The toolbar component: `src/components/organisms/app-toolbar/*`, where `appToolbarOverflow.js` and `appToolbarOverflowKeys.js` give way to `appToolbarGroups.js`, plus its CSS and tests.
   - The view controls: `src/components/molecules/physics-controls/*` (the 2D/3D select leaves), a new `src/pages/sandbox/sandboxProjection.js`, `sandboxLobeStyle.js`, a new `sandboxOrbitalColour.js`, `sandboxViewPersist.js`, `sandboxEventsToolbar.js`, and `src/index.html` (the drawer radios).
   - The splat renderer: `src/sim/splat/splatCharge.js`, a new `splatElementTone.js`, a new `splatOrbitalColour.js`, a new `splatChargeDisplay.js`, `splatMixtures.js`, `splatInstances.js`, `splatLobes.js`, `splatLobeTone.js`, `splatCanvasLobe*.js`, `splatLod.js`, `splatLabel.js`, and the Orbital_Gallery (`scripts/diag/orbitalGallery*.js`).
-  - The palette and placement: `src/pages/sandbox/sandboxPalette*.js`, a new `src/sim/periodicLayout.js`, a new `src/sim/atomPlacer.js`, `src/sim/sceneEditMru.js`, `src/sim/atomManager.js`, `sandboxEdit.js`, and `src/sim/inspectorComp.js` (the Inert_Stand_In label). They call subatomic-expansion's `wasmAddAtomZ` and read its `place` records.
-  - The Subatomic_Switch: `src/sim/inspectorComp*.js`, `src/pages/sandbox/sandboxSubatomicToggle.js`, `sandboxFieldRadiationGate.js`, and the chamber legend (`src/sim/rendererTracksLegend.js`).
+  - The palette and placement: `src/pages/sandbox/sandboxPalette*.js`, a new `src/sim/periodicLayout.js`, a new `src/sim/atomPlacer.js`, `src/sim/sceneEditMru.js`, `src/sim/atomManager.js`, `sandboxEdit.js`, and `src/sim/inspectorComp.js` (the Inert_Stand_In label). They call subatomic-expansion's `wasmAddAtomZ` and read its Placement_Defaults through `placeOf`, `placementNeutrons`, and `placementWhy`.
+  - The Subatomic_Switch: `src/sim/inspectorComp*.js` (a new `inspectorCompSwitch.js`, and `inspectorCompLayer.js`'s `DECAY_OFF_WHY`), `src/pages/sandbox/sandboxSubatomicToggle.js`, `sandboxFieldRadiationGate.js`, and the chamber legend (`src/sim/rendererTracksLegend.js`).
+- **Tablet round 3 additions** (tasks 43–45) touch the following. No Physics_Kernel file changes, and no Command type is added.
+  - The Scene_Panel: `src/index.html` (the panel, and the moved drawer rows), `src/utils/panelState.js` (the declared `closed` default), `src/components/molecules/physics-controls/*` (the speed, bath, and γ rows leave), new `src/sim/simSpeed.js`, `src/sim/sceneFacts.js`, and `src/pages/sandbox/sandboxScenePanel.js`, `src/sim/experiments.js` (`loadedSceneSeed`), new `src/utils/toolbarScene.js`, `toolbarItems.js`, `toolbarGroups.js`, `toolbarText.js`, `uiIcons.js`, and `sandboxEventsToolbar.js`.
+  - Auto_Speed: new `src/sim/autoSpeed.js`, `src/sim/displayRate.js`, `src/utils/sceneState.js`, and `src/pages/sandbox/sandboxAutoSpeed.js`; `src/sim/wasmBridgeStatus.js` (`noteRenderFrame`'s interval ring and window hook); and `scripts/perf/simFps.js`, `perfBudgets.js`, and a new `perfAutoSpeed.js`.
+  - The Scene_Readout: new `src/sim/sceneReadout.js` and `src/sim/sceneReadoutLayout.js`, `src/sim/renderScaleBar.js` (`scaleBarSlot`), `src/sim/rendererTracksLegend.js` (its box), new `src/components/molecules/scene-readout/`, `src/pages/sandbox/sandboxCanvas.js`, `sandbox-view.js`, and `src/index.html` (`#speedBadge` goes).
+  - The kernel's bath on the page (task 45.2): `src/sim/uiReadouts.js` (`updateThermalBathUI` reads `SimState.kernelBathTemp`), a re-run from `src/sim/snapshotTick.js`, and `src/sim/experimentSync.js` (the `thermal` branch goes). They read subatomic-expansion task 15.23's mirror. That task owns the export, `H.BATH_T`, the decoder, and `wasmBridgeMirror.js`, and this spec edits none of them.
 
 ### Frame pipeline (kernel, with Traps)
 
@@ -1761,7 +1805,7 @@ Other findings:
   - the Explore context, `explore` and `fit`;
   - Push/pull, `tweezer`, `afm`, `hand`, and `slingshot`;
   - Build, `place`, `erase`, and `undo` (`toolbarBuild.js`);
-  - Radiation, `source`, `geiger`, and `chamber` (`toolbarRadiation.js`);
+  - Radiation, `source`, `geiger`, and `chamber` (`toolbarRadiation.js`), and, since subatomic task 13.17, `analysis` after `chamber`, which makes 31 items;
   - then `lab`, `hot`, `cold`, `spark`, `reset`, `clear`, `audio`, `pause`, `step`, `developer`, `clouds`, `panels`, `panes`, `fullscreen`, `labels`, and `autohide`.
 
   `toolbarContexts.js::rowItems` draws the lead (`brand`), the four context groups, and then the rest in their `sep` groups.
@@ -1776,8 +1820,11 @@ Other findings:
   | 1280 × 800 mouse | through spark reset clear audio pause step | fullscreen developer clouds panels labels autohide |
 
   So the row holds about 8 buttons at 390 px, 17 at 768 px, 19 at 1024 px, and 24 at 1280 px, counting the move handle and the more button.
+
+  *Amended after subatomic-expansion's checkpoint 14 (2026-12-17).* With `analysis` added (task 13.17), `OVERFLOW_ORDER` ranks it first of the context controls. In the page, Step is in "more" at 768 px, Audio at 1280 px, and the Developer_Drawer button at 1440 px, and everything fits at 1600 px (its finding 6). The Group_Layout below replaces this: Pause and Step are Pinned_Controls at every width.
 - *Moving buttons.* `appToolbarSlot.js::placeOverflow` moves each button element between its row slot and the popover (`moveBefore` where available), so bindings and focus survive the move. The groups keep this method.
-- *Tests with row expectations.* In `src/components/organisms/app-toolbar/`: `app-toolbar-overflow`, `-compact`, `-keys`, `-fullscreen`, `-bind`, `-panes`, `-place`, `-radiation`, `-chamber`, `-rays`, `app-toolbar.test.js`, and `appToolbarLabels.test.js`. In `src/utils/`: `toolbarItems.test.js`, `toolbarContexts.test.js`, `toolbarRadiation.test.js`, and `toolbarState.test.js`.
+- *Tests with row expectations.* In `src/components/organisms/app-toolbar/`: `app-toolbar-overflow`, `-compact`, `-keys`, `-fullscreen`, `-bind`, `-panes`, `-place`, `-radiation`, `-chamber`, `-rays`, `app-toolbar.test.js`, and `appToolbarLabels.test.js`, and, reaching controls through "more" since subatomic-expansion's group 13, `-audio`, `-brand`, `-clouds`, `-hide`, `-move`, and `-tip`. In `src/utils/`: `toolbarItems.test.js`, `toolbarContexts.test.js`, `toolbarRadiation.test.js`, and `toolbarState.test.js`.
+- *Focus after a panel closes.* `sandboxRadiationAnalysis.js::focusToggle` and `sandboxPanelsMenu.js::focusMenuItem` focus the toggle that closed the panel "or the more button holding it". With the groups they focus the Group_Button holding the toggle, or the Menu_Group.
 
 **Groups.** `src/utils/toolbarGroups.js` (new, pure) lists the eight Toolbar_Groups. The Tool_Groups take their label, tint, and members from `CONTEXTS` in `toolbarContexts.js`, so a Tool added to a context joins its group. `contextOf` and the Tool_Chip are unchanged.
 
@@ -1787,13 +1834,13 @@ Other findings:
 | Explore | `explore` | Explore | `#60a5fa` | none; its one member shows in its place | `explore` |
 | Push/pull | `pushpull` | Push/pull | `#fb923c` | `hand` | `tweezer`, `afm`, `hand`, `slingshot` |
 | Build | `build` | Build | `#34d399` | `place` | `place`, `erase`, `undo` |
-| Radiation | `radiation` | Radiation | `#facc15` | `source` (Lucide `radiation`) | `subatomic` (§44), `source`, `geiger`, `analysis` (the Radiation_Analysis toggle of subatomic-expansion task 13.17, which joins `CONTEXTS.radiation.items` when that task lands) |
-| Scene | `scene` | Scene | `#f472b6` | `lab` | `lab`, `hot`, `cold`, `spark`, `reset`, `clear` |
+| Radiation | `radiation` | Radiation | `#facc15` | `source` (Lucide `radiation`) | `subatomic` (§44), `source`, `geiger`, `analysis` (the Radiation_Analysis toggle of subatomic-expansion task 13.17, in `CONTEXTS.radiation.items` since that task landed) |
+| Scene | `scene` | Scene | `#f472b6` | `lab` | `scenePanel` (§46, task 43.2), `lab`, `hot`, `cold`, `spark`, `reset`, `clear` |
 | View | `view` | View | `#a78bfa` | Lucide `eye` | `projection`, `clouds`, `lobeStyle`, `orbitalColour`, `chamber`, `fit`, `labels`, `fullscreen` (§40) |
 | Sound | `sound` | Sound | `#2dd4bf` | the Audio face | `audio`, `mixer` (§40) |
 | (Pinned_Controls) | — | — | — | — | `pause`, `step` |
 
-- *Count.* 36 controls when a panel is closed, the Fullscreen API exists, and the Radiation_Analysis toggle has landed.
+- *Count.* 36 controls when a panel is closed and the Fullscreen API exists, and 37 with the Scene_Panel opener of task 43.2. Since the Scene_Panel starts closed (§46), the `panes` item shows on a first load.
 - *Tints.* Against the bar background (`rgb(2 6 23)` at 88 % over the canvas) the tints measure 7.4:1 (View) to 13.6:1 (App), all above 3:1. The label, the accessible name, and the icon carry the group as well (Req 45.3).
 - *Active Tool.* A Tool_Group's Group_Button shows the active Tool's icon while it holds that Tool, and its name says so, for example "Push/pull tools, Force hand active" (Req 45.5).
 - *Brand.* The App group leads the row with the brand glyph, so the branding stays at the start of the Toolbar (Req 45.7, refining 39.1). Its first member, About, opens the About_Sheet as the Brand_Button does today.
@@ -1822,7 +1869,7 @@ Other findings:
 | 1280 × 800 mouse, and the Pixel Tablet in landscape | the 1024 row with [lab hot cold spark reset clear] in place of Scene G: 24 | none |
 | Compact | handle, App G, Explore, Push/pull G, Build G, Radiation G, Scene G, View G, Sound G, Pause, Step: 11, folding at 390 px as above | at 390 px: App, Sound, View, Scene |
 
-On a portrait tablet the Lab_Gallery opener is two taps away (Scene, then Lab), as it is today through More, and from 1280 px it is on the row. At 768 px the Scene tray (6 members) opens below the bar, because 16 + 6 entries pass the 17 that fit.
+On a portrait tablet the Lab_Gallery opener is two taps away (Scene, then Lab), as it is today through More, and from 1280 px it is on the row. At 768 px the Scene tray (6 members) opens below the bar, because 16 + 6 entries pass the 17 that fit. With the Scene_Panel opener of task 43.2 the Scene group has 7 members. The 1280 px row would then need 25 entries where about 24 fit, so the Scene group may stay a Group_Button at 1280 px (§46). Task 43.2 measures it.
 
 **What replaces `OVERFLOW_ORDER` (Req 45.33, 45.34).**
 
@@ -1896,7 +1943,7 @@ stateDiagram-v2
 - The Cloud_Chamber_View toggle is `CHAMBER_ITEM` in `toolbarRadiation.js`, named "Cloud chamber view: show only the particle tracks", with the Toolbar_Label "Tracks". `radiationFace` gives it the disabled face while the layer is off.
 - The Audio_Mixer is the `<audio-mixer>` in the drawer section `details[data-dd-section="audio"]`.
 
-**New items.** They live in new `src/utils/toolbarView.js` and `toolbarSound.js` modules beside `toolbarItems.js`, which is at its limit and spreads them as it spreads `BUILD_ITEMS`. New Lucide names go into `scripts/build-icons.js` `ICON_MAP` and `UI_ICONS` (Req 16.2).
+**New items.** They live in new `src/utils/toolbarView.js` and `toolbarSound.js` modules beside `toolbarItems.js`, which is at its limit and spreads them as it spreads `BUILD_ITEMS`. New Lucide names go into `scripts/build-icons.js` `ICON_MAP` and `UI_ICONS` (Req 16.2). Checked on 2026-12-17: `square` and `box` are already in `ICON_MAP`, and `eye` and `sliders-horizontal` are already extracted for `panels-shown` and `developer`, so the new glyphs are `egg`, `droplet`, and `unfold-horizontal`, and the others need only their new `UI_ICONS` keys.
 
 | Key | Kind | Icon (Lucide) | Toolbar_Label | Accessible name |
 |---|---|---|---|---|
@@ -2010,7 +2057,8 @@ Task 40.1 writes the full 118-row table into this section (Req 47.19).
   - parity cases in `scripts/parity/caseCommands.js`.
 
   Its coordination note recommends that the palette use `addAtomZ` for every Z outside the 16 page elements and keep `addAtom` with `defaultMass` for the 16, so that their placements and tests stay as they are (its OD22).
-- *Placement_Defaults (subatomic-expansion Requirement 43, task 13.7, Component 25).* `scripts/tables/elements/placement.js` gives each Z a `place: { n, a, reason }` record in `src/data/elementsAll*.js`. The rule is `abundant` (the most abundant isotope), else `measured` (the longest-lived bound ground state with a measured half-life and decay energy), else `natural` (`natural_index`).
+- *Placement_Defaults (subatomic-expansion Requirement 43, task 13.7, Component 25).* `scripts/tables/elements/placement.js` gives each Z its Placement_Default. The rule is `abundant` (the most abundant isotope), else `measured` (the longest-lived bound ground state with a measured half-life and decay energy), else `natural` (`natural_index`).
+  - *As landed (checkpoint 14).* Each `ELEMENTS_ALL` row of `src/data/elementsAll.js` holds the N and the rule in its `PLACE_N` and `PLACE_REASON` columns. `PLACE` and `placeOf(z)` serve them as `{ n, a, reason }`. `src/data/elementPlacement.js` adds `placementNeutrons(z)`, the `neutrons` a Z_Placement sends (−1, the kernel's Natural_Mode, for `abundant`, and the N otherwise), `placementWhy(z)`, the reason text the Inspector's nuclide tooltip shows, and `isPlacementDefault(z, n)`. This spec uses those names.
   - The rule gives ²⁹⁴Og, the brief's example. The brief's wording, the natural-nuclide rule of task 11.3, would give ²⁹⁵Og, an isotope with a 680 ms half-life and an estimated mass. That spec chose the stated rule (its OD21).
   - The record has no half-life. The half-life is in the Detailed_Tier page copy (`src/data/nuclides.js`) for 57 nuclides, and in the lazily loaded Full_Tier page data (`src/sim/nuclideFull.js`, `loadFullTier` and `fullTierEntry`, 36,759 B gzip) for the rest.
 - *Layer off (subatomic-expansion Requirement 43.7, OD20).* A radioactive atom placed with the layer off keeps its identity and does not decay. The Inspector's stability line then adds "decay is off: the subatomic layer is off", beside this spec's Composition_Section Subatomic_Switch (§44).
@@ -2019,7 +2067,7 @@ Task 40.1 writes the full 118-row table into this section (Req 47.19).
 
 - `placement(sym, at, v, charge)` returns one of two Commands:
   - for a symbol of `EL_SYMBOLS`, `{ kind: 'addAtom', el, mass: ELEMENTS[sym].defaultMass, … }`, exactly today's Command;
-  - for any other of the 118 symbols, `{ kind: 'addAtomZ', protons: Z, neutrons, charge, … }`. `neutrons` comes from the `place` record: it is omitted for the `abundant` rule, where Natural_Mode gives the same nuclide, and sent for `measured` and `natural`, as subatomic-expansion's Component 25 says.
+  - for any other of the 118 symbols, `{ kind: 'addAtomZ', protons: Z, neutrons, charge, … }`. `neutrons` is `placementNeutrons(Z)`: −1 (Natural_Mode, which gives the same nuclide) for the `abundant` rule, and the Placement_Default's N for `measured` and `natural`, as subatomic-expansion's Component 25 says. `wasmAddAtomZ` treats −1 and an absent `neutrons` alike.
 - `reAdd(record)` builds the Edit_Undo re-add. A record from a Z_Placement atom holds the Z and N of the atom's mirrored composition before the erase, so the re-add keeps its isotope, for example ¹²⁸I after a capture.
 - `atomManager.js::createAtomPm` sends the routed Command, through `wasmAddAtom` or `wasmAddAtomZ`, and reads `atomDraw.js::recordOf(sym)` for the page atom's provisional name and colour. On an `addAtomZ` refusal it removes the provisional page atom and hands the code to the palette (Req 49.5).
 - *Refusal text*, in the palette's polite status line:
@@ -2029,7 +2077,7 @@ Task 40.1 writes the full 118-row table into this section (Req 47.19).
   - 6 and 7: "That charge leaves no electrons";
   - 13 `noFreeSlot`: "The scene is full (512 atoms)";
   - 14 `badInput`, 3, and 4: "This element could not be placed".
-- *Before task 13.3 lands* (Req 49.7). `wasmAddAtomZ` is missing, or the worker answers that it has no `addAtomZ`. The 97 cells then carry "not yet placeable: needs the Z_Placement channel" in their names, and a placement attempt shows that line and sends nothing. The 16 page elements place as before. Task 41.1 checks for the channel first and stops to ask if it is missing.
+- *Before task 13.3 lands* (Req 49.7). `wasmAddAtomZ` is missing, or the worker answers that it has no `addAtomZ`. The 97 cells then carry "not yet placeable: needs the Z_Placement channel" in their names, and a placement attempt shows that line and sends nothing. The 16 page elements place as before. Task 13.3 has landed, so this is now the defensive state for a stale vendored Wasm_Build; task 41.1 confirms the export before it starts.
 - *Replay* (Req 49.9). `addAtomZ` is logged frame-stamped by the worker, so a session with palette placements replays on the CLI. Placements of the 16 page elements go through the immediate `addAtom`, which the CLI does not replay today. This spec leaves that unchanged, since moving the 16 would change their masses (subatomic-expansion OD22).
 
 **Periodic_Grid (`src/sim/periodicLayout.js`, new, pure).**
@@ -2058,13 +2106,13 @@ Task 40.1 writes the full 118-row table into this section (Req 47.19).
 - *Half-lives.* The palette reads a Placement_Default's half-life and flags from `src/data/nuclides.js` where it has the nuclide, and otherwise from `nuclideFull.js`. That data loads on the palette's first open, once per page load, as the Inspector loads it.
   - Until it arrives, a cell whose nuclide is not in `nuclides.js` shows no badge, and the Element_Detail_Line says "half-life loading".
   - If the fetch fails, the line says "half-life unavailable". Placement is never blocked.
-  - The alternative is to ask subatomic-expansion to add the half-life text and flags to the `place` record (task 13.7), which would remove the fetch.
+  - The alternative is to ask subatomic-expansion to add the half-life text and flags to the Placement_Default columns of `ELEMENTS_ALL` (its task 13.7), which would remove the fetch.
 - *Element_Detail_Line* (Req 48.13). Under the grid, for the armed element:
   - "Fe · Iron · ⁵⁶Fe, stable · full force field";
   - "U · Uranium · ²³⁸U, radioactive, t½ 4.468 Gy · inert stand-in (illustrative)";
   - "Og · Oganesson · ²⁹⁴Og, radioactive, t½ 0.7 ms · inert stand-in (illustrative)".
 
-  The `place` record's `reason` goes in the line's tooltip, for example "the longest-lived oganesson isotope with a measured half-life and decay energy". The Illustrative_Marker is the `.illustrative-tag` of subatomic task 1.13, with its reason, for an estimated or limit half-life or an estimated mass (Req 48.12).
+  `placementWhy(Z)` goes in the line's tooltip, for example "the longest-lived oganesson isotope with a measured half-life and decay energy", the text the Inspector's nuclide tooltip already shows. The Illustrative_Marker is the `.illustrative-tag` of subatomic task 1.13, with its reason, for an estimated or limit half-life or an estimated mass (Req 48.12).
 - *Recent row.* The rule is unchanged (`pushRecent`, `paletteOrder`, Property 45), over the 118 symbols, above the grid. `loadRecent` takes all 118 symbols (Req 48.18).
 - *Names and colours.* Every place that reads `ELEMENTS[sym]` for the armed symbol (`sandboxPaletteView.js`, `sandboxPaletteCentre.js`, `atomManager.js`) reads `atomDraw.js::recordOf(sym)` instead, which covers all 118 (subatomic task 11.7). The Tool_Chip, the Mode_Chip, and the place blip already take any symbol (Req 48.16).
 - *Inspector.* `inspectorComp.js::UNSUPPORTED_TEXT` becomes "inert stand-in (illustrative)", and its tooltip keeps its explanation (Req 48.9). The term Unsupported_Element in subatomic-expansion is unchanged; only the visible words change, and subatomic-expansion's tests that read the old words are updated with it.
@@ -2114,20 +2162,275 @@ A flicker frame is a crop change above a set threshold while the atom moved less
 - `sandboxSubatomicToggle.js` binds the drawer's `#chkSubatomic` to `wasmBridgeComp.js::wasmSetSubatomic(on)`, which sends the frame-stamped `subatomic` Command through `simClient.setSubatomic`. `subatomicOn()` shows the requested state until a Snapshot with a `cmdSeq` at or past that request arrives, and the box re-syncs on every Snapshot.
 - `inspectorComp.js::LAYER_OFF_WHY` reads "Composition changes need the subatomic layer (Developer drawer → Subatomic layer)". `sandboxFieldRadiationGate.js` writes the `radiationWhy` reason "This scene has the subatomic layer off: turn it on in the Developer drawer (Subatomic layer)" into the toolbar every 250 ms.
 - Subatomic task 3.13 decided against a toolbar button that turns the layer on, because such a shortcut would change the scene's physics from a tool button. The maintainer now asks for one. The design keeps that concern visible: the switch is a labelled toggle, not a Tool, and its name states the effect.
-- `inspectorCompPanel.js` is at 150 lines.
+- `inspectorCompPanel.js` is at 128 lines. Subatomic-expansion's checkpoint 14 moved its DOM writers to `inspectorCompDom.js`.
+- *Landed with subatomic-expansion's group 13 (2026-12-17).*
+  - `src/sim/inspectorCompLayer.js` exists: the pure layer-off note of task 13.7 (`layerFields`, `DECAY_OFF_NOTE` "decay is off: the subatomic layer is off", and `DECAY_OFF_WHY`, which names the Developer_Drawer's switch "until then").
+  - `inspectorCompPanel.js` writes the note into the text of `#inspStability` and sets `data-decay="off"` there. Its comment names the hook: the composition header's span holding `#inspStability` and `#inspStabilityTag`, where this spec's toggle mounts after the tag so the note sits beside it.
+  - The Decay_Speed_Control is mounted in the section before `#inspCompWhy` (`inspectorCompDecaySpeed.js`), shown only while the layer is on.
+  - The Radiation context holds `analysis` after `chamber`, and `radiationFace` leaves it enabled while the layer is off.
 
 **Design.**
 
 - *One binding.* `sandboxSubatomicToggle.js` becomes the binding for all three Subatomic_Switches. Each reads `subatomicOn()` on every Snapshot, and a change sends `wasmSetSubatomic`. Because all three read one function, they show the same requested or confirmed state (Req 51.4, 51.5). With no worker, `wasmSetSubatomic` returns null: the switch stays off, and the Composition_Section or the toolbar tooltip says "The simulation is not running" (Req 51.9).
-- *Composition_Section row* (`src/sim/inspectorCompLayer.js`, new, DOM, rendered at the top of the section beside `inspectorCompPanel.js`). A status line, "Subatomic layer: off" or "Subatomic layer: on for this scene", and a 44 px button, "Turn on for this scene" or "Turn off". The button's name adds "changes this scene's physics until the next scene load" (Req 51.1, 51.7). `LAYER_OFF_WHY` becomes "Composition changes need the subatomic layer: use Turn on for this scene, above" (Req 51.8).
+- *Composition_Section switch* (`src/sim/inspectorCompSwitch.js`, new, DOM; the name `inspectorCompLayer.js` is taken by the note). It mounts once in the composition header's span after `#inspStabilityTag`, the OD20 hook, as `#inspCompLayer`: a status line, "Subatomic layer: off" or "Subatomic layer: on for this scene", and a 44 px button, "Turn on for this scene" or "Turn off". The header row wraps (`flex-wrap`), so on a narrow Inspector the switch moves under "Composition". Turning the layer on then shows the Decay_Speed_Control below in place. The button's name adds "changes this scene's physics until the next scene load" (Req 51.1, 51.7). `LAYER_OFF_WHY` becomes "Composition changes need the subatomic layer: use Turn on for this scene, above" (Req 51.8).
 - *Radiation group toggle.* `subatomic` is a `toggle` item in `toolbarRadiation.js`, first in the group, with the Lucide `atom` icon and the Toolbar_Label "Subatomic", widened to fit (Req 52.4).
   - It is pressed while the layer is on, and named "Subatomic layer for this scene: changes its physics until the next scene load".
-  - `radiationFace` leaves it enabled, because it is the way to enable the other Radiation controls.
+  - `radiationFace` leaves it enabled, as it leaves `analysis`, because it is the way to enable the other Radiation controls.
+  - `CONTEXTS.radiation.items` becomes `subatomic source geiger analysis`, after task 38.1 has moved `chamber` to View.
   - The `radiationWhy` reason becomes "This scene has the subatomic layer off: turn on Subatomic, first in this group" (Req 51.8).
-- *Drawer box.* Kept as the third switch (Req 51.6). The alternative is to remove it, leaving one switch on each of the toolbar and the Inspector.
-- *Decay-off note* (Req 51.11). The row keeps a slot under its button, `#inspCompLayerNote`, a polite status line. In that slot, subatomic-expansion task 13.7 shows "decay is off: the subatomic layer is off" for a radioactive selected atom while the layer is off (its Requirement 43.7, D26, OD20). This spec provides the slot. The text and its rule are subatomic-expansion's.
-- *Coordination.* subatomic-expansion D26 keeps the rule that nothing turns the layer on by itself, and its Requirement 43.8 names the Inspector's toggle and the drawer switch as the ways to turn it on. The Radiation group toggle is a third switch that the user operates. It never acts by itself, so it keeps that rule. This spec asks subatomic-expansion to add it to the list of Requirement 43.8.
+- *Drawer box.* Kept by task 39.3 as the third switch (Req 51.6). Task 43.1 then moves it, with its id `#chkSubatomic` and its binding, into the Scene_Panel (Req 54.16, §46), so it stays the third switch. The alternative is to remove it, leaving one switch on each of the toolbar and the Inspector.
+- *Decay-off note* (Req 51.11). Subatomic-expansion task 13.7 already shows "decay is off: the subatomic layer is off" on the stability line `#inspStability`, with `data-decay="off"`, for a radioactive selected atom while the layer is off (its Requirement 43.7, D26, OD20). Mounting the switch after `#inspStabilityTag` puts the note beside it, so no separate slot is needed. Task 39.3 changes `DECAY_OFF_WHY` to name this switch, "Turn it on with Turn on for this scene, beside this line", in place of the drawer's. The note's text and rule stay subatomic-expansion's.
+- *Coordination.* subatomic-expansion D26 keeps the rule that nothing turns the layer on by itself, and its Requirement 43.8 names the Inspector's toggle and the drawer switch as the ways to turn it on. The Radiation group toggle is a third switch that the user operates. It never acts by itself, so it keeps that rule. This spec asks subatomic-expansion to add it to the list of Requirement 43.8, and to read "the drawer switch" there as the Scene_Panel's box once task 43.1 has moved it.
 - *Replay.* Unchanged. Every switch sends the same `subatomic` Command, which the CLI Commands_File already replays (subatomic task 1.13).
+
+### 45. Scene_Readout beside the Scale_Bar (tablet round 3 additions, task 45; Req 53)
+
+**Findings from the code (2026-12-17).**
+- *Scale_Bar.* `renderScaleBar.js` draws it on `#simCanvas` every frame. Its bottom edge is 70 px above the canvas bottom (`SCALE_BAR.bottom = GIZMO.bottom`), which clears the bottom panel bars. Its left edge is at 14 px in the 2D view and at 86 px in the 3D view, right of the Orientation_Gizmo (centre x 45, radius 31, gap 10). It is 35 px tall (padding 2 × 7, text 11, gap 4, tick 6) and 62–134 px wide, because the bar's length follows the zoom (48–120 px).
+- *Orientation_Gizmo.* In the 3D view only, a 62 × 62 px box at x 14–76 with its bottom 70 px up (`gizmoBox`).
+- *Rate_HUD.* `<sim-hud>`, appended to `#canvasContainer` by `sandboxCanvas.js::mountHud`, at `right: 0.5rem; bottom: 0.5rem`. It is one 11 px mono line, "⚙ preset · sim N steps/s · render M fps · f N", about 20 px tall and 260–320 px wide, refreshed every 250 ms from `wasmStatus()`, with "paused" in place of the steps while paused.
+- *Toolbar and Mode_Chip.* The Toolbar docks at the top edge by default and can be dragged anywhere. While autohidden, its Toolbar_Handle sits at the top edge. The Mode_Chip (`#modeChip`) is the first child of `#toolbarMount`, at the dock edge.
+- *Other overlays near the bottom.*
+  - The focal-depth gauge: 3D only, `left: 0.5rem`, 52 px wide, centred 2.5 rem below the middle.
+  - The Cloud_Chamber_View legend, drawn bottom-right while in effect at about x w − 148 to w − 16 and y h − 100 to h − 50 (`rendererTracksLegend.js`).
+  - The bottom panel bars (Energy at x 8, Reaction log at x 368). They live in `#panelLayer`, above the canvas. The 70 px offset clears them in `bar`, and a panel moved over the corner covers the readout as it covers the Scale_Bar.
+- *`#speedBadge`.* An absolute `bottom-2 left-2` badge in `src/index.html`, shown by `sandbox-view.js` while `SimState.timeScale < 0.95`. Nothing has set the time scale below 1 since the main-thread engine was retired, so it never shows (Req 53.21).
+- *Values.*
+
+  | Value | Source today | Note |
+  |---|---|---|
+  | Bath_Temperature | `SimState.bathTemp`, page state; from subatomic-expansion task 15.23, `SimState.kernelBathTemp`, from the Snapshot header `H.BATH_T` | Not in the Snapshot before task 15.23. The controls set `SimState.bathTemp` and send `bath`, and `syncSceneState` sets it from the scene meta. Two cases differ from the kernel. After loading a `thermal`-ignition scene (peroxide_decomp), `SimState.targetBathTemp` and `#labelTemp` show 450 K, which the page never sends: the kernel stays at 220 K, because a Thermal ignition injects energy (`scenes.rs::fire_ignition`). During a `thermal_pulse` ignition (methane_burn_3d: 3000 K for 2000 frames from frame 10, then back to 1500 K, `ignition.rs::start_thermal_pulse`), the kernel's target changes and no page value follows it. The readout reads `SimState.kernelBathTemp` ("Bath from the kernel" below) |
+  | Thermostat | `SimState.gamma` | γ from the scene meta or the γ controls; off at γ = 0 |
+  | Sim_Speed | `SimState.simSpeed`, from the Snapshot header `H.SPEED` (−1 for max, read as Infinity) | the speed the worker runs: the user's, or the Governed_Speed |
+  | Steps per second | `SimState.simStepsPerSec`, from `H.STEPS_PER_SEC` | the worker's 500 ms window, 0 while paused |
+  | Render fps | `bridge.rates.renderFps` | `noteRenderFrame`'s 500 ms window |
+  | Kinetic temperature | `bridge.obs[OBS.T]` | the Observables temperature of the newest Snapshot |
+  | fs per Kernel_Frame | `FS_PER_FRAME` = 1.5 (`sandboxFieldUnits.js`) | `N_SUB` × `DT` = 6 × 0.25 fs |
+
+**Face (`src/sim/sceneReadout.js`, new, pure; Req 53.2–53.9, 53.24; Property 63).** `readoutFace(input)` takes `{ bathK, gamma, speed, auto, ceiling, stepsPerSec, renderFps, kineticK, paused, reason, mode }` and gives `{ lines, label }`, in 11 px JetBrains Mono like the Rate_HUD. `bathK` is `SimState.kernelBathTemp`; a non-finite `bathK` shows "Bath –".
+
+| State | Lines |
+|---|---|
+| collapsed | "Bath 298 K" and "Speed 1× · 90 fs/s". With Auto_Speed: "Speed Auto ×0.7 · 63 fs/s". Paused: "Speed 1× · paused". Thermostat off: "Bath 298 K · thermostat off". During methane_burn_3d's thermal pulse: "Bath 3000 K", the value the Snapshot carries. Before a Snapshot carries the bath: "Bath –" |
+| expanded | adds "Kinetic 301 K", "Ceiling 1× · 42 steps/s", "Sim time 63 fs/s · 1.1 fs per frame", and §47's reason line, for example "Lowered: render 48 of 60 fps" |
+
+- *Sim time.* S × 1.5 fs per second, in fs/s below 1000 and in ps/s from 1000 with two significant figures ("1.8 ps/s"). Per rendered frame it is S × 1.5 / R fs, shown only while R > 0.
+- *Speed.* `speedLabel` from `simSpeed.js` (§46): "1×", "0.35×", or "max". With Auto_Speed: "Auto ×0.7" or "Auto max".
+- *Name.* The face's accessible name reads the values in words (Req 53.20).
+
+**Bath from the kernel (decision made by the maintainer, 2026-12-17; Req 53.2, 53.23–53.25, 54.27).** The Scene_Readout and the Scene_Panel's `#labelTemp` show the kernel's actual bath target, read from the Snapshot. This replaces the page-side model of this section's first version (`sceneBath.js` with `bathShown`, which followed the scene's `thermal_pulse` window on the page) and its open choice. That model is not built.
+- *Why.* The page model was already wrong in methane_burn_3d and peroxide_decomp, and it would have to repeat the kernel's pulse schedule: the start frame, the restart rule, the restore temperature, and a `bath` Command ending the pulse. The maintainer chose the read-only kernel getter. The rejected alternative was a worker-side mirror, which would still have to model that schedule.
+- *Owner.* subatomic-expansion owns the export and the Snapshot layout. Its task 15.23 adds them (its Requirement 63, design Component 33). This spec reads the mirror only and still edits no Physics_Kernel file.
+- *Interface* (from subatomic-expansion Component 33):
+
+  | Part | Name | Unit and absent value |
+  |---|---|---|
+  | Wasm export | `wasm_get_bath_temp() -> f64`, returning `State.bath_temp` | K |
+  | Snapshot field | `H.BATH_T`, index 24 of the 25-float header, layout version 3 | K; NaN when the vendored Wasm_Build has no getter |
+  | Decoded field | `snap.bathTemp` | K; NaN for a version-1 or version-2 Snapshot |
+  | Page mirror | `SimState.kernelBathTemp`, written by `wasmBridgeMirror.js::mirrorScalars` | K; NaN until the first version-3 Snapshot |
+
+- *Values it gives.* methane_burn_3d shows 1500 K, then 3000 K through its pulse, then 1500 K. peroxide_decomp shows 220 K. After a `bath` Command it shows the Command's temperature, from the next Snapshot on.
+- *Readout (Req 53.2, 53.23–53.25).* `bathK` is `SimState.kernelBathTemp`. The face no longer marks a pulse with "· pulse", because the page would need the pulse model again to know that one is running.
+- *Bath label (Req 54.27, task 45.2).* `uiReadouts.js::updateThermalBathUI` writes `#labelTemp` and the thermal domain line from `SimState.kernelBathTemp` when it is finite, and from `SimState.targetBathTemp` otherwise. On a slider move, the label shows the slider's value at once, and the next Snapshot confirms it. A Snapshot hook re-runs `updateThermalBathUI` when the mirrored value changes, so the label follows a pulse. `#sliderTemp` keeps the Bath_Temperature control's value, and Heat and Cool keep stepping from `SimState.targetBathTemp`.
+- *peroxide_decomp at load.* `experimentSync.js::syncSceneState` loses its `thermal` branch, which moved `SimState.targetBathTemp` and `#sliderTemp` to the ignition's 450 K without sending a `bath` Command. The slider then agrees with the kernel's 220 K, and a Heat press steps from 220 K. Whether peroxide_decomp should run at 450 K is a question for the Scene_Catalog in `scenes.rs`, outside this spec; this display shows what the kernel does.
+- *Dependency.* Task 45 confirms that subatomic-expansion task 15.23 has landed before it starts: the vendored Wasm_Build exports `wasm_get_bath_temp`, `simProtocolLayout.js` has `H.BATH_T` with `VERSION` 3, and `SimState.kernelBathTemp` is mirrored. If it has not landed, task 45 stops and asks.
+
+**Readout_Slots and the layout (`src/sim/sceneReadoutLayout.js`, new, pure; Req 53.14–53.17; Property 64).**
+- *Anchor.* `scaleBarSlot(persp, w, h)`, exported from `renderScaleBar.js`, is the Scale_Bar's box at its widest, 134 × 35 px. The readout anchors on this box, not the drawn one, so it does not move as the user zooms.
+- *Beside:* left = bar.x + 134 + 8, bottom 70 px, level with the bar's bottom. *Above:* left = bar.x, bottom = 70 + 35 + 8 px.
+- *Sizes.* Collapsed: 44 px tall (two lines and padding), as wide as its text plus a 44 px expand button. Expanded: up to six lines, about 104 px tall. The chip: 44 × 44 px.
+- *Choice.* `readoutSlot({ w, h, persp, mode, sizes, obstacles })` tries the persisted mode, then collapsed, then the chip, each in Beside and then Above. It takes the first box that lies 8 px inside the canvas and clear of every Readout_Obstacle grown by 4 px, and returns `{ slot, mode, box }`, or `{ mode: 'hidden' }`.
+- *Obstacles,* read when the layout runs: `gizmoBox` in 3D, the Scale_Bar's widest box, and the `getBoundingClientRect` of `<sim-hud>`, the Toolbar's bar or Toolbar_Handle, `#modeChip`, and `focal-depth-gauge`. While the Cloud_Chamber_View is in effect, the chamber legend's box is added; `rendererTracksLegend.js` exports it.
+- *When.* On a resize, `VIEW_EVENT`, the Toolbar's move, hide, and show, `palettechange` and a Tool change (the Mode_Chip), and a Cloud_Chamber_View toggle, not every frame.
+
+**Expected placement.** Estimated from the sizes above; task 45.2 measures it and records it here (Req 53.22).
+
+| Viewport | 2D view | 3D view |
+|---|---|---|
+| 390 × 844 | Collapsed Beside at x 156, about 220 of the 226 px there. Expanded Above. With the Chamber view on, the legend blocks Beside, so Above | Beside leaves 154 px, so both states go Above, at x 86 |
+| 768 × 1024 | Beside, both states | Beside, both states |
+| 1024 × 768 | Beside, both states | Beside, both states |
+| 1280 × 800 | Beside, both states | Beside, both states |
+
+The Rate_HUD's band, 8–28 px above the bottom, lies under both slots at every width.
+
+**Component (`src/components/molecules/scene-readout/`, new).** `<scene-readout>` (hybrids, light DOM like `<sim-hud>`) is mounted by `mountHud` after `<sim-hud>`.
+- It is a `role="group"` named "Scene readout", holding the face button, which opens the Scene_Panel through `openScenePanel()` (§46), and the 44 px expand toggle with `aria-expanded`.
+- It refreshes every 250 ms from `SimState` (the bath from `SimState.kernelBathTemp`), `bridge.rates`, `bridge.obs`, and `simSpeed.js` (Req 53.18), and sends nothing (Req 53.19).
+- `ui.scene.readout` persists its state (Data Models).
+- `#speedBadge` and its loop code in `sandbox-view.js` are removed (Req 53.21).
+
+**Decisions, each with its alternative.**
+- The collapsed face gives the simulated time per second, and the expanded face adds it per rendered frame, because the per-second value does not jitter with the render rate. The alternative leads with the value per frame.
+- A DOM readout placed from the canvas geometry, because it is a 44 px control with an accessible name. The alternative draws the values into the Scale_Bar's box on the canvas and makes the box a hit area.
+- Collapsed on a first load. The alternative starts expanded on a fine pointer.
+
+### 46. Scene_Panel (tablet round 3 additions, task 43; Req 54)
+
+**Findings from the code (2026-12-17).**
+- *Two copies of some controls in the Developer_Drawer.*
+  - `<physics-controls>` (`physicsControlsTemplate.js`) has Preset; Sim speed (`SPEEDS`: 0.25, 0.5, 1, 2, 4, 8, 16, max) with the "sim N steps/s · render M fps" rates; View (the 2D/3D select, which task 38.3 removes) and Locality; Bath T (linear, 0–5000 K); Friction γ (linear, 0–1 fs⁻¹); Volume; Plane alignment; and Step.
+  - The "Bath & forces" section of `src/index.html` has Thermal Bath (`#sliderTemp`, log scale 0.5–8000 K, with `#labelTemp`), Bond Force (`#sliderMorseScale`), Friction γ (`#sliderGamma`, log scale 0.001–0.6 fs⁻¹, with `#labelGamma`), Launch Max (`#sliderLaunchEnergy`), the presets (`.temp-jump-btn`: 0, 77, 298, 2200, and 6500 K), Tunnel H⁺ (`#btnProtonTransfer`), and the thermal domain line (`#thermalDomainBadge`, `#thermalDomainDesc`, `#thermalDomainWiki`).
+  - The "Quark & nucleon view" section holds `#chkSubatomic`.
+- *Bindings by id.* `sandboxEventsControls.js` binds `#sliderTemp` and the presets, and `heatShock` and `coolBath` (the Scene group's Heat and Cool) write `#sliderTemp`. `sandboxFieldSliders.js` binds `#sliderGamma`. `experimentSync.js` and `uiReadouts.js::updateThermalBathUI` write the slider, the label, and the domain line. `sandboxSubatomicToggle.js` binds `#chkSubatomic`.
+- *Thermostat.* The O step uses c₁ = exp(−γ·DT) and c₂ = √(1 − c₁²) (`bonds.rs::set_gamma`). At γ = 0, c₁ = 1 and c₂ = 0: no friction and no noise, so the run conserves energy. No on/off control exists. γ = 0 is reachable only through `<physics-controls>`' linear range, since `#sliderGamma`'s lowest stop is 0.001. The path is the `gamma` Command (`wasmSetGamma`).
+- *Facts.*
+  - The scene id is `loadedSceneId()`, its Layman_Title is the Experiment_Catalog's `layman`, and the preset is `wasmStatus().config`.
+  - The layout seed is known only when the page overrides it (`_lastLoad.seed`, like `qas_sim --seed`). The scene meta (`wasm_get_scene_meta`) has no seed, and scenes with explicit atoms have none.
+  - The box is the Snapshot's (`SimState.domainW`, `domainH`, `domainDepth`). Periodicity follows `integrator.rs::apply_boundary`: x and y always wrap, and z wraps when the depth is above 0. `k_iso` comes from the meta; water_sphere has 5 × 10⁻⁵ kJ/mol/pm², a pull toward the centre.
+- *Panels.* The default panels are declared in `src/index.html` and persist `ui.panel.<id>`. `loadPanel` closes a panel only for a stored `closed: true`, and `savePanel` writes `closed` only while it is set. The Radiation_Analysis is added on open, removed on close, and closed on every load.
+
+**A Floating_Panel or a fixed fixture (decision, Req 54.26).** The maintainer offered both: "some kind of panel (or permanent UI fixture with collapsed mode?)". This design gives each a role. The Scene_Readout (§45) is the permanent fixture with a collapsed mode. The controls go in a Floating_Panel, which already has the bar, window, and docked states, dragging, Hide_All, the Panels_Menu, persistence, and the 40 % height cap with scrolling. A fixed fixture holding the controls would take the bottom-left corner that a 390 px or 768 px portrait screen needs for the scene. The alternative is a collapsible fixed fixture: the Scene_Readout's expanded state grows in place into the controls.
+
+**Declared closed in `src/index.html` (decision).** The Scene_Panel is declared with the moved controls inside it, so their ids and bindings survive the move.
+- It starts closed through a declared `closed` default. `loadPanel` uses the declared value only when no record is stored, so a stored record without `closed` stays open (Property 70).
+- The Panels_Menu lists it like the other panels, so its `panes` item shows while the Scene_Panel is closed, a first load included. `panes` is an App group member, so the row does not change.
+- The alternative adds the panel on open, as the Radiation_Analysis does. That keeps `panes` hidden on a first load, but the moved controls would need new bindings, and the panel would not come back open after a reload.
+
+**Markup.** `<floating-panel id="panelScene" panel-id="scene" label="Scene" icon="scene-panel" closable closed state="window" x="8" y="66" style="--fp-width: 22rem" reopen-hint="the Scene readout or the toolbar's Scene group">`, after `#panelEnergy`. Its `bar` summary, `#sceneSummary`, holds the Scene_Readout's collapsed text (Req 54.20). Its detail, in order:
+
+| Section | Content | Ids (moved ones keep theirs) |
+|---|---|---|
+| Facts | the Scene_Facts as a `<dl>` | `#sceneFacts` (new) |
+| Temperature | the Thermal Bath slider and label, the five presets, and the thermal domain line | `#sliderTemp`, `#labelTemp`, `.temp-jump-btn`, `#thermalDomainBadge`, `#thermalDomainDesc`, `#thermalDomainWiki` (moved) |
+| Thermostat | the switch "Thermostat (Langevin friction)", then the γ slider and label | `#chkThermostat` (new); `#sliderGamma`, `#labelGamma` (moved) |
+| Speed | the Speed_Ceiling choice as two rows of four 44 px radios, the Auto_Speed switch (§47), the governed-speed line with its reason, and the time-scale line | `#sceneSpeed` (new) |
+| Decay speed | a `mountDecaySpeed` mount, which hides itself while the layer is off | `#sceneDecaySpeed` (new) |
+| Subatomic layer | the "Subatomic layer (this scene)" box (Req 54.16) | `#chkSubatomic` (moved) |
+| Actions | "Reset scene" | `#btnSceneReset` (new) |
+
+- *Thermostat switch (Req 54.9–54.11).* Turning it off keeps γ (`SimState.gamma`) and sends `wasmSetGamma(0)`, and `#labelGamma` reads "off". Turning it on sends the kept γ, or 0.05 fs⁻¹ when none above 0 was kept. Moving `#sliderGamma` turns it on, since the slider's lowest stop is 0.001. A scene load sets the switch from the scene's γ, which is above 0 in every catalog scene.
+- *Bath label (Req 54.27).* `#labelTemp` and the thermal domain line show the kernel's bath from `SimState.kernelBathTemp`, as §45 "Bath from the kernel" describes. Task 45.2 wires it, because it needs subatomic-expansion task 15.23, so task 43 has no dependency on that spec's group 15.
+- *Speed (Req 54.12, 54.13).* `src/sim/simSpeed.js` (new) holds `SPEEDS` and `speedLabel`, moved from `physicsControlsRun.js`, and the Speed_Ceiling: `ceiling()`, `setCeiling(m)`, and a `SPEED_EVENT`. With Auto_Speed off, `setCeiling` sends `wasmSetSpeed(m)`; task 44.2 puts the governor behind it. The ceiling is not persisted, so each load starts at 1×, as the worker does.
+- *Time scale (Req 54.14).* "1 s here = 90 fs simulated, slowed ×1.1×10¹³", from S × 1.5 fs and 10¹⁵ / (S × 1.5). This is the glossary's Time_Scale, measured. `SimState.timeScale` is not shown: it is a legacy page factor that stays at 1 and only scales the Finger_Speed_Map (§47).
+- *Facts (`src/sim/sceneFacts.js`, new, pure; Req 54.17, 54.18).* For example:
+  - "Scene: A bigger hydrogen–oxygen explosion (knallgas_3d)";
+  - "Preset: …", from `wasmStatus().config`;
+  - "Layout seed: catalog", or the override's number;
+  - "Box: 2400 × 2400 × 2400 pm, periodic in x, y, and z", or "periodic in x and y" at depth 0, with ", pulled to the centre (k 5×10⁻⁵ kJ/mol/pm²)" where `k_iso` is above 0.
+
+  `experiments.js` gains `loadedSceneSeed()` beside `loadedSceneId()`. The facts render on `preset-loaded` and then every 250 ms while the panel shows, so a volume change shows within 250 ms.
+- *Reset (Req 54.19).* `#btnSceneReset` runs `resetExperiment()`, as the Toolbar's Reset does.
+
+**Openers (Req 54.4–54.7).** `sandboxScenePanel.js` (new) exports `openScenePanel()` and `closeScenePanel()`.
+- *Open.* `reopenPanel` as a `window` when the panel is closed, `releasePanel` when a Hide_All is in effect, then focus on the Panel_Header.
+- *Close.* `closePanel`, which persists `closed`.
+- *Who opens it.* The Scene_Readout's face; the Scene group's new first member `scenePanel`; and the two drawer pointers. `scenePanel` is a toggle in `src/utils/toolbarScene.js` (new), with the icon key `scene-panel` (Lucide `sliders-vertical`), the Toolbar_Label "Panel", and the name "Scene panel: bath, thermostat, speed, and the scene's facts". It is pressed while the ToolbarView's `scenePanelOpen` is on. Its key is `scenePanel` because `scene` is the group's own key in the Group_Layout.
+
+**Developer_Drawer after the move (Req 54.22–54.24).**
+- "Bath & forces" keeps Bond Force, Launch Max, and Tunnel H⁺, under the summary "Forces & launch". "Quark & nucleon view" keeps its views.
+- Each gets the pointer "Moved to the Scene panel: bath temperature, thermostat, sim speed, decay speed, and the subatomic layer", with a 44 px "Open Scene panel" button. The button closes the drawer, which draws over the panel layer, and opens the panel.
+- `<physics-controls>` keeps Preset, Locality, Volume, Plane alignment, and Step. It drops the Sim speed row with its rates (the Rate_HUD shows them), the Bath T row, and the Friction γ row, with the handlers and actions only they used.
+
+**Group_Layout effect.** The Scene group grows to 7 members. In the §39 estimate, 1280 × 800 fits about 24 entries and the expanded Scene group would need 25, so the Scene group may stay a Group_Button at 1280 px. Task 43.2 measures it. The alternative drops Heat and Cool from the Scene group, since the Scene_Panel holds the bath, which keeps Scene at 5 members.
+
+**Coordination with subatomic-expansion.** Its Requirement 43.8 names the Inspector's toggle and the drawer's switch as the ways to turn the layer on; after task 43.1 the drawer's switch is the Scene_Panel's box. Its `DECAY_OFF_WHY` names the Inspector's switch from task 39.3. Its Decay_Speed_Control gets a third mount, which shares the one state by design.
+
+### 47. Auto_Speed governor (tablet round 3 additions, task 44; Req 55, 56)
+
+**How the speed works today (findings, 2026-12-17).**
+- *Path.* `wasmSetSpeed(mult)` (`wasmBridgeCommands.js`) → `simClient.setSpeed` → the `speed` Command `{ value }`, with `null` for max → `simCoreControlCmds.js` sets `st.speed`, Infinity for `null`. The only control is `<physics-controls>`' Sim speed select. The speed is not persisted, so each load runs at 1×.
+- *Loop (`simWorkerLoop.js`).* The rate is r = speed × slowmo × `BASE_RATE` (60) steps per second. The worker steps in slices of at most 8 ms and at most ⌈r / 30⌉ steps, counting the steps it owes since the run (re)started. When it falls more than 1 s behind, it drops the debt (`resetRate`) instead of catching up. When it is ahead, it waits 1–50 ms. At max (r = Infinity) it steps through every slice and yields with a zero-delay message. A speed or pause change restarts the count. The worker never waits on the renderer.
+- *Read back.* Every Snapshot carries `H.SPEED` (−1 for max) and `H.STEPS_PER_SEC` (a 500 ms window, 0 while paused). `wasmBridgeMirror.js` mirrors them as `SimState.simSpeed` and `SimState.simStepsPerSec`.
+- *`slowmo`.* It multiplies the rate (`wasmSetSlowmo`), but no caller sends it. The Slingshot aim pauses instead: `sandboxFieldAimTime.js` saves `SimState.simSpeed` and the pause, and sends both back on release.
+- *Log.* The `speed` Command enters the worker's event log like any Command (`simCore.js`, at most `MAX_LOG` = 20 000 entries per scene). It has no Commands_File entry, because it changes wall time only. The CLI and the Parity_Harness step frames.
+- *Timestep.* `DT` = 0.25 fs and `N_SUB` = 6 are compile-time constants (`types.rs`). The thermostat's c₁ = exp(−γ·DT) is computed from DT, and the Charge_Model solves once per frame (interval `N_SUB`). A Kernel_Frame is 1.5 fs (`FS_PER_FRAME`), so 1× is 90 fs of simulated time per wall second.
+- *Render rate.* `noteRenderFrame` counts drawn frames in 500 ms windows (`bridge.rates.renderFps`, `SimState.renderFps`). The page has no estimate of the display's refresh rate.
+- *`SimState.timeScale`.* A 0–1 slow-motion factor left from the main-thread engine. Nothing sets it below 1. It scales the Finger_Speed_Map (`SIM_FS_PER_S` × timeScale, the 1× rate) and drives the hidden `#speedBadge`. The Finger_Speed_Map ignores the Sim_Speed, so at 4× a flick injects the same velocity as at 1×.
+- *The rule Auto_Speed refines.* "A slow render frame drops Snapshots and never lowers kernel steps per second", checked by Requirement 18.4's isolation row: a 50 ms busy-wait in every render callback, with |Δ steps/s| ≤ 5 %.
+
+**What Auto_Speed changes, and why not the timestep (Req 56.1, 56.11).** Auto_Speed changes how many Kernel_Frames run per wall-clock second, through the `speed` Command. Every frame is still 6 BAOAB substeps of 0.25 fs, with the same forces, the same thermostat noise (keyed by the frame counter), and Commands applied at frame boundaries. So a session of frame-stamped Commands reaches the same state at every frame at any speed (Property 69), and the CLI, which steps frames, replays it.
+
+The maintainer's words, "force the sim time step distance", could also mean varying the timestep itself. The design rejects that for four reasons:
+1. *Trajectories.* A different dt gives a different floating-point sequence from the first step. No frame would match a recorded one, so the Golden_Test (`legacy-40a8639`), the Start_Hash_Test cells, and the parity cells would all differ.
+2. *Replay.* The dt schedule would follow the page's render rate, a wall-clock signal that no Commands_File records, so the CLI could not replay a session.
+3. *Validated results.* The realism gates, the thermostat statistics (c₁ = exp(−γ·dt)), the per-frame Charge_Model interval, and the Force_Hand stability bound (ω·DT ≲ 0.1, §18) were validated at 0.25 fs.
+4. *Stability.* 0.25 fs gives about 36 steps per O–H stretch period (about 9 fs). A larger dt breaks energy conservation for the fastest bonds, and a smaller one costs more work per simulated fs.
+
+"Slowing down the sim more to do less per sim frame" therefore becomes fewer Kernel_Frames per rendered frame. At 0.5× the worker runs 30 frames a second, half the work per rendered frame, and each frame is unchanged.
+
+**Why lowering the speed helps, and when it does not.** The worker and the page share the device's cores, memory bandwidth, and thermal budget. At max, or while it is behind, the worker never waits and publishes a Snapshot after every slice. A lower speed lets it wait between slices, which frees time for the main thread on a tablet. When the render is slow for its own reasons, lowering the speed does not help: `water_liquid`'s 400 atoms render at about 30 fps at any speed, and the perf harness's busy-wait holds the render under 20 fps. The Render_Bound latch detects this and stops lowering.
+
+**Signals.** One Governor_Window closes with each 500 ms window of `noteRenderFrame`:
+- R, the render fps of the window;
+- D, the Display_Rate;
+- S, `SimState.simStepsPerSec` from the newest Snapshot, and whether the window brought a new Snapshot (the Snapshot `seq` changed);
+- Q = 60 × the Governed_Speed, the steps per second asked for (Infinity at max);
+- frozen: `SimState.paused`, `isAimPaused()`, or `document.visibilityState === 'hidden'`.
+
+**Display_Rate (`src/sim/displayRate.js`, new, pure; Req 55.24, 55.25; Property 68).** For each window, take the median frame interval m. When at least half the intervals lie within ±15 % of m, the window's estimate is 1000 / m, snapped to the nearest of 50, 60, 75, 90, 100, 120, 144, 165, and 240 Hz when within 4 %. D is the largest estimate since the last restart, and at least 60. A window with many dropped frames therefore keeps the earlier, higher estimate. A resize or a page becoming visible restarts it, which covers a move to another monitor and a power-saving change. `noteRenderFrame` keeps the window's intervals in a fixed ring, so nothing is allocated per frame.
+
+**Thresholds (defaults to confirm; Req 55.28).**
+
+| Name | Value | Why |
+|---|---|---|
+| Render_Lag | R < 0.85 D (51 fps at 60 Hz) | Below the 57 fps pass rule of the 200-atom budget, with room for a 500 ms window's ±2 fps jitter |
+| Worker_Lag | S < 0.90 Q, at a finite Q only | The worker drops a debt older than 1 s, so S stays below Q while it is behind. 10 % covers one step of window jitter at 0.25× (15 steps/s) |
+| Headroom | R ≥ 0.95 D and, at a finite Q, S ≥ 0.97 Q | The budget's 57 fps. The bands between lag and Headroom, 10 points for the render and 7 for the worker, are the hysteresis |
+| Down dwell | 3 counted windows (1.5 s) | Quick relief, but longer than one bad window |
+| Up dwell | 10 counted windows (5 s) | Rare probes. The asymmetry stops a sawtooth |
+| Warm-up | the 2 windows (1 s) after a speed change, the end of a pause, an aim, or a hidden page, and a Governor_Reset | The worker restarts its count and its 500 ms window after a change, so the next window straddles two speeds |
+| Probe window | 10 s | A raise lowered within it marks its level failed |
+| No-effect margin | 3 % of D (1.8 fps at 60 Hz) | Above the noise of a three-window mean |
+| Speed_Floor | 0.25× (15 steps/s, 22.5 fs/s) | The lowest drawer speed today, at which motion is still visible |
+| Speed_Ladder | 0.25, 0.35, 0.5, 0.7, 1, 1.4, 2, 2.8, 4, 5.6, 8, 11, 16, max | Steps of about √2, a 29 % change in work. The drawer's `SPEEDS` are every second level |
+| Command spacing | at least 1.5 s between governor `speed` Commands | Follows from the down dwell. It bounds the event log's use to 2400 entries an hour |
+
+**Control loop (`src/sim/autoSpeed.js`, new, pure).** `governStep(state, window)` returns `{ state, send, reason }`, where `send` is the Governed_Speed to send, or null. The state is listed under Data Models.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Counting : Auto_Speed on (start at the ceiling)
+  Counting --> Counting : band window (both counts restart)
+  Counting --> Lowered : 3 lag windows (one level down; from max, to the ladder level under 0.9·S/60)
+  Counting --> Raised : 10 Headroom windows (one level up, not to a Failed_Level, not above the ceiling)
+  Lowered --> Checking : lowered for Render_Lag
+  Lowered --> WarmUp : lowered for Worker_Lag
+  Checking --> Bound : mean render rate rose by under 3 % of D (back to the level before; latch set)
+  Checking --> Counting : it rose by at least 3 % of D
+  Raised --> WarmUp
+  WarmUp --> Counting : 2 windows
+  Bound --> Counting : Render_Lag no longer lowers
+  Counting --> Frozen : paused, aiming, or hidden
+  Frozen --> WarmUp : resumed
+```
+
+1. *Frozen or warming up.* A frozen window, a window in the warm-up, or a window with no new Snapshot changes nothing but the warm-up count, and resets both dwell counts (Req 55.17–55.19).
+2. *Classify.* Lag is Worker_Lag, or Render_Lag while the Render_Bound latch is clear. Otherwise the window is Headroom or in the band.
+3. *Count.* A lag window adds to the down count and clears the up count. A Headroom window does the reverse. A band window clears both (Req 55.13).
+4. *Lower* at a down count of 3 (Req 55.10, 55.11). From a finite level, one level down, never below the floor. From max, to the highest ladder level at or below 0.9 × S / 60. If the level left had been raised to within 10 s, it becomes a Failed_Level (Req 55.14). A lowering for Render_Lag alone opens the no-effect check, holding the mean R of the last three windows.
+5. *Check* (Req 55.15). Three counted windows after a Render_Lag lowering, if their mean R rose by less than 3 % of D, the governor goes back to the level before and sets the Render_Bound latch.
+6. *Raise* at an up count of 10 (Req 55.12). One level up, unless the next level is above the ceiling or failed. The raise time is kept for step 4.
+7. Every change sets `send`, the reason, and a 2-window warm-up (Req 55.18, 55.22).
+
+User actions act at once and do not count toward the spacing (Req 55.6–55.8). Turning Auto_Speed on starts at the ceiling with a Governor_Reset. Turning it off sends the ceiling. A new ceiling below the Governed_Speed clamps it to the ceiling, and any ceiling change is a Governor_Reset.
+
+**Bound on changes (Property 67).** Under a stationary load the level changes a bounded number of times and then holds:
+- each level is left at most once by a lowering that does not undo a raise of the last 10 s;
+- each level fails at most once, which costs one raise and one lowering;
+- the Render_Bound latch costs one lowering and one return.
+
+That gives at most 3 × 14 + 2 = 44 changes on the 14-level ladder. In practice it settles within a few.
+
+**Wiring (`src/pages/sandbox/sandboxAutoSpeed.js`, new; task 44.2).**
+- It takes each window from `noteRenderFrame`'s hook and sends with `wasmSetSpeed`. The Governed_Speed comes back in the next Snapshot's `H.SPEED`, and the Scene_Readout reads it there (Req 55.26).
+- Governor_Resets come from `preset-loaded` and a client epoch change (a load, reset, or clear), `SPEED_EVENT` (a ceiling change), the Auto_Speed switch, `VIEW_EVENT` (projection and Cloud_Mode), a renderer-kind change (`splatStatus`), a canvas resize, and an atom count 10 % away from the count at the last reset.
+- The Auto_Speed switch is `#chkAutoSpeed` in the Scene_Panel's Speed section, named "Auto speed: slows how fast simulated time runs when the screen cannot keep up; each step's physics is unchanged" (Req 55.27).
+- The governed line reads, for example, "Auto ×0.7 of 1× · lowered: render 48 of 60 fps", "lowered: the simulation ran 40 of 60 steps/s", "held: 1.4× did not keep up", or "render-bound: slowing did not help" (Req 55.21).
+- The Slingshot aim needs no change. `pauseForAim` saves `SimState.simSpeed`, which is the Governed_Speed, and `restoreAfterAim` sends it back. The governor is frozen meanwhile and warms up after.
+- The Finger_Speed_Map is unchanged, at the 1× rate (Req 56.6). A gesture injects the same velocity at any Governed_Speed, as it does today at any chosen speed, so below 1× a thrown atom moves slower on screen than the finger did. The alternative scales the map by S × 1.5 fs, which changes Requirement 11 and the energy a swipe injects, so it is not done here.
+- subatomic-expansion's Auto_Clock is unaffected: its reads are timed in wall time, and its `decayScale` Commands are frame-stamped.
+
+**Default: on (decision, Req 55.2).** Auto_Speed is on by default because:
+- at the default 1× ceiling it can only slow the simulation;
+- it acts only after 1.5 s of lag, and the Render_Bound latch stops it where slowing does not help;
+- the Scene_Readout says when it acts;
+- it is the maintainer's stated approach to performance.
+
+The alternative is off by default, as an opt-in in the Scene_Panel, which keeps "the speed you choose is the speed you get" literal. Either way the perf harness turns Auto_Speed off for the isolation row (Req 56.9).
+
+**Performance harness (task 44.3; Req 56.8–56.10).** `scripts/perf/simFps.js` seeds `ui.scene` with `{ auto: false }` before it loads the page for the existing rows. A new `scripts/perf/perfAutoSpeed.js` adds two rows, listed with their pass rules under Performance budgets. It reads the speed changes from the page's governor log.
 
 ## Data Models
 
@@ -2206,6 +2509,7 @@ The damping `c` and target velocity `vx`, `vy` (task 19.17) are optional and def
 | `ui.tool` | `string` | last active Tool: `tweezer`, `afm`, `hand` (task 19.17), `slingshot` (task 19.3), `explore` (task 29.1), or `place` / `erase` (task 30). Absent on first load, when the active Tool is the Device_Default_Tool (§19): `slingshot` for a fine Primary_Pointer, `hand` for a coarse one. A set value overrides the device default (Req 28.6). |
 | `ui.view` | `{ mode, locality, zoom, panX, panY, slabDepth, slabThickness, cloudMode, lobeStyle, orbitalColour }`, plus subatomic-expansion's `cloudChamber`, `photonRays`, and `raySquiggle` | From task 40, `orbitalColour` is the Orbital_Colour, `'element'` (the default) or `'phase'`; an unknown stored value restores the default with the rest of the record kept (`orbitalColourOf`, Req 47.14, 47.15, Property 62). From task 38.3 the View group's Projection_Toggle writes `mode`, which the drawer select wrote before. Camera/view, written on the slow tick when changed (so the camera gestures, the wheel, the focal-depth gauge, and the drawer's view controls are all saved); the slab is clamped to each scene's box when drawn. `cloudMode` is the Cloud_Mode (`density`/`orbitals`/`combined`, default `combined`, task 23.5); `lobeStyle` is the Lobe_Style (`faithful`/`textbook`, default `faithful`, task 25). Both sanitise an unknown stored value back to the default on read (`cloudModeOf`, `lobeStyleOf`). From task 28.4, `zoom` is relative to the Zoom_Fit (1 is the Zoom_Fit, §29): a restored zoom below 1 restores as 1 and a restored pan is clamped to the soft pan limit (Req 36.16). A record saved before task 28.4 held a zoom relative to the old 0.92 fill, so the same stored value draws about 12 % further out once (0.806 / 0.92 of the old scale in 2D); the clamp still keeps it at or inside the fit |
 | `ui.audio` | `{ master, pad, formed, broken, clicks, strum, cue, noise, tool, scale, key, tempCoupling, preset, arm }` | Audio_Mixer state (task 17.5; per-Mixer_Channel from task 26.6; the `tool` channel and `arm` from task 32; no species channel, since the per-species voices are folded into the pad at 26.2), written on every mixer change: the master level (default 0.8) and the per-channel levels (defaults pad 0.25, formed 0.7, broken 0.7, clicks 0.5, strum 1.3, cue 0.6, noise 0.0, tool 0.5), each clamped on read to its channel ceiling (+6 dB above its default; 1.0 for the noise channel); the Consonance_Scale (`pentatonic`, `minorPentatonic`, `major`, `minor`, `dorian`, `lydian`; default `pentatonic`) and its key (`C` … `B`; default `C`); the Temperature_Coupling on/off (default on); the Calm_Preset flag (default off; on selects `CALM_CURVE` and the per-channel Calm caps); and the **Audio_Arm** flag (default off; task 32, Req 42.2, 42.5): true once the user enabled audio, so a later load arms audio and the first user gesture starts it with the Soft_Start. A pre-26.6 four-fader record `{ master, ambience, events, collisions }` migrates on read to the channels (ambience→pad, events→formed, broken and strum, collisions→clicks, each scaled from its old default to the channel's; cue→its default; `tool`→its default), idempotently (`sanitizeAudioPrefs`, Property 38, extended by task 32). An unknown scale or key, a wrong kind, or an out-of-range level falls back to its default or is clamped. The master **enable**, the master **mute**, and the per-channel mutes are deliberately not stored: `arm` records the *preference*, while audio still makes no sound and creates no AudioContext until the first gesture, and is unmuted on every load (Req 17.4, 33.22, 33.23, 42.1, 42.4, 42.6) |
+| `ui.scene` | `{ auto?, readout? }` | From the tablet round 3 additions (tasks 44.2, 45.2): `auto` is the Auto_Speed setting (default `true`) and `readout` the Scene_Readout state (`'collapsed'`, the default, or `'expanded'`), each written only once the user sets it; an unknown value restores its default with the other field kept (Property 70). The Speed_Ceiling is not stored, so each load starts at 1×. The Scene_Panel uses `ui.panel.scene`, whose declared `closed` default applies only when no record is stored (§46) |
 
 The Hide_All_Toggle state is kept in memory for the session and is not persisted, so a reload always shows the panels.
 
@@ -2286,6 +2590,7 @@ Nothing here reaches the Sim_Worker or local storage.
 | `host.openGroup` | `appToolbarActions.js` | the open Toolbar_Group's key, `menu` for the Menu_Group, or '' |
 | `host.groupMode` | `loadToolbar`, the App group's toggle | `'auto'` or `'compact'`, persisted in `ui.toolbar` |
 | ToolbarView `projection`, `lobeStyle`, `orbitalColour`, `subatomicOn` | the page, on `VIEW_EVENT` and on each Snapshot | the faces of the View and Radiation group controls (§40, §44) |
+| ToolbarView `scenePanelOpen` | `sandboxScenePanel.js`, when the Scene_Panel opens or closes | the pressed face of the Scene group's `scenePanel` member (§46) |
 
 None of these reaches the Sim_Worker. The `subatomic` toggle's press sends the existing `subatomic` Command, as the drawer box does.
 
@@ -2294,7 +2599,7 @@ None of these reaches the Sim_Worker. The `subatomic` toggle's press sends the e
 | Field | Type | Meaning |
 |---|---|---|
 | `protons` | integer 1–118 | the element's Z, for every element outside the 16 Element_Table elements |
-| `neutrons` | integer, optional | the `place.n` of the element's Placement_Default, omitted for the `abundant` rule; for an Edit_Undo re-add, the N of the erased atom's composition |
+| `neutrons` | integer | `placementNeutrons(Z)`: the Placement_Default's N, or −1 (Natural_Mode) for the `abundant` rule; for an Edit_Undo re-add, the N of the erased atom's composition |
 | `charge` | integer | the armed charge, q = 0, +1, or −1 |
 | `x`, `y`, `z`, `vx`, `vy`, `vz`, `tEff` | numbers | as the existing addAtom sends them: the tapped point at the Focal_Slab depth, the scene's spawn velocity, the bath temperature |
 | reply `{ slot, code }` | worker → page | the slot added, or a refusal code (3, 4, 6, 7, 8, 11, 12, 13, 14) shown as the palette's status line (§42) |
@@ -2319,6 +2624,56 @@ The state is keyed by atom id and Snapshot epoch, reset by a composition change,
 | `targets[Z]` | per tone, `RICH` and `POOR` moved to that tone's luminance, for the partial-charge tint |
 
 Both are pure functions of the Element_Display_Record or page colour of Z, built on first use.
+
+### Scene settings (`ui.scene`; tasks 44.2, 45.2)
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `auto` | boolean | `true` | Auto_Speed is on (§47) |
+| `readout` | `'collapsed'` or `'expanded'` | `'collapsed'` | the Scene_Readout's state (§45) |
+
+`src/utils/sceneState.js` (new) reads and writes the record through `uiPersist.js`. A field is written only once the user sets it, like `ui.toolbar.labels`. A missing or unknown value reads as its default, and the other fields are kept (Property 70). The Speed_Ceiling is not persisted. The Scene_Panel's own record is `ui.panel.scene`, the shape every Floating_Panel uses, with the declared `closed` default applying only when no record is stored (§46, Property 70).
+
+### Auto_Speed state (task 44.1; page state only)
+
+| Field | Meaning |
+|---|---|
+| `k`, `ceilingK` | the Governed_Speed's and the Speed_Ceiling's indices on the Speed_Ladder (13 is max) |
+| `down`, `up` | the dwell counts of consecutive counted lag and Headroom windows |
+| `warm` | counted windows still to skip (2 after a change, an unfreeze, or a Governor_Reset) |
+| `failed` | the Failed_Levels, a set of ladder indices |
+| `renderBound` | the Render_Bound latch |
+| `check` | `{ fromK, before }` while a Render_Lag lowering's no-effect check runs: the level before it and the mean render rate of the three windows before it |
+| `lastRaise` | `{ k, at }`: the level last raised to and when, for the 10 s probe window |
+| `lastSendAt` | the time of the last governor `speed` Command, for the 1.5 s spacing |
+| `reason` | `''`, `'render'`, `'worker'`, `'failed'`, or `'bound'`, shown by the Scene_Readout and the Scene_Panel |
+
+Nothing here reaches the Sim_Worker except the `speed` Commands that `send` asks for.
+
+### Display_Rate estimate (task 44.1; page state only)
+
+| Field | Meaning |
+|---|---|
+| `hz` | the estimate: the largest snapped window estimate since the last restart, at least 60 |
+| `ring` | the frame intervals of the current 500 ms window, a fixed-size `Float64Array` |
+
+### Scene_Readout layout (task 45.1; render state only)
+
+| Field | Meaning |
+|---|---|
+| `slot` | `'beside'`, `'above'`, or null |
+| `mode` | `'collapsed'`, `'expanded'`, `'chip'`, or `'hidden'`; it differs from the persisted state only when that state does not fit |
+| `box` | `{ x, y, w, h }` in CSS px from the canvas's top left |
+
+### Kernel bath mirror (subatomic-expansion task 15.23; read by tasks 45.1 and 45.2)
+
+| Field | Owner | Meaning |
+|---|---|---|
+| `H.BATH_T` | subatomic-expansion (`simProtocolLayout.js`) | Snapshot header index 24 of 25, layout version 3: the kernel's bath target `State.bath_temp` in K, NaN without the getter |
+| `snap.bathTemp` | subatomic-expansion (`simProtocolDecode.js`) | the decoded value in K; NaN for a version-1 or version-2 Snapshot |
+| `SimState.kernelBathTemp` | subatomic-expansion (`wasmBridgeMirror.js`, `SimState.js`) | the newest Snapshot's bath target in K, default NaN. This spec only reads it; it is not persisted |
+
+`SimState.bathTemp` and `SimState.targetBathTemp` keep their meaning: the bath the page last sent or loaded, and the Bath_Temperature control's value.
 
 ## Correctness Properties
 
@@ -2704,7 +3059,7 @@ The new pure logic of tablet round 3 is the Group_Layout and its open and close 
 
 *For any* of the 118 elements, any armed charge of 0, +1, or −1, any point and velocity, and any erase followed by an Edit_Undo of a placed atom with any mirrored composition:
 - for an Element_Table element, the placer sends exactly today's addAtom Command, with the element index and the default isotope mass, and no `addAtomZ`;
-- for any other element, it sends exactly one `addAtomZ` with `protons` = Z and the armed charge, and with `neutrons` equal to the Placement_Default's n, omitted exactly when its rule is `abundant`;
+- for any other element, it sends exactly one `addAtomZ` with `protons` = Z and the armed charge, and with `neutrons` equal to `placementNeutrons(Z)`: −1 (Natural_Mode) exactly when the Placement_Default's rule is `abundant`, and the Placement_Default's n otherwise;
 - the Edit_Undo re-add of an atom placed by Z_Placement sends `addAtomZ` with the `protons` and `neutrons` of that atom's mirrored composition;
 - a refusal code leaves no page atom and puts that code's text in the palette's status line.
 
@@ -2725,6 +3080,84 @@ The new pure logic of tablet round 3 is the Group_Layout and its open and close 
 *For any* `ui.toolbar` record and `ui.view` record, including missing, wrong-typed, and unknown `groupMode` and `orbitalColour` values: reading gives `groupMode` equal to the stored value when it is `'auto'` or `'compact'` and `'auto'` otherwise, and `orbitalColour` equal to the stored value when it is `'element'` or `'phase'` and `'element'` otherwise; every other field reads as it did before these fields existed; and writing a read record then reading it again gives the same record.
 
 **Validates: Requirements 45.24, 45.25, 47.14, 47.15**
+
+### Tablet round 3 additions
+
+The new pure logic is the Scene_Readout's face and its slot, the Auto_Speed control loop, the Display_Rate estimate, and the two records. The physics-neutrality of the Sim_Speed is a property of this spec's worker loop and core, checked on the vendored Wasm_Build. The byte-identity of the existing paths re-runs Property 1. The bath-from-the-kernel decision adds no property here: the face's missing-bath case (53.24) joins Property 63, the readout's and the bath label's wiring (53.23, 53.25, 54.27) are examples, and the Snapshot-to-mirror path is subatomic-expansion's Property 48. The prework reflection folds the readout's eight display criteria into one face property, the persistence criteria of three requirements into one property with three parts, as Property 62 does, and the controller's criteria into three properties: its invariants, its response to sustained load, and its settling under a stationary load.
+
+### Property 63: The Scene_Readout's face shows the values it is given
+
+*For any* Bath_Temperature from 0 to 8000 K or none (a non-finite value, as before a Snapshot carries one), γ ≥ 0, Sim_Speed (a Speed_Ladder level, a drawer speed, or max), Auto_Speed on or off with any Speed_Ceiling, measured steps per second from 0 to 10⁵, render rate from 0 to 240 fps, kinetic temperature, paused flag, reason, and state:
+- the collapsed face has two lines. The first starts with "Bath" and gives the rounded Bath_Temperature in K, or "–" when there is none, with "thermostat off" exactly when γ = 0. The second starts with "Speed" and gives "N×" or "max", or, exactly while Auto_Speed is on, "Auto ×N" or "Auto max";
+- while the simulation runs, the second line's sim time, read back, equals S × 1.5 fs per second to its shown precision, in fs/s below 1000 fs/s and in ps/s from 1000 fs/s; while paused it reads "paused" and gives no sim time;
+- the expanded face holds the collapsed lines plus the Speed_Ceiling, the steps per second, the kinetic temperature, the reason when one is given, and the fs per rendered frame exactly when R > 0, equal to S × 1.5 / R to its shown precision;
+- the accessible name holds the same values in words.
+
+**Validates: Requirements 53.2, 53.3, 53.4, 53.5, 53.6, 53.7, 53.8, 53.9, 53.24**
+
+### Property 64: The Scene_Readout takes a free slot inside the canvas
+
+*For any* canvas from 320 × 320 to 2560 × 1600 CSS px, either projection, any readout sizes, either persisted state, and any set of up to eight Readout_Obstacle boxes anywhere on the canvas:
+- the result is a box in a Readout_Slot, Beside or Above the Scale_Bar's widest box, or it is hidden;
+- a returned box lies at least 8 px inside the canvas and overlaps neither the Scale_Bar's widest box nor any obstacle grown by 4 px;
+- the mode is the persisted state when that state fits a slot, else collapsed when collapsed fits, else the chip when the chip fits, and hidden only when nothing fits;
+- the slot is Beside whenever the chosen mode fits Beside;
+- the result depends only on its inputs, not on earlier results.
+
+**Validates: Requirements 53.1, 53.14, 53.15, 53.16**
+
+### Property 65: Auto_Speed stays on the ladder within its bounds, holds in the band, and spaces its Commands
+
+*For any* Speed_Ceiling, start, and sequence of Governor_Windows (any R, any D ≥ 60, any S, new-Snapshot and frozen flags, times 500 ms apart), interleaved with ceiling changes, Auto_Speed toggles, and Governor_Resets:
+- after every event the Governed_Speed is a Speed_Ladder level from the Speed_Floor up to the current Speed_Ceiling, and after a ceiling change below it, it equals the new ceiling at once;
+- turning Auto_Speed on sets the Governed_Speed to the Speed_Ceiling;
+- a frozen window, a warm-up window, a window with no new Snapshot, and a band window never change the level;
+- after any change of level, the next two windows change nothing;
+- two governor `speed` Commands sent after windows are at least 1.5 s apart, and each one carries the new level.
+
+**Validates: Requirements 55.5, 55.6, 55.8, 55.13, 55.17, 55.18, 55.19, 55.22**
+
+### Property 66: Auto_Speed responds monotonically to sustained load
+
+*For any* sim-bound stationary load, any Display_Rate D, any Speed_Ceiling, and any start level, with no freeze and no Governor_Reset, the following hold. A sim-bound load here is a render rate R(g) that does not increase with the Governed_Speed g and rises by at least 3 % of D for each level down while it is below 0.85 D, with steps per second S(g) = min(60 g, S_max).
+- If the start level shows lag, the level never rises until it reaches the highest lag-free level at or below the start, or the Speed_Floor. It falls one level per down dwell, or from max jumps once to the ladder level at or below 0.9 × S / 60, and it never goes below that level.
+- If the start level shows Headroom, the level never falls until it reaches the Speed_Ceiling or a level whose next level lags. It rises one level per up dwell. On reaching a level that lags, it returns within one down dwell and marks that level failed.
+
+**Validates: Requirements 55.10, 55.11, 55.12, 55.14**
+
+### Property 67: Auto_Speed settles under a stationary load
+
+*For any* stationary load, meaning any functions R(g) in [0, D] and S(g) in [0, 60 g] of the Governed_Speed g, whether sim-bound, render-bound, or neither, and any Display_Rate D, Speed_Ceiling, and start level, with no freeze and no Governor_Reset, over any number of windows:
+- the level changes at most 3 × 14 + 2 = 44 times, and is constant after its last change;
+- at the settled level there is no Worker_Lag, and no Render_Lag unless the Render_Bound latch is set;
+- at the settled level, either it is the Speed_Ceiling, or the next level up is a Failed_Level, or the window shows no Headroom;
+- a load whose render rate is a constant below 0.85 D and whose worker keeps up at every level changes the level at most twice and ends at the start level, with the Render_Bound latch set.
+
+**Validates: Requirements 55.14, 55.15, 55.16**
+
+### Property 68: The Display_Rate estimate is the display's refresh rate
+
+*For any* refresh rate f of 50, 60, 75, 90, 100, 120, 144, 165, or 240 Hz, and any sequence of 500 ms windows of frame intervals, each a whole number of periods 1000/f with jitter within ±2 % of the period:
+- after the first window in which at least half the intervals are single periods, the estimate equals max(60, f), and it stays there;
+- the estimate is never below 60 and never above max(60, f);
+- after a restart, windows of only double periods give at most max(60, f / 2) after snapping.
+
+**Validates: Requirements 55.24, 55.25**
+
+### Property 69: The Sim_Speed never changes the physics
+
+*For any* small catalog scene (for example `hf_water` and `h2_f2`), any frame count N up to 120, any session of frame-stamped `trap`, `impulse`, `bath`, and `gamma` Commands at frames below N, and any sequence of `speed` Commands with Speed_Ladder values or max sent at any wall times, running the Sim_Worker loop to frame N gives the same state hash at every frame as running the same session with no `speed` Command.
+
+**Validates: Requirements 56.1, 56.3**
+
+### Property 70: The scene settings and the Scene_Panel's record persist and fall back to their defaults
+
+*For any* `ui.scene` record, including missing, wrong-typed, and unknown `auto` and `readout` values, and any stored `ui.panel.scene` record (none, corrupt, open without `closed`, or with `closed: true`) with either declared `closed` default:
+- reading gives `auto` equal to the stored boolean and `true` otherwise, and `readout` equal to the stored value when it is `'collapsed'` or `'expanded'` and `'collapsed'` otherwise, with every other field kept;
+- the panel reads as closed exactly when the stored record has `closed: true`, or, when no valid record is stored, when the declared default is closed;
+- writing a read record and reading it again gives the same record, for both records.
+
+**Validates: Requirements 53.10, 53.11, 53.12, 54.2, 54.3, 55.1, 55.2, 55.3**
 
 ## Error Handling
 
@@ -2788,11 +3221,24 @@ The new pure logic of tablet round 3 is the Group_Layout and its open and close 
 - **An element with no colour or no tone (task 40).** Every Z from 1 to 118 has a Density_Mode colour (`splatElementOfZ`). For a Z outside that range, which only a corrupt Snapshot could hold, `elementTone` returns the Phase_Colour pair, and the renderer logs one warning naming the Z.
 - **A gamut search that finds no chroma (task 40).** At the two fixed lightnesses, chroma 0 is always inside sRGB, so the bisection always ends on a valid colour, the neutral grey at worst.
 - **A Z_Placement refused (task 41).** The worker's reply carries the code and maps no slot. The page removes its provisional atom and shows the code's text in the palette's status line (§42), for example "The scene is full (512 atoms)". An Edit_Undo re-add that is refused leaves the undo stack unchanged and shows the same line.
-- **Z_Placement not yet built (task 41).** If the vendored Wasm_Build has no `wasm_add_atom_z`, or the worker has no `addAtomZ`, the 97 elements that need it are shown as not yet placeable with the reason in their names. A placement attempt shows that reason and sends nothing, and the 16 page elements keep placing through `addAtom`. Task 41.1 checks for the channel first and stops to ask if it is missing.
-- **A `place` record missing (task 41).** Every Z from 1 to 118 has a record once subatomic-expansion task 13.7 lands, and its `check.js` fails on any difference. Before then, or for a record that does not parse, the placer omits `neutrons`, so the kernel places the natural nuclide of `natural_index`, and the Element_Detail_Line names that nuclide.
+- **Z_Placement not yet built (task 41).** If the vendored Wasm_Build has no `wasm_add_atom_z`, or the worker has no `addAtomZ`, the 97 elements that need it are shown as not yet placeable with the reason in their names. A placement attempt shows that reason and sends nothing, and the 16 page elements keep placing through `addAtom`. The channel landed with subatomic-expansion's checkpoint 14, so this guards a stale vendored Wasm_Build only; task 41.1 confirms the export before it starts.
+- **A Placement_Default missing (task 41).** Every Z from 1 to 118 has one since subatomic-expansion task 13.7 landed, and its `check.js` fails on any difference. For a Z outside 1–118, which only a corrupt record could hold, `placeOf` and `placementNeutrons` return null. The placer then sends −1, so the kernel places the natural nuclide of `natural_index`, and the Element_Detail_Line names that nuclide.
 - **Half-life data not loaded (task 41).** The Full_Tier page data loads once per page load. Until it arrives, a cell whose Placement_Default is not in `nuclides.js` shows no Half_Life_Badge and the line says "half-life loading". A failed fetch says "half-life unavailable". Placement never waits for it.
 - **A display-charge record for a removed or reloaded atom (task 39).** The record is keyed by atom id and Snapshot epoch. A new epoch clears every record, and an id missing from the Snapshot drops its record, so nothing leaks and a reused id starts fresh at `chargeStates`.
 - **Subatomic_Switch with no worker (task 39).** `wasmSetSubatomic` returns null. The switch stays off and shows "The simulation is not running", and no Command is queued (Req 51.9).
+- **Scene_Readout before the first Snapshot, or with no worker (task 45).** `SimState.simSpeed` and `simStepsPerSec` are undefined until the first Snapshot. The face then shows "Speed –" and no sim time, and a non-finite kinetic temperature shows "–". It never throws, and it sends nothing.
+- **No kernel bath in the Snapshot (task 45).** `SimState.kernelBathTemp` is NaN before the first version-3 Snapshot, after a version-1 or version-2 Snapshot, and when a stale vendored Wasm_Build has no `wasm_get_bath_temp` (subatomic-expansion Component 33). The face then shows "Bath –" rather than a page estimate (Req 53.24). `#labelTemp` falls back to the Bath_Temperature control's value, which is what the user set. Task 45 starts only once subatomic-expansion task 15.23 has landed, so the stale-build case guards a mismatched vendored build only.
+- **No Readout_Slot fits (task 45).** On a crowded or tiny canvas the readout falls back to collapsed, then to the 44 px chip, then hides (Property 64). The Scene group's member still opens the Scene_Panel, so nothing becomes unreachable. A Scale_Bar that is hidden because no span fits does not move the readout: it anchors on the bar's widest box.
+- **An obstacle missing from the page (task 45).** A Toolbar, `#modeChip`, or `focal-depth-gauge` that is not mounted, or whose box has no area, is left out of the obstacle list. A layout pass before the fonts load measures fallback widths and runs again on `document.fonts.ready`.
+- **Scene_Panel controls before the kernel is ready (task 43).** The moved controls keep their existing guards: `wasmSetBath` and `wasmSetGamma` send nothing without a client. The Thermostat switch and the Speed_Ceiling choice also update the page state, so the first Snapshot after the worker starts shows them. The facts read "–" until a scene has loaded.
+- **Thermostat on with no kept γ (task 43).** When the switch is turned on after a load whose γ was 0, which no catalog scene has, it sends 0.05 fs⁻¹, the default of most scenes.
+- **A stored `ui.panel.scene` with no panel, or a panel with no record (task 43).** The record of a panel id that no longer exists is ignored, as for other panels. With no record, the declared `closed` default applies. A stored open record without `closed` opens the panel, so a panel the user left open does not close itself after a reload (Property 70).
+- **Unknown `ui.scene` values (tasks 44, 45).** A non-boolean `auto` or an unknown `readout` restores its default and keeps the other field (Property 70). A setter given an unknown value changes nothing and warns once.
+- **No new Snapshot in a Governor_Window (task 44).** A stalled or busy worker, or a hidden page whose timers are throttled, publishes nothing. The window is left out of the dwell counts (Req 55.19), so a stall is never read as Worker_Lag and cannot drive the speed down to the floor.
+- **Display_Rate unknown (task 44).** Before a window with enough frames, in a headless page, or after a restart, D is 60. A display slower than 60 Hz reads as Render_Lag, and the no-effect check then sets the Render_Bound latch after one lowering and one return.
+- **A `speed` Command with no worker (task 44).** `wasmSetSpeed` sends nothing without a client. The governor's state still changes, and the readout shows the speed of the newest Snapshot, so it never claims a speed the worker did not take.
+- **Auto_Speed and a user speed change at once (task 44).** A Speed_Ceiling choice is a Governor_Reset and clamps at once. A governor send due in the same window is dropped, because the warm-up after the reset counts no window, so the two never race.
+- **Governor Commands filling the event log (task 44).** Governor `speed` Commands are at least 1.5 s apart, at most 2400 an hour against the 20 000-entry `MAX_LOG`, and in practice a few per scene. The log keeps the frame-stamped physics Commands that replay needs.
 
 ## Testing Strategy
 
@@ -2867,9 +3313,17 @@ The new pure logic of tablet round 3 is the Group_Layout and its open and close 
 | 57 Row fits, two taps, one tray open | `src/utils/toolbarGroupLayout.test.js` | fast-check over widths 360–1600 px, per-key widths ≥ 44 px, both Group_Modes, shown-control sets, and event sequences (Group_Button taps, member choices, outside presses, Escape, resizes); row ≤ available width with the Pinned_Controls on it, each shown control on the row or in exactly one group reached in ≤ 2 taps, expanded and folded groups the stated prefixes, ≤ 1 tray open after every event |
 | 58 Element tones | `src/sim/splat/splatElementTone.test.js` | fast-check over Z 1–118 and q in [−2, 2]; Light_Tone brighter, ≥ 2:1 and ≥ 1.7:1 under the three simulations, ≥ 3:1 against the background, hue within 5° at q = 0 for chromatic colours and grey otherwise, the same result whatever was computed first |
 | 59 Periodic_Grid once, two taps | `src/sim/periodicLayout.test.js` | fast-check over Z 1–118 and widths 360–1600 px; a unique cell at the period and group (or f-block row), one tap at ≥ 44 px cells, else a Magnified_Row holding Z at ≥ 44 px, arrow moves stay on the grid and invert |
-| 60 Placement routing | `src/sim/atomPlacer.test.js` | fast-check over the 118 symbols, charges 0/+1/−1, points, velocities, `place` records of each rule, mirrored compositions, and refusal codes, with a recording client; `addAtom` unchanged for the 16, one `addAtomZ` with Z, the charge, and `neutrons` omitted iff `abundant` for the rest, the Edit_Undo re-add with the mirrored Z and N, no page atom and the code's text after a refusal |
+| 60 Placement routing | `src/sim/atomPlacer.test.js` | fast-check over the 118 symbols, charges 0/+1/−1, points, velocities, `PLACE` rows of each rule, mirrored compositions, and refusal codes, with a recording client; `addAtom` unchanged for the 16, one `addAtomZ` with Z, the charge, and `neutrons` = −1 iff `abundant` (else the Placement_Default's n) for the rest, the Edit_Undo re-add with the mirrored Z and N, no page atom and the code's text after a refusal |
 | 61 Drawn states do not flicker | `src/sim/splat/splatChargeDisplay.test.js` | fast-check over Z, q₀, charge sequences within 0.03 e of q₀, and frame times including 0; first frame = `chargeStates`, ≤ 1 change of the drawn set and no return, weight steps ≤ 1 − exp(−Δt/τ), Δt = 0 changes nothing |
 | 62 Round 3 settings persist and fall back | `src/utils/toolbarState.test.js` and `src/pages/sandbox/sandboxViewPersist.test.js` | fast-check over records with arbitrary `groupMode` and `orbitalColour` values; valid values kept, others the default, the other fields unchanged, read-write-read idempotent |
+| 63 Readout face | `src/sim/sceneReadout.test.js` | fast-check over baths (finite, and non-finite for "Bath –"), γ, speeds, Auto_Speed and ceilings, steps/s, render rates, kinetic temperatures, the paused flag, reasons, and both states; two collapsed lines, the bath with "thermostat off" iff γ = 0, the Auto face iff Auto_Speed, the sim time read back = S × 1.5 fs/s in the right unit, "paused" while paused, the expanded extras with the per-frame value iff R > 0, and the name in words |
+| 64 Readout slot | `src/sim/sceneReadoutLayout.test.js` | fast-check over canvases from 320 × 320 to 2560 × 1600, projections, sizes, states, and up to eight obstacles; the box 8 px inside and clear of the bar and every grown obstacle, the order persisted → collapsed → chip → hidden, Beside first, and the same result for the same inputs |
+| 65 Auto_Speed bounds, band, spacing | `src/sim/autoSpeed.test.js` | fast-check over ceilings and window sequences (any R, D ≥ 60, S, Snapshot and frozen flags) with ceiling changes, toggles, and resets; the level on the ladder within the floor and the ceiling, clamped at once, at the ceiling when turned on, unchanged by frozen, warm-up, stale, and band windows, two quiet windows after a change, and sends ≥ 1.5 s apart that carry the level |
+| 66 Monotone response | `src/sim/autoSpeedResponse.test.js` | fast-check over sim-bound load models, D, ceilings, and start levels; under lag, down without a rise to the highest lag-free level or the floor, one level per dwell (one jump from max); under Headroom, up without a fall to the ceiling or the first lagging level, which is left within one dwell and marked failed |
+| 67 Settles under a stationary load | `src/sim/autoSpeedSettle.test.js` | fast-check over arbitrary R(g) and S(g), D, ceilings, start levels, and 2000-window runs; at most 44 changes and then constant; no Worker_Lag at the settled level and no Render_Lag unless latched; the ceiling, a failed next level, or no Headroom there; a constant render-bound load changes the level at most twice and ends at the start |
+| 68 Display_Rate | `src/sim/displayRate.test.js` | fast-check over the standard rates, jitter within 2 % of the period, drop patterns, and restarts; max(60, f) from the first window with half single periods, never below 60 or above max(60, f), and at most max(60, f / 2) from double periods alone after a restart |
+| 69 Speed is physics-neutral | `src/sim/simWorkerSpeed.test.js` | fast-check, 100 runs on small scenes with N ≤ 120, over frame-stamped `trap`, `impulse`, `bath`, and `gamma` sessions and `speed` sequences at random wall times, on the vendored Wasm_Build through `createLoop` with a fake clock and a hash after each step; every frame's state hash equals the run with no `speed` Command |
+| 70 Scene settings and the panel record | `src/utils/sceneState.test.js` and `src/utils/panelState.test.js` | fast-check over `ui.scene` records with arbitrary `auto` and `readout` values, and `ui.panel.scene` records (none, corrupt, open without `closed`, closed) with either declared default; valid values kept and others the default, the other fields kept, closed iff the stored record says so or, with none stored, the declared default says so, and read-write-read idempotent |
 
 Each kernel property test is a single property-based test at ≥ 100 iterations, using the `proptest`/`fast-check` library already in the project; none is implemented by hand.
 
@@ -3011,7 +3465,7 @@ Each kernel property test is a single property-based test at ≥ 100 iterations,
 
 ### Tablet round 3 tests (tasks 38–42)
 
-PBT does apply to this round where the logic is pure and input-varying: the Group_Layout and its open/close model, the element tones, the Periodic_Grid, the placement routing, the display charge, and the two settings (Properties 57–62). The rest is DOM, drawing, or a diagnosis, covered by examples, browser tests, and the live check.
+PBT does apply to this round where the logic is pure and input-varying: the Group_Layout and its open/close model, the element tones, the Periodic_Grid, the placement routing, the display charge, and the two settings (Properties 57–62). The additions add the Scene_Readout's face and slot, the Auto_Speed control loop, the Display_Rate, the physics-neutral Sim_Speed, and the two records (Properties 63–70). The rest is DOM, drawing, or a diagnosis, covered by examples, browser tests, and the live check.
 
 - **Groups (38.4).**
   - Node: Property 57 (`toolbarGroupLayout.test.js`). Examples: the row order and the App group's brand glyph (Req 45.1, 45.7); the `GROUPS` membership against the glossary lists, with every `TOOLBAR_ITEMS` key in exactly one group or pinned (Req 45.2); each tint ≥ 3:1 against the bar (Req 45.3); `groupFace` for each group and for each Tool id as the active Tool (Req 45.4, 45.5); the expected layouts of §39 at the four reference widths with the measured widths.
@@ -3025,11 +3479,23 @@ PBT does apply to this round where the logic is pure and input-varying: the Grou
 - **Flicker and the Subatomic_Switch (39.4).**
   - Node: Property 61 (`splatChargeDisplay.test.js`). An example that the lobe instance order is the same for one scene given in two atom orders (Req 50.5). Examples for each hold the diagnosis adds (Req 50.6).
   - Integration: the verification run of §43 on both paths and in both scenes (Req 50.9).
-  - Browser: the Composition_Section row text and button, the Radiation toggle first and pressed while on, one `subatomic` Command per activation, the requested state on all three switches until a Snapshot confirms it, a reset updating all three, the reasons naming the nearest switch, the names stating the effect, the no-worker message, and the decay-off note slot (Req 51.1–51.11).
+  - Browser: the Composition_Section row text and button, the Radiation toggle first and pressed while on, one `subatomic` Command per activation, the requested state on all three switches until a Snapshot confirms it, a reset updating all three, the reasons naming the nearest switch, the names stating the effect, the no-worker message, and the decay-off note beside the switch: the switch mounted after `#inspStabilityTag`, `#inspStability` with `data-decay="off"` for a radioactive atom with the layer off, and `DECAY_OFF_WHY` naming the Inspector's switch (Req 51.1–51.11).
 - **Palette and placement (41.3).**
-  - Node: Property 59 (`periodicLayout.test.js`) and Property 60 (`atomPlacer.test.js`). Property 45 re-run over the 118 symbols (Req 48.2, 48.18). An exhaustive pass over the 118 elements for the inert mark and the Half_Life_Badge, against the Kernel_Element list, the `place` records, and the half-life data (Req 48.8, 48.10, 48.11).
-  - Browser: the grid at 1024 × 768 arms on one tap. At 390 × 844 and 768 × 1024 a press shows the Magnified_Row, which a tap arms (Req 48.4–48.6). The Element_Detail_Line for Fe, U, and Og, with the marker and the `reason` tooltip (Req 48.12, 48.13). Arrow keys across the grid and the f-block rows (Req 48.14). The Charge row, the Centre_Place, and Shift+click still place (Req 48.15). The Tool_Chip and the Mode_Chip show "Xe" (Req 48.16). The palette fits the four viewports (Req 48.17). The Inspector label for an Inert_Stand_In (Req 48.9).
-  - Through the worker, once subatomic-expansion task 13.3 has landed: a placed ²⁹⁴Og is one `addAtomZ` with `neutrons` 176, and it draws, labels, and voices as Og (Req 49.2, 49.6). A refusal shows its text and leaves no page atom (Req 49.5). Before the channel exists, the 97 cells read "not yet placeable" (Req 49.7). A session with palette placements replays on the CLI with an equal state hash (Req 49.9). The Golden_Test and the Start_Hash_Test are unchanged (Req 49.10, Property 1).
+  - Node: Property 59 (`periodicLayout.test.js`) and Property 60 (`atomPlacer.test.js`). Property 45 re-run over the 118 symbols (Req 48.2, 48.18). An exhaustive pass over the 118 elements for the inert mark and the Half_Life_Badge, against the Kernel_Element list, `PLACE`, and the half-life data (Req 48.8, 48.10, 48.11).
+  - Browser: the grid at 1024 × 768 arms on one tap. At 390 × 844 and 768 × 1024 a press shows the Magnified_Row, which a tap arms (Req 48.4–48.6). The Element_Detail_Line for Fe, U, and Og, with the marker and the `placementWhy` tooltip (Req 48.12, 48.13). Arrow keys across the grid and the f-block rows (Req 48.14). The Charge row, the Centre_Place, and Shift+click still place (Req 48.15). The Tool_Chip and the Mode_Chip show "Xe" (Req 48.16). The palette fits the four viewports (Req 48.17). The Inspector label for an Inert_Stand_In (Req 48.9).
+  - Through the worker (subatomic-expansion task 13.3 has landed): a placed ²⁹⁴Og is one `addAtomZ` with `neutrons` 176, and it draws, labels, and voices as Og (Req 49.2, 49.6). A refusal shows its text and leaves no page atom (Req 49.5). Before the channel exists, the 97 cells read "not yet placeable" (Req 49.7). A session with palette placements replays on the CLI with an equal state hash (Req 49.9). The Golden_Test and the Start_Hash_Test are unchanged (Req 49.10, Property 1).
+- **Scene_Panel (43.3).**
+  - Node: Property 70's panel half (`panelState.test.js`). Examples: `sceneFacts` for `knallgas_3d`, `hf_water`, `water_sphere` (with `k_iso`), a depth-0 scene, and a seeded load (Req 54.17). The bath label's checks are task 45.3's, since task 45.2 wires it.
+  - Browser: the panel starts closed, opens from the Scene group and the readout as a `window` with focus on its header, comes out of a Hide_All alone, and reopens after a reload in its last state (Req 54.1–54.7). The moved ids still send `bath` and `gamma` and still take Heat, Cool, and a scene load (Req 54.8, 54.9). The Thermostat switch sends 0 and then the kept γ (Req 54.10, 54.11). A ceiling choice with Auto_Speed off sends one `speed` (Req 54.13). The time-scale line (Req 54.14). The Decay_Speed_Control shows only with the layer on and agrees with the Inspector's (Req 54.15). `#chkSubatomic` works from the panel (Req 54.16). Reset (Req 54.19). The bar summary (Req 54.20). A Command recorder sees only `bath`, `gamma`, `speed`, `subatomic`, `decayScale`, and the scene load (Req 54.21). The drawer's pointer, and no speed, bath, γ, or subatomic control left in the drawer (Req 54.22–54.24). 44 px targets and keyboard operation (Req 54.25).
+- **Auto_Speed (44.4).**
+  - Node: Properties 65–69 and Property 70's `auto` half. Examples: from max, one jump to the ladder level under 0.9 × S / 60; a ceiling below the Governed_Speed clamps it at once; turning Auto_Speed off sends the ceiling; the Finger_Speed_Map gives the same velocity at two Governed_Speeds (Req 56.6); an aim freezes the governor and the release warms it up; a window with no new Snapshot counts nothing; the reasons.
+  - Browser: the Auto_Speed switch, its name, and its persistence; the governed line in the panel; a forced Render_Lag (a stubbed render rate) lowering the speed that the next Snapshot then shows (Req 55.26, 55.27).
+  - Integration: a session recorded with Auto_Speed on replays on the CLI from the worker's log with the same final hash (Req 56.5). `npm run check` unchanged (Req 56.4, Property 1).
+  - Perf: the Auto_Speed rows under Performance budgets (Req 56.8–56.10).
+- **Scene_Readout (45.3).**
+  - Node: Properties 63 (with the missing-bath case) and 64, and Property 70's `readout` half.
+  - Bath from the kernel (Req 53.23, 53.25, 54.27). In the browser with a stubbed mirror: `SimState.kernelBathTemp` 3000 while `SimState.bathTemp` is 1500 shows "Bath 3000 K" at the next refresh; a mirrored Snapshot with a new bath updates `#labelTemp` and the domain line; a slider move shows its value at once, and the next Snapshot keeps it. Through the worker on the vendored Wasm_Build: methane_burn_3d after its pulse fires shows "Bath 3000 K"; peroxide_decomp shows "Bath 220 K", with `#labelTemp` and `#sliderTemp` at 220 K, not 450 K.
+  - Browser: the readout beside the Scale_Bar in 2D and 3D at the four viewports, with its box clear of the gizmo, the Rate_HUD, the Toolbar and Toolbar_Handle, the Mode_Chip, and the chamber legend (Req 53.1, 53.14); a re-placement after a resize, a 2D/3D switch, a Toolbar drag to the bottom-left, the Place_Tool's Mode_Chip, and the Chamber view (Req 53.17); the expand toggle and its persistence (Req 53.10–53.12); a tap opening the Scene_Panel (Req 53.13); "paused" while paused (Req 53.7); no Command posted (Req 53.19); 44 px targets and the name in words (Req 53.20); no `#speedBadge` (Req 53.21).
 - **Checkpoint 42 live check.** A Playwright pass on the served sandbox at 390 × 844, 768 × 1024, 1024 × 768, and 1280 × 800 with touch (CDP touch emulation), plus 1280 × 800 with a mouse. It checks:
   - the Group_Layout at each width against the table of §39, with no wrap;
   - reach to every control in at most two taps;
@@ -3040,9 +3506,12 @@ PBT does apply to this round where the logic is pure and input-varying: the Grou
   - placing Xe, U, and Og;
   - the iron flicker verification;
   - the Subatomic_Switch from the Radiation group and from the Inspector, with a source emitting after it;
-  - the Chamber view and its legend.
+  - the Chamber view and its legend;
+  - the Scene_Readout in 2D and 3D, collapsed and expanded, with and without the Chamber view, against §45's placement table;
+  - the Scene_Panel opened from the readout and from the Scene group, with a bath, Thermostat, and ceiling change;
+  - Auto_Speed on `water_liquid` at the max ceiling, recording the Governed_Speed, its reason, and the render rate for 30 s.
 
-  Screenshots go into `.check/cfui-42/`. It is a diagnostic and smoke pass. Its assertions are the no-wrap check, the two-tap reach, and the flicker check.
+  Screenshots go into `.check/cfui-42/`. It is a diagnostic and smoke pass. Its assertions are the no-wrap check, the two-tap reach, the flicker check, and the readout's obstacle check.
 
 ### Performance budgets (Requirement 18)
 
@@ -3054,13 +3523,20 @@ PBT does apply to this round where the logic is pure and input-varying: the Grou
 |---|---|---|---|---|---|
 | Render fps, ~200 atoms | 18.2 | `knallgas_3d` | drawn frames per second over 5 s at 1× sim speed | ≥ 60 fps | ≥ 57 fps (5 % for vsync and timer jitter) |
 | Render fps, ~400 atoms | 18.3 | `water_liquid` | as above | ≥ 30 fps | ≥ 28.5 fps |
-| Sim isolation | 18.4 | `knallgas_3d`, 1× and max speed | Sim_Worker steps/s (snapshot frame counter) over 5 s, without and with a 50 ms busy-wait in every render callback | unchanged | \|Δ\| ≤ 5 %, and the slowed render fps at most half the normal one (otherwise void) |
+| Sim isolation | 18.4, 56.9 | `knallgas_3d`, 1× and max speed, Auto_Speed off (from tablet round 3, `ui.scene` seeded with `{ auto: false }`) | Sim_Worker steps/s (snapshot frame counter) over 5 s, without and with a 50 ms busy-wait in every render callback | unchanged | \|Δ\| ≤ 5 %, and the slowed render fps at most half the normal one (otherwise void) |
 | Selection latency | 18.5 | `knallgas_3d` | tap an atom: frames from the handled pointerup to the first drawn frame with the Selection | ≤ 1 frame | median of 10 trials |
 | Trap Command latency | 18.5 | `knallgas_3d` | ms from the timestamp of the pointermove that starts the drag to the posted `trap` Command | ≤ 16.7 ms (one frame) | median of 10 trials |
 | Trap drawn latency | 18.5 | `knallgas_3d` | frames from that handled pointermove to the first drawn frame whose snapshot has the Trap applied (`cmdSeq`) | ≤ 1 frame (**tail accepted**) | median of 10 trials |
 
 **Trap drawn latency tail (accepted at checkpoint 13).** The harness measured a median of 2 frames and a max of 3 frames against the ≤ 1 frame target, so this one budget row fails. The maintainer accepted the tail as-is for Phase 1 (checkpoint 13 feedback), because a Command is posted within 1.7 ms (the Trap Command latency row passes) and the extra frames are the worker's apply-at-frame-boundary plus the Snapshot round trip, not a main-thread stall. The checkpoint 20 verification treats this row as a known, accepted failure: the perf harness still runs and reports it, and it does not block the checkpoint.
 | Slingshot latency | 18.5 | `knallgas_3d` | frames from the long-press aim start to the first drawn frame showing the aim | ≤ 1 frame | median of 10 trials |
+
+**Auto_Speed rows (tablet round 3 additions, task 44.3; Req 56.8–56.10).** `scripts/perf/perfAutoSpeed.js` reads the governor's sends from the page.
+
+| Budget | Req | Scene | Measured | Target | Pass rule |
+|---|---|---|---|---|---|
+| Auto_Speed quiet | 56.10 | `knallgas_3d`, 1× ceiling, Auto_Speed on | Governed_Speed changes over 20 s after the load settles | 0 | 0 changes while the 200-atom render budget holds; when it fails, the row reports the changes and is void |
+| Auto_Speed render-bound | 56.8, 56.10 | `knallgas_3d`, max ceiling, Auto_Speed on, the 50 ms busy-wait in every render callback | Governed_Speed changes over 20 s, and the final Governed_Speed | the Render_Bound latch: one lowering and one return | ≤ 2 changes, and the final speed is max |
 
 A frame count of 1 means the first frame that begins after the page handles the event shows the effect; the frame already under way when the event is handled counts only if it shows it. Each latency row also reports the end-to-end ms from the event's own timestamp. The harness (`node scripts/perf/simFps.js`, Requirement 18.6) prints the Reference_Device and this table, writes a JSON result to `.check/perf/`, and exits non-zero when a budget fails. At checkpoint 20 the only expected failure is the accepted trap-drawn latency tail above; any other failing row blocks the checkpoint.
 
@@ -3090,3 +3566,10 @@ For tablet round 3, the pure logic has Properties 57–62: the Group_Layout with
 - The flicker diagnosis is a measurement, and its verification run is an integration check.
 - The Placement_Defaults and their rule are subatomic-expansion's (its Property 39). This spec checks its cells against the `place` records exhaustively over the 118 elements, which covers the whole domain.
 - The documentation criteria (Req 45.34, 47.19, 49.11, 50.1, 50.2, and 52.6) are checked at review.
+
+For the tablet round 3 additions, the pure logic has Properties 63–70: the readout's face and slot, the Auto_Speed invariants, response, and settling, the Display_Rate, the physics-neutral Sim_Speed, and the two records. The other parts are covered by example, browser, integration, and live checks:
+- The Scene_Panel's sections, the moved ids, the Thermostat switch, the openers, the drawer pointer, and the readout's wiring are fixed structure or a few fixed states.
+- The Scene_Facts have a handful of scene cases, so examples cover their whole domain. The bath shown is the kernel's mirrored value: its wiring is a few fixed states (examples), and subatomic-expansion's Property 48 covers the Snapshot path.
+- The Golden_Test, the start-of-feature hashes, parity, and the CLI replay of an Auto_Speed session are integration checks, and Property 1 re-runs.
+- How much Auto_Speed helps a real tablet depends on the device, so the perf rows and the checkpoint 42 live check report it rather than assert it.
+- The documentation criteria (Req 53.22, 54.26, 55.28, and 56.11) are checked at review.
