@@ -310,18 +310,43 @@ mod wasm_api {
     pub fn wasm_birth_len() -> u32 {
         STATE.with(|s| s.borrow().tracks.n_births as u32)
     }
+    /// The last frame's Photolysis_Record (subatomic task 15.8, Req 56.1),
+    /// `tracks::PHOTOLYSIS_STRIDE` (5) f64 each: `[i, j, e_kj, source,
+    /// frame]`, one per pair `bonds::kick_pair` kicked between the frame
+    /// before and the end of the step (a photolysis ignition, a photon-mode
+    /// Spark, `wasm_inject_energy` mode 0), in kick order: the two kernel
+    /// slots (the kick is along i → j), the photon energy in kJ/mol, the
+    /// source (1 photolysis, 2 photon-mode ignition) and the frame count at
+    /// the kick (the firing frame); at most 1024 a frame (more counted). Kept
+    /// with the Subatomic_Layer on or off. The Sim_Worker's Radiation_Delivery
+    /// and the `qas_sim --photolysis` PH lines. Not in `state_hash`.
+    #[wasm_bindgen]
+    pub fn get_photolysis_hits() -> Vec<f64> {
+        STATE.with(|s| tracks::photolysis(&s.borrow()).to_vec())
+    }
+    /// Photolysis hits of the last frame (task 15.8): the Sim_Worker reads
+    /// `get_photolysis_hits` only when this is not 0, which it is on every
+    /// frame but a firing one.
+    #[wasm_bindgen]
+    pub fn wasm_photolysis_len() -> u32 {
+        STATE.with(|s| s.borrow().tracks.n_photolysis as u32)
+    }
     /// The track counters since the load (task 3.27): `[range_scale, verts,
     /// rays, vert_overflow, ray_overflow, thermalised, annihilated, births,
-    /// birth_overflow]` (the stopped electrons that joined the medium, the
-    /// stopped positrons that annihilated; the Particle_Births recorded and
-    /// dropped, task 13.1); the `qas_sim --tracks --births` `[tracks]` line.
+    /// birth_overflow, photolysis_hits, photolysis_overflow]` (the stopped
+    /// electrons that joined the medium, the stopped positrons that
+    /// annihilated; the Particle_Births recorded and dropped, task 13.1; the
+    /// photolysis hits recorded and dropped, task 15.8); the `qas_sim
+    /// --tracks --births` `[tracks]` line and the `--photolysis`
+    /// `[photolysis]` line.
     #[wasm_bindgen]
     pub fn wasm_track_stats() -> Vec<f64> {
         STATE.with(|s| {
             let st = s.borrow();
-            let (t, p) = (st.tracks.stats, st.particles.stats);
+            let (t, p, ph) = (st.tracks.stats, st.particles.stats, st.tracks.photolysis_stats);
             vec![st.range_scale, t.verts as f64, t.rays as f64, t.vert_overflow as f64, t.ray_overflow as f64,
-                 p.thermalised as f64, p.annihilated as f64, t.births as f64, t.birth_overflow as f64]
+                 p.thermalised as f64, p.annihilated as f64, t.births as f64, t.birth_overflow as f64,
+                 ph.hits as f64, ph.overflow as f64]
         })
     }
     /// Set the Range_Scale R_s (task 3.27, Req 34.2; the CLI

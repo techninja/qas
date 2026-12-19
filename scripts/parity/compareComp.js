@@ -16,7 +16,7 @@ import { interactMismatch } from './interact.js';
 import { ledgerMismatch } from './ledger.js';
 import { bornMismatch, particleMismatch } from './particles.js';
 import { captureMismatch } from './capture.js';
-import { birthMismatch, rayMismatch, trackMismatch } from './tracks.js';
+import { birthMismatch, photolysisMismatch, rayMismatch, trackMismatch } from './tracks.js';
 /**
  * Final `[slot, z, n, ne, net, flags]` rows of the `qas_sim --comp` lines
  * (the Snapshot v2 composition record, printed with the layer on or off;
@@ -38,7 +38,7 @@ export function snapRows(rows, slots) {
   return Array.from(slots, (s, k) => [s, ...r.slice(k * COMP_STRIDE, (k + 1) * COMP_STRIDE)]);
 }
 
-const PARTS = 'comp events ledger decays interacts captures particles tracks rays births born'.split(' '); // prettier-ignore
+const PARTS = 'comp events ledger decays interacts captures particles tracks rays births born photolysis'.split(' '); // prettier-ignore
 /** A row as text, keeping −0 and NaN visible. @param {number[] | undefined} r */
 const show = (r) => (r ? r.map((x) => (Object.is(x, -0) ? '-0' : String(x))).join(' ') : 'none');
 
@@ -47,8 +47,8 @@ const show = (r) => (r ? r.map((x) => (Object.is(x, -0) ? '-0' : String(x))).joi
  * each other leg, or null, over `PARTS`: the final composition rows
  * (flags whole), every Composition_Event, ledger row (task 3.1), Decay_ (3.2),
  * Interaction_ and Capture_Event (3.15), frame's particle rows (3.5), track
- * vertex and Photon_Ray (3.27), Particle_Birth (13.1), and the atoms the
- * kernel made from stopped particles (3.21), bitwise (NaN = NaN, −0 ≠ 0).
+ * vertex and Photon_Ray (3.27), Particle_Birth (13.1), atom made from a stopped
+ * particle (3.21) and photolysis hit (15.8), bitwise (NaN = NaN, −0 ≠ 0).
  * @param {Record<string, number[][]>} cli  plain rows by part
  * @param {Record<string, Record<string, number[][]>>} legs  plain rows by leg name and part
  */
@@ -66,8 +66,8 @@ export function legsCompMismatch(cli, legs) {
 
 /**
  * The first difference between a leg and the CLI run, or null; with the
- * optional parts (`PART_CHECKS`, tasks 3.1–3.27, 13.1), those against the
- * CLI's LG, DE, P, IX, NC, TV, PR, PB and BORN lines too.
+ * optional parts (`PART_CHECKS`, tasks 3.1–3.27, 13.1, 15.8), those against
+ * the CLI's LG, DE, P, IX, NC, TV, PR, PB, BORN and PH lines too.
  * @param {{ comp: number[][], events: number[][], rejections: any[][], ledger?: number[][], decays?: number[][], particles?: number[][], born?: number[][] }} leg
  * @param {string} cliErr  the CLI stderr
  * @returns {string | null}
@@ -89,8 +89,8 @@ export function compMismatch(leg, cliErr) {
   }
   return null;
 }
-/** Each optional part of a leg and its check against the CLI's lines (3.1, 3.2, 3.5, 3.9, 3.23, 3.27, 13.1, 3.21). */
-const PART_CHECKS = Object.entries({ ledger: ledgerMismatch, decays: decayMismatch, particles: particleMismatch, interacts: interactMismatch, captures: captureMismatch, tracks: trackMismatch, rays: rayMismatch, births: birthMismatch, born: bornMismatch }); // prettier-ignore
+/** Each optional part of a leg and its check against the CLI's lines (3.1, 3.2, 3.5, 3.9, 3.23, 3.27, 13.1, 3.21, 15.8). */
+const PART_CHECKS = Object.entries({ ledger: ledgerMismatch, decays: decayMismatch, particles: particleMismatch, interacts: interactMismatch, captures: captureMismatch, tracks: trackMismatch, rays: rayMismatch, births: birthMismatch, born: bornMismatch, photolysis: photolysisMismatch }); // prettier-ignore
 
 /**
  * The symbol a mirrored page atom counts as in the Product_Counts, as the
@@ -110,7 +110,7 @@ export const mirrorSymbol = (a, drawSymbol) => drawSymbol(a);
 export const compSummary = (
   /** @type {{ comp: any[], events: any[], rejections: any[], ledger?: any[], decays?: any[], particles?: any[], born?: any[] }} */ leg,
 ) =>
-  `comp ${leg.comp.length} atoms, ${leg.events.length} events, ${leg.ledger?.length ?? 0} ledger rows, ${leg.decays?.length ?? 0} decays (${(leg.decays ?? []).filter((r) => r[12] & 256).length} breakup), ${leg.particles?.length ?? 0} particle rows, ${leg.interacts?.length ?? 0} interactions, ${leg.captures?.length ?? 0} captures, ${leg.tracks?.length ?? 0} track vertices, ${leg.rays?.length ?? 0} rays, ${leg.births?.length ?? 0} births, ${leg.born?.length ?? 0} born, ${leg.rejections.length} rejected`;
+  `comp ${leg.comp.length} atoms, ${leg.events.length} events, ${leg.ledger?.length ?? 0} ledger rows, ${leg.decays?.length ?? 0} decays (${(leg.decays ?? []).filter((r) => r[12] & 256).length} breakup), ${leg.particles?.length ?? 0} particle rows, ${leg.interacts?.length ?? 0} interactions, ${leg.captures?.length ?? 0} captures, ${leg.tracks?.length ?? 0} track vertices, ${leg.rays?.length ?? 0} rays, ${leg.births?.length ?? 0} births, ${leg.born?.length ?? 0} born, ${leg.photolysis?.length ?? 0} photolysis hits, ${leg.rejections.length} rejected`;
 
 /**
  * The reply the Sim_Worker gives to case command `m` when the raw Wasm_Build

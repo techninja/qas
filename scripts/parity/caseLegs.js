@@ -36,7 +36,7 @@ import { cliInteracts } from './interact.js';
 import { cliCaptures } from './capture.js';
 import { cliLedger } from './ledger.js';
 import { cliBorn, cliParticleRefusals, cliParticles } from './particles.js';
-import { cliBirths, cliRays, cliTracks } from './tracks.js';
+import { cliBirths, cliPhotolysis, cliRays, cliTracks } from './tracks.js';
 import { cliAdds } from './addAtoms.js';
 import { cliSceneBeams } from './sceneBeams.js';
 import { wasmLeg } from './caseLegWasm.js';
@@ -57,12 +57,14 @@ export const BIN =
  * (`--tracks`, task 3.27); `births` every PB line (`--births`, task 13.1);
  * `interacts` and `captures` every IX and NC line (`--events`, task 3.15);
  * `adds` every `[add]` line (task 13.3); `sceneBeams` every `[beam] frame=…
- * on=…` line (task 15.5). Everything is read from stderr.
- * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][], decays: number[][], interacts: number[][], captures: number[][], particles: number[][], particleRefusals: any[][], born: number[][], tracks: number[][], rays: number[][], births: number[][], adds: number[][], sceneBeams: [number, boolean][]}>}
+ * on=…` line (task 15.5); `photolysis` every PH line (`--photolysis`, task
+ * 15.8, the layer on or off). Everything is read from stderr.
+ * @returns {Promise<{hash: string|null, products: Record<string, number>, rejections: any[][], comp: number[][], events: number[][], ledger: number[][], decays: number[][], interacts: number[][], captures: number[][], particles: number[][], particleRefusals: any[][], born: number[][], tracks: number[][], rays: number[][], births: number[][], adds: number[][], sceneBeams: [number, boolean][], photolysis: number[][]}>}
  */
 export async function cliLeg(c, bin = BIN) {
   const args = [c.scene, String(c.frames), '--state-hash', '--molecules', '--no-timing'];
   args.push('--events', '--comp', '--ledger', '--particles', '--tracks', '--births');
+  args.push('--photolysis'); // task 15.8
   if (c.seed !== null) args.push('--seed', String(c.seed));
   if (c.preset) args.push('--config', c.preset);
   if (c.sparkAt !== null) args.push('--spark-at', String(c.sparkAt));
@@ -93,6 +95,7 @@ export async function cliLeg(c, bin = BIN) {
       births: cliBirths(err),
       adds: cliAdds(err), // task 13.3: the `[add]` lines of the Z_Placements
       sceneBeams: cliSceneBeams(err), // task 15.5: the `[beam] frame=… on=…` lines
+      photolysis: cliPhotolysis(err), // task 15.8: the PH lines
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -70,9 +70,9 @@ export const particleScript = (frames) =>
 /** `--particle` value of spawn `s`. */
 export const particleArg = (s) =>
   `${s.atFrame}:${s.kind}:${s.x},${s.y},${s.z}:${s.dx},${s.dy},${s.dz}:${s.ke}`;
-/** `qas_sim` options: the P lines, the TV and PR lines (task 3.27), the PB lines (13.1), each spawn, beam (3.32) and switch (15.5). */
+/** `qas_sim` options: the P lines, the TV and PR lines (task 3.27), the PB (13.1) and PH (15.8) lines, each spawn, beam (3.32) and switch (15.5). */
 // prettier-ignore
-export const cliParticleArgs = (/** @type {any[]} */ spawns) => ['--particles', '--tracks', '--births', ...spawns.flatMap((s) => (s.type === 'particle' ? ['--particle', particleArg(s)] : s.type === 'sceneBeam' ? switchOpts(s) : ['--beam', beamArg(s)]))];
+export const cliParticleArgs = (/** @type {any[]} */ spawns) => ['--particles', '--tracks', '--births', '--photolysis', ...spawns.flatMap((s) => (s.type === 'particle' ? ['--particle', particleArg(s)] : s.type === 'sceneBeam' ? switchOpts(s) : ['--beam', beamArg(s)]))];
 /** Spawn `s` in the raw Wasm_Build: the id, or −code; a beam's count spawned (`wasmBeam`); a switch's `wasm_scene_beam`. */
 // prettier-ignore
 export const wasmSpawn = (w, s) => (s.type === 'emitNucleon' ? wasmBeam(w, s) : s.type === 'sceneBeam' ? w.wasm_scene_beam(s.on) : w.wasm_spawn_particle(PARTICLE_KINDS.indexOf(s.kind), s.x, s.y, s.z, s.dx, s.dy, s.dz, s.ke));

@@ -40,7 +40,7 @@ export const CAUSES = [
   'detachment',
 ];
 
-/** `qas_sim` options of a layer-on run: A, CE, DE, LG, P, NC, TV and PR lines, the ops, spawns, the two scales. */
+/** `qas_sim` options of a layer-on run: A, CE, DE, LG, P, NC, TV, PR, PB and PH lines, the ops, spawns, the two scales. */
 export const cliCompArgs = (
   /** @type {{ atFrame: number, slot: number, op: string }[]} */ script,
   /** @type {any[]} */ spawns = [],

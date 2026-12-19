@@ -16,7 +16,7 @@
  * `trackVerts` and `photonRays` and (task 13.1) `particleBirths` reads stamped at every frame 1…N, so every
  * Composition_Event, Energy-ledger row (task 3.1), Decay_Event (task 3.2, under the `decayScale` the
  * CLI's `--decay-scale` gives, or the scene's own clock, task 3.11, as the `decayInfo` read finds it),
- * particle row, track vertex and Photon_Ray of the run is collected. Its final composition comes from the last
+ * particle row, track vertex, Photon_Ray and (15.8, every entry) photolysis hit of the run is collected. Its final composition comes from the last
  * Snapshot through the page mirror (`atom.comp`), Req 5.6, and a `bornAtoms` read at N gives
  * the atoms the kernel made from stopped particles, which the mirror must hold by their ids (3.21).
  *
@@ -32,7 +32,7 @@ import { interactRows } from './interact.js';
 import { XS_SCALE, captureRows } from './capture.js';
 import { ledgerRows } from './ledger.js';
 import { particleRows, particleScript } from './particles.js';
-import { birthRows, rayRows, trackRows } from './tracks.js';
+import { birthRows, photolysisRows, rayRows, trackRows } from './tracks.js';
 import { BORN_ID_BASE } from '../../src/sim/simCoreState.js';
 
 const TIMED = new Set(['spark', 'photolysis', 'thermal_pulse']);
@@ -83,9 +83,10 @@ async function runOne(id, N, config) {
   const ds = layer ? parityDecayScale((await client.request('decayInfo')).scale) : null;
   if (ds !== null) client.request('decayScale', { scale: ds }, { atFrame: DECAY_AT });
   // Every frame's Composition_Events, ledger row (3.1), Decay_, Interaction_ (3.9) and
-  // Capture_Events (3.23), track vertices and Photon_Rays (3.27).
+  // Capture_Events (3.23), track vertices and Photon_Rays (3.27), photolysis hits (15.8, every entry).
   const [reads, ledgerReads, decayReads] = ['compEvents', 'ledger', 'decayLog'].map(perFrame);
   const late = ['interactLog', 'captureLog', 'trackVerts', 'photonRays'].map(perFrame);
+  const phReads = Array.from({ length: N }, (_, k) => client.request('photolysisHits', {}, { atFrame: k + 1 })); // prettier-ignore
   const t0 = performance.now();
   const hashP = client.request('hash', {}, { atFrame: N });
   const bornP = layer ? client.request('bornAtoms', {}, { atFrame: N }) : Promise.resolve([]); // task 3.21
@@ -105,6 +106,7 @@ async function runOne(id, N, config) {
   const [interacts, captures, tracks, rays] = await Promise.all(late.map(async (p, i) => (await Promise.all(p)).flatMap(rowsOf[i]))); // prettier-ignore
   const particles = (await Promise.all(particleReads)).flatMap((r, k) => particleRows(k + 1, r));
   const births = (await Promise.all(birthReads)).flatMap((r, k) => birthRows(k + 1, r));
+  const photolysis = (await Promise.all(phReads)).flatMap((r, k) => photolysisRows(k + 1, r));
   // Mirror the final snapshot into SimState through the page path and count again.
   await new Promise((r) => setTimeout(r, 50));
   bridge.stepPhysicsWasm();
@@ -136,7 +138,7 @@ async function runOne(id, N, config) {
         ...compPart,
         decayScale: ds,
         comp,
-        ...Object.fromEntries(Object.entries({ events, ledger, decays, particles, interacts, captures, tracks, rays, births }).map(([k, r]) => [k, encodeRows(r)])), // prettier-ignore
+        ...Object.fromEntries(Object.entries({ events, ledger, decays, particles, interacts, captures, tracks, rays, births, photolysis }).map(([k, r]) => [k, encodeRows(r)])), // prettier-ignore
         born: born.map(([slot, pid]) => [slot, pid]),
       }),
   );

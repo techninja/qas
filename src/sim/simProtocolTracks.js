@@ -8,8 +8,8 @@
  * stepped since the previous snapshot, in step order, up to
  * `MAX_SNAP_TRACK_VERTS` and `MAX_SNAP_PHOTON_RAYS` (more are dropped and
  * counted by the worker). The Radiation_Delivery (task 13.1) adds the
- * Particle_Births and event rows, which no Snapshot block carries.
- * Relative imports only (worker scope).
+ * Particle_Births and event rows and (task 15.8) the photolysis hits,
+ * which no Snapshot block carries. Relative imports only (worker scope).
  * @module sim/simProtocolTracks
  */
 
@@ -61,3 +61,17 @@ export const BIRTH_F = Object.freeze({ ID: 0, KIND: 1, KE: 2, X: 3 });
  */
 export const MAX_SNAP_BIRTHS = 2048;
 export const MAX_SNAP_EVENT_ROWS = 1024;
+/**
+ * Photolysis_Record hit (`get_photolysis_hits`, `tracks::PHOTOLYSIS_STRIDE`,
+ * task 15.8): the two atoms of a kicked pair (kernel slots; page ids in a
+ * Radiation_Delivery, −1 when none), the photon energy in kJ/mol (eV =
+ * kJ/mol / 96.48533212), the source code (`PHOTOLYSIS_SOURCES`) and the
+ * frame count at the kick, the firing frame.
+ */
+export const PHOTOLYSIS_STRIDE = 5;
+/** Field offsets inside a photolysis hit. */
+export const PHOTOLYSIS_F = Object.freeze({ I: 0, J: 1, E_KJ: 2, SOURCE: 3, FRAME: 4 });
+/** Photolysis hit sources by code (`tracks::PH_*`), the PH line spelling. */
+export const PHOTOLYSIS_SOURCES = Object.freeze([null, 'photolysis', 'photon']);
+/** Photolysis hits a Radiation_Delivery carries at most (the kernel's per-frame cap). */
+export const MAX_SNAP_PHOTOLYSIS = 1024;

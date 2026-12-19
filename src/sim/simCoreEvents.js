@@ -12,12 +12,16 @@
  * page id (`c.slotToId`, −1 when none) in the record's copy; the kernel
  * rows are untouched. A Snapshot takes them (`radiationDelivery`) up to
  * `MAX_SNAP_BIRTHS` births and `MAX_SNAP_EVENT_ROWS` rows of each log; more
- * are dropped and counted (`trackInfo.snapshotDropped`). Display data only:
- * no reply, no log entry, no kernel call. Relative imports only (worker scope).
+ * are dropped and counted (`trackInfo.snapshotDropped`). The photolysis
+ * hits (`simCorePhotolysis.js`, task 15.8), collected whatever the layer,
+ * ride the same delivery as its `photolysis` block. Display data only: no
+ * reply, no log entry, no kernel call. Relative imports only (worker scope).
  * @module sim/simCoreEvents
  */
 import { BIRTH_STRIDE, MAX_SNAP_BIRTHS, MAX_SNAP_EVENT_ROWS } from './simProtocolTracks.js';
+import { PHOTOLYSIS_STRIDE } from './simProtocolTracks.js';
 import { trackDelivery, trackRecord } from './simCoreTracks.js';
+import { photolysisRecord } from './simCorePhotolysis.js';
 import { DECAY_COLUMNS, DECAY_STRIDE } from './simCoreDecayCmds.js';
 import { CAPTURE_COLUMNS, CAPTURE_STRIDE } from './simCoreCaptureCmds.js';
 import { INTERACT_COLUMNS, INTERACT_STRIDE } from './simCoreParticleCmds.js';
@@ -65,25 +69,28 @@ export function collectRadiation(c) {
  * @typedef {import('./simCoreTracks.js').TrackDelivery & {
  *   births: Float64Array, nBirths: number, decayEvents: Float64Array, nDecay: number,
  *   captureEvents: Float64Array, nCapture: number, interactEvents: Float64Array,
- *   nInteract: number }} RadiationDelivery
+ *   nInteract: number, photolysis: Float64Array, nPhotolysis: number }} RadiationDelivery
  */
 /**
  * The Radiation_Delivery of a snapshot: its Track_Delivery (`t`, the taken
  * vertices and rays) with the births and event rows since the previous
- * snapshot, handed over. Null, allocating nothing, when every count is 0;
- * built when any is above 0, so an electron capture that emits only a
- * neutrino still arrives with its Decay_Event.
+ * snapshot and (task 15.8) the photolysis hits by page id
+ * (`simCorePhotolysis.js`, collected with the layer on or off), handed
+ * over. Null, allocating nothing, when every count is 0; built when any is
+ * above 0, so an electron capture that emits only a neutrino still arrives
+ * with its Decay_Event, and a layer-off photolysis arrives with its hits.
  * @param {any} c @param {{ verts: number[], rays: number[], nv: number, nr: number }} t
  * @returns {RadiationDelivery | null}
  */
 export function radiationDelivery(c, t) {
-  const r = trackRecord(c);
+  const [r, p] = [trackRecord(c), photolysisRecord(c)];
   const [births, decays, captures, interacts] = [r.births, r.decays, r.captures, r.interacts];
-  const nBirths = births.length / BIRTH_STRIDE;
+  const hits = p.hits;
+  const [nBirths, nPhotolysis] = [births.length / BIRTH_STRIDE, hits.length / PHOTOLYSIS_STRIDE];
   const [nDecay, nCapture, nInteract] = EVENT_LOGS.map((l) => r[l.key].length / l.stride);
-  const d = trackDelivery(c, t, nBirths + nDecay + nCapture + nInteract);
+  const d = trackDelivery(c, t, nBirths + nDecay + nCapture + nInteract + nPhotolysis);
   if (!d) return null;
-  [r.births, r.decays, r.captures, r.interacts] = [[], [], [], []];
+  [r.births, r.decays, r.captures, r.interacts, p.hits] = [[], [], [], [], []];
   return Object.assign(d, {
     births: Float64Array.from(births),
     nBirths,
@@ -93,11 +100,21 @@ export function radiationDelivery(c, t) {
     nCapture,
     interactEvents: Float64Array.from(interacts),
     nInteract,
+    photolysis: Float64Array.from(hits),
+    nPhotolysis,
   });
 }
 
 /** The typed arrays of a delivery, the publisher's transfer list. @param {RadiationDelivery} d */
 export const deliveryBuffers = (d) =>
-  [d.trackVerts, d.photonRays, d.births, d.decayEvents, d.captureEvents, d.interactEvents]
+  [
+    d.trackVerts,
+    d.photonRays,
+    d.births,
+    d.decayEvents,
+    d.captureEvents,
+    d.interactEvents,
+    d.photolysis,
+  ]
     .filter(Boolean)
     .map((a) => a.buffer);

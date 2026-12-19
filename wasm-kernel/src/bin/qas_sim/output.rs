@@ -11,7 +11,7 @@ use wasm_kernel::scenes::SCENES;
 pub use wasm_kernel::layout::EL_SYMS;
 
 pub fn print_usage() {
-    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger] [--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>] [--beam <frame>:<n|p>:<thermal|ambe|keV>:<x,y,z>:<dx,dy,dz>:<count>] [--scene-beam <frame>:<on|off>] [--particles] [--decay-scale [<frame>:]<s>] [--cross-section-scale <k>] [--range-scale <r>] [--tracks] [--births]");
+    eprintln!("Usage: qas_sim <scene-id|scene.json> <frames> [--sweep] [--csv] [--spark] [--atoms] [--bo] [--bonds] [--molecules] [--align] [--subatomic] [--tickle <frame>:<slot>:<op>] [--comp] [--ledger] [--particle <frame>:<kind>:<x,y,z>:<dx,dy,dz>:<keV>] [--beam <frame>:<n|p>:<thermal|ambe|keV>:<x,y,z>:<dx,dy,dz>:<count>] [--scene-beam <frame>:<on|off>] [--particles] [--decay-scale [<frame>:]<s>] [--cross-section-scale <k>] [--range-scale <r>] [--tracks] [--births] [--photolysis]");
     eprintln!("Built-in scenes: {}", SCENES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "));
 }
 
@@ -256,6 +256,28 @@ pub fn print_births(w: &mut dyn Write, st: &State) -> io::Result<()> {
         writeln!(w, "PB\t{}\t{}\t{kind}\t{:e}\t{:e}\t{:e}\t{:e}", st.frame_count, b[0] as u64, b[2], b[3], b[4], b[5])?;
     }
     Ok(())
+}
+/// `--photolysis` (subatomic task 15.8, Req 56.1): after each frame a
+/// `PH\tframe\ti\tj\te_kj\tsource\tfired` line per Photolysis_Record hit
+/// (stderr), the `get_photolysis_hits` rows in kick order: the two slots,
+/// the photon energy in kJ/mol in the shortest form that reads back to the
+/// same f64 (`{:e}`), the source by name (`photolysis` or `photon`) and the
+/// frame count at the kick. A kick between two frames (the `--spark-at`
+/// ignition, a Commands_File `spark`) is on the next frame's lines. The
+/// frame is the counter after the step. Printed with the layer on or off.
+pub fn print_photolysis(w: &mut dyn Write, st: &State) -> io::Result<()> {
+    use wasm_kernel::physics::tracks::{photolysis, photolysis_source_name, PHOTOLYSIS_STRIDE};
+    for h in photolysis(st).chunks_exact(PHOTOLYSIS_STRIDE) {
+        writeln!(w, "PH\t{}\t{}\t{}\t{:e}\t{}\t{}", st.frame_count, h[0] as u64, h[1] as u64, h[2],
+                 photolysis_source_name(h[3] as u8), h[4] as u64)?;
+    }
+    Ok(())
+}
+/// The `--photolysis` summary after the run (task 15.8): the hits recorded
+/// and dropped since the load.
+pub fn photolysis_summary(st: &State) -> String {
+    let s = st.tracks.photolysis_stats;
+    format!("[photolysis] hits={} overflow={}", s.hits, s.overflow)
 }
 /// The `--tracks` summary after the run (task 3.27): the Range_Scale, the
 /// vertices and rays recorded and dropped since the load, and the stopped

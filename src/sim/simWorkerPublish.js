@@ -55,7 +55,7 @@ export function createPublisher(core, port, now) {
         pub.snapInFlight = true;
         port.post({ type: 'snap', buf: f.buffer }, [f.buffer]);
       }
-      // Every snapshot's track blocks, births and events, in order, on the message channel (3.28, 13.1).
+      // Every snapshot's track blocks, births, events and photolysis hits, in order (3.28, 13.1, 15.8).
       if (tracks) port.post({ type: 'tracks', ...tracks }, deliveryBuffers(tracks));
       pub.lastPublish = t;
       pub.dirty = false;

@@ -41,14 +41,17 @@ fn inject_photon(st: &mut State, el_a: usize, el_b: usize, energy_kj: f64) {
             let (dx, dy, dz) = mic(dx_raw, dy_raw, dz_raw, st.width_pm, st.height_pm, st.depth_pm);
             let r = (dx*dx+dy*dy+dz*dz).sqrt().max(1.0);
             if bond_order_total(r, r0, r_pi, p_bo3, p_bo4) < st.cfg.report_off { continue; }
-            kick_pair(st, i, j, dx/r, dy/r, dz/r, energy_kj);
+            kick_pair(st, i, j, dx/r, dy/r, dz/r, energy_kj, super::tracks::PH_PHOTON);
         }
     }
 }
 /// The photon kick: give the pair (i, j) relative kinetic energy `energy_kj`
-/// along the unit vector (nx, ny, nz) from i to j, momentum conserved.
+/// along the unit vector (nx, ny, nz) from i to j, momentum conserved. The
+/// one photon-kick path: it also records the pair in the Photolysis_Record
+/// with its `source` (`tracks::PH_*`; subatomic task 15.8), a side buffer
+/// outside `state_hash` that no force or draw reads.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn kick_pair(st: &mut State, i: usize, j: usize, nx: f64, ny: f64, nz: f64, energy_kj: f64) {
+pub(super) fn kick_pair(st: &mut State, i: usize, j: usize, nx: f64, ny: f64, nz: f64, energy_kj: f64, source: u8) {
     let mi = st.atoms[i*ATOM_STRIDE+9].max(1.0);
     let mj = st.atoms[j*ATOM_STRIDE+9].max(1.0);
     let mu = mi * mj / (mi + mj);
@@ -61,6 +64,7 @@ pub(super) fn kick_pair(st: &mut State, i: usize, j: usize, nx: f64, ny: f64, nz
     st.atoms[j*ATOM_STRIDE+3] += nx * vj;
     st.atoms[j*ATOM_STRIDE+4] += ny * vj;
     st.atoms[j*ATOM_STRIDE+5] += nz * vj;
+    super::tracks::photolysis_hit(st, i, j, energy_kj, source);
 }
 
 /// Collision: add random velocity kick to all atoms, total KE ≈ energy_kj.

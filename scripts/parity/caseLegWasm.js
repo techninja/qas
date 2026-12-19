@@ -10,9 +10,10 @@
  * the LG lines; task 3.1), Decay_Events (`wasm_decay_log`, the DE lines;
  * task 3.2), particle rows (`get_particles`, the P lines; task 3.5),
  * Interaction_ and Capture_Events (`wasm_interact_log`, `wasm_capture_log`,
- * the IX and NC lines; task 3.15) and track vertices and Photon_Rays
+ * the IX and NC lines; task 3.15), track vertices and Photon_Rays
  * (`get_track_verts`, `get_photon_rays`, the TV and PR lines; task 3.27),
- * all read by `wasmFrame.js::readFrame`, and the final kernel-born atoms
+ * Particle_Births (13.1) and photolysis hits (`get_photolysis_hits`, the PH
+ * lines; 15.8), all read by `wasmFrame.js::readFrame`, and the final kernel-born atoms
  * (`get_born_atoms`, the BORN lines; task 3.21), hex-encoded so the JSON hand-off
  * keeps NaN and −0 (Property 6, subatomic task 1.15). The leg selects its
  * preset, or the default one, after `wasm_init` (which keeps the active

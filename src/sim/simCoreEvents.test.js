@@ -173,7 +173,7 @@ test('the publisher posts a births-only delivery and transfers each typed array 
   assert.equal(sent.length, 1);
   const { m, t } = sent[0];
   assert.deepEqual([m.nBirths, m.nTrackVerts, m.births[BIRTH_F.KIND]], [1, 0, 4]);
-  assert.equal(new Set(t).size, 6);
+  assert.equal(new Set(t).size, 7, 'the six blocks of task 13.1 and the photolysis hits (15.8)');
   assert.deepEqual(t, deliveryBuffers(m));
   assert.doesNotThrow(() => structuredClone(m, { transfer: t }));
 });

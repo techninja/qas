@@ -141,6 +141,26 @@ export function get_particles() {
 }
 
 /**
+ * The last frame's Photolysis_Record (subatomic task 15.8, Req 56.1),
+ * `tracks::PHOTOLYSIS_STRIDE` (5) f64 each: `[i, j, e_kj, source,
+ * frame]`, one per pair `bonds::kick_pair` kicked between the frame
+ * before and the end of the step (a photolysis ignition, a photon-mode
+ * Spark, `wasm_inject_energy` mode 0), in kick order: the two kernel
+ * slots (the kick is along i → j), the photon energy in kJ/mol, the
+ * source (1 photolysis, 2 photon-mode ignition) and the frame count at
+ * the kick (the firing frame); at most 1024 a frame (more counted). Kept
+ * with the Subatomic_Layer on or off. The Sim_Worker's Radiation_Delivery
+ * and the `qas_sim --photolysis` PH lines. Not in `state_hash`.
+ * @returns {Float64Array}
+ */
+export function get_photolysis_hits() {
+    const ret = wasm.get_photolysis_hits();
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
  * The last frame's Photon_Rays (task 3.27, Req 35.1),
  * `tracks::RAY_STRIDE` (8) f64 each: `[x0, y0, z0, x1, y1, z1, e_ev,
  * flags]`, the emission point, where the photon left the box, its
@@ -686,6 +706,17 @@ export function wasm_load_scene_seeded(id, seed) {
 }
 
 /**
+ * Photolysis hits of the last frame (task 15.8): the Sim_Worker reads
+ * `get_photolysis_hits` only when this is not 0, which it is on every
+ * frame but a firing one.
+ * @returns {number}
+ */
+export function wasm_photolysis_len() {
+    const ret = wasm.wasm_photolysis_len();
+    return ret >>> 0;
+}
+
+/**
  * @param {number} slot
  */
 export function wasm_remove_atom(slot) {
@@ -1048,9 +1079,12 @@ export function wasm_track_len() {
 /**
  * The track counters since the load (task 3.27): `[range_scale, verts,
  * rays, vert_overflow, ray_overflow, thermalised, annihilated, births,
- * birth_overflow]` (the stopped electrons that joined the medium, the
- * stopped positrons that annihilated; the Particle_Births recorded and
- * dropped, task 13.1); the `qas_sim --tracks --births` `[tracks]` line.
+ * birth_overflow, photolysis_hits, photolysis_overflow]` (the stopped
+ * electrons that joined the medium, the stopped positrons that
+ * annihilated; the Particle_Births recorded and dropped, task 13.1; the
+ * photolysis hits recorded and dropped, task 15.8); the `qas_sim
+ * --tracks --births` `[tracks]` line and the `--photolysis`
+ * `[photolysis]` line.
  * @returns {Float64Array}
  */
 export function wasm_track_stats() {

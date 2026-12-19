@@ -48,7 +48,7 @@ test('the spawn script stays inside the run and maps to each leg', () => {
   }
   const [n] = pp.particleScript(300);
   assert.equal(pp.particleArg(n), '18:neutron:400,1000,0:1,0.2,0:0.0000253');
-  assert.deepEqual(pp.cliParticleArgs([n]), ['--particles', '--tracks', '--births', '--particle', pp.particleArg(n)]); // prettier-ignore
+  assert.deepEqual(pp.cliParticleArgs([n]), ['--particles', '--tracks', '--births', '--photolysis', '--particle', pp.particleArg(n)]); // prettier-ignore
   assert.deepEqual(cliCommand(n), n, 'the Commands_File entry is the case command');
   assert.deepEqual(workerCommand(n, 100), ['particle', { kind: 'neutron', x: 400, y: 1000, z: 0, dx: 1, dy: 0.2, dz: 0, ke: 2.53e-5 }]); // prettier-ignore
   const calls = [];
@@ -62,7 +62,7 @@ test('the spawn script stays inside the run and maps to each leg', () => {
   // Commands_File, and one `wasm_emit_nucleon` call.
   const [, , p] = pp.particleScript(300).slice(12);
   assert.equal(beamArg(p), '187:proton:5000:1500,600,0:-1,0.1,0:2');
-  assert.deepEqual(pp.cliParticleArgs([p]), ['--particles', '--tracks', '--births', '--beam', beamArg(p)]); // prettier-ignore
+  assert.deepEqual(pp.cliParticleArgs([p]), ['--particles', '--tracks', '--births', '--photolysis', '--beam', beamArg(p)]); // prettier-ignore
   const t = { ...p, kind: 'neutron', spectrum: 'thermal', ke: 0 };
   assert.match(beamArg(t), /^187:neutron:thermal:/);
   assert.deepEqual([cliCommand(p), workerCommand(p, 100)[0]], [p, 'emitNucleon']);
@@ -75,7 +75,7 @@ test('the spawn script stays inside the run and maps to each leg', () => {
   // Task 15.5: a switch is one `--scene-beam` value, the case command on the worker and the
   // Commands_File, and one `wasm_scene_beam` call, which says whether the scene has a beam.
   const [off] = pp.particleScript(300).slice(15);
-  assert.deepEqual(pp.cliParticleArgs([off]), ['--particles', '--tracks', '--births', '--scene-beam', '93:off']); // prettier-ignore
+  assert.deepEqual(pp.cliParticleArgs([off]), ['--particles', '--tracks', '--births', '--photolysis', '--scene-beam', '93:off']); // prettier-ignore
   assert.deepEqual([cliCommand(off), workerCommand(off, 100)], [off, ['sceneBeam', { on: false }]]);
   const sw = { wasm_scene_beam: (/** @type {boolean} */ on) => (calls.push([on]), true) };
   assert.deepEqual([pp.wasmSpawn(sw, off), wasmApply(sw, { ...off, on: true }), calls.slice(3)], [true, true, [[false], [true]]]); // prettier-ignore

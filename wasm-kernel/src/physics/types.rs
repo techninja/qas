@@ -406,8 +406,9 @@ pub struct State {
     /// medium off (no slowing, no scattering).
     pub range_scale:  f64,
     /// This frame's track vertices and Photon_Rays (task 3.27,
-    /// `physics::tracks`) and their counters. Preallocated here; not part of
-    /// `state_hash`; the Snapshot carries them through the Sim_Worker.
+    /// `physics::tracks`) and their counters, the Particle_Births (task
+    /// 13.1) and the Photolysis_Record (task 15.8). Preallocated here; not
+    /// part of `state_hash`; the Snapshot carries them through the Sim_Worker.
     pub tracks:       super::tracks::Tracks,
     /// The loaded scene's nucleon beam (subatomic task 3.32,
     /// `Ignition::Beam`, `physics::beam::scene_step`), or None. Set at the

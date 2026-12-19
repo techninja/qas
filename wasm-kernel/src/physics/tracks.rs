@@ -50,6 +50,26 @@
 // counted (`TrackStats::birth_overflow`). One bounds test and six writes per
 // spawn, and the births draw nothing and change no atom.
 //
+// Photolysis_Record (subatomic task 15.8; design Component 29, D28, OD33;
+// Req 56.1, 56.2). `bonds::kick_pair`, the one photon-kick path, records
+// every pair it kicks: `[i, j, e_kj, source, frame]` (`PHOTOLYSIS_STRIDE`
+// 5): the two kernel slots in kick order (the kick is along i → j), the
+// photon energy in kJ/mol as kicked (eV = e_kj / `qeq::KJ_PER_EV`), the
+// source (`PH_PHOTOLYSIS` from `inject_photolysis`: ozone, knallgas_3d_ign,
+// h2_cl2; `PH_PHOTON` from `inject_energy` mode 0: the photon-mode Spark of
+// knallgas, knallgas_3d, h2_f2 and `wasm_inject_energy`) and the frame count
+// at the kick, the firing frame. A kick is chemistry, so the record is kept
+// whether the Subatomic_Layer is on or off: `step_frame_inner` opens it at
+// the start of every frame (`begin_photolysis`) and seals it at the end
+// (`end_photolysis`), and the births' rule applies: a sealed record restarts
+// at the next kick or frame start, whichever comes first. Every kick happens
+// between two frames (the ignition, a Spark, an `inject` command), so the
+// record read after a step holds the kicks made since the previous frame
+// ended, and a switch-off (`clear`) keeps it. At most `MAX_PHOTOLYSIS` a
+// frame, one per reported bond; more are dropped and counted
+// (`PhotolysisStats`, outside `TrackStats`, so the layer-off checks of
+// `TrackStats` still hold). Five writes per kicked pair; nothing is drawn.
+//
 // Caps. At most `MAX_TRACK_VERTS` = 1024 vertices and `MAX_PHOTON_RAYS` =
 // 256 rays per frame, preallocated; more are dropped and counted since the
 // load (`TrackStats::vert_overflow`, `ray_overflow`; the ledger row's
@@ -60,7 +80,7 @@
 // are not in `state_hash`; the parity legs compare them bit for bit.
 // Nothing here allocates.
 use super::particles::{Bounds, Kind};
-use super::types::State;
+use super::types::{State, MAX_BONDS};
 
 /// Track vertices kept per frame.
 pub const MAX_TRACK_VERTS: usize = 1024;
@@ -74,6 +94,18 @@ pub const RAY_STRIDE: usize = 8;
 pub const MAX_BIRTHS: usize = 1024;
 /// f64 per Particle_Birth: `[id, kind, ke_kev, x, y, z]`.
 pub const BIRTH_STRIDE: usize = 6;
+/// Photolysis_Record hits kept per frame (task 15.8): one per reported bond.
+pub const MAX_PHOTOLYSIS: usize = MAX_BONDS;
+/// f64 per photolysis hit: `[i, j, e_kj, source, frame]`.
+pub const PHOTOLYSIS_STRIDE: usize = 5;
+/// Photolysis hit sources: a count-limited photolysis (`inject_photolysis`);
+/// a photon-mode ignition (`inject_energy` mode 0).
+pub const PH_PHOTOLYSIS: u8 = 1;
+pub const PH_PHOTON: u8 = 2;
+/// The source's name on the `qas_sim --photolysis` PH lines.
+pub fn photolysis_source_name(code: u8) -> &'static str {
+    match code { PH_PHOTOLYSIS => "photolysis", PH_PHOTON => "photon", _ => "?" }
+}
 /// Vertex flags: the birth point; the last point of a particle gone or
 /// stopped; a vertex not joined to the one before (a periodic face); a
 /// positron's annihilation; an electron's or a proton's capture.
@@ -109,7 +141,16 @@ pub struct TrackStats {
     pub birth_overflow: u64,
 }
 
-/// This frame's vertices, rays and Particle_Births (`State::tracks`), preallocated.
+/// The Photolysis_Record's counters since the load (task 15.8): the hits
+/// recorded and those dropped at `MAX_PHOTOLYSIS`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PhotolysisStats {
+    pub hits: u64,
+    pub overflow: u64,
+}
+
+/// This frame's vertices, rays and Particle_Births (`State::tracks`), and
+/// the Photolysis_Record (task 15.8), preallocated.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tracks {
     pub verts: Vec<f64>,
@@ -122,6 +163,13 @@ pub struct Tracks {
     /// birth or frame boundary starts a new record.
     pub births_sealed: bool,
     pub stats: TrackStats,
+    /// The pairs `bonds::kick_pair` kicked since the last frame ended
+    /// (`PHOTOLYSIS_STRIDE` f64 each), kept with the layer on or off.
+    pub photolysis: Vec<f64>,
+    pub n_photolysis: usize,
+    /// The hits belong to a frame that has ended (`end_photolysis`).
+    pub photolysis_sealed: bool,
+    pub photolysis_stats: PhotolysisStats,
 }
 
 impl Default for Tracks {
@@ -132,7 +180,8 @@ impl Tracks {
     pub fn new() -> Self {
         Tracks { verts: vec![0.0; MAX_TRACK_VERTS * TRACK_STRIDE], n_verts: 0, rays: vec![0.0; MAX_PHOTON_RAYS * RAY_STRIDE],
                  n_rays: 0, births: vec![0.0; MAX_BIRTHS * BIRTH_STRIDE], n_births: 0, births_sealed: false,
-                 stats: TrackStats::default() }
+                 stats: TrackStats::default(), photolysis: vec![0.0; MAX_PHOTOLYSIS * PHOTOLYSIS_STRIDE],
+                 n_photolysis: 0, photolysis_sealed: false, photolysis_stats: PhotolysisStats::default() }
     }
 }
 
@@ -147,7 +196,8 @@ pub fn begin_frame(st: &mut State) {
 /// complete (task 13.1).
 pub fn end_frame(st: &mut State) { st.tracks.births_sealed = true; }
 
-/// A switch-off: every buffer empties (`particles::clear`).
+/// A switch-off: every Subatomic_Layer buffer empties (`particles::clear`).
+/// The Photolysis_Record is the chemistry's and is kept (task 15.8).
 pub fn clear(st: &mut State) {
     let t = &mut st.tracks;
     (t.n_verts, t.n_rays, t.n_births, t.births_sealed) = (0, 0, 0, false);
@@ -171,6 +221,35 @@ pub fn birth(st: &mut State, id: u32, kind: Kind, ke_kev: f64, p: [f64; 3]) {
     t.births[o..o + BIRTH_STRIDE].copy_from_slice(&[id as f64, kind as u8 as f64, ke_kev, p[0], p[1], p[2]]);
     t.n_births += 1;
     t.stats.births += 1;
+}
+
+/// The start of every frame, the layer on or off (`step_frame_inner`): a
+/// sealed Photolysis_Record restarts (task 15.8).
+pub fn begin_photolysis(st: &mut State) { open_photolysis(&mut st.tracks); }
+
+/// The end of every frame: this frame's photolysis hits are complete.
+pub fn end_photolysis(st: &mut State) { st.tracks.photolysis_sealed = true; }
+
+/// Start a new Photolysis_Record when the last one is sealed.
+fn open_photolysis(t: &mut Tracks) {
+    if t.photolysis_sealed { (t.n_photolysis, t.photolysis_sealed) = (0, false); }
+}
+
+/// This frame's photolysis hits, `PHOTOLYSIS_STRIDE` f64 each (`get_photolysis_hits`).
+pub fn photolysis(st: &State) -> &[f64] { &st.tracks.photolysis[..st.tracks.n_photolysis * PHOTOLYSIS_STRIDE] }
+
+/// Record the photon kick of the pair (`i`, `j`) with `e_kj` kJ/mol from
+/// `source` at the current frame count, or count it dropped
+/// (`bonds::kick_pair`, task 15.8).
+pub fn photolysis_hit(st: &mut State, i: usize, j: usize, e_kj: f64, source: u8) {
+    let frame = st.frame_count as f64;
+    let t = &mut st.tracks;
+    open_photolysis(t);
+    if t.n_photolysis >= MAX_PHOTOLYSIS { t.photolysis_stats.overflow += 1; return; }
+    let o = t.n_photolysis * PHOTOLYSIS_STRIDE;
+    t.photolysis[o..o + PHOTOLYSIS_STRIDE].copy_from_slice(&[i as f64, j as f64, e_kj, source as f64, frame]);
+    t.n_photolysis += 1;
+    t.photolysis_stats.hits += 1;
 }
 
 /// This frame's vertices, `TRACK_STRIDE` f64 each (`get_track_verts`).
@@ -279,6 +358,32 @@ mod tests {
         end_frame(&mut st);
         assert_eq!(births(&st), &[2.0, 0.0, 511.0, 2.0, 2.0, 2.0]);
         assert_eq!((st.tracks.stats.births, st.tracks.stats.birth_overflow), (3, 0));
+    }
+
+    /// Task 15.8: a kick between two frames joins the next frame's
+    /// Photolysis_Record, a sealed record is read until the next kick or
+    /// frame start, a switch-off keeps it, and the cap counts the rest.
+    #[test]
+    fn photolysis_hits_between_frames_join_the_next_frame() {
+        let mut st = State::new();
+        st.frame_count = 10;
+        photolysis_hit(&mut st, 4, 9, 984.0, PH_PHOTOLYSIS);
+        clear(&mut st);
+        begin_photolysis(&mut st);
+        end_photolysis(&mut st);
+        assert_eq!(photolysis(&st), &[4.0, 9.0, 984.0, 1.0, 10.0], "kept across the boundary and a switch-off");
+        begin_photolysis(&mut st);
+        assert!(photolysis(&st).is_empty(), "the next frame starts empty");
+        end_photolysis(&mut st);
+        st.frame_count = 12;
+        photolysis_hit(&mut st, 1, 2, 600.0, PH_PHOTON);
+        photolysis_hit(&mut st, 3, 5, 600.0, PH_PHOTON);
+        assert_eq!(photolysis(&st)[5..], [3.0, 5.0, 600.0, 2.0, 12.0], "two kicks, one record, in kick order");
+        for k in 0..MAX_PHOTOLYSIS { photolysis_hit(&mut st, k, k + 1, 1.0, PH_PHOTON); }
+        assert_eq!(st.tracks.n_photolysis, MAX_PHOTOLYSIS);
+        assert_eq!(st.tracks.photolysis_stats, PhotolysisStats { hits: 1025, overflow: 2 });
+        assert_eq!((st.tracks.stats, photolysis_source_name(1), photolysis_source_name(2)),
+                   (TrackStats::default(), "photolysis", "photon"), "outside the layer's counters");
     }
 
     #[test]

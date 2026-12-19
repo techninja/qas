@@ -52,7 +52,8 @@ const trackListeners = new Set();
  * vertices and Photon_Rays of each Snapshot the worker published, every one
  * in order, including a Snapshot the newest-only mirror above never read.
  * The Track_Buffer and the Geiger_Counter read their vertices here, so none
- * is lost. While the Subatomic_Layer is off no delivery arrives.
+ * is lost. While the Subatomic_Layer is off only a firing frame's
+ * photolysis hits arrive (task 15.8), with every other block empty.
  * @param {TrackListener} fn
  * @returns {() => void} unsubscribe
  */

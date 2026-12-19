@@ -275,7 +275,11 @@ pub fn update_positions_cache(st: &mut State) {
 }
 
 pub fn step_frame_inner(st: &mut State) -> u32 {
-    if st.n_atoms == 0 { return 0; }
+    // Photolysis_Record (subatomic task 15.8): the layer on or off, a sealed
+    // record restarts here, and the kicks made since the last frame ended
+    // (an ignition, a Spark) stay for this frame's readers.
+    super::tracks::begin_photolysis(st);
+    if st.n_atoms == 0 { super::tracks::end_photolysis(st); return 0; }
     st.n_events = 0;
     st.qeq.fail_frame = 0;
     st.qeq.frag_changes_frame = 0;
@@ -295,6 +299,7 @@ pub fn step_frame_inner(st: &mut State) -> u32 {
     st.frame_count += 1;
     super::observables::update_obs(st);
     update_positions_cache(st);
+    super::tracks::end_photolysis(st); // this frame's photolysis hits are complete (task 15.8)
     st.n_events as u32
 }
 

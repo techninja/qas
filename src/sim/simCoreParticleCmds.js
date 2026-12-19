@@ -7,8 +7,10 @@
  * atoms the kernel made from stopped protons and α particles (task 3.21),
  * `interactLog` the Particle_Interactions of the last frame (task 3.9), the
  * neutron capture commands of `simCoreCaptureCmds.js` (task 3.23), the
- * track and Range_Scale commands of `simCoreTracks.js` (task 3.27), and the
- * nucleon bursts of `simCoreBeamCmds.js` (`emitNucleon`, task 3.32).
+ * track and Range_Scale commands of `simCoreTracks.js` (task 3.27), the
+ * nucleon bursts of `simCoreBeamCmds.js` (`emitNucleon`, task 3.32), and the
+ * Photolysis_Record reads of `simCorePhotolysis.js` (task 15.8, kept beside
+ * the births in the kernel's `st.tracks`, the layer on or off).
  * With `atFrame: f` the core applies either before frame f+1 is stepped
  * (`simCore.js` `applyDue`). The Snapshot carries the same records in its
  * particle block (`simCoreSnapshot.js`). Relative imports only (worker scope has no import map).
@@ -18,6 +20,7 @@ import { PARTICLE_KINDS } from './simProtocolLayout.js';
 import { CAPTURE_COMMANDS, CAPTURE_READS } from './simCoreCaptureCmds.js';
 import { TRACK_COMMANDS, TRACK_READS } from './simCoreTracks.js';
 import { BEAM_COMMANDS } from './simCoreBeamCmds.js';
+import { PHOTOLYSIS_COMMANDS, PHOTOLYSIS_READS } from './simCorePhotolysis.js';
 /**
  * `particle` replies for a refused spawn, by `wasm_spawn_particle`'s −code
  * (`particles::SpawnError`); a spawn that is not refused replies its id.
@@ -89,9 +92,10 @@ export const PARTICLE_COMMANDS = {
   ...CAPTURE_COMMANDS, // neutron capture (task 3.23)
   ...TRACK_COMMANDS, // tracks, Photon_Rays and the Range_Scale (task 3.27)
   ...BEAM_COMMANDS, // `emitNucleon`, the Neutron_Source's bursts (task 3.32)
+  ...PHOTOLYSIS_COMMANDS, // the Photolysis_Record reads (task 15.8)
 };
 /** The reads of this module: not logged (`simCore.js` READS). */
-export const PARTICLE_READS = ['particles', 'bornAtoms', 'interactLog', ...CAPTURE_READS, ...TRACK_READS]; // prettier-ignore
+export const PARTICLE_READS = ['particles', 'bornAtoms', 'interactLog', ...CAPTURE_READS, ...TRACK_READS, ...PHOTOLYSIS_READS]; // prettier-ignore
 /** f64 per Interaction_Event (`interact::IX_STRIDE`, task 3.9). */
 export const INTERACT_STRIDE = 15;
 /** Interaction_Event columns in kernel order (`interact::IX_*`). */

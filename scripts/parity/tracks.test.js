@@ -3,12 +3,13 @@
  * 3.27): the TV and PR readers return the kernel rows bit for bit, a
  * differing row is named, `compMismatch` and `legsCompMismatch` compare the
  * two parts, and the worker reads are not logged. Task 13.1 adds the PB
- * reader and the births part.
+ * reader and the births part, task 15.8 the PH reader and the photolysis part.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cliRays, cliTracks, rayMismatch, rayRows, trackMismatch, trackRows } from './tracks.js';
 import { birthMismatch, birthRows, cliBirths } from './tracks.js';
+import { cliPhotolysis, photolysisMismatch, photolysisRows } from './tracks.js';
 import { compMismatch, legsCompMismatch } from './compareComp.js';
 import { PARTICLE_READS } from '../../src/sim/simCoreParticleCmds.js';
 
@@ -78,4 +79,35 @@ test('the PB lines read back to the kernel rows with the kind by code; a differe
   assert.match(compMismatch(leg, cli), /^Particle_Birth row 0/);
   assert.equal(compMismatch({ ...leg, births: [[2, ...birth]] }, cli), null);
   assert.match(legsCompMismatch({ births: [[2, ...birth]] }, { Sim_Worker: { births: late } }), /^Sim_Worker births row 0/); // prettier-ignore
+});
+
+// Task 15.8: the photolysis part. A row is [frame, i, j, e_kj, source code, fired].
+const hit = [32, 33, 984, 1, 10];
+const ph = 'PH\t11\t32\t33\t9.84e2\tphotolysis\t10';
+
+test('the PH lines read back to the kernel rows with the source by code; a difference is named', () => {
+  const err = ['A\t1\t0\tH', ph, 'PH\t11\t2\t3\t6e2\tphoton\t10', 'HASH\t00ff'].join('\n');
+  assert.deepEqual(cliPhotolysis(err), [
+    [11, ...hit],
+    [11, 2, 3, 600, 2, 10],
+  ]);
+  assert.deepEqual(photolysisRows(11, Float64Array.from(hit)), [[11, ...hit]]);
+  assert.deepEqual(photolysisRows(1, undefined), [], 'an older build has no rows');
+  assert.equal(
+    photolysisMismatch(
+      [
+        [11, ...hit],
+        [11, 2, 3, 600, 2, 10],
+      ],
+      err,
+    ),
+    null,
+  );
+  assert.match(photolysisMismatch([[11, ...hit]], err), /^photolysis hit row 1 \(1 vs 2 rows\)/);
+  const leg = { comp: [[0, 1, 0, 1, 0, 0]], events: [], rejections: [], photolysis: [] };
+  const cli = `A\t1\t0\tH\t0\t0\t0\t0\t0\t0\t0\t1\t0\t1\t0\t1H\t0\n${ph}`;
+  assert.match(compMismatch(leg, cli), /^photolysis hit row 0 \(0 vs 1 rows\)/);
+  assert.equal(compMismatch({ ...leg, photolysis: [[11, ...hit]] }, cli), null);
+  assert.match(legsCompMismatch({ photolysis: [[11, ...hit]] }, { Wasm_Build: {} }), /^Wasm_Build photolysis row 0/); // prettier-ignore
+  for (const r of ['photolysisHits', 'photolysisInfo']) assert.ok(PARTICLE_READS.includes(r), r);
 });

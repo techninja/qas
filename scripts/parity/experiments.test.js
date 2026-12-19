@@ -37,6 +37,8 @@
  * `get_photon_rays`, worker `trackVerts` and `photonRays` reads; task 3.27);
  * every frame's Particle_Births (PB lines, `get_particle_births`, worker
  * `particleBirths` reads; task 13.1, the Property 6 and 7 extension);
+ * every frame's photolysis hits (PH lines, `get_photolysis_hits`, worker
+ * `photolysisHits` reads; task 15.8, fixed cases in `photolysisCase.test.js`);
  * every Interaction_Event and Capture_Event (IX and NC lines,
  * `wasm_interact_log` and `wasm_capture_log`, worker `interactLog` and
  * `captureLog` reads; task 3.15, which closes the gaps tasks 3.9 and 3.23
@@ -128,6 +130,7 @@ const plain = (leg, slots = null) => ({
   tracks: decodeRows(leg.tracks ?? []),
   rays: decodeRows(leg.rays ?? []),
   births: decodeRows(leg.births ?? []), // task 13.1
+  photolysis: decodeRows(leg.photolysis ?? []), // task 15.8
 });
 
 // Feature: subatomic-expansion, Property 6: CLI, Wasm, and Worker give bitwise-equal results
@@ -138,7 +141,7 @@ test(
   async (t) => {
     const slotsOf = new Map(scenes().map((s) => [s.id, s.slots]));
     const t0 = performance.now();
-    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, interacts: 0, captures: 0, particles: 0, spawns: 0, beams: 0, nucleons: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0, births: 0, placed: 0, refused: 0, switches: 0 }; // prettier-ignore
+    const stats = { runs: 0, events: 0, ledger: 0, decays: 0, breakups: 0, interacts: 0, captures: 0, particles: 0, spawns: 0, beams: 0, nucleons: 0, rejected: 0, builder: 0, born: 0, tracks: 0, rays: 0, births: 0, placed: 0, refused: 0, switches: 0, photolysis: 0 }; // prettier-ignore
     await fc.assert(
       fc.asyncProperty(compCaseArb(scenes()), async (c) => {
         const { cli, wasm, worker } = await runCase(c);
@@ -187,6 +190,7 @@ test(
           tracks: stats.tracks + cli.tracks.length, // task 3.27
           rays: stats.rays + cli.rays.length,
           births: stats.births + cli.births.length, // task 13.1
+          photolysis: stats.photolysis + cli.photolysis.length, // task 15.8
           placed: stats.placed + cli.adds.filter((r) => r[5] === 0).length, // task 13.3
           refused: stats.refused + cli.adds.filter((r) => r[5] !== 0).length,
           switches: stats.switches + (beamed ? cli.sceneBeams.length : 0), // task 15.5: on a beam scene
@@ -203,7 +207,7 @@ test(
         `${stats.spawns} particles spawned, ${stats.beams} beams (${stats.nucleons} nucleons), ` +
         `${stats.particles} particle rows, ${stats.born} atoms born, ` +
         `${stats.tracks} track vertices, ${stats.rays} Photon_Rays, ${stats.births} Particle_Births, ${stats.rejected} rejected ops, ` +
-        `${stats.placed} Z_Placements (${stats.refused} refused), ${stats.switches} Scene_Beam_Switches on a beam`,
+        `${stats.placed} Z_Placements (${stats.refused} refused), ${stats.switches} Scene_Beam_Switches on a beam, ${stats.photolysis} photolysis hits`,
     );
   },
 );

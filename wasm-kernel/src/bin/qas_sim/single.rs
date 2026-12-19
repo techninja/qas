@@ -38,6 +38,9 @@ pub struct OutputFlags {
     /// `--births`: per-frame `PB` stderr lines of the Particle_Births and
     /// their counts on the `[tracks]` summary (subatomic task 13.1).
     pub births:     bool,
+    /// `--photolysis`: per-frame `PH` stderr lines of the Photolysis_Record
+    /// and a `[photolysis]` summary, the layer on or off (subatomic task 15.8).
+    pub photolysis: bool,
     /// `--trans`: `TR` stderr lines.
     pub trans:      bool,
     pub state_hash: bool,
@@ -119,7 +122,7 @@ impl RunParams {
             output: OutputFlags {
                 csv: a.csv, atoms: a.atoms, bo: a.bo, reaction: a.reaction, bonds: a.bonds, molecules: a.molecules,
                 events: a.events, comp: a.comp, ledger: a.ledger, particles: a.particles, tracks: a.tracks,
-                births: a.births, trans: a.trans,
+                births: a.births, photolysis: a.photolysis, trans: a.trans,
                 state_hash: a.state_hash, obs: a.obs, no_timing: a.no_timing,
             },
         }
@@ -366,6 +369,7 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
         if p.output.particles { output::print_particles(err, &st).map_err(io_err)?; }
         if p.output.tracks { output::print_tracks(err, &st).map_err(io_err)?; }
         if p.output.births { output::print_births(err, &st).map_err(io_err)?; }
+        if p.output.photolysis { output::print_photolysis(err, &st).map_err(io_err)?; }
         if p.output.trans  { output::print_transitions(err, &st).map_err(io_err)?; }
     }
 
@@ -396,6 +400,8 @@ pub fn run_single_state(p: &RunParams, out: &mut dyn Write, err: &mut dyn Write,
     if p.output.tracks || p.output.births {
         writeln!(err, "{}", output::track_summary(&st, p.output.births)).map_err(io_err)?;
     }
+    // `--photolysis` (task 15.8): the Photolysis_Record's counters.
+    if p.output.photolysis { writeln!(err, "{}", output::photolysis_summary(&st)).map_err(io_err)?; }
     // `--particles` (task 3.5): the Particle_System counters after the run.
     if p.output.particles {
         writeln!(err, "{}", output::particle_summary(&st)).map_err(io_err)?;
@@ -833,6 +839,46 @@ mod tests {
             p.output.tracks = true;
             let (_, e2, _) = run(&p);
             assert!(e2.contains(" births=3 birth_overflow=0\n") && e2.contains("TV\t2\t"), "{e2}");
+        }
+    }
+
+    /// subatomic-expansion task 15.8: `--photolysis` prints a `PH` line per
+    /// Photolysis_Record hit, each value reading back to the kernel's record
+    /// bit for bit, and the `[photolysis]` line; without the flag nothing
+    /// changes. ozone's photolysis fired by `--spark-at 10` (the layer off)
+    /// kicks 8 O–O pairs, on frame 11's lines with the firing frame 10; a
+    /// Commands_File `spark` before frame 4 of knallgas_3d is the photon-mode
+    /// Spark, on frame 4's lines only.
+    #[test]
+    fn photolysis_prints_the_photolysis_hits() {
+        use wasm_kernel::physics::tracks::photolysis;
+        for (scene, frames, at, source, n) in [("ozone", 12, 10u64, "photolysis", Some(8)), ("knallgas_3d", 5, 3, "photon", None)] {
+            let mut p = params(scene, frames);
+            (p.output.no_timing, p.output.state_hash) = (true, true);
+            if scene == "ozone" { p.spark = Some(at); } else { p.commands = vec![commands::Timed { frame: at, cmd: commands::Command::Spark }]; }
+            let (o0, e0, _) = run(&p);
+            assert!(!e0.contains("PH\t") && !e0.contains("[photolysis]"), "{e0}");
+            p.output.photolysis = true;
+            let (mut o, mut err, mut probe) = (Vec::new(), Vec::new(), CellProbe::default());
+            let st = run_single_state(&p, &mut o, &mut err, &mut probe, &mut |_| {}).unwrap();
+            let e1 = String::from_utf8(err).unwrap();
+            assert_eq!(String::from_utf8(o).unwrap(), o0, "{scene}: stdout");
+            let rest: Vec<&str> = e1.lines().filter(|l| !l.starts_with("PH\t") && !l.starts_with("[photolysis]")).collect();
+            assert_eq!(rest, e0.lines().collect::<Vec<_>>(), "{scene}: the other lines");
+            let ph: Vec<&str> = e1.lines().filter(|l| l.starts_with("PH\t")).collect();
+            assert!(!ph.is_empty() && n.map_or(true, |n| ph.len() == n), "{scene}: {} PH lines", ph.len());
+            assert!(ph.iter().all(|l| l.starts_with(&format!("PH\t{}\t", at + 1)) && l.ends_with(&format!("\t{source}\t{at}"))), "{e1}");
+            assert!(e1.contains(&format!("[photolysis] hits={} overflow=0\n", ph.len())), "{e1}");
+            // The last frame's record is empty; the firing frame's reads back bit for bit.
+            assert!(photolysis(&st).is_empty());
+            let mut q = p.clone();
+            q.frames = at + 1;
+            let (mut o, mut err, mut probe) = (Vec::new(), Vec::new(), CellProbe::default());
+            let st = run_single_state(&q, &mut o, &mut err, &mut probe, &mut |_| {}).unwrap();
+            let code = |s: &str| if s == "photolysis" { 1.0f64 } else { 2.0 };
+            let got: Vec<u64> = ph.iter().flat_map(|l| l.split('\t').skip(2).enumerate()
+                .map(|(k, s)| if k == 3 { code(s).to_bits() } else { s.parse::<f64>().unwrap().to_bits() }).collect::<Vec<_>>()).collect();
+            assert_eq!(got, photolysis(&st).iter().map(|x| x.to_bits()).collect::<Vec<_>>(), "{scene}");
         }
     }
 

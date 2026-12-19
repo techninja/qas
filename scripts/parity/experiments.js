@@ -26,6 +26,9 @@
  * `particles` reads vs the `--particles` P lines, task 3.5) and the rejected
  * ops must be equal too (the `comp` column).
  *
+ * Every entry, the layer on or off, compares each frame's photolysis hits (worker `photolysisHits` reads
+ * vs the `--photolysis` PH lines, also in `cliCompArgs`; task 15.8): the `photo` column, count or DIFF.
+ *
  *   node scripts/parity/experiments.js [ids...] [--frames N] [--config <preset>]
  *
  * Frame windows (bitwise parity, not the experiment outcome): DEFAULT_FRAMES
@@ -38,6 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { cliRow } from './cli.js';
 import { cliCompArgs, decodeRows } from './composition.js';
 import { compMismatch, compSummary } from './compareComp.js';
+import { photolysisMismatch } from './tracks.js';
 import { PHASE_A_EXPERIMENTS } from '../../src/data/experimentCatalogPhaseA.js';
 import { SUBATOMIC_EXPERIMENTS } from '../../src/data/experimentCatalogSubatomic.js';
 export const DEFAULT_FRAMES = 600;
@@ -98,7 +102,9 @@ async function main() {
   const ids = picked.length ? picked : [...known];
   let bad = 0;
   console.log(`Sim_Worker vs qas_sim, config ${config ?? 'default'}`);
-  console.log('scene              frames  ignition        hash  products  comp  worker_s  cli_s');
+  console.log(
+    'scene              frames  ignition        hash  products  comp  photo  worker_s  cli_s',
+  );
   for (const id of ids) {
     const N = Number(framesFlag ?? (SHORT.has(id) ? SHORT_FRAMES : DEFAULT_FRAMES));
     const t0 = performance.now();
@@ -113,17 +119,21 @@ async function main() {
     }
     const w = JSON.parse(line);
     const t1 = performance.now();
-    const extra = w.layer ? cliCompArgs(w.script, w.spawns, w.decayScale) : [];
+    const extra = w.layer ? cliCompArgs(w.script, w.spawns, w.decayScale) : ['--photolysis'];
     const c = cliRow(bin, id, N, w.sparkAt, config, extra);
     const cliS = (performance.now() - t1) / 1000;
     const hashOk = c.hash !== null && c.hash === w.hash;
     const prodOk = canon(c.products) === canon(w.products) && canon(w.mirror) === canon(w.products);
     const comp = compCheck(w, c.out);
-    if (!hashOk || !prodOk || comp) bad++;
+    // Task 15.8: every entry's photolysis hits, the layer on or off, against the PH lines.
+    const hits = decodeRows(w.photolysis ?? []);
+    const ph = photolysisMismatch(hits, c.out);
+    if (!hashOk || !prodOk || comp || ph) bad++;
     const ign = w.sparkAt === null ? 'none' : `${w.ignition}@${w.sparkAt}`;
     console.log(
-      `${id.padEnd(18)} ${String(N).padStart(6)}  ${ign.padEnd(14)} ${cell(hashOk, 5)}  ${cell(prodOk, 8)}  ${cell(w.layer ? !comp : null, 4)}  ${wall.toFixed(1).padStart(8)}  ${cliS.toFixed(1).padStart(5)}`,
+      `${id.padEnd(18)} ${String(N).padStart(6)}  ${ign.padEnd(14)} ${cell(hashOk, 5)}  ${cell(prodOk, 8)}  ${cell(w.layer ? !comp : null, 4)}  ${(ph ? 'DIFF' : String(hits.length)).padStart(5)}  ${wall.toFixed(1).padStart(8)}  ${cliS.toFixed(1).padStart(5)}`,
     );
+    if (ph) console.log(`  ${ph}`);
     if (!hashOk) console.log(`  hash   worker=${w.hash} cli=${c.hash}`);
     if (!prodOk)
       console.log(

@@ -70,7 +70,7 @@ pub fn cell_params(spec: &MatrixSpec, cell: &Cell, no_timing: bool) -> Result<si
         frames: cell.frames,
         output: single::OutputFlags {
             csv: on("csv"), atoms: on("atoms"), bo: on("bo"), reaction: on("reaction"),
-            bonds: on("bonds"), molecules: on("molecules"), events: on("events"), comp: false, ledger: false, particles: false, tracks: false, births: false, trans: on("trans"), state_hash: on("state_hash"), obs: on("obs"), no_timing,
+            bonds: on("bonds"), molecules: on("molecules"), events: on("events"), comp: false, ledger: false, particles: false, tracks: false, births: false, photolysis: false, trans: on("trans"), state_hash: on("state_hash"), obs: on("obs"), no_timing,
         },
     })
 }

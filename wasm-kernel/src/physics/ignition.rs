@@ -63,7 +63,7 @@ pub fn inject_photolysis(st: &mut State, el_a: usize, el_b: usize, count: usize,
             st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2],
             st.width_pm, st.height_pm, st.depth_pm);
         let r = (dx*dx + dy*dy + dz*dz).sqrt().max(1.0);
-        kick_pair(st, i, j, dx/r, dy/r, dz/r, energy_kj);
+        kick_pair(st, i, j, dx/r, dy/r, dz/r, energy_kj, super::tracks::PH_PHOTOLYSIS);
     }
     st.scratch.photolysis_pairs = pairs;
     // Same plasma-break hold-off as `inject_energy`.
