@@ -13,7 +13,10 @@
  * later; a reader takes the header length from `headerLen(version)`.
  * @module sim/simProtocolLayout
  */
+import { PARTICLE_STRIDE } from './simProtocolParticles.js';
 import { RAY_STRIDE, TRACK_STRIDE } from './simProtocolTracks.js';
+
+export { PARTICLE_F, PARTICLE_KINDS, PARTICLE_STRIDE } from './simProtocolParticles.js';
 
 /** Header field offsets (float64 index). */
 export const H = Object.freeze({
@@ -108,25 +111,6 @@ export const COMP_FLAG = Object.freeze({
   /** The nuclide's mass or half-life is estimated (AME2020/NUBASE2020 `#`). */
   ESTIMATED: 32,
 });
-/**
- * Radiation_Particle record (v2; `get_particles`, `particles::PARTICLE_STRIDE`,
- * subatomic task 3.5): id (per run), kind, x, y, z (pm), ke (keV), in
- * ascending id. Task 1.11's placeholder had stride 5 without the id; no
- * writer ever filled it, so every v2 snapshot decodes the same.
- */
-export const PARTICLE_STRIDE = 6;
-/** Field offsets inside a particle record. */
-export const PARTICLE_F = Object.freeze({ ID: 0, KIND: 1, X: 2, KE: 5 });
-/** Particle kind names by kernel code (`particles::Kind`). */
-export const PARTICLE_KINDS = Object.freeze([
-  'photon',
-  'electron',
-  'positron',
-  'alpha',
-  'neutron',
-  'proton',
-]);
-
 /**
  * Float64 length of a version-1 snapshot, which is also the length of a
  * version-2 snapshot before its composition block.
