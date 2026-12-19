@@ -25,6 +25,12 @@
  *   allocation; with the ray toggle off no ray is kept or drawn.
  * - A picked track (task 13.22, Req 47.4) is highlighted after the tracks
  *   at full opacity, past its fade (rendererTracksPick.js).
+ * - Lamp rays (task 15.13, Req 56.3): each delivery's photolysis hits go to
+ *   their own ring (photolysisRays.js), placed from the newest mirrored
+ *   atoms, and draw first (rendererTracksLamp.js) from the Light_Source to
+ *   each split molecule, with the layer on or off, under the ray toggle and
+ *   with the ray key, never in the chamber. Off, with no lamp ray kept
+ *   since the key's hold, `drawTracks` returns at its first test.
  * @module sim/rendererTracks
  */
 import SimState from '#store/SimState.js';
@@ -39,6 +45,7 @@ import { drawTrackLegend } from '#sim/rendererTracksLegend.js';
 import { drawRays, newestRay, raysOn, squiggleOn } from '#sim/rendererTracksRays.js';
 import { LEGEND_HOLD_S, drawRayLegend } from '#sim/rendererTracksRayLegend.js';
 import { drawHeldTrack, heldTrack } from '#sim/rendererTracksPick.js';
+import { drawLamp, ingestLamp, lampLive } from '#sim/rendererTracksLamp.js';
 
 /** The Cloud_Chamber_View's background: near black, a touch of blue. */
 export const CHAMBER_BG = '#030509';
@@ -59,8 +66,16 @@ export function trackClock(ms = performance.now(), paused = Boolean(SimState.pau
   return clock.acc;
 }
 
-/** Add one Track_Delivery to the page's buffer, born now on the fade clock. @param {any} d @param {number} [ms] */
-export const ingestTracks = (d, ms) => ingestDelivery(page, d, trackClock(ms), raysOn());
+/**
+ * Add one Track_Delivery to the page's buffers, born now on the fade clock;
+ * its photolysis hits (with the ray toggle on) to the lamp rays.
+ * @param {any} d @param {number} [ms]
+ */
+export function ingestTracks(d, ms) {
+  const [now, rays] = [trackClock(ms), raysOn()];
+  if (rays) ingestLamp(d, now);
+  return ingestDelivery(page, d, now, rays);
+}
 
 /** The Cloud_Chamber_View is in effect: the toggle on and the layer on (Req 34.9). */
 export const chamberView = () =>
@@ -79,15 +94,18 @@ export const trackPassStats = () => ({ ...stats });
  * @param {number} [ms]  the wall clock (tests)
  */
 export function drawTracks(ctx, g, chamber = false, ms = undefined) {
-  if (!subatomicOn()) return;
+  const [layer, lit] = [subatomicOn(), !chamber && lampLive() && raysOn()];
+  if (!layer && !lit) return;
+  const now = trackClock(ms);
+  const lampKey = lit && drawLamp(ctx, g, now, squiggleOn()); // the Photolysis_Record's, layer on or off
+  if (!layer) return void (lampKey && drawRayLegend(ctx, g.w, g.h, squiggleOn()));
   // A load, reset or clear mirrored before its first delivery: drop the old scene's tracks.
   if (bridge.lastEpoch > page.epoch) {
     clearTracks(page);
     page.epoch = bridge.lastEpoch;
   }
-  const now = trackClock(ms);
   const rays = !chamber && raysOn();
-  const legend = rays && now - newestRay(page) < LEGEND_HOLD_S;
+  const legend = rays && (lampKey || now - newestRay(page) < LEGEND_HOLD_S);
   const visible = tracksVisible(page, now);
   const held = heldTrack(page.epoch); // a picked track, held past its fade (task 13.22)
   if (!visible && !legend && !held) return;
