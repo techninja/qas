@@ -173,8 +173,9 @@ fn the_scene_loads_its_iodine_its_clocks_and_its_neutron_source() {
             }
         }
     }
-    // Every other scene keeps the tabulated cross sections.
-    for d in SCENES.iter().filter(|d| d.id != ID) { assert_eq!(load(d, None).xs_scale, 1.0, "{}", d.id); }
+    // Every other scene keeps the tabulated cross sections, but beam_target
+    // (task 15.14), which sets the same 10⁸ (tests/beam_target.rs).
+    for d in SCENES.iter().filter(|d| ![ID, "beam_target"].contains(&d.id)) { assert_eq!(load(d, None).xs_scale, 1.0, "{}", d.id); }
 }
 
 #[test]

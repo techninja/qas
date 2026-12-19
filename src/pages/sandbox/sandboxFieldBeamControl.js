@@ -1,14 +1,19 @@
 /**
- * The scene beam's on/off in the Radiation context (subatomic-expansion task
- * 15.5; Req 52.4, 52.5; design Component 28, D30, OD30): the seed of the
- * Beam_Control (task 15.15, design Component 30), which adds the beam kind,
- * its energy presets and the aim beside this toggle.
+ * The Beam_Control in the Radiation context (subatomic-expansion tasks 15.5
+ * and 15.15; Req 52.4, 52.5, 58.1–58.4; design Components 28, 30, D30,
+ * OD30, OD36): the scene beam's on/off and the handoff from its modelled kind
+ * and energy presets to the Radiation Tool's aimed nucleon source.
  *
- * - Where: the source palette's "Neutrons and protons" section
+ * - Where: the source palette's Beam control section
  *   (`sandboxFieldRadiationNeutron.js`), only while the loaded scene has a
  *   scene beam (`Ignition::Beam`: the scene meta's `ignition.type` 'beam',
  *   `SimState.currentIgnition`). It is no Toolbar button, so the Radiation
  *   group keeps its four members for canvas-first-ui task 38's accordion.
+ * - Presets and aim (task 15.15): the section marks only the modelled
+ *   neutron and proton source presets with `data-beam-preset`. Choosing one
+ *   first stops the scene beam here, then the source palette arms it; a drag
+ *   in the box uses the Radiation Tool's existing aim and its placed source
+ *   emits through `emitNucleon`.
  * - What: a caption, one 44 px toggle "Scene beam", `aria-pressed` while the
  *   beam emits and named with its source ("1 thermal neutron every 0.75 s at
  *   1×"), and a line saying what on and stopped mean. A tap sends the
@@ -112,14 +117,19 @@ export function bindSceneBeam(doc = document, render = () => {}) {
   const box = () => doc.querySelector('[data-tb-popover="source"]');
   /** @param {Event} e */
   const onClick = (e) => {
-    const b = /** @type {Element} */ (e.target).closest?.('[data-scene-beam]');
+    const target = /** @type {Element} */ (e.target);
+    if (target.closest?.('[data-beam-preset]')) {
+      if (sceneBeamOn()) setSceneBeam(false, doc);
+      return; // the source-palette listener arms the preset and closes the palette
+    }
+    const b = target.closest?.('[data-scene-beam]');
     if (!b) return;
     const held = doc.activeElement === b;
     setSceneBeam(!sceneBeamOn(), doc);
     if (held) /** @type {HTMLElement | null | undefined} */ (box()?.querySelector('[data-scene-beam]'))?.focus(); // prettier-ignore
   };
   const at = box();
-  at?.addEventListener('click', onClick);
+  at?.addEventListener('click', onClick, true); // stop before the palette arms a replacement beam
   doc.addEventListener(SCENE_BEAM_EVENT, render);
   doc.addEventListener('preset-loaded', render);
   let epoch = /** @type {number | null} */ (null);
@@ -129,7 +139,7 @@ export function bindSceneBeam(doc = document, render = () => {}) {
     render();
   });
   return () => {
-    at?.removeEventListener('click', onClick);
+    at?.removeEventListener('click', onClick, true);
     doc.removeEventListener(SCENE_BEAM_EVENT, render);
     doc.removeEventListener('preset-loaded', render);
     off();

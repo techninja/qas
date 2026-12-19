@@ -90,7 +90,7 @@ describe('Emitter_Markers (real kernel, real canvas)', () => {
         const meta = await show('ozone', mode);
         expect(subatomicOn(), 'ozone loads with the layer off').to.equal(false);
         const [lamp] = lastEmitters();
-        expect([lastEmitters().length, lamp.type, lamp.alpha, lamp.label]).to.deep.equal([1, 'light', 1, 'UV lamp · 121.6 nm · 10.2 eV photons (984 kJ/mol)']); // prettier-ignore
+        expect([lastEmitters().length, lamp.type, lamp.alpha, lamp.label]).to.deep.equal([1, 'light', 1, 'UV lamp · 121.6 nm · 10.2 eV photons (984 kJ/mol) · origin illustrative']); // prettier-ignore
         const at = lastView().project(0, meta.height_pm / 2, 0);
         expect(lamp.anchor, `${mode}: the window on the left face, centred`).to.deep.equal([at[0], at[1]]); // prettier-ignore
         expect(loadedLightSource()).to.include({ x: 0, y: meta.height_pm / 2, z: 0, kj: 984, source: 1 }); // prettier-ignore

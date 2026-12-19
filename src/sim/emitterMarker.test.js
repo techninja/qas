@@ -8,6 +8,7 @@
  *   Photolysis_Record holds when the ignition fires (task 15.13 reads both);
  * - neutron_activation's beam marker sits at the kernel origin, isotropic,
  *   labelled with its kind, its kT at the kernel's bath and its source;
+ *   beam_target's (task 15.14) at its origin, directed along +x;
  * - every other catalog scene has no marker.
  * **Validates: Requirements 54.1, 54.2, 54.4**
  */
@@ -28,12 +29,27 @@ const boxOf = (/** @type {any} */ m) => [m.width_pm, m.height_pm, m.depth_pm];
 
 /** The six photon-kick scenes: title, detail, the Photolysis_Record source, band. */
 const LIGHTS = {
-  ozone: ['UV lamp · 121.6 nm', '10.2 eV photons (984 kJ/mol)', 1, 'uv'],
-  knallgas_3d_ign: ['UV lamp · 199.4 nm', '6.22 eV photons (600 kJ/mol)', 1, 'uv'],
-  h2_cl2: ['UV lamp · 332.3 nm', '3.73 eV photons (360 kJ/mol)', 1, 'uv'],
-  knallgas: ['UV flash · 199.4 nm', '6.22 eV photons (600 kJ/mol) · with the Spark', 2, 'uv'],
-  knallgas_3d: ['UV flash · 199.4 nm', '6.22 eV photons (600 kJ/mol) · with the Spark', 2, 'uv'],
-  h2_f2: ['Blue flash · 478.5 nm', '2.59 eV photons (250 kJ/mol) · with the Spark', 2, 'visible'],
+  ozone: ['UV lamp · 121.6 nm', '10.2 eV photons (984 kJ/mol) · origin illustrative', 1, 'uv'],
+  knallgas_3d_ign: ['UV lamp · 199.4 nm', '6.22 eV photons (600 kJ/mol) · origin illustrative', 1, 'uv'],
+  h2_cl2: ['UV lamp · 332.3 nm', '3.73 eV photons (360 kJ/mol) · origin illustrative', 1, 'uv'],
+  knallgas: [
+    'UV flash · 199.4 nm',
+    '6.22 eV photons (600 kJ/mol) · with the Spark · origin illustrative',
+    2,
+    'uv',
+  ],
+  knallgas_3d: [
+    'UV flash · 199.4 nm',
+    '6.22 eV photons (600 kJ/mol) · with the Spark · origin illustrative',
+    2,
+    'uv',
+  ],
+  h2_f2: [
+    'Blue flash · 478.5 nm',
+    '2.59 eV photons (250 kJ/mol) · with the Spark · origin illustrative',
+    2,
+    'visible',
+  ],
 };
 
 test('each photon-kick scene has one Light_Source on the left face, centred, with its photon', () => {
@@ -86,9 +102,16 @@ test('neutron_activation’s beam marker: at the kernel origin, isotropic, its k
   assert.deepEqual([beamEmitter(p)?.label, beamEmitter(p)?.dir], ['Protons · 5 MeV · accelerator', [1, 0, 0]]); // prettier-ignore
   assert.equal(lightSource(m.ignition, boxOf(m)), null, 'a beam is no Light_Source');
 });
+test('beam_target’s beam marker: at the kernel origin, along +x (task 15.14)', () => {
+  const m = meta('beam_target');
+  const [b] = /** @type {any[]} */ (emitterMarkers(m.ignition, boxOf(m), { bathK: m.bath_temp, frame: 100 })); // prettier-ignore
+  assert.deepEqual([b.type, b.x, b.y, b.z, b.dir, b.kind, b.since], ['beam', 60, 600, 0, [1, 0, 0], 'n-thermal', 10]); // prettier-ignore
+  assert.equal(b.label, 'Thermal neutrons · 25.7 meV · moderated source');
+  assert.equal(lightSource(m.ignition, boxOf(m)), null);
+});
 
 test('no marker for a scene without a source', () => {
-  const marked = new Set([...Object.keys(LIGHTS), 'neutron_activation']);
+  const marked = new Set([...Object.keys(LIGHTS), 'neutron_activation', 'beam_target']);
   const none = EXPERIMENT_CATALOG.filter((e) => !marked.has(e.id));
   assert.ok(none.length > 30, `${none.length} scenes`);
   for (const e of none) {

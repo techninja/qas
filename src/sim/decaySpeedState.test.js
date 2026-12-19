@@ -8,8 +8,9 @@
  * left; a reply from before a load is dropped. A placement into Auto
  * (task 15.1) sends its Auto_Clock before the placement, and nothing for a
  * stable, an unmodelled, a longer-lived or an unloaded nuclide; a read asked
- * before it is dropped.
- * **Validates: Requirements 42.2, 42.3, 42.4, 42.5, 42.7, 49.1, 49.2, 49.3, 49.4**
+ * before it is dropped. beam_target (task 15.14) loads in Auto at factor 1
+ * and sends ¹²⁸I's Auto_Clock once a placed ¹²⁷I catches a beam neutron.
+ * **Validates: Requirements 42.2, 42.3, 42.4, 42.5, 42.7, 49.1, 49.2, 49.3, 49.4, 57.2**
  */
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -100,6 +101,22 @@ test('a load picks the scene clock or Auto, and each choice sends one decayScale
   await tick(snap(), 40_000);
   assert.deepEqual([speedView().mode, speedView().factor, h.sent.length], ['scene', 1.44e11, 4]);
   assert.equal(ask({ type: 'decayInfo' }).scale, 1.44e11);
+});
+test('beam_target loads in Auto, sends nothing while empty, then ¹²⁸I’s clock (task 15.14)', async () => {
+  const { h, load, snap, ask } = session();
+  load('beam_target');
+  let now = 0;
+  await tick(snap(), now);
+  assert.deepEqual([speedView().mode, speedView().factor, speedView().shortest, h.sent], ['auto', 1, null, []]); // prettier-ignore
+  ask({ type: 'step', n: 300 }); // the beam crosses the empty box (Req 57.2: Auto, the real half-lives)
+  assert.equal(ask({ type: 'addAtomZ', id: 9001, x: 400, y: 600, z: 0, protons: 53 }).code, 0);
+  for (let f = 0; f < 600 && !h.sent.length; f++) {
+    ask({ type: 'step', n: 1 });
+    now += 1000 / 60;
+    await tick(snap(), now);
+  }
+  const sh = speedView().shortest;
+  assert.deepEqual([h.sent, sh?.z, sh?.n], [[1.7e16], 53, 75], 'the beam made ¹²⁸I (t½ 24.99 min)');
 });
 
 test('Auto retargets along a placed ²⁹⁴Og chain and settles on ²⁸²Cn', async () => {

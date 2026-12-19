@@ -25,7 +25,7 @@ const PULSE: Beam = Beam { kind: Kind::Neutron, pos: [300.0, 600.0, 0.0], dir: [
 static BEAM_SCENE: SceneDef = SceneDef {
     id: "beam_switch_test", bath_temp: 298.0, gamma: 0.05, morse_scale: 1.0, width_pm: 2000.0, height_pm: 1200.0,
     depth_pm: 400.0, pad_pm: 75.0, k_iso: 0.0, subatomic: true,
-    ignition: Ignition::Beam(SceneBeam { beam: PULSE, every: 4 }),
+    ignition: Ignition::Beam(SceneBeam { beam: PULSE, every: 4, radius_pm: 0.0 }),
     geometry: Geometry::Explicit { atoms: ONE_CL, bonds: &[], angles: &[] },
 };
 

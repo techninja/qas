@@ -150,7 +150,7 @@ const PULSE: Beam = Beam { kind: Kind::Neutron, pos: [300.0, 600.0, 0.0], dir: [
 static BEAM_SCENE: SceneDef = SceneDef {
     id: "beam_test", bath_temp: 298.0, gamma: 0.05, morse_scale: 1.0, width_pm: 2000.0, height_pm: 1200.0,
     depth_pm: 400.0, pad_pm: 75.0, k_iso: 0.0, subatomic: true,
-    ignition: Ignition::Beam(SceneBeam { beam: PULSE, every: 4 }),
+    ignition: Ignition::Beam(SceneBeam { beam: PULSE, every: 4, radius_pm: 0.0 }),
     geometry: Geometry::Explicit { atoms: ONE_CL, bonds: &[], angles: &[] },
 };
 
@@ -158,7 +158,7 @@ static BEAM_SCENE: SceneDef = SceneDef {
 fn a_scene_beam_emits_at_its_frames_from_the_load() {
     let mut st = Box::new(State::new());
     load_scene_def_seeded(&mut st, &BEAM_SCENE, None);
-    assert_eq!(st.scene_beam, Some(SceneBeam { beam: PULSE, every: 4 }));
+    assert_eq!(st.scene_beam, Some(SceneBeam { beam: PULSE, every: 4, radius_pm: 0.0 }));
     let mut spawned = Vec::new();
     for _ in 0..10 {
         step_frame_inner(&mut st);

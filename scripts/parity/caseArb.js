@@ -88,7 +88,8 @@ const start = (scenes) =>
       frames: fc.integer({ min: 1, max: maxFrames(s.n) }),
     }),
   );
-
+/** Scenes with an atom at load: beam_target (task 15.14) has none to tickle, trap or kick. */
+const withAtoms = (/** @type {any[]} */ scenes) => scenes.filter((s) => s.slots.length > 0);
 /** The case object the legs run (`caseLegs.js`). */
 function caseOf({ s, seed, preset, autoTrigger, frames }, commands) {
   const ig = s.ignition;
@@ -104,7 +105,7 @@ function caseOf({ s, seed, preset, autoTrigger, frames }, commands) {
  */
 export function caseArb(scenes) {
   return fc
-    .constantFrom(...scenes)
+    .constantFrom(...withAtoms(scenes))
     .chain((s) =>
       fc.record({
         s: fc.constant(s),
@@ -138,7 +139,8 @@ export function caseArb(scenes) {
 export function compCaseArb(scenes) {
   const builder = scenes.find((s) => s.id === BUILDER);
   if (!builder) throw new Error(`${BUILDER} is not in the Scene_Catalog`);
-  const [others, beamed] = [scenes.filter((s) => s !== builder), scenes.filter(hasBeam)];
+  const atoms = withAtoms(scenes);
+  const [others, beamed] = [atoms.filter((s) => s !== builder), atoms.filter(hasBeam)];
   const scene = fc.oneof({ withCrossShrink: true }, fc.constant(builder), fc.constantFrom(...beamed), fc.constantFrom(...others)); // prettier-ignore
   // prettier-ignore
   return start(scene).chain((b) =>

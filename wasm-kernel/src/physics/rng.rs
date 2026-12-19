@@ -20,7 +20,8 @@
 //! `particle_stop::K_ANNIHILATION_DIR`; a positron annihilates once); k 4–5
 //! the energy and k 6–7 the isotropic direction of a nucleon a beam emits
 //! (task 3.32, `beam::K_ENERGY`, `K_DIRECTION`; drawn once, at the frame it
-//! is emitted). Sub 1 + the segment index, k 8–9: the multiple-scattering
+//! is emitted), and k 8–9 the start point across a scene beam with a width
+//! (task 15.14, `beam::K_OFFSET`; drawn with them). Sub 1 + the segment index, k 8–9: the multiple-scattering
 //! angle at the end of each 25 pm segment of a frame's walk (task 3.27,
 //! `stopping::K_SCATTER`; a particle walks once a frame). No two uses share
 //! a key.

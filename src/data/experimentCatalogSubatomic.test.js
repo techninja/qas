@@ -9,7 +9,9 @@
  * `crossSection` (task 3.33) is the kernel's Cross_Section_Scale, and its
  * card marks it illustrative. The superheavy_chain card (task 13.7) says
  * how few ²⁹⁴Og atoms have been observed and that fission is not modelled.
- * **Validates: Requirements 20.1, 20.2, 31.7, 33.5, 43.5, 43.6**
+ * The beam_target card (task 15.14) states its beam as the Wasm_Build's
+ * scene meta gives it, has no clock (Auto) and marks both factors.
+ * **Validates: Requirements 20.1, 20.2, 31.7, 33.5, 43.5, 43.6, 57.1, 57.2, 57.6, 57.7**
  */
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,6 +22,7 @@ import { categoryIcon } from '../sim/labGallery.js';
 import { scaleText } from '../sim/inspectorCompCapture.js';
 import { FRAMES_PER_S, FS_PER_FRAME } from '../pages/sandbox/sandboxFieldUnits.js';
 import { buildCli, runSim } from '../../scripts/lib/cli.js';
+import * as kernel from '../vendor/wasm-kernel/wasm_kernel.js';
 
 const text = (/** @type {unknown} */ v) => typeof v === 'string' && v.trim().length > 0;
 /** Missing display fields of an entry (the Phase A rules of experimentCatalog.test.js). */
@@ -96,8 +99,11 @@ test('a scene clock in the catalog is the kernel’s, with its half-lives (task 
       assert.match(e.marker.why, /illustrative/, e.id);
     }
     if (!e.decayClock) {
-      assert.equal(kernel, undefined, `${e.id}: the real half-lives`);
-      assert.equal(e.marker, undefined, `${e.id}: nothing to mark`);
+      // The real half-lives: no [decay] line, or factor 1 from a SCENE_LAYERS row that
+      // sets another scale (beam_target, task 15.14), whose card marks Auto's clock.
+      assert.ok(kernel === undefined || Number(kernel) === 1, `${e.id}: the real half-lives`);
+      if (e.crossSection) assert.match(e.marker.text, /^decay clock Auto · /, e.id);
+      else assert.equal(e.marker, undefined, `${e.id}: nothing to mark`);
       continue;
     }
     const { scale, nuclide: id, halfLife, shownS } = e.decayClock;
@@ -140,6 +146,26 @@ test('the superheavy_chain card: a thought experiment, and fission is not modell
     return s + r[9].find((/** @type {any[]} */ m) => m[0] === 'A')[5];
   }, 0);
   assert.equal(Number(e.dH.replace('−', '-')), -Number((q * 1e3 * 96.48533212).toPrecision(5)));
+});
+
+test('the beam_target card: an empty box, its beam as the kernel emits it, and Auto (task 15.14)', () => {
+  const e = getExperiment('beam_target');
+  kernel.initSync({ module: readFileSync(new URL('../vendor/wasm-kernel/wasm_kernel_bg.wasm', import.meta.url)) }); // prettier-ignore
+  const m = JSON.parse(kernel.wasm_get_scene_meta('beam_target'));
+  const ig = m.ignition;
+  assert.deepEqual([m.n_atoms, ig.type, ig.mode, ig.el_a, ig.count], [0, 'beam', 'thermal', 4, 1]);
+  assert.deepEqual([ig.pos, ig.dir, ig.radius], [[60, 600, 0], [1, 0, 0], 100]);
+  // Where the beam comes from (task 15.11's sentence), its rate, kT at 298 K and width.
+  assert.ok(e.desc.includes('marked block at the left edge of the box'));
+  assert.ok(e.desc.includes(`every ${ig.frames / FRAMES_PER_S} s at 1× speed`), e.desc);
+  assert.equal(((m.bath_temp * 8.617333262e-5) / 1e-3).toFixed(0), '26');
+  assert.ok(e.desc.includes('about 26 meV') && e.desc.includes(`a beam ${(2 * ig.radius) / 1e3} nm wide`)); // prettier-ignore
+  assert.ok(e.desc.includes('Scene beam toggle') && e.desc.includes('Auto'));
+  // No clock of its own, so the page selects Auto (OD19); both factors marked (Req 57.7).
+  assert.equal(e.decayClock, undefined);
+  assert.deepEqual(e.crossSection, { scale: 1e8 });
+  assert.equal(e.marker.text, 'decay clock Auto · cross sections ×10⁸');
+  assert.match(e.marker.why, /Auto.*illustrative.*10⁸ times the measured ones.*illustrative/);
 });
 
 test('the Atoms & nuclei category sits before Validation with its own glyph', () => {

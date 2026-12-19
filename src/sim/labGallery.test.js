@@ -167,5 +167,7 @@ test('cardView carries a scene’s Illustrative_Marker (tasks 3.33, 3.16)', () =
   assert.equal(v.marker?.text, 'decay clock ×3.3×10¹⁵ · cross sections ×10⁸');
   assert.match(v.marker?.why ?? '', /3\.3×10¹⁵ times faster.*10⁸ times the measured ones.*illustrative/); // prettier-ignore
   assert.equal(cardView(getExperiment('tritium_decay')).marker?.text, 'decay clock ×4.3×10²⁰');
+  // Task 15.14 (Req 57.7): Auto's clock and the cross sections.
+  assert.equal(cardView(getExperiment('beam_target')).marker?.text, 'decay clock Auto · cross sections ×10⁸'); // prettier-ignore
   assert.equal(cardView(getExperiment('knallgas')).marker, null);
 });

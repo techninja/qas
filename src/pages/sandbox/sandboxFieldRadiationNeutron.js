@@ -24,7 +24,10 @@
  */
 import { BARRIER_HINT, NUCLEON_KINDS, NUCLEON_NOTE } from '#sim/radiationNucleons.js';
 import { SPRITES } from '#sim/rendererParticles.js';
-import { sceneBeamChildren } from '#pages/sandbox/sandboxFieldBeamControl.js';
+import {
+  sceneBeamChildren,
+  sceneBeamMeta,
+} from '#pages/sandbox/sandboxFieldBeamControl.js';
 
 /** The accessible name of a nucleon kind's toggle. @param {import('#sim/radiationSources.js').SourceKind} k */
 export function nucleonName(k) {
@@ -47,7 +50,8 @@ function el(doc, tag, attrs, text = '') {
  * @param {Document} doc @param {string} armed @returns {HTMLElement[]}
  */
 export function nucleonPaletteChildren(doc, armed) {
-  const label = 'Neutrons and protons';
+  const beam = Boolean(sceneBeamMeta());
+  const label = beam ? 'Beam control' : 'Neutrons and protons';
   const row = el(doc, 'div', { class: 'tb-pal-row', role: 'group', 'aria-label': label });
   const here = NUCLEON_KINDS.some((k) => k.key === armed);
   NUCLEON_KINDS.forEach((k, i) => {
@@ -58,6 +62,7 @@ export function nucleonPaletteChildren(doc, armed) {
         type: 'button',
         class: 'tb-pal-el',
         'data-source-kind': k.key,
+        ...(beam ? { 'data-beam-preset': '' } : {}),
         'aria-pressed': String(on),
       },
       ...{ tabindex: on || (!here && i === 0) ? '0' : '-1', 'aria-label': name, title: name },
@@ -70,7 +75,17 @@ export function nucleonPaletteChildren(doc, armed) {
     row.append(b);
   });
   const cap = el(doc, 'p', { class: 'tb-pal-cap tb-ray-cap' }, label);
+  const aim = beam
+    ? [
+        el(
+          doc,
+          'p',
+          { class: 'tb-pal-hint', 'data-beam-aim': '' },
+          'Choose a neutron spectrum or proton energy, then drag in the box from the source point along the beam aim.',
+        ),
+      ]
+    : [];
   const barrier = el(doc, 'p', { class: 'tb-pal-hint', role: 'note' }, BARRIER_HINT);
   const note = el(doc, 'p', { class: 'tb-pal-hint', role: 'note' }, NUCLEON_NOTE);
-  return [cap, row, barrier, note, ...sceneBeamChildren(doc)]; // the scene beam's on/off (task 15.5)
+  return [cap, row, ...aim, barrier, note, ...sceneBeamChildren(doc)];
 }

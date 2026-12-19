@@ -47,7 +47,17 @@
 // the load. `scene_step`, the first stage of `subatomic_frame`, emits it at
 // every boundary whose frame count is a multiple of `every` (frame 0
 // included; `every` 0: never), so a scene starts with its beam. The Spark
-// button (`SceneDef::fire_ignition`) emits one burst more.
+// button (`SceneDef::fire_ignition`) emits one burst more. Both go through
+// `scene_burst`.
+//
+// Beam width (subatomic-expansion task 15.14, the Beam_Target scene): a
+// directed scene beam with `radius_pm` > 0 is collimated but not a pencil.
+// Each nucleon starts at its own point, drawn uniformly over the disc of
+// that radius about `pos`, perpendicular to `dir` (in a box with no depth,
+// over the segment across `dir` in the x–y plane), and flies along `dir`.
+// The draws are (Particle, sub 0, the nucleon's id, k 8–9; `K_OFFSET`). A
+// radius of 0 (every beam before this task) or an isotropic beam draws
+// nothing and emits the burst through `emit` as before.
 //
 // Scene_Beam_Switch (subatomic-expansion task 15.5, Req 52.1–52.3; design
 // Component 28, D30): `set_scene_beam` sets `st.scene_beam_on`, the worker
@@ -93,13 +103,17 @@ pub struct Beam {
     pub count: u32,
 }
 
-/// A scene's beam: `beam` at every `every`-th frame boundary from frame 0.
+/// A scene's beam: `beam` at every `every`-th frame boundary from frame 0,
+/// each nucleon of a directed beam from a point within `radius_pm` of
+/// `beam.pos` across it (0: from `beam.pos`; see the module comment).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SceneBeam { pub beam: Beam, pub every: u64 }
+pub struct SceneBeam { pub beam: Beam, pub every: u64, pub radius_pm: f64 }
 
 /// Draw indices on (Particle, sub 0, the nucleon's id).
 pub const K_ENERGY: u32 = 4;
 pub const K_DIRECTION: u32 = 6;
+/// A scene beam nucleon's start point across the beam (task 15.14), k 8–9.
+pub const K_OFFSET: u32 = 8;
 /// The moderator temperature (K) while the bath is at 0 K: the 2200 m/s
 /// convention (kT = 25.30 meV).
 pub const THERMAL_REF_K: f64 = 293.6;
@@ -194,13 +208,61 @@ pub fn set_scene_beam(st: &mut State, on: bool) -> bool {
     st.scene_beam.is_some()
 }
 
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
+    let n = libm::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    (n > 0.0).then(|| v.map(|x| x / n))
+}
+
+/// The start point (pm) of the nucleon of scene beam `sb` that takes id `id`
+/// now: `sb.beam.pos`, or for a directed beam with a radius a point drawn
+/// uniformly over the disc of `radius_pm` about it, perpendicular to the
+/// beam (the segment across it in a box with no depth; see the module comment).
+pub fn start_point(st: &State, sb: &SceneBeam, id: u32) -> [f64; 3] {
+    let (p, r) = (sb.beam.pos, sb.radius_pm);
+    let Some(u) = unit(sb.beam.dir).filter(|_| r > 0.0) else { return p };
+    let draw = |k: u32| rng::uniform(st.rng_seed, Stream::Particle, st.frame_count, 0, id, k);
+    let off = if st.depth_pm > 0.0 {
+        // e1 across the beam (from the axis least along it), e2 = u × e1.
+        let a = if libm::fabs(u[2]) < 0.9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] };
+        let Some(e1) = unit(cross(a, u)) else { return p };
+        let e2 = cross(u, e1);
+        let (rho, phi) = (r * libm::sqrt(draw(K_OFFSET)), 2.0 * core::f64::consts::PI * draw(K_OFFSET + 1));
+        let (c, s) = (rho * libm::cos(phi), rho * libm::sin(phi));
+        [c * e1[0] + s * e2[0], c * e1[1] + s * e2[1], c * e1[2] + s * e2[2]]
+    } else {
+        let Some(n) = unit([-u[1], u[0], 0.0]) else { return p };
+        n.map(|x| x * r * (2.0 * draw(K_OFFSET) - 1.0))
+    };
+    [p[0] + off[0], p[1] + off[1], p[2] + off[2]]
+}
+
+/// One burst of scene beam `sb` now (`scene_step` and the Spark,
+/// `SceneDef::fire_ignition`): `emit` of its beam, each nucleon from its own
+/// `start_point` when the beam has a width (see the module comment).
+pub fn scene_burst(st: &mut State, sb: &SceneBeam) -> Result<u32, SpawnError> {
+    if !(sb.radius_pm > 0.0) || sb.beam.dir == [0.0; 3] { return emit(st, &sb.beam); }
+    let mut made = 0;
+    for k in 0..(sb.beam.count as usize).min(MAX_PARTICLES) {
+        let pos = start_point(st, sb, st.particles.next_id);
+        match emit(st, &Beam { pos, count: 1, ..sb.beam }) {
+            Ok(n) => made += n,
+            Err(e) if k == 0 => return Err(e),
+            Err(_) => break,
+        }
+    }
+    Ok(made)
+}
+
 /// The scene beam's emission at this boundary (see the module comment).
 #[inline]
 pub fn scene_step(st: &mut State) {
     if !st.scene_beam_on { return; }
     let Some(sb) = st.scene_beam else { return };
     if sb.every == 0 || st.frame_count % sb.every != 0 { return; }
-    let _ = emit(st, &sb.beam);
+    let _ = scene_burst(st, &sb);
 }
 
 #[cfg(test)]
@@ -217,6 +279,35 @@ mod tests {
         assert_eq!(ambe_kev(0.0, 0.999), 1000.0 * (1.0 - 0.999));
         assert_eq!(ambe_kev(0.151, 0.5), 1500.0);
         assert_eq!(ambe_kev(0.9999999, 0.0), 11_000.0);
+    }
+
+    #[test]
+    fn a_wide_beam_starts_each_nucleon_on_its_disc() {
+        let mut st = Box::new(State::new());
+        st.depth_pm = 400.0;
+        let b = Beam { kind: Kind::Neutron, pos: [60.0, 600.0, 0.0], dir: [2.0, 0.0, 0.0], spectrum: Spectrum::Thermal, ke_kev: 0.0, count: 1 };
+        let sb = SceneBeam { beam: b, every: 15, radius_pm: 100.0 };
+        // No radius, or no direction: the point itself, with no draw.
+        assert_eq!(start_point(&st, &SceneBeam { radius_pm: 0.0, ..sb }, 7), b.pos);
+        assert_eq!(start_point(&st, &SceneBeam { beam: Beam { dir: [0.0; 3], ..b }, ..sb }, 7), b.pos);
+        let (n, mut inner, mut sum) = (4000, 0, [0.0; 2]);
+        for id in 0..n {
+            let p = start_point(&st, &sb, id);
+            let (dy, dz) = (p[1] - 600.0, p[2]);
+            assert_eq!(p[0], 60.0, "across the beam only");
+            assert!(dy * dy + dz * dz <= 1e4 + 1e-9, "id {id}: inside the 100 pm disc");
+            if dy * dy + dz * dz < 0.25e4 { inner += 1; }
+            sum = [sum[0] + dy, sum[1] + dz];
+        }
+        // Uniform over the disc: a quarter within half the radius, centred.
+        assert!((inner as f64 / n as f64 - 0.25).abs() < 0.03, "{inner} of {n} within 50 pm");
+        assert!(sum.iter().all(|s| (s / n as f64).abs() < 4.0), "{sum:?}");
+        // No depth: across the beam in the x–y plane.
+        st.depth_pm = 0.0;
+        for id in 0..100 {
+            let p = start_point(&st, &sb, id);
+            assert!(p[0] == 60.0 && p[2] == 0.0 && (p[1] - 600.0).abs() <= 100.0, "{p:?}");
+        }
     }
 
     #[test]

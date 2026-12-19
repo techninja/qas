@@ -105,7 +105,8 @@ fn counter_sees_allocations() {
 fn every_scene_steps_without_allocating() {
     for def in SCENES.iter() {
         let mut st = loaded(def.id);
-        assert!(st.n_atoms > 0, "{} loaded no atoms", def.id);
+        // beam_target (task 15.14) loads no atom by design; its empty frames run the beam.
+        assert!(st.n_atoms > 0 || def.id == "beam_target", "{} loaded no atoms", def.id);
         assert_no_allocs(def.id, &mut st);
     }
 }
@@ -382,7 +383,7 @@ fn qeq_presets_step_without_allocating() {
             let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
             spark(&mut st, cx, cy);
             assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
-            assert!(st.qeq.solves > 0, "{} ({name}): no Charge_Model solve", def.id);
+            assert!(st.n_atoms == 0 || st.qeq.solves > 0, "{} ({name}): no Charge_Model solve", def.id);
         }
     }
 }
@@ -410,7 +411,7 @@ fn sqe_presets_step_without_allocating() {
             let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
             spark(&mut st, cx, cy);
             assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
-            assert!(st.qeq.solves > 0, "{} ({name}): no Charge_Model solve", def.id);
+            assert!(st.n_atoms == 0 || st.qeq.solves > 0, "{} ({name}): no Charge_Model solve", def.id);
         }
     }
 }
@@ -438,7 +439,8 @@ fn eeqbc_presets_step_without_allocating() {
             let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
             spark(&mut st, cx, cy);
             assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
-            assert!(st.qeq.solves > 0 && st.qeq.adj_solves > 0, "{} ({name}): no Charge_Model solve", def.id);
+            assert!(st.n_atoms == 0 || st.qeq.solves > 0 && st.qeq.adj_solves > 0,
+                    "{} ({name}): no Charge_Model solve", def.id);
         }
     }
 }
@@ -531,6 +533,11 @@ fn traps_step_without_allocating() {
     use wasm_kernel::physics::{set_group_trap, set_trap};
     for def in SCENES.iter() {
         let mut st = loaded(def.id);
+        if st.slots.is_empty() {
+            assert_eq!(def.id, "beam_target", "{} unexpectedly loaded no atom", def.id);
+            assert_no_allocs(&format!("{} (no trap target)", def.id), &mut st);
+            continue;
+        }
         let (w, h) = (st.width_pm, st.height_pm);
         let single = st.slots[0];
         let group: Vec<u32> = st.slots.iter().skip(1).take(8).map(|&s| s as u32).collect();

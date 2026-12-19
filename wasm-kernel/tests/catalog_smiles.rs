@@ -15,6 +15,8 @@
 //! use labels by design (`[3H]`, `[210Bi]`, `[22Na]`, `[127I]`, `[294Og]`);
 //! the guard covers the scenes that predate the feature, and
 //! `opted_in_scenes_label_their_nuclides` checks that the new labels apply.
+//! Task 15.14's Beam_Target scene is opted in and has no SMILES: its Fill
+//! has no component, so it loads no atom.
 //!
 //! Run: `cargo test --release --features cli --test catalog_smiles`
 use wasm_kernel::layout::{parse_smiles, EL_SYMS};
@@ -129,4 +131,8 @@ fn opted_in_scenes_label_their_nuclides() {
     assert_eq!(og, ["[294Og]"]);
     let l = parse_smiles(og[0]).labels[0];
     assert_eq!((l.z, l.a, l.charge, EL_SYMS.contains(&"Og")), (118, 294, None, false));
+    // Task 15.14: beam_target is opted in with an empty Fill, so it has no SMILES at all.
+    let bt = SCENES.iter().find(|s| s.id == "beam_target").expect("the Beam_Target scene");
+    assert!(bt.subatomic && matches!(bt.geometry, Geometry::Fill { components: &[], .. }));
+    assert!(new.iter().all(|(id, _)| *id != "beam_target"));
 }

@@ -13,8 +13,11 @@
  * the kernel and the Nuclide_Table. A scene with its own Cross_Section_Scale
  * (task 3.33) names it in `crossSection`. The card shows each factor with
  * an Illustrative_Marker (`marker`: the text and why; the clock since task 3.16).
+ * A scene with no `decayClock` loads at the real half-lives and the page
+ * selects Auto (OD19): beam_target (task 15.14, `experimentCatalogSubatomicBeam.js`).
  * @module data/experimentCatalogSubatomic
  */
+import { BEAM_TARGET_EXPERIMENT } from './experimentCatalogSubatomicBeam.js';
 
 /** Category of the Subatomic_Layer scenes in the Lab_Gallery. */
 export const SUBATOMIC_CATEGORY = 'Atoms & nuclei';
@@ -141,4 +144,6 @@ export const SUBATOMIC_EXPERIMENTS = [
       'flerovium’s 130 ms half-life shows as about 10 s at 1× speed, livermorium’s 9 ms as 0.7 s ' +
       'and oganesson’s 0.7 ms as a twentieth of a second.',
   },
+  // Task 15.14 (Req 57): the Beam_Target scene, in its own file.
+  { ...BEAM_TARGET_EXPERIMENT, category: SUBATOMIC_CATEGORY },
 ];

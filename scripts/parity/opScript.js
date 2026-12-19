@@ -15,7 +15,8 @@
  * (task 3.9) to S⁻; ²H, Mg⁺, S; ⁴He⁺ or, once the ³H has decayed to ³He⁺,
  * ⁴Li, which sheds a proton back to ³He⁺; H⁺; undoes the ²H; and refuses
  * ¹H − p (zBelowOne). On another scene each slot is taken modulo its atom
- * count, and the kernel rejects what is invalid.
+ * count, and the kernel rejects what is invalid. A scene with no atom at
+ * load (beam_target, task 15.14) has no op to run, so its script is empty.
  */
 const SCRIPT = [
   [1 / 32, 4, '+n'],
@@ -38,7 +39,7 @@ const SCRIPT = [
  * @param {number} frames @param {number} n
  */
 export const tickleScript = (frames, n) =>
-  SCRIPT.map(([f, s, op]) => ({
+  (n > 0 ? SCRIPT : []).map(([f, s, op]) => ({
     atFrame: Math.min(frames - 1, Math.floor(Number(f) * frames)),
     slot: Number(s) % n,
     op: String(op),

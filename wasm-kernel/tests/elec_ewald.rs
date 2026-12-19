@@ -95,7 +95,8 @@ fn kmax_check_at_scene_load() {
         let mut st = State::new();
         st.set_config("coul-ewald").unwrap();
         match load_scene_checked(&mut st, def.id, None) {
-            Ok(()) => assert!(st.n_atoms > 0),
+            Ok(()) => assert!(st.n_atoms > 0 || def.id == "beam_target",
+                              "{} unexpectedly loaded no atom", def.id),
             Err(m) => {
                 assert!(m.contains("needs kmax") && m.contains(" pm"), "{m}");
                 assert_eq!(st.n_atoms, 0, "{}: rejected scene left loaded", def.id);

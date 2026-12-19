@@ -42,6 +42,7 @@ test('the nucleon kinds: thermal and Am-Be neutrons, five proton energies', () =
   assert.equal(R.SOURCE_KINDS.length, 4, 'the decay kinds stay four');
   assert.match(N.BARRIER_HINT, /¹²⁷I: 10\.55 MeV.*Inspector/);
   assert.match(N.NUCLEON_NOTE, /^Illustrative.*ISO 8529-1/);
+  assert.match(N.NUCLEON_NOTE, /neutron trails keep 0\.8 s.*not ionisation tracks/);
 });
 
 test('a nucleon source keeps the decay schedule and sends one burst per Snapshot', () => {

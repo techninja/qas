@@ -87,7 +87,7 @@ export function lightSource(ign, box) {
   const nm = wavelengthNm(eV);
   const band = photonBand(eV);
   const title = `${bandName(eV, nm)} ${LIGHT_KINDS[source]} · ${nm.toFixed(1)} nm`;
-  const detail = `${energyText(eV)} photons (${kj} kJ/mol)${source === 2 ? ' · with the Spark' : ''}`; // prettier-ignore
+  const detail = `${energyText(eV)} photons (${kj} kJ/mol)${source === 2 ? ' · with the Spark' : ''} · origin illustrative`; // prettier-ignore
   const at = lightSourceAt(box);
   const colour = photonCss(eV);
   const look = { band: band.key, style: band.style, colour };

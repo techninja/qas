@@ -55,7 +55,7 @@ impl SceneDef {
                 inject_photolysis(st, *el_a, *el_b, *count, photon.unwrap_or(*energy_kj));
             }
             Ignition::ThermalPulse { frames, temp_k, .. } => start_thermal_pulse(st, *temp_k, *frames),
-            Ignition::Beam(b) => { let _ = crate::physics::beam::emit(st, &b.beam); }
+            Ignition::Beam(b) => { let _ = crate::physics::beam::scene_burst(st, b); }
             _ => {
                 let (_, mut mode, a, b, mut e) = self.ignition_spec();
                 if let Some(p) = photon { mode = 0; e = p; }
@@ -613,6 +613,30 @@ pub const NEUTRON_ACTIVATION_BEAM: crate::physics::beam::SceneBeam = crate::phys
         spectrum: crate::physics::beam::Spectrum::Thermal, ke_kev: 0.0, count: 1,
     },
     every: 45,
+    radius_pm: 0.0,
+};
+// beam_target (task 15.14, Req 57.1, OD35): no atom at load. The user places
+// the target (Z_Placement, the Place tool) in the beam.
+static BEAM_TARGET_COMPONENTS: &[Component] = &[];
+/// The beam_target scene's beam (task 15.14, Req 57.1, 57.4; OD35, OD36): a
+/// steady collimated thermal-neutron beam (the Maxwellian flux at the bath
+/// temperature, as neutron_activation's source) from the left pad at the
+/// box's mid-height and mid-depth, straight along +x across the box, 200 pm
+/// wide (`radius_pm`, each neutron's start drawn over the disc across the
+/// beam), one neutron every 15 frames (4 a second at 1×). A thermal neutron
+/// (3.3 pm a frame at kT) crosses the 2000 pm box in about 8 s at 1× and,
+/// with the free neutron's 609.8 s half-life at the load's factor 1, flies
+/// its one box diagonal of path (2366 pm, `particles::Bounds::max_path`):
+/// through the right face and on to about x = 430 pm. An atom on the axis
+/// meets every neutron within r_int (100 pm, `capture::R_INT_PM`), one off
+/// it by 100 pm 39 % of them. The page draws its marker from the scene meta.
+pub const BEAM_TARGET_BEAM: crate::physics::beam::SceneBeam = crate::physics::beam::SceneBeam {
+    beam: crate::physics::beam::Beam {
+        kind: crate::physics::particles::Kind::Neutron, pos: [60.0, 600.0, 0.0], dir: [1.0, 0.0, 0.0],
+        spectrum: crate::physics::beam::Spectrum::Thermal, ke_kev: 0.0, count: 1,
+    },
+    every: 15,
+    radius_pm: 100.0,
 };
 
 /// Subatomic_Layer parameters a Scene_Catalog scene sets at load (task
@@ -665,6 +689,14 @@ pub static SCENE_LAYERS: &[SceneLayer] = &[
     // past the 2771 pm box diagonal, so each α leaves the box instead of
     // stopping as a He²⁺ atom that heats the gas.
     SceneLayer{id:"superheavy_chain",decay_scale:1.44e11,range_scale:Some(1e7),xs_scale:None},
+    // Task 15.14 (OD35): factor 1 at load, the real half-lives; its catalog
+    // entry has no `decayClock`, so the page's Decay_Speed_Control selects
+    // Auto (OD19) and sets the clock of the shortest-lived nuclide the beam
+    // makes. Range_Scale 0, the medium off, as neutron_activation: every β
+    // and free-decay proton flies straight out of the box and still draws
+    // its track. k = 10⁸, as neutron_activation: p = 0.86 for a thermal
+    // neutron passing within 100 pm of an ¹²⁷I, 1 − 2·10⁻¹⁴ of an ¹⁹⁷Au (98.65 b).
+    SceneLayer{id:"beam_target",decay_scale:1.0,range_scale:Some(0.0),xs_scale:Some(1e8)},
 ];
 
 /// The load-time Subatomic_Layer parameters of scene `id`, if it has any.
@@ -998,6 +1030,19 @@ pub static SCENES: &[SceneDef] = &[
         width_pm:1600.0,height_pm:1600.0,depth_pm:1600.0,pad_pm:100.0,k_iso:0.0,subatomic:true,
         ignition:Ignition::None,
         geometry:Geometry::Fill{components:SUPERHEAVY_CHAIN_COMPONENTS,min_sep_pm:300.0,seed:313}},
+    // The Beam_Target scene (task 15.14, Req 57.1, OD35): an empty target
+    // zone in the neutron_activation box (2000 × 1200 × 400 pm, which every
+    // Ewald preset accepts once an atom is placed), 298 K, γ 0.05 (a placed
+    // atom drifts about 7 pm a second at 1×, so it stays where it is put),
+    // the collimated thermal-neutron beam `BEAM_TARGET_BEAM`, and its own
+    // Cross_Section_Scale and Range_Scale (`SCENE_LAYERS`). With no atom the
+    // frame still runs the Subatomic_Layer (`integrator::step_frame_inner`),
+    // so the beam crosses the empty box. The Fill's seed is the Random_Stream
+    // seed of the beam's energies and start points.
+    SceneDef{id:"beam_target",bath_temp:298.0,gamma:0.05,morse_scale:1.0,
+        width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,subatomic:true,
+        ignition:Ignition::Beam(BEAM_TARGET_BEAM),
+        geometry:Geometry::Fill{components:BEAM_TARGET_COMPONENTS,min_sep_pm:150.0,seed:1514}},
 ];
 /// The neutron_activation thermostat γ (fs⁻¹; task 3.33). With 8 I₂, a
 /// neutron every 45 frames and the medium off, the recoil broke the I–I bond
@@ -1292,11 +1337,13 @@ pub fn scene_meta_json(id: &str) -> String {
         _ => (-1, -1),
     };
     // A beam's point and direction (pm; zero: isotropic), so the page can
-    // draw its emitter (task 3.33). No other ignition has these keys.
+    // draw its emitter (task 3.33), and the radius of a beam with a width
+    // (task 15.14; no key for a point source). No other ignition has these keys.
     let at = match &def.ignition {
         Ignition::Beam(b) => {
             let ([x, y, z], [dx, dy, dz]) = (b.beam.pos, b.beam.dir);
-            format!(r#","pos":[{x},{y},{z}],"dir":[{dx},{dy},{dz}]"#)
+            let r = if b.radius_pm > 0.0 { format!(r#","radius":{}"#, b.radius_pm) } else { String::new() };
+            format!(r#","pos":[{x},{y},{z}],"dir":[{dx},{dy},{dz}]{r}"#)
         }
         _ => String::new(),
     };

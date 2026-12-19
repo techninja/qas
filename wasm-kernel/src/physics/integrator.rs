@@ -274,12 +274,38 @@ pub fn update_positions_cache(st: &mut State) {
     }
 }
 
+/// A frame of an empty box whose scene has a beam, with the Subatomic_Layer
+/// on (subatomic task 15.14, the Beam_Target scene, which loads with no
+/// atom): the steps of `step_frame_inner` that need no atom, in its order,
+/// so the beam enters and its particles fly, decay and are counted. With no
+/// atom there is no molecular dynamics: no force call, so the potential
+/// energy and the virial are those of no atoms (0), against which a PE jump
+/// left by the last boundary is booked, as the next force call books it.
+fn empty_box_frame(st: &mut State) {
+    st.n_events = 0;
+    st.qeq.fail_frame = 0;
+    st.qeq.frag_changes_frame = 0;
+    super::ignition::apply_ignition_schedule(st);
+    if st.ledger.jump.pending() { super::pe_jump::book(st, 0.0); }
+    (st.pe, st.virial) = (0.0, 0.0);
+    super::subatomic::subatomic_frame(st);
+    decrement_cooldowns(st);
+    st.frame_count += 1;
+    super::observables::update_obs(st);
+    update_positions_cache(st); // an atom a stopped proton made (`particle_stop::settle`)
+}
+
 pub fn step_frame_inner(st: &mut State) -> u32 {
     // Photolysis_Record (subatomic task 15.8): the layer on or off, a sealed
     // record restarts here, and the kicks made since the last frame ended
     // (an ignition, a Spark) stay for this frame's readers.
     super::tracks::begin_photolysis(st);
-    if st.n_atoms == 0 { super::tracks::end_photolysis(st); return 0; }
+    if st.n_atoms == 0 {
+        // An empty box does nothing, unless its scene beam may run (task 15.14).
+        if st.subatomic && st.scene_beam.is_some() { empty_box_frame(st); }
+        super::tracks::end_photolysis(st);
+        return 0;
+    }
     st.n_events = 0;
     st.qeq.fail_frame = 0;
     st.qeq.frag_changes_frame = 0;

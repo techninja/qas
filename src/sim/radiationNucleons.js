@@ -55,7 +55,7 @@ export const BARRIER_HINT =
   'Protons fuse only above the Coulomb barrier (¹²⁷I: 10.55 MeV, ³⁵Cl: 4.78 MeV); select an atom to see its barrier in the Inspector';
 /** The Illustrative_Marker note of the nucleon kinds. */
 export const NUCLEON_NOTE =
-  'Illustrative: the thermal spectrum is a Maxwellian at the scene temperature, the Am-Be shape a coarse fit after ISO 8529-1 (mean 4.16 MeV); the mean rates are chosen to be seen';
+  'Illustrative: the thermal spectrum is a Maxwellian at the scene temperature, the Am-Be shape a coarse fit after ISO 8529-1 (mean 4.16 MeV); the mean rates are chosen to be seen; neutron trails keep 0.8 s of page-side positions and are not ionisation tracks';
 
 /**
  * The `emitNucleon` Command arguments of `count` emissions of the placed
