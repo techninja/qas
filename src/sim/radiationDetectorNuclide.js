@@ -121,17 +121,17 @@ export const rateText = (r) => (r < 10 ? r.toFixed(2) : r.toPrecision(3));
 /**
  * The Expected_Curve's label for `c` under the factor `s` (null before the
  * first read), with `curve` (null while R₀ is measured).
- * @param {NuclideChoice | null} c @param {number | null} s
- * @param {import('#sim/radiationDetector.js').ExpectedCurve | null} curve
+ * @param {NuclideChoice | null} c @param {number | null} s @param {import('#sim/radiationDetector.js').ExpectedCurve | null} curve
+ * @param {boolean} [waiting]  t₀ waits for the free neutrons (task 15.6, radiationDetectorWait.js)
  */
-export function curveLabel(c, s, curve) {
+export function curveLabel(c, s, curve, waiting = false) {
   if (!c) return 'Expected curve: no radioactive nuclide here yet.';
   const hl = tableHalfLife(c.z, c.n);
   const parts = [`Expected curve: ${nuclideText(c.z, c.n)}`, `t½ ${hl.text} (NUBASE2020)`];
   if (s === null) parts.push('decay clock not read yet');
   else if (s === 0) parts.push('decay clock ×0: no decays');
   else parts.push(`decay clock ${factorText(s)}`, `shown half-life ${shownText(shownSeconds(hl.s, s))}`); // prettier-ignore
-  parts.push(curve ? `R₀ ${rateText(curve.r0)} /s at t₀ (5 s mean ${rateText(curve.mean)} /s)` : 'R₀: measuring the 5 s after t₀'); // prettier-ignore
+  parts.push(curve ? `R₀ ${rateText(curve.r0)} /s at t₀ (5 s mean ${rateText(curve.mean)} /s)` : waiting ? 'R₀: measured over the 5 s after the free neutrons clear' : 'R₀: measuring the 5 s after t₀'); // prettier-ignore
   return `${parts.join(' · ')}.`;
 }
 

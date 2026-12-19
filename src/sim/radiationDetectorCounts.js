@@ -14,6 +14,8 @@
  * - A hit is held until its source is decided (radiationDetectorFrom.js,
  *   the late-link rule); one decided as '' (no nuclide) counts only under
  *   every hit and in `other`.
+ * - `wait`: the anchor waiting for the free neutrons after a stop
+ *   (radiationDetectorWait.js), null when t₀ is set; Freeze copies it.
  * @module sim/radiationDetectorCounts
  */
 import * as D from '#sim/radiationDetector.js';
@@ -24,16 +26,17 @@ export const FROM_ALL = 'all';
 
 /**
  * @typedef {{ all: D.Detector, by: Map<string, D.Detector>,
- *   held: import('#sim/radiationDetectorFrom.js').SourcedHit[], other: number }} Counts
+ *   held: import('#sim/radiationDetectorFrom.js').SourcedHit[], other: number,
+ *   wait: import('#sim/radiationDetectorWait.js').NeutronWait | null }} Counts
  */
 
 /** The counts over the all-hits Detector `all`. @param {D.Detector} all @returns {Counts} */
-export const createCounts = (all) => ({ all, by: new Map(), held: [], other: 0 });
+export const createCounts = (all) => ({ all, by: new Map(), held: [], other: 0, wait: null });
 
-/** A new epoch (beside `resetDetector` of the all-hits one): no source and no held hit. @param {Counts} c */
+/** A new epoch (beside `resetDetector` of the all-hits one): no source, no held hit, no wait. @param {Counts} c */
 export function clearCounts(c) {
   c.by.clear();
-  [c.held.length, c.other] = [0, 0];
+  [c.held.length, c.other, c.wait] = [0, 0, null];
 }
 
 /** `d` takes the all-hits Detector's t₀, why, marks and "now", then its own R₀ mean. */
@@ -85,8 +88,8 @@ export function takeHit(c, hit, store) {
   return settleCounts(c, store);
 }
 
-/** A copy for Freeze: every Detector's bins, t₀ and marks as they are now. @param {Counts} c @returns {Counts} */
+/** A copy for Freeze: every Detector's bins, t₀ and marks, and the wait, as they are now. @param {Counts} c @returns {Counts} */
 export function frozenCounts(c) {
   const copy = (/** @type {D.Detector} */ d) => ({ ...d, counts: d.counts.slice(), slot: d.slot.slice(), marks: [...d.marks] }); // prettier-ignore
-  return { all: copy(c.all), by: new Map([...c.by].map(([k, d]) => [k, copy(d)])), held: [], other: c.other }; // prettier-ignore
+  return { all: copy(c.all), by: new Map([...c.by].map(([k, d]) => [k, copy(d)])), held: [], other: c.other, wait: c.wait && { ...c.wait } }; // prettier-ignore
 }

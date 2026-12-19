@@ -9,6 +9,8 @@
  * - the Expected_Curve from t₀ + 5 s as a dashed line, sampled every 2 px;
  * - the R₀ window, t₀, the clock-change marks and the legend
  *   (radiationDetectorMarks.js);
+ * - while the anchor waits for the free neutrons (task 15.6,
+ *   radiationDetectorWait.js), the rate and that wait's line, no t₀ or curve;
  * - with no detector, only the frame and how to place one (Req 46.7).
  * @module sim/radiationDetectorDraw
  */
@@ -31,7 +33,8 @@ const LABEL_S = 30;
  * @typedef {{ placed: boolean, bins: { first: number, counts: Int32Array }, t0: number,
  *   curve: import('#sim/radiationDetector.js').ExpectedCurve | null,
  *   marks: import('#sim/radiationDetector.js').ClockMark[], legend: string,
- *   rate?: string }} DetectorView  `rate`: the rate's legend, "¹²⁸I counts /s" (task 15.6)
+ *   rate?: string, waiting?: string }} DetectorView  `rate`: the rate's legend, "¹²⁸I counts /s";
+ *   `waiting`: the wait's line (task 15.6)
  * @typedef {{ message: string, top: number, max: number, points: number, marks: number,
  *   t0Shown: boolean }} DetectorDrawn
  */
@@ -112,11 +115,22 @@ export function drawDetector(ctx, size, v) {
     return { message: NO_DETECTOR_TEXT, top: 0, max: 0, points: 0, marks: 0, t0Shown: false };
   }
   drawAxes(ctx, p, top);
-  const t0Shown = drawAnchor(ctx, p, v.t0);
+  const t0Shown = !v.waiting && drawAnchor(ctx, p, v.t0);
   const marks = drawMarks(ctx, p, v.marks);
   drawRate(ctx, p, v.bins.counts);
   drawCurve(ctx, p, pts);
+  if (v.waiting) drawWaiting(ctx, p, v.waiting);
   drawLegend(ctx, p, v.legend, v.rate);
   ctx.restore();
-  return { message: '', top, max, points: pts.length, marks, t0Shown };
+  return { message: v.waiting ?? '', top, max, points: pts.length, marks, t0Shown };
+}
+
+/** The wait's line across the plot's middle, on the background. @param {Ctx} ctx @param {Plot} p @param {string} text */
+function drawWaiting(ctx, p, text) {
+  const [x, y, max] = [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, p.x1 - p.x0 - 8];
+  const w = Math.min(max, ctx.measureText(text).width) + 8;
+  [ctx.fillStyle, ctx.textAlign] = [BG, 'center'];
+  ctx.fillRect(x - w / 2, y - 9, w, 16);
+  ctx.fillStyle = TEXT;
+  ctx.fillText(text, x, y + 3, max);
 }

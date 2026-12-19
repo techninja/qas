@@ -143,7 +143,8 @@ describe('Radiation_Analysis Detector_Plot', () => {
       stopSources();
       await at(700);
       expect(view().detector.why, 'the last source stopping anchors').to.equal('source');
-      // Task 15.5 (Req 52.5): the scene beam stopping anchors too; restarting it does not.
+      // Task 15.5 (Req 52.5): the scene beam stopping anchors too; restarting it does not. No free
+      // neutron is in the particle mirror, so task 15.6's wait is zero frames (see -wait.test.js).
       SimState.currentIgnition = /** @type {any} */ ({ type: 'beam', mode: 'thermal', el_a: 4, count: 1, frames: 45 }); // prettier-ignore
       setSceneBeam(false, document, () => {});
       await at(705);

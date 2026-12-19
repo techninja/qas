@@ -7,8 +7,8 @@
  *   picker, a native select of at least 44 px;
  * - `paintCanvas` and `canvasLabel`: the canvas at the device pixel ratio
  *   and its accessible name;
- * - `noteText`: the counts in the window and when and why t₀ was set, or
- *   how to place a detector;
+ * - `noteText`: the counts in the window and when and why t₀ was set (or
+ *   the wait for the free neutrons, task 15.6), or how to place a detector;
  * - `paintLabel`: the curve's label with its Illustrative_Marker;
  * - `paintPicker`: "Most decays" and one option per nuclide;
  * - `paintFrom` (task 15.6, Req 53.1, 53.2): the counts-from choice, the
@@ -19,6 +19,7 @@ import { nuclideText } from '#sim/nuclideFormat.js';
 import { BIN_FRAMES } from '#sim/radiationDetector.js';
 import { FROM_ALL } from '#sim/radiationDetectorCounts.js';
 import { NO_DETECTOR_TEXT } from '#sim/radiationDetectorDraw.js';
+import { WAIT_WHY } from '#sim/radiationDetectorWait.js';
 
 /** The counts-from choice of the curve's nuclide (the default; the other is `FROM_ALL`). */
 export const FROM_NUCLIDE = 'nuclide';
@@ -41,19 +42,22 @@ export const WHY = Object.freeze({
   load: 'the scene loaded',
   press: 'Re-anchor',
   detector: 'the detector was placed',
+  ...WAIT_WHY, // after the wait for the free neutrons (task 15.6)
 });
 
 /**
  * The note: the counts in the window, from what (`from`, "¹²⁸I decays"; '' for every hit), and
- * t₀'s age and reason.
- * @param {{ placed: boolean, total: number, ago: number, why: string, from?: string }} v  `ago`: s from t₀ to the plot's end, negative while t₀ is ahead
+ * t₀'s age and reason, or the wait for the free neutrons (`wait`, task 15.6) before them.
+ * @param {{ placed: boolean, total: number, ago: number, why: string, from?: string, wait?: string }} v  `ago`: s from t₀ to the plot's end, negative while t₀ is ahead
  */
 export function noteText(v) {
   if (!v.placed) return `${NO_DETECTOR_TEXT}.`;
+  const counts = `${v.total} count${v.total === 1 ? '' : 's'}${v.from ? ` from ${v.from}` : ''} in the last 120 s`; // prettier-ignore
+  if (v.wait) return `${v.wait} ${counts}.`;
   const s = Math.round(Math.abs(v.ago));
   const at = s === 0 ? 'now' : v.ago > 0 ? `${s} s ago` : `in ${s} s`;
   const why = /** @type {Record<string, string>} */ (WHY)[v.why] ?? v.why;
-  return `${v.total} count${v.total === 1 ? '' : 's'}${v.from ? ` from ${v.from}` : ''} in the last 120 s; t₀ ${at} (${why}).`; // prettier-ignore
+  return `${counts}; t₀ ${at} (${why}).`;
 }
 
 /** Seconds of 1× time from frame `a` to `b`. @param {number} a @param {number} b */
@@ -77,12 +81,12 @@ export function paintCanvas(canvas, w, h, draw) {
 }
 
 /**
- * The canvas's accessible name: the rate's range, what it counts and the curve, or the note.
- * @param {{ placed: boolean, bins: { counts: Int32Array }, legend: string, from?: string }} view @param {string | null} note
+ * The canvas's accessible name: the rate's range, what it counts and the curve (or the wait), or the note.
+ * @param {{ placed: boolean, bins: { counts: Int32Array }, legend: string, from?: string, waiting?: string }} view @param {string | null} note
  */
 export function canvasLabel(view, note) {
   if (!view.placed) return note ?? '';
-  const curve = view.legend ? `, with the ${view.legend}` : '';
+  const curve = view.waiting ? `. ${view.waiting}` : view.legend ? `, with the ${view.legend}` : '';
   return `Detector count rate${view.from ? ` of ${view.from}` : ''} over the last 120 s, up to ${Math.max(0, ...view.bins.counts)} per second${curve}`; // prettier-ignore
 }
 

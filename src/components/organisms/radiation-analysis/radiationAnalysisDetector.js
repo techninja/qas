@@ -8,12 +8,12 @@
  * anchor events (radiationAnalysisDetectorAnchors.js) and the
  * Decay_Speed_Control's state (a factor change is marked and anchors). Each
  * Snapshot (`tick`) and draw checks for a new epoch (a load empties the
- * plot and anchors) and a detector placed or moved (decision: anchors, or
- * R₀ would average time with no detector). Mounting anchors. The curve's
- * nuclide: the most Decay_Events since t₀, or the picker's. Counts from
- * (task 15.6, Req 53, OD31): the curve's nuclide's decays (the default) or
- * every hit, by source (radiationDetectorCounts.js; a hit waits for its
- * link). Freeze holds every source's bins and t₀ while the counting goes on.
+ * plot and anchors), a detector placed or moved (decision: anchors) and the
+ * free neutrons a stop waits for (task 15.6, radiationDetectorWait.js).
+ * Mounting anchors. The curve's nuclide: the most Decay_Events since t₀, or
+ * the picker's. Counts from (task 15.6, Req 53, OD31): the curve's nuclide's
+ * decays (the default) or every hit, by source (radiationDetectorCounts.js;
+ * a hit waits for its link). Freeze holds every source's bins, t₀ and wait.
  * @module components/organisms/radiation-analysis/radiationAnalysisDetector
  */
 import SimState from '#store/SimState.js';
@@ -26,6 +26,7 @@ import { radiationStore } from '#sim/radiationStore.js';
 import * as D from '#sim/radiationDetector.js';
 import * as C from '#sim/radiationDetectorCounts.js';
 import * as N from '#sim/radiationDetectorNuclide.js';
+import * as W from '#sim/radiationDetectorWait.js';
 import { drawDetector } from '#sim/radiationDetectorDraw.js';
 import { geiger, onGeigerHit } from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
 import { bindAnchors } from './radiationAnalysisDetectorAnchors.js';
@@ -56,10 +57,10 @@ export function mountDetector(el, ctx) {
   let base = N.decayBase(radiationStore());
   /** @type {{ chosen: string, from: string, counted: string, frozen: C.Counts | null, det: any, dirty: boolean, painted: number, last: any, drawn: any, curve: any, choice: any }} */
   const v = { chosen: 'auto', from: FROM_NUCLIDE, counted: C.FROM_ALL, frozen: null, det: geiger(), dirty: true, painted: NaN, last: ctx, drawn: null, curve: null, choice: null }; // prettier-ignore
-  const anchor = (/** @type {string} */ why) => {
-    D.anchorAt(d, now(), why);
-    base = N.decayBase(radiationStore());
+  // A stop that emits neutrons (`neutrons`) waits for the free neutrons; every other event anchors now.
+  const anchor = (/** @type {string} */ why, neutrons = false) => {
     v.dirty = true;
+    if (W.anchorOrWait(counts, why, now(), neutrons)) base = N.decayBase(radiationStore());
   };
 
   function sync() {
@@ -74,6 +75,8 @@ export function mountDetector(el, ctx) {
       v.dirty = true;
     }
     D.advance(d, SimState.simFrame ?? 0);
+    const w = W.settleWait(counts, now()); // anchors once no free neutron is left, or at the timeout
+    if (w) void (w === W.WAITING ? (v.dirty = true) : anchor(w));
     if (C.settleCounts(counts) > 0) v.dirty = true; // the hits whose link has arrived
   }
 
@@ -88,17 +91,17 @@ export function mountDetector(el, ctx) {
     const s = speedView().factor;
     const hl = pick ? N.tableHalfLife(pick.z, pick.n) : null;
     const tShown = hl && s ? shownSeconds(hl.s, s) : NaN;
-    v.curve = D.expectedCurve(shown, tShown);
+    v.curve = set.wait ? null : D.expectedCurve(shown, tShown); // no curve while t₀ waits for the neutrons
     v.choice = pick;
     const [placed, from] = [Boolean(geiger()), counted ? N.countsName(counted) : ''];
-    const legend = pick && Number.isFinite(tShown) ? `${nuclideText(pick.z, pick.n)} curve, T ${N.shownText(tShown)}` : ''; // prettier-ignore
+    const legend = pick && !set.wait && Number.isFinite(tShown) ? `${nuclideText(pick.z, pick.n)} curve, T ${N.shownText(tShown)}` : ''; // prettier-ignore
     const rate = counted ? `${nuclideText(counted.z, counted.n)} counts /s` : 'counts /s';
-    const view = { placed, bins: D.shownBins(shown), t0: shown.t0, curve: v.curve, marks: shown.marks, legend, rate, from }; // prettier-ignore
+    const view = { placed, bins: D.shownBins(shown), t0: shown.t0, curve: v.curve, marks: shown.marks, legend, rate, from, waiting: set.wait ? W.waitShort(set.wait.left) : '' }; // prettier-ignore
     v.drawn = paintCanvas(/** @type {HTMLCanvasElement} */ (canvas), Math.round(el.clientWidth), CANVAS_H, (g, size) => drawDetector(g, size, view)) ?? v.drawn; // prettier-ignore
     const total = view.bins.counts.reduce((a, n) => a + n, 0);
-    note.textContent = noteText({ placed, total, ago: secondsBetween(shown.t0, D.binOf(shown.now) * D.BIN_FRAMES), why: shown.why, from }); // prettier-ignore
+    note.textContent = noteText({ placed, total, ago: secondsBetween(shown.t0, D.binOf(shown.now) * D.BIN_FRAMES), why: shown.why, from, wait: set.wait ? W.waitNote(set.wait.left, pick) : '' }); // prettier-ignore
     canvas.setAttribute('aria-label', canvasLabel(view, note.textContent));
-    paintLabel(label, `${N.curveLabel(pick, s, v.curve)} ${N.countsText(counted)}`, N.detectorWhy(s, Boolean(hl?.full))); // prettier-ignore
+    paintLabel(label, `${N.curveLabel(pick, s, v.curve, Boolean(set.wait))} ${N.countsText(counted)}`, N.detectorWhy(s, Boolean(hl?.full))); // prettier-ignore
     label.hidden = !placed; // nothing is measured without a detector
     paintPicker(sel, list, list.some((x) => x.key === v.chosen) ? v.chosen : 'auto');
     paintFrom(fromSel, pick, v.from);
@@ -109,11 +112,11 @@ export function mountDetector(el, ctx) {
   D.trackClock(d, speedView().factor, clientEpoch(), now());
   // An anchor repaints at once, so it shows while paused (no Snapshot, no tick).
   const offAnchors = bindAnchors(el, {
-    anchor: (why) => (anchor(why), paint(v.last)),
+    anchor: (why, neutrons) => (anchor(why, neutrons), paint(v.last)),
     clock(factor) {
       v.dirty = true;
       if (!D.trackClock(d, factor, clientEpoch(), now())) return;
-      base = N.decayBase(radiationStore());
+      [base, counts.wait] = [N.decayBase(radiationStore()), null]; // it anchored: a wait ends
       paint(v.last);
     },
   });
