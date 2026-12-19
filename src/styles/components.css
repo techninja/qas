@@ -23,6 +23,8 @@
 
 /* The Inspector's composition section (light DOM in #panelInspector, task 1.13) */
 @import './inspector-comp.css';
+/* The selected atom's visible-only nucleus canvas and enlarged panel (subatomic task 15.18) */
+@import './nucleus-view.css';
 /* The Decay_Speed_Control (Inspector, Radiation_Analysis header; subatomic task 13.5) */
 @import './decay-speed.css';
 

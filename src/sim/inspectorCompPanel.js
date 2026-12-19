@@ -28,6 +28,7 @@ import { clockFields, decayScale } from '#sim/decayClock.js'; // t½'s clock, ta
 import { inspectorDecaySpeed } from '#sim/inspectorCompDecaySpeed.js'; // task 13.5
 import { layerFields } from '#sim/inspectorCompLayer.js'; // task 13.7
 import { subatomicOn } from '#sim/wasmBridgeComp.js';
+import { renderNucleusViews } from '#sim/nucleusView.js';
 
 /** Id of the atom the composition section shows, or null (the buttons act on it). */
 let shownId = /** @type {number | null} */ (null);
@@ -124,5 +125,6 @@ export function renderCompCard(atom) {
     setAttr($(id), 'title', line.title);
     tag(`${id}Tag`, line.illustrative, line.why);
   }
+  renderNucleusViews(); // mount/update the visible composition view; hidden views return before state work
   return true;
 }

@@ -17,9 +17,9 @@ import {
   setText,
   inspectedAtom,
   renderAtomCharges,
-  renderQuarkInspector,
 } from '#sim/inspectorAtom.js';
 import { renderSelectionInspector } from '#sim/inspectorPanel.js';
+import { renderNucleusViews } from '#sim/nucleusView.js';
 import { refreshCompButtons } from '#sim/inspectorCompButtons.js';
 
 let _tick = 0;
@@ -29,7 +29,7 @@ let _tick = 0;
  * composition buttons' state (subatomic task 1.13) at ~10 Hz.
  */
 export function renderInspectors() {
-  renderQuarkInspector();
+  renderNucleusViews();
   renderMorseCurve();
   if (_tick++ % 6 === 0) {
     renderSelectionInspector();

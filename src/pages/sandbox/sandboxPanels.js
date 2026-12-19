@@ -19,6 +19,7 @@ import { layoutDock } from '#molecules/floating-panel/floatingPanelDock.js';
 import { renderActiveMoleculesPanel, renderReactionLog } from '#sim/ui.js';
 import { bindHideAllKey } from '#pages/sandbox/sandboxPanelsHide.js';
 import { bindPanelsMenu } from '#pages/sandbox/sandboxPanelsMenu.js';
+import { bindNucleusViewPanel } from '#sim/nucleusViewPanel.js';
 
 export {
   hideAllPanels,
@@ -137,4 +138,5 @@ export function bindPanels(layer = document.getElementById('panelLayer')) {
   }
   bindHideAllKey(layer.ownerDocument);
   bindPanelsMenu(layer);
+  bindNucleusViewPanel(layer.ownerDocument);
 }
