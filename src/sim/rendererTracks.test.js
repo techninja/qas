@@ -4,9 +4,10 @@
  * is off or no segment is younger than t_max; one stroke pair (glow, core)
  * per bucket at the kind's width, a track's joints shared; the fade clock
  * holds while paused; the annihilation flash, and its 511 keV rays outside
- * the Cloud_Chamber_View only (the ray pass itself: rendererTracksRays.test.js).
+ * the Cloud_Chamber_View only (the ray pass itself: rendererTracksRays.test.js);
+ * the chamber legend, with its neutron line (task 15.12).
  * The real-canvas checks per kind are the browser test `track-layer.test.js`.
- * **Validates: Requirements 34.3, 34.4, 34.5, 34.6, 34.10, 34.11**
+ * **Validates: Requirements 34.3, 34.4, 34.5, 34.6, 34.10, 34.11, 55.2**
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ import { RAY_FLAG, TRACK_FLAG, TRACK_KIND_SHIFT } from './simProtocolTracks.js';
 import { HALO_PX, KIND } from './trackStyle.js';
 import { chamberView, drawTracks, ingestTracks, pageTracks, trackClock } from './rendererTracks.js';
 import { trackPassStats } from './rendererTracks.js';
-import { legendText, sciText, setLegendRangeScale } from './rendererTracksLegend.js';
+import { drawTrackLegend, legendText, sciText, setLegendRangeScale } from './rendererTracksLegend.js'; // prettier-ignore
 import { GLOW_MAX } from './rendererTracksPass.js';
 
 const { START, END, ANNIHILATION } = TRACK_FLAG;
@@ -158,9 +159,19 @@ test('the chamber legend states the energy scale and marks the Range_Scale illus
     ['7.25×10⁷', '10⁷', '2.5×10⁻³'],
   );
   setLegendRangeScale(NaN);
-  assert.deepEqual(legendText(), { title: 'track colour: kinetic energy (log)', lo: '1 keV', hi: '10 MeV', note: '' }); // prettier-ignore
+  const neutral = 'neutrons: neutral, no track'; // task 15.12 (Req 55.2)
+  assert.deepEqual(legendText(), { title: 'track colour: kinetic energy (log)', lo: '1 keV', hi: '10 MeV', note: '', neutral }); // prettier-ignore
   setLegendRangeScale(7.25e7);
   assert.equal(legendText().note, 'ranges ÷ 7.25×10⁷ · illustrative');
+  // Drawn: the title, the scale's ends, the note, and last the neutron line after its ring.
+  const [texts, arcs] = [/** @type {string[]} */ ([]), /** @type {number[][]} */ ([])];
+  const ctx = new Proxy(
+    { createLinearGradient: () => ({ addColorStop() {} }), measureText: (/** @type {string} */ s) => ({ width: 5 * s.length }), fillText: (s, x, y) => texts.push(`${s}@${x},${y}`), arc: (...a) => arcs.push(a) }, // prettier-ignore
+    { get: (t, k) => (k in t ? t[k] : () => {}), set: () => true },
+  );
+  drawTrackLegend(/** @type {any} */ (ctx), 1000, 600);
+  assert.deepEqual(texts, ['track colour: kinetic energy (log)@984,500', '10 MeV@984,512', 'ranges ÷ 7.25×10⁷ · illustrative@984,525', `${neutral}@984,538`, '1 keV@852,512']); // prettier-ignore
+  assert.deepEqual(arcs, [[984 - 5 * neutral.length - 7, 543, 2.5, 0, 2 * Math.PI]], 'the ring');
   setLegendRangeScale(1);
   assert.equal(legendText().note, '', 'the true ranges need no marker');
 });
