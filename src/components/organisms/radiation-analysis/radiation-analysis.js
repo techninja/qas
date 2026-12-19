@@ -9,9 +9,9 @@
  *     <radiation-analysis></radiation-analysis>
  *   </floating-panel>
  *
- * - Modes: Energy, Detector and Tracks tabs, and Spectrum, disabled with
- *   its reason until Phase C. Each mode's tab panel has a mount point
- *   (`[data-ra-mount]`) and a placeholder until its task fills it
+ * - Modes: Energy, Detector, Tracks and Population tabs, and Spectrum,
+ *   disabled with its reason until Phase C. Each mode's tab panel has a
+ *   mount point (`[data-ra-mount]`) and a placeholder until its task fills it
  *   (radiationAnalysisModes.js). Arrow keys, Home and End move between the
  *   tabs and choose an enabled one; a tap on the disabled tab shows why.
  * - Header: the Decay_Speed_Control (task 13.5, the same shared state as
@@ -28,7 +28,7 @@
 import { define } from 'hybrids';
 import { analysisTemplate } from './radiationAnalysisTemplate.js';
 import { MODES, countsOf, modeOf, selectable } from './radiationAnalysisModes.js';
-import { ensureSpeed, openSession, scheduleRedraw } from './radiationAnalysisSession.js';
+import { ensureSpeed, modeChanged, openSession, scheduleRedraw } from './radiationAnalysisSession.js';
 
 /** @typedef {import('./radiationAnalysisSession.js').AnalysisHost & { why: string }} Host */
 
@@ -65,7 +65,7 @@ const changed = (host) => scheduleRedraw(host);
 export default define({
   tag: 'radiation-analysis',
   /** The shown mode: a `MODES` key. */
-  mode: { value: MODES[0].key, observe: changed },
+  mode: { value: MODES[0].key, observe: modeChanged },
   /** Freeze: the modes keep their counts while set (Req 45.3). */
   frozen: { value: false, observe: changed },
   /** The Analysis_Window: `10s`, `60s` or `open` (Req 45.2). */

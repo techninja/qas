@@ -27,6 +27,7 @@ import { mountDecaySpeed } from '#sim/decaySpeedControl.js';
 import { holdRadiationStore, onRadiationStore, radiationStore } from '#sim/radiationStore.js';
 import { releaseRadiationStore } from '#sim/radiationStore.js';
 import { REDRAW_MS, countsOf, modeOf, windowOf } from './radiationAnalysisModes.js';
+import { releaseHiddenViews } from './radiationAnalysisViews.js';
 
 /** The store's hold reason while a panel is open. */
 export const PANEL_HOLD = 'panel';
@@ -65,10 +66,18 @@ export function ensureSpeed(host) {
   s.speed = mountDecaySpeed(slot);
 }
 
+/** Handle a tab change immediately, before the throttled redraw. @param {AnalysisHost} host */
+export function modeChanged(host) {
+  const s = sessions.get(host);
+  if (s) releaseHiddenViews(host, s.views);
+  scheduleRedraw(host);
+}
+
 /** Redraw now: the counts, then the shown mode's view while the layer is on. @param {AnalysisHost} host */
 export function redraw(host) {
   const s = sessions.get(host);
   if (!s) return;
+  releaseHiddenViews(host, s.views);
   [s.last, s.timer] = [performance.now(), 0];
   s.redraws++;
   const counts = countsOf(radiationStore(), s.base);
@@ -107,14 +116,15 @@ export function openSession(host) {
     const on = subatomicOn();
     if (host.layerOn === on) return;
     host.layerOn = on;
+    releaseHiddenViews(host, s.views);
     s.speed?.render();
   };
   layer();
   const offStore = onRadiationStore(() => scheduleRedraw(host));
   // On each Snapshot: the layer, and the shown view's `tick` (a window sliding with no delivery).
-  const offSnap = onSnapshot(() => {
+  const offSnap = onSnapshot((snap) => {
     layer();
-    if (s.views.get(modeOf(host.mode).key)?.tick?.()) scheduleRedraw(host);
+    if (s.views.get(modeOf(host.mode).key)?.tick?.(snap)) scheduleRedraw(host);
   });
   ensureSpeed(host);
   return () => {

@@ -11,16 +11,17 @@
  * and `destroy()` on close. A view's optional `tick()` runs on each
  * Snapshot while its mode shows; true asks for a redraw (task 13.18: a
  * window that slides with no delivery). Until the mount the panel shows the
- * mode's placeholder. Energy holds the Energy_Histogram (task 13.18,
- * radiationAnalysisEnergy.js), Detector the Detector_Plot (task 13.20,
- * radiationAnalysisDetector.js) and Tracks track inspection (task 13.22,
- * radiationAnalysisTracks.js); Spectrum, disabled until then, comes in
- * Phase C (5.10).
+ * mode's placeholder. Energy holds the Energy_Histogram (task 13.18),
+ * Detector the Detector_Plot (13.20), Tracks track inspection (13.22), and
+ * Population the Nuclide_Population (15.16). Population is released as
+ * soon as it hides, so its sample ring exists only while shown. Spectrum,
+ * disabled until then, comes in Phase C (5.10).
  * @module components/organisms/radiation-analysis/radiationAnalysisModes
  */
 import { mountEnergy } from './radiationAnalysisEnergy.js';
 import { mountDetector } from './radiationAnalysisDetector.js';
 import { mountTracks } from './radiationAnalysisTracks.js';
+import { mountPopulation } from './radiationAnalysisPopulation.js';
 
 /** The shortest gap between two redraws, ms: at most 10 a second. */
 export const REDRAW_MS = 100;
@@ -32,10 +33,11 @@ export const REDRAW_MS = 100;
  * @typedef {{ store: import('#sim/radiationStore.js').RadiationStore | null, frozen: boolean,
  *   span: string, frames: number, layerOn: boolean,
  *   opened: { epoch: number, frame: number } }} ModeContext
- * @typedef {{ draw: (ctx: ModeContext) => void, destroy: () => void, tick?: () => boolean }
+ * @typedef {{ draw: (ctx: ModeContext) => void, destroy: () => void,
+ *   tick?: (snap?: import('#sim/simProtocolDecode.js').Snapshot) => boolean }
  *   & Record<string, any>} ModeView
  * @typedef {{ births: number, kinds: number[], tracks: number, events: number }} PanelCounts
- * @typedef {{ key: string, label: string, disabledWhy?: string,
+ * @typedef {{ key: string, label: string, disabledWhy?: string, releaseWhenHidden?: boolean,
  *   placeholder: (c: PanelCounts) => string,
  *   mount?: (el: HTMLElement, ctx: ModeContext) => ModeView }} AnalysisMode
  */
@@ -70,6 +72,13 @@ export const MODES = Object.freeze([
     placeholder: (c) =>
       `Tap a track to read what made it. Tracks indexed: ${c.tracks}; recent births, decays and captures: ${c.events}.`,
     mount: mountTracks,
+  },
+  {
+    key: 'population',
+    label: 'Population',
+    releaseWhenHidden: true,
+    placeholder: () => 'The nuclide population is sampled only while this tab is shown.',
+    mount: mountPopulation,
   },
   {
     key: 'spectrum',

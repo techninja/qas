@@ -8,7 +8,8 @@
  *   Decay_Speed_Control's slot (`[data-ra-speed]`, filled by
  *   radiationAnalysisSession.js), Freeze and the Analysis_Window choice,
  *   the layer-off message, and one tab panel per mode holding its mount
- *   point (`[data-ra-mount]`) and its placeholder.
+ *   point (`[data-ra-mount]`) and its placeholder. Population's mount is
+ *   released whenever its panel hides; the template remains only its slot.
  * The slot and the mount points hold no template expression, so content
  * added to them survives every render. Every control is a native button of
  * at least 44 × 44 CSS px (radiation-analysis.css).

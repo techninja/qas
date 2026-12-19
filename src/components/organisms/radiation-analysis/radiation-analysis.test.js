@@ -5,8 +5,8 @@
  * - the Radiation group's `analysis` toggle opens the Floating_Panel and
  *   closes it, and so does the panel's close button; the toggle shows
  *   `aria-pressed`;
- * - the panel holds the Energy, Detector and Tracks tabs and a disabled
- *   Spectrum tab that says why, each with its mount point; arrow keys move
+ * - the panel holds the Energy, Detector, Tracks and Population tabs and a
+ *   disabled Spectrum tab that says why, each with its mount point; arrow keys move
  *   between the tabs; Freeze and the Analysis_Window are pressed toggles;
  *   the Decay_Speed_Control sits in its header; every control is a 44 px
  *   target on screen;
@@ -77,18 +77,19 @@ describe('Radiation_Analysis panel', () => {
         ['Energy', 'true', null],
         ['Detector', 'false', null],
         ['Tracks', 'false', null],
+        ['Population', 'false', null],
         ['Spectrum', 'false', 'true'], // prettier-ignore
       ]);
-      const why = document.getElementById(String(tabs()[3].getAttribute('aria-describedby')));
+      const why = document.getElementById(String(tabs()[4].getAttribute('aria-describedby')));
       expect([why?.textContent, why?.hidden], 'the disabled tab is described by its reason').to.deep.equal(['Spectra arrive in Phase C', true]); // prettier-ignore
-      expect([...content().querySelectorAll('[data-ra-mount]')].map((m) => m.dataset.raMount)).to.deep.equal(['energy', 'detector', 'tracks', 'spectrum']); // prettier-ignore
+      expect([...content().querySelectorAll('[data-ra-mount]')].map((m) => m.dataset.raMount)).to.deep.equal(['energy', 'detector', 'tracks', 'population', 'spectrum']); // prettier-ignore
       expect(shownPanels()).to.deep.equal(['energy']);
       expect($('[data-ra-speed] .decay-speed')?.hidden, 'the Decay_Speed_Control in the header').to.equal(false); // prettier-ignore
       targets(`${w}×${h}`);
       tabs()[1].click();
       await settle();
       expect([content().mode, shownPanels()]).to.deep.equal(['detector', ['detector']]);
-      tabs()[3].click();
+      tabs()[4].click();
       await settle();
       expect([content().mode, $('#raWhy').textContent], 'the disabled tab says why').to.deep.equal(['detector', 'Spectra arrive in Phase C']); // prettier-ignore
       tabs()[1].focus();
@@ -97,7 +98,7 @@ describe('Radiation_Analysis panel', () => {
       expect([content().mode, document.activeElement]).to.deep.equal(['tracks', tabs()[2]]);
       await sendKeys({ press: 'End' });
       await settle();
-      expect([content().mode, document.activeElement], 'End focuses Spectrum, not chosen').to.deep.equal(['tracks', tabs()[3]]); // prettier-ignore
+      expect([content().mode, document.activeElement], 'End focuses Spectrum, not chosen').to.deep.equal(['tracks', tabs()[4]]); // prettier-ignore
       $('[data-ra-freeze]').click();
       $('[data-ra-window="60s"]').click();
       await settle();
