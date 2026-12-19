@@ -530,8 +530,8 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
   - Apply the File_Size_Gate (code 150, tests 300, docs 500 lines) to the code, test and doc files in the codebase changed since checkpoint 4 (not `.check/`) and decompose every file over its limit before committing. The gate runs here, not per task (Requirements 25.6–25.8)
   - Report the open decisions OD19–OD26 to the maintainer. Commit in logical commits that stage explicit paths, and push without force. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 15. Phase B follow-ups, round 2 (checkpoint 14 feedback)
-  - [~] 15.1 Make a placement into Auto deterministic
+- [x] 15. Phase B follow-ups, round 2 (checkpoint 14 feedback)
+  - [x] 15.1 Make a placement into Auto deterministic
     - `src/sim/decaySpeedState.js` gains `autoForPlacement(z, n)`; the placement path (`src/sim/atomSpawn.js` and `src/sim/atomManager.js`, and canvas-first-ui task 41.1's `atomPlacer.js` when it lands) calls it before it sends `addAtomZ` or `addAtom`, so while Auto a Decaying_Nuclide's Auto_Clock goes out as a frame-stamped `decayScale` first
     - The half-life comes from the Nuclide_Page_Data (`src/sim/nuclideFull.js`); when it is not loaded, send the placement and let the next `decayInfo` read set Auto
     - Update the browser Decay_Speed_Control test (`inspector-decay-speed.test.js`) to cover a placed ²⁹⁴Og under Auto decaying at a steady factor
@@ -543,26 +543,26 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 41: A placement into Auto sets the nuclide's clock first**
     - **Validates: Requirements 49.1, 49.5**
 
-  - [~] 15.3 Scope the first-delivery silence to enables and Reset mix
+  - [x] 15.3 Scope the first-delivery silence to enables and Reset mix
     - `src/pages/sandbox/sandboxAudioRadiation.js`: drop the epoch term from the silence test, keeping the audio enable (`audioStarts`) and a new Reset-mix signal (`src/utils/audioMixer.js::reset` bumps a `mixResets()` counter the reader consults); keep resetting the transmutation baseline on an epoch change so a load does not sound a spurious (Z, N) jump
     - Node tests (`sandboxAudioRadiation.test.js`): a scene load with audio on sounds its first delivery; an enable and a Reset mix stay silent; the budget bounds a first-delivery burst
     - Design Component 27, OD28
     - _Requirements: 50.1, 50.2, 50.3, 50.4_
 
-  - [~] 15.4 Add the unmodelled-branch Inspector note
+  - [x] 15.4 Add the unmodelled-branch Inspector note
     - `src/sim/inspectorCompNoDecay.js` gains a line for a nuclide with a modelled and an unmodelled branch, read from the page-data `modes` list; `inspectorCompFull.js` and `inspectorComp.js` wire it and its Illustrative_Marker reason (the OD9 renormalisation)
     - Node and browser tests (`inspectorCompNoDecay.test.js`, `inspector-full-tier.test.js`): ²⁸⁶Fl reads "SF 41 % not modelled here; α runs as 100 %" with the marker; ²⁸²Cn keeps its "will not decay" note
     - Design Component 27, OD29
     - _Requirements: 51.1, 51.2, 51.3, 51.4_
 
-  - [~] 15.5 Add the Scene_Beam_Switch
+  - [x] 15.5 Add the Scene_Beam_Switch
     - Kernel: `physics/types.rs` `State.scene_beam_on` (true at load), `physics/beam.rs::scene_step` returns early when off, `lib.rs::wasm_scene_beam(on)`; CLI `bin/qas_sim/commands.rs` `Command::SceneBeam` (`{"type":"sceneBeam","on":…}`, applied before frame f + 1, the `[beam] … on=` line); worker `src/sim/simCoreControlCmds.js` `sceneBeam`, logged frame-stamped in `simCore.js::LOG_FORMS`
     - Page: a Radiation-group control stops and restarts the loaded scene's beam; `src/components/organisms/radiation-analysis/radiationAnalysisDetector.js` adds the scene-beam stop to the anchor events
     - Parity: a `sceneBeam` branch in `scripts/parity/caseCommands.js` and the case generator (the Property 6 extension); rebuild the Wasm; `capture-start.js --check` reports every existing cell unchanged
     - Design Component 28, D30, OD30
     - _Requirements: 52.1, 52.2, 52.3, 52.4, 52.5, 52.7_
 
-  - [~] 15.6 Add the Detector_Plot source attribution
+  - [x] 15.6 Add the Detector_Plot source attribution
     - `src/sim/radiationDetector.js` gains `attributedHit(hit, nuclide)` reading `radiationStore().links`; `radiationAnalysisDetector.js` adds the counts-from choice (all hits, or one nuclide), defaulting to the curve's nuclide; `src/sim/radiationDetectorNuclide.js` names it
     - Browser check: in neutron_activation, stop the scene beam (task 15.5) and count from ¹²⁸I, so the attributed rate follows the ¹²⁸I Expected_Curve against the free-neutron background
     - Design Component 28, OD31
@@ -573,7 +573,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 42: The detector's attributed rate follows one nuclide's decays**
     - **Validates: Requirements 53.3, 53.5**
 
-  - [~] 15.8 Record the photolysis targets read-only and deliver them
+  - [x] 15.8 Record the photolysis targets read-only and deliver them
     - Kernel: `physics/tracks.rs` gains the Photolysis_Record (`photolysis`, `n_photolysis`, written by `physics/bonds.rs::kick_pair`, cleared and sealed like the births; outside `state_hash`); `lib.rs::get_photolysis_hits`, `wasm_photolysis_len`; CLI `--photolysis` prints the `PH` lines only with the flag
     - Worker: `src/sim/simCoreEvents.js` collects it after each step; `radiationDelivery` carries a `photolysis` block (slots → page ids); `simProtocolTracks.js` gains its stride and per-Snapshot cap
     - Parity: a `photolysis` part in `scripts/parity/tracks.js` and the legs; rebuild the Wasm; `capture-start.js --check` reports every existing cell unchanged
@@ -590,38 +590,38 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 44: The photolysis record lists exactly the kicked slots**
     - **Validates: Requirements 56.1, 56.6**
 
-  - [~] 15.11 Draw the emitter markers
+  - [x] 15.11 Draw the emitter markers
     - `src/sim/emitterMarker.js` (pure: the marker and label from the scene meta and the Light_Source placement) and `src/sim/rendererRadiation.js` / `src/sim/sceneBeam.js` draw a labelled marker at each scene beam and Light_Source (the UV lamp of ozone, the moderated source of neutron_activation); a Light_Source marker draws with the layer off
     - Lab_Gallery and catalog text: `src/data/experimentCatalogSubatomic.js` and `src/data/experimentCatalogPhaseA2.js` (ozone) gain a sentence naming where the light or the beam comes from
     - Design Component 29, OD32
     - _Requirements: 54.1, 54.2, 54.3, 54.4_
 
-  - [~] 15.12 Draw neutrons in flight
+  - [x] 15.12 Draw neutrons in flight
     - `src/sim/neutronTrail.js` (pure: the per-id recent-position ring) and `src/sim/rendererParticles.js` draw a brighter neutron with a short fading trail in the normal view; `src/sim/rendererTracksLegend.js` adds the "neutral, no track" line for the chamber view
     - Browser check: a thermal neutron leaves a readable trail at both tablet viewports; the chamber view draws no neutron track
     - Design Component 29, D29, OD34
     - _Requirements: 55.1, 55.2_
 
-  - [~] 15.13 Draw the photon rays from the light source
+  - [x] 15.13 Draw the photon rays from the light source
     - `src/sim/rendererTracks.js` draws a Photon_Ray from the Light_Source Emitter_Marker to each kicked atom at the firing frame, coloured by `src/sim/particlePalette.js` for the photon energy, reading the delivery's `photolysis` block (task 15.8)
     - Browser check: ozone (and a knallgas photon spark) draws rays from the lamp to the split molecules in the UV and visible palette
     - Design Component 29
     - _Requirements: 56.3, 56.4_
 
-  - [~] 15.14 Add the Beam_Target scene
+  - [x] 15.14 Add the Beam_Target scene
     - Kernel: `wasm-kernel/src/scenes.rs` `beam_target` (`subatomic: true`, an empty target zone, a steady collimated thermal-neutron `Ignition::Beam` with its marker) and the `SCENE_LAYERS` entry `{ decay_scale: 1.0, range_scale: Some(0.0), xs_scale: Some(1e8) }`; `tests/decay_scenes.rs`, `subatomic_flag.rs` and `catalog_smiles.rs` take it
     - Catalog and gallery: `src/data/experimentCatalogSubatomic.js` entry (no `decayClock`, so the page selects Auto on load; the crossSection marker) and the Lab_Gallery card of design Component 30; `capture-start.js --check --add-new` records only the new cells
     - Rebuild the Wasm; confirm every existing cell is unchanged
     - Design Component 30, OD35, OD36
     - _Requirements: 57.1, 57.2, 57.4, 57.5, 57.6, 57.7, 20.1, 20.3_
 
-  - [~] 15.15 Add the Beam_Control
+  - [x] 15.15 Add the Beam_Control
     - `src/pages/sandbox/sandboxFieldBeamControl.js`: a Radiation-group control with the beam kind, the energy presets of the modelled kinds, on/off through the Scene_Beam_Switch (task 15.5), and the aim reused from the Radiation tools; a kind or energy change stops the scene beam and drives the chosen beam through `emitNucleon` (`src/sim/radiationNucleons.js`) along the aim
     - Browser check: toggling the beam, choosing a proton energy, and placing an element with Z_Placement into the beam
     - Design Component 30, OD36
     - _Requirements: 57.3, 58.1, 58.2, 58.3, 58.4_
 
-  - [~] 15.16 Add the Nuclide_Population mode
+  - [x] 15.16 Add the Nuclide_Population mode
     - `src/sim/nuclidePopulation.js` (pure: the time-series accumulator from the Snapshot compositions), `src/components/organisms/radiation-analysis/radiationAnalysisPopulation.js` (the mode's `mount`), `radiationAnalysisPopulationDom.js` and `src/sim/radiationPopulationDraw.js`, added to `radiationAnalysisModes.js::MODES` and the tab list in `radiation-analysis.js`; no work while hidden (OD26)
     - Browser check: in beam_target the population of each nuclide grows as the beam makes it; the Illustrative_Marker shows; nothing accumulates while the tab is hidden
     - Design Component 31, OD37
@@ -632,7 +632,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 45: The Nuclide_Population counts each atom's nuclide once**
     - **Validates: Requirements 59.1, 59.2, 59.4**
 
-  - [~] 15.18 Add the Nucleus_View
+  - [x] 15.18 Add the Nucleus_View
     - `src/sim/nucleusLayout.js` (pure: the Z + N nucleon positions in a projected sphere R = 1.2·A^⅓ fm), `src/sim/nucleusView.js` (canvas) and `src/sim/nucleusViewAnim.js` (the fly-in, the α cluster, the β flip with the W sketch, the γ flash, the capture and the breakup), mounted in the Inspector composition section (`inspectorCompPanel.js`) and enlargeable into a `nucleus-view` Floating_Panel; Reduced_Motion and the Illustrative_Marker; draw only while visible; the large-A budget (OD39)
     - Browser check: an atom's nucleus redraws as +p, +n and +e are pressed and as a decay runs; the panel stays within the render budget on ²⁹⁴Og
     - Design Component 32, D31, OD39
@@ -643,7 +643,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 46: The Nucleus_View draws the composition's nucleons**
     - **Validates: Requirements 60.1, 60.7, 60.10**
 
-  - [~] 15.20 Add the nucleon zoom and the quark structure
+  - [x] 15.20 Add the nucleon zoom and the quark structure
     - `src/sim/nucleusZoom.js`: tapping a nucleon zooms to its three Valence_Quarks (uud for a proton, udd for a neutron) with colour charges, Gluon_Flux lines and Sea_Quark pairs of zero net flavour, with the PDG mass note (u ≈ 2.16 MeV, d ≈ 4.70 MeV, p 938.272 MeV, n 939.565 MeV) and the "Z p (uud) + N n (udd) = 3A valence quarks" count; point the Developer_Drawer's `#quarkCanvas` at the view and retire `renderQuarkInspector` (`src/sim/inspectorAtom.js`, `inspectorMolecule.js`)
     - Browser check: a tapped proton shows uud and a neutron udd; Reduced_Motion stills the sea and the flux
     - Design Component 32, OD38
@@ -654,13 +654,13 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 47: The nucleon zoom shows the right quarks and neutral sea pairs**
     - **Validates: Requirements 61.2, 61.8**
 
-  - [~] 15.22 Update the Phase E roadmap and document the follow-ups
+  - [x] 15.22 Update the Phase E roadmap and document the follow-ups
     - `design.md` Future Work item 1 orders quark-level editing after fusion, maps d↔u to a β composition op, and keeps the nucleon as the kernel unit (confinement, string breaking)
     - The docs under `docs/` gain the Nucleus_View, the Beam_Target scene, the emitter markers, the visible neutrons, the photon rays and the Scene_Beam_Switch; mark every new illustrative quantity in the UI and in the docs' exact-versus-illustrative tables
     - Design Component 32, D32
     - _Requirements: 62.1, 62.2, 62.3, 62.4, 62.5, 25.5, 23.1, 23.2_
 
-  - [-] 15.23 Add the Bath_Read and carry the Bath_Target in the Snapshot (first group 15 task)
+  - [x] 15.23 Add the Bath_Read and carry the Bath_Target in the Snapshot (first group 15 task)
     - Kernel: `wasm-kernel/src/lib.rs::wasm_get_bath_temp() -> f64` returns `State.bath_temp`, the Bath_Target in K, beside `wasm_set_bath`. It borrows immutably, writes nothing and adds no `State` field. No CLI line is added (design Component 33, "CLI print")
     - Kernel examples in `wasm-kernel/tests/ignition.rs`: methane_burn_3d's `st.bath_temp` is 1500 K before frame 10, 3000 K inside its 2000-frame pulse window and 1500 K after it; a `set_bath` inside the window survives the window's end; peroxide_decomp stays at 220 K before and after its frame-10 Thermal_Ignition
     - Protocol: `src/sim/simProtocolLayout.js` adds `H.BATH_T` (24), `HEADER_LEN` 25, `HEADER_LEN_V2` 24, `VERSION` 3 and `headerLen(version)`; `snapshotLenV1` keeps the version-1 length and `snapshotLen` gives the version-3 length. `src/sim/simProtocolDecode.js` reads the blocks from `headerLen(version)` and gives `bathTemp`, NaN for a version-1 or version-2 Snapshot. Update the header comments of `simProtocol.js` and `simProtocolLayout.js`
@@ -677,7 +677,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 48: Every Snapshot carries the kernel's bath target, and reading it changes nothing**
     - **Validates: Requirements 63.2, 63.6, 63.8, 63.9, 63.11, 63.14**
 
-- [~] 16. Checkpoint - Phase B follow-ups, round 2
+- [-] 16. Checkpoint - Phase B follow-ups, round 2
   - Run `node scripts/test.js node|browser`, `cargo test --release --features cli`, `capture-start.js --check` (every existing cell unchanged; the new beam_target cells new), `parity-presets.js baseline` and `--all --scenes beam_target`, `scripts/parity/experiments.js` (the Scene_Beam_Switch and the photolysis-record parity included), the Gate_Tests (15/15), and the elements table check
   - Perf harness: knallgas_3d ≥ 57 fps and water_liquid ≥ 28.5 fps under load, with the emitter markers, the neutron trails, the photon rays and the Nucleus_View on, with an A/B against checkpoint 14 if rows miss
   - Prove the hashes unchanged (Properties 43 and 48): the Emitter_Read, the Photolysis_Record, the Nucleus_View read and the Bath_Read (with the Snapshot's `H.BATH_T` field) change no state hash, Golden_Test output or Start_Hash_Manifest cell (Requirements 54.5, 56.2, 60.9, 63.11)

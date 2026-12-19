@@ -2,7 +2,7 @@
 
 Every QAS atom carries its contents: Z protons, N neutrons and e electrons. This page describes the model as built in Phase A of the subatomic-expansion spec and its follow-ups (tasks 1.1–1.15 and 11.1–11.10). It covers the Atom_Composition, the two tiers of the Nuclide_Table, the nuclei that cannot hold together, the elements that have no force-field row, and the electron clouds that follow the composition. A teaching note then answers "what would happen if a real proton or neutron hit this atom?", and the last sections show how to use, rebuild and check each piece.
 
-Decay, radiation particles and nucleon capture are Phase B. Where this page mentions them it names the Phase B task; [physics-subatomic-decay.md](physics-subatomic-decay.md) describes decay, the Decay_Clock, the particle transport and the energy ledger, and [physics-subatomic-capture.md](physics-subatomic-capture.md) describes capture and the tracks. The design and the as-built record are in `.kiro/specs/subatomic-expansion/design.md` (Components 1, 2, 9, 12 and 14–20). The force field, integrator and unit system are in [physics-engine.md](physics-engine.md).
+Decay, radiation particles and nucleon capture are Phase B. Where this page mentions them it names the Phase B task; [physics-subatomic-decay.md](physics-subatomic-decay.md) describes decay, the Decay_Clock, the particle transport and the energy ledger, [physics-subatomic-capture.md](physics-subatomic-capture.md) describes capture and the tracks, and [physics-subatomic-views.md](physics-subatomic-views.md) describes the Nucleus_View and nucleon zoom. The design and the as-built record are in `.kiro/specs/subatomic-expansion/design.md` (Components 1, 2, 9, 12 and 14–20). The force field, integrator and unit system are in [physics-engine.md](physics-engine.md).
 
 Each model section ends with what is exact and what is illustrative, and a table near the end collects them. Here "exact" means the number is taken from a cited evaluation or follows from a stated rule without approximation. "Illustrative" means it is a simplification that the UI marks with an Illustrative_Marker.
 
@@ -436,6 +436,10 @@ node scripts/orbitals/fitOrbitals.js --check       # the committed fits stay byt
 | Element colours | a convention | Jmol CPK |
 | Mass of an untabulated (Z, N) | illustrative, marked | Z + N u |
 | Coulomb barrier | a standard estimate | sharp-cutoff radius R = 1.2·(A₁^⅓ + A₂^⅓) fm |
+| Nucleus_View Z, N, A and proton/neutron counts | exact | Snapshot composition |
+| Nucleus radius and packed marker positions | empirical estimate and illustrative layout, marked | R = 1.2·A^(1/3) fm; teaching picture |
+| Proton uud, neutron udd and zero-net-flavour sea pairs | exact teaching content | canonical valence content |
+| Quark positions, Gluon_Flux, sea motion and transition sketches | illustrative, marked | Nucleus_View Illustrative_Marker |
 
 ---
 

@@ -1314,6 +1314,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568332875
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797576834051
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797604163634
       }
     ],
     "15.3 Scope the first-delivery silence to enables and Reset mix": [
@@ -1321,6 +1331,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333056
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797576834902
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797604164587
       }
     ],
     "15.4 Add the unmodelled-branch Inspector note": [
@@ -1328,6 +1348,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333191
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797576835385
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797604164878
       }
     ],
     "15.5 Add the Scene_Beam_Switch": [
@@ -1335,6 +1365,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333315
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797604170696
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797611603101
       }
     ],
     "15.6 Add the Detector_Plot source attribution": [
@@ -1342,6 +1382,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333374
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797611610752
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797638753759
       }
     ],
     "15.8 Record the photolysis targets read-only and deliver them": [
@@ -1349,6 +1399,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333424
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797638759013
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797646826170
       }
     ],
     "15.11 Draw the emitter markers": [
@@ -1356,6 +1416,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333485
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797646832038
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797648951136
       }
     ],
     "15.12 Draw neutrons in flight": [
@@ -1363,6 +1433,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333545
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797646832484
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797648951513
       }
     ],
     "15.13 Draw the photon rays from the light source": [
@@ -1370,6 +1450,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333614
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797648955062
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797650819850
       }
     ],
     "15.14 Add the Beam_Target scene": [
@@ -1377,6 +1467,31 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333700
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797650824681
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797655351008
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797655351091
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797655361092
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797657659433
       }
     ],
     "15.15 Add the Beam_Control": [
@@ -1384,6 +1499,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333794
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797657663641
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797658026026
       }
     ],
     "15.16 Add the Nuclide_Population mode": [
@@ -1391,6 +1516,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333859
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797657665129
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797658027526
       }
     ],
     "15.18 Add the Nucleus_View": [
@@ -1398,6 +1533,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568333911
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797658032707
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797659353477
       }
     ],
     "15.20 Add the nucleon zoom and the quark structure": [
@@ -1405,6 +1550,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568334022
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797659357016
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797659919447
       }
     ],
     "15.22 Update the Phase E roadmap and document the follow-ups": [
@@ -1412,6 +1567,16 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568334087
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797659922713
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797660138097
       }
     ],
     "15.23 Add the Bath_Read and carry the Bath_Target in the Snapshot (first group 15 task)": [
@@ -1424,6 +1589,11 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568341533
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797576829986
       }
     ],
     "16. Checkpoint - Phase B follow-ups, round 2": [
@@ -1431,6 +1601,18 @@
         "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797568334239
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797660146320
+      }
+    ],
+    "15. Phase B follow-ups, round 2 (checkpoint 14 feedback)": [
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797660138187
       }
     ]
   }

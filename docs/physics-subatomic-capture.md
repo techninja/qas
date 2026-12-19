@@ -2,7 +2,7 @@
 
 In Phase B of the subatomic-expansion spec, neutrons and protons became particles that fly through the box, and atoms can capture them. This page describes that model as built (tasks 3.21–3.24 and 3.27–3.33). The first half covers capture: the Capture_Table, the 1/v cross section, the Cross_Section_Scale, the Compound_Nucleus and its γ cascade, the Coulomb barrier that keeps thermal protons out, and the Szilard–Chalmers recoil that knocks a capturing atom out of its molecule. The second half covers how charged particles slow down and scatter, how the Track_Renderer draws their fading tracks, and how photons are drawn and coloured. The last sections collect what is exact and what is illustrative, show how to try it, and describe how capture leads to the deferred D + T fusion item.
 
-Related pages: [physics-subatomic-composition.md](physics-subatomic-composition.md) covers Z, N and e, the Nuclide_Table and the +n and +p buttons. [physics-subatomic-decay.md](physics-subatomic-decay.md) covers the Decay_Engine, the Decay_Clock, the particle transport and the energy ledger. The design and the full as-built record are in `.kiro/specs/subatomic-expansion/design.md`, Components 5, 18 and 19.
+Related pages: [physics-subatomic-composition.md](physics-subatomic-composition.md) covers Z, N and e, the Nuclide_Table and the +n and +p buttons. [physics-subatomic-decay.md](physics-subatomic-decay.md) covers the Decay_Engine, the Decay_Clock, the particle transport and the energy ledger. [physics-subatomic-views.md](physics-subatomic-views.md) covers the Emitter_Markers, visible neutrons, light-source rays, Scene_Beam_Switch, Beam_Target scene and Nucleus_View. The design and the full as-built record are in `.kiro/specs/subatomic-expansion/design.md`, Components 5, 18 and 19.
 
 Everything here runs only while the Subatomic_Layer is on. "Exact" means the number is taken from a cited evaluation or follows from a stated rule without approximation. "Illustrative" means it is a simplification, which the UI marks with an Illustrative_Marker.
 
@@ -415,6 +415,10 @@ An option, off by default, draws each ray as a sine whose period follows the wav
 | Visible ray colour | the true spectral colour, held below 410 and above 650 nm | the Wyman–Sloan–Shirley fit and sRGB |
 | IR, UV, X-ray and γ colours | stand-ins, labelled | those photons are invisible |
 | Track widths, the viridis colour, the fade | display conventions | |
+| Scene-beam origin, direction and Scene_Beam_Switch state | exact in the model | kernel metadata and a frame-stamped Command |
+| Light-source origin and source-to-target ray | illustrative, marked | the marker labels its page-chosen origin |
+| Neutron positions; the ring and 0.8 s trail | exact positions; display convention, marked | Snapshot positions; Source palette note |
+| Beam_Target Cross_Section_Scale and Auto clock | illustrative, marked | Lab_Gallery card and Decay_Speed_Control |
 | Bragg brightening | follows the tabulated stopping power | ASTAR and PSTAR |
 | Wave squiggle | illustrative, "not to scale" | |
 
