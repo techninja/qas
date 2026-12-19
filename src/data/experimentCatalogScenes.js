@@ -47,7 +47,7 @@ export const EARLY_EXPERIMENTS = [
     equation: 'H₂ + F₂ → 2HF',
     dH: '−543',
     tags: ['combustion', 'halogen'],
-    desc: 'Explosive at room temp. Weak F–F (155) vs strong H–F (565 kJ/mol).',
+    desc: 'Explosive at room temp. Weak F–F (155) vs strong H–F (565 kJ/mol). The Spark is a flash of 478.5 nm blue light from the lamp drawn on the left face of the box.',
     trigger: true,
     expected_products: [{ formula: 'HF', min_count: 2, verdict: 'PARTIAL' }],
   },

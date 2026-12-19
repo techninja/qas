@@ -9,7 +9,8 @@
  *   emission a ring grows from it, so a source shows it emits even when its
  *   MeV particles finish within their birth frame (task 3.27). A scene's own
  *   nucleon source (`Ignition::Beam`, task 3.33, `sceneBeam.js`) draws the
- *   same way, its ring at each of the kernel's bursts.
+ *   same way, its ring at each of the kernel's bursts, inside its
+ *   Emitter_Marker (`rendererEmitter.js`, task 15.11).
  * - The beam aim: a dashed arrow from the press point to the finger.
  * - The detector: its disc (the cylinder seen end on), dashed, with a faint
  *   fill, and its reading beside it: the count rate per second at 1× and
@@ -26,18 +27,20 @@ import { subatomicOn } from '#sim/wasmBridgeComp.js';
 import { contextOf } from '#utils/toolbarContexts.js';
 import { sourceAim, sources } from '#pages/sandbox/sandboxFieldRadiationSource.js';
 import { geiger, geigerReading } from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
-import { sceneBeamSource } from '#sim/sceneBeam.js';
 import { clockNote, decayScale } from '#sim/decayClock.js';
 
 /** The Radiation tint. */
-const TINT = contextOf('source')?.tint ?? '#facc15';
+export const TINT = contextOf('source')?.tint ?? '#facc15';
 /** The dark glass under the markers and labels. */
-const GLASS = 'rgb(2 6 23 / 85%)';
+export const GLASS = 'rgb(2 6 23 / 85%)';
 /** ms an emission ring grows. */
 const PULSE_MS = 300;
 
 /** Canvas px and perspective scale of the box point `p`, wrapped about the view centre. */
-function screenOf(/** @type {any} */ view, /** @type {{ x: number, y: number, z: number }} */ p) {
+export function screenOf(
+  /** @type {any} */ view,
+  /** @type {{ x: number, y: number, z: number }} */ p,
+) {
   const [W, H, D] = view.box;
   const c = view.center ?? view.focus;
   const z = D > 0 ? c[2] + mic(p.z - c[2], D) : 0;
@@ -56,8 +59,8 @@ function arrow(/** @type {CanvasRenderingContext2D} */ ctx, x, y, ux, uy, len) {
   ctx.stroke();
 }
 
-/** One placed source. @param {CanvasRenderingContext2D} ctx */
-function drawSource(ctx, view, s, now) {
+/** One placed source; `s.at` the emission's ms (0: none). @param {CanvasRenderingContext2D} ctx */
+export function drawSource(ctx, view, s, now) {
   const [x, y] = screenOf(view, s);
   const t = (now - s.at) / PULSE_MS;
   if (s.at > 0 && t >= 0 && t < 1) {
@@ -117,9 +120,7 @@ function drawGeiger(ctx, view, det) {
  */
 export function drawRadiationTools(ctx, g) {
   const [list, det, aim] = [sources(), geiger(), sourceAim()];
-  // The scene's own source (task 3.33): drawn as a placed one, its ring at each burst.
-  const beam = sceneBeamSource(SimState.activeExperimentSpec?.ignition, SimState.simFrame ?? 0);
-  if (!list.length && !det && !aim && !beam) return;
+  if (!list.length && !det && !aim) return;
   ctx.save();
   ctx.globalAlpha = subatomicOn() ? 1 : 0.4;
   ctx.strokeStyle = TINT;
@@ -129,7 +130,6 @@ export function drawRadiationTools(ctx, g) {
   ctx.font = '700 10px system-ui, sans-serif';
   const now = performance.now();
   for (const s of list) drawSource(ctx, g.view, s, now);
-  if (beam) drawSource(ctx, g.view, { ...beam, at: now - (beam.since * 1000) / 60 }, now);
   if (aim) {
     const [dx, dy] = [aim.p.x - aim.p0.x, aim.p.y - aim.p0.y];
     const len = Math.hypot(dx, dy);

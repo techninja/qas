@@ -31,7 +31,7 @@ export const PHASE_A2_EXPERIMENTS = [
     equation: '3O₂ + hν → 2O₃ (O₂ → 2O; O + O₂ + M → O₃)',
     dH: '+285',
     tags: ['photolysis', 'oxygen', 'gas', 'atmosphere', '3d'],
-    desc: '64 O₂ in a 2400 pm periodic cube at 298K. At frame 10 a Lyman-α UV photon (121.6 nm, 984 kJ/mol; O₂ dissociates below 242 nm) splits exactly 8 O₂; the O atoms add to O₂, with the bath (γ 0.05/fs) as third body, to form bent ozone (O–O 127.2 pm, O–O–O 116.8°).',
+    desc: '64 O₂ in a 2400 pm periodic cube at 298K. At frame 10 a Lyman-α UV photon (121.6 nm, 984 kJ/mol; O₂ dissociates below 242 nm) splits exactly 8 O₂; the O atoms add to O₂, with the bath (γ 0.05/fs) as third body, to form bent ozone (O–O 127.2 pm, O–O–O 116.8°). The light comes from the UV lamp drawn on the left face of the box; it lights the whole box, so the 8 O₂ it splits can be anywhere in it.',
     trigger: true,
     expected_products: [{ formula: 'O3', min_count: 1, verdict: 'COMPLETE' }],
   },

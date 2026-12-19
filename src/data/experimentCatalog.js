@@ -46,7 +46,7 @@ export const EXPERIMENT_CATALOG = [
     equation: '2H₂ + O₂ → 2H₂O',
     dH: '−484',
     tags: ['combustion', 'spark'],
-    desc: 'Metastable at 298K. Spark breaks O=O — freed O· attacks H₂ via LEPS chain.',
+    desc: 'Metastable at 298K. Spark breaks O=O — freed O· attacks H₂ via LEPS chain. The Spark is a flash of 199.4 nm UV light from the lamp drawn on the left face of the box.',
     trigger: true,
     expected_products: [
       { formula: 'H2O', min_count: 1, verdict: 'PARTIAL' },

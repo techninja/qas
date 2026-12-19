@@ -110,7 +110,10 @@ export const SUBATOMIC_EXPERIMENTS = [
         'captures happen within seconds in a box a few nanometres wide: the capture rate is illustrative.',
     },
     desc:
-      'Iodine molecules (I₂) and a source of slow neutrons on the left. When an iodine-127 nucleus ' +
+      'Iodine molecules (I₂) and a source of slow neutrons on the left. The neutrons come from the ' +
+      'marked block at the left edge of the box, a moderated source that sends out one thermal ' +
+      'neutron (about 26 meV) every 0.75 s at 1× speed, in any direction; the Scene beam toggle ' +
+      'under Source stops it. When an iodine-127 nucleus ' +
       'catches a neutron it becomes iodine-128 and flashes γ rays, whose kick throws the atom out of ' +
       'its molecule. Iodine-128 is radioactive: it shoots out an electron and becomes xenon, or now ' +
       'and then (7 %) takes in an electron and becomes tellurium. Its half-life is 25 minutes; the ' +

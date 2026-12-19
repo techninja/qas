@@ -18,7 +18,7 @@ export const PHASE_A_EXPERIMENTS = [
     equation: '64 H₂ + 32 O₂ → 64 H₂O',
     dH: '−484',
     tags: ['combustion', 'photolysis', '3d'],
-    desc: 'The knallgas_3d layout (64 H₂ + 32 O₂, 2400 pm periodic cube, 298K) ignited by photolysis of exactly 4 O₂ at 600 kJ/mol; the bath (γ 0.005/fs) lets the hot radicals carry the chain.',
+    desc: 'The knallgas_3d layout (64 H₂ + 32 O₂, 2400 pm periodic cube, 298K) ignited by photolysis of exactly 4 O₂ at 600 kJ/mol; the bath (γ 0.005/fs) lets the hot radicals carry the chain. The light (199.4 nm UV) comes from the lamp drawn on the left face of the box; it lights the whole box, so the 4 O₂ it splits can be anywhere in it.',
     trigger: true,
     expected_products: [
       { formula: 'H2O', min_count: 1, verdict: 'PARTIAL' },
@@ -51,7 +51,7 @@ export const PHASE_A_EXPERIMENTS = [
     equation: '32 H₂ + 32 Cl₂ → 64 HCl',
     dH: '−185',
     tags: ['combustion', 'chain', 'photolysis', '3d'],
-    desc: '32 H₂ + 32 Cl₂ in a 1600 pm periodic cube at 1500K (γ 0.005/fs); photolysis breaks exactly 8 Cl₂ at 360 kJ/mol (≈ 330 nm) and the Cl + H₂ → HCl + H, H + Cl₂ → HCl + Cl chain carries the reaction.',
+    desc: '32 H₂ + 32 Cl₂ in a 1600 pm periodic cube at 1500K (γ 0.005/fs); photolysis breaks exactly 8 Cl₂ at 360 kJ/mol (≈ 330 nm) and the Cl + H₂ → HCl + H, H + Cl₂ → HCl + Cl chain carries the reaction. The light comes from the UV lamp drawn on the left face of the box; it lights the whole box, so the 8 Cl₂ it splits can be anywhere in it.',
     trigger: true,
     expected_products: [
       { formula: 'HCl', min_count: 1, verdict: 'PARTIAL' },

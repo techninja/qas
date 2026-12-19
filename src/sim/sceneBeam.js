@@ -1,8 +1,8 @@
 /**
  * A scene's own nucleon source (subatomic-expansion task 3.33, the kernel's
  * `Ignition::Beam`): the kernel emits its bursts with no Command, so the page
- * only draws its marker (`rendererRadiation.js`), like a placed
- * Neutron_Source's. The scene meta (`wasm_get_scene_meta`, which the loader
+ * only draws its marker, a placed Neutron_Source's disc inside its
+ * Emitter_Marker (`emitterMarker.js`, `rendererEmitter.js`, task 15.11). The scene meta (`wasm_get_scene_meta`, which the loader
  * keeps in `SimState.activeExperimentSpec`) gives the point and direction in
  * pm (a zero direction is isotropic), the particle kind code (`el_a`), the
  * spectrum (`mode`), the mono energy in keV (`energy_kj`) and the frames

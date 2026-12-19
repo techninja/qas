@@ -49,7 +49,7 @@ export const LATE_EXPERIMENTS = [
     equation: '64 H₂ + 32 O₂ → 64 H₂O',
     dH: '−484',
     tags: ['combustion', 'spark', '3d'],
-    desc: '64 H₂ and 32 O₂ in a 2400 pm periodic cube at 298K. A photon spark splits O=O; the bath (γ 0.02/fs) carries off the heat of reaction.',
+    desc: '64 H₂ and 32 O₂ in a 2400 pm periodic cube at 298K. A photon spark splits O=O; the bath (γ 0.02/fs) carries off the heat of reaction. The Spark is a flash of 199.4 nm UV light from the lamp drawn on the left face of the box.',
     trigger: true,
     expected_products: [
       { formula: 'H2O', min_count: 1, verdict: 'PARTIAL' },

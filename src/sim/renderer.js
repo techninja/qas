@@ -12,7 +12,8 @@
  * Scale_Bar (`renderScaleBar.js`), Trap Tethers (`rendererTrap.js`) and the
  * aim overlay (`rendererAim.js`); the Ionisation_Tracks (`rendererTracks.js`;
  * alone with the box in the Cloud_Chamber_View, under the overlays), the
- * Radiation_Particle sprites (`rendererParticles.js`) and the Radiation Tools.
+ * Radiation_Particle sprites (`rendererParticles.js`), the scene's
+ * Emitter_Markers (`rendererEmitter.js`) and the Radiation Tools.
  * @module sim/renderer
  */
 
@@ -36,6 +37,7 @@ import { drawTraps } from '#sim/rendererTrap.js';
 import { drawParticles } from '#sim/rendererParticles.js';
 import { chamberView, drawChamber, drawTracks } from '#sim/rendererTracks.js';
 import { drawRadiationTools } from '#sim/rendererRadiation.js';
+import { drawEmitters } from '#sim/rendererEmitter.js';
 import { splatClouds } from '#sim/splat/splatChoice.js';
 import { refreshMoleculeSelection } from '#pages/sandbox/sandboxEventsField.js';
 
@@ -83,13 +85,14 @@ function frameGeometry(canvas, view, worldById) {
   return { view, worldById, full: view.full, w, h, dw, dh, ppm, offX, offY, sxd, syd, k };
 }
 
-/** The overlays over every view: gizmo, Scale_Bar, Radiation Tools, Tethers, aim. */
+/** The overlays over every view: gizmo, Scale_Bar, Emitter_Markers, Radiation Tools, Tethers, aim. */
 function drawOverlays(ctx, g) {
   const { view, w, h } = g;
   // The Orientation_Gizmo, in the 3D view only (Req 31.18).
   if (view.persp) drawGizmo(ctx, g);
   else clearGizmo();
   drawScaleBar(ctx, view, w, h); // bottom-left corner ruler, right of the 3D gizmo (Req 35.4)
+  drawEmitters(ctx, g); // the scene's beam and Light_Source, whatever the layer (task 15.11)
   drawRadiationTools(ctx, g); // the sources, a beam aim, the Geiger_Counter (task 3.13)
   drawTraps(ctx, g); // Tethers, field hints, readouts: over the atoms and labels, under the aim
   drawAimArrow(ctx);
