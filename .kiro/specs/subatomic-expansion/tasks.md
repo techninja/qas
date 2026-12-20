@@ -750,25 +750,25 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - `docs/physics-subatomic-spectra.md` (level sources, the Rydberg exactness, the collisional-excitation rate as illustrative, the exact-versus-illustrative split); Illustrative_Markers in the UI
     - _Requirements: 23.1, 23.2, 25.5_
 
-- [-] 6. Checkpoint - Phase C photons and excitation
+- [x] 6. Checkpoint - Phase C photons and excitation
   - Flame colours and emission spectra appear; the Balmer, photoelectric-threshold, Compton-shift, and annihilation Target_Tests pass within tolerance; excitation conserves energy (Property 20); the knallgas flash does not change its MD trajectory; Golden_Test, Property 1, and the 15 Gate_Tests pass
   - Write the Size_Record against checkpoint 16's (design Component 14, "Size policy"), adding the Spectral_Table, and flag a gzip total above its Size_Ceiling without failing (Requirements 26.5, 26.6)
   - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 16 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 7. Phase D: Electrons and X-rays
-  - [~] 7.1 Build the Xray_Table
+- [x] 7. Phase D: Electrons and X-rays
+  - [x] 7.1 Build the Xray_Table
     - `scripts/tables/subatomic/build.js` adds the Kα/Kβ source (Moseley or X-ray Data Booklet); `reference/xray.subatomic.v1.json` and `wasm-kernel/src/tables/xray.inc`; `check.js` covers it
     - _Requirements: 7.3, 7.4, 7.5_
 
-  - [~] 7.2 Extend the stopping-power table and charged-particle deposition
+  - [x] 7.2 Extend the stopping-power table and charged-particle deposition
     - Extend `reference/stopping.subatomic.v1.json` and its include (dry air from task 3.27) with illustrative ESTAR/ASTAR values for water and argon; `particles.rs` deposits electron and positron energy at nearby atoms along the path and spawns secondary (δ) electrons, which leave their own Ionisation_Tracks; labelled illustrative
     - _Requirements: 7.4, 12.5, 13.4_
 
-  - [~] 7.3 Add the Electron_Gun tool and beam input
+  - [x] 7.3 Add the Electron_Gun tool and beam input
     - `src/pages/sandbox/sandboxFieldRadiation*.js` Electron_Gun with an energy picker sending `emitElectron`; `wasm_emit_electron`, `emitElectron` worker command; electron particles into the Particle_System
     - _Requirements: 17.3, 18.3_
 
-  - [~] 7.4 Implement the Xray_Engine
+  - [x] 7.4 Implement the Xray_Engine
     - `wasm-kernel/src/physics/xray.rs`: characteristic Kα/Kβ emission when an inner-shell vacancy is filled (Xray_Table energy) and a bremsstrahlung continuum from a decelerating electron, on the `Xray` stream; single K-shell model per OD7
     - Design Component 8, D9
     - _Requirements: 16.1, 16.2, 16.3_
@@ -778,33 +778,33 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 21: Characteristic Kα rises with Z and follows Moseley**
     - **Validates: Requirements 16.6**
 
-  - [~] 7.6 Add the X-ray-tube scene and the spectrometer display
+  - [x] 7.6 Add the X-ray-tube scene and the spectrometer display
     - `scenes.rs` `xray_tube` (electron beam onto a target, `subatomic: true`) with its catalog entry and gallery card; the Spectrometer opens the Radiation_Analysis Spectrum mode (task 5.10, amended after checkpoint 4), which shows the bremsstrahlung continuum and the characteristic lines, and the Energy_Histogram shows the same photons on its energy axis; the non-visible palette labels X-ray photons; `capture-start.js --add-new`
     - _Requirements: 16.4, 16.5, 18.2, 20.1, 20.3, 48.1_
 
-  - [~] 7.7 Register the Phase D validation and parity
+  - [x] 7.7 Register the Phase D validation and parity
     - `scripts/validate/tests/subD.js`: the Moseley Kα-trend Target_Test; parity extended to the X-ray scenes; the 15 Gate_Tests stay green
     - _Requirements: 20.4, 20.6, 22.2_
 
-  - [~] 7.8 Verify the performance budgets
+  - [x] 7.8 Verify the performance budgets
     - the perf harness Target_Tests measure `knallgas_3d` (≥ 57 fps) and `water_liquid` (≥ 28.5 fps) with the flag on, and the CLI `water_cluster` and `knallgas_3d` mean frame time (≤ 1.05× start-of-feature); the `alloc.rs` test covers `decay`, `particles`, `excitation`, and `xray`; a flag-off scene shows no added per-frame cost
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6_
 
-  - [~] 7.9 Document Phase D, mark illustrative quantities, and check conventions
+  - [x] 7.9 Document Phase D, mark illustrative quantities, and check conventions
     - `docs/physics-subatomic-xray.md` (Moseley, bremsstrahlung shape and cross sections as illustrative, the exact-versus-illustrative split); Illustrative_Markers; confirm every added JS/CSS file passes `node scripts/spec.js imports`, and list any file flagged over the File_Size_Gate for checkpoint 8
     - _Requirements: 23.1, 23.2, 25.1, 25.2, 25.3, 25.5, 25.7_
 
-- [~] 8. Checkpoint - Phase D electrons and X-rays
+- [-] 8. Checkpoint - Phase D electrons and X-rays
   - The X-ray-tube scene shows the continuum and the characteristic lines; the Moseley Target_Test passes; the performance budgets hold with the flag on and the flag-off cost is unchanged; Golden_Test, Property 1, and the 15 Gate_Tests pass
   - Write the Size_Record against checkpoint 6's (design Component 14, "Size policy"), adding the Xray_Table and the extended stopping-power table, and flag a gzip total above its Size_Ceiling without failing (Requirements 26.5, 26.6)
   - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 6 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. Phase E: Deferred roadmap only
-  - [~] 9.1 Record the deferred roadmap
+  - [ ] 9.1 Record the deferred roadmap
     - Confirm `design.md` "Future Work" lists the eight deferred items (nucleon/quark structure, the exploding erase with the Binding_Energy_Release, fission/fusion, pair production, tunnelling with the realism-expansion note, spin and Stern–Gerlach, Pauli shell filling, the double slit), their order, the reason for the order, and how the Phase B capture machinery is the foundation for D + T fusion; add a short pointer in `docs/`; no item is implemented
     - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5_
 
-- [~] 10. Final checkpoint - Ensure all tests pass
+- [ ] 10. Final checkpoint - Ensure all tests pass
   - Run `npm run check`; every stage passes; the Golden_Test, Start_Hash_Test, Property 1, the 15 Gate_Tests, and the parity gates pass; every new scene has its own golden baseline and existing baselines are unchanged
   - Write the final Size_Record against checkpoint 8's and against checkpoint 12's baseline (design Component 14, "Size policy"), and flag a gzip total above its Size_Ceiling without failing (Requirements 26.5, 26.6)
   - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 8 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.

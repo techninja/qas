@@ -120,11 +120,11 @@ or is skipped.
 
 Outputs (all under the gitignored `.check/`):
 
-| File | Contents |
-|---|---|
-| `.check/report.json` | Check_Report: per-stage status, duration, and output |
-| `.check/validate.json` | Validation_Suite results from the `validate` stage |
-| `.check/history.json` | Target_Test results appended per run (promotion candidates) |
+| File                   | Contents                                                    |
+| ---------------------- | ----------------------------------------------------------- |
+| `.check/report.json`   | Check_Report: per-stage status, duration, and output        |
+| `.check/validate.json` | Validation_Suite results from the `validate` stage          |
+| `.check/history.json`  | Target_Test results appended per run (promotion candidates) |
 
 ### Fidelity reports
 
@@ -166,31 +166,31 @@ One `--matrix` also accepts several `axis=values` tokens:
 
 Axes (an axis left out uses the scene's or preset's default):
 
-| Axis | Values |
-|---|---|
-| `scene` | Scene_Catalog id (`knallgas`, `h2_f2`, `methane_burn`, ...) |
-| `preset` | preset name (default `baseline`) |
-| `seed` | integer, `+k` offset from the catalog seed, `a..b`, `+a..+b` |
-| `bath` | K, ≥ 0 |
-| `gamma` | fs⁻¹, ≥ 0 |
-| `morse` | Morse scale, > 0 |
-| `spark` | ignition frame, `a..b`, or `off` |
-| `photon` | kJ/mol, > 0 |
-| `frames` | integer ≥ 1, or `a..b` |
+| Axis     | Values                                                       |
+| -------- | ------------------------------------------------------------ |
+| `scene`  | Scene_Catalog id (`knallgas`, `h2_f2`, `methane_burn`, ...)  |
+| `preset` | preset name (default `baseline`)                             |
+| `seed`   | integer, `+k` offset from the catalog seed, `a..b`, `+a..+b` |
+| `bath`   | K, ≥ 0                                                       |
+| `gamma`  | fs⁻¹, ≥ 0                                                    |
+| `morse`  | Morse scale, > 0                                             |
+| `spark`  | ignition frame, `a..b`, or `off`                             |
+| `photon` | kJ/mol, > 0                                                  |
+| `frames` | integer ≥ 1, or `a..b`                                       |
 
 Values are comma-separated; `a..b` ranges are inclusive integer ranges.
 
 Sweep options:
 
-| Option | Effect |
-|---|---|
-| `--name <n>` | output name prefix (default: matrix file stem, else `matrix`) |
-| `--matrix-file <f>` | read a Matrix_Spec JSON file instead of `--matrix` |
-| `--max-cells <n>` | cell cap (default 512); a larger matrix exits 1 and names the count to pass |
-| `--dry-run` | print each cell (block, index, coordinates, resolved values) and run nothing |
-| `--threads <n>` | worker threads (default: all cores) |
-| `--no-timing` | leave `frame_ms_*` empty so reruns compare byte-for-byte |
-| `--detail output,atoms,bond_list` | add per-cell detail to the JSONL rows (JSONL only) |
+| Option                            | Effect                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| `--name <n>`                      | output name prefix (default: matrix file stem, else `matrix`)                |
+| `--matrix-file <f>`               | read a Matrix_Spec JSON file instead of `--matrix`                           |
+| `--max-cells <n>`                 | cell cap (default 512); a larger matrix exits 1 and names the count to pass  |
+| `--dry-run`                       | print each cell (block, index, coordinates, resolved values) and run nothing |
+| `--threads <n>`                   | worker threads (default: all cores)                                          |
+| `--no-timing`                     | leave `frame_ms_*` empty so reruns compare byte-for-byte                     |
+| `--detail output,atoms,bond_list` | add per-cell detail to the JSONL rows (JSONL only)                           |
 
 Output paths are `.check/sweeps/<name>-<YYYYMMDDTHHMMSSZ>.csv` and `.jsonl`,
 one row per cell. The CSV has the Cell_Coordinates (`i_block`, `i_scene`, ...),
@@ -209,11 +209,26 @@ cells of all blocks run in one sweep.
 {
   "name": "demo",
   "blocks": [
-    { "id": "spark",
-      "axes": { "scene": ["knallgas"], "seed": ["+0..+1"], "spark": ["off", 50], "frames": [200] },
-      "output": ["events"], "detail": ["output"] },
-    { "id": "cold",
-      "axes": { "scene": ["knallgas"], "preset": ["baseline", "noble-wall"], "bath": [77], "frames": [100] } }
+    {
+      "id": "spark",
+      "axes": {
+        "scene": ["knallgas"],
+        "seed": ["+0..+1"],
+        "spark": ["off", 50],
+        "frames": [200]
+      },
+      "output": ["events"],
+      "detail": ["output"]
+    },
+    {
+      "id": "cold",
+      "axes": {
+        "scene": ["knallgas"],
+        "preset": ["baseline", "noble-wall"],
+        "bath": [77],
+        "frames": [100]
+      }
+    }
   ]
 }
 ```
@@ -344,29 +359,29 @@ wasm-kernel/src/
 
 ## Current Physics & Features
 
-| Feature | Status | Notes |
-|---|---|---|
-| Verlet integration | ✅ | Mass-weighted, isotope-aware |
-| Morse potential bonds | ✅ | Real α, De, r₀ per bond type |
-| Pauling electronegativity | ✅ | Ionic %, charge transfer, dipoles |
-| Lennard-Jones vdW | ✅ | ε, σ per element, Lorentz-Berthelot mixing |
-| Coulomb ion forces | ✅ | Charged pair attraction/repulsion |
-| Thermal bath | ✅ | BEC → Cryo → Room → Pyrolysis → Plasma |
-| EHT orbital solver | ✅ | Jacobi + Löwdin, runs every 5 steps on bonded cluster |
-| EHT-driven splats | ✅ | Splat radius + dot count from atomDensity |
-| Bond midpoint glow | ✅ | Opacity from EHT bond order magnitude |
-| Molecule selection | ✅ | Tap=cluster, double-tap=atom, convex hull outline |
-| Throw on release | ✅ | Pointer velocity impulse, mass-weighted |
-| Element palette | ✅ | The Place tool's palette: 16 elements, charge, a place-at-centre button |
-| Wasm physics kernel | ✅ | Rust/Wasm, CLI + browser identical physics |
-| Rust scene catalog | ✅ | All 11 scenes as SMILES recipes in scenes.rs, no xyz |
-| Seed-deterministic layout | ✅ | grid_fill + pack_fill, same output CLI and browser |
-| Validation suite | ✅ | 11/11 passing, `npm run validate` |
-| Scripted reactions | ⚠️ | Cutscenes, not emergent — Step 8 |
-| Emergent bonding | ⚠️ | Distance threshold — EHT energy surface in Step 5 |
-| 3D coordinates | ❌ | Step 9 |
-| Rust/Wasm kernel | ✅ | Done |
-| WebGPU renderer | ❌ | Step 7 |
+| Feature                   | Status | Notes                                                                   |
+| ------------------------- | ------ | ----------------------------------------------------------------------- |
+| Verlet integration        | ✅     | Mass-weighted, isotope-aware                                            |
+| Morse potential bonds     | ✅     | Real α, De, r₀ per bond type                                            |
+| Pauling electronegativity | ✅     | Ionic %, charge transfer, dipoles                                       |
+| Lennard-Jones vdW         | ✅     | ε, σ per element, Lorentz-Berthelot mixing                              |
+| Coulomb ion forces        | ✅     | Charged pair attraction/repulsion                                       |
+| Thermal bath              | ✅     | BEC → Cryo → Room → Pyrolysis → Plasma                                  |
+| EHT orbital solver        | ✅     | Jacobi + Löwdin, runs every 5 steps on bonded cluster                   |
+| EHT-driven splats         | ✅     | Splat radius + dot count from atomDensity                               |
+| Bond midpoint glow        | ✅     | Opacity from EHT bond order magnitude                                   |
+| Molecule selection        | ✅     | Tap=cluster, double-tap=atom, convex hull outline                       |
+| Throw on release          | ✅     | Pointer velocity impulse, mass-weighted                                 |
+| Element palette           | ✅     | The Place tool's palette: 16 elements, charge, a place-at-centre button |
+| Wasm physics kernel       | ✅     | Rust/Wasm, CLI + browser identical physics                              |
+| Rust scene catalog        | ✅     | All 11 scenes as SMILES recipes in scenes.rs, no xyz                    |
+| Seed-deterministic layout | ✅     | grid_fill + pack_fill, same output CLI and browser                      |
+| Validation suite          | ✅     | 11/11 passing, `npm run validate`                                       |
+| Scripted reactions        | ⚠️     | Cutscenes, not emergent — Step 8                                        |
+| Emergent bonding          | ⚠️     | Distance threshold — EHT energy surface in Step 5                       |
+| 3D coordinates            | ❌     | Step 9                                                                  |
+| Rust/Wasm kernel          | ✅     | Done                                                                    |
+| WebGPU renderer           | ❌     | Step 7                                                                  |
 
 ---
 
@@ -374,24 +389,24 @@ wasm-kernel/src/
 
 16 elements currently in simulation:
 
-| Symbol | Name | Unlocks |
-|---|---|---|
-| H, ²D | Hydrogen / Deuterium | H₂, HF, H₂O, acids, isotope inertia |
-| C | Carbon | CH₄, CO₂, organic chemistry |
-| N | Nitrogen | N₂, NH₃, Haber process |
-| O | Oxygen | H₂O, O₂, combustion, rust |
-| F | Fluorine | HF, NaF, strongest covalent bond |
-| Na | Sodium | NaCl, Na+H₂O displacement |
-| Mg | Magnesium | MgO bright combustion |
-| P | Phosphorus | ATP, DNA backbone |
-| S | Sulfur | SO₂ acid rain, H₂S |
-| Cl | Chlorine | HCl, NaCl, Cl₂ |
-| Ar | Argon | Noble gas vdW clustering |
-| K | Potassium | K+H₂O (more violent than Na) |
-| Ca | Calcium | CaCO₃ decomposition |
-| Fe | Iron | Rust, Haber catalyst |
-| Br | Bromine | HBr, flame retardants |
-| I | Iodine | I₂ sublimation, iodine clock |
+| Symbol | Name                 | Unlocks                             |
+| ------ | -------------------- | ----------------------------------- |
+| H, ²D  | Hydrogen / Deuterium | H₂, HF, H₂O, acids, isotope inertia |
+| C      | Carbon               | CH₄, CO₂, organic chemistry         |
+| N      | Nitrogen             | N₂, NH₃, Haber process              |
+| O      | Oxygen               | H₂O, O₂, combustion, rust           |
+| F      | Fluorine             | HF, NaF, strongest covalent bond    |
+| Na     | Sodium               | NaCl, Na+H₂O displacement           |
+| Mg     | Magnesium            | MgO bright combustion               |
+| P      | Phosphorus           | ATP, DNA backbone                   |
+| S      | Sulfur               | SO₂ acid rain, H₂S                  |
+| Cl     | Chlorine             | HCl, NaCl, Cl₂                      |
+| Ar     | Argon                | Noble gas vdW clustering            |
+| K      | Potassium            | K+H₂O (more violent than Na)        |
+| Ca     | Calcium              | CaCO₃ decomposition                 |
+| Fe     | Iron                 | Rust, Haber catalyst                |
+| Br     | Bromine              | HBr, flame retardants               |
+| I      | Iodine               | I₂ sublimation, iodine clock        |
 
 ---
 
@@ -410,7 +425,7 @@ wasm-kernel/src/
 
 See `docs/clearstack/` for the full Clearstack spec this project follows.
 
-The physics references are in `docs/`. Start with [physics-engine.md](docs/physics-engine.md) for the force field and the integrator. [physics-subatomic-composition.md](docs/physics-subatomic-composition.md) covers each atom's protons, neutrons and electrons, the nuclide tables and the composition clouds. [physics-subatomic-decay.md](docs/physics-subatomic-decay.md) covers radioactive decay, the Decay_Clock, the particle transport and the energy ledger, and [physics-subatomic-capture.md](docs/physics-subatomic-capture.md) covers neutron and proton capture, the Coulomb barrier and the particle tracks. [physics-subatomic-analysis.md](docs/physics-subatomic-analysis.md) covers placing any element by its proton count, the Decay_Speed_Control, the superheavy α chain and the Radiation_Analysis panel, and [physics-subatomic-sound.md](docs/physics-subatomic-sound.md) covers the radiation, decay and transmutation sounds and their review clips.
+The physics references are in `docs/`. Start with [physics-engine.md](docs/physics-engine.md) for the force field and the integrator. [physics-subatomic-composition.md](docs/physics-subatomic-composition.md) covers each atom's protons, neutrons and electrons, the nuclide tables and the composition clouds. [physics-subatomic-decay.md](docs/physics-subatomic-decay.md) covers radioactive decay, the Decay_Clock, the particle transport and the energy ledger, and [physics-subatomic-capture.md](docs/physics-subatomic-capture.md) covers neutron and proton capture, the Coulomb barrier and the particle tracks. [physics-subatomic-analysis.md](docs/physics-subatomic-analysis.md) covers placing any element by its proton count, the Decay_Speed_Control, the superheavy α chain and the Radiation_Analysis panel, and [physics-subatomic-sound.md](docs/physics-subatomic-sound.md) covers the radiation, decay and transmutation sounds and their review clips. [physics-subatomic-spectra.md](docs/physics-subatomic-spectra.md) covers electronic spectra and photon interactions, and [physics-subatomic-xray.md](docs/physics-subatomic-xray.md) covers electron stopping, characteristic lines, bremsstrahlung and the X-ray tube.
 
 ---
 
