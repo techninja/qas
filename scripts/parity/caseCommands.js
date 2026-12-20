@@ -3,7 +3,7 @@
  * Req 13.4, 13.5). A case command is a Sim_Worker message with an
  * `atFrame`: `bath`, `gamma`, `config`, `spark`, `trap`, `impulse`,
  * `tickle`, `subatomic`, `decayScale`, `crossSectionScale`, `rangeScale`,
- * `particle`, `emitPhoton`, `emitNucleon`, `addAtom` (the worker's `addAtomZ`) or
+ * `particle`, `emitPhoton`, `emitElectron`, `emitNucleon`, `addAtom` (the worker's `addAtomZ`) or
  * `sceneBeam`.
  *
  * Trap and Impulse Commands name their atoms twice, from one choice of the
@@ -45,6 +45,9 @@
  *   case/CLI: { atFrame, type: 'emitPhoton', x, …, dz, wavelength }  (task 5.12)
  *   worker:   ['emitPhoton', { x, …, wavelength }]       → the id or reason
  *   Wasm:     wasm_emit_photon(x, …, wavelength)         → the id or −code
+ *   case/CLI: { atFrame, type: 'emitElectron', x, …, dz, ke }  (task 7.3)
+ *   worker:   ['emitElectron', { x, …, ke }]              → the id or reason
+ *   Wasm:     wasm_emit_electron(x, …, ke)                → the id or −code
  *   case/CLI: { atFrame, type: 'emitNucleon', kind, x, …, dz, spectrum, ke, count }  (task 3.32)
  *   worker:   ['emitNucleon', { kind, x, …, count }]     → the number spawned or the reason
  *   Wasm:     wasm_emit_nucleon(code, x, …, spectrum code, ke, count) → the number or −code
@@ -56,26 +59,27 @@
  * The raw Wasm_Build leg, `wasmApply`, is `caseCommandsWasm.js`.
  * @module scripts/parity/caseCommands
  */
-import { placedId } from './addAtoms.js';
+import { placedId } from "./addAtoms.js";
 
 /** The damping of a damped case trap, or nothing. */
 export const damping = (m) => (m.c === undefined ? [] : [m.c, m.vx, m.vy]);
 
 /** True for a trap clear (`slot: -1`). */
-export const isClear = (m) => m.type === 'trap' && m.slot === -1;
+export const isClear = (m) => m.type === "trap" && m.slot === -1;
 
 /**
  * True when the worker reply to `m` must be `true`: a trap set or update on
  * active atoms, or an impulse (the generator targets only active slots).
  */
-export const expectsApplied = (m) => (m.type === 'trap' && !isClear(m)) || m.type === 'impulse';
+export const expectsApplied = (m) =>
+  (m.type === "trap" && !isClear(m)) || m.type === "impulse";
 
 /** Commands_File entry (`qas_sim --commands`) of case command `m`, atoms by kernel slot. */
 export function cliCommand(m) {
   const { atFrame, type } = m;
   if (isClear(m)) return { atFrame, type, trapId: m.trapId, slot: -1 };
   const who = m.slots ? { slots: m.slots } : { slot: m.slot };
-  if (type === 'trap') {
+  if (type === "trap") {
     const [c, vtx, vty] = damping(m);
     const damp = c === undefined ? {} : { c, vtx, vty };
     return {
@@ -90,9 +94,10 @@ export function cliCommand(m) {
       ...damp,
     };
   }
-  if (type === 'impulse') return { atFrame, type, ...who, dvx: m.dvx, dvy: m.dvy };
-  if (type === 'tickle') return { atFrame, type, slot: m.slot, op: m.op };
-  if (type === 'addAtom') return { ...m, atom: undefined }; // task 13.3: the entry as is
+  if (type === "impulse")
+    return { atFrame, type, ...who, dvx: m.dvx, dvy: m.dvy };
+  if (type === "tickle") return { atFrame, type, slot: m.slot, op: m.op };
+  if (type === "addAtom") return { ...m, atom: undefined }; // task 13.3: the entry as is
   return m;
 }
 
@@ -103,9 +108,11 @@ export function cliCommand(m) {
 export function workerCommand(m, idBase) {
   const { atFrame, type, slot, slots, atom, atoms, ...args } = m;
   if (isClear(m)) return [type, { trapId: m.trapId, id: -1 }];
-  if (type === 'tickle') return [type, { id: idBase + atom, op: m.op }];
-  if (type === 'addAtom') return ['addAtomZ', { ...args, id: placedId(m) }]; // task 13.3
-  if (type !== 'trap' && type !== 'impulse') return [type, args];
-  const who = atoms ? { ids: atoms.map((i) => idBase + i) } : { id: idBase + atom };
+  if (type === "tickle") return [type, { id: idBase + atom, op: m.op }];
+  if (type === "addAtom") return ["addAtomZ", { ...args, id: placedId(m) }]; // task 13.3
+  if (type !== "trap" && type !== "impulse") return [type, args];
+  const who = atoms
+    ? { ids: atoms.map((i) => idBase + i) }
+    : { id: idBase + atom };
   return [type, { ...args, ...who }];
 }

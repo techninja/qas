@@ -14,12 +14,25 @@
  * or α: the CLI `BORN` lines, `get_born_atoms`, the worker's `bornAtoms`.
  * @module scripts/parity/particles
  */
-import { PARTICLE_KINDS, PARTICLE_STRIDE } from '../../src/sim/simProtocolLayout.js';
-import { chunkRows } from './rows.js';
-import { BEAMS, beamArg, wasmBeam } from './beams.js';
-import { SWITCHES, switchOpts } from './sceneBeams.js';
-export * from './particlesCompare.js';
-const P = (kind, x, y, z, dx, dy, dz, ke) => ({ type: 'particle', kind, x, y, z, dx, dy, dz, ke });
+import {
+  PARTICLE_KINDS,
+  PARTICLE_STRIDE,
+} from "../../src/sim/simProtocolLayout.js";
+import { chunkRows } from "./rows.js";
+import { BEAMS, beamArg, wasmBeam } from "./beams.js";
+import { SWITCHES, switchOpts } from "./sceneBeams.js";
+export * from "./particlesCompare.js";
+const P = (kind, x, y, z, dx, dy, dz, ke) => ({
+  type: "particle",
+  kind,
+  x,
+  y,
+  z,
+  dx,
+  dy,
+  dz,
+  ke,
+});
 /**
  * The spawns of a layer-on parity run as [fraction of the run, spawn], in a
  * box of at least 2000 × 1200 × 400 pm (atom_builder's): a thermal neutron
@@ -48,23 +61,26 @@ const P = (kind, x, y, z, dx, dy, dz, ke) => ({ type: 'particle', kind, x, y, z,
  * Task 3.32 appends the beams of `beams.js` (`--beam`), task 15.5 the switches of `sceneBeams.js`.
  */
 const SPAWNS = [
-  [1 / 16, P('neutron', 400, 1000, 0, 1, 0.2, 0, 2.53e-5)],
-  [3 / 16, P('photon', 700, 450, 0, 1, -1, 0.3, 661.657)],
-  [5 / 16, P('alpha', 836.08, 780, 0, 0.2, 0.1, 1, 5000)],
-  [7 / 16, P('electron', 1500, 300, 50, -1, 0.4, 0, 100)],
-  [9 / 16, P('proton', 1990, 600, 0, 1, 0, 0.1, 1e-3)],
-  [11 / 16, P('positron', 10, 10, 10, 1, 1, 1, 250)],
-  [13 / 16, P('proton', 1700, 200, 0, 0.6, 0.8, 0, 2.53e-5)],
-  [0, P('alpha', 600, 380, 0, 1, 0, 0, 5000)],
-  [13 / 16, P('electron', 1650, 200, 0, 1, 0, 0, 1e-3), 1],
-  [0, P('neutron', 999.8, 377.2, -0.4, 1, 0, 0, 2.53e-5)],
-  [0, P('proton', 1352, 450, -150, 0, 0, 1, 2e4)],
-  [15 / 16, P('positron', 300, 900, 0, 0.3, -1, 0.2, 20)],
+  [1 / 16, P("neutron", 400, 1000, 0, 1, 0.2, 0, 2.53e-5)],
+  [3 / 16, P("photon", 700, 450, 0, 1, -1, 0.3, 661.657)],
+  [5 / 16, P("alpha", 836.08, 780, 0, 0.2, 0.1, 1, 5000)],
+  [7 / 16, P("electron", 1500, 300, 50, -1, 0.4, 0, 100)],
+  [9 / 16, P("proton", 1990, 600, 0, 1, 0, 0.1, 1e-3)],
+  [11 / 16, P("positron", 10, 10, 10, 1, 1, 1, 250)],
+  [13 / 16, P("proton", 1700, 200, 0, 0.6, 0.8, 0, 2.53e-5)],
+  [0, P("alpha", 600, 380, 0, 1, 0, 0, 5000)],
+  [13 / 16, P("electron", 1650, 200, 0, 1, 0, 0, 1e-3), 1],
+  [0, P("neutron", 999.8, 377.2, -0.4, 1, 0, 0, 2.53e-5)],
+  [0, P("proton", 1352, 450, -150, 0, 0, 1, 2e4)],
+  [15 / 16, P("positron", 300, 900, 0, 0.3, -1, 0.2, 20)],
 ];
 /** The spawn script of a run of `frames` frames. @param {number} frames */
 export const particleScript = (frames) =>
   [...SPAWNS, ...BEAMS, ...SWITCHES].map(([f, s, after = 0]) => ({
-    atFrame: Math.min(frames - 1, Math.floor(Number(f) * frames) + Number(after)),
+    atFrame: Math.min(
+      frames - 1,
+      Math.floor(Number(f) * frames) + Number(after),
+    ),
     ...s,
   }));
 /** `--particle` value of spawn `s`. */
@@ -75,7 +91,9 @@ export const particleArg = (s) =>
 export const cliParticleArgs = (/** @type {any[]} */ spawns) => ['--particles', '--tracks', '--births', '--photolysis', ...spawns.flatMap((s) => (s.type === 'particle' ? ['--particle', particleArg(s)] : s.type === 'sceneBeam' ? switchOpts(s) : ['--beam', beamArg(s)]))];
 /** Spawn `s` in the raw Wasm_Build: a particle/photon id or −code; a beam's count spawned (`wasmBeam`); a switch's `wasm_scene_beam`. */
 // prettier-ignore
-export const wasmSpawn = (w, s) => (s.type === 'emitPhoton' ? w.wasm_emit_photon(s.x, s.y, s.z, s.dx, s.dy, s.dz, s.wavelength ?? s.wl) : s.type === 'emitNucleon' ? wasmBeam(w, s) : s.type === 'sceneBeam' ? w.wasm_scene_beam(s.on) : w.wasm_spawn_particle(PARTICLE_KINDS.indexOf(s.kind), s.x, s.y, s.z, s.dx, s.dy, s.dz, s.ke));
+export const wasmSpawn = (w, s) => (s.type === 'emitPhoton' ? w.wasm_emit_photon(s.x, s.y, s.z, s.dx, s.dy, s.dz, s.wavelength ?? s.wl) : s.type === 'emitElectron' ? w.wasm_emit_electron(s.x, s.y, s.z, s.dx, s.dy, s.dz, s.ke) : s.type === 'emitNucleon' ? wasmBeam(w, s) : s.type === 'sceneBeam' ? w.wasm_scene_beam(s.on) : w.wasm_spawn_particle(PARTICLE_KINDS.indexOf(s.kind), s.x, s.y, s.z, s.dx, s.dy, s.dz, s.ke));
 /** Rows of one read at `frame` (`get_particles` or the worker's `particles`). */
-export const particleRows = (/** @type {number} */ frame, /** @type {ArrayLike<number>} */ flat) =>
-  chunkRows(flat ?? [], PARTICLE_STRIDE).map((r) => [frame, ...r]);
+export const particleRows = (
+  /** @type {number} */ frame,
+  /** @type {ArrayLike<number>} */ flat,
+) => chunkRows(flat ?? [], PARTICLE_STRIDE).map((r) => [frame, ...r]);

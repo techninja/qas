@@ -5,9 +5,9 @@
  * are `perfStats.js`, re-exported. No browser, no I/O.
  * @module scripts/perf/perfBudgets
  */
-import { median, r1 } from './perfStats.js';
+import { median, r1 } from "./perfStats.js";
 
-export { median, percentile, reflectAfter, summarize } from './perfStats.js';
+export { median, percentile, reflectAfter, summarize } from "./perfStats.js";
 
 /** One animation frame at the 60 Hz Reference_Device display, ms. */
 export const FRAME_MS = 1000 / 60;
@@ -21,11 +21,12 @@ export const ISOLATION_TOLERANCE = 0.05;
  * with. The host machine, CPU and GPU are recorded with every result.
  */
 export const REFERENCE = {
-  browser: 'Playwright Chromium, headless',
+  browser: "Playwright Chromium, headless",
   viewport: { width: 1024, height: 768 },
   deviceScaleFactor: 1,
-  scenes: { light: 'knallgas_3d', heavy: 'water_liquid' },
+  scenes: { light: "knallgas_3d", heavy: "water_liquid" },
   fps: { light: 60, heavy: 30 },
+  subatomicFps: { light: 57, heavy: 28.5 },
   slowRenderMs: 50,
 };
 
@@ -63,8 +64,8 @@ export function checkFps(m, target, req) {
     `fps.${m.scene}`,
     req,
     label,
-    'fps',
-    '>=',
+    "fps",
+    ">=",
     target,
     m.renderFps,
     m.renderFps >= floor,
@@ -82,21 +83,22 @@ export function checkFps(m, target, req) {
 export function checkIsolation({ speed, slowMs, base, slowed }) {
   const delta =
     base.simStepsPerSec > 0
-      ? (100 * Math.abs(slowed.simStepsPerSec - base.simStepsPerSec)) / base.simStepsPerSec
+      ? (100 * Math.abs(slowed.simStepsPerSec - base.simStepsPerSec)) /
+        base.simStepsPerSec
       : null;
   const took = slowed.renderFps <= base.renderFps / 2;
   const note =
     `sim ${base.simStepsPerSec} → ${slowed.simStepsPerSec} steps/s while render ` +
     `${base.renderFps} → ${slowed.renderFps} fps (${slowMs} ms busy-wait per frame)` +
-    (took ? '' : '; the renderer did not slow down, so the check is void');
+    (took ? "" : "; the renderer did not slow down, so the check is void");
   const ok = delta != null && took && delta <= ISOLATION_TOLERANCE * 100;
-  const label = `sim isolation at ${speed === 'max' ? 'max' : `${speed}×`} speed, |Δ steps/s|`;
+  const label = `sim isolation at ${speed === "max" ? "max" : `${speed}×`} speed, |Δ steps/s|`;
   return row(
     `isolation.${speed}`,
-    '18.4',
+    "18.4",
     label,
-    '%',
-    '<=',
+    "%",
+    "<=",
     ISOLATION_TOLERANCE * 100,
     r1(delta),
     ok,
@@ -115,17 +117,17 @@ export function checkLatency(id, label, unit, target, values, ms = []) {
   const max = values.length ? Math.max(...values) : null;
   const msNote = ms.length
     ? `; end to end median ${r1(median(ms))} ms, max ${r1(Math.max(...ms))} ms`
-    : '';
-  const u = unit === 'frames' && max === 1 ? 'frame' : unit;
+    : "";
+  const u = unit === "frames" && max === 1 ? "frame" : unit;
   const note = values.length
     ? `${values.length} trials, max ${r1(max)} ${u}${msNote}`
-    : 'not measured: no trial produced a sample';
+    : "not measured: no trial produced a sample";
   return row(
     `latency.${id}`,
-    '18.5',
+    "18.5",
     label,
     unit,
-    '<=',
+    "<=",
     r1(target),
     r1(med),
     med != null && med <= target,
