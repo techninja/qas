@@ -4,15 +4,15 @@
  * The wasm_bindgen API is only compiled for wasm32 targets.
  */
 
+pub mod layout;
 pub mod physics;
 pub mod scenes;
-pub mod layout;
 
 #[cfg(target_arch = "wasm32")]
 mod wasm_api {
     use super::physics::*;
-    use wasm_bindgen::prelude::*;
     use std::cell::RefCell;
+    use wasm_bindgen::prelude::*;
 
     thread_local! {
         static STATE: RefCell<State> = RefCell::new(State::new());
@@ -70,8 +70,16 @@ mod wasm_api {
             let op = composition_api::Op::from_code(op)?;
             let (z, n, h) = composition_api::unbound_hint(st, slot as usize, op)?;
             let (l, b) = (h.listed, h.bound);
-            Some(vec![z as f64, n as f64, l.0 as f64, l.1 as f64, b.0 as f64, b.1 as f64, h.nearest as f64,
-                      h.sheds as f64])
+            Some(vec![
+                z as f64,
+                n as f64,
+                l.0 as f64,
+                l.1 as f64,
+                b.0 as f64,
+                b.1 as f64,
+                h.nearest as f64,
+                h.sheds as f64,
+            ])
         };
         STATE.with(|s| hint(&s.borrow()).unwrap_or_default())
     }
@@ -133,7 +141,10 @@ mod wasm_api {
     /// nothing.
     #[wasm_bindgen]
     pub fn wasm_decay_shortest() -> Vec<f64> {
-        STATE.with(|s| decay::shortest(&s.borrow()).map_or_else(|| vec![0.0, -1.0, 0.0], |x| x.record().to_vec()))
+        STATE.with(|s| {
+            decay::shortest(&s.borrow())
+                .map_or_else(|| vec![0.0, -1.0, 0.0], |x| x.record().to_vec())
+        })
     }
     /// The last frame's Interaction_Events (subatomic task 3.9, Req 12.5,
     /// 12.6, 13.4, 13.5), `interact::IX_STRIDE` (15) f64 each: `[frame, type,
@@ -188,9 +199,19 @@ mod wasm_api {
         STATE.with(|s| {
             let st = s.borrow();
             let c = st.capture.stats;
-            let mut v = vec![st.xs_scale, c.captured as f64, c.encounters as f64, c.other_channel as f64,
-                             c.limit as f64, c.breakups as f64, c.capped as f64, c.unspawned as f64,
-                             c.overflow as f64, c.protons as f64, c.below_barrier as f64];
+            let mut v = vec![
+                st.xs_scale,
+                c.captured as f64,
+                c.encounters as f64,
+                c.other_channel as f64,
+                c.limit as f64,
+                c.breakups as f64,
+                c.capped as f64,
+                c.unspawned as f64,
+                c.overflow as f64,
+                c.protons as f64,
+                c.below_barrier as f64,
+            ];
             v.extend_from_slice(&st.capture.last);
             v
         })
@@ -231,8 +252,42 @@ mod wasm_api {
     /// 6 buffer full (dropped and counted in the ledger's `particle_overflow`).
     #[wasm_bindgen]
     #[allow(clippy::too_many_arguments)]
-    pub fn wasm_spawn_particle(kind: u8, x: f64, y: f64, z: f64, dx: f64, dy: f64, dz: f64, ke_kev: f64) -> f64 {
-        STATE.with(|s| particles::inject_code(&mut s.borrow_mut(), kind, [x, y, z], [dx, dy, dz], ke_kev))
+    pub fn wasm_spawn_particle(
+        kind: u8,
+        x: f64,
+        y: f64,
+        z: f64,
+        dx: f64,
+        dy: f64,
+        dz: f64,
+        ke_kev: f64,
+    ) -> f64 {
+        STATE.with(|s| {
+            particles::inject_code(&mut s.borrow_mut(), kind, [x, y, z], [dx, dy, dz], ke_kev)
+        })
+    }
+    /// Emit one Photon_Source photon at (x, y, z) pm with the chosen vacuum
+    /// wavelength in nm (task 5.6, Req 17.2). A zero direction is a lamp:
+    /// the kernel chooses a deterministic keyed isotropic direction. A
+    /// non-zero direction is a laser aim. Returns the particle id or the
+    /// same negative refusal code as `wasm_spawn_particle`.
+    #[wasm_bindgen]
+    #[allow(clippy::too_many_arguments)]
+    pub fn wasm_emit_photon(
+        x: f64,
+        y: f64,
+        z: f64,
+        dx: f64,
+        dy: f64,
+        dz: f64,
+        wavelength_nm: f64,
+    ) -> f64 {
+        let e = particles::PhotonEmission {
+            pos: [x, y, z],
+            dir: [dx, dy, dz],
+            wavelength_nm,
+        };
+        STATE.with(|s| particles::emit_photon_code(&mut s.borrow_mut(), &e))
     }
     /// Emit a burst of `count` neutrons (kind 4) or protons (5) at (x, y, z)
     /// pm (subatomic task 3.32, Req 33.1–33.3; the CLI `--beam`, the worker
@@ -248,9 +303,29 @@ mod wasm_api {
     /// a mono energy not finite and > 0, 5 layer off.
     #[wasm_bindgen]
     #[allow(clippy::too_many_arguments)]
-    pub fn wasm_emit_nucleon(kind: u8, x: f64, y: f64, z: f64, dx: f64, dy: f64, dz: f64, spectrum: u8, ke_kev: f64,
-                             count: u32) -> f64 {
-        STATE.with(|s| beam::emit_code(&mut s.borrow_mut(), kind, [x, y, z], [dx, dy, dz], spectrum, ke_kev, count))
+    pub fn wasm_emit_nucleon(
+        kind: u8,
+        x: f64,
+        y: f64,
+        z: f64,
+        dx: f64,
+        dy: f64,
+        dz: f64,
+        spectrum: u8,
+        ke_kev: f64,
+        count: u32,
+    ) -> f64 {
+        STATE.with(|s| {
+            beam::emit_code(
+                &mut s.borrow_mut(),
+                kind,
+                [x, y, z],
+                [dx, dy, dz],
+                spectrum,
+                ke_kev,
+                count,
+            )
+        })
     }
     /// The Scene_Beam_Switch (subatomic task 15.5, Req 52.1–52.3;
     /// `beam::set_scene_beam`, the worker and Commands_File `sceneBeam`):
@@ -289,7 +364,10 @@ mod wasm_api {
     /// Sim_Worker reads the two blocks only when this is not 0.
     #[wasm_bindgen]
     pub fn wasm_track_len() -> u32 {
-        STATE.with(|s| { let t = &s.borrow().tracks; (t.n_verts + t.n_rays) as u32 })
+        STATE.with(|s| {
+            let t = &s.borrow().tracks;
+            (t.n_verts + t.n_rays) as u32
+        })
     }
     /// The last frame's Particle_Births (subatomic task 13.1, Req 44.3),
     /// `tracks::BIRTH_STRIDE` (6) f64 each: `[id, kind, ke_kev, x, y, z]`,
@@ -343,10 +421,24 @@ mod wasm_api {
     pub fn wasm_track_stats() -> Vec<f64> {
         STATE.with(|s| {
             let st = s.borrow();
-            let (t, p, ph) = (st.tracks.stats, st.particles.stats, st.tracks.photolysis_stats);
-            vec![st.range_scale, t.verts as f64, t.rays as f64, t.vert_overflow as f64, t.ray_overflow as f64,
-                 p.thermalised as f64, p.annihilated as f64, t.births as f64, t.birth_overflow as f64,
-                 ph.hits as f64, ph.overflow as f64]
+            let (t, p, ph) = (
+                st.tracks.stats,
+                st.particles.stats,
+                st.tracks.photolysis_stats,
+            );
+            vec![
+                st.range_scale,
+                t.verts as f64,
+                t.rays as f64,
+                t.vert_overflow as f64,
+                t.ray_overflow as f64,
+                p.thermalised as f64,
+                p.annihilated as f64,
+                t.births as f64,
+                t.birth_overflow as f64,
+                ph.hits as f64,
+                ph.overflow as f64,
+            ]
         })
     }
     /// Set the Range_Scale R_s (task 3.27, Req 34.2; the CLI
@@ -402,7 +494,9 @@ mod wasm_api {
     /// active config is then unchanged.
     #[wasm_bindgen]
     pub fn wasm_set_config(name: &str) -> Result<(), JsValue> {
-        STATE.with(|s| s.borrow_mut().set_config(name)).map_err(|m| JsValue::from_str(&m))
+        STATE
+            .with(|s| s.borrow_mut().set_config(name))
+            .map_err(|m| JsValue::from_str(&m))
     }
 
     /// Name of the active KernelConfig_Preset.
@@ -420,7 +514,10 @@ mod wasm_api {
     /// Bond_Reporter thresholds of the active preset as `[report_off, report_on]`.
     #[wasm_bindgen]
     pub fn wasm_get_report_thresholds() -> Vec<f64> {
-        STATE.with(|s| { let c = s.borrow().cfg; vec![c.report_off, c.report_on] })
+        STATE.with(|s| {
+            let c = s.borrow().cfg;
+            vec![c.report_off, c.report_on]
+        })
     }
 
     /// Load a built-in scene by id. Returns true on success; false for an
@@ -428,7 +525,9 @@ mod wasm_api {
     /// that needs more than the preset's kmax), which leaves the state empty.
     #[wasm_bindgen]
     pub fn wasm_load_scene(id: &str) -> bool {
-        STATE.with(|s| crate::scenes::load_scene_checked(&mut s.borrow_mut(), id, None)).is_ok()
+        STATE
+            .with(|s| crate::scenes::load_scene_checked(&mut s.borrow_mut(), id, None))
+            .is_ok()
     }
 
     /// Load a built-in scene by id with the layout seed `seed` instead of
@@ -436,7 +535,9 @@ mod wasm_api {
     /// `wasm_load_scene`).
     #[wasm_bindgen]
     pub fn wasm_load_scene_seeded(id: &str, seed: u64) -> bool {
-        STATE.with(|s| crate::scenes::load_scene_checked(&mut s.borrow_mut(), id, Some(seed))).is_ok()
+        STATE
+            .with(|s| crate::scenes::load_scene_checked(&mut s.borrow_mut(), id, Some(seed)))
+            .is_ok()
     }
 
     /// Return scene metadata JSON string (bath_temp, gamma, domain, ignition, n_atoms).
@@ -470,16 +571,23 @@ mod wasm_api {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
             let n = (data.len() / ANGLE_STRIDE).min(MAX_ANGLES);
-            for k in 0..(n * ANGLE_STRIDE) { st.angles[k] = data[k]; }
+            for k in 0..(n * ANGLE_STRIDE) {
+                st.angles[k] = data[k];
+            }
             st.n_angles = n;
         });
     }
 
     #[wasm_bindgen]
     pub fn wasm_add_atom(
-        x: f64, y: f64, z: f64,
-        vx: f64, vy: f64, vz: f64,
-        mass: f64, charge: f64,
+        x: f64,
+        y: f64,
+        z: f64,
+        vx: f64,
+        vy: f64,
+        vz: f64,
+        mass: f64,
+        charge: f64,
         el_idx: usize,
         t_eff: f64,
     ) -> usize {
@@ -490,7 +598,14 @@ mod wasm_api {
             // run, shared with the atoms the kernel makes from stopped
             // particles (subatomic task 3.21).
             let slot = atom_add::free_slot(&st).unwrap_or(0);
-            let a = atom_add::NewAtom { pos: [x, y, z], vel: [vx, vy, vz], mass, charge, el: el_idx, t_eff };
+            let a = atom_add::NewAtom {
+                pos: [x, y, z],
+                vel: [vx, vy, vz],
+                mass,
+                charge,
+                el: el_idx,
+                t_eff,
+            };
             atom_add::place(&mut st, slot, &a);
             slot
         })
@@ -509,26 +624,45 @@ mod wasm_api {
     /// slot. `wasm_add_atom` is unchanged.
     #[wasm_bindgen]
     pub fn wasm_add_atom_z(
-        x: f64, y: f64, z: f64,
-        vx: f64, vy: f64, vz: f64,
-        protons: u32, neutrons: i32, charge: i32,
+        x: f64,
+        y: f64,
+        z: f64,
+        vx: f64,
+        vy: f64,
+        vz: f64,
+        protons: u32,
+        neutrons: i32,
+        charge: i32,
         t_eff: f64,
     ) -> f64 {
-        let a = atom_add::NewAtomZ { pos: [x, y, z], vel: [vx, vy, vz], z: protons, n: neutrons, q: charge, t_eff };
-        STATE.with(|s| atom_add::place_z(&mut s.borrow_mut(), &a).map_or_else(|e| -(e.code() as f64), |slot| slot as f64))
+        let a = atom_add::NewAtomZ {
+            pos: [x, y, z],
+            vel: [vx, vy, vz],
+            z: protons,
+            n: neutrons,
+            q: charge,
+            t_eff,
+        };
+        STATE.with(|s| {
+            atom_add::place_z(&mut s.borrow_mut(), &a)
+                .map_or_else(|e| -(e.code() as f64), |slot| slot as f64)
+        })
     }
 
     #[wasm_bindgen]
     pub fn wasm_remove_atom(slot: usize) {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
-            if slot >= MAX_ATOMS { return; }
+            if slot >= MAX_ATOMS {
+                return;
+            }
             st.active[slot] = false;
             report::forget_atom(&mut st, slot);
-            // A reused slot must not inherit the removed atom's Trap or its
-            // queued Composition ops.
+            // A reused slot must not inherit the removed atom's Trap,
+            // queued Composition ops, or electronic excitation.
             traps::forget_atom(&mut st, slot);
             composition_api::forget_slot(&mut st, slot);
+            excitation::quench_slot(&mut st, slot);
             st.born[slot] = atom_add::NOT_BORN;
             st.rebuild_slots();
             st.formal_dirty = true;
@@ -541,7 +675,7 @@ mod wasm_api {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
             if slot < MAX_ATOMS && st.active[slot] {
-                st.atoms[slot*ATOM_STRIDE+10] = charge;
+                st.atoms[slot * ATOM_STRIDE + 10] = charge;
                 st.formal_dirty = true;
             }
         });
@@ -559,10 +693,10 @@ mod wasm_api {
                 st.drag_x = x;
                 st.drag_y = y;
                 if slot < MAX_ATOMS && st.active[slot] {
-                    st.atoms[slot*ATOM_STRIDE  ] = x;
-                    st.atoms[slot*ATOM_STRIDE+1] = y;
-                    st.atoms[slot*ATOM_STRIDE+3] = 0.0;
-                    st.atoms[slot*ATOM_STRIDE+4] = 0.0;
+                    st.atoms[slot * ATOM_STRIDE] = x;
+                    st.atoms[slot * ATOM_STRIDE + 1] = y;
+                    st.atoms[slot * ATOM_STRIDE + 3] = 0.0;
+                    st.atoms[slot * ATOM_STRIDE + 4] = 0.0;
                 }
             }
         });
@@ -572,8 +706,10 @@ mod wasm_api {
     pub fn wasm_set_bounds(width_pm: f64, height_pm: f64, pad_pm: f64, depth_pm: f64) {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
-            st.width_pm = width_pm; st.height_pm = height_pm;
-            st.pad_pm = pad_pm;     st.depth_pm = depth_pm;
+            st.width_pm = width_pm;
+            st.height_pm = height_pm;
+            st.pad_pm = pad_pm;
+            st.depth_pm = depth_pm;
         });
     }
 
@@ -634,21 +770,43 @@ mod wasm_api {
     /// exactly as before. A negative or non-finite damping value is rejected.
     #[wasm_bindgen]
     #[allow(clippy::too_many_arguments)]
-    pub fn wasm_set_trap(trap_id: u32, slot: i32, k: f64, cap: f64, tx: f64, ty: f64,
-                         c: Option<f64>, vtx: Option<f64>, vty: Option<f64>) -> bool {
+    pub fn wasm_set_trap(
+        trap_id: u32,
+        slot: i32,
+        k: f64,
+        cap: f64,
+        tx: f64,
+        ty: f64,
+        c: Option<f64>,
+        vtx: Option<f64>,
+        vty: Option<f64>,
+    ) -> bool {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
             if slot < 0 {
                 clear_trap(&mut st, trap_id as usize);
                 return false;
             }
-            set_trap_damped(&mut st, trap_id as usize, slot as usize, k, cap, tx, ty, damping(c, vtx, vty))
+            set_trap_damped(
+                &mut st,
+                trap_id as usize,
+                slot as usize,
+                k,
+                cap,
+                tx,
+                ty,
+                damping(c, vtx, vty),
+            )
         })
     }
 
     /// The optional damping arguments of the trap exports, absent ones 0.
     fn damping(c: Option<f64>, vtx: Option<f64>, vty: Option<f64>) -> Damping {
-        Damping { c: c.unwrap_or(0.0), vtx: vtx.unwrap_or(0.0), vty: vty.unwrap_or(0.0) }
+        Damping {
+            c: c.unwrap_or(0.0),
+            vtx: vtx.unwrap_or(0.0),
+            vty: vty.unwrap_or(0.0),
+        }
     }
 
     /// Set or update group Trap `trap_id` on the atoms `member_slots` (a
@@ -661,11 +819,29 @@ mod wasm_api {
     /// `vtx`, `vty` damp the centre-of-mass velocity, as for `wasm_set_trap`.
     #[wasm_bindgen]
     #[allow(clippy::too_many_arguments)]
-    pub fn wasm_set_group_trap(trap_id: u32, member_slots: &[u32], k: f64, cap: f64,
-                               tx: f64, ty: f64, c: Option<f64>, vtx: Option<f64>,
-                               vty: Option<f64>) -> bool {
-        STATE.with(|s| set_group_trap_damped(&mut s.borrow_mut(), trap_id as usize, member_slots, k, cap,
-                                             tx, ty, damping(c, vtx, vty)))
+    pub fn wasm_set_group_trap(
+        trap_id: u32,
+        member_slots: &[u32],
+        k: f64,
+        cap: f64,
+        tx: f64,
+        ty: f64,
+        c: Option<f64>,
+        vtx: Option<f64>,
+        vty: Option<f64>,
+    ) -> bool {
+        STATE.with(|s| {
+            set_group_trap_damped(
+                &mut s.borrow_mut(),
+                trap_id as usize,
+                member_slots,
+                k,
+                cap,
+                tx,
+                ty,
+                damping(c, vtx, vty),
+            )
+        })
     }
 
     /// Clear Trap `trap_id` (single or group). The atoms keep their position
@@ -698,7 +874,10 @@ mod wasm_api {
     pub fn wasm_fire_ignition() -> bool {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
-            let def = match st.scene_id.and_then(crate::scenes::find_scene) { Some(d) => d, None => return false };
+            let def = match st.scene_id.and_then(crate::scenes::find_scene) {
+                Some(d) => d,
+                None => return false,
+            };
             def.fire_ignition(&mut st, None);
             true
         })
@@ -751,8 +930,12 @@ mod wasm_api {
             let mut out = vec![0.0f64; st.n_atoms * 6];
             for (si, &i) in st.slots.iter().enumerate() {
                 let b = i * ATOM_STRIDE;
-                out[si*6  ] = st.atoms[b  ]; out[si*6+1] = st.atoms[b+1]; out[si*6+2] = st.atoms[b+2];
-                out[si*6+3] = st.atoms[b+3]; out[si*6+4] = st.atoms[b+4]; out[si*6+5] = st.atoms[b+5];
+                out[si * 6] = st.atoms[b];
+                out[si * 6 + 1] = st.atoms[b + 1];
+                out[si * 6 + 2] = st.atoms[b + 2];
+                out[si * 6 + 3] = st.atoms[b + 3];
+                out[si * 6 + 4] = st.atoms[b + 4];
+                out[si * 6 + 5] = st.atoms[b + 5];
             }
             out
         })
@@ -769,13 +952,17 @@ mod wasm_api {
             let st = s.borrow();
             let mut out = Vec::new();
             for b in 0..st.n_bonds {
-                if st.bonds[b*BOND_STRIDE+6] < 0.5 { continue; }
-                if st.bonds[b*BOND_STRIDE+5] < 0.5 { continue; }
-                out.push(st.bonds[b*BOND_STRIDE  ]);
-                out.push(st.bonds[b*BOND_STRIDE+1]);
-                out.push(st.bonds[b*BOND_STRIDE+2]);
-                out.push(st.bonds[b*BOND_STRIDE+3]);
-                out.push(st.bonds[b*BOND_STRIDE+4]);
+                if st.bonds[b * BOND_STRIDE + 6] < 0.5 {
+                    continue;
+                }
+                if st.bonds[b * BOND_STRIDE + 5] < 0.5 {
+                    continue;
+                }
+                out.push(st.bonds[b * BOND_STRIDE]);
+                out.push(st.bonds[b * BOND_STRIDE + 1]);
+                out.push(st.bonds[b * BOND_STRIDE + 2]);
+                out.push(st.bonds[b * BOND_STRIDE + 3]);
+                out.push(st.bonds[b * BOND_STRIDE + 4]);
             }
             out
         })
@@ -785,20 +972,26 @@ mod wasm_api {
     pub fn wasm_seed_bond(slot_i: usize, slot_j: usize, de: f64, r0: f64, alpha: f64) {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
-            let ei = st.el_idx[slot_i]; let ej = st.el_idx[slot_j];
+            let ei = st.el_idx[slot_i];
+            let ej = st.el_idx[slot_j];
             let (de, r0, alpha) = st.effective_bond(ei, ej, de, r0, alpha);
             report::seed_bond(&mut st, slot_i, slot_j, de, r0, alpha);
             // Write Morse override if params differ from pair_table defaults
             let (de_pt, r0_pt, al_pt, _, _, _, _) = pair_params(&st, ei, ej);
-            if (de - de_pt).abs() > 0.5 || (r0 - r0_pt).abs() > 0.5 || (alpha - al_pt).abs() > 0.001 {
+            if (de - de_pt).abs() > 0.5 || (r0 - r0_pt).abs() > 0.5 || (alpha - al_pt).abs() > 0.001
+            {
                 let k = st.n_morse_seed;
                 if k < MAX_BONDS {
-                    let (a, bb) = if slot_i < slot_j { (slot_i, slot_j) } else { (slot_j, slot_i) };
-                    st.morse_seed[k*MORSE_SEED_STRIDE  ] = a as f64;
-                    st.morse_seed[k*MORSE_SEED_STRIDE+1] = bb as f64;
-                    st.morse_seed[k*MORSE_SEED_STRIDE+2] = de;
-                    st.morse_seed[k*MORSE_SEED_STRIDE+3] = r0;
-                    st.morse_seed[k*MORSE_SEED_STRIDE+4] = alpha;
+                    let (a, bb) = if slot_i < slot_j {
+                        (slot_i, slot_j)
+                    } else {
+                        (slot_j, slot_i)
+                    };
+                    st.morse_seed[k * MORSE_SEED_STRIDE] = a as f64;
+                    st.morse_seed[k * MORSE_SEED_STRIDE + 1] = bb as f64;
+                    st.morse_seed[k * MORSE_SEED_STRIDE + 2] = de;
+                    st.morse_seed[k * MORSE_SEED_STRIDE + 3] = r0;
+                    st.morse_seed[k * MORSE_SEED_STRIDE + 4] = alpha;
                     st.n_morse_seed += 1;
                 }
             }
@@ -817,9 +1010,9 @@ mod wasm_api {
             let st = s.borrow();
             let mut out = vec![0.0f64; st.n_atoms * 3];
             for (si, &i) in st.slots.iter().enumerate() {
-                out[si*3  ] = st.atoms[i*ATOM_STRIDE+9];   // mass
-                out[si*3+1] = st.atoms[i*ATOM_STRIDE+10];  // charge
-                out[si*3+2] = st.el_idx[i] as f64;         // el_idx
+                out[si * 3] = st.atoms[i * ATOM_STRIDE + 9]; // mass
+                out[si * 3 + 1] = st.atoms[i * ATOM_STRIDE + 10]; // charge
+                out[si * 3 + 2] = st.el_idx[i] as f64; // el_idx
             }
             out
         })
@@ -847,7 +1040,10 @@ mod wasm_api {
         STATE.with(|s| {
             let st = s.borrow();
             let dirty = st.formal_dirty;
-            st.slots.iter().map(|&i| if dirty { f64::NAN } else { st.formal[i] as f64 }).collect()
+            st.slots
+                .iter()
+                .map(|&i| if dirty { f64::NAN } else { st.formal[i] as f64 })
+                .collect()
         })
     }
 }

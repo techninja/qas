@@ -483,6 +483,26 @@ export function wasm_emit_nucleon(kind, x, y, z, dx, dy, dz, spectrum, ke_kev, c
 }
 
 /**
+ * Emit one Photon_Source photon at (x, y, z) pm with the chosen vacuum
+ * wavelength in nm (task 5.6, Req 17.2). A zero direction is a lamp:
+ * the kernel chooses a deterministic keyed isotropic direction. A
+ * non-zero direction is a laser aim. Returns the particle id or the
+ * same negative refusal code as `wasm_spawn_particle`.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} z
+ * @param {number} dx
+ * @param {number} dy
+ * @param {number} dz
+ * @param {number} wavelength_nm
+ * @returns {number}
+ */
+export function wasm_emit_photon(x, y, z, dx, dy, dz, wavelength_nm) {
+    const ret = wasm.wasm_emit_photon(x, y, z, dx, dy, dz, wavelength_nm);
+    return ret;
+}
+
+/**
  * Fire the loaded built-in scene's own ignition through
  * `SceneDef::fire_ignition`, the same call as the CLI `--spark`/
  * `--spark-at` (Spark, Photolysis, or ThermalPulse). Returns false

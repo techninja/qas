@@ -173,14 +173,15 @@ fn a_photon_leaves_at_the_first_face_and_a_2d_domain_at_its_slab() {
 }
 
 /// Through the pipeline: particles that pass no atom closer than an
-/// ionising impact parameter (task 3.9) change no atom, every escape is
-/// booked to `escaped`, and the ledger sum stays that of the same run
+/// interaction impact parameter change no atom, every escape is booked to
+/// `escaped`, and the ledger sum stays that of the same run
 /// without them to the rounding of the rest-mass column (an α is
 /// 3.6·10¹¹ kJ/mol). The α starts at y = 1000 pm: from task 3.5's (700, 450)
 /// it passed the H₂ molecule at 24 pm and, since task 3.9, ionises it
 /// (`tests/particle_interact.rs`). The medium is off (task 3.27), so every
 /// charged particle reaches its diagonal; `tests/stopping.rs` books the
-/// slowing.
+/// slowing. The photon runs along y = 1100 pm, z = 180 pm, outside both
+/// the 100 pm Compton and 20 pm photoelectric radii added in Phase C.
 #[test]
 fn escapes_are_booked_and_the_ledger_sum_stays_closed() {
     let run = |with: bool| {
@@ -190,7 +191,7 @@ fn escapes_are_booked_and_the_ledger_sum_stays_closed() {
         let mut rows = Vec::new();
         for f in 0..30u64 {
             if with && f == 2 {
-                for s in [spawn(Kind::Photon, [700.0, 450.0, 0.0], [1.0, -1.0, 0.3], 661.657),
+                for s in [spawn(Kind::Photon, [700.0, 1100.0, 180.0], [1.0, 0.0, 0.0], 661.657),
                           spawn(Kind::Alpha, [700.0, 1000.0, 0.0], [0.2, 0.1, 1.0], 5000.0),
                           spawn(Kind::Electron, [1500.0, 300.0, 50.0], [-1.0, 0.4, 0.0], 100.0),
                           spawn(Kind::Positron, [10.0, 10.0, 10.0], [1.0, 1.0, 1.0], 250.0),

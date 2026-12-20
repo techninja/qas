@@ -262,6 +262,15 @@ export function wasm_decay_shortest(): Float64Array;
 export function wasm_emit_nucleon(kind: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, spectrum: number, ke_kev: number, count: number): number;
 
 /**
+ * Emit one Photon_Source photon at (x, y, z) pm with the chosen vacuum
+ * wavelength in nm (task 5.6, Req 17.2). A zero direction is a lamp:
+ * the kernel chooses a deterministic keyed isotropic direction. A
+ * non-zero direction is a laser aim. Returns the particle id or the
+ * same negative refusal code as `wasm_spawn_particle`.
+ */
+export function wasm_emit_photon(x: number, y: number, z: number, dx: number, dy: number, dz: number, wavelength_nm: number): number;
+
+/**
  * Fire the loaded built-in scene's own ignition through
  * `SceneDef::fire_ignition`, the same call as the CLI `--spark`/
  * `--spark-at` (Spark, Photolysis, or ThermalPulse). Returns false
@@ -612,6 +621,7 @@ export interface InitOutput {
     readonly wasm_decay_log: () => [number, number];
     readonly wasm_decay_shortest: () => [number, number];
     readonly wasm_emit_nucleon: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
+    readonly wasm_emit_photon: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly wasm_fire_ignition: () => number;
     readonly wasm_get_align: () => number;
     readonly wasm_get_bath_temp: () => number;

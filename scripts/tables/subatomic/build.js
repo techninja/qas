@@ -25,10 +25,12 @@
  * `capture.inc`; and the Stopping_Table (task 3.27, the NIST ESTAR, PSTAR
  * and ASTAR text output for dry air, POSTed, and the PDG air page):
  * `reference/stopping.subatomic.v1.json`, `stopping.inc` and
- * `src/data/stopping.js`. Exits 1 when a table fails its checks
- * (missing source or uncertainty, missing daughter, broken conservation,
- * tier disagreement, an EA sanity rule, a capture row that differs from its
- * page text), writing nothing.
+ * `src/data/stopping.js`; and the Spectral_Table (task 5.1, neutral-atom
+ * strong-line pages from the NIST Handbook, with hydrogen marked Rydberg):
+ * `reference/spectra.subatomic.v1.json` and `spectra.inc`. Exits 1 when a
+ * table fails its checks (missing source or required uncertainty, missing
+ * daughter, broken conservation, tier disagreement, an EA sanity rule, a
+ * capture row that differs from its page text), writing nothing.
  * @module scripts/tables/subatomic/build
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -47,6 +49,13 @@ import * as F from './sourcesFull.js';
 import { CAPTURE_JSON_PATH, fetchNcnr, ncnrCached } from './sourcesCapture.js';
 import { ION_JSON_PATH, fetchNist, nistCached } from './sourcesIon.js';
 import { STOPPING_JSON_PATH, fetchStopping, stoppingCached } from './sourcesStopping.js';
+import {
+  SPECTRA_JSON_PATH,
+  fetchSpectra,
+  spectraCached,
+} from './sourcesSpectra.js';
+import { spectraJsonFromSources, spectraOutputs } from './spectra.js';
+import { validateSpectra } from './spectraValidate.js';
 import { stoppingJsonFromSources, stoppingOutputs } from './stopping.js';
 import { validateStopping } from './stoppingValidate.js';
 import { validate } from './validate.js';
@@ -55,7 +64,13 @@ const refresh = process.argv.includes('--refresh');
 const names = new Set(sourceFiles().map((f) => f.file));
 const files = [...sourceFiles(), ...F.fullSourceFiles().filter((f) => !names.has(f.file))];
 if (offline) {
-  if (!cached(files.map((f) => f.file)) || !nistCached() || !ncnrCached() || !stoppingCached()) {
+  if (
+    !cached(files.map((f) => f.file)) ||
+    !nistCached() ||
+    !ncnrCached() ||
+    !stoppingCached() ||
+    !spectraCached()
+  ) {
     console.error('build: --offline but sources are not cached; run without --offline once');
     process.exit(1);
   }
@@ -64,6 +79,7 @@ if (offline) {
   fetchNist({ refresh });
   fetchNcnr({ refresh });
   fetchStopping({ refresh });
+  fetchSpectra({ refresh });
 }
 const doc = assemble(readSource, readManifest());
 const fullText = fullJsonFromSources(readSource, readManifest(), doc);
@@ -74,12 +90,15 @@ const capText = captureJsonFromSources(full);
 const cap = JSON.parse(capText);
 const stopText = stoppingJsonFromSources();
 const stop = JSON.parse(stopText);
+const spectraText = spectraJsonFromSources();
+const spectra = JSON.parse(spectraText);
 const errs = [
   ...validate(doc),
   ...validateFull(full, doc),
   ...validateIon(ion),
   ...validateCapture(cap, groundStateKeys(full)),
   ...validateStopping(stop),
+  ...validateSpectra(spectra),
 ];
 if (errs.length) {
   for (const e of errs) console.error(`  ✗ ${e}`);
@@ -101,6 +120,8 @@ writeFileSync(CAPTURE_JSON_PATH, capText);
 for (const [path, text] of captureOutputs(cap)) writeFileSync(path, text);
 writeFileSync(STOPPING_JSON_PATH, stopText);
 for (const [path, text] of stoppingOutputs(stop)) writeFileSync(path, text);
+writeFileSync(SPECTRA_JSON_PATH, spectraText);
+for (const [path, text] of spectraOutputs(spectra)) writeFileSync(path, text);
 const radioactive = doc.nuclides.filter((e) => !e.stable).length;
 console.log(
   `build: ${doc.nuclides.length} nuclides (${radioactive} radioactive) → ${JSON_PATH}, ${INC_PATH}, ${JS_PATH}`,
@@ -117,6 +138,9 @@ console.log(
 const q = stop.counts;
 console.log(
   `build: Stopping_Table ${q.electron} electron, ${q.proton} proton, ${q.alpha} alpha rows; Range_Scale default ${stop.range_scale.default} → ${STOPPING_JSON_PATH}, stopping.inc, src/data/stopping.js`,
+);
+console.log(
+  `build: Spectral_Table ${spectra.counts.elements} elements (${spectra.counts.lines} NIST lines; hydrogen Rydberg) → ${SPECTRA_JSON_PATH}, spectra.inc`,
 );
 console.log(
   `build: Full_Tier ${c.entries} nuclides (${c.ground_states} ground states, ${c.isomers} isomers, ${c.unbound} unbound, ${c.modes} modes) → ${F.FULL_JSON_PATH}, ${F.FULL_BIN_PATH} (${out.bin.length} B), ${F.FULL_INC_PATH}, ${F.FULL_PAGE_PATH}`,

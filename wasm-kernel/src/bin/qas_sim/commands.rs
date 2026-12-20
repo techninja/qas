@@ -172,7 +172,7 @@ use super::single::LoadedScene;
 use serde_json::Value;
 use wasm_kernel::physics::atom_add::{self, NewAtomZ};
 use wasm_kernel::physics::composition_api::{self, Op};
-use wasm_kernel::physics::particles::{self, Kind, Spawn};
+use wasm_kernel::physics::particles::{self, Kind, PhotonEmission, Spawn};
 use wasm_kernel::physics::beam::{self, Beam, Spectrum};
 use wasm_kernel::physics::*;
 
@@ -209,6 +209,8 @@ pub enum Command {
     RangeScale(f64),
     /// `wasm_spawn_particle(...)`: one Radiation_Particle (subatomic task 3.5).
     Particle(Spawn),
+    /// `wasm_emit_photon(...)`: one Photon_Source lamp/laser photon (task 5.6).
+    EmitPhoton(PhotonEmission),
     /// `wasm_emit_nucleon(...)`: a burst of neutrons or protons (subatomic task 3.32).
     Beam(Beam),
     /// `wasm_add_atom_z(...)`: one atom by proton count (Z_Placement, subatomic task 13.3).
@@ -303,6 +305,16 @@ fn particle(e: &Value, i: usize) -> Result<Spawn, String> {
     Ok(Spawn { kind, pos: v(["x", "y", "z"])?, dir: v(["dx", "dy", "dz"])?, ke_kev: num(e, "ke", i, any)? })
 }
 
+/// An `emitPhoton` entry: its position, laser direction (zero is an
+/// isotropic lamp) and positive vacuum wavelength in nm.
+fn photon(e: &Value, i: usize) -> Result<PhotonEmission, String> {
+    let any = |_: f64| true;
+    let v = |k: [&str; 3]| -> Result<[f64; 3], String> { Ok([num(e, k[0], i, any)?, num(e, k[1], i, any)?, num(e, k[2], i, any)?]) };
+    let wavelength_nm = if e.get("wavelength").is_some() { num(e, "wavelength", i, |x| x > 0.0)? }
+                        else { num(e, "wl", i, |x| x > 0.0)? };
+    Ok(PhotonEmission { pos: v(["x", "y", "z"])?, dir: v(["dx", "dy", "dz"])?, wavelength_nm })
+}
+
 /// An `emitNucleon` entry (task 3.32): a kind name or `n` / `p`, a spectrum
 /// name, finite numbers (`ke` optional, 0 when absent) and an unsigned 32-bit
 /// `count` (the kernel decides the rest).
@@ -376,13 +388,14 @@ pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
             Some("crossSectionScale") => Command::CrossSectionScale(num(e, "scale", i, |x| x >= 0.0)?),
             Some("rangeScale") => Command::RangeScale(num(e, "scale", i, |x| x >= 0.0)?),
             Some("particle") => Command::Particle(particle(e, i)?),
+            Some("emitPhoton") => Command::EmitPhoton(photon(e, i)?),
             Some("emitNucleon") => Command::Beam(nucleon_beam(e, i)?),
             Some("addAtom") => Command::AddAtom(add_atom(e, i)?),
             Some("sceneBeam") => Command::SceneBeam(
                 e.get("on").and_then(Value::as_bool).ok_or_else(|| bad(i, "'on' must be true or false"))?),
             other => return Err(bad(i, &format!(
                 "unknown type {other:?} (bath, gamma, config, spark, trap, impulse, tickle, subatomic, decayScale, \
-                 crossSectionScale, rangeScale, particle, emitNucleon, addAtom, sceneBeam)"))),
+                 crossSectionScale, rangeScale, particle, emitPhoton, emitNucleon, addAtom, sceneBeam)"))),
         };
         out.push(Timed { frame, cmd });
     }
@@ -451,6 +464,10 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         let e = particles::inject(st, s).err()?;
         return Some(format!("[particle] frame {} {}: {}", st.frame_count, s.kind.name(), e.name()));
     }
+    if let Command::EmitPhoton(e) = cmd {
+        let why = particles::emit_photon(st, e).err()?;
+        return Some(format!("[photon] frame {} {} nm: {}", st.frame_count, e.wavelength_nm, why.name()));
+    }
     if let Command::Beam(b) = cmd {
         let e = beam::emit(st, b).err()?;
         return Some(format!("[beam] frame {} {}: {}", st.frame_count, b.kind.name(), e.name()));
@@ -473,7 +490,7 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         Command::DecayScale(s) => { decay::set_scale(st, *s); }
         Command::CrossSectionScale(k) => { capture::set_scale(st, *k); }
         Command::RangeScale(r) => { stopping::set_range_scale(st, *r); }
-        Command::Tickle { .. } | Command::Particle(_) | Command::Beam(_) | Command::AddAtom(_) | Command::SceneBeam(_) => {}
+        Command::Tickle { .. } | Command::Particle(_) | Command::EmitPhoton(_) | Command::Beam(_) | Command::AddAtom(_) | Command::SceneBeam(_) => {}
     }
     None
 }
@@ -620,6 +637,23 @@ mod tests {
         let zero = Spawn { dir: [0.0; 3], ..a };
         assert_eq!(apply(&mut st, &scene, &Command::Particle(zero)).as_deref(), Some("[particle] frame 0 alpha: badDirection"));
         assert_eq!((st.particles.n, st.particles.next_id, st.particles.dir[0]), (1, 1, 1.0));
+    }
+
+    #[test]
+    fn emit_photon_entries_convert_wavelength_and_name_refusals() {
+        let c = parse(r#"[{"atFrame":2,"type":"emitPhoton","x":300,"y":600,"z":0,
+                              "dx":1,"dy":0,"dz":0,"wavelength":589}]"#).unwrap();
+        let e = PhotonEmission { pos: [300.0, 600.0, 0.0], dir: [1.0, 0.0, 0.0], wavelength_nm: 589.0 };
+        assert_eq!(c, vec![Timed { frame: 2, cmd: Command::EmitPhoton(e) }]);
+        for bad in [r#"[{"atFrame":1,"type":"emitPhoton","x":0,"y":0,"z":0,"dx":1,"dy":0,"dz":0,"wavelength":0}]"#,
+                    r#"[{"atFrame":1,"type":"emitPhoton","x":0,"y":0,"z":0,"dx":1,"dy":0,"dz":0}]"#] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
+        let (mut st, scene) = knallgas();
+        assert_eq!(apply(&mut st, &scene, &Command::EmitPhoton(e)).as_deref(), Some("[photon] frame 0 589 nm: layerOff"));
+        composition_api::set_layer(&mut st, true);
+        assert_eq!(apply(&mut st, &scene, &Command::EmitPhoton(e)), None);
+        assert!((st.particles.ke[0] - excitation::HC_EV_NM / 589.0 * 1e-3).abs() < 1e-15);
     }
 
     /// subatomic-expansion task 3.32: an `emitNucleon` entry parses the

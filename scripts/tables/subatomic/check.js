@@ -28,6 +28,9 @@
  *   7. The Stopping_Table (task 3.27, `stopping.js`): sources, rows and the
  *      Range_Scale rule; `stopping.inc` and `src/data/stopping.js` against
  *      the JSON; the JSON against a rebuild from the cached NIST and PDG pages.
+ *   8. The Spectral_Table (task 5.1, `spectra.js`): citations and the NIST
+ *      line references; `spectra.inc` against the JSON; the JSON against a
+ *      rebuild from the cached neutral-atom strong-line pages.
  *
  * Exits 1 on any problem, printing each with the entry id.
  * @module scripts/tables/subatomic/check
@@ -40,6 +43,7 @@ import { emitJs, JS_PATH } from './emitJs.js';
 import { emitRust } from './emitRust.js';
 import { checkFull } from './fullCheck.js';
 import { checkIon } from './ionTier.js';
+import { checkSpectra } from './spectra.js';
 import { checkStopping } from './stopping.js';
 import { INC_PATH, JSON_PATH, ROOT, cached, readManifest, readSource } from './sources.js';
 import { FULL_JSON_PATH } from './sourcesFull.js';
@@ -86,6 +90,7 @@ else {
 errs.push(...checkIon({ rel, firstDiff }));
 errs.push(...checkCapture({ rel, firstDiff }));
 errs.push(...checkStopping({ rel, firstDiff }));
+errs.push(...checkSpectra({ rel, firstDiff }));
 if (errs.length) {
   for (const e of errs) console.error(`  ✗ ${e}`);
   console.error(`check: ${errs.length} problem(s) in the Reference_Tables`);
@@ -102,3 +107,4 @@ console.log('check: Capture_Table OK (capture.subatomic.v1.json ↔ capture.inc,
 console.log(
   'check: Stopping_Table OK (stopping.subatomic.v1.json ↔ stopping.inc, src/data/stopping.js, the NIST and PDG pages)',
 );
+console.log('check: Spectral_Table OK (spectra.subatomic.v1.json ↔ spectra.inc, NIST ASD pages)');

@@ -50,9 +50,9 @@
 // load for a labelled SMILES atom, and `state_hash` does not read the
 // composition. The Snapshot v2 reads it, layer on or off, through the
 // read-only `snapshot_rows` (`get_composition`, task 1.11) outside the step.
+pub use super::composition_api::{apply_op, Cause, CompError, CompEvent, Op, Origin};
 use super::nuclides::{self, full};
 use super::types::*;
-pub use super::composition_api::{apply_op, Cause, CompError, CompEvent, Op, Origin};
 
 /// `Composition::n` of a Natural_Mode atom: the stored mass stands and the
 /// neutron count is that of its nuclide (Req 2.3).
@@ -69,16 +69,19 @@ pub const M_E_U: f64 = 5.485_799_090_65e-4;
 /// both non-bonded sets, with no Morse bond and no bond order.
 pub const UNSUPPORTED_EL: usize = 20;
 /// Z of each kernel element index (`layout::EL_SYMS` order).
-pub const Z_OF_EL: [u8; N_ELEMENTS] = [1, 6, 7, 8, 9, 11, 12, 15, 16, 17, 18, 19, 20, 26, 35, 53, 2, 3, 4, 5, 10];
+pub const Z_OF_EL: [u8; N_ELEMENTS] = [
+    1, 6, 7, 8, 9, 11, 12, 15, 16, 17, 18, 19, 20, 26, 35, 53, 2, 3, 4, 5, 10,
+];
 /// Element symbols by Z (IUPAC), index 0 the free neutron.
 pub const SYMBOLS: [&str; 119] = [
-    "n", "H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na", "Mg", "Al", "Si", "P", "S", "Cl", "Ar", "K", "Ca",
-    "Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Ga", "Ge", "As", "Se", "Br", "Kr", "Rb", "Sr", "Y",
-    "Zr", "Nb", "Mo", "Tc", "Ru", "Rh", "Pd", "Ag", "Cd", "In", "Sn", "Sb", "Te", "I", "Xe", "Cs", "Ba", "La", "Ce",
-    "Pr", "Nd", "Pm", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb", "Lu", "Hf", "Ta", "W", "Re", "Os", "Ir",
-    "Pt", "Au", "Hg", "Tl", "Pb", "Bi", "Po", "At", "Rn", "Fr", "Ra", "Ac", "Th", "Pa", "U", "Np", "Pu", "Am", "Cm",
-    "Bk", "Cf", "Es", "Fm", "Md", "No", "Lr", "Rf", "Db", "Sg", "Bh", "Hs", "Mt", "Ds", "Rg", "Cn", "Nh", "Fl", "Mc",
-    "Lv", "Ts", "Og",
+    "n", "H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na", "Mg", "Al", "Si", "P", "S",
+    "Cl", "Ar", "K", "Ca", "Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Ga", "Ge",
+    "As", "Se", "Br", "Kr", "Rb", "Sr", "Y", "Zr", "Nb", "Mo", "Tc", "Ru", "Rh", "Pd", "Ag", "Cd",
+    "In", "Sn", "Sb", "Te", "I", "Xe", "Cs", "Ba", "La", "Ce", "Pr", "Nd", "Pm", "Sm", "Eu", "Gd",
+    "Tb", "Dy", "Ho", "Er", "Tm", "Yb", "Lu", "Hf", "Ta", "W", "Re", "Os", "Ir", "Pt", "Au", "Hg",
+    "Tl", "Pb", "Bi", "Po", "At", "Rn", "Fr", "Ra", "Ac", "Th", "Pa", "U", "Np", "Pu", "Am", "Cm",
+    "Bk", "Cf", "Es", "Fm", "Md", "No", "Lr", "Rf", "Db", "Sg", "Bh", "Hs", "Mt", "Ds", "Rg", "Cn",
+    "Nh", "Fl", "Mc", "Lv", "Ts", "Og",
 ];
 
 /// The per-slot Atom_Composition (design D2), `MAX_ATOMS` entries each.
@@ -135,26 +138,40 @@ impl Composition {
     /// Set `shift[slot]`, keeping `n_shifted`.
     pub fn set_shift(&mut self, slot: usize, v: i16) {
         let (was, is) = (self.shift[slot] != 0, v != 0);
-        if is && !was { self.n_shifted += 1; }
-        if was && !is { self.n_shifted -= 1; }
+        if is && !was {
+            self.n_shifted += 1;
+        }
+        if was && !is {
+            self.n_shifted -= 1;
+        }
         self.shift[slot] = v;
     }
 }
 
 impl Default for Composition {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 // ── Element and nuclide lookups ───────────────────────────────────────────────
 
 /// Kernel element index of Z, or None when Z has no Element_Table row.
-pub fn el_of_z(z: u8) -> Option<usize> { Z_OF_EL.iter().position(|&x| x == z) }
+pub fn el_of_z(z: u8) -> Option<usize> {
+    Z_OF_EL.iter().position(|&x| x == z)
+}
 
 /// Element symbol of Z (`"?"` beyond 118).
-pub fn symbol(z: u8) -> &'static str { SYMBOLS.get(z as usize).copied().unwrap_or("?") }
+pub fn symbol(z: u8) -> &'static str {
+    SYMBOLS.get(z as usize).copied().unwrap_or("?")
+}
 
 /// Z of an element symbol (1–118), case-sensitive.
-pub fn z_of_symbol(sym: &str) -> Option<u8> { (1..SYMBOLS.len()).find(|&z| SYMBOLS[z] == sym).map(|z| z as u8) }
+pub fn z_of_symbol(sym: &str) -> Option<u8> {
+    (1..SYMBOLS.len())
+        .find(|&z| SYMBOLS[z] == sym)
+        .map(|z| z as u8)
+}
 
 /// The Natural_Mode nuclide of Z without a stored mass (Full_Tier row): the
 /// most abundant isotope (NUBASE2020), else the longest-lived bound ground
@@ -163,7 +180,9 @@ pub fn z_of_symbol(sym: &str) -> Option<u8> { (1..SYMBOLS.len()).find(|&z| SYMBO
 /// most abundant entry, as before task 11.3; natural Pb is ²⁰⁸Pb, which the
 /// Detailed_Tier (²⁰⁶Pb only) does not hold.
 pub fn natural_index(z: u8) -> Option<u16> {
-    if z == 0 { return None; }
+    if z == 0 {
+        return None;
+    }
     nuclides::most_abundant(z).or_else(|| nuclides::longest_lived(z))
 }
 
@@ -186,7 +205,9 @@ pub fn stability_a(z: u8) -> u16 {
 /// (`layout::el_mass`) for an element with a row, else the neutral-atom mass
 /// of `natural_index(z)` (every Z from 1 to 118 has one), else `stability_a(z)`.
 pub fn standard_mass(z: u8) -> f64 {
-    if let Some(el) = el_of_z(z) { return crate::layout::el_mass(el); }
+    if let Some(el) = el_of_z(z) {
+        return crate::layout::el_mass(el);
+    }
     match natural_index(z) {
         Some(k) => nuclides::mass_u(k),
         None => stability_a(z) as f64,
@@ -204,11 +225,15 @@ pub fn standard_mass(z: u8) -> f64 {
 /// is a standard atomic weight or one of the curated isotopes; matched in the
 /// Full_Tier, a weight would land on a radioactive neighbour (⁸⁰Br, ⁶⁵Zn).
 pub fn natural_nuclide(z: u8, mass: f64) -> u16 {
-    if z == 0 { return NO_NUCLIDE; }
+    if z == 0 {
+        return NO_NUCLIDE;
+    }
     let a = libm::round(mass);
     if a >= z as f64 && a < u16::MAX as f64 {
         let k = nuclides::find(z, a as u16 - z as u16).filter(|&k| nuclides::detailed(k).is_some());
-        if let Some(k) = k { return k; }
+        if let Some(k) = k {
+            return k;
+        }
     }
     natural_index(z).unwrap_or(NO_NUCLIDE)
 }
@@ -219,19 +244,27 @@ pub fn natural_nuclide(z: u8, mass: f64) -> u16 {
 /// (round(mass) − Z when the nuclide is not tabulated).
 pub fn neutrons(st: &State, slot: usize) -> u16 {
     let c = &st.comp;
-    if c.n[slot] >= 0 { return c.n[slot] as u16; }
+    if c.n[slot] >= 0 {
+        return c.n[slot] as u16;
+    }
     match c.nuclide[slot] {
         NO_NUCLIDE => {
             let a = libm::round(st.atoms[slot * ATOM_STRIDE + 9]);
             let z = c.z[slot] as f64;
-            if a.is_finite() && a > z { (a - z).min(u16::MAX as f64) as u16 } else { 0 }
+            if a.is_finite() && a > z {
+                (a - z).min(u16::MAX as f64) as u16
+            } else {
+                0
+            }
         }
         k => full::n(k) as u16,
     }
 }
 
 /// Net integer charge Z − e of `slot` (Req 2.2).
-pub fn net_charge(st: &State, slot: usize) -> i16 { st.comp.z[slot] as i16 - st.comp.ne[slot] as i16 }
+pub fn net_charge(st: &State, slot: usize) -> i16 {
+    st.comp.z[slot] as i16 - st.comp.ne[slot] as i16
+}
 
 /// Nuclide symbol of `slot`: mass number, `m` for an isomer, element symbol
 /// of Z for any Z (`2H`, `14C`, `24mNa`, `208Pb`, `128Xe`).
@@ -267,14 +300,26 @@ pub const SNAP_ESTIMATED: u8 = 32;
 /// The Snapshot `flags` of `slot` (`SNAP_*` bits).
 pub fn snapshot_flags(st: &State, slot: usize) -> u8 {
     let c = &st.comp;
-    let mut f = if c.unsupported[slot] { SNAP_UNSUPPORTED } else { 0 };
-    if c.n[slot] < 0 { f |= SNAP_NATURAL; }
+    let mut f = if c.unsupported[slot] {
+        SNAP_UNSUPPORTED
+    } else {
+        0
+    };
+    if c.n[slot] < 0 {
+        f |= SNAP_NATURAL;
+    }
     match c.nuclide[slot] {
         NO_NUCLIDE => f |= SNAP_UNTABULATED,
         k => {
-            if !nuclides::is_stable(k) { f |= SNAP_RADIOACTIVE; }
-            if full::isomer(k) > 0 { f |= SNAP_ISOMER; }
-            if full::is_estimated(k) { f |= SNAP_ESTIMATED; }
+            if !nuclides::is_stable(k) {
+                f |= SNAP_RADIOACTIVE;
+            }
+            if full::isomer(k) > 0 {
+                f |= SNAP_ISOMER;
+            }
+            if full::is_estimated(k) {
+                f |= SNAP_ESTIMATED;
+            }
         }
     }
     f
@@ -283,15 +328,22 @@ pub fn snapshot_flags(st: &State, slot: usize) -> u8 {
 /// The Snapshot row `[z, n, ne, net, flags]` of `slot`.
 pub fn snapshot_row(st: &State, slot: usize) -> [f64; SNAP_COMP_STRIDE] {
     let c = &st.comp;
-    [c.z[slot] as f64, neutrons(st, slot) as f64, c.ne[slot] as f64, net_charge(st, slot) as f64,
-     snapshot_flags(st, slot) as f64]
+    [
+        c.z[slot] as f64,
+        neutrons(st, slot) as f64,
+        c.ne[slot] as f64,
+        net_charge(st, slot) as f64,
+        snapshot_flags(st, slot) as f64,
+    ]
 }
 
 /// `snapshot_row` of every active slot in slot order (the order of
 /// `get_atom_props`), `SNAP_COMP_STRIDE` f64 each. Read-only.
 pub fn snapshot_rows(st: &State) -> Vec<f64> {
     let mut out = Vec::with_capacity(st.slots.len() * SNAP_COMP_STRIDE);
-    for &i in &st.slots { out.extend_from_slice(&snapshot_row(st, i)); }
+    for &i in &st.slots {
+        out.extend_from_slice(&snapshot_row(st, i));
+    }
     out
 }
 
@@ -299,8 +351,25 @@ pub fn snapshot_rows(st: &State) -> Vec<f64> {
 
 /// Subshells (n, l) in Madelung filling order (n + l, then n), through 7p.
 pub const SUBSHELLS: [(u8, u8); 19] = [
-    (1, 0), (2, 0), (2, 1), (3, 0), (3, 1), (4, 0), (3, 2), (4, 1), (5, 0), (4, 2),
-    (5, 1), (6, 0), (4, 3), (5, 2), (6, 1), (7, 0), (5, 3), (6, 2), (7, 1),
+    (1, 0),
+    (2, 0),
+    (2, 1),
+    (3, 0),
+    (3, 1),
+    (4, 0),
+    (3, 2),
+    (4, 1),
+    (5, 0),
+    (4, 2),
+    (5, 1),
+    (6, 0),
+    (4, 3),
+    (5, 2),
+    (6, 1),
+    (7, 0),
+    (5, 3),
+    (6, 2),
+    (7, 1),
 ];
 
 /// Occupancy of each `SUBSHELLS` entry for `ne` electrons, filled in order
@@ -325,7 +394,9 @@ pub fn subshell_occupancy(ne: u8) -> [u8; 19] {
 /// Excitation_Engine both read this one function.
 pub fn shell_occupancy(ne: u8) -> [u8; 7] {
     let mut shells = [0u8; 7];
-    for (k, &o) in subshell_occupancy(ne).iter().enumerate() { shells[SUBSHELLS[k].0 as usize - 1] += o; }
+    for (k, &o) in subshell_occupancy(ne).iter().enumerate() {
+        shells[SUBSHELLS[k].0 as usize - 1] += o;
+    }
     shells
 }
 
@@ -341,7 +412,9 @@ pub fn integer_charge(q: f64) -> Option<i16> {
 
 /// Integer net charge of an atom with partial charge `q` when no
 /// Formal_Charge pass ran: `integer_charge(q)`, else 0.
-pub fn ion_charge(q: f64) -> i16 { integer_charge(q).unwrap_or(0) }
+pub fn ion_charge(q: f64) -> i16 {
+    integer_charge(q).unwrap_or(0)
+}
 
 /// Net charge per slot of a catalog load, right after its Formal_Charge
 /// pass (D9, `qeq::assign_formal`, whose BO_Graph fragment labels are still
@@ -361,10 +434,15 @@ pub fn load_nets(st: &State) -> Vec<i16> {
         let l = qs.frag_of[i] as usize;
         rem[l] += st.formal[i] as i32;
         match integer_charge(st.atoms[i * ATOM_STRIDE + 10]) {
-            Some(q) => { net[i] = q; rem[l] -= q as i32; }
+            Some(q) => {
+                net[i] = q;
+                rem[l] -= q as i32;
+            }
             None => {
                 let h = host[l];
-                if h == u16::MAX || st.atoms[i * ATOM_STRIDE + 9] > st.atoms[h as usize * ATOM_STRIDE + 9] {
+                if h == u16::MAX
+                    || st.atoms[i * ATOM_STRIDE + 9] > st.atoms[h as usize * ATOM_STRIDE + 9]
+                {
                     host[l] = i as u16;
                 }
             }
@@ -372,8 +450,14 @@ pub fn load_nets(st: &State) -> Vec<i16> {
     }
     for &i in &st.slots {
         let l = qs.frag_of[i] as usize;
-        let h = if host[l] != u16::MAX { host[l] as usize } else { qs.frag_heavy[l] as usize };
-        if rem[l] != 0 && h == i { net[i] = (net[i] as i32 + rem[l]).clamp(-255, 255) as i16; }
+        let h = if host[l] != u16::MAX {
+            host[l] as usize
+        } else {
+            qs.frag_heavy[l] as usize
+        };
+        if rem[l] != 0 && h == i {
+            net[i] = (net[i] as i32 + rem[l]).clamp(-255, 255) as i16;
+        }
     }
     net
 }
@@ -381,7 +465,10 @@ pub fn load_nets(st: &State) -> Vec<i16> {
 /// Natural_Mode composition of `slot` from its element index, stored mass and
 /// net charge `net` (e = Z − net, clamped to 0 … 255). Metadata only.
 pub fn init_natural(st: &mut State, slot: usize, net: i16) {
-    if slot >= MAX_ATOMS { return; }
+    if slot >= MAX_ATOMS {
+        return;
+    }
+    super::excitation::quench_slot(st, slot);
     let z = Z_OF_EL.get(st.el_idx[slot]).copied().unwrap_or(0);
     let ne = (z as i16 - net).clamp(0, u8::MAX as i16) as u8;
     let mass = st.atoms[slot * ATOM_STRIDE + 9];
@@ -414,9 +501,15 @@ pub fn init_from_charges(st: &mut State) {
 /// mass, the element and the fallback columns. Returns false, changing
 /// nothing, when the label defines no more than the element.
 pub fn apply_label(st: &mut State, slot: usize, l: &crate::layout::Label) -> bool {
-    if slot >= MAX_ATOMS || !l.applies() { return false; }
+    if slot >= MAX_ATOMS || !l.applies() {
+        return false;
+    }
     let z = l.z;
-    let n = if l.a >= z as u16 { (l.a - z as u16).min(i16::MAX as u16) as i16 } else { N_NATURAL };
+    let n = if l.a >= z as u16 {
+        (l.a - z as u16).min(i16::MAX as u16) as i16
+    } else {
+        N_NATURAL
+    };
     let ne = (z as i16 - l.charge.unwrap_or(0) as i16).clamp(0, u8::MAX as i16) as u8;
     let c = &mut st.comp;
     (c.z[slot], c.n[slot], c.ne[slot]) = (z, n, ne);
@@ -440,7 +533,9 @@ pub fn load_compositions(st: &mut State, placed: &[usize], labels: &[crate::layo
         let f = nets[i];
         match labels.get(k) {
             Some(l) if l.applies() => {
-                if l.charge.is_some() { continue; }
+                if l.charge.is_some() {
+                    continue;
+                }
                 let z = st.comp.z[i];
                 let ne = (z as i16 - f).clamp(0, u8::MAX as i16) as u8;
                 if ne != st.comp.ne[i] {
@@ -464,17 +559,32 @@ pub fn load_compositions(st: &mut State, placed: &[usize], labels: &[crate::layo
 pub fn mass_of(st: &State, slot: usize, z: u8, n: i16, ne: u8) -> (f64, u16) {
     let b = slot * ATOM_STRIDE;
     let (old_el, was_unsupported) = (st.el_idx[slot], st.comp.unsupported[slot]);
-    let (el, unsupported) = match el_of_z(z) { Some(e) => (e, false), None => (UNSUPPORTED_EL, true) };
+    let (el, unsupported) = match el_of_z(z) {
+        Some(e) => (e, false),
+        None => (UNSUPPORTED_EL, true),
+    };
     if n < 0 {
         let keep = !unsupported && !was_unsupported && el == old_el;
-        let m = if keep { st.atoms[b + 9] } else { standard_mass(z) };
+        let m = if keep {
+            st.atoms[b + 9]
+        } else {
+            standard_mass(z)
+        };
         (m, natural_nuclide(z, m))
     } else {
         let nu = n as u16;
         let cur = st.comp.nuclide[slot];
         let same = cur != NO_NUCLIDE && full::z(cur) == z && full::n(cur) as u16 == nu;
-        let k = if same { cur } else { nuclides::find(z, nu).unwrap_or(NO_NUCLIDE) };
-        let neutral = if k == NO_NUCLIDE { super::liquid_drop::mass_u(z, nu) } else { nuclides::mass_u(k) };
+        let k = if same {
+            cur
+        } else {
+            nuclides::find(z, nu).unwrap_or(NO_NUCLIDE)
+        };
+        let neutral = if k == NO_NUCLIDE {
+            super::liquid_drop::mass_u(z, nu)
+        } else {
+            nuclides::mass_u(k)
+        };
         (neutral + (ne as f64 - z as f64) * M_E_U, k)
     }
 }
@@ -502,11 +612,19 @@ pub fn mass_of(st: &State, slot: usize, z: u8, n: i16, ne: u8) -> (f64, u16) {
 /// * an element change drops the slot's per-pair Morse seeds, which belong to
 ///   the old element's bonds.
 pub fn derive(st: &mut State, slot: usize) {
-    if slot >= MAX_ATOMS { return; }
+    if slot >= MAX_ATOMS {
+        return;
+    }
+    // A changed composition invalidates the neutral-atom spectral level;
+    // release any held excitation to the medium before deriving the identity.
+    super::excitation::quench_slot(st, slot);
     let (z, n, ne) = (st.comp.z[slot], st.comp.n[slot], st.comp.ne[slot]);
     let b = slot * ATOM_STRIDE;
     let (old_el, was_unsupported) = (st.el_idx[slot], st.comp.unsupported[slot]);
-    let (el, unsupported) = match el_of_z(z) { Some(e) => (e, false), None => (UNSUPPORTED_EL, true) };
+    let (el, unsupported) = match el_of_z(z) {
+        Some(e) => (e, false),
+        None => (UNSUPPORTED_EL, true),
+    };
     let (mass, nuclide) = mass_of(st, slot, z, n, ne);
     // Inside the Subatomic_Layer's frame boundary, note the change (task 3.9:
     // the PE-jump stages and the Unbound_Anion check read it).
@@ -516,7 +634,9 @@ pub fn derive(st: &mut State, slot: usize) {
     st.atoms[b + 9] = mass;
     st.atoms[b + 11] = st.el_table[eb];
     st.atoms[b + 12] = st.el_table[eb + 1];
-    for k in 0..REAX_STRIDE { st.reax[slot * REAX_STRIDE + k] = st.el_table[eb + 2 + k]; }
+    for k in 0..REAX_STRIDE {
+        st.reax[slot * REAX_STRIDE + k] = st.el_table[eb + 2 + k];
+    }
     let net = z as i16 - ne as i16;
     let d = net - st.comp.net[slot];
     if d != 0 {
@@ -528,9 +648,15 @@ pub fn derive(st: &mut State, slot: usize) {
     c.net[slot] = net;
     c.nuclide[slot] = nuclide;
     c.unsupported[slot] = unsupported;
-    let shift = if el_changed { 0 } else { c.shift[slot].saturating_add(d) };
+    let shift = if el_changed {
+        0
+    } else {
+        c.shift[slot].saturating_add(d)
+    };
     c.set_shift(slot, shift);
-    if el_changed { forget_morse_seeds(st, slot); }
+    if el_changed {
+        forget_morse_seeds(st, slot);
+    }
 }
 
 /// Remove every per-pair Morse seed involving `slot`, compacting the list in place.
@@ -539,8 +665,13 @@ fn forget_morse_seeds(st: &mut State, slot: usize) {
     for k in 0..st.n_morse_seed {
         let r = k * MORSE_SEED_STRIDE;
         let (i, j) = (st.morse_seed[r] as usize, st.morse_seed[r + 1] as usize);
-        if i == slot || j == slot { continue; }
-        if w != k { st.morse_seed.copy_within(r..r + MORSE_SEED_STRIDE, w * MORSE_SEED_STRIDE); }
+        if i == slot || j == slot {
+            continue;
+        }
+        if w != k {
+            st.morse_seed
+                .copy_within(r..r + MORSE_SEED_STRIDE, w * MORSE_SEED_STRIDE);
+        }
         w += 1;
     }
     st.n_morse_seed = w;
@@ -554,22 +685,44 @@ mod tests {
     fn symbol_tables_agree_with_the_element_set() {
         assert_eq!(SYMBOLS.len(), 119);
         for (e, &z) in Z_OF_EL.iter().enumerate() {
-            assert_eq!(SYMBOLS[z as usize], crate::layout::EL_SYMS[e], "element index {e}");
+            assert_eq!(
+                SYMBOLS[z as usize],
+                crate::layout::EL_SYMS[e],
+                "element index {e}"
+            );
             assert_eq!(el_of_z(z), Some(e));
         }
-        for z in 1..=118u8 { assert_eq!(z_of_symbol(symbol(z)), Some(z), "Z {z}"); }
-        assert_eq!([symbol(26), symbol(53), symbol(82), symbol(84), symbol(118)], ["Fe", "I", "Pb", "Po", "Og"]);
-        assert_eq!((z_of_symbol("Xx"), z_of_symbol("n"), symbol(200)), (None, None, "?"));
+        for z in 1..=118u8 {
+            assert_eq!(z_of_symbol(symbol(z)), Some(z), "Z {z}");
+        }
+        assert_eq!(
+            [symbol(26), symbol(53), symbol(82), symbol(84), symbol(118)],
+            ["Fe", "I", "Pb", "Po", "Og"]
+        );
+        assert_eq!(
+            (z_of_symbol("Xx"), z_of_symbol("n"), symbol(200)),
+            (None, None, "?")
+        );
         assert_eq!(SYMBOLS[Z_OF_EL[UNSUPPORTED_EL] as usize], "Ne");
     }
 
     #[test]
     fn natural_nuclides_follow_the_stored_mass() {
-        let name = |k: u16| (symbol(full::z(k)), full::z(k) as u16 + full::n(k) as u16, full::isomer(k));
+        let name = |k: u16| {
+            (
+                symbol(full::z(k)),
+                full::z(k) as u16 + full::n(k) as u16,
+                full::isomer(k),
+            )
+        };
         assert_eq!(name(natural_nuclide(1, 1.008)), ("H", 1, 0));
         assert_eq!(name(natural_nuclide(1, 1.0)), ("H", 1, 0));
         assert_eq!(name(natural_nuclide(1, 2.0)), ("H", 2, 0));
-        assert_eq!(name(natural_nuclide(1, 4.0)), ("H", 1, 0), "⁴H is listed but has no Detailed_Tier entry");
+        assert_eq!(
+            name(natural_nuclide(1, 4.0)),
+            ("H", 1, 0),
+            "⁴H is listed but has no Detailed_Tier entry"
+        );
         assert_eq!(name(natural_nuclide(17, 35.45)), ("Cl", 35, 0));
         // Detailed_Tier first: A = 80 is the Full_Tier-only ⁸⁰Br (17.68 min).
         assert!(nuclides::find(35, 45).is_some_and(|k| nuclides::detailed(k).is_none()));
@@ -578,12 +731,23 @@ mod tests {
         assert_eq!(name(natural_nuclide(53, 126.904)), ("I", 127, 0));
         // Elements beyond the Detailed_Tier take the natural isotope from the
         // Full_Tier, whatever the stored mass.
-        assert_eq!(name(natural_nuclide(84, 1.0)), ("Po", 209, 0), "longest-lived Po");
+        assert_eq!(
+            name(natural_nuclide(84, 1.0)),
+            ("Po", 209, 0),
+            "longest-lived Po"
+        );
         assert_eq!(name(natural_nuclide(30, 65.38)), ("Zn", 64, 0), "not ⁶⁵Zn");
         assert_eq!(name(natural_nuclide(54, 131.293)), ("Xe", 132, 0));
         assert_eq!(natural_index(82).map(name), Some(("Pb", 208, 0)));
         assert_eq!(natural_index(118).map(name), Some(("Og", 295, 0)));
-        assert_eq!((natural_nuclide(0, 1.0), natural_index(0), natural_index(119)), (NO_NUCLIDE, None, None));
+        assert_eq!(
+            (
+                natural_nuclide(0, 1.0),
+                natural_index(0),
+                natural_index(119)
+            ),
+            (NO_NUCLIDE, None, None)
+        );
     }
 
     #[test]
@@ -594,12 +758,20 @@ mod tests {
         for &z in Z_OF_EL.iter() {
             let mut best: Option<usize> = None;
             for (d, e) in NUCLIDES.iter().enumerate() {
-                if e.z != z || e.isomer != 0 || e.abundance <= 0.0 { continue; }
-                if best.map_or(true, |b| e.abundance > NUCLIDES[b].abundance) { best = Some(d); }
+                if e.z != z || e.isomer != 0 || e.abundance <= 0.0 {
+                    continue;
+                }
+                if best.map_or(true, |b| e.abundance > NUCLIDES[b].abundance) {
+                    best = Some(d);
+                }
             }
             let want = nuclides::full_row(best.unwrap() as u16);
             assert_eq!(natural_index(z), Some(want), "Z {z}");
-            assert_eq!(natural_nuclide(z, standard_mass(z)), want, "Z {z} at its standard weight");
+            assert_eq!(
+                natural_nuclide(z, standard_mass(z)),
+                want,
+                "Z {z} at its standard weight"
+            );
         }
     }
 
@@ -631,7 +803,13 @@ mod tests {
 
     #[test]
     fn ion_charge_reads_integer_charges_only() {
-        assert_eq!([ion_charge(1.0), ion_charge(-2.0), ion_charge(0.0)], [1, -2, 0]);
-        assert_eq!([ion_charge(0.33), ion_charge(-0.66), ion_charge(f64::NAN)], [0, 0, 0]);
+        assert_eq!(
+            [ion_charge(1.0), ion_charge(-2.0), ion_charge(0.0)],
+            [1, -2, 0]
+        );
+        assert_eq!(
+            [ion_charge(0.33), ion_charge(-0.66), ion_charge(f64::NAN)],
+            [0, 0, 0]
+        );
     }
 }

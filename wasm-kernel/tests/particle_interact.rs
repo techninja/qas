@@ -54,6 +54,79 @@ fn pass(st: &mut State, kind: Kind, ke_kev: f64, slot: usize, b: f64) -> Hit {
     ix::segment(st, 0, p0, [1.0, 0.0, 0.0], 25.0, 75.0, true)
 }
 
+fn photon_pass(st: &mut State, ke_kev: f64, slot: usize, b: f64) -> Hit {
+    let a = at(st, slot);
+    let p0 = [a[0] - 50.0, a[1] - b, a[2]];
+    pt::inject(st, &Spawn { kind: Kind::Photon, pos: p0, dir: [1.0, 0.0, 0.0], ke_kev }).unwrap();
+    ix::rebuild_cells(st);
+    ix::segment(st, 0, p0, [1.0, 0.0, 0.0], 25.0, 75.0, true)
+}
+
+#[test]
+fn photoelectric_threshold_emits_exact_excess_energy_and_closes_the_ledger() {
+    let mut st = builder();
+    step_frame_inner(&mut st);
+    let slot = 2;
+    let bind_kev = ionization::ie(1, 0).unwrap().0 * 1e-3;
+    let ne = st.comp.ne[slot];
+    assert_eq!(photon_pass(&mut st, bind_kev, slot, 10.0), Hit::Scattered, "at threshold: no photoelectric effect");
+    assert_eq!(st.comp.ne[slot], ne);
+    st.particles.n = 0;
+    let photon_kev = bind_kev + 0.0064;
+    let sum0 = ledger::sum_now(&st);
+    assert_eq!(photon_pass(&mut st, photon_kev, slot, 10.0), Hit::Absorbed);
+    assert_eq!(st.comp.ne[slot], ne - 1);
+    assert_eq!(st.particles.kind[1], Kind::Electron as u8);
+    assert!((st.particles.ke[1] - (photon_kev - bind_kev)).abs() < 1e-15);
+    assert!((ledger::sum_now(&st) - sum0).abs() < 1e-6);
+    let row = ix_rows(&st).pop().unwrap();
+    assert_eq!((row[ix::IX_TYPE], row[ix::IX_BIND_KEV]), (ix::Ix::Photoelectric as u8 as f64, bind_kev));
+}
+
+#[test]
+fn compton_scattering_uses_the_sampled_wavelength_shift() {
+    let mut st = builder();
+    st.rng_seed = 404;
+    st.frame_count = 12;
+    let e0 = 100.0;
+    assert_eq!(photon_pass(&mut st, e0, 2, 30.0), Hit::Scattered);
+    let e1 = st.particles.ke[0];
+    let cos = st.particles.dir[0];
+    let shift = ix::HC_KEV_PM / e1 - ix::HC_KEV_PM / e0;
+    assert!((shift - ix::COMPTON_PM * (1.0 - cos)).abs() < 1e-12, "{shift} {cos}");
+    assert_eq!(st.particles.kind[1], Kind::Electron as u8);
+    assert!((st.particles.ke[1] - (e0 - e1)).abs() < 1e-12);
+    assert_eq!(ix_rows(&st)[0][ix::IX_TYPE], ix::Ix::Compton as u8 as f64);
+}
+
+#[test]
+fn phase_b_photons_stay_ballistic_while_injected_photons_interact() {
+    let mut legacy = builder();
+    legacy.range_scale = 0.0;
+    let slot = 2;
+    let a = at(&legacy, slot);
+    let p0 = [a[0] - 50.0, a[1] - 10.0, a[2]];
+    let before = legacy.atoms.clone();
+    pt::spawn(&mut legacy, Kind::Photon, p0, [1.0, 0.0, 0.0], 0.020).unwrap();
+    assert!(!ix::photon_live(&legacy));
+    pt::transport(&mut legacy);
+    assert_eq!(legacy.atoms, before, "a kernel-born Phase B photon changed the trajectory");
+    assert_eq!((legacy.interact.stats.photoelectric, legacy.interact.stats.compton), (0, 0));
+
+    let mut external = builder();
+    external.range_scale = 0.0;
+    let ne = external.comp.ne[slot];
+    pt::inject(
+        &mut external,
+        &Spawn { kind: Kind::Photon, pos: p0, dir: [1.0, 0.0, 0.0], ke_kev: 0.020 },
+    )
+    .unwrap();
+    assert!(ix::photon_live(&external));
+    pt::transport(&mut external);
+    assert_eq!(external.comp.ne[slot], ne - 1, "the injected photon missed photoabsorption");
+    assert_eq!(external.interact.stats.photoelectric, 1);
+}
+
 #[test]
 fn ionisation_closes_momentum_and_energy_exactly() {
     // (kind, keV, slot, b): an α and a 2 MeV proton past H and Cl⁻, a

@@ -17,7 +17,9 @@ use super::types::State;
 fn staged(st: &mut State, target: Target, stage: impl FnOnce(&mut State)) {
     let e = st.interact.edits;
     stage(st);
-    if st.interact.edits != e { jump::mark(st, target); }
+    if st.interact.edits != e {
+        jump::mark(st, target);
+    }
 }
 
 /// The Subatomic_Layer's work for one frame, once per frame at the frame
@@ -29,8 +31,11 @@ fn staged(st: &mut State, target: Target, stage: impl FnOnce(&mut State)) {
 /// electrons the ops and decays left (`detach::step`, task 3.9), move the
 /// Radiation_Particles with their Particle_Interactions, nucleon captures,
 /// slowing-down and scattering, recording the frame's track vertices and
-/// Photon_Rays (`particles::transport`, tasks 3.5, 3.9, 3.23, 3.24, 3.27) — then, from later tasks,
-/// `excitation::step`, `xray::step` — and the energy ledger's row
+/// Photon_Rays (`particles::transport`, tasks 3.5, 3.9, 3.23, 3.24, 3.27), absorb
+/// matching photons, excite hot atoms with keyed illustrative collision
+/// rates, and run spontaneous electronic emission (`excitation::step`, tasks
+/// 5.2 and 5.5) — then, from a later task, `xray::step` — and the energy
+/// ledger's row
 /// (`ledger::end_frame`, task 3.1), and seal the frame's Particle_Births
 /// (`tracks::end_frame`, task 13.1). Each stage that changes an atom marks
 /// the potential-energy jump it causes, which the next frame's first force
@@ -57,8 +62,13 @@ pub fn subatomic_frame(st: &mut State) {
     // charge, so its jump is the boundary's apply_boundary residue only).
     // A proton capture (task 3.24) changes both, and its jump joins this
     // stage's like a kernel-born H⁺'s.
-    jump::prepare(st, Target::Ionization, |s| super::interact::charged_live(s) || super::capture::may_change(s));
+    jump::prepare(st, Target::Ionization, |s| {
+        super::interact::charged_live(s)
+            || super::interact::photon_live(s)
+            || super::capture::may_change(s)
+    });
     staged(st, Target::Ionization, super::particles::transport);
+    super::excitation::step(st);
     super::interact::end_frame(st);
     super::ledger::end_frame(st);
     super::tracks::end_frame(st); // the frame's Particle_Births are complete (task 13.1)

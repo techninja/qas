@@ -75,7 +75,7 @@
 // `nuclides::BoundHint` (the listed and bound ranges, the nearest bound N and
 // what it sheds); `wasm_tickle_hint` carries it to the Inspector, which
 // explains the breakup.
-use super::composition::{self, NO_NUCLIDE, N_NATURAL, M_E_U};
+use super::composition::{self, M_E_U, NO_NUCLIDE, N_NATURAL};
 use super::ionization;
 use super::nuclides::{self, full, BoundHint};
 use super::qeq::KJ_PER_EV;
@@ -114,23 +114,56 @@ pub const U_C2_KJ_MOL: f64 = 931_494.102_42e3 * super::qeq::KJ_PER_EV;
 /// `wasm_tickle`, the worker's `tickle` and the event log.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Op { AddE = 0, RemoveE = 1, AddP = 2, RemoveP = 3, AddN = 4, RemoveN = 5 }
+pub enum Op {
+    AddE = 0,
+    RemoveE = 1,
+    AddP = 2,
+    RemoveP = 3,
+    AddN = 4,
+    RemoveN = 5,
+}
 
 impl Op {
-    pub const ALL: [Op; 6] = [Op::AddE, Op::RemoveE, Op::AddP, Op::RemoveP, Op::AddN, Op::RemoveN];
+    pub const ALL: [Op; 6] = [
+        Op::AddE,
+        Op::RemoveE,
+        Op::AddP,
+        Op::RemoveP,
+        Op::AddN,
+        Op::RemoveN,
+    ];
     /// The op of a code (`Op as u8`), or None.
-    pub fn from_code(code: u8) -> Option<Op> { Op::ALL.get(code as usize).copied() }
+    pub fn from_code(code: u8) -> Option<Op> {
+        Op::ALL.get(code as usize).copied()
+    }
     /// `+e -e +p -p +n -n`: the `--tickle` and Commands_File spelling.
-    pub fn name(self) -> &'static str { ["+e", "-e", "+p", "-p", "+n", "-n"][self as usize] }
-    pub fn parse(s: &str) -> Option<Op> { Op::ALL.into_iter().find(|o| o.name() == s) }
+    pub fn name(self) -> &'static str {
+        ["+e", "-e", "+p", "-p", "+n", "-n"][self as usize]
+    }
+    pub fn parse(s: &str) -> Option<Op> {
+        Op::ALL.into_iter().find(|o| o.name() == s)
+    }
     /// The matching remove for an add, and the reverse.
-    pub fn inverse(self) -> Op { Op::ALL[self as usize ^ 1] }
-    pub fn is_add(self) -> bool { (self as u8) & 1 == 0 }
+    pub fn inverse(self) -> Op {
+        Op::ALL[self as usize ^ 1]
+    }
+    pub fn is_add(self) -> bool {
+        (self as u8) & 1 == 0
+    }
     /// (ΔZ, ΔN, Δe).
     pub fn delta(self) -> (i32, i32, i32) {
-        [(0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)][self as usize]
+        [
+            (0, 0, 1),
+            (0, 0, -1),
+            (1, 0, 0),
+            (-1, 0, 0),
+            (0, 1, 0),
+            (0, -1, 0),
+        ][self as usize]
     }
-    fn nucleon(self) -> bool { !matches!(self, Op::AddE | Op::RemoveE) }
+    fn nucleon(self) -> bool {
+        !matches!(self, Op::AddE | Op::RemoveE)
+    }
 }
 
 /// Why an op was rejected (Req 3.6). The discriminant is the code `wasm_tickle`
@@ -178,16 +211,46 @@ pub enum CompError {
 }
 
 impl CompError {
-    pub const ALL: [CompError; 14] = [CompError::BadSlot, CompError::BadOp, CompError::ZBelowOne,
-        CompError::ZAboveMax, CompError::NNegative, CompError::NeNegative, CompError::NeOverflow,
-        CompError::NoNuclide, CompError::LayerOff, CompError::QueueFull, CompError::Unbound,
-        CompError::UnboundAnion, CompError::NoFreeSlot, CompError::BadInput];
-    pub fn code(self) -> u8 { self as u8 }
-    pub fn from_code(code: u8) -> Option<CompError> { CompError::ALL.into_iter().find(|e| e.code() == code) }
+    pub const ALL: [CompError; 14] = [
+        CompError::BadSlot,
+        CompError::BadOp,
+        CompError::ZBelowOne,
+        CompError::ZAboveMax,
+        CompError::NNegative,
+        CompError::NeNegative,
+        CompError::NeOverflow,
+        CompError::NoNuclide,
+        CompError::LayerOff,
+        CompError::QueueFull,
+        CompError::Unbound,
+        CompError::UnboundAnion,
+        CompError::NoFreeSlot,
+        CompError::BadInput,
+    ];
+    pub fn code(self) -> u8 {
+        self as u8
+    }
+    pub fn from_code(code: u8) -> Option<CompError> {
+        CompError::ALL.into_iter().find(|e| e.code() == code)
+    }
     /// The name the CLI prints and the worker returns (`badSlot`, `zBelowOne`, …).
     pub fn name(self) -> &'static str {
-        ["badSlot", "badOp", "zBelowOne", "zAboveMax", "nNegative", "neNegative", "neOverflow",
-         "noNuclide", "layerOff", "queueFull", "unbound", "unboundAnion", "noFreeSlot", "badInput"][self as usize - 1]
+        [
+            "badSlot",
+            "badOp",
+            "zBelowOne",
+            "zAboveMax",
+            "nNegative",
+            "neNegative",
+            "neOverflow",
+            "noNuclide",
+            "layerOff",
+            "queueFull",
+            "unbound",
+            "unboundAnion",
+            "noFreeSlot",
+            "badInput",
+        ][self as usize - 1]
     }
 }
 
@@ -204,23 +267,50 @@ impl CompError {
 /// `Deposition` (4) is reserved and unused.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cause { User = 0, Ionization = 1, Capture = 2, Decay = 3, Deposition = 4, NucleonCapture = 5, Detachment = 6 }
+pub enum Cause {
+    User = 0,
+    Ionization = 1,
+    Capture = 2,
+    Decay = 3,
+    Deposition = 4,
+    NucleonCapture = 5,
+    Detachment = 6,
+}
 
 impl Cause {
-    pub const ALL: [Cause; 7] = [Cause::User, Cause::Ionization, Cause::Capture, Cause::Decay, Cause::Deposition,
-                                 Cause::NucleonCapture, Cause::Detachment];
+    pub const ALL: [Cause; 7] = [
+        Cause::User,
+        Cause::Ionization,
+        Cause::Capture,
+        Cause::Decay,
+        Cause::Deposition,
+        Cause::NucleonCapture,
+        Cause::Detachment,
+    ];
     pub fn name(self) -> &'static str {
-        ["user", "ionization", "capture", "decay", "deposition", "nucleonCapture", "detachment"][self as usize]
+        [
+            "user",
+            "ionization",
+            "capture",
+            "decay",
+            "deposition",
+            "nucleonCapture",
+            "detachment",
+        ][self as usize]
     }
     /// The cause of a CE row's code, or None.
-    pub fn from_code(c: u8) -> Option<Cause> { Cause::ALL.get(c as usize).copied() }
+    pub fn from_code(c: u8) -> Option<Cause> {
+        Cause::ALL.get(c as usize).copied()
+    }
     /// An electron op whose electron comes from or goes to a
     /// Radiation_Particle (task 3.9): the caller solves the atom's new
     /// velocity from the interaction's momentum balance, so `apply_op` keeps
     /// the velocity as it is and books no External_Work, and the electron's
     /// rest energy stays in the ledger's rest-mass column (atom and particle
     /// masses count there alike), so it books no rest-mass move either.
-    pub fn electron_to_particle(self) -> bool { matches!(self, Cause::Ionization | Cause::Capture | Cause::Detachment) }
+    pub fn electron_to_particle(self) -> bool {
+        matches!(self, Cause::Ionization | Cause::Capture | Cause::Detachment)
+    }
 }
 
 /// One Composition_Event. N is the resolved neutron count (a Natural_Mode
@@ -239,7 +329,11 @@ pub struct CompEvent {
 
 /// One queued op: the frame it was queued at, the slot and the `Op` code.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PendingOp { pub frame: u64, pub slot: u32, pub op: u8 }
+pub struct PendingOp {
+    pub frame: u64,
+    pub slot: u32,
+    pub op: u8,
+}
 
 /// Counters since the last scene load (`State::new`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -271,7 +365,11 @@ pub struct Origin {
 
 /// (Z, N, e) of `slot`, N resolved.
 fn current(st: &State, slot: usize) -> (u8, u16, u8) {
-    (st.comp.z[slot], composition::neutrons(st, slot), st.comp.ne[slot])
+    (
+        st.comp.z[slot],
+        composition::neutrons(st, slot),
+        st.comp.ne[slot],
+    )
 }
 
 /// The composition `op` makes of `c`, or why it is invalid (Req 3.6): Z
@@ -281,11 +379,21 @@ fn current(st: &State, slot: usize) -> (u8, u16, u8) {
 pub fn target(c: (u8, u16, u8), op: Op) -> Result<(u8, u16, u8), CompError> {
     let (dz, dn, de) = op.delta();
     let (z, n, e) = (c.0 as i32 + dz, c.1 as i32 + dn, c.2 as i32 + de);
-    if z < 1 { return Err(CompError::ZBelowOne); }
-    if z > nuclides::max_z() as i32 { return Err(CompError::ZAboveMax); }
-    if n < 0 { return Err(CompError::NNegative); }
-    if e < 0 { return Err(CompError::NeNegative); }
-    if e > u8::MAX as i32 { return Err(CompError::NeOverflow); }
+    if z < 1 {
+        return Err(CompError::ZBelowOne);
+    }
+    if z > nuclides::max_z() as i32 {
+        return Err(CompError::ZAboveMax);
+    }
+    if n < 0 {
+        return Err(CompError::NNegative);
+    }
+    if e < 0 {
+        return Err(CompError::NeNegative);
+    }
+    if e > u8::MAX as i32 {
+        return Err(CompError::NeOverflow);
+    }
     if op == Op::AddE && ionization::makes_unbound_anion(c.0, c.0 as i16 - c.2 as i16) {
         return Err(CompError::UnboundAnion);
     }
@@ -300,14 +408,20 @@ pub fn target(c: (u8, u16, u8), op: Op) -> Result<(u8, u16, u8), CompError> {
 /// Allocates nothing.
 pub fn unbound_hint(st: &State, slot: usize, op: Op) -> Option<(u8, u16, BoundHint)> {
     live(st, slot).ok()?;
-    if !op.nucleon() { return None; }
+    if !op.nucleon() {
+        return None;
+    }
     let (z, n, _) = target(projected(st, slot), op).ok()?;
     super::breakup::sheds(z, n)?;
     Some((z, n, nuclides::bound_hint(z, n)?))
 }
 
 fn live(st: &State, slot: usize) -> Result<(), CompError> {
-    if slot < MAX_ATOMS && st.active[slot] { Ok(()) } else { Err(CompError::BadSlot) }
+    if slot < MAX_ATOMS && st.active[slot] {
+        Ok(())
+    } else {
+        Err(CompError::BadSlot)
+    }
 }
 
 // ── Apply ─────────────────────────────────────────────────────────────────────
@@ -319,8 +433,15 @@ fn live(st: &State, slot: usize) -> Result<(), CompError> {
 /// 3.19), the value `derive` gives the atom.
 fn nuclear_mass(z: u8, n: u16, hint: u16) -> f64 {
     let same = hint != NO_NUCLIDE && full::z(hint) == z && full::n(hint) as u16 == n;
-    let k = if same { Some(hint) } else { nuclides::find(z, n) };
-    match k { Some(k) => nuclides::mass_u(k), None => super::liquid_drop::mass_u(z, n) }
+    let k = if same {
+        Some(hint)
+    } else {
+        nuclides::find(z, n)
+    };
+    match k {
+        Some(k) => nuclides::mass_u(k),
+        None => super::liquid_drop::mass_u(z, n),
+    }
 }
 
 /// dE (eV) of electron op `op` on composition `c` (Req 30.4–30.6, 30.8): −e
@@ -329,7 +450,11 @@ fn nuclear_mass(z: u8, n: u16, hint: u16) -> f64 {
 pub fn electron_de_ev(c: (u8, u16, u8), op: Op) -> f64 {
     let q = c.0 as i16 - c.2 as i16;
     let bound = |q: i16| ionization::ie(c.0, q).map_or(0.0, |v| v.0);
-    if op == Op::RemoveE { bound(q) } else { 0.0 - bound(q - 1) }
+    if op == Op::RemoveE {
+        bound(q)
+    } else {
+        0.0 - bound(q - 1)
+    }
 }
 
 /// Apply `op` to `slot` now and log its Composition_Event; Err with nothing
@@ -346,7 +471,13 @@ pub fn apply_op(st: &mut State, slot: usize, op: Op, cause: Cause) -> Result<Com
     if op.nucleon() {
         let c = &mut st.comp;
         if c.origin[slot].z == 0 {
-            c.origin[slot] = Origin { z: before.0, n: before.1, natural: c.n[slot] < 0, nuclide: nuc0, mass: m0 };
+            c.origin[slot] = Origin {
+                z: before.0,
+                n: before.1,
+                natural: c.n[slot] < 0,
+                nuclide: nuc0,
+                mass: m0,
+            };
         }
         c.z[slot] = after.0;
         c.n[slot] = after.1 as i16;
@@ -355,7 +486,9 @@ pub fn apply_op(st: &mut State, slot: usize, op: Op, cause: Cause) -> Result<Com
             // Back where it started: its nuclide (an isomer stays one) and,
             // for Natural_Mode, its stored mass.
             c.nuclide[slot] = o.nuclide;
-            if o.natural { c.n[slot] = N_NATURAL; }
+            if o.natural {
+                c.n[slot] = N_NATURAL;
+            }
             c.origin[slot] = Origin::default();
             restored = Some(o);
         }
@@ -371,7 +504,9 @@ pub fn apply_op(st: &mut State, slot: usize, op: Op, cause: Cause) -> Result<Com
     // and so does a nucleon capture's (task 3.23), from the merged momentum.
     let via_particle = cause.electron_to_particle() && !op.nucleon();
     let capture = cause == Cause::NucleonCapture;
-    if !via_particle && !capture { keep_momentum(st, slot, m0); }
+    if !via_particle && !capture {
+        keep_momentum(st, slot, m0);
+    }
     let sign = if op.is_add() { 1.0 } else { -1.0 };
     // (M_after − M_before)·c² (`rest_kj`, the energy ledger's rest-mass
     // move) and dE. An electron op changes the mass by ±m_e exactly; when
@@ -393,14 +528,32 @@ pub fn apply_op(st: &mut State, slot: usize, op: Op, cause: Cause) -> Result<Com
             (false, false) => M_N_U,
         };
         let de = (m_after - m_before - sign * particle) * U_C2_KJ_MOL;
-        (if capture { de } else { (m_after - m_before) * U_C2_KJ_MOL }, de)
+        (
+            if capture {
+                de
+            } else {
+                (m_after - m_before) * U_C2_KJ_MOL
+            },
+            de,
+        )
     } else {
-        let rest = if via_particle { 0.0 } else { sign * M_E_U * U_C2_KJ_MOL };
+        let rest = if via_particle {
+            0.0
+    } else {
+            sign * M_E_U * U_C2_KJ_MOL
+        };
         (rest, electron_de_ev(before, op) * KJ_PER_EV)
     };
     let ion_kj = if op.nucleon() { 0.0 } else { de_kj };
     super::ledger::book_op(&mut st.ledger, rest_kj, ion_kj, cause);
-    let ev = CompEvent { frame: st.frame_count, slot, before, after, cause, de_kj };
+    let ev = CompEvent {
+        frame: st.frame_count,
+        slot,
+        before,
+        after,
+        cause,
+        de_kj,
+    };
     log_event(st, &ev);
     Ok(ev)
 }
@@ -410,29 +563,49 @@ pub fn apply_op(st: &mut State, slot: usize, op: Op, cause: Cause) -> Result<Com
 fn keep_momentum(st: &mut State, slot: usize, m_old: f64) {
     let b = slot * ATOM_STRIDE;
     let m_new = st.atoms[b + 9];
-    if m_new == m_old { return; }
+    if m_new == m_old {
+        return;
+    }
     let v2 = |a: &[f64]| a[b + 3] * a[b + 3] + a[b + 4] * a[b + 4] + a[b + 5] * a[b + 5];
     let ke0 = 0.5 * m_old * v2(&st.atoms);
     let s = m_old / m_new;
-    for d in 3..6 { st.atoms[b + d] *= s; }
+    for d in 3..6 {
+        st.atoms[b + d] *= s;
+    }
     st.ext_work += 0.5 * m_new * v2(&st.atoms) - ke0;
 }
 
 /// Log a Composition_Event another process made (the Decay_Engine, cause
 /// `Decay`, task 3.2), with the same per-frame buffer and overflow count.
-pub(crate) fn log_comp_event(st: &mut State, ev: &CompEvent) { log_event(st, ev); }
+pub(crate) fn log_comp_event(st: &mut State, ev: &CompEvent) {
+    log_event(st, ev);
+}
 
 fn log_event(st: &mut State, ev: &CompEvent) {
-    if st.n_comp >= MAX_COMP_EVENTS { st.comp_stats.overflow += 1; return; }
+    if st.n_comp >= MAX_COMP_EVENTS {
+        st.comp_stats.overflow += 1;
+        return;
+    }
     let r = &mut st.comp_events[st.n_comp * COMP_EVENT_STRIDE..(st.n_comp + 1) * COMP_EVENT_STRIDE];
-    r.copy_from_slice(&[ev.frame as f64, ev.slot as f64, ev.before.0 as f64, ev.before.1 as f64,
-                        ev.before.2 as f64, ev.after.0 as f64, ev.after.1 as f64, ev.after.2 as f64,
-                        ev.cause as u8 as f64, ev.de_kj]);
+    r.copy_from_slice(&[
+        ev.frame as f64,
+        ev.slot as f64,
+        ev.before.0 as f64,
+        ev.before.1 as f64,
+        ev.before.2 as f64,
+        ev.after.0 as f64,
+        ev.after.1 as f64,
+        ev.after.2 as f64,
+        ev.cause as u8 as f64,
+        ev.de_kj,
+    ]);
     st.n_comp += 1;
 }
 
 /// This frame's Composition_Events, `COMP_EVENT_STRIDE` f64 each.
-pub fn events(st: &State) -> &[f64] { &st.comp_events[..st.n_comp * COMP_EVENT_STRIDE] }
+pub fn events(st: &State) -> &[f64] {
+    &st.comp_events[..st.n_comp * COMP_EVENT_STRIDE]
+}
 
 // ── Queue ─────────────────────────────────────────────────────────────────────
 
@@ -440,8 +613,12 @@ pub fn events(st: &State) -> &[f64] { &st.comp_events[..st.n_comp * COMP_EVENT_S
 fn projected(st: &State, slot: usize) -> (u8, u16, u8) {
     let mut c = current(st, slot);
     for p in &st.pending_ops[..st.n_pending] {
-        if p.slot as usize != slot { continue; }
-        if let Some(t) = Op::from_code(p.op).and_then(|op| target(c, op).ok()) { c = t; }
+        if p.slot as usize != slot {
+            continue;
+        }
+        if let Some(t) = Op::from_code(p.op).and_then(|op| target(c, op).ok()) {
+            c = t;
+        }
     }
     c
 }
@@ -452,14 +629,20 @@ fn projected(st: &State, slot: usize) -> (u8, u16, u8) {
 /// own error against the slot's composition after its queued ops, or
 /// `QueueFull` (counted in `CompStats::queue_full`).
 pub fn tickle(st: &mut State, slot: usize, op: Op) -> Result<(), CompError> {
-    if !st.subatomic { return Err(CompError::LayerOff); }
+    if !st.subatomic {
+        return Err(CompError::LayerOff);
+    }
     live(st, slot)?;
     target(projected(st, slot), op)?;
     if st.n_pending >= MAX_PENDING_OPS {
         st.comp_stats.queue_full += 1;
         return Err(CompError::QueueFull);
     }
-    st.pending_ops[st.n_pending] = PendingOp { frame: st.frame_count, slot: slot as u32, op: op as u8 };
+    st.pending_ops[st.n_pending] = PendingOp {
+        frame: st.frame_count,
+        slot: slot as u32,
+        op: op as u8,
+    };
     st.n_pending += 1;
     Ok(())
 }
@@ -488,8 +671,11 @@ pub fn drain(st: &mut State) {
             keep += 1;
             continue;
         }
-        let ok = Op::from_code(p.op).map(|op| apply_op(st, p.slot as usize, op, Cause::User).is_ok());
-        if ok != Some(true) { st.comp_stats.stale += 1; }
+        let ok =
+            Op::from_code(p.op).map(|op| apply_op(st, p.slot as usize, op, Cause::User).is_ok());
+        if ok != Some(true) {
+            st.comp_stats.stale += 1;
+        }
     }
     st.n_pending = keep;
 }
@@ -499,7 +685,9 @@ pub fn forget_slot(st: &mut State, slot: usize) {
     let mut keep = 0;
     for k in 0..st.n_pending {
         let p = st.pending_ops[k];
-        if p.slot as usize == slot { continue; }
+        if p.slot as usize == slot {
+            continue;
+        }
         st.pending_ops[keep] = p;
         keep += 1;
     }
@@ -507,9 +695,9 @@ pub fn forget_slot(st: &mut State, slot: usize) {
 }
 
 /// Turn the Subatomic_Layer on or off (`wasm_set_subatomic`). Off drops the
-/// queue, this frame's Composition_Events and Decay_Events and every live
-/// Radiation_Particle (task 3.5; the id counter is kept), so nothing waits
-/// for a layer that no longer runs. Switching it on from off resets the
+/// queue, this frame's Composition_Events and Decay_Events, every live
+/// Radiation_Particle, and every electronic excitation (tasks 3.5, 5.2),
+/// so nothing waits for a layer that no longer runs. Switching it on from off resets the
 /// energy ledger, which starts again at the end of the next frame (task
 /// 3.1), and fills the Decay_Engine's β cache for the atoms present (task 3.2).
 pub fn set_layer(st: &mut State, on: bool) {
@@ -525,6 +713,7 @@ pub fn set_layer(st: &mut State, on: bool) {
         st.n_decay = 0;
         st.interact.n_log = 0;
         super::particles::clear(st);
+        super::excitation::clear(st);
     }
 }
 
@@ -537,22 +726,45 @@ mod tests {
         assert_eq!(Op::ALL.map(|o| o as u8), [0, 1, 2, 3, 4, 5]);
         assert_eq!(Op::ALL.map(Op::name), ["+e", "-e", "+p", "-p", "+n", "-n"]);
         for o in Op::ALL {
-            assert_eq!((Op::parse(o.name()), Op::from_code(o as u8)), (Some(o), Some(o)));
+            assert_eq!(
+                (Op::parse(o.name()), Op::from_code(o as u8)),
+                (Some(o), Some(o))
+            );
             assert_eq!(o.inverse().inverse(), o);
             assert_ne!(o.is_add(), o.inverse().is_add());
             let (a, b) = (o.delta(), o.inverse().delta());
             assert_eq!((a.0 + b.0, a.1 + b.1, a.2 + b.2), (0, 0, 0));
         }
-        assert_eq!((Op::from_code(6), Op::parse("e"), Op::parse("+E")), (None, None, None));
-        assert_eq!(CompError::ALL.map(CompError::code), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
-        for e in CompError::ALL { assert_eq!(CompError::from_code(e.code()), Some(e)); }
-        assert_eq!((CompError::from_code(0), CompError::NoNuclide.name()), (None, "noNuclide"));
-        assert_eq!((CompError::from_code(11), CompError::Unbound.name()), (Some(CompError::Unbound), "unbound"));
+        assert_eq!(
+            (Op::from_code(6), Op::parse("e"), Op::parse("+E")),
+            (None, None, None)
+        );
+        assert_eq!(
+            CompError::ALL.map(CompError::code),
+            [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        );
+        for e in CompError::ALL {
+            assert_eq!(CompError::from_code(e.code()), Some(e));
+        }
+        assert_eq!(
+            (CompError::from_code(0), CompError::NoNuclide.name()),
+            (None, "noNuclide")
+        );
+        assert_eq!(
+            (CompError::from_code(11), CompError::Unbound.name()),
+            (Some(CompError::Unbound), "unbound")
+        );
         assert_eq!(CompError::UnboundAnion.name(), "unboundAnion");
         // Task 13.3: the two Z_Placement codes.
-        assert_eq!([CompError::NoFreeSlot.name(), CompError::BadInput.name()], ["noFreeSlot", "badInput"]);
+        assert_eq!(
+            [CompError::NoFreeSlot.name(), CompError::BadInput.name()],
+            ["noFreeSlot", "badInput"]
+        );
         assert_eq!(CompError::from_code(15), None);
-        assert_eq!([Cause::User, Cause::Decay].map(Cause::name), ["user", "decay"]);
+        assert_eq!(
+            [Cause::User, Cause::Decay].map(Cause::name),
+            ["user", "decay"]
+        );
     }
 
     #[test]
@@ -564,25 +776,89 @@ mod tests {
         assert_eq!(target((1, 0, 0), Op::RemoveE), Err(CompError::NeNegative));
         assert_eq!(target((1, 0, 255), Op::AddE), Err(CompError::NeOverflow));
         assert_eq!(target((118, 176, 118), Op::AddP), Err(CompError::ZAboveMax));
-        assert_eq!(target((84, 126, 84), Op::AddP), Ok((85, 126, 84)), "²¹⁰Po → ²¹¹At (Full_Tier)");
-        assert_eq!(target((53, 74, 53), Op::AddP), Ok((54, 74, 53)), "¹²⁷I → ¹²⁸Xe");
-        assert_eq!(target((6, 20, 6), Op::AddE), Ok((6, 20, 7)), "an electron op on an untabulated nucleus");
+        assert_eq!(
+            target((84, 126, 84), Op::AddP),
+            Ok((85, 126, 84)),
+            "²¹⁰Po → ²¹¹At (Full_Tier)"
+        );
+        assert_eq!(
+            target((53, 74, 53), Op::AddP),
+            Ok((54, 74, 53)),
+            "¹²⁷I → ¹²⁸Xe"
+        );
+        assert_eq!(
+            target((6, 20, 6), Op::AddE),
+            Ok((6, 20, 7)),
+            "an electron op on an untabulated nucleus"
+        );
         assert_eq!(target((6, 17, 6), Op::RemoveN), Ok((6, 16, 6)), "²³C → ²²C");
         // Task 3.19: Particle_Unbound_Nuclides are accepted (Unbound_Breakup takes them apart).
-        assert_eq!(target(h1, Op::AddP), Ok((2, 0, 1)), "²He, outside the listed ³He–¹⁰He");
-        assert_eq!(target((1, 2, 1), Op::AddN), Ok((1, 3, 1)), "⁴H, a listed resonance");
-        assert_eq!(target((1, 6, 1), Op::AddN), Ok((1, 7, 1)), "⁸H, past the listed ⁷H");
-        assert_eq!(target((53, 94, 53), Op::AddN), Ok((53, 95, 53)), "¹⁴⁸I, past the listed range");
-        assert_eq!(target((6, 18, 6), Op::RemoveN), Ok((6, 17, 6)), "²³C, a listed resonance");
-        assert_eq!(target((6, 3, 6), Op::RemoveN), Ok((6, 2, 6)), "⁸C, a 2p emitter");
-        assert_eq!(target((118, 177, 118), Op::AddN), Ok((118, 178, 118)), "²⁹⁶Og");
+        assert_eq!(
+            target(h1, Op::AddP),
+            Ok((2, 0, 1)),
+            "²He, outside the listed ³He–¹⁰He"
+        );
+        assert_eq!(
+            target((1, 2, 1), Op::AddN),
+            Ok((1, 3, 1)),
+            "⁴H, a listed resonance"
+        );
+        assert_eq!(
+            target((1, 6, 1), Op::AddN),
+            Ok((1, 7, 1)),
+            "⁸H, past the listed ⁷H"
+        );
+        assert_eq!(
+            target((53, 94, 53), Op::AddN),
+            Ok((53, 95, 53)),
+            "¹⁴⁸I, past the listed range"
+        );
+        assert_eq!(
+            target((6, 18, 6), Op::RemoveN),
+            Ok((6, 17, 6)),
+            "²³C, a listed resonance"
+        );
+        assert_eq!(
+            target((6, 3, 6), Op::RemoveN),
+            Ok((6, 2, 6)),
+            "⁸C, a 2p emitter"
+        );
+        assert_eq!(
+            target((118, 177, 118), Op::AddN),
+            Ok((118, 178, 118)),
+            "²⁹⁶Og"
+        );
         // Task 3.17: unbound anions (Req 30.7).
-        assert_eq!(target((7, 7, 7), Op::AddE), Err(CompError::UnboundAnion), "N⁻");
-        assert_eq!(target((18, 22, 18), Op::AddE), Err(CompError::UnboundAnion), "Ar⁻");
-        assert_eq!(target((17, 18, 18), Op::AddE), Err(CompError::UnboundAnion), "Cl²⁻");
-        assert_eq!(target((17, 18, 17), Op::AddE), Ok((17, 18, 18)), "Cl⁻ is bound");
-        assert_eq!(target((104, 163, 104), Op::AddE), Ok((104, 163, 105)), "Rf: not listed, allowed");
-        assert_eq!(target((7, 7, 7), Op::AddN), Ok((7, 8, 7)), "a nucleon op on N is unaffected");
+        assert_eq!(
+            target((7, 7, 7), Op::AddE),
+            Err(CompError::UnboundAnion),
+            "N⁻"
+        );
+        assert_eq!(
+            target((18, 22, 18), Op::AddE),
+            Err(CompError::UnboundAnion),
+            "Ar⁻"
+        );
+        assert_eq!(
+            target((17, 18, 18), Op::AddE),
+            Err(CompError::UnboundAnion),
+            "Cl²⁻"
+        );
+        assert_eq!(
+            target((17, 18, 17), Op::AddE),
+            Ok((17, 18, 18)),
+            "Cl⁻ is bound"
+        );
+        assert_eq!(
+            target((104, 163, 104), Op::AddE),
+            Ok((104, 163, 105)),
+            "Rf: not listed, allowed"
+        );
+        assert_eq!(
+            target((7, 7, 7), Op::AddN),
+            Ok((7, 8, 7)),
+            "a nucleon op on N is unaffected"
+        );
     }
 
     #[test]
@@ -592,13 +868,24 @@ mod tests {
         assert_eq!(ev((11, 12, 10), Op::AddE), -5.13907696, "Na⁺ +e: −IE(Na⁰)");
         assert_eq!(ev((17, 18, 17), Op::AddE), -3.612725, "Cl +e: −EA(Cl)");
         assert_eq!(ev((17, 18, 18), Op::RemoveE), 3.612725, "Cl⁻ −e: +EA(Cl)");
-        assert_eq!(ev((8, 8, 10), Op::RemoveE).to_bits(), 0f64.to_bits(), "O²⁻ −e: +0, not −0");
-        assert_eq!(ev((104, 163, 104), Op::AddE).to_bits(), 0f64.to_bits(), "Rf +e: +0");
+        assert_eq!(
+            ev((8, 8, 10), Op::RemoveE).to_bits(),
+            0f64.to_bits(),
+            "O²⁻ −e: +0, not −0"
+        );
+        assert_eq!(
+            ev((104, 163, 104), Op::AddE).to_bits(),
+            0f64.to_bits(),
+            "Rf +e: +0"
+        );
     }
 
     #[test]
     fn energy_constant_matches_codata() {
         // M_u·c² = 0.999 999 999 65e-3 kg/mol × c² = 8.987 551 784e10 kJ/mol.
-        assert!((U_C2_KJ_MOL / 8.987_551_784e10 - 1.0).abs() < 1e-9, "{U_C2_KJ_MOL}");
+        assert!(
+            (U_C2_KJ_MOL / 8.987_551_784e10 - 1.0).abs() < 1e-9,
+            "{U_C2_KJ_MOL}"
+        );
     }
 }

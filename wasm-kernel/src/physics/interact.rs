@@ -113,10 +113,23 @@ use super::decay::KJ_PER_KEV;
 use super::decay_products::{ke_of, massive, massless, p_of, recoil_cap};
 use super::ionization;
 use super::ledger::Col;
-use super::particles::{self, Kind, C_PM_PER_FS};
+use super::particles::{self, Kind, C_PM_PER_FS, TAG_ANNIHILATION, TAG_PHOTON_INTERACT};
 use super::qeq::KJ_PER_EV;
 use super::rng::{self, Stream};
 use super::types::*;
+
+/// hc in keV·pm (the same digits as eV·nm).
+pub const HC_KEV_PM: f64 = 1239.841_984_332_002_6;
+/// Electron Compton wavelength h/(m_e c), pm (CODATA 2018).
+pub const COMPTON_PM: f64 = 2.426_310_238_67;
+/// Illustrative photoabsorption radius. The rest of `R_INT_PM` is the
+/// illustrative Compton cross section.
+pub const R_PHOTO_PM: f64 = 20.0;
+const SUB_PHOTON_BASE: u32 = 256;
+const K_COMPTON_POLAR: u32 = 0;
+const K_COMPTON_AZIMUTH: u32 = 1;
+/// Draw k of the annihilation pair direction on Particle/sub 0.
+pub const K_ANNIHILATION_DIR: u32 = 2;
 
 /// Largest impact parameter (pm) of an encounter.
 pub const R_INT_PM: f64 = 100.0;
@@ -173,11 +186,18 @@ pub const IXF_NONFINITE: u32 = 4;
 /// Interaction_Event types.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ix { Ionization = 1, Capture = 2, Detachment = 3, Guard = 4 }
+pub enum Ix { Ionization = 1, Capture = 2, Detachment = 3, Guard = 4,
+              Photoelectric = 5, Compton = 6, Annihilation = 7 }
 
 impl Ix {
-    pub fn from_code(c: u8) -> Option<Ix> { [Ix::Ionization, Ix::Capture, Ix::Detachment, Ix::Guard].get(c.wrapping_sub(1) as usize).copied() }
-    pub fn name(self) -> &'static str { ["ionization", "capture", "detachment", "guard"][self as usize - 1] }
+    pub fn from_code(c: u8) -> Option<Ix> {
+        [Ix::Ionization, Ix::Capture, Ix::Detachment, Ix::Guard, Ix::Photoelectric, Ix::Compton, Ix::Annihilation]
+            .get(c.wrapping_sub(1) as usize).copied()
+    }
+    pub fn name(self) -> &'static str {
+        ["ionization", "capture", "detachment", "guard", "photoelectric", "compton", "annihilation"]
+            [self as usize - 1]
+    }
 }
 
 /// Counters since the load.
@@ -187,6 +207,9 @@ pub struct InteractStats {
     pub encounters: u64,
     pub ionized: u64,
     pub captured: u64,
+    pub photoelectric: u64,
+    pub compton: u64,
+    pub annihilated: u64,
     /// Unbound_Anion electrons shed (`detach`).
     pub detached: u64,
     /// Interactions whose ion hit the velocity cap.
@@ -261,7 +284,7 @@ pub fn end_frame(st: &mut State) { st.interact.in_frame = false; }
 
 /// What a segment's encounters did to the particle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Hit { None, Slowed, Absorbed }
+pub enum Hit { None, Slowed, Absorbed, Scattered }
 
 /// This frame's Interaction_Events, `IX_STRIDE` f64 each.
 pub fn events(st: &State) -> &[f64] { &st.interact.log[..st.interact.n_log * IX_STRIDE] }
@@ -286,6 +309,15 @@ pub fn begin(st: &mut State) -> bool {
 pub fn charged_live(st: &State) -> bool {
     let p = &st.particles;
     (0..p.n).any(|i| Kind::from_code(p.kind[i]).is_some_and(|k| k.charge() != 0))
+}
+
+/// An externally injected photon lives and may take a Phase C matter path.
+/// Kernel-born Phase B photons remain ballistic for start-hash compatibility.
+pub fn photon_live(st: &State) -> bool {
+    let p = &st.particles;
+    (0..p.n).any(|i| {
+        p.kind[i] == Kind::Photon as u8 && p.tag[i] & TAG_PHOTON_INTERACT != 0
+    })
 }
 
 /// Rebuild the cell list from the current positions (a kernel-born atom joins it).
@@ -395,6 +427,7 @@ pub fn segment(st: &mut State, i: usize, p0: [f64; 3], u: [f64; 3], s_a: f64, s_
         st.interact.stats.encounters += 1;
         match encounter(st, i, kind, slot, bp, bv, u) {
             Hit::Absorbed => { hit = Hit::Absorbed; true }
+            Hit::Scattered => { hit = Hit::Scattered; true }
             Hit::Slowed => { hit = Hit::Slowed; false }
             Hit::None => false,
         }
@@ -492,6 +525,11 @@ pub(super) fn nearest_cation(st: &State, at: [f64; 3], skip: Option<[f64; 3]>) -
 /// One encounter of record `i` (a charged `kind`) with `slot` at impact
 /// parameter `bp` (pm), `bv` the vector from the track to the atom.
 fn encounter(st: &mut State, i: usize, kind: Kind, slot: usize, bp: f64, bv: [f64; 3], u: [f64; 3]) -> Hit {
+    if kind == Kind::Photon {
+        if photoelectric(st, i, slot, bp, u) { return Hit::Absorbed; }
+        if compton(st, i, slot, u) { return Hit::Scattered; }
+        return Hit::None;
+    }
     if kind == Kind::Electron && capture(st, i, slot, bp, u) { return Hit::Absorbed; }
     if ionise(st, i, kind, slot, bp, bv, u) { Hit::Slowed } else { Hit::None }
 }
@@ -615,6 +653,120 @@ pub(super) fn capture(st: &mut State, i: usize, slot: usize, bp: f64, u: [f64; 3
     true
 }
 
+/// Photoabsorption at the atom's current Ionization_Table threshold. The
+/// photoelectron receives Eγ − B exactly; the implicit medium balances the
+/// ion's recoil-energy term so the ledger closes with exact momentum.
+fn photoelectric(st: &mut State, i: usize, slot: usize, bp: f64, u: [f64; 3]) -> bool {
+    if bp >= R_PHOTO_PM || st.comp.ne[slot] == 0 { return false; }
+    let (z, n, ne) = (st.comp.z[slot], st.comp.n[slot], st.comp.ne[slot]);
+    let q = z as i16 - ne as i16;
+    let Some((bind_ev, _)) = ionization::ie(z, q) else { return false };
+    let photon_kev = st.particles.ke[i];
+    let bind_kev = bind_ev * 1e-3;
+    if photon_kev <= bind_kev { return false; }
+    let electron_kev = photon_kev - bind_kev;
+    let b = slot * ATOM_STRIDE;
+    let (m_old, v_old) = (st.atoms[b + 9], vel(st, slot));
+    let (m_new, _) = composition::mass_of(st, slot, z, n, ne - 1);
+    let photon_p = photon_kev * KJ_PER_KEV / C_PM_PER_FS;
+    let electron_p = p_of(Kind::Electron.rest_kj(), electron_kev * KJ_PER_KEV);
+    let atom_p = [0, 1, 2].map(|a| m_old * v_old[a] + (photon_p - electron_p) * u[a]);
+    let v_new = atom_p.map(|p| p / m_new);
+    if !finite3(v_new) { skip_nonfinite(st, i, Kind::Photon, slot, Ix::Photoelectric); return false; }
+    if api::apply_op(st, slot, Op::RemoveE, Cause::Ionization).is_err() { return false; }
+    let old_ke = 0.5 * m_old * dot(v_old, v_old);
+    let (v, cap_medium) = kick(st, slot, v_new, m_new);
+    let recoil = 0.5 * m_new * dot(v, v) - old_ke;
+    st.ledger.add(Col::ParticleKe, -photon_kev * KJ_PER_KEV);
+    let at = pos(st, slot);
+    let (eid, e_kev, lost) = secondary(st, Kind::Electron, at, u, electron_kev * KJ_PER_KEV);
+    st.ledger.add(Col::Medium, -recoil - cap_medium);
+    st.interact.stats.photoelectric += 1;
+    let flags = if cap_medium != 0.0 { IXF_CAPPED } else { 0 } | if lost { IXF_UNSPAWNED } else { 0 };
+    let row = [st.frame_count as f64, Ix::Photoelectric as u8 as f64, st.particles.id[i] as f64,
+               Kind::Photon as u8 as f64, slot as f64, z as f64, q as f64, bp, photon_kev, bind_kev,
+               eid, e_kev, recoil / KJ_PER_KEV, -recoil / KJ_PER_KEV, flags as f64];
+    log(st, &row);
+    true
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+fn scatter_direction(u: [f64; 3], c: f64, phi: f64) -> [f64; 3] {
+    let a = perpendicular(u);
+    let b = cross(u, a);
+    let s = libm::sqrt((1.0 - c * c).max(0.0));
+    [0, 1, 2].map(|k| c * u[k] + s * (libm::cos(phi) * a[k] + libm::sin(phi) * b[k]))
+}
+
+/// Compton scattering from an illustrative free electron at an atom that
+/// has at least one electron. The keyed angle shifts the wavelength by
+/// λ_C(1 − cos θ); the recoil electron takes the lost photon energy.
+fn compton(st: &mut State, i: usize, slot: usize, u: [f64; 3]) -> bool {
+    if st.comp.ne[slot] == 0 { return false; }
+    let (id, photon_kev) = (st.particles.id[i], st.particles.ke[i]);
+    let sub = SUB_PHOTON_BASE + slot as u32;
+    let c = 2.0 * rng::uniform(st.rng_seed, Stream::Particle, st.frame_count, sub, id, K_COMPTON_POLAR) - 1.0;
+    let phi = 2.0 * core::f64::consts::PI
+        * rng::uniform(st.rng_seed, Stream::Particle, st.frame_count, sub, id, K_COMPTON_AZIMUTH);
+    let d = scatter_direction(u, c, phi);
+    let lambda = HC_KEV_PM / photon_kev;
+    let scattered_kev = HC_KEV_PM / (lambda + COMPTON_PM * (1.0 - c));
+    let electron_kev = photon_kev - scattered_kev;
+    if !(electron_kev > 0.0 && scattered_kev > 0.0 && finite3(d)) { return false; }
+    let p0 = photon_kev * KJ_PER_KEV / C_PM_PER_FS;
+    let p1 = scattered_kev * KJ_PER_KEV / C_PM_PER_FS;
+    let recoil_p = [0, 1, 2].map(|a| p0 * u[a] - p1 * d[a]);
+    let norm = libm::sqrt(dot(recoil_p, recoil_p));
+    if !(norm > 0.0 && norm.is_finite()) { return false; }
+    let e_dir = recoil_p.map(|p| p / norm);
+    st.particles.ke[i] = scattered_kev;
+    st.particles.dir[3 * i..3 * i + 3].copy_from_slice(&d);
+    st.ledger.add(Col::ParticleKe, -electron_kev * KJ_PER_KEV);
+    st.ledger.rest_supplied(Kind::Electron.rest_kj());
+    let at = pos(st, slot);
+    let (eid, e_kev, lost) = secondary(st, Kind::Electron, at, e_dir, electron_kev * KJ_PER_KEV);
+    st.interact.stats.compton += 1;
+    let row = [st.frame_count as f64, Ix::Compton as u8 as f64, id as f64, Kind::Photon as u8 as f64,
+               slot as f64, st.comp.z[slot] as f64, st.comp.net[slot] as f64, 0.0, electron_kev, 0.0,
+               eid, e_kev, 0.0, 0.0, if lost { IXF_UNSPAWNED as f64 } else { 0.0 }];
+    log(st, &row);
+    true
+}
+
+/// A stopped positron and one medium electron annihilate into two exactly
+/// back-to-back photons of one electron rest energy each.
+pub(super) fn annihilate(st: &mut State, i: usize, at: [f64; 3]) -> u32 {
+    let (id, t_kev) = (st.particles.id[i], st.particles.ke[i]);
+    st.ledger.transfer(Col::ParticleKe, Col::Medium, t_kev * KJ_PER_KEV);
+    st.particles.ke[i] = 0.0;
+    let (me_kj, me_kev) = (Kind::Electron.rest_kj(), Kind::Electron.rest_kev());
+    st.ledger.supply(Col::RestMass, me_kj);
+    st.ledger.add(Col::RestMass, -2.0 * me_kj);
+    let d = rng::isotropic(st.rng_seed, Stream::Particle, st.frame_count, 0, id, K_ANNIHILATION_DIR);
+    let mut first = -1.0;
+    let mut lost = false;
+    for dir in [d, d.map(|x| -x)] {
+        match particles::spawn(st, Kind::Photon, at, dir, me_kev) {
+            Ok(pid) => {
+                if first < 0.0 { first = pid as f64; }
+                st.particles.tag[st.particles.n - 1] = TAG_ANNIHILATION;
+                st.ledger.add(Col::ParticleKe, me_kj);
+            }
+            Err(_) => { st.ledger.add(Col::Escaped, me_kj); lost = true; }
+        }
+    }
+    st.particles.stats.annihilated += 1;
+    st.interact.stats.annihilated += 1;
+    let row = [st.frame_count as f64, Ix::Annihilation as u8 as f64, id as f64, Kind::Positron as u8 as f64,
+               -1.0, 0.0, 0.0, 0.0, t_kev, 0.0, first, me_kev, 0.0, t_kev,
+               if lost { IXF_UNSPAWNED as f64 } else { 0.0 }];
+    log(st, &row);
+    super::tracks::TV_ANNIHILATION
+}
+
 /// After the transport pass (see the module comment): the atoms an
 /// interaction touched this frame and the live particles must be finite.
 pub fn guard(st: &mut State) {
@@ -659,9 +811,11 @@ mod tests {
         assert_eq!(transfer_kev(Kind::Electron, 100.0, 1e-9), 50.0);
         assert_eq!(transfer_kev(Kind::Positron, 1.0, 1e-9), 0.5);
         assert!((E2_KEV_PM - 1.439964).abs() < 1e-6, "{E2_KEV_PM}");
-        assert_eq!([Ix::Ionization, Ix::Capture, Ix::Detachment, Ix::Guard].map(|x| Ix::from_code(x as u8)),
-                   [Some(Ix::Ionization), Some(Ix::Capture), Some(Ix::Detachment), Some(Ix::Guard)]);
-        assert_eq!((Ix::from_code(0), Ix::from_code(5), Ix::Detachment.name()), (None, None, "detachment"));
+        assert_eq!([Ix::Ionization, Ix::Capture, Ix::Detachment, Ix::Guard, Ix::Photoelectric, Ix::Compton, Ix::Annihilation]
+                       .map(|x| Ix::from_code(x as u8)),
+                   [Some(Ix::Ionization), Some(Ix::Capture), Some(Ix::Detachment), Some(Ix::Guard),
+                    Some(Ix::Photoelectric), Some(Ix::Compton), Some(Ix::Annihilation)]);
+        assert_eq!((Ix::from_code(0), Ix::from_code(8), Ix::Detachment.name()), (None, None, "detachment"));
     }
 
     #[test]

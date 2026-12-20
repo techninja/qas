@@ -52,9 +52,8 @@ use super::composition;
 use super::decay::KJ_PER_KEV;
 use super::interact;
 use super::ledger::Col;
-use super::particles::{self, Kind, TAG_ANNIHILATION};
-use super::rng::{self, Stream};
-use super::tracks::{TV_ANNIHILATION, TV_CAPTURE};
+use super::particles::Kind;
+use super::tracks::TV_CAPTURE;
 use super::types::{State, R_GAS};
 
 /// The stop threshold in units of k_B·T_bath (see the module comment).
@@ -71,11 +70,6 @@ pub fn stop_kev(st: &State, kind: Kind) -> f64 {
         _ => 0.0,
     }
 }
-
-/// Draw k of the annihilation photons' direction (k, k + 1) on the
-/// `Particle` stream, sub 0 with the positron's id (task 3.27; k 2–7 are
-/// the reserved per-particle interaction keys of task 3.9).
-pub const K_ANNIHILATION_DIR: u32 = 2;
 
 /// An electron or a positron, live record `i`, at its stop threshold at
 /// the point `at` (box coordinates) comes to rest (task 3.27, Req 12.6, 12.7,
@@ -102,26 +96,10 @@ pub const K_ANNIHILATION_DIR: u32 = 2;
 ///   full buffer drops is escaped energy.
 pub fn at_rest(st: &mut State, i: usize, kind: Kind, at: [f64; 3], skip: Option<[f64; 3]>) -> u32 {
     let p = &st.particles;
-    let (id, t_kj) = (p.id[i], p.ke[i] * KJ_PER_KEV);
+    let t_kj = p.ke[i] * KJ_PER_KEV;
     let u = [p.dir[3 * i], p.dir[3 * i + 1], p.dir[3 * i + 2]];
     if kind == Kind::Positron {
-        st.ledger.transfer(Col::ParticleKe, Col::Medium, t_kj);
-        st.particles.ke[i] = 0.0;
-        let (me_kj, me_kev) = (Kind::Electron.rest_kj(), Kind::Electron.rest_kev());
-        st.ledger.supply(Col::RestMass, me_kj);
-        st.ledger.add(Col::RestMass, -2.0 * me_kj);
-        let d = rng::isotropic(st.rng_seed, Stream::Particle, st.frame_count, 0, id, K_ANNIHILATION_DIR);
-        for dir in [d, d.map(|x| -x)] {
-            if particles::spawn(st, Kind::Photon, at, dir, me_kev).is_ok() {
-                let n = st.particles.n;
-                st.particles.tag[n - 1] = TAG_ANNIHILATION;
-                st.ledger.add(Col::ParticleKe, me_kj);
-            } else {
-                st.ledger.add(Col::Escaped, me_kj);
-            }
-        }
-        st.particles.stats.annihilated += 1;
-        return TV_ANNIHILATION;
+        return interact::annihilate(st, i, at);
     }
     if let Some((slot, b)) = interact::nearest_cation(st, at, skip) {
         if interact::capture(st, i, slot, b, u) { return TV_CAPTURE; }

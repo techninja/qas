@@ -38,12 +38,19 @@ thread_local! {
 impl Counting {
     fn record(&self) {
         let on = ON.try_with(|c| c.get()).unwrap_or(false);
-        if !on { return; }
+        if !on {
+            return;
+        }
         let busy = BUSY.try_with(|b| b.replace(true)).unwrap_or(true);
-        if busy { return; }
+        if busy {
+            return;
+        }
         ALLOCS.fetch_add(1, Ordering::SeqCst);
         if TRACE.with(|t| t.get()) {
-            eprintln!("counted allocation:\n{}", std::backtrace::Backtrace::force_capture());
+            eprintln!(
+                "counted allocation:\n{}",
+                std::backtrace::Backtrace::force_capture()
+            );
         }
         BUSY.with(|b| b.set(false));
     }
@@ -90,14 +97,21 @@ fn loaded(id: &str) -> Box<State> {
 
 fn assert_no_allocs(label: &str, st: &mut State) {
     let n = count_allocs(|| {
-        for _ in 0..FRAMES { step_frame_inner(st); }
+        for _ in 0..FRAMES {
+            step_frame_inner(st);
+        }
     });
-    assert_eq!(n, 0, "{label}: {n} allocations in {FRAMES} frames (rerun with QAS_ALLOC_TRACE=1)");
+    assert_eq!(
+        n, 0,
+        "{label}: {n} allocations in {FRAMES} frames (rerun with QAS_ALLOC_TRACE=1)"
+    );
 }
 
 #[test]
 fn counter_sees_allocations() {
-    let n = count_allocs(|| { std::hint::black_box(vec![0u8; 64]); });
+    let n = count_allocs(|| {
+        std::hint::black_box(vec![0u8; 64]);
+    });
     assert!(n >= 1, "counting allocator is not active");
 }
 
@@ -106,7 +120,11 @@ fn every_scene_steps_without_allocating() {
     for def in SCENES.iter() {
         let mut st = loaded(def.id);
         // beam_target (task 15.14) loads no atom by design; its empty frames run the beam.
-        assert!(st.n_atoms > 0 || def.id == "beam_target", "{} loaded no atoms", def.id);
+        assert!(
+            st.n_atoms > 0 || def.id == "beam_target",
+            "{} loaded no atoms",
+            def.id
+        );
         assert_no_allocs(def.id, &mut st);
     }
 }
@@ -126,7 +144,9 @@ fn plasma_path_steps_without_allocating() {
 fn post_spark_frames_step_without_allocating() {
     for def in SCENES.iter() {
         let mut st = loaded(def.id);
-        for _ in 0..5 { step_frame_inner(&mut st); }
+        for _ in 0..5 {
+            step_frame_inner(&mut st);
+        }
         let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
         spark(&mut st, cx, cy);
         assert_no_allocs(&format!("{} (spark)", def.id), &mut st);
@@ -139,19 +159,32 @@ fn align_enabled_frames_step_without_allocating() {
     for def in SCENES.iter() {
         let mut st = loaded(def.id);
         st.align = true;
-        for _ in 0..2 { step_frame_inner(&mut st); }
+        for _ in 0..2 {
+            step_frame_inner(&mut st);
+        }
         assert_no_allocs(&format!("{} (align)", def.id), &mut st);
     }
 }
 /// The T24 fix presets (tasks 24.4, 24.5) add no allocation to the step path.
 #[test]
 fn t24_fix_presets_step_without_allocating() {
-    for cfg in ["morse-taper", "valence-pi", "overcoord-linear", "taper-overcoord", "water-fix", "water-fix-2", "water-fix-2-t3", "water-fix-3"] {
+    for cfg in [
+        "morse-taper",
+        "valence-pi",
+        "overcoord-linear",
+        "taper-overcoord",
+        "water-fix",
+        "water-fix-2",
+        "water-fix-2-t3",
+        "water-fix-3",
+    ] {
         for def in SCENES.iter() {
             let mut st = Box::new(State::new());
             st.set_config(cfg).unwrap();
             load_scene_def_seeded(&mut st, def, None);
-            for _ in 0..5 { step_frame_inner(&mut st); }
+            for _ in 0..5 {
+                step_frame_inner(&mut st);
+            }
             let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
             spark(&mut st, cx, cy);
             assert_no_allocs(&format!("{} ({cfg})", def.id), &mut st);
@@ -167,7 +200,9 @@ fn so_quench_steps_without_allocating() {
         let mut st = Box::new(State::new());
         st.set_config("so-quench").unwrap();
         load_scene_def_seeded(&mut st, def, None);
-        for _ in 0..5 { step_frame_inner(&mut st); }
+        for _ in 0..5 {
+            step_frame_inner(&mut st);
+        }
         let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
         spark(&mut st, cx, cy);
         assert_no_allocs(&format!("{} (so-quench)", def.id), &mut st);
@@ -184,7 +219,9 @@ fn leps_smooth_steps_without_allocating() {
         let mut st = Box::new(State::new());
         st.set_config("leps-smooth").unwrap();
         load_scene_def_seeded(&mut st, def, None);
-        for _ in 0..5 { step_frame_inner(&mut st); }
+        for _ in 0..5 {
+            step_frame_inner(&mut st);
+        }
         let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
         spark(&mut st, cx, cy);
         assert_no_allocs(&format!("{} (leps-smooth)", def.id), &mut st);
@@ -204,7 +241,9 @@ fn hb_intermol_presets_step_without_allocating() {
             let mut st = Box::new(State::new());
             st.set_config(name).unwrap();
             load_scene_def_seeded(&mut st, def, None);
-            for _ in 0..5 { step_frame_inner(&mut st); }
+            for _ in 0..5 {
+                step_frame_inner(&mut st);
+            }
             let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
             spark(&mut st, cx, cy);
             assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
@@ -221,19 +260,31 @@ fn hb_intermol_presets_step_without_allocating() {
 #[test]
 fn leps_cons_steps_without_allocating() {
     let cons = wasm_kernel::physics::find_config("leps-cons").unwrap();
-    let split: &'static wasm_kernel::physics::KernelConfig = Box::leak(Box::new(wasm_kernel::physics::KernelConfig {
-        leps_block: wasm_kernel::physics::LepsBlock::Diag { grad: true, nc_ab: true, nc_bc: true },
-        ..*wasm_kernel::physics::find_config("baseline").unwrap() }));
+    let split: &'static wasm_kernel::physics::KernelConfig =
+        Box::leak(Box::new(wasm_kernel::physics::KernelConfig {
+            leps_block: wasm_kernel::physics::LepsBlock::Diag {
+                grad: true,
+                nc_ab: true,
+                nc_bc: true,
+            },
+            ..*wasm_kernel::physics::find_config("baseline").unwrap()
+        }));
     for cfg in [cons, split] {
         for def in SCENES.iter() {
             let mut st = Box::new(State::new());
             st.cfg = cfg;
             load_scene_def_seeded(&mut st, def, None);
             st.cfg = cfg;
-            for _ in 0..5 { step_frame_inner(&mut st); }
+            for _ in 0..5 {
+                step_frame_inner(&mut st);
+            }
             let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
             spark(&mut st, cx, cy);
-            let tag = if std::ptr::eq(cfg, cons) { "leps-cons" } else { "leps-block all" };
+            let tag = if std::ptr::eq(cfg, cons) {
+                "leps-cons"
+            } else {
+                "leps-block all"
+            };
             assert_no_allocs(&format!("{} ({tag})", def.id), &mut st);
             st.bath_temp = 6000.0;
             assert_no_allocs(&format!("{} plasma ({tag})", def.id), &mut st);
@@ -248,7 +299,9 @@ fn g15_lj_steps_without_allocating() {
         let mut st = Box::new(State::new());
         st.set_config("g15-lj").unwrap();
         load_scene_def_seeded(&mut st, def, None);
-        for _ in 0..5 { step_frame_inner(&mut st); }
+        for _ in 0..5 {
+            step_frame_inner(&mut st);
+        }
         let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
         spark(&mut st, cx, cy);
         assert_no_allocs(&format!("{} (g15-lj)", def.id), &mut st);
@@ -263,7 +316,9 @@ fn g17_excl_steps_without_allocating() {
         let mut st = Box::new(State::new());
         st.set_config("g17-excl").unwrap();
         load_scene_def_seeded(&mut st, def, None);
-        for _ in 0..5 { step_frame_inner(&mut st); }
+        for _ in 0..5 {
+            step_frame_inner(&mut st);
+        }
         let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
         spark(&mut st, cx, cy);
         assert_no_allocs(&format!("{} (g17-excl)", def.id), &mut st);
@@ -278,7 +333,9 @@ fn g18_cells_steps_without_allocating() {
         let mut st = Box::new(State::new());
         st.set_config("g18-cells").unwrap();
         load_scene_def_seeded(&mut st, def, None);
-        for _ in 0..5 { step_frame_inner(&mut st); }
+        for _ in 0..5 {
+            step_frame_inner(&mut st);
+        }
         let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
         spark(&mut st, cx, cy);
         assert_no_allocs(&format!("{} (g18-cells)", def.id), &mut st);
@@ -298,7 +355,9 @@ fn g19_bo_dyn_steps_without_allocating() {
         let mut st = Box::new(State::new());
         st.set_config("g19-bo-dyn").unwrap();
         load_scene_def_seeded(&mut st, def, None);
-        for _ in 0..5 { step_frame_inner(&mut st); }
+        for _ in 0..5 {
+            step_frame_inner(&mut st);
+        }
         let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
         spark(&mut st, cx, cy);
         assert_no_allocs(&format!("{} (g19-bo-dyn)", def.id), &mut st);
@@ -318,7 +377,9 @@ fn coul_dsf_presets_step_without_allocating() {
             let mut st = Box::new(State::new());
             st.set_config(name).unwrap();
             load_scene_def_seeded(&mut st, def, None);
-            for _ in 0..5 { step_frame_inner(&mut st); }
+            for _ in 0..5 {
+                step_frame_inner(&mut st);
+            }
             let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
             spark(&mut st, cx, cy);
             assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
@@ -340,7 +401,9 @@ fn coul_ewald_steps_without_allocating() {
             assert_eq!(def.id, "water_vapor");
             continue;
         }
-        for _ in 0..5 { step_frame_inner(&mut st); }
+        for _ in 0..5 {
+            step_frame_inner(&mut st);
+        }
         let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
         spark(&mut st, cx, cy);
         assert_no_allocs(&format!("{} (coul-ewald)", def.id), &mut st);
@@ -352,11 +415,15 @@ fn coul_ewald_steps_without_allocating() {
 fn photolysis_and_thermal_pulse_without_allocating() {
     use wasm_kernel::physics::{inject_photolysis, start_thermal_pulse};
     let mut st = loaded("knallgas_3d");
-    for _ in 0..5 { step_frame_inner(&mut st); }
+    for _ in 0..5 {
+        step_frame_inner(&mut st);
+    }
     let n = count_allocs(|| {
         std::hint::black_box(inject_photolysis(&mut st, 3, 3, 8, 600.0));
         start_thermal_pulse(&mut st, 1500.0, 10);
-        for _ in 0..20 { step_frame_inner(&mut st); }
+        for _ in 0..20 {
+            step_frame_inner(&mut st);
+        }
     });
     assert_eq!(n, 0, "photolysis/thermal pulse: {n} allocations");
     assert_eq!(st.bath_temp, 298.0, "pulse ended");
@@ -379,11 +446,17 @@ fn qeq_presets_step_without_allocating() {
                 assert_eq!((name, def.id), ("qeq-ewald", "water_vapor"));
                 continue;
             }
-            for _ in 0..5 { step_frame_inner(&mut st); }
+            for _ in 0..5 {
+                step_frame_inner(&mut st);
+            }
             let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
             spark(&mut st, cx, cy);
             assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
-            assert!(st.n_atoms == 0 || st.qeq.solves > 0, "{} ({name}): no Charge_Model solve", def.id);
+            assert!(
+                st.n_atoms == 0 || st.qeq.solves > 0,
+                "{} ({name}): no Charge_Model solve",
+                def.id
+            );
         }
     }
 }
@@ -407,11 +480,17 @@ fn sqe_presets_step_without_allocating() {
                 assert_eq!((name, def.id), ("sqe-ewald", "water_vapor"));
                 continue;
             }
-            for _ in 0..5 { step_frame_inner(&mut st); }
+            for _ in 0..5 {
+                step_frame_inner(&mut st);
+            }
             let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
             spark(&mut st, cx, cy);
             assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
-            assert!(st.n_atoms == 0 || st.qeq.solves > 0, "{} ({name}): no Charge_Model solve", def.id);
+            assert!(
+                st.n_atoms == 0 || st.qeq.solves > 0,
+                "{} ({name}): no Charge_Model solve",
+                def.id
+            );
         }
     }
 }
@@ -435,12 +514,17 @@ fn eeqbc_presets_step_without_allocating() {
                 assert_eq!((name, def.id), ("eeqbc-ewald", "water_vapor"));
                 continue;
             }
-            for _ in 0..5 { step_frame_inner(&mut st); }
+            for _ in 0..5 {
+                step_frame_inner(&mut st);
+            }
             let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
             spark(&mut st, cx, cy);
             assert_no_allocs(&format!("{} ({name})", def.id), &mut st);
-            assert!(st.n_atoms == 0 || st.qeq.solves > 0 && st.qeq.adj_solves > 0,
-                    "{} ({name}): no Charge_Model solve", def.id);
+            assert!(
+                st.n_atoms == 0 || st.qeq.solves > 0 && st.qeq.adj_solves > 0,
+                "{} ({name}): no Charge_Model solve",
+                def.id
+            );
         }
     }
 }
@@ -453,12 +537,27 @@ fn eeqbc_presets_step_without_allocating() {
 #[test]
 fn phase_b_molecule_scenes_step_without_allocating() {
     use wasm_kernel::scenes::load_scene_checked;
-    for id in ["mol_h2o", "mol_hf", "mol_hcl", "mol_nh3", "mol_nacl", "water_dimer"] {
-        for name in ["baseline", "sqe-dsf", "sqe-ewald", "eeqbc-dsf", "eeqbc-ewald"] {
+    for id in [
+        "mol_h2o",
+        "mol_hf",
+        "mol_hcl",
+        "mol_nh3",
+        "mol_nacl",
+        "water_dimer",
+    ] {
+        for name in [
+            "baseline",
+            "sqe-dsf",
+            "sqe-ewald",
+            "eeqbc-dsf",
+            "eeqbc-ewald",
+        ] {
             let mut st = Box::new(State::new());
             st.set_config(name).unwrap();
             load_scene_checked(&mut st, id, None).unwrap_or_else(|e| panic!("{id} ({name}): {e}"));
-            for _ in 0..5 { step_frame_inner(&mut st); }
+            for _ in 0..5 {
+                step_frame_inner(&mut st);
+            }
             assert_no_allocs(&format!("{id} ({name})"), &mut st);
         }
     }
@@ -474,7 +573,9 @@ fn assert_preset_scene_no_allocs(cfg: &str, id: &str) -> Box<State> {
     st.set_config(cfg).unwrap();
     load_scene_checked(&mut st, id, None).unwrap_or_else(|e| panic!("{id} ({cfg}): {e}"));
     assert!(st.n_atoms > 0, "{id} ({cfg}) loaded no atoms");
-    for _ in 0..5 { step_frame_inner(&mut st); }
+    for _ in 0..5 {
+        step_frame_inner(&mut st);
+    }
     assert_no_allocs(&format!("{id} ({cfg})"), &mut st);
     st
 }
@@ -484,7 +585,10 @@ fn assert_preset_scene_no_allocs(cfg: &str, id: &str) -> Box<State> {
 #[test]
 fn sqe_dsf_water_liquid_steps_without_allocating() {
     let st = assert_preset_scene_no_allocs("sqe-dsf", "water_liquid");
-    assert!(st.qeq.solves > 0, "water_liquid (sqe-dsf): no Charge_Model solve");
+    assert!(
+        st.qeq.solves > 0,
+        "water_liquid (sqe-dsf): no Charge_Model solve"
+    );
 }
 
 /// `coul-ewald` on `nacl_crystal` (task 5.21): 512 ions (MAX_ATOMS) whose
@@ -501,9 +605,15 @@ fn coul_ewald_nacl_crystal_steps_without_allocating() {
 #[test]
 fn charge_model_ewald_nacl_crystal_steps_without_allocating() {
     let st = assert_preset_scene_no_allocs("sqe-ewald", "nacl_crystal");
-    assert!(st.qeq.solves > 0, "nacl_crystal (sqe-ewald): no Charge_Model solve");
+    assert!(
+        st.qeq.solves > 0,
+        "nacl_crystal (sqe-ewald): no Charge_Model solve"
+    );
     let st = assert_preset_scene_no_allocs("eeqbc-ewald", "nacl_crystal");
-    assert!(st.qeq.solves > 0 && st.qeq.adj_solves > 0, "nacl_crystal (eeqbc-ewald): no Charge_Model solve");
+    assert!(
+        st.qeq.solves > 0 && st.qeq.adj_solves > 0,
+        "nacl_crystal (eeqbc-ewald): no Charge_Model solve"
+    );
 }
 /// `val-pi` (task 5.32): the generated angle terms live in the preallocated
 /// `scratch.gen_angles` (capacity `angles::MAX_GEN_ANGLES`, overflow counted),
@@ -517,7 +627,9 @@ fn val_pi_steps_without_allocating() {
         let mut st = Box::new(State::new());
         st.set_config("val-pi").unwrap();
         load_scene_def_seeded(&mut st, def, None);
-        for _ in 0..5 { step_frame_inner(&mut st); }
+        for _ in 0..5 {
+            step_frame_inner(&mut st);
+        }
         let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
         spark(&mut st, cx, cy);
         assert_no_allocs(&format!("{} (val-pi)", def.id), &mut st);
@@ -534,27 +646,54 @@ fn traps_step_without_allocating() {
     for def in SCENES.iter() {
         let mut st = loaded(def.id);
         if st.slots.is_empty() {
-            assert_eq!(def.id, "beam_target", "{} unexpectedly loaded no atom", def.id);
+            assert_eq!(
+                def.id, "beam_target",
+                "{} unexpectedly loaded no atom",
+                def.id
+            );
             assert_no_allocs(&format!("{} (no trap target)", def.id), &mut st);
             continue;
         }
         let (w, h) = (st.width_pm, st.height_pm);
         let single = st.slots[0];
         let group: Vec<u32> = st.slots.iter().skip(1).take(8).map(|&s| s as u32).collect();
-        assert!(set_trap(&mut st, 0, single, 0.5, 1.5, 0.25 * w, 0.25 * h), "{}", def.id);
+        assert!(
+            set_trap(&mut st, 0, single, 0.5, 1.5, 0.25 * w, 0.25 * h),
+            "{}",
+            def.id
+        );
         let has_group = !group.is_empty();
-        if has_group { assert!(set_group_trap(&mut st, 5, &group, 0.5, 1.5, 0.75 * w, 0.75 * h), "{}", def.id); }
-        for _ in 0..2 { step_frame_inner(&mut st); }
+        if has_group {
+            assert!(
+                set_group_trap(&mut st, 5, &group, 0.5, 1.5, 0.75 * w, 0.75 * h),
+                "{}",
+                def.id
+            );
+        }
+        for _ in 0..2 {
+            step_frame_inner(&mut st);
+        }
         let n = count_allocs(|| {
             for f in 0..FRAMES {
                 let d = f as f64 * 2.0;
                 set_trap(&mut st, 0, single, 0.5, 1.5, 0.25 * w + d, 0.25 * h);
-                if has_group { set_group_trap(&mut st, 5, &group, 0.5, 1.5, 0.75 * w - d, 0.75 * h); }
+                if has_group {
+                    set_group_trap(&mut st, 5, &group, 0.5, 1.5, 0.75 * w - d, 0.75 * h);
+                }
                 step_frame_inner(&mut st);
             }
         });
-        assert_eq!(n, 0, "{} (traps): {n} allocations in {FRAMES} frames (rerun with QAS_ALLOC_TRACE=1)", def.id);
-        assert!(st.ext_work.is_finite(), "{}: External_Work {}", def.id, st.ext_work);
+        assert_eq!(
+            n, 0,
+            "{} (traps): {n} allocations in {FRAMES} frames (rerun with QAS_ALLOC_TRACE=1)",
+            def.id
+        );
+        assert!(
+            st.ext_work.is_finite(),
+            "{}: External_Work {}",
+            def.id,
+            st.ext_work
+        );
     }
 }
 /// Subatomic_Layer on (subatomic-expansion task 1.1, D1): the
@@ -565,7 +704,9 @@ fn subatomic_layer_on_steps_without_allocating() {
     for def in SCENES.iter() {
         let mut st = loaded(def.id);
         st.subatomic = true;
-        for _ in 0..5 { step_frame_inner(&mut st); }
+        for _ in 0..5 {
+            step_frame_inner(&mut st);
+        }
         let (cx, cy) = (st.width_pm * 0.5, st.height_pm * 0.5);
         spark(&mut st, cx, cy);
         assert_no_allocs(&format!("{} (subatomic)", def.id), &mut st);
@@ -588,14 +729,24 @@ fn composition_ops_apply_without_allocating() {
         let n = count_allocs(|| {
             for round in 0..4 {
                 for &s in &slots {
-                    let ops = if round % 2 == 0 { [Op::AddN, Op::RemoveE] } else { [Op::RemoveN, Op::AddE] };
-                    for op in ops { let _ = tickle(&mut st, s, op); }
+                    let ops = if round % 2 == 0 {
+                        [Op::AddN, Op::RemoveE]
+                    } else {
+                        [Op::RemoveN, Op::AddE]
+                    };
+                    for op in ops {
+                        let _ = tickle(&mut st, s, op);
+                    }
                 }
                 step_frame_inner(&mut st);
             }
         });
         assert_eq!(n, 0, "{id}: {n} allocations");
-        assert!(st.comp_stats.stale == 0 && st.n_pending == 0, "{id}: {:?}", st.comp_stats);
+        assert!(
+            st.comp_stats.stale == 0 && st.n_pending == 0,
+            "{id}: {:?}",
+            st.comp_stats
+        );
     }
 }
 
@@ -615,10 +766,17 @@ fn energy_ledger_books_without_allocating() {
         let n = count_allocs(|| {
             for round in 0..6 {
                 for &s in slots.iter().take(8) {
-                    let op = if round % 2 == 0 { Op::RemoveE } else { Op::AddE };
+                    let op = if round % 2 == 0 {
+                        Op::RemoveE
+                    } else {
+                        Op::AddE
+                    };
                     let _ = tickle(&mut st, s, op);
                 }
-                if round == 3 { composition_api::set_layer(&mut st, false); composition_api::set_layer(&mut st, true); }
+                if round == 3 {
+                    composition_api::set_layer(&mut st, false);
+                    composition_api::set_layer(&mut st, true);
+                }
                 step_frame_inner(&mut st);
                 sink += ledger::sum_now(&st) + ledger::row(&st).map_or(0.0, |r| r[ledger::LG_SUM]);
             }
@@ -659,17 +817,34 @@ fn full_tier_lookups_and_ops_allocate_nothing() {
     composition_api::set_layer(&mut st, true);
     let (c, ar) = (st.slots[0], st.slots[5]);
     for round in 0..4 {
-        let op = if round % 2 == 0 { Op::AddP } else { Op::RemoveP };
+        let op = if round % 2 == 0 {
+            Op::AddP
+        } else {
+            Op::RemoveP
+        };
         let n = count_allocs(|| {
             let _ = tickle(&mut st, c, op);
-            for _ in 0..3 { let _ = tickle(&mut st, ar, op); }
+            for _ in 0..3 {
+                let _ = tickle(&mut st, ar, op);
+            }
             step_frame_inner(&mut st);
         });
         assert_eq!(n, 0, "round {round}: {n} allocations");
-        let want = if round % 2 == 0 { ("13N", "43Sc") } else { ("12C", "40Ar") };
-        assert_eq!((nuclide_label(&st, c), nuclide_label(&st, ar)), (want.0.to_string(), want.1.to_string()));
+        let want = if round % 2 == 0 {
+            ("13N", "43Sc")
+        } else {
+            ("12C", "40Ar")
+        };
+        assert_eq!(
+            (nuclide_label(&st, c), nuclide_label(&st, ar)),
+            (want.0.to_string(), want.1.to_string())
+        );
     }
-    assert!(st.comp_stats.stale == 0 && st.n_pending == 0 && !st.comp.unsupported[ar], "{:?}", st.comp_stats);
+    assert!(
+        st.comp_stats.stale == 0 && st.n_pending == 0 && !st.comp.unsupported[ar],
+        "{:?}",
+        st.comp_stats
+    );
 }
 
 /// Decay_Engine (subatomic-expansion task 3.2): decays of Detailed_Tier and
@@ -685,7 +860,15 @@ fn decay_engine_steps_without_allocating() {
     step_frame_inner(&mut st); // ³H → ³He⁺ at p = 1
     let slots = st.slots.clone();
     // ¹⁰⁸Ag (Full_Tier only) took ¹²⁸I's place when task 3.33 gave ¹²⁸I a Detailed_Tier entry.
-    let targets: [(u8, u16, u8); 7] = [(47, 61, 0), (3, 6, 0), (11, 11, 0), (11, 13, 1), (98, 154, 0), (5, 3, 0), (1, 2, 0)];
+    let targets: [(u8, u16, u8); 7] = [
+        (47, 61, 0),
+        (3, 6, 0),
+        (11, 11, 0),
+        (11, 13, 1),
+        (98, 154, 0),
+        (5, 3, 0),
+        (1, 2, 0),
+    ];
     let mut sink = 0usize;
     let n = count_allocs(|| {
         for round in 0..6 {
@@ -700,7 +883,11 @@ fn decay_engine_steps_without_allocating() {
         }
     });
     assert_eq!(n, 0, "decays: {n} allocations");
-    assert!(sink > 0 && st.decay_stats.steps > 30 && st.beta_cache.n > 0, "{:?}", st.decay_stats);
+    assert!(
+        sink > 0 && st.decay_stats.steps > 30 && st.beta_cache.n > 0,
+        "{:?}",
+        st.decay_stats
+    );
 }
 
 /// Particle_System (subatomic-expansion task 3.5, Req 11.3, 11.6): spawns
@@ -718,11 +905,22 @@ fn particle_system_steps_without_allocating() {
         for round in 0..4 {
             for k in 0..MAX_PARTICLES + 20 {
                 let kind = Kind::ALL[(k + round) % 6];
-                let ke = if kind == Kind::Neutron { 2.53e-5 } else { 10f64.powi((k % 5) as i32) };
-                let s = Spawn { kind, pos: [7.0 * k as f64, 1300.0 - 3.0 * k as f64, -150.0], dir: [1.0, 0.5, -0.25], ke_kev: ke };
+                let ke = if kind == Kind::Neutron {
+                    2.53e-5
+                } else {
+                    10f64.powi((k % 5) as i32)
+                };
+                let s = Spawn {
+                    kind,
+                    pos: [7.0 * k as f64, 1300.0 - 3.0 * k as f64, -150.0],
+                    dir: [1.0, 0.5, -0.25],
+                    ke_kev: ke,
+                };
                 refused += pt::inject(&mut st, &s).is_err() as usize;
             }
-            for _ in 0..3 { step_frame_inner(&mut st); }
+            for _ in 0..3 {
+                step_frame_inner(&mut st);
+            }
         }
         set_layer(&mut st, false);
         set_layer(&mut st, true);
@@ -732,8 +930,70 @@ fn particle_system_steps_without_allocating() {
     let s = st.particles.stats;
     // Since task 3.9 the charged particles ionise atoms and their δ
     // electrons meet the full buffer too, so more drops than refusals.
-    assert!(refused > 0 && s.dropped >= refused as u64 && s.escaped > 0 && s.wraps > 0, "{s:?}");
+    assert!(
+        refused > 0 && s.dropped >= refused as u64 && s.escaped > 0 && s.wraps > 0,
+        "{s:?}"
+    );
     assert_eq!(st.particles.n, 0);
+}
+
+/// Excitation_Engine (subatomic task 5.2): matching photons use the shared
+/// cell-list walk, sampled lifetimes, spontaneous emissions and repeated
+/// Particle_System compaction without allocating.
+#[test]
+fn excitation_engine_steps_without_allocating() {
+    use wasm_kernel::physics::excitation;
+    use wasm_kernel::physics::particles::{self as pt, Kind, PhotonEmission, Spawn};
+    let mut st = loaded("atom_builder");
+    step_frame_inner(&mut st);
+    let slot = 2; // the isolated neutral ¹H atom
+    let e = excitation::transition_energy_kev(1, 0, 1).unwrap();
+    let mut absorbed = 0usize;
+    let n = count_allocs(|| {
+        for _ in 0..8 {
+            let b = slot * wasm_kernel::physics::ATOM_STRIDE;
+            let pos = [st.atoms[b] - 150.0, st.atoms[b + 1], st.atoms[b + 2]];
+            // Photon_Source zero direction (lamp) and a high-energy photon
+            // through the Compton annulus exercise task 5.6's paths.
+            pt::emit_photon(
+                &mut st,
+                &PhotonEmission {
+                    pos: [50.0, 50.0, 0.0],
+                    dir: [0.0; 3],
+                    wavelength_nm: 589.0,
+                },
+            )
+            .unwrap();
+            pt::inject(
+                &mut st,
+                &Spawn {
+                    kind: Kind::Photon,
+                    pos: [pos[0], pos[1] - 30.0, pos[2]],
+                    dir: [1.0, 0.0, 0.0],
+                    ke_kev: 100.0,
+                },
+            )
+            .unwrap();
+            pt::inject(
+                &mut st,
+                &Spawn {
+                    kind: Kind::Photon,
+                    pos,
+                    dir: [1.0, 0.0, 0.0],
+                    ke_kev: e,
+                },
+            )
+            .unwrap();
+            step_frame_inner(&mut st);
+            absorbed += (st.level[slot] == 1) as usize;
+            st.level_timer[slot] = 0.0;
+            step_frame_inner(&mut st); // spontaneous emission
+            step_frame_inner(&mut st); // transport the emitted photon
+        }
+    });
+    assert_eq!(n, 0, "excitation: {n} allocations");
+    assert!(absorbed >= 1, "no matching photon was absorbed");
+    assert!(st.particles.stats.spawned >= 8 + absorbed as u64);
 }
 
 /// Subatomic task 3.21: thermal protons and α particles that stop and
@@ -755,17 +1015,41 @@ fn nucleon_particles_step_without_allocating() {
         for round in 0..4 {
             decay::set_scale(&mut st, if round % 2 == 0 { 1e30 } else { 1.0 });
             for k in 0..24 {
-                let (kind, ke) = match k % 4 { 0 => (Kind::Proton, 2.53e-5), 1 => (Kind::Alpha, 1e-5),
-                                               2 => (Kind::Proton, 1e-3), _ => (Kind::Neutron, 2.53e-5) };
-                let pos = [80.0 * k as f64 + 20.0 * round as f64, 100.0 + 40.0 * round as f64, 0.0];
-                pt::inject(&mut st, &Spawn { kind, pos, dir: [0.3, 1.0, 0.0], ke_kev: ke }).unwrap();
+                let (kind, ke) = match k % 4 {
+                    0 => (Kind::Proton, 2.53e-5),
+                    1 => (Kind::Alpha, 1e-5),
+                    2 => (Kind::Proton, 1e-3),
+                    _ => (Kind::Neutron, 2.53e-5),
+                };
+                let pos = [
+                    80.0 * k as f64 + 20.0 * round as f64,
+                    100.0 + 40.0 * round as f64,
+                    0.0,
+                ];
+                pt::inject(
+                    &mut st,
+                    &Spawn {
+                        kind,
+                        pos,
+                        dir: [0.3, 1.0, 0.0],
+                        ke_kev: ke,
+                    },
+                )
+                .unwrap();
             }
-            for _ in 0..3 { step_frame_inner(&mut st); }
+            for _ in 0..3 {
+                step_frame_inner(&mut st);
+            }
         }
     });
     assert_eq!(n, 0, "nucleon particles: {n} allocations");
-    assert!(st.particles.stats.settled == 48 && st.decay_stats.free >= 12 && st.n_atoms == 55,
-            "{:?} {:?} {}", st.particles.stats, st.decay_stats, st.n_atoms);
+    assert!(
+        st.particles.stats.settled == 48 && st.decay_stats.free >= 12 && st.n_atoms == 55,
+        "{:?} {:?} {}",
+        st.particles.stats,
+        st.decay_stats,
+        st.n_atoms
+    );
 }
 
 /// Subatomic task 3.32: nucleon beams (thermal and Am-Be neutrons, an
@@ -778,20 +1062,56 @@ fn nucleon_beams_emit_without_allocating() {
     let mut st = loaded("atom_builder");
     step_frame_inner(&mut st);
     capture::set_scale(&mut st, 1e12);
-    let b = |kind, dir, spectrum, ke_kev, count| Beam { kind, pos: [760.0, 780.0, 0.0], dir, spectrum, ke_kev, count };
+    let b = |kind, dir, spectrum, ke_kev, count| Beam {
+        kind,
+        pos: [760.0, 780.0, 0.0],
+        dir,
+        spectrum,
+        ke_kev,
+        count,
+    };
     let n = count_allocs(|| {
         for round in 0..3 {
-            beam::emit(&mut st, &b(Kind::Neutron, [0.0; 3], Spectrum::Thermal, 0.0, 40)).unwrap();
-            beam::emit(&mut st, &b(Kind::Neutron, [1.0, 0.0, 0.0], Spectrum::AmBe, 0.0, 20)).unwrap();
-            beam::emit(&mut st, &b(Kind::Proton, [1.0, 0.0, 0.0], Spectrum::Mono, 1e3 * (1 + round) as f64, 4)).unwrap();
-            for _ in 0..3 { step_frame_inner(&mut st); }
+            beam::emit(
+                &mut st,
+                &b(Kind::Neutron, [0.0; 3], Spectrum::Thermal, 0.0, 40),
+            )
+            .unwrap();
+            beam::emit(
+                &mut st,
+                &b(Kind::Neutron, [1.0, 0.0, 0.0], Spectrum::AmBe, 0.0, 20),
+            )
+            .unwrap();
+            beam::emit(
+                &mut st,
+                &b(
+                    Kind::Proton,
+                    [1.0, 0.0, 0.0],
+                    Spectrum::Mono,
+                    1e3 * (1 + round) as f64,
+                    4,
+                ),
+            )
+            .unwrap();
+            for _ in 0..3 {
+                step_frame_inner(&mut st);
+            }
         }
-        let _ = beam::emit(&mut st, &b(Kind::Neutron, [0.0; 3], Spectrum::Thermal, 0.0, 600));
+        let _ = beam::emit(
+            &mut st,
+            &b(Kind::Neutron, [0.0; 3], Spectrum::Thermal, 0.0, 600),
+        );
         step_frame_inner(&mut st);
     });
     assert_eq!(n, 0, "nucleon beams: {n} allocations");
-    assert!(st.particles.stats.spawned >= 192 && st.particles.stats.dropped > 0 && st.capture.stats.captured >= 1,
-            "{:?} {:?}", st.particles.stats, st.capture.stats);
+    assert!(
+        st.particles.stats.spawned >= 192
+            && st.particles.stats.dropped > 0
+            && st.capture.stats.captured >= 1,
+        "{:?} {:?}",
+        st.particles.stats,
+        st.capture.stats
+    );
 }
 
 /// Subatomic task 3.9: Particle_Interactions, Unbound_Anion detachment and
@@ -818,10 +1138,22 @@ fn particle_interactions_step_without_allocating() {
             for &slot in &s {
                 let b = slot * wasm_kernel::physics::ATOM_STRIDE;
                 let a = [st.atoms[b], st.atoms[b + 1], st.atoms[b + 2]];
-                for (kind, ke, dy) in [(Kind::Electron, 100.0, 0.05), (Kind::Alpha, 5000.0, 3.0), (Kind::Proton, 2000.0, 2.0),
-                                       (Kind::Electron, 1e-3, 15.0)] {
+                for (kind, ke, dy) in [
+                    (Kind::Electron, 100.0, 0.05),
+                    (Kind::Alpha, 5000.0, 3.0),
+                    (Kind::Proton, 2000.0, 2.0),
+                    (Kind::Electron, 1e-3, 15.0),
+                ] {
                     let pos = [a[0] - 60.0, a[1] - dy, a[2]];
-                    let _ = pt::inject(&mut st, &Spawn { kind, pos, dir: [1.0, 0.0, 0.0], ke_kev: ke });
+                    let _ = pt::inject(
+                        &mut st,
+                        &Spawn {
+                            kind,
+                            pos,
+                            dir: [1.0, 0.0, 0.0],
+                            ke_kev: ke,
+                        },
+                    );
                 }
             }
             if round == 1 {
@@ -836,15 +1168,24 @@ fn particle_interactions_step_without_allocating() {
             }
             // The boundary first, while the atoms sit where the tracks aim.
             wasm_kernel::physics::subatomic_frame(&mut st);
-            for _ in 0..3 { step_frame_inner(&mut st); }
+            for _ in 0..3 {
+                step_frame_inner(&mut st);
+            }
             decay::set_scale(&mut st, 0.0);
             interact::guard(&mut st);
         }
     });
     assert_eq!(n, 0, "interactions: {n} allocations");
     let x = st.interact.stats;
-    assert!(x.ionized > 0 && x.captured > 0 && x.detached > 0 && x.capped > 0 && st.ledger.jump.probes > 0,
-            "{x:?}, probes {}", st.ledger.jump.probes);
+    assert!(
+        x.ionized > 0
+            && x.captured > 0
+            && x.detached > 0
+            && x.capped > 0
+            && st.ledger.jump.probes > 0,
+        "{x:?}, probes {}",
+        st.ledger.jump.probes
+    );
 }
 
 /// Subatomic task 3.19: Unbound_Breakup in the step loop. Ops that land on
@@ -865,8 +1206,12 @@ fn unbound_breakup_steps_without_allocating() {
             decay::set_scale(&mut st, if round == 1 { 1e40 } else { 0.0 });
             tickle(&mut st, s[4], Op::AddN).unwrap(); // ⁴H
             tickle(&mut st, s[0], Op::AddP).unwrap(); // ²He
-            for _ in 0..6 { tickle(&mut st, s[1], Op::AddN).unwrap(); } // ⁷H, then ⁹H: listed, then liquid drop
-            for _ in 0..12 { tickle(&mut st, s[5], Op::AddN).unwrap(); } // ³⁵Na, then ⁴⁷Na past the listed ³⁹Na
+            for _ in 0..6 {
+                tickle(&mut st, s[1], Op::AddN).unwrap();
+            } // ⁷H, then ⁹H: listed, then liquid drop
+            for _ in 0..12 {
+                tickle(&mut st, s[5], Op::AddN).unwrap();
+            } // ³⁵Na, then ⁴⁷Na past the listed ³⁹Na
             st.particles.n = 0;
             step_frame_inner(&mut st);
             // ⁹C, set by hand, decays at p = 1 in round 1; ¹H with 90 neutrons hits the cap.
@@ -877,11 +1222,17 @@ fn unbound_breakup_steps_without_allocating() {
             st.comp.nuclide[s[3]] = wasm_kernel::physics::composition::NO_NUCLIDE;
             derive(&mut st, s[3]);
             st.particles.n = 0;
-            for _ in 0..2 { step_frame_inner(&mut st); }
+            for _ in 0..2 {
+                step_frame_inner(&mut st);
+            }
         }
     });
     assert_eq!(n, 0, "breakups: {n} allocations");
-    assert!(st.decay_stats.breakup > 100 && st.decay_stats.breakup_capped >= 3, "{:?}", st.decay_stats);
+    assert!(
+        st.decay_stats.breakup > 100 && st.decay_stats.breakup_capped >= 3,
+        "{:?}",
+        st.decay_stats
+    );
 }
 /// subatomic-expansion task 3.23: neutron capture in the transport walk on
 /// every atom of atom_builder (¹H to ²H with one photon, ¹²⁷I set by hand
@@ -912,24 +1263,46 @@ fn neutron_capture_steps_without_allocating() {
         for round in 0..4 {
             for &slot in &s {
                 let a = at(&st, slot);
-                let spawn = Spawn { kind: Kind::Neutron, pos: [a[0] - 1.0, a[1] + 2.0, a[2]], dir: [1.0, 0.0, 0.0], ke_kev: 2.53e-5 };
+                let spawn = Spawn {
+                    kind: Kind::Neutron,
+                    pos: [a[0] - 1.0, a[1] + 2.0, a[2]],
+                    dir: [1.0, 0.0, 0.0],
+                    ke_kev: 2.53e-5,
+                };
                 let _ = pt::inject(&mut st, &spawn);
             }
-            if round == 1 { set(&mut st, s[6], 53, 74, 53); }
-            if round == 2 { decay::set_scale(&mut st, 1e30); }
+            if round == 1 {
+                set(&mut st, s[6], 53, 74, 53);
+            }
+            if round == 2 {
+                decay::set_scale(&mut st, 1e30);
+            }
             wasm_kernel::physics::subatomic_frame(&mut st);
             decay::set_scale(&mut st, 0.0);
             if round == 3 {
                 set(&mut st, s[3], 2, 2, 2);
                 let a = at(&st, s[3]);
-                let spawn = Spawn { kind: Kind::Neutron, pos: [a[0] - 1.0, a[1], a[2]], dir: [1.0, 0.0, 0.0], ke_kev: 2.53e-5 };
+                let spawn = Spawn {
+                    kind: Kind::Neutron,
+                    pos: [a[0] - 1.0, a[1], a[2]],
+                    dir: [1.0, 0.0, 0.0],
+                    ke_kev: 2.53e-5,
+                };
                 pt::inject(&mut st, &spawn).unwrap();
                 let i = st.particles.n - 1;
-                let enc = Encounter { b_pm: 0.0, e_rel_ev: 0.0253, sigma_b: 0.0, row_flags: 0, p: 1.0 };
+                let enc = Encounter {
+                    b_pm: 0.0,
+                    e_rel_ev: 0.0253,
+                    sigma_b: 0.0,
+                    row_flags: 0,
+                    p: 1.0,
+                };
                 assert!(capture::absorb(&mut st, i, s[3], &enc));
             }
             st.particles.n = 0;
-            for _ in 0..2 { step_frame_inner(&mut st); }
+            for _ in 0..2 {
+                step_frame_inner(&mut st);
+            }
         }
     });
     assert_eq!(n, 0, "captures: {n} allocations");
@@ -959,17 +1332,27 @@ fn proton_capture_steps_without_allocating() {
             for &slot in &s {
                 let a = at(&st, slot);
                 let ke_kev = if round % 2 == 0 { 2e4 } else { 1e3 };
-                let spawn = Spawn { kind: Kind::Proton, pos: [a[0] + 1.0, a[1], a[2] - 60.0], dir: [0.0, 0.0, 1.0], ke_kev };
+                let spawn = Spawn {
+                    kind: Kind::Proton,
+                    pos: [a[0] + 1.0, a[1], a[2] - 60.0],
+                    dir: [0.0, 0.0, 1.0],
+                    ke_kev,
+                };
                 let _ = pt::inject(&mut st, &spawn);
             }
             wasm_kernel::physics::subatomic_frame(&mut st);
             st.particles.n = 0;
-            for _ in 0..2 { step_frame_inner(&mut st); }
+            for _ in 0..2 {
+                step_frame_inner(&mut st);
+            }
         }
     });
     assert_eq!(n, 0, "proton captures: {n} allocations");
     let c = st.capture.stats;
-    assert!(c.protons >= 7 && c.breakups > 0 && c.below_barrier > 0, "{c:?}");
+    assert!(
+        c.protons >= 7 && c.breakups > 0 && c.below_barrier > 0,
+        "{c:?}"
+    );
 }
 
 /// Task 3.27: the slowing-down, the scattering, the stops (an α and a proton
@@ -986,27 +1369,67 @@ fn slowing_scattering_and_tracks_step_without_allocating() {
     let mut st = loaded("atom_builder");
     step_frame_inner(&mut st);
     std::hint::black_box(stopping::range_g_cm2(Kind::Alpha, 5000.0));
-    let at = |k: u32| { let a = k as f64 * 0.61; [a.cos(), a.sin(), 0.2] };
+    let at = |k: u32| {
+        let a = k as f64 * 0.61;
+        [a.cos(), a.sin(), 0.2]
+    };
     let n = count_allocs(|| {
         for round in 0..4u32 {
             for k in 0..120u32 {
                 let ke_kev = if k % 2 == 0 { 1e3 } else { 30.0 };
-                let _ = pt::inject(&mut st, &Spawn { kind: Kind::Electron, pos: [1000.0, 600.0, 0.0], dir: at(k + round), ke_kev });
+                let _ = pt::inject(
+                    &mut st,
+                    &Spawn {
+                        kind: Kind::Electron,
+                        pos: [1000.0, 600.0, 0.0],
+                        dir: at(k + round),
+                        ke_kev,
+                    },
+                );
             }
-            for (k, kind) in (0..32u32).map(|k| (k, [Kind::Positron, Kind::Alpha, Kind::Proton, Kind::Positron][k as usize % 4])) {
+            for (k, kind) in (0..32u32).map(|k| {
+                (
+                    k,
+                    [Kind::Positron, Kind::Alpha, Kind::Proton, Kind::Positron][k as usize % 4],
+                )
+            }) {
                 let ke_kev = if kind == Kind::Positron { 20.0 } else { 3e3 };
-                let _ = pt::inject(&mut st, &Spawn { kind, pos: [500.0, 300.0, 0.0], dir: at(k), ke_kev });
+                let _ = pt::inject(
+                    &mut st,
+                    &Spawn {
+                        kind,
+                        pos: [500.0, 300.0, 0.0],
+                        dir: at(k),
+                        ke_kev,
+                    },
+                );
             }
             for k in 0..300u32 {
-                let _ = pt::inject(&mut st, &Spawn { kind: Kind::Photon, pos: [1500.0, 900.0, 0.0], dir: at(k), ke_kev: 10.0 });
+                let _ = pt::inject(
+                    &mut st,
+                    &Spawn {
+                        kind: Kind::Photon,
+                        pos: [1500.0, 900.0, 0.0],
+                        dir: at(k),
+                        ke_kev: 10.0,
+                    },
+                );
             }
-            for _ in 0..2 { step_frame_inner(&mut st); }
+            for _ in 0..2 {
+                step_frame_inner(&mut st);
+            }
         }
     });
     assert_eq!(n, 0, "slowing and tracks: {n} allocations");
     let (t, p) = (st.tracks.stats, st.particles.stats);
-    assert!(t.vert_overflow > 0 && t.ray_overflow > 0 && p.annihilated > 0 && p.thermalised > 0 && p.settled > 0,
-            "{t:?} {p:?}");
+    assert!(
+        t.vert_overflow > 0
+            && t.ray_overflow > 0
+            && p.annihilated > 0
+            && p.thermalised > 0
+            && p.settled > 0,
+        "{t:?} {p:?}"
+    );
     let _ = tracks::verts(&st);
 }
 
@@ -1022,19 +1445,46 @@ fn particle_births_record_without_allocating() {
     let mut st = loaded("atom_builder");
     step_frame_inner(&mut st);
     std::hint::black_box(stopping::range_g_cm2(Kind::Alpha, 5000.0));
-    let at = |k: u32| { let a = k as f64 * 0.61; [a.cos(), a.sin(), 0.2] };
+    let at = |k: u32| {
+        let a = k as f64 * 0.61;
+        [a.cos(), a.sin(), 0.2]
+    };
     let n = count_allocs(|| {
         for round in 0..4u32 {
-            let spawn = |kind, pos, k, ke_kev| Spawn { kind, pos, dir: at(k + round), ke_kev };
-            for k in 0..400u32 { let _ = pt::inject(&mut st, &spawn(Kind::Photon, [1500.0, 900.0, 0.0], k, 10.0)); }
-            for k in 0..8u32 { let _ = pt::inject(&mut st, &spawn(Kind::Positron, [500.0, 300.0, 0.0], k, 20.0)); }
-            for k in 0..60u32 { let _ = pt::inject(&mut st, &spawn(Kind::Electron, [1000.0, 600.0, 0.0], k, 1e3)); }
-            for k in 0..700u32 { tracks::birth(&mut st, 1_000_000 + k, Kind::Neutron, 2.53e-5, [0.0; 3]); }
-            for _ in 0..2 { step_frame_inner(&mut st); }
+            let spawn = |kind, pos, k, ke_kev| Spawn {
+                kind,
+                pos,
+                dir: at(k + round),
+                ke_kev,
+            };
+            for k in 0..400u32 {
+                let _ = pt::inject(&mut st, &spawn(Kind::Photon, [1500.0, 900.0, 0.0], k, 10.0));
+            }
+            for k in 0..8u32 {
+                let _ = pt::inject(
+                    &mut st,
+                    &spawn(Kind::Positron, [500.0, 300.0, 0.0], k, 20.0),
+                );
+            }
+            for k in 0..60u32 {
+                let _ = pt::inject(
+                    &mut st,
+                    &spawn(Kind::Electron, [1000.0, 600.0, 0.0], k, 1e3),
+                );
+            }
+            for k in 0..700u32 {
+                tracks::birth(&mut st, 1_000_000 + k, Kind::Neutron, 2.53e-5, [0.0; 3]);
+            }
+            for _ in 0..2 {
+                step_frame_inner(&mut st);
+            }
         }
     });
     assert_eq!(n, 0, "Particle_Births: {n} allocations");
     let t = st.tracks.stats;
-    assert!(t.births >= 4 * tracks::MAX_BIRTHS as u64 && t.birth_overflow > 0, "{t:?}");
+    assert!(
+        t.births >= 4 * tracks::MAX_BIRTHS as u64 && t.birth_overflow > 0,
+        "{t:?}"
+    );
     assert!(tracks::births(&st).len() <= tracks::MAX_BIRTHS * tracks::BIRTH_STRIDE);
 }

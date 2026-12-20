@@ -17,7 +17,10 @@
 //! recombination photon of an electron capture (`interact::K_RECOMB_DIR`;
 //! an electron is captured once). Sub 0, k 2–3: the direction of a stopped
 //! positron's two annihilation photons (task 3.27,
-//! `particle_stop::K_ANNIHILATION_DIR`; a positron annihilates once); k 4–5
+//! `interact::K_ANNIHILATION_DIR`; a positron annihilates once). Sub 255,
+//! k 0–1: an isotropic Photon_Source lamp direction, keyed by the next
+//! particle id. Sub 256 + atom slot, k 0–1: a photon's Compton polar and
+//! azimuth draws; it scatters at most once per frame. Sub 0, k 4–5
 //! the energy and k 6–7 the isotropic direction of a nucleon a beam emits
 //! (task 3.32, `beam::K_ENERGY`, `K_DIRECTION`; drawn once, at the frame it
 //! is emitted), and k 8–9 the start point across a scene beam with a width

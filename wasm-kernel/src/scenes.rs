@@ -601,6 +601,13 @@ static NEUTRON_ACTIVATION_COMPONENTS: &[Component] = &[
 static SUPERHEAVY_CHAIN_COMPONENTS: &[Component] = &[
     Component{smiles:"[294Og]",count:12,charges:&[],bond_de:&[]},
 ];
+// flame_sodium (task 5.10, Req 15.3): 64 neutral ²³Na atoms in a hot gas.
+// At the 3000 K Bath_Target the illustrative collisional-excitation rate is
+// 0.002 per atom and frame; relaxations emit only the sourced 588.9950 and
+// 589.5924 nm sodium D lines. No ignition or accelerated clock is involved.
+static FLAME_SODIUM_COMPONENTS: &[Component] = &[
+    Component{smiles:"[23Na]",count:64,charges:&[],bond_de:&[]},
+];
 /// The neutron_activation scene's moderated source (task 3.33): one thermal
 /// neutron (a Maxwellian flux at the bath temperature, `beam::Spectrum`)
 /// every `every` frames (1.33 a second at 1×) from a point in the left pad,
@@ -1043,6 +1050,13 @@ pub static SCENES: &[SceneDef] = &[
         width_pm:2000.0,height_pm:1200.0,depth_pm:400.0,pad_pm:75.0,k_iso:0.0,subatomic:true,
         ignition:Ignition::Beam(BEAM_TARGET_BEAM),
         geometry:Geometry::Fill{components:BEAM_TARGET_COMPONENTS,min_sep_pm:150.0,seed:1514}},
+    // Sodium flame test (task 5.10, Req 15.3): a 3000 K gas in the decay
+    // scenes' periodic cube. The hot Bath_Target drives the illustrative
+    // thermal excitation, while the emitted wavelengths are the sourced Na D lines.
+    SceneDef{id:"flame_sodium",bath_temp:3000.0,gamma:0.05,morse_scale:1.0,
+        width_pm:1600.0,height_pm:1600.0,depth_pm:1600.0,pad_pm:100.0,k_iso:0.0,subatomic:true,
+        ignition:Ignition::None,
+        geometry:Geometry::Fill{components:FLAME_SODIUM_COMPONENTS,min_sep_pm:250.0,seed:510}},
 ];
 /// The neutron_activation thermostat γ (fs⁻¹; task 3.33). With 8 I₂, a
 /// neutron every 45 frames and the medium off, the recoil broke the I–I bond
