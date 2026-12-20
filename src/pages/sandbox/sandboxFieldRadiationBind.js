@@ -33,6 +33,7 @@ import { ingestTracks } from '#sim/rendererTracks.js';
 import { setLegendRangeScale } from '#sim/rendererTracksLegend.js';
 import { clearSources, emitSources } from '#pages/sandbox/sandboxFieldRadiationSource.js';
 import { countGeiger, removeGeiger } from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
+import { setSpectrometerDraft, setSpectrometerRegion } from '#sim/spectrometerRegion.js';
 import {
   bindSourcePalette,
   renderSourcePalette,
@@ -70,6 +71,8 @@ export function radiationListener(doc, send = sendParticle) {
       if (epoch !== null) {
         clearSources(doc);
         removeGeiger();
+        setSpectrometerRegion(null);
+        setSpectrometerDraft(null);
       }
       clearParticles();
       [epoch, seq] = [snap.epoch, -1];

@@ -31,6 +31,7 @@ import { modeChipFace } from '#utils/modeChip.js';
 import { pointerTrapTool } from '#pages/sandbox/sandboxFieldPointer.js';
 import { PALETTE_EVENT, armed } from '#pages/sandbox/sandboxPalette.js';
 import { SOURCE_EVENT, armedSource } from '#pages/sandbox/sandboxFieldRadiationSource.js';
+import { PHOTON_WAVELENGTH_EVENT, photonWavelength } from '#pages/sandbox/sandboxFieldRadiationPhoton.js';
 import { RADIATION_GATE_EVENT, radiationWhy } from '#pages/sandbox/sandboxFieldRadiationGate.js';
 
 /** Id of the Mode_Chip element. */
@@ -96,11 +97,12 @@ export function mountModeChip(doc = document, mount = doc.getElementById('toolba
   // A nucleon kind (task 3.32) names its spectrum or energy: "Emitting n thermal", "Emitting p 20 MeV".
   const rad = () => ({
     source: armedSource().mode ?? armedSource().glyph,
+    photon: `${photonWavelength()} nm`,
     layerOn: !radiationWhy(),
   });
   const render = () =>
     renderModeChip(el, modeChipFace(pointerTrapTool().tool().id, armed().symbol, rad()));
-  for (const ev of ['toolchange', PALETTE_EVENT, SOURCE_EVENT, RADIATION_GATE_EVENT])
+  for (const ev of ['toolchange', PALETTE_EVENT, SOURCE_EVENT, PHOTON_WAVELENGTH_EVENT, RADIATION_GATE_EVENT])
     doc.addEventListener(ev, render);
   render();
   return chip;

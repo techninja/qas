@@ -15,7 +15,7 @@
  * palette, `#toolbarSourcePalette`, by the same rule (`TOOL_POPOVERS`).
  * @module utils/toolbarPlace
  */
-import { PLACE, SOURCE } from '#sim/trapToolRegistry.js';
+import { PHOTON, PLACE, SOURCE } from '#sim/trapToolRegistry.js';
 
 /** The item key, also its popover key. */
 export const PLACE_KEY = PLACE;
@@ -24,11 +24,11 @@ export const PALETTE_ID = 'toolbarPalette';
 /** Id of the Radioactive_Source's palette popover (task 3.13). */
 export const SOURCE_PALETTE_ID = 'toolbarSourcePalette';
 /** The Tools that open a popover keyed like themselves, and its id. */
-export const TOOL_POPOVERS = Object.freeze({ [PLACE]: PALETTE_ID, [SOURCE]: SOURCE_PALETTE_ID });
+export const TOOL_POPOVERS = Object.freeze({ [PLACE]: PALETTE_ID, [PHOTON]: SOURCE_PALETTE_ID, [SOURCE]: SOURCE_PALETTE_ID });
 
 /** The popover id of the Tool `key`, or null for a Tool with none. @param {string} key */
 export const toolPopoverId = (key) =>
-  Object.hasOwn(TOOL_POPOVERS, key) ? TOOL_POPOVERS[/** @type {'place'} */ (key)] : null;
+  Object.hasOwn(TOOL_POPOVERS, key) ? TOOL_POPOVERS[/** @type {'place' | 'photon' | 'source'} */ (key)] : null;
 
 /** @type {Readonly<import('./toolbarItems.js').ToolbarItem>} */
 export const PLACE_ITEM = Object.freeze({

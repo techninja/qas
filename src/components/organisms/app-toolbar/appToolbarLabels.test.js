@@ -58,23 +58,43 @@ describe('app-toolbar labels and Interaction_Contexts', () => {
 
   it('draws a short label under each icon on a coarse toolbar, none on a fine one', async () => {
     let { el, root } = await at(false);
-    expect([el.labels, root.hasAttribute('data-labels')]).to.deep.equal([true, true]);
+    expect([el.labels, root.hasAttribute('data-labels')]).to.deep.equal([
+      true,
+      true,
+    ]);
     const names = [];
     for (const b of root.querySelectorAll('.tb-bar button')) {
       const label = b.querySelector('.tb-label');
-      const [bb, lb, ib] = [box(b), box(label), box(b.querySelector('app-icon'))];
+      const [bb, lb, ib] = [
+        box(b),
+        box(label),
+        box(b.querySelector('app-icon')),
+      ];
       expect(shown(label), b.getAttribute('aria-label')).to.equal(true);
-      expect(lb.top, `${label.textContent} under its icon`).to.be.at.least(ib.bottom - 1);
-      expect(lb.left >= bb.left && lb.right <= bb.right && lb.bottom <= bb.bottom).to.equal(true);
+      expect(lb.top, `${label.textContent} under its icon`).to.be.at.least(
+        ib.bottom - 1,
+      );
+      expect(
+        lb.left >= bb.left && lb.right <= bb.right && lb.bottom <= bb.bottom,
+      ).to.equal(true);
       expect(Math.min(bb.width, bb.height), 'still 44 x 44').to.be.at.least(44);
-      expect(label.scrollWidth, `${label.textContent} fits`).to.be.at.most(label.clientWidth);
+      expect(label.scrollWidth, `${label.textContent} fits`).to.be.at.most(
+        label.clientWidth,
+      );
       names.push(b.getAttribute('aria-label'));
     }
-    expect(item(root, 'tweezer').querySelector('.tb-label').textContent).to.equal('Tweezer');
+    expect(
+      item(root, 'tweezer').querySelector('.tb-label').textContent,
+    ).to.equal('Tweezer');
     ({ el, root } = await at(true));
-    expect([el.labels, root.hasAttribute('data-labels')]).to.deep.equal([false, false]);
+    expect([el.labels, root.hasAttribute('data-labels')]).to.deep.equal([
+      false,
+      false,
+    ]);
     const fine = [...root.querySelectorAll('.tb-bar button')];
-    expect(fine.some((b) => shown(b.querySelector('.tb-label')))).to.equal(false);
+    expect(fine.some((b) => shown(b.querySelector('.tb-label')))).to.equal(
+      false,
+    );
     expect(
       fine.map((b) => b.getAttribute('aria-label')),
       'names unchanged',
@@ -88,8 +108,16 @@ describe('app-toolbar labels and Interaction_Contexts', () => {
     expect(toggle().getAttribute('aria-pressed')).to.equal('true');
     toggle().click();
     await settle();
-    expect([el.labels, toggle().getAttribute('aria-pressed')]).to.deep.equal([false, 'false']);
-    expect(stored()).to.deep.equal({ x: -1, y: 8, autohide: true, labels: false });
+    expect([el.labels, toggle().getAttribute('aria-pressed')]).to.deep.equal([
+      false,
+      'false',
+    ]);
+    expect(stored()).to.deep.equal({
+      x: -1,
+      y: 8,
+      autohide: true,
+      labels: false,
+    });
     ({ el, root } = await at(false));
     expect(el.labels, 'restored over the coarse default').to.equal(false);
     el.pointerFine = true;
@@ -102,24 +130,45 @@ describe('app-toolbar labels and Interaction_Contexts', () => {
 
   it('draws the Explore, Push/pull, and Build groups in order, named, tinted, with captions while labelled', async () => {
     let { root } = await at(false);
-    const groups = () => [...root.querySelectorAll('.tb-tools > [role="group"]')];
+    const groups = () => [
+      ...root.querySelectorAll('.tb-tools > [role="group"]'),
+    ];
     const keys = (g) =>
-      [...g.querySelectorAll('[data-toolbar-item]')].map((b) => b.dataset.toolbarItem);
-    expect(groups().map((g) => [g.getAttribute('aria-label'), keys(g)])).to.deep.equal([
+      [...g.querySelectorAll('[data-toolbar-item]')].map(
+        (b) => b.dataset.toolbarItem,
+      );
+    expect(
+      groups().map((g) => [g.getAttribute('aria-label'), keys(g)]),
+    ).to.deep.equal([
       ['Explore', ['explore', 'fit']],
       ['Push/pull', ['tweezer', 'afm', 'hand', 'slingshot']],
       ['Build', ['place', 'erase', 'undo']], // tasks 30.1, 30.2
-      ['Radiation', ['source', 'geiger', 'chamber', 'analysis']], // subatomic tasks 3.13, 3.28, 13.17
+      [
+        'Radiation',
+        ['photon', 'source', 'geiger', 'spectrometer', 'chamber', 'analysis'],
+      ], // subatomic task 5.6
     ]);
-    const tint = (g) => getComputedStyle(g).getPropertyValue('--tb-tint').trim();
-    expect(groups().map(tint)).to.deep.equal(['#60a5fa', '#fb923c', '#34d399', '#facc15']);
+    const tint = (g) =>
+      getComputedStyle(g).getPropertyValue('--tb-tint').trim();
+    expect(groups().map(tint)).to.deep.equal([
+      '#60a5fa',
+      '#fb923c',
+      '#34d399',
+      '#facc15',
+    ]);
     const [ex, pp] = groups();
     // Explore is set off from the Brand_Button that leads the row (task 29.2).
-    expect([ex.hasAttribute('data-sep'), pp.hasAttribute('data-sep')]).to.deep.equal([true, true]);
-    expect(getComputedStyle(pp, '::before').content, 'a separator before Push/pull').to.not.equal(
-      'none',
+    expect([
+      ex.hasAttribute('data-sep'),
+      pp.hasAttribute('data-sep'),
+    ]).to.deep.equal([true, true]);
+    expect(
+      getComputedStyle(pp, '::before').content,
+      'a separator before Push/pull',
+    ).to.not.equal('none');
+    expect(box(ex).right, 'the groups do not overlap').to.be.at.most(
+      box(pp).left,
     );
-    expect(box(ex).right, 'the groups do not overlap').to.be.at.most(box(pp).left);
     const caps = () => groups().map((g) => g.querySelector('.tb-ctx-cap'));
     expect(caps().map((c) => [shown(c), c.textContent])).to.deep.equal([
       [true, 'Explore'],
@@ -152,9 +201,9 @@ describe('app-toolbar labels and Interaction_Contexts', () => {
   });
 
   it('keeps 44 px targets, keyboard operation, and names for Explore, Fit_View, Labels, Erase, and Undo', async () => {
-    // 1600 px, so Labels stays on the row (1440 px until the Radiation group, subatomic 3.13).
+    // 1800 px, so Labels stays on the row with every Radiation instrument.
     const { el, root, trapTool } = await at(true);
-    await setWidth(el, 1600, 900);
+    await setWidth(el, 1800, 900);
     const actions = record(el, 'toolbar-action');
     for (const k of ['explore', 'fit', 'labels', 'erase', 'undo']) {
       const b = item(root, k);
@@ -165,11 +214,13 @@ describe('app-toolbar labels and Interaction_Contexts', () => {
     item(root, 'explore').focus();
     await sendKeys({ press: 'Enter' });
     await settle();
-    expect([trapTool.tool().id, item(root, 'explore').getAttribute('aria-pressed')]).to.deep.equal([
-      'explore',
-      'true',
-    ]);
-    expect(root.querySelector('[data-tb-status]').textContent).to.contain('Explore');
+    expect([
+      trapTool.tool().id,
+      item(root, 'explore').getAttribute('aria-pressed'),
+    ]).to.deep.equal(['explore', 'true']);
+    expect(root.querySelector('[data-tb-status]').textContent).to.contain(
+      'Explore',
+    );
     await sendKeys({ press: 'ArrowRight' });
     await sendKeys({ press: 'Enter' });
     item(root, 'labels').focus();
@@ -181,22 +232,26 @@ describe('app-toolbar labels and Interaction_Contexts', () => {
     item(root, 'erase').focus();
     await sendKeys({ press: 'Enter' });
     await settle();
-    expect([trapTool.tool().id, item(root, 'erase').getAttribute('aria-pressed')]).to.deep.equal([
-      'erase',
-      'true',
-    ]);
+    expect([
+      trapTool.tool().id,
+      item(root, 'erase').getAttribute('aria-pressed'),
+    ]).to.deep.equal(['erase', 'true']);
     const undo = () => item(root, 'undo');
-    expect([undo().getAttribute('aria-disabled'), undo().getAttribute('aria-label')]).to.deep.equal(
-      ['true', 'Undo the last add or erase (nothing to undo)'],
-    );
+    expect([
+      undo().getAttribute('aria-disabled'),
+      undo().getAttribute('aria-label'),
+    ]).to.deep.equal(['true', 'Undo the last add or erase (nothing to undo)']);
     undo().focus();
     await sendKeys({ press: 'Enter' });
     el.canUndo = true;
     await settle();
-    expect([undo().getAttribute('aria-disabled'), undo().getAttribute('aria-label')]).to.deep.equal(
-      [null, 'Undo the last add or erase'],
-    );
+    expect([
+      undo().getAttribute('aria-disabled'),
+      undo().getAttribute('aria-label'),
+    ]).to.deep.equal([null, 'Undo the last add or erase']);
     await sendKeys({ press: 'Space' });
-    expect(actions.slice(2), 'only the enabled Undo fired').to.deep.equal([{ action: 'undo' }]);
+    expect(actions.slice(2), 'only the enabled Undo fired').to.deep.equal([
+      { action: 'undo' },
+    ]);
   });
 });

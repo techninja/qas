@@ -30,8 +30,10 @@ const OWN = [
   'slingshot',
   'place',
   'erase',
+  'photon',
   'source', // the Radiation Tools (subatomic task 3.13)
   'geiger',
+  'spectrometer',
   'chamber', // the Cloud_Chamber_View toggle: sandboxCloudChamber.js binds it (task 3.28)
   'analysis', // the Radiation_Analysis toggle: sandboxRadiationAnalysis.js binds it (task 13.17)
   'lab',

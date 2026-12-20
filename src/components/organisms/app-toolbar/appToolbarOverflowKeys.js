@@ -39,13 +39,13 @@ export const MORE_ID = 'toolbarMore';
 
 /** The order controls move into the overflow: the first key moves first. */
 export const OVERFLOW_ORDER = Object.freeze(
-  'labels autohide developer clouds panels panes fullscreen audio clear reset spark cold hot lab step brand analysis chamber geiger source fit tweezer afm undo'.split(
+  'labels autohide developer clouds panels panes fullscreen audio clear reset spark cold hot lab step analysis chamber spectrometer geiger photon source brand fit tweezer afm undo'.split(
     ' ',
   ),
 );
 
 /** The Tools that may move into the overflow, last of all (tasks 30.1, subatomic 3.13). */
-export const LOOSE_TOOLS = Object.freeze(['geiger', 'source', 'tweezer', 'afm']);
+export const LOOSE_TOOLS = Object.freeze(['photon', 'spectrometer', 'geiger', 'source', 'tweezer', 'afm']);
 
 /** @typedef {{ key: string, kind?: string, sep?: boolean }} RowItem */
 /**
@@ -60,7 +60,7 @@ const pinned = (it) => (it.kind === 'tool' && !LOOSE_TOOLS.includes(it.key)) || 
 
 /** A context control ranks after every other control. @param {string} key */
 const rank = (key) =>
-  OVERFLOW_ORDER.indexOf(key) + (contextOf(key) ? OVERFLOW_ORDER.length + 1 : 0);
+  OVERFLOW_ORDER.indexOf(key) + (contextOf(key) || key === 'brand' ? OVERFLOW_ORDER.length + 1 : 0);
 
 /**
  * Width of a bar holding `row`, plus the more button (a new group) when `more`.

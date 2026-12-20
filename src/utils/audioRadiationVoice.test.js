@@ -125,9 +125,9 @@ test("the design's pitches in C major pentatonic; another key moves them; any sc
   const alphas = [5485.56, 11650, 10850, 10210].map((e) => M.radiationNote('alpha', e));
   assert.deepEqual(alphas, [50, 55, 55, 52], '²⁴¹Am D3; ²⁹⁴Og, ²⁹⁰Lv G3; ²⁸⁶Fl E3');
   assert.deepEqual(
-    [0.01, 1e9].map((e) => M.radiationNote('photon', e)),
-    [60, 96],
-    'held at C4, C7',
+    [1e-9, 0.01, 1e9].map((e) => M.radiationNote('photon', e)),
+    [36, 52, 96],
+    'infrared edge C2, 124 nm ultraviolet E3, gamma edge C7',
   );
   assert.deepEqual(
     [1e-9, 1e9].map((e) => M.radiationNote('neutron', e)),

@@ -15,9 +15,17 @@ import { sendKeys, sendMouse } from '@web/test-runner-commands';
 import SimState from '#store/SimState.js';
 import { bindToolbar } from '#pages/sandbox/sandboxEventsToolbar.js';
 import { bindCloudChamber } from '#pages/sandbox/sandboxCloudChamber.js';
-import { item, mount, settle, setup, unmount, wait } from './appToolbarTestKit.js';
+import {
+  item,
+  mount,
+  settle,
+  setup,
+  unmount,
+  wait,
+} from './appToolbarTestKit.js';
 
-const WHY = 'This scene has the subatomic layer off: turn it on in the Developer drawer';
+const WHY =
+  'This scene has the subatomic layer off: turn it on in the Developer drawer';
 const box = (/** @type {Element} */ e) => e.getBoundingClientRect();
 let el, root, unbind;
 /** Tap the centre of `b` with the mouse. */
@@ -47,16 +55,28 @@ describe('app-toolbar Cloud_Chamber_View toggle', () => {
 
   it('sits in the Radiation group as a 44 px named toggle; a tap turns the view on and off', async () => {
     const groups = [...root.querySelectorAll('.tb-tools > [role="group"]')];
-    const radiation = groups.find((g) => g.getAttribute('aria-label') === 'Radiation');
+    const radiation = groups.find(
+      (g) => g.getAttribute('aria-label') === 'Radiation',
+    );
     const b = item(root, 'chamber');
     const keys = [...radiation.querySelectorAll('[data-toolbar-item]')].map((x) => x.dataset.toolbarItem); // prettier-ignore
-    expect(keys).to.deep.equal(['source', 'geiger', 'chamber', 'analysis']);
+    expect(keys).to.deep.equal([
+      'photon',
+      'source',
+      'geiger',
+      'spectrometer',
+      'chamber',
+      'analysis',
+    ]);
     expect(Math.min(box(b).width, box(b).height)).to.be.at.least(44);
     expect(b.getAttribute('aria-label')).to.equal('Cloud chamber view: show only the particle tracks'); // prettier-ignore
     expect(b.querySelector('.tb-label')?.textContent).to.equal('Tracks');
     expect([b.getAttribute('aria-pressed'), b.hasAttribute('aria-disabled')]).to.deep.equal(['false', false]); // prettier-ignore
     await press(b);
-    expect([SimState.view.cloudChamber, el.cloudChamber]).to.deep.equal([true, true]);
+    expect([SimState.view.cloudChamber, el.cloudChamber]).to.deep.equal([
+      true,
+      true,
+    ]);
     expect(item(root, 'chamber').getAttribute('aria-pressed')).to.equal('true');
     expect(el.tool, 'a view toggle selects no Tool').to.not.equal('chamber');
     item(root, 'chamber').focus();

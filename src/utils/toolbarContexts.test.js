@@ -11,24 +11,43 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONTEXTS, contextGroups, contextOf, rowItems } from './toolbarContexts.js';
+import {
+  CONTEXTS,
+  contextGroups,
+  contextOf,
+  rowItems,
+} from './toolbarContexts.js';
 import { ITEM_TEXT, itemText } from './toolbarText.js';
 import { TOOLBAR_ITEMS } from './toolbarItems.js';
 import { TOOL_IDS } from '#sim/trapToolRegistry.js';
 
-const keys = (/** @type {{ key: string }[]} */ items) => items.map((i) => i.key);
+const keys = (/** @type {{ key: string }[]} */ items) =>
+  items.map((i) => i.key);
 
 test('the contexts are Explore, Push/pull, and Build, in order, with their labels and tints', () => {
   assert.deepEqual(
     CONTEXTS.map((c) => [c.key, c.label, c.tint, [...c.items]]),
     [
       ['explore', 'Explore', '#60a5fa', ['explore', 'fit']],
-      ['pushpull', 'Push/pull', '#fb923c', ['tweezer', 'afm', 'hand', 'slingshot']],
+      [
+        'pushpull',
+        'Push/pull',
+        '#fb923c',
+        ['tweezer', 'afm', 'hand', 'slingshot'],
+      ],
       ['build', 'Build', '#34d399', ['place', 'erase', 'undo']],
-      ['radiation', 'Radiation', '#facc15', ['source', 'geiger', 'chamber', 'analysis']], // subatomic 3.13, 3.28, 13.17
+      [
+        'radiation',
+        'Radiation',
+        '#facc15',
+        ['photon', 'source', 'geiger', 'spectrometer', 'chamber', 'analysis'],
+      ], // subatomic 5.6
     ],
   );
-  assert.ok(Object.isFrozen(CONTEXTS) && CONTEXTS.every((c) => Object.isFrozen(c.items)));
+  assert.ok(
+    Object.isFrozen(CONTEXTS) &&
+      CONTEXTS.every((c) => Object.isFrozen(c.items)),
+  );
 });
 
 test('every Tool is in exactly one context; a non-Tool control is in none (Req 38.11)', () => {
@@ -37,10 +56,22 @@ test('every Tool is in exactly one context; a non-Tool control is in none (Req 3
     assert.equal(holding.length, 1, id);
     assert.equal(contextOf(id), holding[0]);
   }
-  const inContext = TOOLBAR_ITEMS.filter((it) => contextOf(it.key)).map((it) => it.key);
+  const inContext = TOOLBAR_ITEMS.filter((it) => contextOf(it.key)).map(
+    (it) => it.key,
+  );
   assert.deepEqual(inContext, [
     ...['explore', 'fit', 'tweezer', 'afm', 'hand', 'slingshot'],
-    ...['place', 'erase', 'undo', 'source', 'geiger', 'chamber', 'analysis'],
+    ...[
+      'place',
+      'erase',
+      'undo',
+      'photon',
+      'source',
+      'geiger',
+      'spectrometer',
+      'chamber',
+      'analysis',
+    ],
   ]);
   for (const k of ['lab', 'pause', 'developer', 'bogus', '', null])
     assert.equal(contextOf(k), null);
@@ -48,10 +79,24 @@ test('every Tool is in exactly one context; a non-Tool control is in none (Req 3
 
 test('the row draws the groups in the item order, a separator before each later group', () => {
   const row = rowItems(TOOLBAR_ITEMS);
-  assert.deepEqual(keys(row), keys(TOOLBAR_ITEMS), 'drawn order = roving order');
+  assert.deepEqual(
+    keys(row),
+    keys(TOOLBAR_ITEMS),
+    'drawn order = roving order',
+  );
   assert.deepEqual(
     row.filter((it) => it.sep).map((it) => it.key),
-    ['explore', 'tweezer', 'place', 'source', 'lab', 'hot', 'reset', 'audio', 'developer'],
+    [
+      'explore',
+      'tweezer',
+      'place',
+      'photon',
+      'lab',
+      'hot',
+      'reset',
+      'audio',
+      'developer',
+    ],
     'the Explore group is set off from the Brand_Button that leads (task 29.2)',
   );
   const { lead, groups, rest } = contextGroups(TOOLBAR_ITEMS);
@@ -62,18 +107,31 @@ test('the row draws the groups in the item order, a separator before each later 
       ['explore', ['explore', 'fit']],
       ['pushpull', ['tweezer', 'afm', 'hand', 'slingshot']],
       ['build', ['place', 'erase', 'undo']],
-      ['radiation', ['source', 'geiger', 'chamber', 'analysis']],
+      [
+        'radiation',
+        ['photon', 'source', 'geiger', 'spectrometer', 'chamber', 'analysis'],
+      ],
     ],
     'Build holds Place (task 30.1), Erase, and Undo (task 30.2); Radiation its Tools (3.13), the chamber (3.28) and the analysis (13.17)',
   );
   assert.equal(rest[0].key, 'lab');
   // Out-of-order input is drawn in context order; the given items are not changed.
-  const shuffled = [{ key: 'lab' }, { key: 'afm' }, { key: 'erase' }, { key: 'explore' }];
-  assert.deepEqual(keys(rowItems(shuffled)), ['explore', 'afm', 'erase', 'lab']);
-  assert.deepEqual(keys(rowItems([...shuffled, { key: 'brand' }])).slice(0, 2), [
-    'brand',
+  const shuffled = [
+    { key: 'lab' },
+    { key: 'afm' },
+    { key: 'erase' },
+    { key: 'explore' },
+  ];
+  assert.deepEqual(keys(rowItems(shuffled)), [
     'explore',
+    'afm',
+    'erase',
+    'lab',
   ]);
+  assert.deepEqual(
+    keys(rowItems([...shuffled, { key: 'brand' }])).slice(0, 2),
+    ['brand', 'explore'],
+  );
   assert.deepEqual(
     rowItems(shuffled).map((it) => Boolean(it.sep)),
     [false, true, true, false],
@@ -83,8 +141,13 @@ test('the row draws the groups in the item order, a separator before each later 
 
 /** WCAG relative luminance of an sRGB colour given as #rrggbb or [r, g, b]. */
 function luminance(/** @type {string | number[]} */ c) {
-  const rgb = typeof c === 'string' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : c;
-  const lin = rgb.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const rgb =
+    typeof c === 'string'
+      ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
+      : c;
+  const lin = rgb.map((v) =>
+    (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+  );
   return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
 }
 
@@ -102,7 +165,10 @@ test('every item has a short Toolbar_Label; pause and fullscreen follow their st
     assert.match(text, /^\S{1,8}$/, `${it.key}: "${text}"`);
   }
   for (const k of ['move', 'more', 'show']) assert.ok(ITEM_TEXT[k], k);
-  assert.deepEqual([itemText('pause'), itemText('pause', { paused: true })], ['Pause', 'Play']);
+  assert.deepEqual(
+    [itemText('pause'), itemText('pause', { paused: true })],
+    ['Pause', 'Play'],
+  );
   assert.deepEqual(
     [itemText('fullscreen'), itemText('fullscreen', { fullscreen: true })],
     ['Full', 'Exit'],

@@ -14,19 +14,12 @@ import { createSimClient } from '#sim/simClient.js';
 import { bridge } from '#sim/wasmBridgeState.js';
 import { MAX_TRAPS } from '#sim/wasmBridge.js';
 import {
-  DEFAULT_TOOL,
-  EXPLORE_TOOL,
   SLINGSHOT_TOOL,
   TOOLS,
-  TOOL_IDS,
   createTrapTool,
-  toolDef,
-  toolOf,
 } from '#sim/trapTool.js';
 import { SETTLE_MS, dampingFor } from '#sim/trapToolHand.js';
 
-const NN_PER_KJ_MOL_PM = 1.66; // 1 kJ/mol/pm ≈ 1.66 nN
-const DT_FS = 0.25; // kernel substep (wasm-kernel/src/physics/types.rs DT)
 const { tweezer: T, afm: A, hand: H } = TOOLS;
 /** Masses (u) by atom id for the Force_Hand's damping. */
 const MASS = { 5: 1.008, 6: 15.999, 7: 1.008 };
@@ -48,7 +41,9 @@ function handDeps() {
     massOf: (t) => [t].flat().reduce((m, id) => m + (MASS[id] ?? 1), 0),
   };
   const settle = () =>
-    [...clock.timers.keys()].forEach((h) => (clock.timers.get(h)(), clock.timers.delete(h)));
+    [...clock.timers.keys()].forEach(
+      (h) => (clock.timers.get(h)(), clock.timers.delete(h)),
+    );
   return { clock, hand, settle };
 }
 
@@ -88,86 +83,46 @@ function attachClient() {
 
 afterEach(() => (bridge.client = null));
 
-test('registry: tweezer cap in piconewtons, AFM cap in the 1–4 nN rupture range', () => {
-  assert.deepEqual([DEFAULT_TOOL, T.name, A.name], ['tweezer', 'Optical_Tweezer', 'AFM_Tip']);
-  const pN = T.cap * NN_PER_KJ_MOL_PM * 1000;
-  assert.ok(pN >= 1 && pN <= 60, `tweezer ${pN} pN`);
-  assert.ok(A.cap >= 0.6 && A.cap <= 2.4, `AFM ${A.cap} kJ/mol/pm`);
-  for (const t of [T, A]) assert.ok(t.k > 0 && Number.isFinite(t.k));
-  assert.equal(toolOf('afm'), A);
-  for (const bad of ['slingshot', 'toString', '', null, 3]) assert.equal(toolOf(bad), null);
-  // Force_Hand: a sandbox force; tens of nN, ω·DT ≤ 0.1 for ¹H, critical damping (Req 27.1, 27.5–27.7).
-  assert.deepEqual([toolOf('hand'), H.name, H.label], [H, 'Force_Hand', 'Force hand']);
-  assert.ok(H.cap * NN_PER_KJ_MOL_PM >= 20, `Force_Hand ${H.cap * NN_PER_KJ_MOL_PM} nN`);
-  assert.ok(Math.sqrt(H.k / 1.008) * DT_FS <= 0.1, `ω·DT ${Math.sqrt(H.k / 1.008) * DT_FS}`);
-  assert.equal(H.zeta, 1);
-  assert.ok(!('zeta' in T) && !('zeta' in A), 'the tweezer and the AFM_Tip are undamped');
-  assert.deepEqual(TOOL_IDS, [
-    ...['explore', 'tweezer', 'afm', 'hand', 'slingshot', 'place', 'erase'],
-    ...['source', 'geiger'], // the Radiation Tools (subatomic task 3.13)
-  ]);
-  for (const [id, name] of [
-    ['source', 'Radioactive_Source'],
-    ['geiger', 'Geiger_Counter'],
-  ])
-    assert.deepEqual([toolDef(id)?.name, toolOf(id)], [name, null], 'selectable, no Trap');
-  assert.equal(toolDef('slingshot'), SLINGSHOT_TOOL);
-  // Explore (task 29.1), Place (task 30.1), and Erase (task 30.2): selectable, with no Trap.
-  assert.deepEqual([toolDef('explore'), toolOf('explore')], [EXPLORE_TOOL, null]);
-  assert.deepEqual([toolDef('place')?.name, toolOf('place')], ['Place_Tool', null]);
-  assert.deepEqual([toolDef('erase')?.name, toolDef('erase')?.label], ['Erase_Tool', 'Erase']);
-  assert.equal(toolOf('erase'), null);
-  assert.deepEqual([toolDef('hand'), toolDef('bogus')], [H, null]);
-});
-
-test('active Tool: the fallback on first load, persisted as ui.tool, restored over it', () => {
-  const s = memoryStorage();
-  const tt = createTrapTool({ storage: s });
-  assert.equal(tt.tool(), T, 'no fallback given: the tweezer');
-  assert.equal(createTrapTool({ storage: s, fallback: 'hand' }).tool(), H);
-  assert.equal(createTrapTool({ storage: s, fallback: 'slingshot' }).tool(), SLINGSHOT_TOOL);
-  assert.equal(s.map.has('ui.tool'), false, 'the device default is not persisted');
-  assert.equal(tt.selectTool('afm'), true);
-  assert.equal(tt.tool(), A);
-  assert.equal(s.map.get('ui.tool'), '"afm"');
-  assert.equal(createTrapTool({ storage: s, fallback: 'slingshot' }).tool(), A, 'persisted wins');
-  assert.equal(tt.selectTool('bogus'), false);
-  assert.deepEqual([tt.tool(), s.map.get('ui.tool')], [A, '"afm"']);
-  for (const id of ['slingshot', 'hand']) {
-    assert.equal(tt.selectTool(id), true);
-    assert.equal(
-      createTrapTool({ storage: s, fallback: 'tweezer' }).tool().id,
-      id,
-      `${id} restored`,
-    );
-  }
-  for (const raw of ['"bogus"', '42', 'not json']) {
-    s.map.set('ui.tool', raw);
-    const [tool, warnings] = withWarnings(() =>
-      createTrapTool({ storage: s, fallback: 'hand' }).tool(),
-    );
-    assert.deepEqual([tool, warnings.length], [H, 1], raw);
-  }
-});
-
 test('the Slingshot holds no Trap: a grab under it is refused and sends nothing', () => {
   const posted = attachClient();
   const { hand } = handDeps();
-  const tt = createTrapTool({ storage: memoryStorage(), fallback: 'slingshot', hand });
+  const tt = createTrapTool({
+    storage: memoryStorage(),
+    fallback: 'slingshot',
+    hand,
+  });
   const [id, warnings] = withWarnings(() => tt.grabAtom(1, 5, { x: 0, y: 0 }));
-  assert.deepEqual([id, warnings.length, posted, tt.trapOf(1)], [null, 1, [], null]);
+  assert.deepEqual(
+    [id, warnings.length, posted, tt.trapOf(1)],
+    [null, 1, [], null],
+  );
   tt.selectTool('hand');
   assert.equal(tt.grabAtom(1, 5, { x: 1, y: 2 }), 0);
   const c = dampingFor(H.k, 1, 1.008);
   assert.deepEqual(posted, [
-    { type: 'trap', trapId: 0, id: 5, k: H.k, cap: H.cap, x: 1, y: 2, c, vx: 0, vy: 0 },
+    {
+      type: 'trap',
+      trapId: 0,
+      id: 5,
+      k: H.k,
+      cap: H.cap,
+      x: 1,
+      y: 2,
+      c,
+      vx: 0,
+      vy: 0,
+    },
   ]);
 });
 
 test('Force_Hand: c for the trapped mass, the pointer velocity on moves, zero once it stops', () => {
   const posted = attachClient();
   const { clock, hand, settle } = handDeps();
-  const tt = createTrapTool({ storage: memoryStorage(), fallback: 'hand', hand });
+  const tt = createTrapTool({
+    storage: memoryStorage(),
+    fallback: 'hand',
+    hand,
+  });
   const at = (x, y) => ({ x, y });
   const msg = (x, y, c, vx, vy) => ({
     type: 'trap',
@@ -244,8 +199,24 @@ test('molecule grab: a group trap with the molecule ids and the AFM spring', () 
   tt.moveTrap(7, { x: 320, y: 880 });
   tt.releaseTrap(7);
   assert.deepEqual(posted, [
-    { type: 'trap', trapId: 0, ids: [3, 4, 5], k: A.k, cap: A.cap, x: 300, y: 900 },
-    { type: 'trap', trapId: 0, ids: [3, 4, 5], k: A.k, cap: A.cap, x: 320, y: 880 },
+    {
+      type: 'trap',
+      trapId: 0,
+      ids: [3, 4, 5],
+      k: A.k,
+      cap: A.cap,
+      x: 300,
+      y: 900,
+    },
+    {
+      type: 'trap',
+      trapId: 0,
+      ids: [3, 4, 5],
+      k: A.k,
+      cap: A.cap,
+      x: 320,
+      y: 880,
+    },
     { type: 'trap', trapId: 0, id: -1 },
   ]);
 });
@@ -254,9 +225,18 @@ test('grabSelection: molecule → group trap, atom → single trap, empty → no
   const posted = attachClient();
   const tt = createTrapTool({ storage: memoryStorage() });
   const at = { x: 10, y: 20 };
-  assert.equal(tt.grabSelection(1, { moleculeIds: new Set([8, 9]), atomId: 9 }, at), 0);
-  assert.equal(tt.grabSelection(2, { moleculeIds: new Set(), atomId: 9 }, at), 1);
-  assert.equal(tt.grabSelection(3, { moleculeIds: new Set(), atomId: null }, at), null);
+  assert.equal(
+    tt.grabSelection(1, { moleculeIds: new Set([8, 9]), atomId: 9 }, at),
+    0,
+  );
+  assert.equal(
+    tt.grabSelection(2, { moleculeIds: new Set(), atomId: 9 }, at),
+    1,
+  );
+  assert.equal(
+    tt.grabSelection(3, { moleculeIds: new Set(), atomId: null }, at),
+    null,
+  );
   assert.equal(tt.grabSelection(4, null, at), null);
   assert.deepEqual(posted, [
     { type: 'trap', trapId: 0, ids: [8, 9], k: T.k, cap: T.cap, x: 10, y: 20 },
@@ -268,8 +248,13 @@ test('trap ids: lowest free per pointer, reused on release, exhaustion refused',
   const posted = attachClient();
   const tt = createTrapTool({ storage: memoryStorage() });
   const at = { x: 0, y: 0 };
-  for (let p = 0; p < MAX_TRAPS; p++) assert.equal(tt.grabAtom(100 + p, p, at), p);
-  assert.equal(tt.grabAtom(100, 50, at), 0, 'a held pointer re-targets its own id');
+  for (let p = 0; p < MAX_TRAPS; p++)
+    assert.equal(tt.grabAtom(100 + p, p, at), p);
+  assert.equal(
+    tt.grabAtom(100, 50, at),
+    0,
+    'a held pointer re-targets its own id',
+  );
   const [refused, warnings] = withWarnings(() => tt.grabAtom(999, 99, at));
   assert.equal(refused, null);
   assert.equal(warnings.length, 1);

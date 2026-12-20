@@ -17,7 +17,7 @@ import { fakeAudioContext } from './audioTestKit.js';
 import { STEAL_FADE } from './audioTone.js';
 import * as B from './audioRadiationBudget.js';
 import { createRadiationAudio } from './audioRadiation.js';
-import { radiationPitch } from './audioRadiationMap.js';
+import { HC_KEV_NM, radiationPitch } from './audioRadiationMap.js';
 
 /** Kernel kind codes (`particles::Kind`). */
 const K = { photon: 0, electron: 1, positron: 2, alpha: 3, neutron: 4, proton: 5 };
@@ -126,6 +126,18 @@ test('deliveries ahead of the clock (an offline render) never let a texture go b
   const [tex] = /** @type {any[]} */ (r.audio.deliver(delivery(photons), 0)).map((p) => p.voice);
   for (let f = 1; f <= 180; f++) r.audio.deliver(delivery([]), f / 60);
   assert.deepEqual([tex.open, tex.amp.outputs], [false, [r.engine.bus.channel.radiation]]);
+});
+
+test('visible and ultraviolet photon lines use the same texture and six-voice budget', () => {
+  const r = rig();
+  const line = (/** @type {number} */ nm) => HC_KEV_NM / nm;
+  const births = Array.from({ length: 20 }, (_, i) => [i + 1, K.photon, line(i % 2 ? 588.995 : 121.568449)]);
+  const played = r.at(0, births);
+  assert.deepEqual(played.map((p) => p.candidate.kind), ['texture']);
+  assert.deepEqual([r.audio.state().sounding, r.audio.stats().absorbed, r.audio.stats().most], [1, 20, 1]);
+  const hz = new Set(r.ctx.nodes.filter((n) => n.kind === 'oscillator').map((o) => o.frequency.calls[0][1]));
+  assert.ok(hz.has(radiationPitch('photon', line(588.995))), 'the sodium D partial');
+  assert.ok(hz.has(radiationPitch('photon', line(121.568449))), 'the Lyman-alpha partial');
 });
 
 test('a reset fades every voice and texture and forgets the rates', () => {

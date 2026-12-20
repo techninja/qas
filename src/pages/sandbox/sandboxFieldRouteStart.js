@@ -55,7 +55,12 @@ export function createStarters(deps, gestures, timer) {
     stopTimer(g);
     g.mode = 'trap';
     g.at = toWorld(g.p, g.atomId);
-    const { group, partners } = G.trapPlan(gestures, pid, g.atomId, selection.get());
+    const { group, partners } = G.trapPlan(
+      gestures,
+      pid,
+      g.atomId,
+      selection.get(),
+    );
     if (group) {
       g.ids = new Set(group.moleculeIds);
       traps.grabSelection(pid, group, g.at);
@@ -80,7 +85,12 @@ export function createStarters(deps, gestures, timer) {
     const sel = G.moleculeHolding(selection.get(), g.atomId);
     const ids = new Set(sel ? sel.moleculeIds : [g.atomId]);
     // The Radioactive_Source's beam aim is told its intent (`emitAim`, subatomic task 3.13).
-    if (g.intent === 'emit') aim.begin(pid, ids, { ...from }, g.intent);
+    if (
+      g.intent === 'emit' ||
+      g.intent === 'emitPhoton' ||
+      g.intent === 'measureSpectrum'
+    )
+      aim.begin(pid, ids, { ...from }, g.intent);
     else aim.begin(pid, ids, { ...from });
     if (from !== g.p) aim.move(pid, { ...g.p });
     return true;

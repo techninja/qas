@@ -5,9 +5,10 @@
  * so two builds are equal and two renders give the same bytes.
  *
  * - radiation-kinds: each kind at five energies across its band, RAD_STEP s
- *   apart and KIND_GAP s between kinds (α, e⁻, e⁺, γ, n, p), then a positron
- *   and, RAD_STEP s later, its Bell_Pair (two m_e c² photons with
- *   consecutive ids at one point).
+ *   apart and KIND_GAP s between kinds (α, e⁻, e⁺, γ, n, p), then H-alpha,
+ *   sodium D and Lyman-alpha emission-line photons, then a positron and,
+ *   RAD_STEP s later, its Bell_Pair (two m_e c² photons with consecutive ids
+ *   at one point).
  * - radiation-rates: for each kind, Poisson births at 1, 20, 100, 400 and
  *   2000 per s, RATE_SECONDS each, KIND_GAP s between kinds, with the
  *   energies of the kind's source (`radiationSources.js`: the ²⁴¹Am α, the
@@ -25,45 +26,25 @@
  * @module scripts/diag/audioClipsRadiation
  */
 import { PARTICLE_KINDS } from '#sim/simProtocolLayout.js';
-import { RATE_FRAMES, betaKeV, u01 } from '#sim/radiationSources.js';
+import { RATE_FRAMES, u01 } from '#sim/radiationSources.js';
 import { gapFrames, sceneKey, sourceSeed } from '#sim/radiationSchedule.js';
-import { ME_C2_KEV } from '#utils/audioRadiationMap.js';
+import { HC_KEV_NM, ME_C2_KEV } from '#utils/audioRadiationMap.js';
 import { motifSteps, transmuteSteps } from './audioClipsRadiationDecays.js';
+import {
+  EMISSION_LINES,
+  KIND_GAP,
+  KIND_ORDER,
+  LADDERS,
+  LEAD,
+  RAD_STEP,
+  RATES,
+  RATE_SECONDS,
+  SOURCE_KEV,
+} from './audioClipsRadiationData.js';
+export * from './audioClipsRadiationData.js';
 
-/** The radiation clips' default folder (never staged). */
-export const RAD_CLIP_DIR = '.check/audio-clips-radiation';
-/** The first sound (s), seconds between two ladder steps, and between two kinds. */
-export const LEAD = 0.25;
-export const RAD_STEP = 0.4;
-export const KIND_GAP = 1;
-/** The kinds in clip order (`PARTICLE_KINDS` names). */
-export const KIND_ORDER = Object.freeze(['alpha', 'electron', 'positron', 'photon', 'neutron', 'proton']); // prettier-ignore
-const DECADES = [1, 10, 100, 1000, 10000];
-/** Each kind's energy ladder (keV), across its band (`RADIATION_BANDS`). */
-export const LADDERS = Object.freeze({
-  ...{ alpha: [2000, 4000, 6000, 10000, 20000], electron: DECADES, positron: DECADES },
-  ...{ photon: DECADES, neutron: [2.5e-5, 1e-3, 1, 1000, 10000], proton: [10, 100, 1e3, 1e4, 1e5] },
-});
-/** The source rates (per s) and each one's length (s). */
-export const RATES = Object.freeze([1, 20, 100, 400, 2000]);
-export const RATE_SECONDS = 2;
-/** Each kind's source energy (keV) at the uniform draw `u`. */
-export const SOURCE_KEV = Object.freeze({
-  ...{ alpha: () => 5485.56, electron: (/** @type {number} */ u) => betaKeV(545.9, u) },
-  ...{ positron: (/** @type {number} */ u) => betaKeV(545.7, u), photon: () => 661.657 },
-  ...{ neutron: () => 4000, proton: () => 2000 },
-});
 /** Where the births are (pm); with no drawn view every voice plays centred. */
 const AT = [1000, 600, 0];
-
-/** The clips: name, length (s, the scene's), and the scene recorded for the last. */
-export const RAD_CLIPS = Object.freeze([
-  { name: 'radiation-kinds', radiation: true },
-  { name: 'radiation-rates', radiation: true },
-  { name: 'decay-motifs', radiation: true },
-  { name: 'transmutations', radiation: true },
-  { name: 'superheavy-chain', radiation: true, scene: 'superheavy_chain', seconds: 20, autoSpark: false }, // prettier-ignore
-]);
 
 const code = (/** @type {string} */ kind) => PARTICLE_KINDS.indexOf(kind);
 const frameOf = (/** @type {number} */ at) => 1 + Math.round(at * RATE_FRAMES);
@@ -95,6 +76,11 @@ function kindsSteps() {
       at += RAD_STEP;
     }
     at += KIND_GAP - RAD_STEP;
+  }
+  marks.push({ at: ms(at), what: EMISSION_LINES.map((l) => `${l.name} ${l.nm} nm`).join(', ') });
+  for (const line of EMISSION_LINES) {
+    birth([[id++, code('photon'), HC_KEV_NM / line.nm, ...AT]]);
+    at += RAD_STEP;
   }
   const keV = SOURCE_KEV.positron(0.5);
   marks.push({ at: ms(at), what: `positron ${keV.toFixed(1)} keV, then its Bell_Pair` });

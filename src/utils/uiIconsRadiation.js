@@ -5,8 +5,12 @@
  * @module utils/uiIconsRadiation
  */
 export const RADIATION_ICONS = Object.freeze({
+  /** Photon_Source and its Mode_Chip: a lamp/laser emitter. */
+  photon: 'flashlight',
   /** Radioactive_Source and its Mode_Chip: the radiation trefoil. */
   source: 'radiation',
+  /** Spectrometer region tool: scan a selected part of the scene. */
+  spectrometer: 'scan-line',
   /** Geiger_Counter and its Mode_Chip: a pulse trace, a counter's clicks. */
   geiger: 'activity',
   /** The source palette's stop control: stop every source. */

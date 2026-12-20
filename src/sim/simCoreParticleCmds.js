@@ -63,6 +63,15 @@ export const PARTICLE_COMMANDS = {
     );
     return particleReply(v);
   },
+  /** Photon_Source lamp/laser emission; wavelength is in nm (task 5.6). */
+  emitPhoton(c, cmd) {
+    const n = (k) => Number(cmd[k]);
+    const wavelength = Number(cmd.wavelength ?? cmd.wl);
+    const v = c.wasm.wasm_emit_photon(
+      n('x'), n('y'), n('z'), n('dx'), n('dy'), n('dz'), wavelength,
+    );
+    return particleReply(v);
+  },
   /**
    * Read: the live particles, `PARTICLE_STRIDE` numbers each (`[id, kind,
    * x, y, z, ke]`, ascending id); empty while the layer is off. Stamped
@@ -105,6 +114,8 @@ export const INTERACT_COLUMNS = Object.freeze(
   ),
 );
 /** Interaction_Event types by code (`interact::Ix`), the IX line spelling. */
-export const INTERACT_TYPES = Object.freeze([null, 'ionization', 'capture', 'detachment', 'guard']);
+export const INTERACT_TYPES = Object.freeze([
+  null, 'ionization', 'capture', 'detachment', 'guard', 'photoelectric', 'compton', 'annihilation',
+]);
 /** Interaction_Event flag bits (`interact::IXF_*`). */
 export const INTERACT_FLAGS = Object.freeze({ CAPPED: 1, UNSPAWNED: 2, NONFINITE: 4 });

@@ -25,15 +25,25 @@
  *   picked track selects nothing.
  * @module pages/sandbox/sandboxFieldRadiation
  */
-import { GEIGER, SOURCE } from '#sim/trapToolRegistry.js';
+import { GEIGER, PHOTON, SOURCE, SPECTROMETER } from '#sim/trapToolRegistry.js';
 
 /** The Radiation Tools, in Toolbar order. */
-export const RADIATION_TOOLS = Object.freeze([SOURCE, GEIGER]);
+export const RADIATION_TOOLS = Object.freeze([
+  PHOTON,
+  SOURCE,
+  GEIGER,
+  SPECTROMETER,
+]);
 /** The press intent of the Radioactive_Source: a drag aims its beam. */
 export const EMIT = 'emit';
+/** The press intent of the Photon_Source: a drag aims its laser. */
+export const EMIT_PHOTON = 'emitPhoton';
+/** The press intent of the Spectrometer: a drag selects its region. */
+export const MEASURE_SPECTRUM = 'measureSpectrum';
 
 /** True for a Radiation Tool. @param {unknown} toolId */
-export const isRadiationTool = (toolId) => RADIATION_TOOLS.includes(/** @type {string} */ (toolId));
+export const isRadiationTool = (toolId) =>
+  RADIATION_TOOLS.includes(/** @type {string} */ (toolId));
 
 /** @typedef {import('#pages/sandbox/sandboxFieldGesture.js').Gesture} Gesture */
 /** @typedef {import('#pages/sandbox/sandboxFieldGesture.js').Pt} Pt */
@@ -75,14 +85,20 @@ export function trackTap(pick, g) {
 export function emitAim(sling, emit) {
   /** @type {Aim | null} */
   let on = null;
-  const end = (/** @type {'release' | 'cancel'} */ how, /** @type {unknown} */ id) => {
+  const end = (
+    /** @type {'release' | 'cancel'} */ how,
+    /** @type {unknown} */ id,
+  ) => {
     const a = on;
     on = null;
     a?.[how](id);
   };
   return {
     begin(id, ids, p, intent) {
-      on = intent === EMIT ? emit : sling;
+      on =
+        intent === EMIT || intent === EMIT_PHOTON || intent === MEASURE_SPECTRUM
+          ? emit
+          : sling;
       on.begin(id, ids, p, intent);
     },
     move: (id, p) => on?.move(id, p),

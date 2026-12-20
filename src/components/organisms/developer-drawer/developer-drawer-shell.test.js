@@ -23,7 +23,7 @@ const DRAWER_IDS = [
   'rendererReadout', // the Renderer_Readout (task 31.1)
   ...['physicsPanel', 'sliderTemp', 'labelTemp', 'sliderMorseScale', 'labelMorseScale'],
   ...['sliderGamma', 'labelGamma', 'sliderLaunchEnergy', 'labelLaunchEnergy', 'btnProtonTransfer'],
-  ...['thermalDomainBadge', 'thermalDomainDesc', 'thermalDomainWiki'],
+  ...['thermalDomainBadge', 'thermalDomainDesc', 'thermalDomainWiki', 'thermalExcitationRate'],
   ...['renderToggles', 'chkGaussian', 'chkMonteCarlo', 'chkDipoles', 'chkMolLabels'],
   'gaussianWhy', // the Gaussian Splats toggle's note while no clouds can draw (task 31.2)
   'cloudModeSwitch', // the Density / Orbitals switch (task 21.5)

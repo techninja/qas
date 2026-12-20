@@ -28,19 +28,36 @@
 /** @type {readonly ToolbarContext[]} */
 export const CONTEXTS = Object.freeze(
   [
-    { key: 'explore', label: 'Explore', tint: '#60a5fa', items: ['explore', 'fit'] },
+    {
+      key: 'explore',
+      label: 'Explore',
+      tint: '#60a5fa',
+      items: ['explore', 'fit'],
+    },
     {
       key: 'pushpull',
       label: 'Push/pull',
       tint: '#fb923c',
       items: ['tweezer', 'afm', 'hand', 'slingshot'],
     },
-    { key: 'build', label: 'Build', tint: '#34d399', items: ['place', 'erase', 'undo'] },
+    {
+      key: 'build',
+      label: 'Build',
+      tint: '#34d399',
+      items: ['place', 'erase', 'undo'],
+    },
     {
       key: 'radiation',
       label: 'Radiation',
       tint: '#facc15',
-      items: ['source', 'geiger', 'chamber', 'analysis'],
+      items: [
+        'photon',
+        'source',
+        'geiger',
+        'spectrometer',
+        'chamber',
+        'analysis',
+      ],
     },
   ].map((c) => Object.freeze({ ...c, items: Object.freeze(c.items) })),
 );
@@ -73,7 +90,11 @@ export function contextGroups(items) {
     items: ctx.items.flatMap((k) => items.filter((it) => it.key === k)),
   })).filter((g) => g.items.length > 0);
   const lead = items.filter((it) => isLead(it.key));
-  return { lead, groups, rest: items.filter((it) => !contextOf(it.key) && !isLead(it.key)) };
+  return {
+    lead,
+    groups,
+    rest: items.filter((it) => !contextOf(it.key) && !isLead(it.key)),
+  };
 }
 
 /**
@@ -87,7 +108,9 @@ export function contextGroups(items) {
 export function rowItems(items) {
   const { lead, groups, rest } = contextGroups(items);
   const mid = groups.flatMap(({ items: g }, i) =>
-    g.map((it, j) => ((i > 0 || lead.length > 0) && j === 0 ? { ...it, sep: true } : it)),
+    g.map((it, j) =>
+      (i > 0 || lead.length > 0) && j === 0 ? { ...it, sep: true } : it,
+    ),
   );
   return [...lead, ...mid, ...rest];
 }

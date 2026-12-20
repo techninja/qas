@@ -28,15 +28,25 @@
  * the toggle with it.
  * @module utils/toolbarRadiation
  */
-import { GEIGER, SOURCE } from '#sim/trapToolRegistry.js';
+import { GEIGER, PHOTON, SOURCE, SPECTROMETER } from '#sim/trapToolRegistry.js';
 /** @typedef {import('./toolbarItems.js').ToolbarItem} ToolbarItem */
 /** @typedef {import('./toolbarItems.js').ItemFace} ItemFace */
 /** The item keys: the two Tool ids and the view toggle. */
+export const PHOTON_KEY = PHOTON;
 export const SOURCE_KEY = SOURCE;
 export const GEIGER_KEY = GEIGER;
+export const SPECTROMETER_KEY = SPECTROMETER;
 export const CHAMBER_KEY = 'chamber';
 export const ANALYSIS_KEY = 'analysis';
 
+/** @type {Readonly<ToolbarItem>} */
+export const PHOTON_ITEM = Object.freeze({
+  key: PHOTON_KEY,
+  kind: 'tool',
+  icon: 'photon',
+  label:
+    'Photon source: choose a wavelength, tap for a lamp photon or drag to aim a laser photon',
+});
 /** @type {Readonly<ToolbarItem>} */
 export const SOURCE_ITEM = Object.freeze({
   key: SOURCE_KEY,
@@ -53,6 +63,13 @@ export const GEIGER_ITEM = Object.freeze({
   label: 'Geiger counter: tap to place a detector and read its count rate',
 });
 /** @type {Readonly<ToolbarItem>} */
+export const SPECTROMETER_ITEM = Object.freeze({
+  key: SPECTROMETER_KEY,
+  kind: 'tool',
+  icon: 'spectrometer',
+  label: 'Spectrometer: tap for the whole scene or drag to select a region',
+});
+/** @type {Readonly<ToolbarItem>} */
 export const CHAMBER_ITEM = Object.freeze({
   key: CHAMBER_KEY,
   kind: 'toggle',
@@ -64,19 +81,25 @@ export const ANALYSIS_ITEM = Object.freeze({
   key: ANALYSIS_KEY,
   kind: 'toggle',
   icon: 'analysis',
-  label: 'Radiation analysis panel: energy, detector and tracks',
+  label: 'Radiation analysis panel: energy, detector, tracks and spectrum',
 });
 /** The Radiation context's items in Toolbar order. @type {readonly ToolbarItem[]} */
 export const RADIATION_ITEMS = Object.freeze([
+  PHOTON_ITEM,
   SOURCE_ITEM,
   GEIGER_ITEM,
+  SPECTROMETER_ITEM,
   CHAMBER_ITEM,
   ANALYSIS_ITEM,
 ]);
 /** True for an item of the Radiation context. @param {string} key */
-export const isRadiationKey = (key) => RADIATION_ITEMS.some((it) => it.key === key);
+export const isRadiationKey = (key) =>
+  RADIATION_ITEMS.some((it) => it.key === key);
 /** The toggles' ToolbarView flags: each is pressed while its flag is on. */
-const PRESSED = Object.freeze({ [CHAMBER_KEY]: 'cloudChamber', [ANALYSIS_KEY]: 'analysisOpen' });
+const PRESSED = Object.freeze({
+  [CHAMBER_KEY]: 'cloudChamber',
+  [ANALYSIS_KEY]: 'analysisOpen',
+});
 /**
  * The face `f` of the item `key` with the Radiation state of `v` applied:
  * the Cloud_Chamber_View toggle is pressed while `cloudChamber` is on and
@@ -88,8 +111,14 @@ const PRESSED = Object.freeze({ [CHAMBER_KEY]: 'cloudChamber', [ANALYSIS_KEY]: '
  */
 export function radiationFace(f, key, v) {
   if (!isRadiationKey(key)) return f;
-  const flag = /** @type {'cloudChamber' | 'analysisOpen' | undefined} */ (PRESSED[key]);
+  const flag = /** @type {'cloudChamber' | 'analysisOpen' | undefined} */ (
+    PRESSED[key]
+  );
   const g = flag ? { ...f, pressed: Boolean(v[flag]) } : f;
   if (!v.radiationWhy || key === ANALYSIS_KEY) return g;
-  return { ...g, disabled: true, label: `${g.label}, unavailable. ${v.radiationWhy}` };
+  return {
+    ...g,
+    disabled: true,
+    label: `${g.label}, unavailable. ${v.radiationWhy}`,
+  };
 }

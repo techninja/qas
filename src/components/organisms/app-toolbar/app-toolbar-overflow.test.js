@@ -13,7 +13,15 @@
 import { expect } from '@open-wc/testing';
 import { TOOLBAR_BUTTONS } from '#utils/toolbarItems.js';
 import { MORE_ID, overflowKeys } from './appToolbarOverflow.js';
-import { keysIn, mountAt, record, setWidth, settle, setup, unmount } from './appToolbarTestKit.js';
+import {
+  keysIn,
+  mountAt,
+  record,
+  setWidth,
+  settle,
+  setup,
+  unmount,
+} from './appToolbarTestKit.js';
 
 /** The buttons drawn while no panel is closed: all but the Panels_Menu item (task 29.3). */
 const BUTTONS = TOOLBAR_BUTTONS.filter((b) => b.key !== 'panes');
@@ -23,7 +31,18 @@ const PINNED = ['explore', 'hand', 'slingshot', 'place', 'erase', 'pause'];
 /** Every Tool, the context controls (Fit_View, Undo), and pause: a row before any of them moves. */
 const TOOLS_ROW = [
   ...['explore', 'fit', 'tweezer', 'afm', 'hand', 'slingshot'],
-  ...['place', 'erase', 'undo', 'source', 'geiger', 'chamber', 'analysis', 'pause'],
+  ...[
+    'place',
+    'erase',
+    'undo',
+    'photon',
+    'source',
+    'geiger',
+    'spectrometer',
+    'chamber',
+    'analysis',
+    'pause',
+  ],
 ];
 /**
  * A phone row: Fit_View, a context control, moves after every other control (task 29.1),
@@ -41,6 +60,8 @@ const PHONE_ROW = ['explore', 'hand', 'slingshot', 'place', 'erase', 'pause'];
  * Radiation_Analysis toggle (task 13.17) Step.
  */
 const OVER_768 = [
+  'chamber',
+  'analysis',
   'lab',
   'hot',
   'cold',
@@ -75,25 +96,49 @@ describe('app-toolbar overflow', () => {
     expect(at(48 + 44 * ALL.length), 'everything fits').to.deep.equal([]);
     expect(at(760)).to.deep.equal(OVER_768);
     // Room for every Tool, Fit_View, Undo, pause, and the more button: step goes, Fit_View stays.
-    const keys = ['step', 'analysis', 'chamber', 'geiger', 'source', 'fit', 'tweezer', 'afm', 'undo']; // prettier-ignore
-    const moved = (n) => keys.map((k) => at(48 + 44 * n).includes(k)).filter(Boolean).length;
-    const n = TOOLS_ROW.length + 1;
+    const keys = ['step', 'analysis', 'chamber', 'spectrometer', 'geiger', 'photon', 'source', 'brand', 'fit', 'tweezer', 'afm', 'undo']; // prettier-ignore
+    const moved = (n) =>
+      keys.map((k) => at(48 + 44 * n).includes(k)).filter(Boolean).length;
+    const n = TOOLS_ROW.length + 2;
     expect(moved(n), 'the context groups stay whole').to.equal(1);
-    expect(moved(n - 1), 'then the Radiation_Analysis toggle (subatomic task 13.17)').to.equal(2);
-    expect(moved(n - 2), 'then the Cloud_Chamber_View toggle (subatomic task 3.28)').to.equal(3);
-    expect(moved(n - 3), 'then the Geiger_Counter (subatomic task 3.13)').to.equal(4);
-    expect(moved(n - 4), 'then the Radioactive_Source: the Radiation group goes whole').to.equal(5);
-    expect(moved(n - 5), 'then Fit_View goes').to.equal(6);
-    expect(moved(n - 6), 'then the tweezer (task 30.1)').to.equal(7);
-    expect(moved(n - 7), 'then the AFM tip').to.equal(8);
-    expect(moved(n - 8), 'then Undo, the last Build control (task 30.2)').to.equal(9);
+    expect(
+      moved(n - 1),
+      'then the Radiation_Analysis toggle (subatomic task 13.17)',
+    ).to.equal(2);
+    expect(
+      moved(n - 2),
+      'then the Cloud_Chamber_View toggle (subatomic task 3.28)',
+    ).to.equal(3);
+    expect(
+      moved(n - 3),
+      'then the Spectrometer (subatomic task 5.10)',
+    ).to.equal(4);
+    expect(
+      moved(n - 4),
+      'then the Geiger_Counter (subatomic task 3.13)',
+    ).to.equal(5);
+    expect(moved(n - 5), 'then the Photon_Source').to.equal(6);
+    expect(
+      moved(n - 6),
+      'then the Radioactive_Source: the Radiation group goes whole',
+    ).to.equal(7);
+    expect(moved(n - 7), 'then the Brand_Button').to.equal(8);
+    expect(moved(n - 8), 'then Fit_View goes').to.equal(9);
+    expect(moved(n - 9), 'then the tweezer (task 30.1)').to.equal(10);
+    expect(moved(n - 10), 'then the AFM tip').to.equal(11);
+    expect(
+      moved(n - 11),
+      'then Undo, the last Build control (task 30.2)',
+    ).to.equal(12);
     expect(at(382)).to.deep.equal(ALL.filter((k) => !PHONE_ROW.includes(k)));
-    expect(at(100), 'pinned controls stay').to.deep.equal(ALL.filter((k) => !PINNED.includes(k)));
+    expect(at(100), 'pinned controls stay').to.deep.equal(
+      ALL.filter((k) => !PINNED.includes(k)),
+    );
     const extra = [...BUTTONS, { key: 'newcomer', kind: 'action' }];
-    expect(at(48 + 44 * ALL.length, extra), 'an unranked control moves first').to.deep.equal([
-      'labels',
-      'newcomer',
-    ]);
+    expect(
+      at(48 + 44 * ALL.length, extra),
+      'an unranked control moves first',
+    ).to.deep.equal(['labels', 'newcomer']);
   });
 
   it('keeps a 768 px bar one row inside the mount with the rest behind the more button', async () => {
@@ -101,43 +146,61 @@ describe('app-toolbar overflow', () => {
     const actions = record(el, 'toolbar-action');
     const { row, over, more, pop } = parts(root);
     const r = box(root);
-    expect([r.width <= 760, r.height <= 52, r.left >= 0 && r.right <= 768]).to.deep.equal([
-      true,
-      true,
-      true,
-    ]);
+    expect([
+      r.width <= 760,
+      r.height <= 52,
+      r.left >= 0 && r.right <= 768,
+    ]).to.deep.equal([true, true, true]);
     expect(over).to.deep.equal(OVER_768);
+    const lead = ['brand', ...TOOLS_ROW.filter((k) => k !== 'pause' && !OVER_768.includes(k))];
     expect(
-      row.slice(0, TOOLS_ROW.length),
+      row.slice(0, lead.length),
       'the Brand_Button and whole context groups lead',
-    ).to.deep.equal(['brand', ...TOOLS_ROW.filter((k) => k !== 'pause')]);
+    ).to.deep.equal(lead);
     expect(
       [...row, ...over].sort(),
       'every control is on the row or in the overflow',
     ).to.deep.equal([...ALL].sort());
     expect(more.getAttribute('aria-label')).to.equal('More tools');
-    expect([more.getAttribute('aria-controls'), pop.id]).to.deep.equal([MORE_ID, MORE_ID]);
-    expect([more.getAttribute('aria-expanded'), pop.hidden]).to.deep.equal(['false', true]);
+    expect([more.getAttribute('aria-controls'), pop.id]).to.deep.equal([
+      MORE_ID,
+      MORE_ID,
+    ]);
+    expect([more.getAttribute('aria-expanded'), pop.hidden]).to.deep.equal([
+      'false',
+      true,
+    ]);
     expect(Math.min(box(more).width, box(more).height)).to.be.at.least(44);
     more.click();
     await settle();
-    expect([more.getAttribute('aria-expanded'), pop.hidden]).to.deep.equal(['true', false]);
-    expect(box(root).height, 'the popover leaves the bar one row').to.equal(r.height);
+    expect([more.getAttribute('aria-expanded'), pop.hidden]).to.deep.equal([
+      'true',
+      false,
+    ]);
+    expect(box(root).height, 'the popover leaves the bar one row').to.equal(
+      r.height,
+    );
     for (const b of pop.querySelectorAll('button')) {
       const br = box(b);
       const name = b.getAttribute('aria-label');
       expect(name, b.outerHTML).to.match(/\S/);
       expect(Math.min(br.width, br.height), name).to.be.at.least(44);
-      expect(br.left >= 0 && br.right <= 768, `${name} inside the mount`).to.equal(true);
-      expect(box(b.querySelector('.tb-text')).width, `${name} label shown`).to.be.above(0);
+      expect(
+        br.left >= 0 && br.right <= 768,
+        `${name} inside the mount`,
+      ).to.equal(true);
+      expect(
+        box(b.querySelector('.tb-text')).width,
+        `${name} label shown`,
+      ).to.be.above(0);
     }
     pop.querySelector('[data-toolbar-item="developer"]').click();
     expect(actions).to.deep.equal([{ action: 'developer' }]);
     await settle();
-    expect([el.popover, pop.hidden], 'choosing it closed the overflow (Req 38.7)').to.deep.equal([
-      '',
-      true,
-    ]);
+    expect(
+      [el.popover, pop.hidden],
+      'choosing it closed the overflow (Req 38.7)',
+    ).to.deep.equal(['', true]);
   });
 
   it('keeps Place, Erase, the other Tools but the tweezer and AFM tip, and pause on a phone row; the rest reachable', async () => {
@@ -146,13 +209,17 @@ describe('app-toolbar overflow', () => {
     expect(row).to.deep.equal(PHONE_ROW);
     expect(over).to.deep.equal(ALL.filter((k) => !PHONE_ROW.includes(k)));
     const r = box(root);
-    expect(r.width <= 382 && r.left >= 0 && r.right <= 390, `bar ${r.left}..${r.right}`).to.equal(
-      true,
-    );
+    expect(
+      r.width <= 382 && r.left >= 0 && r.right <= 390,
+      `bar ${r.left}..${r.right}`,
+    ).to.equal(true);
     more.click();
     await settle();
     const p = box(pop);
-    expect(p.left >= 0 && p.right <= 390, `popover ${p.left}..${p.right}`).to.equal(true);
+    expect(
+      p.left >= 0 && p.right <= 390,
+      `popover ${p.left}..${p.right}`,
+    ).to.equal(true);
     expect(p.bottom, 'the whole list fits under the bar').to.be.at.most(844);
     pop.querySelector('[data-toolbar-item="brand"]').click();
     await settle();
@@ -166,15 +233,17 @@ describe('app-toolbar overflow', () => {
     const { el, root } = await mountAt(390, undefined, 844);
     const lab = root.querySelector('[data-toolbar-item="lab"]');
     expect(parts(root).pop.contains(lab)).to.equal(true);
-    // 1600 px: the whole row fits (1440 px until the Radiation group, subatomic task 3.13).
-    await setWidth(el, 1600, 900);
+    // 1800 px: the whole row including the Spectrometer fits.
+    await setWidth(el, 1800, 900);
     expect([el.overflow, parts(root).more]).to.deep.equal(['', null]);
     expect(parts(root).row).to.deep.equal(ALL);
-    expect(root.querySelector('[data-tb-slot="lab"] > [data-toolbar-item="lab"]')).to.equal(lab);
+    expect(
+      root.querySelector('[data-tb-slot="lab"] > [data-toolbar-item="lab"]'),
+    ).to.equal(lab);
     el.popover = 'more';
     await setWidth(el, 768);
     expect(parts(root).over).to.deep.equal(OVER_768);
-    await setWidth(el, 1600, 900);
+    await setWidth(el, 1800, 900);
     expect(el.popover, 'an emptied overflow closes').to.equal('');
   });
 });

@@ -59,8 +59,13 @@ describe('Radiation_Analysis panel', () => {
     for (const [w, h] of TABLETS) {
       const { root } = await page(w, h);
       const toggle = item(root, 'analysis');
+      if (box(toggle).width < 44) {
+        /** @type {HTMLElement} */ (root.querySelector('[data-tb-more-btn]')).click();
+        await settle();
+      }
       const group = toggle.closest('[role="group"]');
-      expect([group?.getAttribute('aria-label'), toggle.getAttribute('aria-pressed'), toggle.querySelector('.tb-label')?.textContent]).to.deep.equal(['Radiation', 'false', 'Analysis']); // prettier-ignore
+      const expectedGroup = w === 1024 ? 'Radiation' : 'More tools';
+      expect([group?.getAttribute('aria-label'), toggle.getAttribute('aria-pressed'), toggle.querySelector('.tb-label')?.textContent]).to.deep.equal([expectedGroup, 'false', 'Analysis']); // prettier-ignore
       expect(Math.min(box(toggle).width, box(toggle).height), `${w}×${h}`).to.be.at.least(44);
       toggle.click();
       await settle();
@@ -78,10 +83,9 @@ describe('Radiation_Analysis panel', () => {
         ['Detector', 'false', null],
         ['Tracks', 'false', null],
         ['Population', 'false', null],
-        ['Spectrum', 'false', 'true'], // prettier-ignore
+        ['Spectrum', 'false', null], // prettier-ignore
       ]);
-      const why = document.getElementById(String(tabs()[4].getAttribute('aria-describedby')));
-      expect([why?.textContent, why?.hidden], 'the disabled tab is described by its reason').to.deep.equal(['Spectra arrive in Phase C', true]); // prettier-ignore
+      expect(tabs()[4].getAttribute('aria-describedby')).to.equal(null, 'Spectrum is available');
       expect([...content().querySelectorAll('[data-ra-mount]')].map((m) => m.dataset.raMount)).to.deep.equal(['energy', 'detector', 'tracks', 'population', 'spectrum']); // prettier-ignore
       expect(shownPanels()).to.deep.equal(['energy']);
       expect($('[data-ra-speed] .decay-speed')?.hidden, 'the Decay_Speed_Control in the header').to.equal(false); // prettier-ignore
@@ -91,19 +95,19 @@ describe('Radiation_Analysis panel', () => {
       expect([content().mode, shownPanels()]).to.deep.equal(['detector', ['detector']]);
       tabs()[4].click();
       await settle();
-      expect([content().mode, $('#raWhy').textContent], 'the disabled tab says why').to.deep.equal(['detector', 'Spectra arrive in Phase C']); // prettier-ignore
+      expect([content().mode, shownPanels()]).to.deep.equal(['spectrum', ['spectrum']]);
       tabs()[1].focus();
       await sendKeys({ press: 'ArrowRight' });
       await settle();
       expect([content().mode, document.activeElement]).to.deep.equal(['tracks', tabs()[2]]);
       await sendKeys({ press: 'End' });
       await settle();
-      expect([content().mode, document.activeElement], 'End focuses Spectrum, not chosen').to.deep.equal(['tracks', tabs()[4]]); // prettier-ignore
+      expect([content().mode, document.activeElement], 'End chooses Spectrum').to.deep.equal(['spectrum', tabs()[4]]); // prettier-ignore
       $('[data-ra-freeze]').click();
       $('[data-ra-window="60s"]').click();
       await settle();
       expect([content().frozen, content().span, $('[data-ra-freeze]').getAttribute('aria-pressed'), $('[data-ra-window="60s"]').getAttribute('aria-pressed'), $('[data-ra-window="10s"]').getAttribute('aria-pressed')]).to.deep.equal([true, '60s', 'true', 'true', 'false']); // prettier-ignore
-      expect($('[data-fp-summary]').textContent).to.equal('Tracks · 60 s · frozen');
+      expect($('[data-fp-summary]').textContent).to.equal('Spectrum · 60 s · frozen');
       item(root, 'analysis').click();
       await settle();
       expect([panel(), item(root, 'analysis').getAttribute('aria-pressed'), document.querySelector('.decay-speed')]).to.deep.equal([null, 'false', null]); // prettier-ignore

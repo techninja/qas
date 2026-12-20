@@ -15,17 +15,29 @@
  * autohidden never changes it (Req 37.11).
  * @module utils/modeChip
  */
-import { ERASE, GEIGER, PLACE, SOURCE } from '#sim/trapToolRegistry.js';
+import {
+  ERASE,
+  GEIGER,
+  PHOTON,
+  PLACE,
+  SOURCE,
+  SPECTROMETER,
+} from '#sim/trapToolRegistry.js';
 import { contextOf } from '#utils/toolbarContexts.js';
 
 /**
  * @typedef {{ shown: boolean, text: string, icon: string, tint: string }} ModeChipFace
  *   `icon` is a UI_ICONS key; `tint` a CSS colour ('' while hidden)
  */
-/** @typedef {{ source?: string, layerOn?: boolean }} RadiationMode  the armed glyph; the layer */
+/** @typedef {{ source?: string, photon?: string, layerOn?: boolean }} RadiationMode  the armed source/light; the layer */
 
 /** The face while no editing Tool is active. @type {Readonly<ModeChipFace>} */
-export const HIDDEN_FACE = Object.freeze({ shown: false, text: '', icon: '', tint: '' });
+export const HIDDEN_FACE = Object.freeze({
+  shown: false,
+  text: '',
+  icon: '',
+  tint: '',
+});
 
 /** The Erasing face's warning red (Tailwind red-400), at least 3:1 on the chip's dark glass. */
 export const ERASING_TINT = '#f87171';
@@ -38,9 +50,30 @@ export const LAYER_OFF_TINT = '#94a3b8';
  */
 function radiationChip(tool, rad) {
   if (rad.layerOn === false)
-    return { shown: true, text: 'Subatomic layer off', icon: tool, tint: LAYER_OFF_TINT };
+    return {
+      shown: true,
+      text: 'Subatomic layer off',
+      icon: tool,
+      tint: LAYER_OFF_TINT,
+    };
+  if (tool === PHOTON) {
+    const wl = String(rad.photon ?? '').trim();
+    return {
+      shown: true,
+      text: wl ? `Emitting ${wl}` : 'Emitting photons',
+      icon: tool,
+      tint: contextOf(tool)?.tint ?? '',
+    };
+  }
   const glyph = String(rad.source ?? '').trim();
-  const text = tool === GEIGER ? 'Counting' : glyph ? `Emitting ${glyph}` : 'Emitting';
+  const text =
+    tool === GEIGER
+      ? 'Counting'
+      : tool === SPECTROMETER
+        ? 'Measuring spectrum'
+        : glyph
+          ? `Emitting ${glyph}`
+          : 'Emitting';
   return { shown: true, text, icon: tool, tint: contextOf(tool)?.tint ?? '' };
 }
 
@@ -53,8 +86,15 @@ function radiationChip(tool, rad) {
  * @returns {ModeChipFace}
  */
 export function modeChipFace(tool, element = '', rad = {}) {
-  if (tool === ERASE) return { shown: true, text: 'Erasing', icon: 'erase', tint: ERASING_TINT };
-  if (tool === SOURCE || tool === GEIGER) return radiationChip(tool, rad ?? {});
+  if (tool === ERASE)
+    return { shown: true, text: 'Erasing', icon: 'erase', tint: ERASING_TINT };
+  if (
+    tool === SOURCE ||
+    tool === GEIGER ||
+    tool === PHOTON ||
+    tool === SPECTROMETER
+  )
+    return radiationChip(tool, rad ?? {});
   if (tool !== PLACE) return { ...HIDDEN_FACE };
   const sym = String(element ?? '').trim();
   return {

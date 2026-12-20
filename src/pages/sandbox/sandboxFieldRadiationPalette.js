@@ -25,34 +25,21 @@
  * Source button, so a user picks once and then taps; stopping keeps it open.
  * @module pages/sandbox/sandboxFieldRadiationPalette
  */
-import { SOURCE_KINDS, sourceKind } from '#sim/radiationSources.js';
+import { SOURCE_KINDS } from '#sim/radiationSources.js';
 import { SPRITES } from '#sim/rendererParticles.js';
-import { photonCss } from '#sim/particlePalette.js';
 import { SOURCE_KEY } from '#utils/toolbarRadiation.js';
 import { rove } from '#pages/sandbox/sandboxPaletteView.js';
 import * as src from '#pages/sandbox/sandboxFieldRadiationSource.js';
 import { bindRayOptions, rayOptionsChildren } from '#pages/sandbox/sandboxFieldRadiationRays.js';
 import { nucleonPaletteChildren } from '#pages/sandbox/sandboxFieldRadiationNeutron.js';
-
-/** The γ toggle's colour: its 661.657 keV photon in the Particle_Palette (task 3.29). */
-export const GAMMA_COLOR = photonCss(1e3 * Number(sourceKind('gamma')?.keV));
-/** The Illustrative_Marker note under the kinds. */
-export const SOURCE_NOTE =
-  'Illustrative: the energies of ²⁴¹Am, ⁹⁰Sr, ²²Na and ¹³⁷Cs; the mean rates (per second at 1×, at random times) are chosen to be seen; ranges are shortened by the scene’s range scale (7.25×10⁷ by default) so tracks fit in the box';
-
-/** A kind's energy, short (on the toggle) and long (in its name). @param {import('#sim/radiationSources.js').SourceKind} k */
-export function kindEnergy(k) {
-  const kev = k.keV ?? k.qKeV ?? 0;
-  const mev = kev >= 1000;
-  const v = mev ? (kev / 1000).toFixed(2) : String(Math.round(kev));
-  const long = `${v} ${mev ? 'MeV' : 'keV'}`;
-  const short = `${k.qKeV ? '≤' : ''}${v}${mev ? 'M' : 'k'}`;
-  return { short, long: k.qKeV ? `up to ${long}` : long };
-}
-
-/** The accessible name of a kind's toggle. @param {import('#sim/radiationSources.js').SourceKind} k */
-export const kindName = (k) =>
-  `${k.name} source, ${kindEnergy(k).long}, like ${k.like}, ${k.rate} per second at 1×`;
+import { bindPhotonPicker, photonPickerChildren } from '#pages/sandbox/sandboxFieldRadiationPhoton.js';
+import {
+  GAMMA_COLOR,
+  SOURCE_NOTE,
+  kindEnergy,
+  kindName,
+} from '#pages/sandbox/sandboxFieldRadiationPaletteKinds.js';
+export * from '#pages/sandbox/sandboxFieldRadiationPaletteKinds.js';
 
 /** @param {Document} doc @param {string} tag @param {Record<string, string>} attrs @param {string} [text] */
 function el(doc, tag, attrs, text = '') {
@@ -105,7 +92,8 @@ export function sourcePaletteChildren(doc, s) {
   stop.append(icon, el(doc, 'span', {}, text));
   const note = el(doc, 'p', { class: 'tb-pal-hint', role: 'note' }, SOURCE_NOTE);
   const nucleons = nucleonPaletteChildren(doc, s.kind); // the Neutron_Source (task 3.32)
-  return [el(doc, 'p', { class: 'tb-pal-hint' }, hint), row, note, ...nucleons, stop, ...rayOptionsChildren(doc)]; // prettier-ignore
+  const photons = photonPickerChildren(doc); // the Photon_Source (task 5.6)
+  return [el(doc, 'p', { class: 'tb-pal-hint' }, hint), row, note, ...nucleons, ...photons, stop, ...rayOptionsChildren(doc)]; // prettier-ignore
 }
 
 /** The palette's container, wherever the toolbar put it. @param {Document} doc */
@@ -143,6 +131,7 @@ export function bindSourcePalette(doc = document) {
     if (held) /** @type {HTMLElement | null} */ (box?.querySelector('[tabindex="0"]'))?.focus();
   });
   box?.addEventListener('keydown', rove);
+  bindPhotonPicker(box, doc); // wavelength picker (task 5.6)
   bindRayOptions(box); // the Photon_Ray toggles under the kinds (task 3.29)
   doc.addEventListener(src.SOURCE_EVENT, () => renderSourcePalette(doc));
   renderSourcePalette(doc);

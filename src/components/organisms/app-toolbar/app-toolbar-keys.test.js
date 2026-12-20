@@ -27,8 +27,8 @@ describe('app-toolbar keyboard', () => {
   const focused = () => /** @type {HTMLElement} */ (document.activeElement)?.dataset?.toolbarItem;
 
   it('keeps one tab stop and moves it with the arrow keys, Home, and End', async () => {
-    // 1600 px: the whole row fits with no overflow (1440 px until the Radiation group, task 3.13).
-    const { root } = await mountAt(1600, undefined, 900);
+    // 1800 px: the whole row, including every Radiation instrument, fits with no overflow.
+    const { root } = await mountAt(1800, undefined, 900);
     expect(tabStops(root).map((b) => b.dataset.toolbarItem)).to.deep.equal([FIRST]);
     expect(FIRST, 'the Brand_Button leads (task 29.2)').to.equal('brand');
     item(root, FIRST).focus();
@@ -51,9 +51,13 @@ describe('app-toolbar keyboard', () => {
     await sendKeys({ press: 'ArrowRight' });
     expect(focused(), 'Undo, a stop while disabled too (aria-disabled)').to.equal('undo');
     await sendKeys({ press: 'ArrowRight' });
-    expect(focused(), 'into the Radiation group (subatomic task 3.13)').to.equal('source');
+    expect(focused(), 'into the Radiation group: Photon_Source').to.equal('photon');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(focused(), 'the Radioactive_Source').to.equal('source');
     await sendKeys({ press: 'ArrowRight' });
     expect(focused()).to.equal('geiger');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(focused(), 'the Spectrometer (subatomic task 5.10)').to.equal('spectrometer');
     await sendKeys({ press: 'ArrowRight' });
     expect(focused(), 'the Cloud_Chamber_View toggle (task 3.28)').to.equal('chamber');
     await sendKeys({ press: 'ArrowRight' });
@@ -77,7 +81,7 @@ describe('app-toolbar keyboard', () => {
   });
 
   it('selects a Tool with Enter and runs actions with Enter and Space', async () => {
-    const { el, root, trapTool } = await mount();
+    const { el, root, trapTool } = await mountAt(1800, undefined, 900);
     const actions = record(el, 'toolbar-action');
     item(root, 'afm').focus();
     await sendKeys({ press: 'Enter' });
@@ -126,14 +130,16 @@ describe('app-toolbar keyboard', () => {
     expect(document.activeElement, 'End reaches the more button').to.equal(more);
     await sendKeys({ press: 'Enter' });
     await settle();
-    // The Brand_Button (task 29.2), Place (task 30.1), Erase, and Undo (task 30.2) took row
-    // places; the retired Spawn item gave one back (task 34.1); the Radiation group's two Tools
-    // (subatomic task 3.13) moved Heat and Cool, and its chamber toggle (task 3.28) Lab, so Lab leads.
+    // Radiation analysis controls lead the overflow at this tablet width.
     expect([pop.hidden, more.getAttribute('aria-expanded'), focused()]).to.deep.equal([
       false,
       'true',
-      'lab',
+      'chamber',
     ]);
+    await sendKeys({ press: 'ArrowDown' });
+    expect(focused()).to.equal('analysis');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(focused()).to.equal('lab');
     await sendKeys({ press: 'ArrowDown' });
     expect(focused()).to.equal('hot');
     await sendKeys({ press: 'ArrowDown' });
@@ -155,8 +161,8 @@ describe('app-toolbar keyboard', () => {
     await sendKeys({ press: 'End' });
     expect(focused()).to.equal('autohide');
     await sendKeys({ press: 'ArrowDown' });
-    expect(focused(), 'wraps inside the popover').to.equal('lab');
-    for (let i = 0; i < 8; i++) await sendKeys({ press: 'ArrowDown' });
+    expect(focused(), 'wraps inside the popover').to.equal('chamber');
+    for (let i = 0; i < 10; i++) await sendKeys({ press: 'ArrowDown' });
     await sendKeys({ press: 'Enter' });
     await settle();
     expect(actions).to.deep.equal([{ action: 'developer' }]);
@@ -166,7 +172,7 @@ describe('app-toolbar keyboard', () => {
     expect(
       tabStops(root).map((b) => b.dataset.toolbarItem ?? 'more'),
       'the row stop is the more button',
-    ).to.deep.equal(['more', 'lab']);
+    ).to.deep.equal(['more', 'chamber']);
     await sendKeys({ press: 'Escape' });
     await settle();
     expect([pop.hidden, document.activeElement]).to.deep.equal([true, more]);

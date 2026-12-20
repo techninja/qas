@@ -46,5 +46,6 @@
 @import '../components/organisms/developer-drawer/developer-drawer-readout.css';
 /* The Radiation_Analysis panel's content (subatomic task 13.17) */
 @import '../components/organisms/radiation-analysis/radiation-analysis.css';
+@import '../components/organisms/radiation-analysis/radiation-analysis-charts.css';
 /* Its Tracks mode: the track details and the event list (subatomic task 13.22) */
 @import '../components/organisms/radiation-analysis/radiation-analysis-tracks.css';

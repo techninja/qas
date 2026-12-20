@@ -103,6 +103,7 @@ test('a scene clock in the catalog is the kernel’s, with its half-lives (task 
       // sets another scale (beam_target, task 15.14), whose card marks Auto's clock.
       assert.ok(kernel === undefined || Number(kernel) === 1, `${e.id}: the real half-lives`);
       if (e.crossSection) assert.match(e.marker.text, /^decay clock Auto · /, e.id);
+      else if (e.thermalExcitation) assert.match(e.marker?.why, /collision probability is illustrative/, e.id);
       else assert.equal(e.marker, undefined, `${e.id}: nothing to mark`);
       continue;
     }

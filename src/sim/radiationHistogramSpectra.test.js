@@ -124,7 +124,7 @@ test('tritium_decay: the ³H β⁻ continuum ends at its 18.59 keV endpoint tick
   assert.ok(tick && r.ticks.length === 1, JSON.stringify(r.ticks));
   nearBin(tick.bin, 18.59, 'endpoint');
   continuaEnd(r);
-  assert.ok(r.h.totals[ELECTRON] > 20 && r.h.totals[ELECTRON] === r.s.total, 'every birth an electron, counted'); // prettier-ignore
+  assert.ok(r.h.totals[ELECTRON] > 20 && r.s.total >= r.h.totals[ELECTRON], 'the β⁻ births are counted; interactions may add secondaries'); // prettier-ignore
   assert.deepEqual([r.lines, r.illus[ELECTRON]], [[], false], 'a continuum, not a line; measured');
 });
 
@@ -132,7 +132,7 @@ test('decay_chain: the ²²Na γ and ²¹⁰Po α lines, the ²¹⁰Bi and ²²N
   const r = run('decay_chain', 3600);
   const gamma = line(r, '²²Na γ 1274.5 keV');
   nearBin(gamma.bin, 1274.5, '²²Na γ');
-  assert.equal(gamma.count, r.h.totals[PHOTON], 'every photon is a ²²Na γ');
+  assert.ok(gamma.count >= 10 && gamma.count <= r.h.totals[PHOTON], 'the ²²Na γ line among interaction photons');
   const po = line(r, '²¹⁰Po α 5.30 MeV');
   nearBin(po.bin, 5304, '²¹⁰Po α');
   const poDecays = r.s.parents.filter((p) => p.type === 'decay' && p.row[DX.z0] === 84 && p.row[DX.mode] === 0); // prettier-ignore
@@ -201,7 +201,7 @@ test('the α, β⁻, β⁺ and γ sources: 5485.56 and 661.657 keV lines, the an
   const r = run('atom_builder', 1200, { sources: ['alpha', 'beta-', 'beta+', 'gamma'] });
   const a = line(r, 'α 5.49 MeV (source or beam)');
   const g = line(r, 'γ 661.7 keV (source or beam)');
-  const ann = line(r, 'e⁺e⁻ annihilation 511.0 keV');
+  const ann = line(r, 'annihilation γ 511.0 keV');
   [[a, 5485.56], [g, 661.657], [ann, M_E_KEV]].forEach(([l, keV]) => nearBin(l.bin, keV, l.text)); // prettier-ignore
   assert.equal(a.count, r.h.totals[ALPHA]);
   assert.ok(

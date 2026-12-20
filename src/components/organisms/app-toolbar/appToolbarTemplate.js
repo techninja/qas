@@ -31,7 +31,7 @@ import { itemText } from '#utils/toolbarText.js';
 import { isDocked } from '#utils/toolbarState.js';
 import { PANES_ID, PANES_KEY } from '#utils/toolbarPanes.js';
 import { PALETTE_ID, PLACE_KEY, SOURCE_PALETTE_ID } from '#utils/toolbarPlace.js';
-import { SOURCE_KEY } from '#utils/toolbarRadiation.js';
+import { PHOTON_KEY, SOURCE_KEY } from '#utils/toolbarRadiation.js';
 import { MORE_ID, MORE_KEY, tabStops } from './appToolbarOverflow.js';
 import { glyph, item, label, more, slot } from './appToolbarButtons.js';
 import { BRAND_KEY, aboutSheet, brandButton } from './appToolbarBrand.js';
@@ -139,8 +139,8 @@ export function toolbarTemplate(host, h) {
         id="${SOURCE_PALETTE_ID}"
         data-tb-source
         role="group"
-        aria-label="Source palette"
-        hidden="${host.popover !== SOURCE_KEY}"
+        aria-label="Radiation source palette"
+        hidden="${host.popover !== SOURCE_KEY && host.popover !== PHOTON_KEY}"
       ></div>
     </div>
     ${handleTemplate(host, h, pos, docked)}

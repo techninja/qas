@@ -19,73 +19,62 @@
  * `sandboxFieldRadiationBind.js`.
  * @module pages/sandbox/sandboxFieldRadiationTools
  */
-import SimState from '#store/SimState.js';
-import { GEIGER, SOURCE } from '#sim/trapToolRegistry.js';
-import { lastView } from '#sim/renderPick.js';
-import { mic } from '#sim/renderCull.js';
-import { subatomicOn } from '#sim/wasmBridgeComp.js';
+import { bridge } from '#sim/wasmBridgeState.js';
+import { GEIGER, PHOTON, SOURCE, SPECTROMETER } from '#sim/trapToolRegistry.js';
 import { DRAG_THRESHOLD_PX } from '#pages/sandbox/sandboxFieldGesture.js';
+import {
+  EMIT_PHOTON,
+  MEASURE_SPECTRUM,
+} from '#pages/sandbox/sandboxFieldRadiation.js';
+import { photonWavelength } from '#pages/sandbox/sandboxFieldRadiationPhoton.js';
+import { createSpectrometer } from '#pages/sandbox/sandboxFieldSpectrometer.js';
 import { PICK_RADIUS_PX } from '#pages/sandbox/sandboxFieldPointerGeom.js';
+import {
+  RADIATION_PAGE,
+  sourceNear,
+} from '#pages/sandbox/sandboxFieldRadiationToolPage.js';
 import * as src from '#pages/sandbox/sandboxFieldRadiationSource.js';
-import { inGeiger, placeGeiger, removeGeiger } from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
+export { sourceNear } from '#pages/sandbox/sandboxFieldRadiationToolPage.js';
+import {
+  inGeiger,
+  placeGeiger,
+  removeGeiger,
+} from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
 
-/** @typedef {{ x: number, y: number }} Pt  canvas px */
-/** @typedef {{ x: number, y: number, z: number }} SlabPoint  box pm */
-/**
- * @typedef {{ layerOn: () => boolean, box: () => number[], frame: () => number,
- *   project: (s: SlabPoint) => [number, number] | null }} RadiationPage
- */
-
-/** The box, pm. */
-const pageBox = () => [
-  SimState.domainW || 2000,
-  SimState.domainH || 1200,
-  SimState.domainDepth || 0,
-];
-
-/** Canvas px of the box point `s` in the last drawn view, wrapped about its centre; null before one. */
-function pageProject(/** @type {SlabPoint} */ s) {
-  const v = lastView();
-  if (!v) return null;
-  const [W, H, D] = v.box;
-  const c = v.center ?? v.focus;
-  const z = D > 0 ? c[2] + mic(s.z - c[2], D) : 0;
-  const [sx, sy] = v.project(c[0] + mic(s.x - c[0], W), c[1] + mic(s.y - c[1], H), z);
-  return [sx, sy];
-}
-
-/** @type {RadiationPage} */
-const PAGE = {
-  layerOn: subatomicOn,
-  box: pageBox,
-  frame: () => SimState.simFrame ?? 0,
-  project: pageProject,
-};
-
-/**
- * The source drawn nearest the canvas point `p` within `radius` px, or null.
- * @param {Pt} p @param {number} radius @param {RadiationPage['project']} project
- */
-export function sourceNear(p, radius, project) {
-  let best = null;
-  let bestD = radius;
-  for (const s of src.sources()) {
-    const at = project(s);
-    const d = at ? Math.hypot(at[0] - p.x, at[1] - p.y) : Infinity;
-    if (d <= bestD) [best, bestD] = [s, d];
-  }
-  return best;
-}
+/** @typedef {import('#pages/sandbox/sandboxFieldRadiationToolPage.js').Pt} Pt */
+/** @typedef {import('#pages/sandbox/sandboxFieldRadiationToolPage.js').SlabPoint} SlabPoint */
+/** @typedef {import('#pages/sandbox/sandboxFieldRadiationToolPage.js').RadiationPage} RadiationPage */
 
 /**
  * The Radiation Tools for the router: `tap` and the beam `aim`.
  * @param {(p: Pt) => SlabPoint} toSlab  canvas px → the Focal_Slab point under it
  * @param {RadiationPage} [page]
  */
-export function createRadiationTools(toSlab, page = PAGE) {
+export function createRadiationTools(
+  toSlab,
+  page = RADIATION_PAGE,
+  sendPhoton = (args) => bridge.client?.send('emitPhoton', args),
+  openSpectrum,
+) {
+  const emitPhoton = (at, dir) =>
+    sendPhoton({
+      x: at.x,
+      y: at.y,
+      z: at.z,
+      dx: dir?.[0] ?? 0,
+      dy: dir?.[1] ?? 0,
+      dz: dir?.[2] ?? 0,
+      wavelength: photonWavelength(),
+    });
+  const spectrometer = createSpectrometer(toSlab, page.layerOn, openSpectrum);
   /** @type {(toolId: string, p: Pt) => boolean} */
   const tap = (toolId, p) => {
     if (!page.layerOn()) return false;
+    if (toolId === PHOTON) {
+      emitPhoton(toSlab(p), null); // zero direction: keyed isotropic lamp
+      return true;
+    }
+    if (toolId === SPECTROMETER) return spectrometer.tap();
     if (toolId === GEIGER) {
       const at = toSlab(p);
       if (inGeiger(at, page.box())) removeGeiger();
@@ -98,14 +87,29 @@ export function createRadiationTools(toSlab, page = PAGE) {
     else src.placeSource(toSlab(p), null, page.frame());
     return true;
   };
+  let [photonAim, spectrumAim] = [false, false];
   const aim = {
-    begin: (/** @type {unknown} */ _id, /** @type {unknown} */ _ids, /** @type {Pt} */ p) =>
-      src.setSourceAim(page.layerOn() ? { p0: { ...p }, p: { ...p } } : null),
+    begin: (
+      /** @type {unknown} */ _id,
+      /** @type {unknown} */ _ids,
+      /** @type {Pt} */ p,
+      intent,
+    ) => {
+      photonAim = intent === EMIT_PHOTON;
+      spectrumAim = intent === MEASURE_SPECTRUM;
+      if (spectrumAim) spectrometer.begin(p);
+      else
+        src.setSourceAim(page.layerOn() ? { p0: { ...p }, p: { ...p } } : null);
+    },
     move(/** @type {unknown} */ _id, /** @type {Pt} */ p) {
-      const a = src.sourceAim();
-      if (a) a.p = { ...p };
+      if (spectrumAim) spectrometer.move(p);
+      else {
+        const a = src.sourceAim();
+        if (a) a.p = { ...p };
+      }
     },
     release() {
+      if (spectrumAim) return void spectrometer.release();
       const a = src.sourceAim();
       src.setSourceAim(null);
       if (!a || !page.layerOn()) return;
@@ -113,9 +117,14 @@ export function createRadiationTools(toSlab, page = PAGE) {
       const len = Math.hypot(dx, dy);
       /** @type {[number, number, number] | null} */
       const dir = len > DRAG_THRESHOLD_PX ? [dx / len, dy / len, 0] : null;
-      src.placeSource(toSlab(a.p0), dir, page.frame());
+      const at = toSlab(a.p0);
+      if (photonAim) emitPhoton(at, dir);
+      else src.placeSource(at, dir, page.frame());
     },
-    cancel: () => src.setSourceAim(null),
+    cancel() {
+      src.setSourceAim(null);
+      spectrometer.cancel();
+    },
   };
   return { tap, aim };
 }

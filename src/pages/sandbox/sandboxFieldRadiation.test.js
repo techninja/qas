@@ -14,8 +14,23 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptySelection } from '#pages/sandbox/sandboxFieldSelect.js';
-import { MOL, EMPTY, PAST_WINDOW, at, detach, harness } from './sandboxFieldRouteTestKit.js';
-import { EMIT, emitAim, isRadiationTool, radiationTap, trackTap } from './sandboxFieldRadiation.js';
+import {
+  MOL,
+  EMPTY,
+  PAST_WINDOW,
+  at,
+  detach,
+  harness,
+} from './sandboxFieldRouteTestKit.js';
+import {
+  EMIT,
+  EMIT_PHOTON,
+  MEASURE_SPECTRUM,
+  emitAim,
+  isRadiationTool,
+  radiationTap,
+  trackTap,
+} from './sandboxFieldRadiation.js';
 import { SECONDARY_BUTTON } from './sandboxFieldGesture.js';
 
 afterEach(detach);
@@ -23,7 +38,10 @@ const names = (calls) => calls.map(([n]) => n);
 /** A router under `tool` whose Radiation tap records and returns `ok`. */
 function under(tool, ok = true, sel = emptySelection()) {
   const taps = [];
-  const h = harness(sel, { tool, radiation: (t, p) => (taps.push([t, p]), ok) });
+  const h = harness(sel, {
+    tool,
+    radiation: (t, p) => (taps.push([t, p]), ok),
+  });
   return { ...h, taps };
 }
 
@@ -37,7 +55,11 @@ test('a Radioactive_Source tap anywhere runs the Radiation tap and selects nothi
     ['source', EMPTY],
     ['source', at(1)],
   ]);
-  assert.deepEqual([state.sel, calls, posted], [MOL(), [], []], 'no Selection change, no Camera');
+  assert.deepEqual(
+    [state.sel, calls, posted],
+    [MOL(), [], []],
+    'no Selection change, no Camera',
+  );
 });
 
 test('a refused tap (the layer off) selects as under the Explore_Tool', () => {
@@ -62,7 +84,11 @@ test('a drag aims the beam with the emit intent; the release ends it, with no ta
   ]);
   drag(2, at(1), at(1, 30, 0));
   router.up(2);
-  assert.deepEqual(calls[3].slice(0, 2).concat(calls[3][4]), ['aim.begin', 2, EMIT], 'on an atom');
+  assert.deepEqual(
+    calls[3].slice(0, 2).concat(calls[3][4]),
+    ['aim.begin', 2, EMIT],
+    'on an atom',
+  );
   assert.deepEqual([taps, posted], [[], []]);
 });
 
@@ -74,7 +100,7 @@ test('the secondary button under the source still aims the Slingshot (Req 8.8)',
 });
 
 test('two fingers are the Camera under both Tools, early or late, and do nothing else', () => {
-  for (const tool of ['source', 'geiger']) {
+  for (const tool of ['photon', 'source', 'geiger', 'spectrometer']) {
     const { router, taps, calls, posted, tick, drag } = under(tool);
     router.down(1, EMPTY);
     router.down(2, at(1)); // within the Gesture_Window
@@ -87,8 +113,12 @@ test('two fingers are the Camera under both Tools, early or late, and do nothing
     router.up(4);
     assert.deepEqual([taps, posted], [[], []], `${tool}: nothing placed`);
     const n = names(calls);
-    assert.ok(n.includes('camera.begin') && !n.includes('aim.release'), `${tool}: ${n}`);
-    if (tool === 'source') assert.ok(n.includes('aim.cancel'), 'the late finger cancels the aim');
+    assert.ok(
+      n.includes('camera.begin') && !n.includes('aim.release'),
+      `${tool}: ${n}`,
+    );
+    if (tool === 'source')
+      assert.ok(n.includes('aim.cancel'), 'the late finger cancels the aim');
   }
 });
 
@@ -116,10 +146,18 @@ test('a tap no Tool took asks the track pick with its atom; a picked track selec
     const { router, state, calls } = harness(MOL(), { tool, track });
     router.down(1, at(3));
     router.up(1);
-    assert.equal(state.sel.atomId, 3, `${tool}: a tap on an atom still selects it`);
+    assert.equal(
+      state.sel.atomId,
+      3,
+      `${tool}: a tap on an atom still selects it`,
+    );
     router.down(2, EMPTY);
     router.up(2);
-    assert.equal(state.sel.atomId, 3, `${tool}: the track was picked; the Selection stays`);
+    assert.equal(
+      state.sel.atomId,
+      3,
+      `${tool}: the track was picked; the Selection stays`,
+    );
     assert.deepEqual(asked, [[at(3), 3], [EMPTY, -1]], tool); // prettier-ignore
     router.down(3, EMPTY);
     router.move(3, { x: 50, y: 440 });
@@ -133,7 +171,10 @@ test('a tap no Tool took asks the track pick with its atom; a picked track selec
   router.down(1, EMPTY);
   router.up(1);
   assert.deepEqual(asked, []);
-  assert.equal(trackTap(undefined, /** @type {any} */ ({ p0: EMPTY, atomId: -1 })), false);
+  assert.equal(
+    trackTap(undefined, /** @type {any} */ ({ p0: EMPTY, atomId: -1 })),
+    false,
+  );
 });
 
 test('radiationTap and emitAim', () => {
@@ -141,15 +182,28 @@ test('radiationTap and emitAim', () => {
   const seen = [];
   const tap = (t, p) => (seen.push([t, p]), true);
   assert.deepEqual(
-    ['source', 'geiger', 'place', 'hand'].map((t) => radiationTap(tap, t, /** @type {any} */ (g))),
-    [true, true, false, false],
+    ['photon', 'source', 'geiger', 'spectrometer', 'place', 'hand'].map((t) =>
+      radiationTap(tap, t, /** @type {any} */ (g)),
+    ),
+    [true, true, true, true, false, false],
   );
-  assert.equal(radiationTap(undefined, 'source', /** @type {any} */ (g)), false);
+  assert.equal(
+    radiationTap(undefined, 'source', /** @type {any} */ (g)),
+    false,
+  );
   assert.deepEqual(
     seen.map(([t]) => t),
-    ['source', 'geiger'],
+    ['photon', 'source', 'geiger', 'spectrometer'],
   );
-  assert.deepEqual([isRadiationTool('source'), isRadiationTool('erase')], [true, false]);
+  assert.deepEqual(
+    [
+      isRadiationTool('photon'),
+      isRadiationTool('source'),
+      isRadiationTool('spectrometer'),
+      isRadiationTool('erase'),
+    ],
+    [true, true, true, false],
+  );
   const log = [];
   const stub = (name) => ({
     begin: (...a) => log.push([name, 'begin', a[3]]),
@@ -161,12 +215,20 @@ test('radiationTap and emitAim', () => {
   aim.begin(1, new Set(), { x: 0, y: 0 }, EMIT);
   aim.move(1, { x: 1, y: 0 });
   aim.release(1);
+  aim.begin(3, new Set(), { x: 0, y: 0 }, EMIT_PHOTON);
+  aim.cancel(3);
+  aim.begin(4, new Set(), { x: 0, y: 0 }, MEASURE_SPECTRUM);
+  aim.release(4);
   aim.release(1); // nothing began: nothing ends
   aim.begin(2, new Set([3]), { x: 0, y: 0 });
   aim.cancel(2);
   assert.deepEqual(log, [
     ['emit', 'begin', EMIT],
     ['emit', 'move'],
+    ['emit', 'release'],
+    ['emit', 'begin', EMIT_PHOTON],
+    ['emit', 'cancel'],
+    ['emit', 'begin', MEASURE_SPECTRUM],
     ['emit', 'release'],
     ['sling', 'begin', undefined],
     ['sling', 'cancel'],

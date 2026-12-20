@@ -23,26 +23,8 @@
  * @module sim/radiationHistogram
  */
 import { BIRTH_CAP, BIRTH_FIELDS, KIND_COUNT, RING_F } from '#sim/radiationIngest.js';
-
-/** Bins per decade, the range (keV) and the bins per kind. */
-export const BINS_PER_DECADE = 100;
-export const [E_MIN_KEV, E_MAX_KEV] = [1e-6, 1e5];
-export const N_BINS = 1100;
-
-/** The lower edge of bin `k`, keV. @param {number} k */
-export const binLow = (k) => E_MIN_KEV * 10 ** (k / BINS_PER_DECADE);
-/** The upper edge of bin `k` (exclusive), keV. @param {number} k */
-export const binHigh = (k) => (k + 1 >= N_BINS ? E_MAX_KEV : binLow(k + 1));
-
-/** The bin of `keV`: 0 … N_BINS − 1, −1 below 1 meV (or not a number), N_BINS from 100 MeV. */
-export function binOf(/** @type {number} */ keV) {
-  if (!(keV >= E_MIN_KEV)) return -1;
-  if (keV >= E_MAX_KEV) return N_BINS;
-  let k = Math.min(N_BINS - 1, Math.max(0, Math.floor(BINS_PER_DECADE * (Math.log10(keV) + 6))));
-  if (keV < binLow(k)) k--;
-  else if (keV >= binHigh(k)) k++;
-  return k;
-}
+import { N_BINS, binOf } from '#sim/radiationHistogramBins.js';
+export * from '#sim/radiationHistogramBins.js';
 
 /**
  * @typedef {{ counts: Int32Array, sums: Float64Array, under: Int32Array, over: Int32Array,
@@ -50,7 +32,8 @@ export function binOf(/** @type {number} */ keV) {
  *   store: any, epoch: number, key: string, head: number, tail: number, floor: number,
  *   shortened: boolean }} Histogram
  * @typedef {{ frames: number, since: { epoch: number, frame: number }, now: number,
- *   frozen?: boolean }} HistogramWindow
+ *   frozen?: boolean, scope?: string,
+ *   accept?: (ring: Float64Array, offset: number) => boolean }} HistogramWindow
  */
 
 /** An empty histogram. @returns {Histogram} */
@@ -74,8 +57,9 @@ const offset = (s, a) => ((((a - s.total + s.head) % BIRTH_CAP) + BIRTH_CAP) % B
 const frameAt = (s, a) => s.ring[offset(s, a) + RING_F.FRAME];
 
 /** Count (`sign` 1) or uncount (−1) absolute birth `a` of store `s`. @param {Histogram} h */
-function tally(h, s, /** @type {number} */ a, /** @type {number} */ sign) {
+function tally(h, s, /** @type {number} */ a, /** @type {number} */ sign, w) {
   const o = offset(s, a);
+  if (w.accept && !w.accept(s.ring, o)) return;
   const [kind, keV, parent] = [s.ring[o + RING_F.KIND], s.ring[o + RING_F.KEV], s.ring[o + RING_F.PARENT]]; // prettier-ignore
   if (!(Number.isInteger(kind) && kind >= 0 && kind < KIND_COUNT)) return;
   h.totals[kind] += sign;
@@ -104,7 +88,7 @@ export function windowFloor(w, s) {
 }
 
 /** The key of the window's definition: a change rebuilds it. @param {HistogramWindow} w */
-const keyOf = (w) => `${w.frames}:${w.since.epoch}:${w.since.frame}`;
+const keyOf = (w) => `${w.frames}:${w.since.epoch}:${w.since.frame}:${w.scope ?? ''}`;
 
 /**
  * Bring `h` to the window `w` over store `s` (null: no data). Returns true
@@ -126,8 +110,8 @@ export function syncHistogram(h, s, w) {
     while (a < s.total && frameAt(s, a) <= floor) a++;
     reset(h, s, key, a);
   }
-  for (; h.head < s.total; h.head++, changed = true) tally(h, s, h.head, 1);
-  for (; h.tail < h.head && frameAt(s, h.tail) <= floor; h.tail++, changed = true) tally(h, s, h.tail, -1); // prettier-ignore
+  for (; h.head < s.total; h.head++, changed = true) tally(h, s, h.head, 1, w);
+  for (; h.tail < h.head && frameAt(s, h.tail) <= floor; h.tail++, changed = true) tally(h, s, h.tail, -1, w); // prettier-ignore
   h.floor = floor;
   h.shortened = s.total > s.count && h.tail === first && h.tail < h.head;
   return changed;

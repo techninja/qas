@@ -22,6 +22,7 @@ import { mountEnergy } from './radiationAnalysisEnergy.js';
 import { mountDetector } from './radiationAnalysisDetector.js';
 import { mountTracks } from './radiationAnalysisTracks.js';
 import { mountPopulation } from './radiationAnalysisPopulation.js';
+import { mountSpectrum } from './radiationAnalysisSpectrum.js';
 
 /** The shortest gap between two redraws, ms: at most 10 a second. */
 export const REDRAW_MS = 100;
@@ -83,8 +84,8 @@ export const MODES = Object.freeze([
   {
     key: 'spectrum',
     label: 'Spectrum',
-    disabledWhy: 'Spectra arrive in Phase C',
-    placeholder: () => 'Spectra arrive in Phase C.',
+    placeholder: () => 'Photon intensity against wavelength for the whole scene or a Spectrometer region.',
+    mount: mountSpectrum,
   },
 ]);
 

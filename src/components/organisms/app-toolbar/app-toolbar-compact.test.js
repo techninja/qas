@@ -63,9 +63,8 @@ describe('app-toolbar on a narrow viewport', () => {
     expect(shown(sling.querySelector('app-icon .icon')), 'Slingshot icon on screen').to.equal(true);
   });
 
-  it('shows the full bar with its labels and no overflow on a 1600 px viewport', async () => {
-    // 1440 px until the Radiation group's two Tools (subatomic task 3.13) moved Labels and Autohide.
-    const { el, root } = await mountAt(1600, undefined, 900);
+  it('shows the full bar with its labels and no overflow on an 1800 px viewport', async () => {
+    const { el, root } = await mountAt(1800, undefined, 900);
     expect(box(root).height).to.be.at.most(52);
     expect(shown(root.querySelector('[data-tb-status]'))).to.equal(true);
     expect([el.overflow, root.querySelector('[data-tb-more-btn]')]).to.deep.equal(['', null]);
@@ -82,7 +81,7 @@ describe('app-toolbar on a narrow viewport', () => {
     // (task 3.28) the Fullscreen_Toggle; its Radiation_Analysis toggle (task 13.17) Audio.
     const { el, root } = await mountAt(1280, undefined, 800);
     expect(box(root).height).to.be.at.most(52);
-    expect(el.overflow).to.equal('audio developer clouds panels fullscreen labels autohide');
+    expect(el.overflow).to.equal('reset clear audio developer clouds panels fullscreen labels autohide');
   });
 
   it('keeps its labels on a 1024 px viewport with only the twelve least-used controls in the overflow', async () => {
@@ -92,12 +91,14 @@ describe('app-toolbar on a narrow viewport', () => {
     // (task 30.1), Clear; Erase and Undo (task 30.2), Reset; the Radiation group (subatomic task
     // 3.13), Cool and Spark; its Cloud_Chamber_View toggle (task 3.28), Heat.
     const over = [
+      'lab',
       'hot',
       'cold',
       'spark',
       'reset',
       'clear',
       'audio',
+      'step',
       'developer',
       'clouds',
       'panels',

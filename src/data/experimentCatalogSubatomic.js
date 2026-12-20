@@ -18,18 +18,11 @@
  * @module data/experimentCatalogSubatomic
  */
 import { BEAM_TARGET_EXPERIMENT } from './experimentCatalogSubatomicBeam.js';
+import { clockWhy } from './experimentCatalogSubatomicClock.js';
+import { FLAME_SODIUM_EXPERIMENT } from './experimentCatalogSubatomicFlame.js';
 
 /** Category of the Subatomic_Layer scenes in the Lab_Gallery. */
 export const SUBATOMIC_CATEGORY = 'Atoms & nuclei';
-
-/** Why a scene's Decay_Clock is an Illustrative_Marker quantity (task 3.16). */
-const clockWhy = (
-  /** @type {string} */ s,
-  /** @type {string} */ real,
-  /** @type {string} */ shown,
-) =>
-  `Decays run ${s} times faster than in nature (the decay clock), so ${real} half-life shows as ` +
-  `about ${shown} at 1× speed: the decay times are illustrative; the half-lives are NUBASE2020’s.`;
 
 export const SUBATOMIC_EXPERIMENTS = [
   {
@@ -146,4 +139,6 @@ export const SUBATOMIC_EXPERIMENTS = [
   },
   // Task 15.14 (Req 57): the Beam_Target scene, in its own file.
   { ...BEAM_TARGET_EXPERIMENT, category: SUBATOMIC_CATEGORY },
+  // Task 5.10 (Req 15.3): the sodium flame-test scene, in its own file.
+  { ...FLAME_SODIUM_EXPERIMENT, category: SUBATOMIC_CATEGORY },
 ];

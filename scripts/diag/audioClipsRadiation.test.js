@@ -9,9 +9,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { radiationCandidates } from '#utils/audioRadiationCandidates.js';
+import { HC_KEV_NM, radiationNote } from '#utils/audioRadiationMap.js';
 import { delivery } from '#utils/audioTransmuteKit.js';
 import { ONSET, onsetsOf } from '#utils/audioDecayMotif.js';
-import { KIND_GAP, KIND_ORDER, LADDERS, LEAD, RAD_CLIPS, RAD_STEP, RATES, RATE_SECONDS, radiationRecord } from './audioClipsRadiation.js'; // prettier-ignore
+import { EMISSION_LINES, KIND_GAP, KIND_ORDER, LADDERS, LEAD, RAD_CLIPS, RAD_STEP, RATES, RATE_SECONDS, radiationRecord } from './audioClipsRadiation.js'; // prettier-ignore
 import { openClipPage } from './audioClipsPage.js';
 import { renderRadiation } from './audioClipsRadiationRender.js';
 import { encodeWav, levels } from './audioClipsWav.js';
@@ -33,6 +34,13 @@ test('the synthetic clips are seeded and laid out as designed', () => {
     );
     ladder.forEach((s, j) => near(s.at, LEAD + k * (4 * RAD_STEP + KIND_GAP) + j * RAD_STEP));
   });
+  const lines = kinds.slice(KIND_ORDER.length * 5, KIND_ORDER.length * 5 + EMISSION_LINES.length);
+  assert.deepEqual(
+    lines.map((s) => radiationNote('photon', s.births[0][2])),
+    [38, 40, 52],
+    'the rendered H-alpha, sodium D and Lyman-alpha line tones',
+  );
+  lines.forEach((s, i) => near(s.births[0][2], HC_KEV_NM / EMISSION_LINES[i].nm));
   const bell = kinds.at(-1);
   assert.deepEqual(radiationCandidates(delivery([], bell)).map((c) => c.kind), ['bell'], 'one Bell_Pair'); // prettier-ignore
   const marks = clip('radiation-rates').marks;

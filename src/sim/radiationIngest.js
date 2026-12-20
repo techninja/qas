@@ -4,56 +4,84 @@
  * these while the panel is open or the chamber view is on, and re-exports
  * this module.
  *
- * - Birth ring: `BIRTH_CAP` (65 536) births × `[frame, kind, keV, parent]`
- *   (`RING_F`) in one Float64Array made on the first birth: the delivery's
- *   frame, the kind code (`PARTICLE_KINDS`), the energy at birth, and its
- *   Parent_Table index (−1 for a source, a beam or an annihilation pair),
- *   the oldest overwritten. `kinds` and `total` count the births taken.
+ * - Birth ring: `BIRTH_CAP` (65 536) records × `[frame, kind, keV,
+ *   parent, x, y, z]` (`RING_F`) in one Float64Array made on the first
+ *   birth. The first four fields are the public `ringAt` record; positions
+ *   support the Spectrometer region. `absorbed` is a second ring in the same
+ *   layout, populated from PR_ABSORBED ray endpoints for Spectrum mode.
  * - `links`, the Parent_Table and the event list: radiationLinks.js.
  * - Track_Index of the charged births and their vertices: trackIndex.js.
  * - A new epoch (a load, a reset, a clear) empties it.
  * @module sim/radiationIngest
  */
-import { BIRTH_F, BIRTH_STRIDE } from '#sim/simProtocolTracks.js';
-import { clearIndex, createTrackIndex, indexBirth, indexVertices } from '#sim/trackIndex.js';
-import { EVENT_CAP, clearLinks, createLinks, linkEvents, listEvent } from '#sim/radiationLinks.js';
-
-/** Births the ring keeps, and the numbers per birth. */
-export const BIRTH_CAP = 65536;
-export const BIRTH_FIELDS = 4;
-/** Field offsets inside a ring birth. */
-export const RING_F = Object.freeze({ FRAME: 0, KIND: 1, KEV: 2, PARENT: 3 });
-/** The kind codes (`PARTICLE_KINDS`) the per-kind totals count. */
-export const KIND_COUNT = 6;
+import {
+  BIRTH_F,
+  BIRTH_STRIDE,
+  RAY_F,
+  RAY_FLAG,
+  RAY_STRIDE,
+} from '#sim/simProtocolTracks.js';
+import {
+  clearIndex,
+  createTrackIndex,
+  indexBirth,
+  indexVertices,
+} from '#sim/trackIndex.js';
+import {
+  EVENT_CAP,
+  clearLinks,
+  createLinks,
+  linkEvents,
+  listEvent,
+} from '#sim/radiationLinks.js';
+import {
+  BIRTH_CAP,
+  BIRTH_FIELDS,
+  KIND_COUNT,
+  RING_F,
+  clearSeries,
+  createSeries,
+  ringRecord,
+} from '#sim/radiationSeries.js';
+export { BIRTH_CAP, BIRTH_FIELDS, KIND_COUNT, RING_F, ringAt } from '#sim/radiationSeries.js';
 
 /**
  * @typedef {import('#sim/radiationLinks.js').LinkState & {
  *   epoch: number, frame: number, ring: Float64Array | null, head: number, count: number,
- *   total: number, kinds: number[], deliveries: number,
+ *   total: number, kinds: number[], deliveries: number, absorbed: RadiationSeries,
  *   index: import('#sim/trackIndex.js').TrackIndex }} RadiationStore
+ * @typedef {{ epoch: number, frame: number, ring: Float64Array | null, head: number,
+ *   count: number, total: number, kinds: number[] }} RadiationSeries
  */
 
-/** An empty store; nothing large is allocated until the first birth. @returns {RadiationStore} */
+/** An empty store; nothing large is allocated until the first birth or absorption. @returns {RadiationStore} */
 export function createRadiationStore() {
-  const s = { epoch: NaN, frame: 0, ring: null, head: 0, count: 0, total: 0, deliveries: 0 };
-  return { ...s, kinds: Array(KIND_COUNT).fill(0), index: createTrackIndex(), ...createLinks() };
+  const s = {
+    epoch: NaN,
+    frame: 0,
+    ring: null,
+    head: 0,
+    count: 0,
+    total: 0,
+    deliveries: 0,
+  };
+  return {
+    ...s,
+    kinds: Array(KIND_COUNT).fill(0),
+    absorbed: createSeries(),
+    index: createTrackIndex(),
+    ...createLinks(),
+  };
 }
 
-/** Forget every birth, link, event and track (the ring stays allocated). @param {RadiationStore} s */
+
+/** Forget every birth, absorption, link, event and track (the rings stay allocated). @param {RadiationStore} s */
 export function clearRadiation(s) {
   Object.assign(s, { head: 0, count: 0, total: 0, deliveries: 0 });
   s.kinds.fill(0);
+  clearSeries(s.absorbed);
   clearLinks(s);
   clearIndex(s.index);
-}
-
-/** Append one birth to the ring. */
-function ringBirth(/** @type {RadiationStore} */ s, frame, kind, keV, parent) {
-  const ring = (s.ring ??= new Float64Array(BIRTH_CAP * BIRTH_FIELDS));
-  const o = s.head * BIRTH_FIELDS;
-  [ring[o], ring[o + 1], ring[o + 2], ring[o + 3]] = [frame, kind, keV, parent];
-  s.head = (s.head + 1) % BIRTH_CAP;
-  s.count = Math.min(BIRTH_CAP, s.count + 1);
 }
 
 /**
@@ -67,33 +95,33 @@ export function ingestRadiation(s, d, now = 0) {
   if (d.epoch !== s.epoch) {
     clearRadiation(s);
     s.epoch = d.epoch;
+    s.absorbed.epoch = d.epoch;
   }
   s.deliveries++;
   s.frame = d.frame;
+  s.absorbed.frame = d.frame;
   linkEvents(s, d);
   const [B, n] = [d.births, d.nBirths ?? 0];
   for (let i = 0; B && i < n; i++) {
     const o = i * BIRTH_STRIDE;
-    const [id, kind, keV] = [B[o + BIRTH_F.ID], B[o + BIRTH_F.KIND], B[o + BIRTH_F.KE]];
+    const [id, kind, keV] = [
+      B[o + BIRTH_F.ID],
+      B[o + BIRTH_F.KIND],
+      B[o + BIRTH_F.KE],
+    ];
     const event = s.links.get(id) ?? null;
-    ringBirth(s, d.frame, kind, keV, event ? event.parent : -1);
-    if (kind >= 0 && kind < KIND_COUNT) s.kinds[kind]++;
+    ringRecord(s, d.frame, kind, keV, event ? event.parent : -1, [B[o + BIRTH_F.X], B[o + BIRTH_F.X + 1], B[o + BIRTH_F.X + 2]]); // prettier-ignore
     indexBirth(s.index, id, kind, keV, d.frame, event, now);
     // Only a delivery's last EVENT_CAP births can stay in the event list.
-    if (i >= n - EVENT_CAP) listEvent(s, { type: 'birth', frame: d.frame, id, kind, keV, event });
+    if (i >= n - EVENT_CAP)
+      listEvent(s, { type: 'birth', frame: d.frame, id, kind, keV, event });
   }
-  s.total += n;
+  const [R, nr] = [d.photonRays, d.nPhotonRays ?? 0];
+  for (let i = 0; R && i < nr; i++) {
+    const o = i * RAY_STRIDE;
+    if ((R[o + RAY_F.FLAGS] & RAY_FLAG.ABSORBED) === 0) continue;
+    ringRecord(s.absorbed, d.frame, 0, R[o + RAY_F.E_EV] * 1e-3, -1, [R[o + RAY_F.X1], R[o + RAY_F.X1 + 1], R[o + RAY_F.X1 + 2]]); // prettier-ignore
+  }
   indexVertices(s.index, d.trackVerts, d.nTrackVerts ?? 0, d.frame, now);
   return n;
-}
-
-/**
- * Birth `i` of the ring, 0 the oldest kept: `[frame, kind, keV, parent]`
- * (a fresh array), or null past the count.
- * @param {RadiationStore} s @param {number} i
- */
-export function ringAt(s, i) {
-  if (!s.ring || i < 0 || i >= s.count) return null;
-  const o = ((s.head - s.count + i + BIRTH_CAP) % BIRTH_CAP) * BIRTH_FIELDS;
-  return Array.from(s.ring.subarray(o, o + BIRTH_FIELDS));
 }

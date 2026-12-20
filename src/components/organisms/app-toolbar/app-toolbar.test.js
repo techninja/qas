@@ -32,7 +32,7 @@ describe('app-toolbar', () => {
   it('renders every Default_Tool as a named 44 px Icon_Set button, docked at the top', async () => {
     // The whole row fits a 1600 px layer (1440 px until the Radiation group, subatomic task
     // 3.13); at 1280 px the least-used controls overflow (app-toolbar-compact.test.js).
-    const width = 1600;
+    const width = 1800;
     const { root } = await mountAt(width, undefined, 900);
     const tools = root.querySelector('[role="toolbar"]');
     expect(tools.getAttribute('aria-label')).to.equal('Sandbox tools');

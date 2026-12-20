@@ -27,13 +27,13 @@ import '#organisms/radiation-analysis/index.js';
 import { closePanel } from '#molecules/floating-panel/floatingPanelPlace.js';
 import { REOPEN_STATE, loadPanel, savePanel } from '#utils/panelState.js';
 import { releasePanel } from '#pages/sandbox/sandboxPanelsHide.js';
-import { setTrackPanel } from '#pages/sandbox/sandboxTrackPick.js';
 
 /** The toolbar item key and its `toolbar-action`, and the panel's `panel-id`. */
 export const ANALYSIS_ACTION = 'analysis';
 export const ANALYSIS_PANEL_ID = 'radiation-analysis';
-/** The panel's track inspection mode (radiationAnalysisModes.js). */
+/** The panel's track inspection and photon spectrum modes. */
 export const TRACKS_MODE = 'tracks';
+export const SPECTRUM_MODE = 'spectrum';
 /**
  * The panel's markup on open: parsed, as index.html's panels are, so the
  * Floating_Panel takes its attributes as it upgrades. Constants only.
@@ -127,22 +127,19 @@ export function showTracks(doc = document) {
   return el;
 }
 
+/** Open the panel in Spectrum mode for the Spectrometer's current scene or region scope. */
+export function showSpectrum(doc = document) {
+  const p = openAnalysis(doc);
+  if (p && /** @type {any} */ (p).state === 'bar') /** @type {any} */ (p).state = REOPEN_STATE;
+  const el = analysisContent(doc);
+  if (el && el.mode !== SPECTRUM_MODE) el.mode = SPECTRUM_MODE;
+  return el;
+}
+
 /** Open or close the panel; returns whether it is open now. @param {Document} [doc] */
 export function toggleAnalysis(doc = document) {
   if (!closeAnalysis(doc)) openAnalysis(doc);
   return analysisPanel(doc) !== null;
 }
 
-/** Bind the toggle: the toolbar's `analysis` action. Returns the unbind. @param {Document} [doc] */
-export function bindRadiationAnalysis(doc = document) {
-  const onAction = (/** @type {Event} */ e) => {
-    if (/** @type {CustomEvent} */ (e).detail?.action === ANALYSIS_ACTION) toggleAnalysis(doc);
-  };
-  doc.addEventListener('toolbar-action', onAction);
-  setTrackPanel({ shown: () => tracksShown(doc), show: () => void showTracks(doc) });
-  syncAnalysis(doc);
-  return () => {
-    doc.removeEventListener('toolbar-action', onAction);
-    setTrackPanel({ shown: () => false, show: () => {} });
-  };
-}
+export { bindRadiationAnalysis } from '#pages/sandbox/sandboxRadiationAnalysisBind.js';

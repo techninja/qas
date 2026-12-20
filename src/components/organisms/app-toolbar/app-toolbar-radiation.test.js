@@ -19,15 +19,26 @@ import { sendKeys, sendMouse } from '@web/test-runner-commands';
 import { bindToolbar } from '#pages/sandbox/sandboxEventsToolbar.js';
 import { bindSourcePalette } from '#pages/sandbox/sandboxFieldRadiationPalette.js';
 import * as src from '#pages/sandbox/sandboxFieldRadiationSource.js';
-import { item, mount, record, settle, setup, unmount, wait } from './appToolbarTestKit.js';
+import {
+  item,
+  mount,
+  record,
+  settle,
+  setup,
+  unmount,
+  wait,
+} from './appToolbarTestKit.js';
 
 const CONTENT = '<div id="sourcePalette" data-tb-popover="source"></div>';
-const WHY = 'This scene has the subatomic layer off: turn it on in the Developer drawer';
+const WHY =
+  'This scene has the subatomic layer off: turn it on in the Developer drawer';
 const box = (/** @type {Element} */ e) => e.getBoundingClientRect();
 let el, root;
-const palette = () => /** @type {HTMLElement} */ (root.querySelector('[data-tb-source]'));
+const palette = () =>
+  /** @type {HTMLElement} */ (root.querySelector('[data-tb-source]'));
 const kinds = () => [...palette().querySelectorAll('[data-source-kind]')];
-const stopBtn = () => /** @type {HTMLElement} */ (palette().querySelector('[data-source-stop]'));
+const stopBtn = () =>
+  /** @type {HTMLElement} */ (palette().querySelector('[data-source-stop]'));
 /** Tap the centre of `b` with the mouse. */
 async function press(/** @type {Element} */ b) {
   const r = box(b);
@@ -58,47 +69,94 @@ describe('app-toolbar Radiation context and source palette', () => {
     expect(groups.map((g) => g.getAttribute('aria-label')).join()).to.equal(
       'Explore,Push/pull,Build,Radiation',
     );
-    const [source, geiger] = [item(root, 'source'), item(root, 'geiger')];
-    for (const b of [source, geiger]) {
+    const [photon, source, geiger, spectrometer] = [
+      item(root, 'photon'),
+      item(root, 'source'),
+      item(root, 'geiger'),
+      item(root, 'spectrometer'),
+    ];
+    for (const b of [photon, source, geiger, spectrometer]) {
       expect(groups[3].contains(b)).to.equal(true);
       expect(Math.min(box(b).width, box(b).height)).to.be.at.least(44);
     }
-    expect(groups[3].querySelector('.tb-ctx-cap')?.textContent).to.equal('Radiation');
-    expect(source.getAttribute('aria-label')).to.match(/^Radioactive source: pick α, β or γ/);
-    expect([source.getAttribute('aria-controls'), palette().id]).to.deep.equal([
+    expect(groups[3].querySelector('.tb-ctx-cap')?.textContent).to.equal(
+      'Radiation',
+    );
+    expect(photon.getAttribute('aria-label')).to.match(
+      /^Photon source: choose a wavelength/,
+    );
+    expect(source.getAttribute('aria-label')).to.match(
+      /^Radioactive source: pick α, β or γ/,
+    );
+    expect([
+      photon.getAttribute('aria-controls'),
+      source.getAttribute('aria-controls'),
+      palette().id,
+    ]).to.deep.equal([
+      'toolbarSourcePalette',
       'toolbarSourcePalette',
       'toolbarSourcePalette',
     ]);
-    expect(geiger.hasAttribute('aria-expanded'), 'the counter opens no palette').to.equal(false);
+    expect(
+      geiger.hasAttribute('aria-expanded'),
+      'the counter opens no palette',
+    ).to.equal(false);
+    expect(spectrometer.getAttribute('aria-label')).to.match(
+      /^Spectrometer: tap for the whole scene/,
+    );
     source.click();
     await settle();
-    expect([el.tool, source.getAttribute('aria-expanded'), palette().hidden]).to.deep.equal([
-      'source',
-      'true',
-      false,
-    ]);
+    expect([
+      el.tool,
+      source.getAttribute('aria-expanded'),
+      palette().hidden,
+    ]).to.deep.equal(['source', 'true', false]);
     geiger.click();
     await settle();
-    expect([el.tool, el.popover, palette().hidden]).to.deep.equal(['geiger', '', true]);
+    expect([el.tool, el.popover, palette().hidden]).to.deep.equal([
+      'geiger',
+      '',
+      true,
+    ]);
   });
 
   it('arms a kind, closes the palette, and hands focus back; stop removes every source', async () => {
+    item(root, 'photon').click();
+    await settle();
+    const wavelength = /** @type {HTMLInputElement} */ (
+      palette().querySelector('[data-photon-wavelength]')
+    );
+    expect([el.tool, wavelength.value]).to.deep.equal(['photon', '589']);
+    wavelength.value = '656';
+    wavelength.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(
+      palette().querySelector('[data-photon-wavelength-output]')?.textContent,
+    ).to.equal('656 nm');
     item(root, 'source').click();
     await settle();
     const names = kinds().map((b) => b.getAttribute('aria-label'));
-    expect(names[0]).to.equal('Alpha source, 5.49 MeV, like ²⁴¹Am, 1 per second at 1×');
-    expect(names[1]).to.equal('Beta minus source, up to 546 keV, like ⁹⁰Sr, 4 per second at 1×');
+    expect(names[0]).to.equal(
+      'Alpha source, 5.49 MeV, like ²⁴¹Am, 1 per second at 1×',
+    );
+    expect(names[1]).to.equal(
+      'Beta minus source, up to 546 keV, like ⁹⁰Sr, 4 per second at 1×',
+    );
     for (const b of [...kinds(), stopBtn()])
       expect(Math.min(box(b).width, box(b).height), b.getAttribute('aria-label')).to.be.at.least(44); // prettier-ignore
     expect(kinds().map((b) => b.getAttribute('aria-pressed'))).to.deep.equal(['true', ...Array(10).fill('false')]); // prettier-ignore
-    expect(palette().querySelector('[role="note"]')?.textContent).to.match(/^Illustrative/);
+    expect(palette().querySelector('[role="note"]')?.textContent).to.match(
+      /^Illustrative/,
+    );
     expect(stopBtn().getAttribute('aria-disabled')).to.equal('true');
     /** @type {HTMLElement} */ (kinds()[0]).focus();
     await sendKeys({ press: 'ArrowRight' });
     await sendKeys({ press: 'Enter' });
     await settle();
     expect([src.armedSource().key, el.popover]).to.deep.equal(['beta-', '']);
-    expect(document.activeElement).to.equal(item(root, 'source'), 'focus back on Source');
+    expect(document.activeElement).to.equal(
+      item(root, 'source'),
+      'focus back on Source',
+    );
     src.placeSource({ x: 100, y: 100, z: 0 }, null, 0, document);
     src.placeSource({ x: 300, y: 100, z: 0 }, [1, 0, 0], 0, document);
     item(root, 'source').click();
@@ -106,7 +164,10 @@ describe('app-toolbar Radiation context and source palette', () => {
     expect([stopBtn().getAttribute('aria-disabled'), stopBtn().getAttribute('aria-label')]).to.deep.equal([null, 'Stop all sources (2 placed)']); // prettier-ignore
     stopBtn().click();
     await settle();
-    expect([src.sources().length, palette().hidden]).to.deep.equal([0, false], 'it stays open');
+    expect([src.sources().length, palette().hidden]).to.deep.equal(
+      [0, false],
+      'it stays open',
+    );
   });
 
   it('holds the Neutron_Source: thermal and Am-Be neutrons, 0.1–20 MeV protons, the barrier hint (task 3.32)', async () => {
@@ -119,23 +180,35 @@ describe('app-toolbar Radiation context and source palette', () => {
     expect(toggles.map((b) => /** @type {HTMLElement} */ (b).dataset.sourceKind)).to.deep.equal(['n-thermal', 'n-ambe', 'p-0.1', 'p-1', 'p-5', 'p-10', 'p-20']); // prettier-ignore
     expect(toggles[0].getAttribute('aria-label')).to.equal('Thermal neutron source, a Maxwellian at the scene temperature, like a moderated source, 4 per second at 1×'); // prettier-ignore
     expect(toggles[6].getAttribute('aria-label')).to.equal('Proton beam, 20 MeV, like an accelerator, 2 per second at 1×'); // prettier-ignore
-    for (const b of toggles) expect(Math.min(box(b).width, box(b).height)).to.be.at.least(44);
+    for (const b of toggles)
+      expect(Math.min(box(b).width, box(b).height)).to.be.at.least(44);
     // One tab stop per row: α in the decay row, the first nucleon here while α is armed.
     expect(toggles.map((b) => b.getAttribute('tabindex'))).to.deep.equal([
       '0',
       ...Array(6).fill('-1'),
     ]);
-    const notes = [...palette().querySelectorAll('[role="note"]')].map((n) => n.textContent);
-    expect(notes[1]).to.match(/^Protons fuse only above the Coulomb barrier \(¹²⁷I: 10\.55 MeV/);
-    expect(notes[2]).to.match(/^Illustrative: the thermal spectrum is a Maxwellian/);
+    const notes = [...palette().querySelectorAll('[role="note"]')].map(
+      (n) => n.textContent,
+    );
+    expect(notes[1]).to.match(
+      /^Protons fuse only above the Coulomb barrier \(¹²⁷I: 10\.55 MeV/,
+    );
+    expect(notes[2]).to.match(
+      /^Illustrative: the thermal spectrum is a Maxwellian/,
+    );
     // A tap arms the 20 MeV beam and closes the palette, as any kind.
     await press(toggles[6]);
     expect([src.armedSource().key, src.armedSource().mode, el.popover]).to.deep.equal(['p-20', 'p 20 MeV', '']); // prettier-ignore
     item(root, 'source').click();
     await settle();
     const again = [...palette().querySelectorAll('[data-source-kind]')];
-    expect(again.map((b) => b.getAttribute('aria-pressed')).indexOf('true')).to.equal(10);
-    expect(again[0].getAttribute('tabindex'), 'the decay row keeps a tab stop').to.equal('0');
+    expect(
+      again.map((b) => b.getAttribute('aria-pressed')).indexOf('true'),
+    ).to.equal(10);
+    expect(
+      again[0].getAttribute('tabindex'),
+      'the decay row keeps a tab stop',
+    ).to.equal('0');
     // The palette stays inside the viewport and scrolls when it must.
     const p = box(palette());
     expect(p.bottom).to.be.at.most(innerHeight);
@@ -150,7 +223,7 @@ describe('app-toolbar Radiation context and source palette', () => {
     const changes = record(el, 'toolchange');
     el.radiationWhy = WHY;
     await settle();
-    for (const key of ['source', 'geiger']) {
+    for (const key of ['photon', 'source', 'geiger', 'spectrometer']) {
       const b = item(root, key);
       const name = b.getAttribute('aria-label');
       expect([b.getAttribute('aria-disabled'), name.endsWith(`, unavailable. ${WHY}`)]).to.deep.equal(['true', true]); // prettier-ignore

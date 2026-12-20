@@ -121,7 +121,14 @@ test('the sources send their scheduled particles; the counter counts the beam an
     'stamped with the frame they were applied at',
   );
   const charged = hits.filter((h) => h.kind === 'charged');
-  assert.equal(charged.length, want.alpha, 'every α crosses the disc once');
+  const alphaIds = new Set(
+    sent.flatMap((e, i) => (e.cmd.kind === 'alpha' ? [replies[i]] : [])),
+  );
+  assert.equal(
+    charged.filter((h) => alphaIds.has(h.id)).length,
+    want.alpha,
+    'every α crosses the disc once; interaction secondaries are separate',
+  );
   const photons = hits.filter((h) => h.kind === 'photon');
   assert.ok(photons.length < want.photon, `the rays that cross: ${photons.length}`);
   assert.ok(photons.every((h) => Math.abs(h.keV - 661.657) < 1e-6));
@@ -141,7 +148,7 @@ test('Snapshots the page mirror never reads still count: every Track_Delivery re
   const alphas = sparse.log.filter((e) => e.cmd.type === 'particle' && e.cmd.kind === 'alpha');
   assert.ok(alphas.length >= 1 && alphas.every((e) => e.frame % 3 === 0), 'sent at read Snapshots');
   const charged = sparse.hits.filter((h) => h.kind === 'charged');
-  assert.equal(charged.length, alphas.length, 'every α');
+  assert.ok(charged.length >= alphas.length, 'all α hits plus any interaction secondaries');
   assert.ok(
     charged.every((h) => h.frame % 3 !== 0),
     'each counted from a Snapshot never read',

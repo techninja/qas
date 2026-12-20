@@ -42,7 +42,7 @@ export const SECONDARY_BUTTON = 2;
 /** @typedef {{ x: number, y: number }} Pt  canvas px */
 /** @typedef {import('#pages/sandbox/sandboxFieldSelect.js').Selection} Selection */
 /** @typedef {'press' | 'trap' | 'aim' | 'camera'} Mode */
-/** @typedef {'grab' | 'aim' | 'emit' | 'none'} Intent */
+/** @typedef {'grab' | 'aim' | 'emit' | 'emitPhoton' | 'measureSpectrum' | 'none'} Intent */
 /**
  * One pointer's gesture.
  * @typedef {object} Gesture
@@ -92,7 +92,9 @@ export const isDrag = (g) => moved(g) > DRAG_THRESHOLD_PX;
  * @param {Gesture} g
  */
 export const pressLimit = (g) =>
-  g.intent === 'grab' && g.timer != null ? LONG_PRESS_SLOP_PX : DRAG_THRESHOLD_PX;
+  g.intent === 'grab' && g.timer != null
+    ? LONG_PRESS_SLOP_PX
+    : DRAG_THRESHOLD_PX;
 
 /** True once the press `g` moved past its `pressLimit`. @param {Gesture} g */
 export const pressResolves = (g) => moved(g) > pressLimit(g);
@@ -102,7 +104,9 @@ export const pressResolves = (g) => moved(g) > pressLimit(g);
  * @param {Selection} sel @param {number} atomId @returns {Selection | null}
  */
 export function moleculeHolding(sel, atomId) {
-  return selectionKind(sel) === 'molecule' && sel.moleculeIds.has(atomId) ? sel : null;
+  return selectionKind(sel) === 'molecule' && sel.moleculeIds.has(atomId)
+    ? sel
+    : null;
 }
 
 /**
@@ -119,7 +123,11 @@ export function trapPlan(gestures, pid, atomId, sel) {
   /** @type {[unknown, Gesture][]} */
   const partners = [];
   for (const [q, o] of gestures) {
-    if (q !== pid && o.mode === 'trap' && o.ids?.has(atomId)) partners.push([q, o]);
+    if (q !== pid && o.mode === 'trap' && o.ids?.has(atomId))
+      partners.push([q, o]);
   }
-  return { group: partners.length ? null : moleculeHolding(sel, atomId), partners };
+  return {
+    group: partners.length ? null : moleculeHolding(sel, atomId),
+    partners,
+  };
 }
