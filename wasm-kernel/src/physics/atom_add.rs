@@ -78,6 +78,7 @@ pub fn free_slot(st: &State) -> Option<usize> { (0..MAX_ATOMS).find(|&k| !st.act
 /// Formal_Charge refresh flag, and the Natural_Mode composition with e from
 /// an integer partial charge. Clears the slot's birth record.
 pub fn place(st: &mut State, slot: usize, a: &NewAtom) {
+    super::xray::quench_slot(st, slot);
     let b = slot * ATOM_STRIDE;
     let el_base = a.el * EL_STRIDE;
     st.atoms[b] = a.pos[0]; st.atoms[b + 1] = a.pos[1]; st.atoms[b + 2] = a.pos[2];

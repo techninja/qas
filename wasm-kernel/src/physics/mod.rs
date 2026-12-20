@@ -53,6 +53,7 @@ pub mod tracks;
 pub mod traps;
 pub mod types;
 pub mod volume;
+pub mod xray;
 pub use ignition::{
     apply_ignition_schedule, inject_photolysis, set_bath, set_bath_temp, start_thermal_pulse,
 };

@@ -51,9 +51,18 @@ fn opted_in_preset() -> &'static KernelConfig {
 /// The catalog scenes that opt in to the Subatomic_Layer, in catalog order
 /// (task 1.14 adds the first, task 3.11 the two decay scenes, task 3.33 the
 /// activation scene, task 13.7 the superheavy chain, task 15.14 the
-/// Beam_Target scene). Every other scene predates the feature.
-const OPTED_IN: &[&str] = &["atom_builder", "tritium_decay", "decay_chain", "neutron_activation", "superheavy_chain",
-                            "beam_target", "flame_sodium"];
+/// Beam_Target scene, task 5.10 the sodium flame and task 7.6 the X-ray
+/// tube). Every other scene predates the feature.
+const OPTED_IN: &[&str] = &[
+    "atom_builder",
+    "tritium_decay",
+    "decay_chain",
+    "neutron_activation",
+    "superheavy_chain",
+    "beam_target",
+    "flame_sodium",
+    "xray_tube",
+];
 
 #[test]
 fn every_existing_scene_and_preset_leaves_the_layer_off() {

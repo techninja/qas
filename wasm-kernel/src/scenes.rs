@@ -19,10 +19,15 @@ pub enum Ignition {
     Photolysis { frame: u64, el_a: usize, el_b: usize, count: usize, energy_kj: f64 },
     /// The bath target is `temp_k` from frame `start` to `start + frames`,
     /// then the scene bath (`physics::start_thermal_pulse`).
-    ThermalPulse { start: u64, frames: u64, temp_k: f64 },
-    /// A nucleon beam from the load on (subatomic task 3.32,
-    /// `physics::beam`): its burst at every `every`-th frame boundary while
-    /// the Subatomic_Layer is on; the Spark button fires one burst more.
+    ThermalPulse {
+        start: u64,
+        frames: u64,
+        temp_k: f64,
+    },
+    /// A steady scene beam from the load on (`physics::beam`): its burst at
+    /// every `every`-th frame boundary while the Subatomic_Layer is on; the
+    /// Spark button fires one burst more. Nucleon scenes use a neutron or
+    /// proton, and `xray_tube` uses a monoenergetic electron.
     Beam(crate::physics::beam::SceneBeam),
 }
 
@@ -605,9 +610,41 @@ static SUPERHEAVY_CHAIN_COMPONENTS: &[Component] = &[
 // At the 3000 K Bath_Target the illustrative collisional-excitation rate is
 // 0.002 per atom and frame; relaxations emit only the sourced 588.9950 and
 // 589.5924 nm sodium D lines. No ignition or accelerated clock is involved.
-static FLAME_SODIUM_COMPONENTS: &[Component] = &[
-    Component{smiles:"[23Na]",count:64,charges:&[],bond_de:&[]},
-];
+static FLAME_SODIUM_COMPONENTS: &[Component] = &[Component {
+    smiles: "[23Na]",
+    count: 64,
+    charges: &[],
+    bond_de: &[],
+}];
+// xray_tube (task 7.6, Req 16.4): a 5 × 5 copper-63 target sheet. `Slab`
+// centres the sheet in x-y at z = 0. The diagonal beam below starts left of
+// and behind it and meets the central Cu atom at (1000, 600, 0), while its
+// 60 pm radius spreads later electrons across the target. Copper uses the
+// inert Unsupported_Fallback for molecular forces but keeps Z = 29 for the
+// Xray_Table and the sourced Kα/Kβ lines.
+static XRAY_TUBE_TARGET: &[Species] = &[Species {
+    smiles: "[63Cu]",
+    ratio: 1,
+    charges: &[],
+    bond_de: &[],
+}];
+/// The X-ray tube's steady electron beam: one 100 keV electron every frame
+/// (60 s⁻¹ at 1×), from an electron-gun marker just before the copper
+/// target. `beam::scene_burst` routes it through `emit_electron`, so nearby
+/// stopping produces the Xray_Engine's continuum and inner-shell vacancies
+/// produce Cu Kα/Kβ photons.
+pub const XRAY_TUBE_BEAM: crate::physics::beam::SceneBeam = crate::physics::beam::SceneBeam {
+    beam: crate::physics::beam::Beam {
+        kind: crate::physics::particles::Kind::Electron,
+        pos: [850.0, 600.0, -45.0],
+        dir: [10.0, 0.0, 3.0],
+        spectrum: crate::physics::beam::Spectrum::Mono,
+        ke_kev: 100.0,
+        count: 1,
+    },
+    every: 1,
+    radius_pm: 60.0,
+};
 /// The neutron_activation scene's moderated source (task 3.33): one thermal
 /// neutron (a Maxwellian flux at the bath temperature, `beam::Spectrum`)
 /// every `every` frames (1.33 a second at 1×) from a point in the left pad,
@@ -695,7 +732,22 @@ pub static SCENE_LAYERS: &[SceneLayer] = &[
     // a frame). Range_Scale 10⁷, as decay_chain: the 10–12 MeV α ranges run
     // past the 2771 pm box diagonal, so each α leaves the box instead of
     // stopping as a He²⁺ atom that heats the gas.
-    SceneLayer{id:"superheavy_chain",decay_scale:1.44e11,range_scale:Some(1e7),xs_scale:None},
+    SceneLayer {
+        id: "superheavy_chain",
+        decay_scale: 1.44e11,
+        range_scale: Some(1e7),
+        xs_scale: None,
+    },
+    // The X-ray tube's dense illustrative target path: a 100 keV electron
+    // reaches the copper sheet, then loses enough energy per nearby-atom
+    // segment to open a K-shell vacancy or join the bremsstrahlung continuum.
+    // The panel and track legend label this Range_Scale illustrative.
+    SceneLayer {
+        id: "xray_tube",
+        decay_scale: 1.0,
+        range_scale: Some(5e8),
+        xs_scale: None,
+    },
     // Task 15.14 (OD35): factor 1 at load, the real half-lives; its catalog
     // entry has no `decayClock`, so the page's Decay_Speed_Control selects
     // Auto (OD19) and sets the clock of the shortest-lived nuclide the beam
@@ -1053,10 +1105,52 @@ pub static SCENES: &[SceneDef] = &[
     // Sodium flame test (task 5.10, Req 15.3): a 3000 K gas in the decay
     // scenes' periodic cube. The hot Bath_Target drives the illustrative
     // thermal excitation, while the emitted wavelengths are the sourced Na D lines.
-    SceneDef{id:"flame_sodium",bath_temp:3000.0,gamma:0.05,morse_scale:1.0,
-        width_pm:1600.0,height_pm:1600.0,depth_pm:1600.0,pad_pm:100.0,k_iso:0.0,subatomic:true,
-        ignition:Ignition::None,
-        geometry:Geometry::Fill{components:FLAME_SODIUM_COMPONENTS,min_sep_pm:250.0,seed:510}},
+    SceneDef {
+        id: "flame_sodium",
+        bath_temp: 3000.0,
+        gamma: 0.05,
+        morse_scale: 1.0,
+        width_pm: 1600.0,
+        height_pm: 1600.0,
+        depth_pm: 1600.0,
+        pad_pm: 100.0,
+        k_iso: 0.0,
+        subatomic: true,
+        ignition: Ignition::None,
+        geometry: Geometry::Fill {
+            components: FLAME_SODIUM_COMPONENTS,
+            min_sep_pm: 250.0,
+            seed: 510,
+        },
+    },
+    // X-ray tube (task 7.6, Req 16.4, 20.1): a steady 100 keV electron
+    // beam strikes a 5 × 5 ⁶³Cu target. The target and beam geometry are
+    // pinned above; the layer is on so the Xray_Engine emits the copper
+    // characteristic lines and bremsstrahlung continuum as real photons.
+    SceneDef {
+        id: "xray_tube",
+        bath_temp: 298.0,
+        gamma: 0.30,
+        morse_scale: 1.0,
+        width_pm: 2000.0,
+        height_pm: 1200.0,
+        depth_pm: 400.0,
+        pad_pm: 75.0,
+        k_iso: 0.0,
+        subatomic: true,
+        ignition: Ignition::Beam(XRAY_TUBE_BEAM),
+        geometry: Geometry::Slab {
+            ions: XRAY_TUBE_TARGET,
+            nx: 5,
+            ny: 5,
+            spacing_pm: 180.0,
+            solvent: &[],
+            n_solvent: 0,
+            min_sep_pm: 0.0,
+            ion_sep_pm: 0.0,
+            seed: 716,
+        },
+    },
 ];
 /// The neutron_activation thermostat γ (fs⁻¹; task 3.33). With 8 I₂, a
 /// neutron every 45 frames and the medium off, the recoil broke the I–I bond
@@ -1124,8 +1218,10 @@ pub fn load_scene_def_seeded(st: &mut State, def: &SceneDef, seed_override: Opti
     st.scene_id = Some(def.id);
     st.rng_seed = seed_override.or_else(|| layout_seed(def)).unwrap_or(0);
     st.subatomic = def.subatomic || cfg.subatomic;
-    // The scene's nucleon beam (task 3.32), emitted from frame 0 by `beam::scene_step`.
-    if let Ignition::Beam(b) = &def.ignition { st.scene_beam = Some(*b); }
+    // The scene's particle beam, emitted from frame 0 by `beam::scene_step`.
+    if let Ignition::Beam(b) = &def.ignition {
+        st.scene_beam = Some(*b);
+    }
 
     // Tables
     let el_len = EL_TABLE.len().min(st.el_table.len());

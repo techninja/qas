@@ -264,7 +264,8 @@ impl CompError {
 /// (`AddP`, task 3.24): the caller sets the velocity from the merged momentum, so `apply_op` keeps
 /// it and books no External_Work, the nucleon's mass is the
 /// Radiation_Particle's, and the rest-mass column takes dE = −S.
-/// `Deposition` (4) is reserved and unused.
+/// `Deposition` (4) is task 7.2's continuous e-/e+ nearby-atom deposit; it
+/// has the same electron/rest-mass bookkeeping as discrete `Ionization`.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cause {
@@ -309,7 +310,10 @@ impl Cause {
     /// rest energy stays in the ledger's rest-mass column (atom and particle
     /// masses count there alike), so it books no rest-mass move either.
     pub fn electron_to_particle(self) -> bool {
-        matches!(self, Cause::Ionization | Cause::Capture | Cause::Detachment)
+        matches!(
+            self,
+            Cause::Ionization | Cause::Capture | Cause::Deposition | Cause::Detachment
+        )
     }
 }
 
@@ -714,6 +718,7 @@ pub fn set_layer(st: &mut State, on: bool) {
         st.interact.n_log = 0;
         super::particles::clear(st);
         super::excitation::clear(st);
+        super::xray::clear(st);
     }
 }
 

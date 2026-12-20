@@ -246,6 +246,15 @@ export function wasm_decay_log(): Float64Array;
 export function wasm_decay_shortest(): Float64Array;
 
 /**
+ * Emit one Electron_Gun electron at (x, y, z) pm along the chosen beam
+ * direction with kinetic energy `ke_kev` (task 7.3, Req 17.3). The
+ * Particle_System normalises the direction and applies its existing
+ * capacity, deposition, stopping and track rules. Returns the particle
+ * id or the same negative refusal code as `wasm_spawn_particle`.
+ */
+export function wasm_emit_electron(x: number, y: number, z: number, dx: number, dy: number, dz: number, ke_kev: number): number;
+
+/**
  * Emit a burst of `count` neutrons (kind 4) or protons (5) at (x, y, z)
  * pm (subatomic task 3.32, Req 33.1–33.3; the CLI `--beam`, the worker
  * and Commands_File `emitNucleon`, the Neutron_Source): along (dx, dy,
@@ -620,6 +629,7 @@ export interface InitOutput {
     readonly wasm_coulomb_barrier_kev: (a: number, b: number) => number;
     readonly wasm_decay_log: () => [number, number];
     readonly wasm_decay_shortest: () => [number, number];
+    readonly wasm_emit_electron: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly wasm_emit_nucleon: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly wasm_emit_photon: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly wasm_fire_ignition: () => number;

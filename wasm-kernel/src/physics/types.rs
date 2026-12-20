@@ -371,6 +371,10 @@ pub struct State {
     pub level: Vec<u8>,
     pub level_timer: Vec<f32>,
     pub level_energy: Vec<f64>,
+    /// Xray_Engine state (subatomic task 7.4, Component 8): one possible
+    /// K-shell vacancy per atom and this frame's aggregated electron
+    /// decelerations. Fixed-capacity, outside `state_hash` and the Snapshot.
+    pub xray: super::xray::Xray,
     /// Composition_API queue (subatomic task 1.9, `physics::composition_api`):
     /// `tickle` appends `(frame, slot, op)` while the Subatomic_Layer is on,
     /// `subatomic_frame` drains it at pipeline step 8. Empty while the layer
@@ -445,8 +449,9 @@ pub struct State {
     /// 13.1) and the Photolysis_Record (task 15.8). Preallocated here; not
     /// part of `state_hash`; the Snapshot carries them through the Sim_Worker.
     pub tracks: super::tracks::Tracks,
-    /// The loaded scene's nucleon beam (subatomic task 3.32,
-    /// `Ignition::Beam`, `physics::beam::scene_step`), or None. Set at the
+    /// The loaded scene's particle beam (`Ignition::Beam`,
+    /// `physics::beam::scene_step`), or None. Nucleon scenes and the
+    /// X-ray tube's electron beam share this read-only schedule. Set at the
     /// load only; not part of `state_hash`.
     pub scene_beam: Option<super::beam::SceneBeam>,
     /// The Scene_Beam_Switch (subatomic task 15.5, `beam::set_scene_beam`):
@@ -528,6 +533,7 @@ impl State {
             level: vec![0; MAX_ATOMS],
             level_timer: vec![0.0; MAX_ATOMS],
             level_energy: vec![0.0; MAX_ATOMS],
+            xray: super::xray::Xray::new(),
             pending_ops: [super::composition_api::PendingOp::default();
                 super::composition_api::MAX_PENDING_OPS],
             n_pending: 0,

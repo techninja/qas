@@ -10,6 +10,7 @@
 //! the walk is the one before the task (`tests/particles.rs`).
 //!
 //! Run with `cargo test --release --features cli --test stopping -- --nocapture`.
+use wasm_kernel::physics::composition_api::Cause;
 use wasm_kernel::physics::interact::{self as ix, IX_STRIDE};
 use wasm_kernel::physics::ledger::{self, Col, LG_RAY_OVERFLOW, LG_TRACK_OVERFLOW};
 use wasm_kernel::physics::particles::{self as pt, Kind, Spawn};
@@ -78,6 +79,67 @@ fn an_alpha_and_an_electron_travel_their_csda_range_over_the_range_scale() {
     let e = TV_END | kind_bits(Kind::Electron);
     assert_eq!((st.particles.n, st.particles.stats.thermalised, end[5] as u32), (0, 1, e));
     assert!((st.ledger.col(Col::Medium) / (100.0 * KJ) - 1.0).abs() < 1e-12, "the medium took the 100 keV");
+}
+
+#[test]
+fn electrons_and_positrons_deposit_near_water_and_argon_and_delta_electrons_track() {
+    for (scene, z, kind) in [
+        ("water_cluster", 8, Kind::Electron),
+        ("argon_liquid", 18, Kind::Positron),
+    ] {
+        let mut st = Box::new(State::new());
+        assert!(load_scene_by_id_seeded(&mut st, scene, None));
+        st.subatomic = true;
+        set_gamma(&mut st, 0.0);
+        decay::set_scale(&mut st, 0.0);
+        let slot = st
+            .slots
+            .iter()
+            .copied()
+            .find(|&s| st.comp.z[s] == z)
+            .unwrap();
+        let a = atom(&st, slot);
+        let id = pt::inject(
+            &mut st,
+            &spawn(
+                kind,
+                [a[0] - 50.0, a[1] - 50.0, a[2]],
+                [1.0, 0.0, 0.0],
+                100.0,
+            ),
+        )
+        .unwrap();
+        let sum0 = ledger::sum_now(&st);
+        tracks::begin_frame(&mut st);
+        pt::transport(&mut st);
+        let rows: Vec<&[f64]> = ix::events(&st)
+            .chunks_exact(IX_STRIDE)
+            .filter(|r| {
+                r[ix::IX_TYPE] == ix::Ix::Ionization as u8 as f64 && r[ix::IX_PARTICLE] == id as f64
+            })
+            .collect();
+        assert!(!rows.is_empty(), "{scene} {kind:?}: no nearby-atom deposit");
+        assert!(composition_api::events(&st)
+            .chunks_exact(composition_api::COMP_EVENT_STRIDE)
+            .any(|r| r[composition_api::CE_CAUSE] == Cause::Deposition as u8 as f64));
+        let delta = rows[0][ix::IX_SECONDARY] as u32;
+        assert!(rows[0][ix::IX_DEPOSIT_KEV] > rows[0][ix::IX_BIND_KEV]);
+        let dv: Vec<&[f64]> = tracks::verts(&st)
+            .chunks_exact(TRACK_STRIDE)
+            .filter(|r| r[0] == delta as f64)
+            .collect();
+        assert!(
+            !dv.is_empty(),
+            "{scene}: delta electron {delta} left no track"
+        );
+        assert_eq!((dv[0][5] as u32) & TV_START, TV_START);
+        assert_eq!((dv[0][5] as u32) >> TV_KIND_SHIFT, Kind::Electron as u32);
+        let sum1 = ledger::sum_now(&st);
+        assert!(
+            (sum1 - sum0).abs() < 1e-6,
+            "{scene}: ledger {sum0:e} -> {sum1:e}"
+        );
+    }
 }
 
 #[test]

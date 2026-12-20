@@ -35,6 +35,12 @@
 // loses W; the freed electron leaves as a δ-electron Radiation_Particle with
 // the rest, W − IE less the ion's recoil.
 //
+// Task 7.2 uses the same solve for continuous electron/positron loss handed
+// to the nearest segment atom (`deposit_ionisation`). Its Composition_Event
+// cause is `Deposition`; the Interaction_Event remains `Ionization`, because
+// the physical event and its secondary fields are the same. Water/argon
+// material selection and the one-atom hand-off are illustrative.
+//
 // Kinematics (Req 13.1, 13.2; exact in the simulation's own mechanics, as
 // `decay_products`). The incident (relativistic) loses W and the momentum
 // Δp = p(T) − p(T − W) along its track. The δ electron leaves at the
@@ -113,7 +119,9 @@ use super::decay::KJ_PER_KEV;
 use super::decay_products::{ke_of, massive, massless, p_of, recoil_cap};
 use super::ionization;
 use super::ledger::Col;
-use super::particles::{self, Kind, C_PM_PER_FS, TAG_ANNIHILATION, TAG_PHOTON_INTERACT};
+use super::particles::{
+    self, Kind, C_PM_PER_FS, TAG_ANNIHILATION, TAG_CHARGED_DEPOSIT, TAG_PHOTON_INTERACT,
+};
 use super::qeq::KJ_PER_EV;
 use super::rng::{self, Stream};
 use super::types::*;
@@ -435,6 +443,28 @@ pub fn segment(st: &mut State, i: usize, p0: [f64; 3], u: [f64; 3], s_a: f64, s_
     hit
 }
 
+/// Nearest atom met by this segment, with deterministic slot tie-breaking.
+/// Electron/positron continuous loss uses it for task 7.2's illustrative
+/// nearby-atom deposit. The first segment skips the source atom exactly as
+/// the discrete interaction path does.
+pub(super) fn deposition_target(
+    st: &mut State,
+    p0: [f64; 3],
+    u: [f64; 3],
+    s_a: f64,
+    s_b: f64,
+    first: bool,
+) -> Option<(usize, f64, [f64; 3])> {
+    let mut best: Option<(usize, f64, [f64; 3])> = None;
+    each_candidate(st, p0, u, s_a, s_b, first, |_, slot, bp, bv| {
+        if best.is_none_or(|(s, b, _)| bp < b || (bp == b && slot < s)) {
+            best = Some((slot, bp, bv));
+        }
+        false
+    });
+    best
+}
+
 /// Visit, in cell order, every active atom whose closest approach to the
 /// track p0 + u·s falls in [s_a, s_b) at an impact parameter below
 /// `R_INT_PM` (on the first walk, not the atom within `R_SOURCE_PM` of the
@@ -559,19 +589,70 @@ pub fn transfer_kev(kind: Kind, t_kev: f64, bp: f64) -> f64 {
 }
 
 /// Ionisation of `slot` by record `i` (see the module comment); true when it happened.
-fn ionise(st: &mut State, i: usize, kind: Kind, slot: usize, bp: f64, bv: [f64; 3], u: [f64; 3]) -> bool {
+fn ionise(
+    st: &mut State,
+    i: usize,
+    kind: Kind,
+    slot: usize,
+    bp: f64,
+    bv: [f64; 3],
+    u: [f64; 3],
+) -> bool {
+    let w_kev = transfer_kev(kind, st.particles.ke[i], bp);
+    ionise_with(st, i, kind, slot, bp, bv, u, w_kev, Cause::Ionization)
+}
+
+/// Hand a continuous electron/positron stopping loss to one nearby atom.
+/// The same exact ionisation kinematics as a discrete encounter create the
+/// delta electron. A sub-threshold deposit is left to the caller's medium
+/// booking. Task 7.2, illustrative.
+pub(super) fn deposit_ionisation(
+    st: &mut State,
+    i: usize,
+    kind: Kind,
+    slot: usize,
+    bp: f64,
+    bv: [f64; 3],
+    u: [f64; 3],
+    w_kev: f64,
+) -> bool {
+    ionise_with(st, i, kind, slot, bp, bv, u, w_kev, Cause::Deposition)
+}
+
+fn ionise_with(
+    st: &mut State,
+    i: usize,
+    kind: Kind,
+    slot: usize,
+    bp: f64,
+    bv: [f64; 3],
+    u: [f64; 3],
+    w_kev: f64,
+    cause: Cause,
+) -> bool {
     let (z, n, ne) = (st.comp.z[slot], st.comp.n[slot], st.comp.ne[slot]);
     if ne == 0 { return false; }
     let q = z as i16 - ne as i16;
     let Some((ie_ev, _)) = ionization::ie(z, q) else { return false };
     let t_kev = st.particles.ke[i];
-    let w_kev = transfer_kev(kind, t_kev, bp);
-    if !(w_kev * 1e3 > ie_ev) { return false; }
+    if !(w_kev > 0.0 && w_kev < t_kev && w_kev * 1e3 > ie_ev) {
+        return false;
+    }
     let (mi, me) = (kind.rest_kj(), Kind::Electron.rest_kj());
     let t_new_kev = t_kev - w_kev;
     let (ti, tf) = (t_kev * KJ_PER_KEV, t_new_kev * KJ_PER_KEV);
     let w = ti - tf;
     let ie = ie_ev * KJ_PER_EV;
+    // An explicit free electron can create OD7's one K-shell vacancy when
+    // this transfer can also pay a sourced characteristic line. The held
+    // line energy leaves the delta-electron/recoil budget and is emitted by
+    // `xray::step` later in this same frame boundary.
+    let xray_kev = if kind == Kind::Electron && st.particles.tag[i] & TAG_CHARGED_DEPOSIT != 0 {
+        super::xray::vacancy_energy_kev(st, slot, w_kev - ie_ev * 1e-3)
+    } else {
+        None
+    };
+    let xray_kj = xray_kev.unwrap_or(0.0) * KJ_PER_KEV;
     let (pi, pf) = (p_of(mi, ti), p_of(mi, tf));
     let dp = w * (ti + tf + 2.0 * mi) / (C_PM_PER_FS * C_PM_PER_FS * (pi + pf));
     // The δ electron's direction: the binary-encounter angle about the track,
@@ -586,7 +667,9 @@ fn ionise(st: &mut State, i: usize, kind: Kind, slot: usize, bp: f64, bv: [f64; 
     let (m_new, _) = composition::mass_of(st, slot, z, n, ne - 1);
     let pa = axpy([m_old * v_old[0], m_old * v_old[1], m_old * v_old[2]], dp, u);
     let ke_old = 0.5 * m_old * dot(v_old, v_old);
-    let Some(s) = massive(pa, m_new, &[me], &[d_e], w - ie + ke_old) else { return false };
+    let Some(s) = massive(pa, m_new, &[me], &[d_e], w - ie - xray_kj + ke_old) else {
+        return false;
+    };
     let t_e = ke_of(me, s);
     let p_new = axpy(pa, -s, d_e);
     let v_new = [p_new[0] / m_new, p_new[1] / m_new, p_new[2] / m_new];
@@ -594,7 +677,13 @@ fn ionise(st: &mut State, i: usize, kind: Kind, slot: usize, bp: f64, bv: [f64; 
         skip_nonfinite(st, i, kind, slot, Ix::Ionization);
         return false;
     }
-    if api::apply_op(st, slot, Op::RemoveE, Cause::Ionization).is_err() { return false; }
+    if api::apply_op(st, slot, Op::RemoveE, cause).is_err() {
+        return false;
+    }
+    if let Some(energy) = xray_kev {
+        let held = super::xray::hold_vacancy(st, slot, energy);
+        debug_assert!(held);
+    }
     let (v, medium) = kick(st, slot, v_new, m_new);
     st.particles.ke[i] = t_new_kev;
     st.ledger.add(Col::ParticleKe, 0.0 - w);
@@ -654,8 +743,11 @@ pub(super) fn capture(st: &mut State, i: usize, slot: usize, bp: f64, u: [f64; 3
 }
 
 /// Photoabsorption at the atom's current Ionization_Table threshold. The
-/// photoelectron receives Eγ − B exactly; the implicit medium balances the
-/// ion's recoil-energy term so the ledger closes with exact momentum.
+/// photoelectron receives Eγ − B exactly, except when task 7.4 also holds a
+/// sourced K-line energy for an inner-shell vacancy; then the photoelectron
+/// receives Eγ − B − E_X and `xray::step` emits E_X. The implicit medium
+/// balances the ion's recoil-energy term so the ledger closes with exact
+/// energy and momentum across the modelled products.
 fn photoelectric(st: &mut State, i: usize, slot: usize, bp: f64, u: [f64; 3]) -> bool {
     if bp >= R_PHOTO_PM || st.comp.ne[slot] == 0 { return false; }
     let (z, n, ne) = (st.comp.z[slot], st.comp.n[slot], st.comp.ne[slot]);
@@ -663,8 +755,11 @@ fn photoelectric(st: &mut State, i: usize, slot: usize, bp: f64, u: [f64; 3]) ->
     let Some((bind_ev, _)) = ionization::ie(z, q) else { return false };
     let photon_kev = st.particles.ke[i];
     let bind_kev = bind_ev * 1e-3;
-    if photon_kev <= bind_kev { return false; }
-    let electron_kev = photon_kev - bind_kev;
+    if photon_kev <= bind_kev {
+        return false;
+    }
+    let xray_kev = super::xray::vacancy_energy_kev(st, slot, photon_kev - bind_kev);
+    let electron_kev = photon_kev - bind_kev - xray_kev.unwrap_or(0.0);
     let b = slot * ATOM_STRIDE;
     let (m_old, v_old) = (st.atoms[b + 9], vel(st, slot));
     let (m_new, _) = composition::mass_of(st, slot, z, n, ne - 1);
@@ -672,8 +767,17 @@ fn photoelectric(st: &mut State, i: usize, slot: usize, bp: f64, u: [f64; 3]) ->
     let electron_p = p_of(Kind::Electron.rest_kj(), electron_kev * KJ_PER_KEV);
     let atom_p = [0, 1, 2].map(|a| m_old * v_old[a] + (photon_p - electron_p) * u[a]);
     let v_new = atom_p.map(|p| p / m_new);
-    if !finite3(v_new) { skip_nonfinite(st, i, Kind::Photon, slot, Ix::Photoelectric); return false; }
-    if api::apply_op(st, slot, Op::RemoveE, Cause::Ionization).is_err() { return false; }
+    if !finite3(v_new) {
+        skip_nonfinite(st, i, Kind::Photon, slot, Ix::Photoelectric);
+        return false;
+    }
+    if api::apply_op(st, slot, Op::RemoveE, Cause::Ionization).is_err() {
+        return false;
+    }
+    if let Some(energy) = xray_kev {
+        let held = super::xray::hold_vacancy(st, slot, energy);
+        debug_assert!(held);
+    }
     let old_ke = 0.5 * m_old * dot(v_old, v_old);
     let (v, cap_medium) = kick(st, slot, v_new, m_new);
     let recoil = 0.5 * m_new * dot(v, v) - old_ke;

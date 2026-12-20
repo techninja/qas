@@ -289,6 +289,29 @@ mod wasm_api {
         };
         STATE.with(|s| particles::emit_photon_code(&mut s.borrow_mut(), &e))
     }
+    /// Emit one Electron_Gun electron at (x, y, z) pm along the chosen beam
+    /// direction with kinetic energy `ke_kev` (task 7.3, Req 17.3). The
+    /// Particle_System normalises the direction and applies its existing
+    /// capacity, deposition, stopping and track rules. Returns the particle
+    /// id or the same negative refusal code as `wasm_spawn_particle`.
+    #[wasm_bindgen]
+    #[allow(clippy::too_many_arguments)]
+    pub fn wasm_emit_electron(
+        x: f64,
+        y: f64,
+        z: f64,
+        dx: f64,
+        dy: f64,
+        dz: f64,
+        ke_kev: f64,
+    ) -> f64 {
+        let e = particles::ElectronEmission {
+            pos: [x, y, z],
+            dir: [dx, dy, dz],
+            ke_kev,
+        };
+        STATE.with(|s| particles::emit_electron_code(&mut s.borrow_mut(), &e))
+    }
     /// Emit a burst of `count` neutrons (kind 4) or protons (5) at (x, y, z)
     /// pm (subatomic task 3.32, Req 33.1–33.3; the CLI `--beam`, the worker
     /// and Commands_File `emitNucleon`, the Neutron_Source): along (dx, dy,
@@ -663,6 +686,7 @@ mod wasm_api {
             traps::forget_atom(&mut st, slot);
             composition_api::forget_slot(&mut st, slot);
             excitation::quench_slot(&mut st, slot);
+            xray::quench_slot(&mut st, slot);
             st.born[slot] = atom_add::NOT_BORN;
             st.rebuild_slots();
             st.formal_dirty = true;

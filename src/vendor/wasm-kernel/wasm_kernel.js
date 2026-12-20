@@ -453,6 +453,26 @@ export function wasm_decay_shortest() {
 }
 
 /**
+ * Emit one Electron_Gun electron at (x, y, z) pm along the chosen beam
+ * direction with kinetic energy `ke_kev` (task 7.3, Req 17.3). The
+ * Particle_System normalises the direction and applies its existing
+ * capacity, deposition, stopping and track rules. Returns the particle
+ * id or the same negative refusal code as `wasm_spawn_particle`.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} z
+ * @param {number} dx
+ * @param {number} dy
+ * @param {number} dz
+ * @param {number} ke_kev
+ * @returns {number}
+ */
+export function wasm_emit_electron(x, y, z, dx, dy, dz, ke_kev) {
+    const ret = wasm.wasm_emit_electron(x, y, z, dx, dy, dz, ke_kev);
+    return ret;
+}
+
+/**
  * Emit a burst of `count` neutrons (kind 4) or protons (5) at (x, y, z)
  * pm (subatomic task 3.32, Req 33.1–33.3; the CLI `--beam`, the worker
  * and Commands_File `emitNucleon`, the Neutron_Source): along (dx, dy,

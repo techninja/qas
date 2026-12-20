@@ -1,4 +1,4 @@
-//! Allocation-free frame test (Req 17.3).
+//! Allocation-free frame test (physics-platform Req 17.3; subatomic Req 21.6).
 //!
 //! Installs a counting `#[global_allocator]` that wraps `System`, loads each
 //! catalog scene, then asserts that 50 `step_frame` calls perform zero heap
@@ -10,7 +10,7 @@
 //!
 //! Set `QAS_ALLOC_TRACE=1` to print a backtrace for every counted allocation.
 //!
-//! **Validates: Requirements 17.3**
+//! **Validates: Requirements 17.3, 21.6**
 //!
 //! Run: `cargo test --release --features cli --test alloc`
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -996,6 +996,52 @@ fn excitation_engine_steps_without_allocating() {
     assert!(st.particles.stats.spawned >= 8 + absorbed as u64);
 }
 
+/// Xray_Engine (subatomic task 7.4): one held K-shell vacancy, keyed
+/// characteristic emission, nearby-atom electron deceleration and the
+/// bremsstrahlung continuum all use preallocated state and particle caps.
+#[test]
+fn xray_engine_steps_without_allocating() {
+    use wasm_kernel::physics::particles::{self as pt, ElectronEmission};
+    use wasm_kernel::physics::xray;
+    use wasm_kernel::physics::{decay, set_gamma};
+    let mut st = loaded("argon_liquid");
+    st.subatomic = true;
+    set_gamma(&mut st, 0.0);
+    decay::set_scale(&mut st, 0.0);
+    step_frame_inner(&mut st);
+    let slot = st
+        .slots
+        .iter()
+        .copied()
+        .find(|&s| st.comp.z[s] == 18)
+        .unwrap();
+    let b = slot * wasm_kernel::physics::ATOM_STRIDE;
+    let pos = [st.atoms[b], st.atoms[b + 1], st.atoms[b + 2]];
+    let line = xray::line_energies_kev(18).unwrap()[0];
+    let n = count_allocs(|| {
+        for _ in 0..4 {
+            assert!(xray::hold_vacancy(&mut st, slot, line));
+            pt::emit_electron(
+                &mut st,
+                &ElectronEmission {
+                    pos: [pos[0] - 50.0, pos[1], pos[2]],
+                    dir: [1.0, 0.0, 0.0],
+                    ke_kev: 100.0,
+                },
+            )
+            .unwrap();
+            step_frame_inner(&mut st);
+            step_frame_inner(&mut st);
+        }
+    });
+    assert_eq!(n, 0, "Xray_Engine: {n} allocations");
+    assert!(
+        st.xray.stats.characteristic >= 4 && st.xray.stats.bremsstrahlung > 0,
+        "{:?}",
+        st.xray.stats
+    );
+}
+
 /// Subatomic task 3.21: thermal protons and α particles that stop and
 /// become atoms through the add-atom path (in preallocated slots), free
 /// neutrons that decay at the boundary into a proton and an electron (the β
@@ -1355,9 +1401,9 @@ fn proton_capture_steps_without_allocating() {
     );
 }
 
-/// Task 3.27: the slowing-down, the scattering, the stops (an α and a proton
-/// to atoms, electrons to a cation or the medium, a positron's annihilation)
-/// and the track vertices and Photon_Rays, with both buffers overflowing:
+/// Tasks 3.27 and 7.2: slowing, scattering, nearby-atom e-/e+ deposits
+/// with delta electrons, stops, track vertices and Photon_Rays, with both
+/// buffers overflowing:
 /// 4 rounds of 120 electrons, 8 positrons, 8 α particles, 8 protons and 300
 /// photons on atom_builder, with frames between: no allocation. The log
 /// table of the Stopping_Table is filled before the counted region, as the
@@ -1427,8 +1473,10 @@ fn slowing_scattering_and_tracks_step_without_allocating() {
             && t.ray_overflow > 0
             && p.annihilated > 0
             && p.thermalised > 0
-            && p.settled > 0,
-        "{t:?} {p:?}"
+            && p.settled > 0
+            && st.interact.stats.ionized > 0,
+        "{t:?} {p:?} {:?}",
+        st.interact.stats
     );
     let _ = tracks::verts(&st);
 }

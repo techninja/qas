@@ -6,9 +6,13 @@
 // Table. `stopping.inc` is the dry-air (NIST material 104) Stopping_Table of
 // task 3.27, generated from `reference/stopping.subatomic.v1.json`: per row
 // the kinetic energy T (MeV), the ionising and total stopping powers
-// (MeV cm²/g) and the CSDA range R (g/cm²) of ESTAR (electrons, and
-// positrons), PSTAR (protons) and ASTAR (α particles), plus the air density
-// ρ (ESTAR), its radiation length X₀ (PDG 2024) and the Range_Scale default.
+// (MeV cm²/g) and the CSDA range R (g/cm²) of ESTAR (electrons and
+// positrons), PSTAR (protons) and ASTAR (alpha particles), plus the air
+// density and radiation length. Task 7.2 adds the full ESTAR/ASTAR rows for
+// liquid water and argon. Their stopping-power ratio to dry air adjusts an
+// electron or positron segment that passes a nearby H/O or Ar atom. The same
+// scaled-air areal thickness remains in use so the visible Range_Scale stays
+// useful; that atom-to-material assignment is explicitly illustrative.
 //
 // Slowing (Req 34.2). The medium is air of density ρ·R_s, where R_s is the
 // Range_Scale (`State::range_scale`): every range is shortened by the same
@@ -63,7 +67,30 @@ pub const HIGHLAND_LOG: f64 = 0.038;
 /// the `Particle` stream, with sub = 1 + the segment index.
 pub const K_SCATTER: u32 = 8;
 
-const ROWS: usize = if STAR_PROTON_ROWS > STAR_ALPHA_ROWS { STAR_PROTON_ROWS } else { STAR_ALPHA_ROWS };
+/// Material row used for a charged segment. Dry air is task 3.27's exact
+/// path; Water and Argon are task 7.2's illustrative nearby-atom choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Material {
+    DryAir,
+    Water,
+    Argon,
+}
+
+/// Illustrative atom-to-material assignment: H/O use liquid water, Ar uses
+/// argon, and every other element retains dry air.
+pub fn material_for_z(z: u8) -> Material {
+    match z {
+        1 | 8 => Material::Water,
+        18 => Material::Argon,
+        _ => Material::DryAir,
+    }
+}
+
+const ROWS: usize = if STAR_PROTON_ROWS > STAR_ALPHA_ROWS {
+    STAR_PROTON_ROWS
+} else {
+    STAR_ALPHA_ROWS
+};
 const _: () = assert!(STAR_ELECTRON_ROWS <= ROWS);
 
 /// ln T (MeV) and ln R (g/cm²) of one kind's rows.
@@ -77,6 +104,16 @@ fn rows_of(kind: Kind) -> Option<(usize, &'static [(f64, f64, f64, f64)])> {
         Kind::Proton => Some((1, &STAR_PROTON)),
         Kind::Alpha => Some((2, &STAR_ALPHA)),
         _ => None,
+    }
+}
+
+fn material_rows(material: Material, kind: Kind) -> Option<&'static [(f64, f64, f64, f64)]> {
+    match (material, kind) {
+        (Material::Water, Kind::Electron | Kind::Positron) => Some(&STAR_WATER_ELECTRON),
+        (Material::Water, Kind::Alpha) => Some(&STAR_WATER_ALPHA),
+        (Material::Argon, Kind::Electron | Kind::Positron) => Some(&STAR_ARGON_ELECTRON),
+        (Material::Argon, Kind::Alpha) => Some(&STAR_ARGON_ALPHA),
+        _ => rows_of(kind).map(|(_, rows)| rows),
     }
 }
 
@@ -114,17 +151,23 @@ pub fn energy_of_range(kind: Kind, r: f64) -> f64 {
     1e3 * libm::exp(interp(&l.r[..l.n], &l.t[..l.n], libm::log(r)))
 }
 
-/// Column `col` (1 ionising, 2 total; MeV cm²/g) of the stopping power at
-/// `t_kev`, log-log between the rows (for tests and readers; not in the
-/// step loop). 0 for a neutral kind.
-pub fn stopping_power(kind: Kind, t_kev: f64, col: usize) -> f64 {
-    let Some((_, rows)) = rows_of(kind) else { return 0.0 };
+/// Material stopping-power column at `t_kev`, log-log between rows. Column
+/// 1 is ionising and column 2 total in the generated tuple.
+pub fn material_stopping_power(material: Material, kind: Kind, t_kev: f64, col: usize) -> f64 {
+    let Some(rows) = material_rows(material, kind) else {
+        return 0.0;
+    };
     let x = libm::log(t_kev * 1e-3);
     let s = |r: &(f64, f64, f64, f64)| if col == 1 { r.1 } else { r.2 };
     let i = rows.partition_point(|r| libm::log(r.0) <= x).saturating_sub(1).min(rows.len() - 2);
     let (a, b) = (&rows[i], &rows[i + 1]);
     let f = (x - libm::log(a.0)) / (libm::log(b.0) - libm::log(a.0));
     libm::exp(libm::log(s(a)) + f * (libm::log(s(b)) - libm::log(s(a))))
+}
+
+/// Dry-air stopping power, retained as task 3.27's public reader.
+pub fn stopping_power(kind: Kind, t_kev: f64, col: usize) -> f64 {
+    material_stopping_power(Material::DryAir, kind, t_kev, col)
 }
 
 /// Air (g/cm²) in `pm` of path at Range_Scale `rs`.
@@ -148,6 +191,59 @@ pub fn slow(kind: Kind, t_kev: f64, dx_pm: f64, rs: f64, e_stop: f64) -> (f64, f
     if r - g <= r_stop { return (path_pm(r - r_stop, rs).clamp(0.0, dx_pm), e_stop, true); }
     let t = energy_of_range(kind, r - g).min(t_kev);
     if t <= e_stop { (dx_pm, e_stop, true) } else { (dx_pm, t, false) }
+}
+
+/// Total stopping-power ratio of `material` to dry air. The mass thickness
+/// remains task 3.27's scaled air, so this changes only relative loss.
+pub fn material_ratio(material: Material, kind: Kind, t_kev: f64) -> f64 {
+    if material == Material::DryAir {
+        return 1.0;
+    }
+    let air = stopping_power(kind, t_kev, 2);
+    let local = material_stopping_power(material, kind, t_kev, 2);
+    if air > 0.0 && local > 0.0 {
+        local / air
+    } else {
+        1.0
+    }
+}
+
+/// Residual path with the illustrative material stopping ratio.
+pub fn residual_pm_material(
+    kind: Kind,
+    t_kev: f64,
+    rs: f64,
+    e_stop: f64,
+    material: Material,
+) -> f64 {
+    residual_pm(
+        kind,
+        t_kev,
+        rs * material_ratio(material, kind, t_kev),
+        e_stop,
+    )
+}
+
+/// One segment with task 7.2's material ratio. DryAir calls `slow` directly,
+/// preserving task 3.27's result bits.
+pub fn slow_material(
+    kind: Kind,
+    t_kev: f64,
+    dx_pm: f64,
+    rs: f64,
+    e_stop: f64,
+    material: Material,
+) -> (f64, f64, bool) {
+    if material == Material::DryAir {
+        return slow(kind, t_kev, dx_pm, rs, e_stop);
+    }
+    slow(
+        kind,
+        t_kev,
+        dx_pm,
+        rs * material_ratio(material, kind, t_kev),
+        e_stop,
+    )
 }
 
 /// Highland's projected rms angle θ₀ (rad) for a `kind` of `t_kev` over
@@ -215,7 +311,34 @@ mod tests {
             assert_eq!(range_g_cm2(kind, 0.0), 0.0);
             assert_eq!(energy_of_range(kind, 0.0), 0.0);
         }
-        assert_eq!((range_g_cm2(Kind::Neutron, 1.0), range_g_cm2(Kind::Photon, 1.0)), (f64::INFINITY, f64::INFINITY));
+        assert_eq!(
+            (
+                range_g_cm2(Kind::Neutron, 1.0),
+                range_g_cm2(Kind::Photon, 1.0)
+            ),
+            (f64::INFINITY, f64::INFINITY)
+        );
+        // Task 7.2: NIST 100 keV ESTAR and 5 MeV ASTAR values, and the
+        // atom-to-material assignment. The dry-air reader is unchanged.
+        assert_eq!(material_for_z(8), Material::Water);
+        assert_eq!(material_for_z(18), Material::Argon);
+        assert_eq!(material_for_z(6), Material::DryAir);
+        assert!(
+            (material_stopping_power(Material::Water, Kind::Electron, 100.0, 2) - 4.119).abs()
+                < 1e-12
+        );
+        assert!(
+            (material_stopping_power(Material::Argon, Kind::Electron, 100.0, 2) - 2.927).abs()
+                < 1e-12
+        );
+        assert!(
+            (material_stopping_power(Material::Argon, Kind::Alpha, 5000.0, 2) - 533.1).abs()
+                < 1e-12
+        );
+        assert_eq!(
+            material_stopping_power(Material::Water, Kind::Positron, 100.0, 2),
+            material_stopping_power(Material::Water, Kind::Electron, 100.0, 2)
+        );
         // The CSDA range is ∫ dT/S_total: between rows the log-log range's
         // slope is 1/S_total within 3 % (the interpolation's own error).
         for kind in [Kind::Electron, Kind::Proton, Kind::Alpha] {
@@ -245,6 +368,19 @@ mod tests {
         assert_eq!(t, 0.0);
         // Off: Range_Scale 0 takes no air.
         assert_eq!(grams(25.0, 0.0), 0.0);
+        // Water loses more and argon less than dry air at 100 keV, by the
+        // total-stopping ratios, while DryAir retains the exact old tuple.
+        let air = slow(Kind::Electron, 100.0, 25.0, rs, 0.0);
+        assert_eq!(
+            slow_material(Kind::Electron, 100.0, 25.0, rs, 0.0, Material::DryAir),
+            air
+        );
+        let water = slow_material(Kind::Electron, 100.0, 25.0, rs, 0.0, Material::Water);
+        let argon = slow_material(Kind::Electron, 100.0, 25.0, rs, 0.0, Material::Argon);
+        assert!(
+            water.1 < air.1 && argon.1 > air.1,
+            "water {water:?}, air {air:?}, argon {argon:?}"
+        );
     }
 
     #[test]

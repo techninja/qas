@@ -34,8 +34,8 @@ fn staged(st: &mut State, target: Target, stage: impl FnOnce(&mut State)) {
 /// Photon_Rays (`particles::transport`, tasks 3.5, 3.9, 3.23, 3.24, 3.27), absorb
 /// matching photons, excite hot atoms with keyed illustrative collision
 /// rates, and run spontaneous electronic emission (`excitation::step`, tasks
-/// 5.2 and 5.5) — then, from a later task, `xray::step` — and the energy
-/// ledger's row
+/// 5.2 and 5.5), then characteristic and bremsstrahlung emission
+/// (`xray::step`, task 7.4), and the energy ledger's row
 /// (`ledger::end_frame`, task 3.1), and seal the frame's Particle_Births
 /// (`tracks::end_frame`, task 13.1). Each stage that changes an atom marks
 /// the potential-energy jump it causes, which the next frame's first force
@@ -49,6 +49,7 @@ pub fn subatomic_frame(st: &mut State) {
     super::interact::begin_frame(st);
     super::capture::begin_frame(st);
     super::tracks::begin_frame(st);
+    super::xray::begin_frame(st);
     super::beam::scene_step(st);
     staged(st, Target::External, super::composition_api::drain);
     jump::prepare(st, Target::RestMass, super::decay::may_change);
@@ -69,6 +70,7 @@ pub fn subatomic_frame(st: &mut State) {
     });
     staged(st, Target::Ionization, super::particles::transport);
     super::excitation::step(st);
+    super::xray::step(st);
     super::interact::end_frame(st);
     super::ledger::end_frame(st);
     super::tracks::end_frame(st); // the frame's Particle_Births are complete (task 13.1)

@@ -57,15 +57,46 @@ fn mode_of(r: &[f64]) -> Mode { Mode::from_code(r[DE_MODE] as u8).unwrap() }
 
 #[test]
 fn the_layer_defaults_name_opted_in_scenes_and_no_other_scene_changes() {
-    assert_eq!(SCENE_LAYERS.iter().map(|l| l.id).collect::<Vec<_>>(),
-               ["tritium_decay", "decay_chain", "neutron_activation", "superheavy_chain", "beam_target"]);
-    for l in SCENE_LAYERS { assert!(find_scene(l.id).is_some_and(|d| d.subatomic), "{}: an opted-in scene", l.id); }
+    assert_eq!(
+        SCENE_LAYERS.iter().map(|l| l.id).collect::<Vec<_>>(),
+        [
+            "tritium_decay",
+            "decay_chain",
+            "neutron_activation",
+            "superheavy_chain",
+            "xray_tube",
+            "beam_target"
+        ]
+    );
+    for l in SCENE_LAYERS {
+        assert!(
+            find_scene(l.id).is_some_and(|d| d.subatomic),
+            "{}: an opted-in scene",
+            l.id
+        );
+    }
     // Tritium first (OD8), after atom_builder, then the activation scene (task 3.33), the
-    // superheavy chain (task 13.7), the Beam_Target scene (task 15.14), and the sodium flame
-    // (task 5.10), as the last catalog entries. beam_target's row keeps factor 1, so Auto sets its clock.
+    // superheavy chain (task 13.7), the Beam_Target scene (task 15.14), the sodium flame
+    // (task 5.10), and the X-ray tube (task 7.6), as the last catalog entries.
+    // beam_target's row keeps factor 1, so Auto sets its clock.
     let ids: Vec<&str> = SCENES.iter().map(|d| d.id).collect();
-    assert_eq!(ids[ids.len() - 7..], ["atom_builder", "tritium_decay", "decay_chain", "neutron_activation", "superheavy_chain", "beam_target", "flame_sodium"]);
-    assert_eq!(scene_layer("beam_target").map(|l| (l.decay_scale, l.range_scale, l.xs_scale)), Some((1.0, Some(0.0), Some(1e8))));
+    assert_eq!(
+        ids[ids.len() - 8..],
+        [
+            "atom_builder",
+            "tritium_decay",
+            "decay_chain",
+            "neutron_activation",
+            "superheavy_chain",
+            "beam_target",
+            "flame_sodium",
+            "xray_tube"
+        ]
+    );
+    assert_eq!(
+        scene_layer("beam_target").map(|l| (l.decay_scale, l.range_scale, l.xs_scale)),
+        Some((1.0, Some(0.0), Some(1e8)))
+    );
     for def in SCENES {
         let st = load(def.id, None);
         let (s, r, k) = match scene_layer(def.id) {

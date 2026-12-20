@@ -1,7 +1,8 @@
 // QAS physics — nucleon beams: the Neutron_Source's emissions, the worker
-// and Commands_File `emitNucleon`, the CLI `--beam` and a scene's
+// and Commands_File `emitNucleon`, the CLI `--beam`, and a scene's
 // `Ignition::Beam` (subatomic-expansion task 3.32; design Components 9 and
-// 18; Req 33.1–33.3).
+// 18; Req 33.1–33.3). The X-ray-tube scene extends only the scene path with
+// a monoenergetic electron; the public nucleon command remains restricted.
 //
 // A `Beam` emits `count` neutrons or protons at once, at a frame boundary,
 // from one point, each through `particles::inject` (the booking of every user
@@ -103,9 +104,11 @@ pub struct Beam {
     pub count: u32,
 }
 
-/// A scene's beam: `beam` at every `every`-th frame boundary from frame 0,
-/// each nucleon of a directed beam from a point within `radius_pm` of
-/// `beam.pos` across it (0: from `beam.pos`; see the module comment).
+/// A scene's beam: `beam` at every `every`-th frame boundary from frame 0.
+/// A directed beam starts each particle within `radius_pm` of `beam.pos`
+/// across it (0: from `beam.pos`). Scene beams may also carry monoenergetic
+/// electrons for the X-ray tube; the public `emitNucleon` path remains
+/// restricted to neutrons and protons.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneBeam { pub beam: Beam, pub every: u64, pub radius_pm: f64 }
 
@@ -239,16 +242,48 @@ pub fn start_point(st: &State, sb: &SceneBeam, id: u32) -> [f64; 3] {
     [p[0] + off[0], p[1] + off[1], p[2] + off[2]]
 }
 
+/// Emit one particle of a scene beam at `pos`. The X-ray-tube scene uses
+/// an externally supplied electron so it takes the same deposition and
+/// Xray_Engine path as the Electron_Gun. Other scene beams retain the
+/// nucleon-only `emit` path.
+fn scene_particle(st: &mut State, sb: &SceneBeam, pos: [f64; 3]) -> Result<u32, SpawnError> {
+    if sb.beam.kind == Kind::Electron {
+        if sb.beam.spectrum != Spectrum::Mono {
+            return Err(SpawnError::BadEnergy);
+        }
+        return particles::emit_electron(
+            st,
+            &particles::ElectronEmission {
+                pos,
+                dir: sb.beam.dir,
+                ke_kev: sb.beam.ke_kev,
+            },
+        );
+    }
+    emit(
+        st,
+        &Beam {
+            pos,
+            count: 1,
+            ..sb.beam
+        },
+    )
+}
+
 /// One burst of scene beam `sb` now (`scene_step` and the Spark,
-/// `SceneDef::fire_ignition`): `emit` of its beam, each nucleon from its own
-/// `start_point` when the beam has a width (see the module comment).
+/// `SceneDef::fire_ignition`). A directed beam with width starts each
+/// particle at its own `start_point`.
 pub fn scene_burst(st: &mut State, sb: &SceneBeam) -> Result<u32, SpawnError> {
-    if !(sb.radius_pm > 0.0) || sb.beam.dir == [0.0; 3] { return emit(st, &sb.beam); }
+    if sb.radius_pm <= 0.0 || sb.beam.dir == [0.0; 3] {
+        if sb.beam.kind != Kind::Electron {
+            return emit(st, &sb.beam);
+        }
+    }
     let mut made = 0;
     for k in 0..(sb.beam.count as usize).min(MAX_PARTICLES) {
         let pos = start_point(st, sb, st.particles.next_id);
-        match emit(st, &Beam { pos, count: 1, ..sb.beam }) {
-            Ok(n) => made += n,
+        match scene_particle(st, sb, pos) {
+            Ok(_) => made += 1,
             Err(e) if k == 0 => return Err(e),
             Err(_) => break,
         }

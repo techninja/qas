@@ -171,9 +171,9 @@
 use super::single::LoadedScene;
 use serde_json::Value;
 use wasm_kernel::physics::atom_add::{self, NewAtomZ};
-use wasm_kernel::physics::composition_api::{self, Op};
-use wasm_kernel::physics::particles::{self, Kind, PhotonEmission, Spawn};
 use wasm_kernel::physics::beam::{self, Beam, Spectrum};
+use wasm_kernel::physics::composition_api::{self, Op};
+use wasm_kernel::physics::particles::{self, ElectronEmission, Kind, PhotonEmission, Spawn};
 use wasm_kernel::physics::*;
 
 /// One user command.
@@ -211,6 +211,8 @@ pub enum Command {
     Particle(Spawn),
     /// `wasm_emit_photon(...)`: one Photon_Source lamp/laser photon (task 5.6).
     EmitPhoton(PhotonEmission),
+    /// `wasm_emit_electron(...)`: one Electron_Gun beam electron (task 7.3).
+    EmitElectron(ElectronEmission),
     /// `wasm_emit_nucleon(...)`: a burst of neutrons or protons (subatomic task 3.32).
     Beam(Beam),
     /// `wasm_add_atom_z(...)`: one atom by proton count (Z_Placement, subatomic task 13.3).
@@ -315,6 +317,24 @@ fn photon(e: &Value, i: usize) -> Result<PhotonEmission, String> {
     Ok(PhotonEmission { pos: v(["x", "y", "z"])?, dir: v(["dx", "dy", "dz"])?, wavelength_nm })
 }
 
+/// An `emitElectron` entry: its position, non-zero beam direction and
+/// positive kinetic energy in keV.
+fn electron(e: &Value, i: usize) -> Result<ElectronEmission, String> {
+    let any = |_: f64| true;
+    let v = |k: [&str; 3]| -> Result<[f64; 3], String> {
+        Ok([
+            num(e, k[0], i, any)?,
+            num(e, k[1], i, any)?,
+            num(e, k[2], i, any)?,
+        ])
+    };
+    Ok(ElectronEmission {
+        pos: v(["x", "y", "z"])?,
+        dir: v(["dx", "dy", "dz"])?,
+        ke_kev: num(e, "ke", i, |x| x > 0.0)?,
+    })
+}
+
 /// An `emitNucleon` entry (task 3.32): a kind name or `n` / `p`, a spectrum
 /// name, finite numbers (`ke` optional, 0 when absent) and an unsigned 32-bit
 /// `count` (the kernel decides the rest).
@@ -389,13 +409,14 @@ pub fn parse(json: &str) -> Result<Vec<Timed>, String> {
             Some("rangeScale") => Command::RangeScale(num(e, "scale", i, |x| x >= 0.0)?),
             Some("particle") => Command::Particle(particle(e, i)?),
             Some("emitPhoton") => Command::EmitPhoton(photon(e, i)?),
+            Some("emitElectron") => Command::EmitElectron(electron(e, i)?),
             Some("emitNucleon") => Command::Beam(nucleon_beam(e, i)?),
             Some("addAtom") => Command::AddAtom(add_atom(e, i)?),
             Some("sceneBeam") => Command::SceneBeam(
                 e.get("on").and_then(Value::as_bool).ok_or_else(|| bad(i, "'on' must be true or false"))?),
             other => return Err(bad(i, &format!(
                 "unknown type {other:?} (bath, gamma, config, spark, trap, impulse, tickle, subatomic, decayScale, \
-                 crossSectionScale, rangeScale, particle, emitPhoton, emitNucleon, addAtom, sceneBeam)"))),
+                 crossSectionScale, rangeScale, particle, emitPhoton, emitElectron, emitNucleon, addAtom, sceneBeam)"))),
         };
         out.push(Timed { frame, cmd });
     }
@@ -468,6 +489,15 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         let why = particles::emit_photon(st, e).err()?;
         return Some(format!("[photon] frame {} {} nm: {}", st.frame_count, e.wavelength_nm, why.name()));
     }
+    if let Command::EmitElectron(e) = cmd {
+        let why = particles::emit_electron(st, e).err()?;
+        return Some(format!(
+            "[electron] frame {} {} keV: {}",
+            st.frame_count,
+            e.ke_kev,
+            why.name()
+        ));
+    }
     if let Command::Beam(b) = cmd {
         let e = beam::emit(st, b).err()?;
         return Some(format!("[beam] frame {} {}: {}", st.frame_count, b.kind.name(), e.name()));
@@ -487,10 +517,22 @@ pub fn apply(st: &mut State, scene: &LoadedScene, cmd: &Command) -> Option<Strin
         Command::ClearTrap(trap_id) => clear_trap(st, *trap_id),
         Command::Impulse { slot, dvx, dvy } => add_impulse(st, *slot, *dvx, *dvy),
         Command::Subatomic(on) => composition_api::set_layer(st, *on),
-        Command::DecayScale(s) => { decay::set_scale(st, *s); }
-        Command::CrossSectionScale(k) => { capture::set_scale(st, *k); }
-        Command::RangeScale(r) => { stopping::set_range_scale(st, *r); }
-        Command::Tickle { .. } | Command::Particle(_) | Command::EmitPhoton(_) | Command::Beam(_) | Command::AddAtom(_) | Command::SceneBeam(_) => {}
+        Command::DecayScale(s) => {
+            decay::set_scale(st, *s);
+        }
+        Command::CrossSectionScale(k) => {
+            capture::set_scale(st, *k);
+        }
+        Command::RangeScale(r) => {
+            stopping::set_range_scale(st, *r);
+        }
+        Command::Tickle { .. }
+        | Command::Particle(_)
+        | Command::EmitPhoton(_)
+        | Command::EmitElectron(_)
+        | Command::Beam(_)
+        | Command::AddAtom(_)
+        | Command::SceneBeam(_) => {}
     }
     None
 }
@@ -654,6 +696,53 @@ mod tests {
         composition_api::set_layer(&mut st, true);
         assert_eq!(apply(&mut st, &scene, &Command::EmitPhoton(e)), None);
         assert!((st.particles.ke[0] - excitation::HC_EV_NM / 589.0 * 1e-3).abs() < 1e-15);
+    }
+
+    #[test]
+    fn emit_electron_entries_inject_the_chosen_beam_and_name_refusals() {
+        let c = parse(
+            r#"[{"atFrame":2,"type":"emitElectron","x":300,"y":600,"z":0,
+                              "dx":2,"dy":0,"dz":0,"ke":100}]"#,
+        )
+        .unwrap();
+        let e = ElectronEmission {
+            pos: [300.0, 600.0, 0.0],
+            dir: [2.0, 0.0, 0.0],
+            ke_kev: 100.0,
+        };
+        assert_eq!(
+            c,
+            vec![Timed {
+                frame: 2,
+                cmd: Command::EmitElectron(e)
+            }]
+        );
+        for bad in [
+            r#"[{"atFrame":1,"type":"emitElectron","x":0,"y":0,"z":0,"dx":1,"dy":0,"dz":0,"ke":0}]"#,
+            r#"[{"atFrame":1,"type":"emitElectron","x":0,"y":0,"z":0,"dx":1,"dy":0,"dz":0}]"#,
+        ] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
+        let (mut st, scene) = knallgas();
+        assert_eq!(
+            apply(&mut st, &scene, &Command::EmitElectron(e)).as_deref(),
+            Some("[electron] frame 0 100 keV: layerOff")
+        );
+        composition_api::set_layer(&mut st, true);
+        assert_eq!(apply(&mut st, &scene, &Command::EmitElectron(e)), None);
+        assert_eq!(
+            (
+                st.particles.n,
+                st.particles.kind[0],
+                st.particles.ke[0],
+                st.particles.dir[0]
+            ),
+            (1, Kind::Electron as u8, 100.0, 1.0)
+        );
+        assert_ne!(
+            st.particles.tag[0], 0,
+            "the gun takes the external deposition path"
+        );
     }
 
     /// subatomic-expansion task 3.32: an `emitNucleon` entry parses the

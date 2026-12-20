@@ -105,9 +105,10 @@ fn cols(st: &State, slot: usize) -> Vec<u64> {
     v
 }
 
-/// The decay scenes of task 3.11, the activation scene of task 3.33 and the
-/// superheavy chain of task 13.7 label their isotopes in SMILES (`[3H]`,
-/// `[210Bi]`, `[22Na]`, `[127I]`, `[294Og]`;
+/// The decay scenes of task 3.11, the activation scene of task 3.33, the
+/// superheavy chain of task 13.7, the sodium flame of task 5.10 and the X-ray
+/// tube of task 7.6 label their isotopes in SMILES (`[3H]`, `[210Bi]`,
+/// `[22Na]`, `[127I]`, `[294Og]`, `[23Na]`, `[63Cu]`;
 /// `catalog_smiles.rs::opted_in_scenes_label_their_nuclides`), so their atoms
 /// load with an explicit N instead of Natural_Mode.
 const LABELLED: &[&str] = &[
@@ -116,6 +117,7 @@ const LABELLED: &[&str] = &[
     "neutron_activation",
     "superheavy_chain",
     "flame_sodium",
+    "xray_tube",
 ];
 
 /// A labelled atom: explicit N, the label's nuclide, the fallback marker by Z.

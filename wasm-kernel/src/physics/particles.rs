@@ -96,6 +96,20 @@
 // capture's decision and γ rays on the `Capture` stream, the scattering on
 // the `Particle` stream), so CLI, Wasm and Worker agree bit for bit.
 //
+// Nearby-atom deposition (task 7.2; Req 12.5, 13.4). An externally injected
+// electron or positron (the command/test path and task 7.3's Electron_Gun)
+// opts in through `TAG_CHARGED_DEPOSIT`; existing kernel-born decay particles
+// keep their task 3.27 dry-air starts. Each opted-in segment deterministically
+// selects its nearest candidate atom. H/O select the liquid-water ESTAR rows,
+// Ar the argon rows, and other atoms the dry-air rows; the material-to-air
+// total-stopping ratio adjusts that segment's continuous loss. If the loss exceeds the atom's current
+// ionisation energy, `interact::deposit_ionisation` uses the existing exact
+// momentum/energy solve and spawns a delta electron. It is appended to the
+// same capped particle pass and therefore leaves its own capped
+// Ionisation_Track. A sub-threshold remainder stays in `medium`. The
+// material assignment and one-atom deposit are illustrative; no new random
+// draw or allocation is added.
+//
 // Nucleons (task 3.21; Component 5 "Nucleons", Req 31.1). A neutron is
 // neutral: it takes no slowing-down, no scattering and no ionisation, here
 // or in the tasks that add them for charged kinds, so it goes straight with
@@ -270,6 +284,15 @@ pub struct PhotonEmission {
     pub wavelength_nm: f64,
 }
 
+/// One Electron_Gun emission. Its non-zero direction is normalized by
+/// `spawn`; `ke_kev` is the kinetic energy chosen by the gun.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ElectronEmission {
+    pub pos: [f64; 3],
+    pub dir: [f64; 3],
+    pub ke_kev: f64,
+}
+
 /// Emit a Photon_Source photon and book it as an injected particle.
 pub fn emit_photon(st: &mut State, e: &PhotonEmission) -> Result<u32, SpawnError> {
     if !st.subatomic {
@@ -308,6 +331,25 @@ pub fn emit_photon_code(st: &mut State, e: &PhotonEmission) -> f64 {
     emit_photon(st, e).map_or_else(|x| -(x as u8 as f64), |id| id as f64)
 }
 
+/// Emit one Electron_Gun electron through the external charged-particle
+/// path, which opts into nearby-atom deposition, stopping and tracks.
+pub fn emit_electron(st: &mut State, e: &ElectronEmission) -> Result<u32, SpawnError> {
+    inject(
+        st,
+        &Spawn {
+            kind: Kind::Electron,
+            pos: e.pos,
+            dir: e.dir,
+            ke_kev: e.ke_kev,
+        },
+    )
+}
+
+/// Wasm/worker code form of `emit_electron`: id or negative refusal code.
+pub fn emit_electron_code(st: &mut State, e: &ElectronEmission) -> f64 {
+    emit_electron(st, e).map_or_else(|x| -(x as u8 as f64), |id| id as f64)
+}
+
 /// Counters since the load.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ParticleStats {
@@ -341,6 +383,10 @@ pub const TAG_ANNIHILATION: u8 = 1;
 /// the Phase C absorption, photoelectric and Compton paths. Kernel-born
 /// photons keep the Phase B ballistic path, preserving existing scene starts.
 pub const TAG_PHOTON_INTERACT: u8 = 2;
+/// An electron or positron injected by a user, test, CLI command or the
+/// Electron_Gun may take task 7.2's nearby-atom deposition path. Existing
+/// decay and kernel-born particles retain their dry-air start hashes.
+pub const TAG_CHARGED_DEPOSIT: u8 = 4;
 
 /// The Radiation_Particle store (`State::particles`), see the module comment.
 #[derive(Clone, Debug, PartialEq)]
@@ -355,8 +401,8 @@ pub struct Particles {
     pub ke: Vec<f64>,
     /// Path length since birth (pm).
     pub len: Vec<f64>,
-    /// Origin bits (`TAG_ANNIHILATION`, task 3.27); 0 from `spawn`. Not in
-    /// the Snapshot record.
+    /// Origin bits (`TAG_ANNIHILATION`, `TAG_PHOTON_INTERACT`,
+    /// `TAG_CHARGED_DEPOSIT`). Not in the Snapshot record.
     pub tag: Vec<u8>,
     /// Live records.
     pub n: usize,
@@ -532,6 +578,8 @@ pub fn inject(st: &mut State, s: &Spawn) -> Result<u32, SpawnError> {
     // Phase B and must retain their ballistic start-manifest behaviour.
     if s.kind == Kind::Photon {
         st.particles.tag[st.particles.n - 1] |= TAG_PHOTON_INTERACT;
+    } else if matches!(s.kind, Kind::Electron | Kind::Positron) {
+        st.particles.tag[st.particles.n - 1] |= TAG_CHARGED_DEPOSIT;
     }
     // The rest energy through the display-only part (task 3.9, the task 3.6
     // `rest_out` rule): it never rounds a column the sum reads.
@@ -619,6 +667,8 @@ fn advance(
     let p = &st.particles;
     let kind = Kind::from_code(p.kind[i]).unwrap_or(Kind::Photon);
     let photon_interacts = kind == Kind::Photon && p.tag[i] & TAG_PHOTON_INTERACT != 0;
+    let charged_deposits =
+        matches!(kind, Kind::Electron | Kind::Positron) && p.tag[i] & TAG_CHARGED_DEPOSIT != 0;
     let (id, ke0, first) = (p.id[i], p.ke[i], p.len[i] == 0.0);
     let p0 = [p.pos[3 * i], p.pos[3 * i + 1], p.pos[3 * i + 2]];
     let u0 = [p.dir[3 * i], p.dir[3 * i + 1], p.dir[3 * i + 2]];
@@ -651,6 +701,7 @@ fn advance(
     let mut step = r.min(left).min(exit);
     let mut escaped = left <= r || exit <= r;
     let meets = (couple && charged) || (excites && photon_interacts);
+    let deposits = couple && slows && charged_deposits;
     let captures = catches && super::capture::captures(kind);
     // Time accounting after an energy loss: the distance at the last speed
     // change, the frame time left then, and the speed (pm/fs).
@@ -674,13 +725,33 @@ fn advance(
         k += 1;
         let mut s = (k as f64 * SEGMENT_PM).min(step);
         let ke_in = st.particles.ke[i];
-        // The residual range above the threshold ends in this segment: the
-        // particle stops there (task 3.27).
+        // Task 7.2: an electron or positron takes the nearest atom in this
+        // segment as the illustrative material and possible energy deposit.
+        // The cell walk and tie break are deterministic and allocate nothing.
+        let mut deposit = if deposits {
+            super::interact::deposition_target(st, anchor, u, s_a - s_anchor, s - s_anchor, first)
+        } else {
+            None
+        };
+        let material = deposit.map_or(super::stopping::Material::DryAir, |(slot, _, _)| {
+            super::stopping::material_for_z(st.comp.z[slot])
+        });
+        // The residual range above the threshold ends in this segment.
         let mut runs_out = false;
         if slows {
-            let rr = super::stopping::residual_pm(kind, ke_in, rs, e_stop);
+            let rr = super::stopping::residual_pm_material(kind, ke_in, rs, e_stop, material);
             if s_a + rr < s {
                 (s, runs_out) = (s_a + rr, true);
+                if deposits {
+                    deposit = super::interact::deposition_target(
+                        st,
+                        anchor,
+                        u,
+                        s_a - s_anchor,
+                        s - s_anchor,
+                        first,
+                    );
+                }
             }
         }
         for a in (0..3).filter(|&a| wraps_on(a)) {
@@ -736,16 +807,33 @@ fn advance(
                 }
             }
         }
-        // The medium's continuous loss over the segment (task 3.27).
+        // Continuous loss over the segment. For task 7.2 an e-/e+ can
+        // hand the ionising share to the nearest atom through the exact
+        // interaction path; any sub-threshold or kinematically unavailable
+        // remainder stays in the implicit medium.
         if slows {
             let ke = st.particles.ke[i];
             let (walked, ke2, stopped) = if runs_out && ke == ke_in {
                 (s - s_a, e_stop, true)
             } else {
-                super::stopping::slow(kind, ke, s - s_a, rs, e_stop)
+                super::stopping::slow_material(kind, ke, s - s_a, rs, e_stop, material)
             };
+            if let Some((slot, bp, bv)) = deposit {
+                let loss = (ke - ke2).max(0.0);
+                let max_delta = super::interact::transfer_kev(kind, ke, 0.0);
+                let delta = loss.min(max_delta);
+                if delta > 0.0 {
+                    super::interact::deposit_ionisation(st, i, kind, slot, bp, bv, u, delta);
+                }
+            }
+            let medium = (st.particles.ke[i] - ke2).max(0.0);
+            if kind == Kind::Electron {
+                if let Some((slot, _, _)) = deposit {
+                    super::xray::note_deceleration(st, i, slot, medium);
+                }
+            }
             st.ledger
-                .transfer(Col::ParticleKe, Col::Medium, (ke - ke2) * KJ_PER_KEV);
+                .transfer(Col::ParticleKe, Col::Medium, medium * KJ_PER_KEV);
             st.particles.ke[i] = ke2;
             if stopped {
                 ended = Some(Fate::Stopped);
