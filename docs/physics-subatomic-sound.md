@@ -57,16 +57,17 @@ The envelopes not marked exponential fall linearly to 0, and every envelope ends
 
 ## The Energy_Pitch_Map
 
-Pitch is heard on a logarithmic frequency scale, and the energies span six decades. So each kind maps log₁₀ E linearly onto the MIDI note between its band edges, clamped outside them, and its timbre, not its register alone, names the kind (`audioRadiationMap.js`).
+Pitch is heard on a logarithmic frequency scale, and the energies span many decades. Each particle kind maps log₁₀ E onto MIDI notes, clamps outside its band, and keeps its own timbre (`audioRadiationMap.js`). The photon map is piecewise so that an optical emission line follows its wavelength while the X/γ anchors stay unchanged.
 
-| Kind                       | Energy band      | Pitch band (MIDI)                 | Semitones per decade |
-| -------------------------- | ---------------- | --------------------------------- | -------------------- |
-| α                          | 2 MeV … 20 MeV   | A2 (110 Hz) … A3 (220 Hz), 45–57  | 12                   |
-| electron, positron, photon | 1 keV … 10 MeV   | C4 (262 Hz) … C7 (2093 Hz), 60–96 | 9                    |
-| neutron                    | 10 meV … 10 MeV  | C3 (131 Hz) … C4 (262 Hz), 48–60  | 1.33                 |
-| proton                     | 10 keV … 100 MeV | C3 (131 Hz) … C5 (523 Hz), 48–72  | 6                    |
+| Kind               | Energy or wavelength band                  | Pitch band (MIDI)                 | Mapping                 |
+| ------------------ | ------------------------------------------ | --------------------------------- | ----------------------- |
+| α                  | 2 MeV … 20 MeV                             | A2 … A3, 45–57                    | 12 semitones per decade |
+| electron, positron | 1 keV … 10 MeV                             | C4 … C7, 60–96                    | 9 per decade            |
+| photon             | 750 … 380 nm; 380 … 10 nm; 1 keV … 10 MeV | C2 … C3; C3 … C4; C4 … C7, 36–96 | log-linear per segment  |
+| neutron            | 10 meV … 10 MeV                            | C3 … C4, 48–60                    | 1.33 per decade         |
+| proton             | 10 keV … 100 MeV                           | C3 … C5, 48–72                    | 6 per decade            |
 
-A non-positive energy takes the low edge. A photon below 1 keV holds at C4 until Phase C's task 5.11.
+A non-positive energy takes its kind's low edge. For photons, 750–380 nm spans one octave from C2 to C3, ultraviolet 380–10 nm spans C3 to C4, 10 nm–1 keV holds at C4, and the previous X/γ map continues from 1 keV. Thus H-alpha at 656.281 nm, the sodium D line at 588.995 nm and Lyman-alpha at 121.568449 nm sound D2, E2 and E3 in the default C major pentatonic scale. Infrared below 750 nm clamps to C2 so Property 30 stays non-decreasing across the optical boundary.
 
 **Quantising.** The note then snaps to the nearest degree of the Consonance_Scale in the mixer's key (`nearestDegree`, which keeps the order). A degree that falls outside the band moves to the highest degree at or below the top, or the lowest at or above the bottom. In C minor pentatonic, for example, the α's A3 top becomes G3 and its A2 bottom B♭2. So every pitch is a scale degree inside its kind's band, and the pitch never falls as the energy rises within a kind (Req 36.9).
 

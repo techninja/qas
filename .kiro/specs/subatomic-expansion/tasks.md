@@ -677,7 +677,7 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 48: Every Snapshot carries the kernel's bath target, and reading it changes nothing**
     - **Validates: Requirements 63.2, 63.6, 63.8, 63.9, 63.11, 63.14**
 
-- [-] 16. Checkpoint - Phase B follow-ups, round 2
+- [x] 16. Checkpoint - Phase B follow-ups, round 2
   - Run `node scripts/test.js node|browser`, `cargo test --release --features cli`, `capture-start.js --check` (every existing cell unchanged; the new beam_target cells new), `parity-presets.js baseline` and `--all --scenes beam_target`, `scripts/parity/experiments.js` (the Scene_Beam_Switch and the photolysis-record parity included), the Gate_Tests (15/15), and the elements table check
   - Perf harness: knallgas_3d ≥ 57 fps and water_liquid ≥ 28.5 fps under load, with the emitter markers, the neutron trails, the photon rays and the Nucleus_View on, with an A/B against checkpoint 14 if rows miss
   - Prove the hashes unchanged (Properties 43 and 48): the Emitter_Read, the Photolysis_Record, the Nucleus_View read and the Bath_Read (with the Snapshot's `H.BATH_T` field) change no state hash, Golden_Test output or Start_Hash_Manifest cell (Requirements 54.5, 56.2, 60.9, 63.11)
@@ -687,12 +687,12 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
   - Apply the File_Size_Gate (code 150, tests 300, docs 500 lines) to the code, test and doc files in the codebase changed since checkpoint 14 (not `.check/`) and decompose every file over its limit before committing. The gate runs here, not per task (Requirements 25.6–25.8)
   - Report the open decisions OD27–OD40 to the maintainer, and report that the Bath_Read interface of design Component 33 is in place for canvas-first-ui task 45. Commit in logical commits that stage explicit paths, and push without force. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 5. Phase C: Photons and excitation
-  - [~] 5.1 Build the Spectral_Table
+- [x] 5. Phase C: Photons and excitation
+  - [x] 5.1 Build the Spectral_Table
     - `scripts/tables/subatomic/build.js` adds the spectral source; `reference/spectra.subatomic.v1.json` (hydrogen marked `rydberg`, strong NIST ASD lines for the others including the sodium D doublet) and `wasm-kernel/src/tables/spectra.inc`; `check.js` covers it
     - _Requirements: 7.2, 7.4, 7.5_
 
-  - [~] 5.2 Implement the Excitation_Engine
+  - [x] 5.2 Implement the Excitation_Engine
     - `wasm-kernel/src/physics/excitation.rs`: discrete levels per element (hydrogen from the Rydberg formula), `level`/`level_timer` per atom, absorption of a matching photon, spontaneous emission after a sampled lifetime on the `Excite` stream, emitted photons into the Particle_System
     - Design Component 7, D9
     - _Requirements: 14.1, 14.2, 14.3, 14.7_
@@ -707,11 +707,11 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 20: Excitation conserves energy between photon and level change**
     - **Validates: Requirements 14.7**
 
-  - [~] 5.5 Add flame and thermal excitation and the visible palette
+  - [x] 5.5 Add flame and thermal excitation and the visible palette
     - `excitation.rs`: collisional excitation at high temperature on the `Excite` stream, sodium relaxing near 589 nm, the knallgas flash with the flag on without changing its MD trajectory; the emitted photons draw as Photon_Rays coloured by `src/sim/particlePalette.js` (task 3.29), so sodium's 589 nm shows its spectral yellow; the rate is an Illustrative_Marker
     - _Requirements: 14.4, 15.1, 15.2, 15.4, 15.5, 18.1_
 
-  - [~] 5.6 Add the Photon_Source tool and the photon interactions
+  - [x] 5.6 Add the Photon_Source tool and the photon interactions
     - `particles::interact` adds photoabsorption/photoelectric (threshold behaviour), Compton (Δλ = λ_C(1 − cos θ)), and positron annihilation (two 511 keV photons); `src/pages/sandbox/sandboxFieldRadiation*.js` Photon_Source with a wavelength picker sending `emitPhoton`; `wasm_emit_photon`, `emitPhoton` worker command
     - Design Component 5
     - _Requirements: 12.2, 12.3, 12.4, 12.7, 17.2_
@@ -731,26 +731,26 @@ Languages follow the design: Rust in `wasm-kernel/` (tests with `proptest`) and 
     - **Property 18: Annihilation produces two opposite 511 keV photons**
     - **Validates: Requirements 12.7**
 
-  - [~] 5.10 Add the Spectrum mode of the Radiation_Analysis, the Spectrometer tool, and the flame scene
+  - [x] 5.10 Add the Spectrum mode of the Radiation_Analysis, the Spectrometer tool, and the flame scene
     - Amended after checkpoint 4: the Spectrum_Readout is the Radiation_Analysis panel's Spectrum mode (task 13.17, design Component 26), not a separate panel or `spectrumReadout.js`
     - The mode reads the photon births of `src/sim/radiationStore.js`, the accumulator the Energy_Histogram already uses, and draws intensity against wavelength (λ = hc/E, the `particlePalette.js` constant) with the visible-colour strip, per OD4. Emitted photons and, from task 5.6 on, absorbed photons (`PR_ABSORBED` rays) are separate series. Extend Property 36's test to the wavelength view, so each photon counts once in each view
     - The Spectrometer tool in the Radiation context opens the panel in Spectrum mode for the scene, or for a region dragged on the canvas
     - `scenes.rs` `flame_sodium` scene with its catalog entry and gallery card; `capture-start.js --add-new`
     - _Requirements: 14.5, 15.3, 17.6, 20.1, 20.3, 48.1, 48.2, 48.3, 48.4_
 
-  - [~] 5.11 Add emission-line audio tones
+  - [x] 5.11 Add emission-line audio tones
     - Amended after checkpoint 4: the tones play on the Radiation_Channel through task 13.10's voice path. A visible or ultraviolet photon, which the Energy_Pitch_Map holds at C4 below 1 keV, takes a pitch from the element's Element_Note or from the line wavelength (Req 19.3). The pitch is quantised, shares the Radiation_Budget and the Radiation_Texture of task 13.12, and follows the Soft_Start and the Calm_Preset; extend Property 30's test to the optical band
     - _Requirements: 19.3, 36.5, 37.1_
 
-  - [~] 5.12 Register the Phase C validation and parity
+  - [x] 5.12 Register the Phase C validation and parity
     - `scripts/validate/tests/subC.js`: Balmer-line, photoelectric-threshold, Compton-shift, and 511 keV annihilation Target_Tests; parity extended to the Phase C scenes; the 15 Gate_Tests stay green
     - _Requirements: 20.4, 20.6, 22.3, 22.4, 22.5, 22.6_
 
-  - [~] 5.13 Document Phase C and mark the illustrative quantities
+  - [x] 5.13 Document Phase C and mark the illustrative quantities
     - `docs/physics-subatomic-spectra.md` (level sources, the Rydberg exactness, the collisional-excitation rate as illustrative, the exact-versus-illustrative split); Illustrative_Markers in the UI
     - _Requirements: 23.1, 23.2, 25.5_
 
-- [~] 6. Checkpoint - Phase C photons and excitation
+- [-] 6. Checkpoint - Phase C photons and excitation
   - Flame colours and emission spectra appear; the Balmer, photoelectric-threshold, Compton-shift, and annihilation Target_Tests pass within tolerance; excitation conserves energy (Property 20); the knallgas flash does not change its MD trajectory; Golden_Test, Property 1, and the 15 Gate_Tests pass
   - Write the Size_Record against checkpoint 16's (design Component 14, "Size policy"), adding the Spectral_Table, and flag a gzip total above its Size_Ceiling without failing (Requirements 26.5, 26.6)
   - Apply the File_Size_Gate to the code, test and doc files in the codebase changed since checkpoint 16 (not `.check/`) and decompose every file over its limit before committing. Ensure all tests pass, ask the user if questions arise.

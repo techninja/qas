@@ -112,12 +112,13 @@ test('the P lines read back to the kernel rows and a difference is named', () =>
     'P\t3\t0\tneutron\t4.005e2\t1e3\t-0e0\t2.53e-5',
     '[particle] frame 2 alpha: layerOff',
     '[beam] frame 2 electron: badKind',
+    '[photon] frame 2 589 nm: layerOff',
     'P\t3\t5\talpha\t1e-310\t2e0\t3e0\t5e3',
     '[particles] spawned=2 dropped=0 escaped=0 live=2 segments=2 wraps=0 settled=0 no_slot=0',
   ].join('\n');
   assert.deepEqual(pp.cliParticles(err), rows);
   assert.equal(pp.particleMismatch(rows, err), null);
-  assert.deepEqual(pp.cliParticleRefusals(err), [[2, 'alpha', 'layerOff'], [2, 'electron', 'badKind']]); // prettier-ignore
+  assert.deepEqual(pp.cliParticleRefusals(err), [[2, 'alpha', 'layerOff'], [2, 'electron', 'badKind'], [2, 'photon', 'layerOff']]); // prettier-ignore
   const moved = [rows[0], [3, 5, 3, 1e-310, 2, 3.0000000000000004, 5000]];
   assert.match(pp.particleMismatch(moved, err), /^particle row 1 \(2 vs 2 rows\)/);
   assert.match(
@@ -155,6 +156,11 @@ test('spawn replies agree on every leg, or the first difference is named', () =>
     pp.particleReplyMismatch(cmds, wasm, [1, true, 'layerOff', 'full'], []),
     /refused spawns/,
   );
+  // Task 5.12: Photon_Source replies use the same id/reason mapping and `[photon]` line.
+  const photons = [...cmds, { atFrame: 3, type: 'emitPhoton', wavelength: 589 }];
+  const photonCli = [cli[0], [3, 'photon', 'layerOff'], cli[1]];
+  assert.equal(pp.particleReplyMismatch(photons, [...wasm, -5], [1, true, 'layerOff', 'full', 'layerOff'], photonCli), null); // prettier-ignore
+  assert.match(pp.particleReplyMismatch(photons, [...wasm, 8], [1, true, 'layerOff', 'full', 7], cli), /command 4 \(photon\)/); // prettier-ignore
   // Task 3.32: a beam replies its count; a refused one is a `[beam]` line.
   const beams = [...cmds, { atFrame: 5, type: 'emitNucleon', kind: 'alpha' }, { atFrame: 6, type: 'emitNucleon', kind: 'proton' }]; // prettier-ignore
   const both = [...cli, [5, 'alpha', 'badKind']];

@@ -53,6 +53,7 @@ export function wasmApply(w, m) {
     case 'rangeScale': // task 3.15's fixed case: a track that continues across frames
       return w.wasm_set_range_scale(m.scale);
     case 'particle':
+    case 'emitPhoton': // task 5.12: Photon_Source Commands_File parity
     case 'emitNucleon': // task 3.32: `wasmSpawn` takes a beam to `wasm_emit_nucleon`
       return wasmSpawn(w, m);
     case 'addAtom': // task 13.3, Z_Placement

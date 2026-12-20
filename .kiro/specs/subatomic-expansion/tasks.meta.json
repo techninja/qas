@@ -7,6 +7,14 @@
     "1.15 Write the parity and determinism property test (required)": {
       "status": "passed",
       "lastRunTimestamp": 1796988443437
+    },
+    "13.19 Write the property test for the Energy_Histogram": {
+      "status": "passed",
+      "lastRunTimestamp": 1797717634136
+    },
+    "13.11 Write the property test for the radiation pitch": {
+      "status": "passed",
+      "lastRunTimestamp": 1797723726687
     }
   },
   "executionHistory": {
@@ -454,6 +462,16 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009115207
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797678440900
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797700669447
       }
     ],
     "5.2 Implement the Excitation_Engine": [
@@ -466,6 +484,16 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009115236
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797700672748
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797705536972
       }
     ],
     "5.5 Add flame and thermal excitation and the visible palette": [
@@ -478,6 +506,16 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009115270
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797705542238
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797708946735
       }
     ],
     "5.6 Add the Photon_Source tool and the photon interactions": [
@@ -490,6 +528,16 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009115310
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797708950109
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797710314002
       }
     ],
     "5.10 Add the Spectrum_Readout, the Spectrometer tool, and the flame scene": [
@@ -514,6 +562,16 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009115387
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797723530049
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797723748811
       }
     ],
     "5.12 Register the Phase C validation and parity": [
@@ -526,6 +584,16 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009115430
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797723751977
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797732504611
       }
     ],
     "5.13 Document Phase C and mark the illustrative quantities": [
@@ -538,6 +606,16 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009115467
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797732507739
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797732701360
       }
     ],
     "6. Checkpoint - Phase C photons and excitation": [
@@ -550,6 +628,11 @@
         "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
         "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
         "timestamp": 1797009115512
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797732705883
       }
     ],
     "7.1 Build the Xray_Table": [
@@ -1606,6 +1689,11 @@
         "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
         "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
         "timestamp": 1797660146320
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797678437964
       }
     ],
     "15. Phase B follow-ups, round 2 (checkpoint 14 feedback)": [
@@ -1613,6 +1701,25 @@
         "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
         "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
         "timestamp": 1797660138187
+      }
+    ],
+    "5.10 Add the Spectrum mode of the Radiation_Analysis, the Spectrometer tool, and the flame scene": [
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797710318034
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797723524739
+      }
+    ],
+    "5. Phase C: Photons and excitation": [
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797732701458
       }
     ]
   }

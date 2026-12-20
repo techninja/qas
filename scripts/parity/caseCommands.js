@@ -3,7 +3,7 @@
  * Req 13.4, 13.5). A case command is a Sim_Worker message with an
  * `atFrame`: `bath`, `gamma`, `config`, `spark`, `trap`, `impulse`,
  * `tickle`, `subatomic`, `decayScale`, `crossSectionScale`, `rangeScale`,
- * `particle`, `emitNucleon`, `addAtom` (the worker's `addAtomZ`) or
+ * `particle`, `emitPhoton`, `emitNucleon`, `addAtom` (the worker's `addAtomZ`) or
  * `sceneBeam`.
  *
  * Trap and Impulse Commands name their atoms twice, from one choice of the
@@ -42,6 +42,9 @@
  *   case/CLI: { atFrame, type: 'particle', kind, x, y, z, dx, dy, dz, ke }  (task 3.5)
  *   worker:   ['particle', { kind, x, …, ke }]           → the id or the reason
  *   Wasm:     wasm_spawn_particle(code, x, …, ke)        → the id or −code
+ *   case/CLI: { atFrame, type: 'emitPhoton', x, …, dz, wavelength }  (task 5.12)
+ *   worker:   ['emitPhoton', { x, …, wavelength }]       → the id or reason
+ *   Wasm:     wasm_emit_photon(x, …, wavelength)         → the id or −code
  *   case/CLI: { atFrame, type: 'emitNucleon', kind, x, …, dz, spectrum, ke, count }  (task 3.32)
  *   worker:   ['emitNucleon', { kind, x, …, count }]     → the number spawned or the reason
  *   Wasm:     wasm_emit_nucleon(code, x, …, spectrum code, ke, count) → the number or −code
