@@ -892,7 +892,7 @@ pub fn step(st: &mut State);   // characteristic + bremsstrahlung emission
 
     | Item | Size | gzip | Growth since checkpoint 6 |
     | --- | --- | --- | --- |
-    | `src/vendor/wasm-kernel/wasm_kernel_bg.wasm` (sha256 `5ea3f031…`, was `387befda…`) | 815,679 B | 339,476 B | +24,939 B, +11,616 B gzip |
+    | `src/vendor/wasm-kernel/wasm_kernel_bg.wasm` (sha256 `d07917c9…`, was `387befda…`) | 815,679 B | 339,478 B | +24,939 B, +11,618 B gzip |
     | `src/vendor/wasm-kernel/wasm_kernel.js` | 47,568 B | 12,499 B | +686 B, +121 B gzip |
     | `nuclides_full.bin`, `nuclides_full.inc`, `nuclides.inc` | 163,280, 7,472, 36,078 B | 67,280, 2,702, 9,867 B | unchanged |
     | `ionization.inc`, `capture.inc` | 79,619, 12,483 B | 20,126, 3,640 B | unchanged |
@@ -906,11 +906,11 @@ pub fn step(st: &mut State);   // characteristic + bremsstrahlung emission
     | Detailed Nuclide, Ionization, Capture and Stopping JSON sources | 413,376 B total | 83,299 B total | +39,565 B, +9,366 B gzip |
     | `reference/spectra.subatomic.v1.json` | 34,189 B | 4,086 B | unchanged |
     | `reference/xray.subatomic.v1.json` (Xray_Table source) | 10,775 B | 1,397 B | new |
-    | Size_Ceiling totals | Wasm_Build 339,476 B gzip of 2,097,152 B (16.2 %); Lazy_Page_Data 36,872 B gzip of 2,097,152 B (1.8 %) | | no flag |
+    | Size_Ceiling totals | Wasm_Build 339,478 B gzip of 2,097,152 B (16.2 %); Lazy_Page_Data 36,872 B gzip of 2,097,152 B (1.8 %) | | no flag |
 
     The Xray_Table has no page copy, and `nuclidesFull.json` remains the only Lazy_Page_Data file. Neither gzip total exceeds its 2 MiB Size_Ceiling.
   - *File_Size_Gate.* The 101 Phase D codebase files covered after the checkpoint splits comprise 63 code/CSS, 36 test and 2 docs files. None exceeds 150, 300 or 500 lines. The checkpoint split eight flagged files into focused modules: the Radiation aim, palette DOM, toolbar popovers, emitter-beam labels, worker interaction layout, perf latency rows, table build report and stopping-source fetcher. The whole-tree reports return only the unchanged legacy baseline of 12 code, 1 test and 3 docs violations. `.check/`, `.kiro/`, Rust, vendored output and data remain outside the gate. The two pre-existing unstaged `app-button` files recorded at checkpoint 16 are not Phase D work and remain uncommitted.
-  - *Commits.* `9d41707` (kernel, Reference_Tables and Wasm_Build), `e2cdb76` (Electron_Gun, X-ray analysis and File_Size_Gate splits), `1d26e4e` (parity, targets and performance), then this checkpoint docs/spec commit.
+  - *Commits.* `9d41707` (kernel, Reference_Tables and Wasm_Build), `e2cdb76` (Electron_Gun, X-ray analysis and File_Size_Gate splits), `1d26e4e` (parity, targets and performance), `8d088c4` (checkpoint docs/spec), then this reproducible Wasm sync commit.
 
 ### 9. Snapshot v2 and worker commands (Req 5, 17)
 
