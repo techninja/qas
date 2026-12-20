@@ -23,20 +23,18 @@
  * (appToolbarTip.js).
  * @module components/organisms/app-toolbar/appToolbarTemplate
  */
-import { html } from 'hybrids';
-import { toolDef } from '#sim/trapTool.js';
-import { shownItems } from '#utils/toolbarItems.js';
-import { contextGroups } from '#utils/toolbarContexts.js';
-import { itemText } from '#utils/toolbarText.js';
-import { isDocked } from '#utils/toolbarState.js';
-import { PANES_ID, PANES_KEY } from '#utils/toolbarPanes.js';
-import { PALETTE_ID, PLACE_KEY, SOURCE_PALETTE_ID } from '#utils/toolbarPlace.js';
-import { PHOTON_KEY, SOURCE_KEY } from '#utils/toolbarRadiation.js';
-import { MORE_ID, MORE_KEY, tabStops } from './appToolbarOverflow.js';
-import { glyph, item, label, more, slot } from './appToolbarButtons.js';
-import { BRAND_KEY, aboutSheet, brandButton } from './appToolbarBrand.js';
-import { handleTemplate } from './appToolbarChip.js';
-import { TIP_ID } from './appToolbarTip.js';
+import { html } from "hybrids";
+import { toolDef } from "#sim/trapTool.js";
+import { shownItems } from "#utils/toolbarItems.js";
+import { contextGroups } from "#utils/toolbarContexts.js";
+import { itemText } from "#utils/toolbarText.js";
+import { isDocked } from "#utils/toolbarState.js";
+import { MORE_KEY, tabStops } from "./appToolbarOverflow.js";
+import { glyph, item, label, more, slot } from "./appToolbarButtons.js";
+import { BRAND_KEY, brandButton } from "./appToolbarBrand.js";
+import { handleTemplate } from "./appToolbarChip.js";
+import { toolbarPopovers } from "./appToolbarPopovers.js";
+import { TIP_ID } from "./appToolbarTip.js";
 
 /** @typedef {import('./appToolbarButtons.js').Handlers} Handlers */
 /** @typedef {import('#utils/toolbarItems.js').ToolbarItem} ToolbarItem */
@@ -48,12 +46,16 @@ import { TIP_ID } from './appToolbarTip.js';
 export function toolbarTemplate(host, h) {
   const docked = isDocked(host.x);
   const stops = tabStops(host.focusKey, host.overflow);
-  const tab = (/** @type {string} */ k) => (k === stops.row || k === stops.pop ? 0 : -1);
+  const tab = (/** @type {string} */ k) =>
+    k === stops.row || k === stops.pop ? 0 : -1;
   const tool = toolDef(host.tool);
   const button = (/** @type {ToolbarItem} */ it) =>
-    slot(it.key, (it.key === BRAND_KEY ? brandButton : item)(host, it, h, tab(it.key)));
+    slot(
+      it.key,
+      (it.key === BRAND_KEY ? brandButton : item)(host, it, h, tab(it.key)),
+    );
   const { lead, groups, rest } = contextGroups(shownItems(host));
-  const pos = { left: docked ? '50%' : `${host.x}px`, top: `${host.y}px` };
+  const pos = { left: docked ? "50%" : `${host.x}px`, top: `${host.y}px` };
   return html`
     <div
       class="tb"
@@ -83,12 +85,17 @@ export function toolbarTemplate(host, h) {
           onlostpointercapture="${h.dragEnd}"
           onkeydown="${h.handleKey}"
         >
-          ${glyph('handle')}${label(itemText('move'))}
+          ${glyph("handle")}${label(itemText("move"))}
         </button>
         <span class="tb-status" role="status" data-tb-status>
-          <span class="tb-sr">Active tool: </span>${tool ? tool.label : ''}
+          <span class="tb-sr">Active tool: </span>${tool ? tool.label : ""}
         </span>
-        <div class="tb-tools" role="toolbar" aria-label="Sandbox tools" onkeydown="${h.rove}">
+        <div
+          class="tb-tools"
+          role="toolbar"
+          aria-label="Sandbox tools"
+          onkeydown="${h.rove}"
+        >
           ${lead.map(button)}
           ${groups.map(({ ctx, items }, i) =>
             html`
@@ -98,50 +105,18 @@ export function toolbarTemplate(host, h) {
                 aria-label="${ctx.label}"
                 data-ctx="${ctx.key}"
                 data-sep="${i > 0 || lead.length > 0}"
-                style="${{ '--tb-tint': ctx.tint }}"
+                style="${{ "--tb-tint": ctx.tint }}"
               >
                 <span class="tb-ctx-cap" aria-hidden="true">${ctx.label}</span>
                 <div class="tb-ctx-row">${items.map(button)}</div>
               </div>
             `.key(ctx.key),
           )}
-          ${rest.map(button)} ${host.overflow ? more(host, h, tab(MORE_KEY)) : ''}
+          ${rest.map(button)}
+          ${host.overflow ? more(host, h, tab(MORE_KEY)) : ""}
         </div>
       </div>
-      <div
-        class="tb-more"
-        id="${MORE_ID}"
-        data-tb-more
-        role="group"
-        aria-label="More tools"
-        hidden="${host.popover !== MORE_KEY}"
-        onkeydown="${h.rove}"
-      ></div>
-      ${aboutSheet(host)}
-      <div
-        class="tb-panes"
-        id="${PANES_ID}"
-        data-tb-panes
-        role="group"
-        aria-label="Panels menu"
-        hidden="${host.popover !== PANES_KEY}"
-      ></div>
-      <div
-        class="tb-palette"
-        id="${PALETTE_ID}"
-        data-tb-palette
-        role="group"
-        aria-label="Element palette"
-        hidden="${host.popover !== PLACE_KEY}"
-      ></div>
-      <div
-        class="tb-palette tb-src-palette"
-        id="${SOURCE_PALETTE_ID}"
-        data-tb-source
-        role="group"
-        aria-label="Radiation source palette"
-        hidden="${host.popover !== SOURCE_KEY && host.popover !== PHOTON_KEY}"
-      ></div>
+      ${toolbarPopovers(host, h)}
     </div>
     ${handleTemplate(host, h, pos, docked)}
     <div class="tb-tip" id="${TIP_ID}" data-tb-tip role="tooltip" hidden></div>

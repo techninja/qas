@@ -15,27 +15,36 @@
  * palette, `#toolbarSourcePalette`, by the same rule (`TOOL_POPOVERS`).
  * @module utils/toolbarPlace
  */
-import { PHOTON, PLACE, SOURCE } from '#sim/trapToolRegistry.js';
+import { ELECTRON, PHOTON, PLACE, SOURCE } from "#sim/trapToolRegistry.js";
 
 /** The item key, also its popover key. */
 export const PLACE_KEY = PLACE;
 /** Id of the Element_Palette popover (`aria-controls` of the item). */
-export const PALETTE_ID = 'toolbarPalette';
+export const PALETTE_ID = "toolbarPalette";
 /** Id of the Radioactive_Source's palette popover (task 3.13). */
-export const SOURCE_PALETTE_ID = 'toolbarSourcePalette';
+export const SOURCE_PALETTE_ID = "toolbarSourcePalette";
 /** The Tools that open a popover keyed like themselves, and its id. */
-export const TOOL_POPOVERS = Object.freeze({ [PLACE]: PALETTE_ID, [PHOTON]: SOURCE_PALETTE_ID, [SOURCE]: SOURCE_PALETTE_ID });
+export const TOOL_POPOVERS = Object.freeze({
+  [PLACE]: PALETTE_ID,
+  [PHOTON]: SOURCE_PALETTE_ID,
+  [ELECTRON]: SOURCE_PALETTE_ID,
+  [SOURCE]: SOURCE_PALETTE_ID,
+});
 
 /** The popover id of the Tool `key`, or null for a Tool with none. @param {string} key */
 export const toolPopoverId = (key) =>
-  Object.hasOwn(TOOL_POPOVERS, key) ? TOOL_POPOVERS[/** @type {'place' | 'photon' | 'source'} */ (key)] : null;
+  Object.hasOwn(TOOL_POPOVERS, key)
+    ? TOOL_POPOVERS[
+        /** @type {'place' | 'photon' | 'electron' | 'source'} */ (key)
+      ]
+    : null;
 
 /** @type {Readonly<import('./toolbarItems.js').ToolbarItem>} */
 export const PLACE_ITEM = Object.freeze({
   key: PLACE_KEY,
-  kind: 'tool',
-  icon: 'place',
-  label: 'Place atoms: choose an element, then tap empty space',
+  kind: "tool",
+  icon: "place",
+  label: "Place atoms: choose an element, then tap empty space",
 });
 
 /**
@@ -45,6 +54,6 @@ export const PLACE_ITEM = Object.freeze({
  * @param {{ popover: string }} host @param {string} key
  */
 export function toolPopover(host, key) {
-  if (toolPopoverId(key)) host.popover = host.popover === key ? '' : key;
-  else if (toolPopoverId(host.popover)) host.popover = '';
+  if (toolPopoverId(key)) host.popover = host.popover === key ? "" : key;
+  else if (toolPopoverId(host.popover)) host.popover = "";
 }

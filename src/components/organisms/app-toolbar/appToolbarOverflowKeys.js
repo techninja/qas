@@ -29,23 +29,31 @@
  * - `tabStops` gives the roving tab stops of the row and the popover.
  * @module components/organisms/app-toolbar/appToolbarOverflowKeys
  */
-import { TOOLBAR_BUTTONS } from '#utils/toolbarItems.js';
-import { contextOf } from '#utils/toolbarContexts.js';
+import { TOOLBAR_BUTTONS } from "#utils/toolbarItems.js";
+import { contextOf } from "#utils/toolbarContexts.js";
 
 /** Focus key and popover key of the more button. */
-export const MORE_KEY = 'more';
+export const MORE_KEY = "more";
 /** Id of the Toolbar_Overflow popover (`aria-controls` of the more button). */
-export const MORE_ID = 'toolbarMore';
+export const MORE_ID = "toolbarMore";
 
 /** The order controls move into the overflow: the first key moves first. */
 export const OVERFLOW_ORDER = Object.freeze(
-  'labels autohide developer clouds panels panes fullscreen audio clear reset spark cold hot lab step analysis chamber spectrometer geiger photon source brand fit tweezer afm undo'.split(
-    ' ',
+  "labels autohide developer clouds panels panes fullscreen audio clear reset spark cold hot lab step analysis chamber spectrometer geiger photon electron source brand fit tweezer afm undo".split(
+    " ",
   ),
 );
 
 /** The Tools that may move into the overflow, last of all (tasks 30.1, subatomic 3.13). */
-export const LOOSE_TOOLS = Object.freeze(['photon', 'spectrometer', 'geiger', 'source', 'tweezer', 'afm']);
+export const LOOSE_TOOLS = Object.freeze([
+  "photon",
+  "electron",
+  "spectrometer",
+  "geiger",
+  "source",
+  "tweezer",
+  "afm",
+]);
 
 /** @typedef {{ key: string, kind?: string, sep?: boolean }} RowItem */
 /**
@@ -56,11 +64,13 @@ export const LOOSE_TOOLS = Object.freeze(['photon', 'spectrometer', 'geiger', 's
  */
 
 /** Pause and the Tools but LOOSE_TOOLS stay on the row (design § 22, §30). @param {RowItem} it */
-const pinned = (it) => (it.kind === 'tool' && !LOOSE_TOOLS.includes(it.key)) || it.key === 'pause';
+const pinned = (it) =>
+  (it.kind === "tool" && !LOOSE_TOOLS.includes(it.key)) || it.key === "pause";
 
 /** A context control ranks after every other control. @param {string} key */
 const rank = (key) =>
-  OVERFLOW_ORDER.indexOf(key) + (contextOf(key) || key === 'brand' ? OVERFLOW_ORDER.length + 1 : 0);
+  OVERFLOW_ORDER.indexOf(key) +
+  (contextOf(key) || key === "brand" ? OVERFLOW_ORDER.length + 1 : 0);
 
 /**
  * Width of a bar holding `row`, plus the more button (a new group) when `more`.
@@ -83,7 +93,9 @@ export function rowWidth(row, more, m) {
  */
 export function overflowKeys(items, m) {
   if (rowWidth(items, false, m) <= m.avail) return [];
-  const order = items.filter((it) => !pinned(it)).sort((a, b) => rank(a.key) - rank(b.key));
+  const order = items
+    .filter((it) => !pinned(it))
+    .sort((a, b) => rank(a.key) - rank(b.key));
   const out = new Set();
   for (const it of order) {
     out.add(it.key);
@@ -108,12 +120,14 @@ export function overflowKeys(items, m) {
  * @returns {{ row: string, pop: string }}
  */
 export function tabStops(focusKey, overflow) {
-  const over = overflow ? overflow.split(' ') : [];
-  const row = TOOLBAR_BUTTONS.map((b) => b.key).filter((k) => !over.includes(k));
+  const over = overflow ? overflow.split(" ") : [];
+  const row = TOOLBAR_BUTTONS.map((b) => b.key).filter(
+    (k) => !over.includes(k),
+  );
   if (over.length) row.push(MORE_KEY);
   const overKey = over.includes(focusKey) ? MORE_KEY : row[0];
   return {
     row: row.includes(focusKey) ? focusKey : overKey,
-    pop: over.includes(focusKey) ? focusKey : (over[0] ?? ''),
+    pop: over.includes(focusKey) ? focusKey : (over[0] ?? ""),
   };
 }

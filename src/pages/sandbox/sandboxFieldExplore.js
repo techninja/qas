@@ -17,6 +17,7 @@
  * @module pages/sandbox/sandboxFieldExplore
  */
 import {
+  ELECTRON,
   ERASE,
   EXPLORE,
   GEIGER,
@@ -25,17 +26,18 @@ import {
   SLINGSHOT,
   SOURCE,
   SPECTROMETER,
-} from '#sim/trapToolRegistry.js';
+} from "#sim/trapToolRegistry.js";
 import {
   SECONDARY_BUTTON,
   newGesture,
-} from '#pages/sandbox/sandboxFieldGesture.js';
-import { classifyDown } from '#pages/sandbox/sandboxFieldRouteCamera.js';
+} from "#pages/sandbox/sandboxFieldGesture.js";
+import { classifyDown } from "#pages/sandbox/sandboxFieldRouteCamera.js";
 import {
   EMIT,
+  EMIT_ELECTRON,
   EMIT_PHOTON,
   MEASURE_SPECTRUM,
-} from '#pages/sandbox/sandboxFieldRadiation.js';
+} from "#pages/sandbox/sandboxFieldRadiation.js";
 
 /**
  * The Tools under which a lone press on an atom pans and a tap selects: the
@@ -68,26 +70,31 @@ export const PAN_TOOLS = Object.freeze([EXPLORE, PLACE, ERASE, GEIGER]);
 export function downGesture(gestures, hit, p, button, toolId, t) {
   const aim = button === SECONDARY_BUTTON || toolId === SLINGSHOT;
   const arb = classifyDown(gestures, !!hit, t);
-  const explore = arb === 'tool' && PAN_TOOLS.includes(toolId) && !aim;
+  const explore = arb === "tool" && PAN_TOOLS.includes(toolId) && !aim;
   const emit =
-    arb !== 'camera' &&
-    (toolId === SOURCE || toolId === PHOTON || toolId === SPECTROMETER) &&
+    arb !== "camera" &&
+    (toolId === SOURCE ||
+      toolId === PHOTON ||
+      toolId === ELECTRON ||
+      toolId === SPECTROMETER) &&
     !aim; // on empty space too
   const intent =
     toolId === PHOTON && emit
       ? EMIT_PHOTON
-      : toolId === SPECTROMETER && emit
-        ? MEASURE_SPECTRUM
-        : emit
-          ? EMIT
-          : aim
-            ? 'aim'
-            : 'grab';
-  const g = newGesture(arb === 'tool' && hit ? hit.id : -1, p, intent, t);
-  if (explore) g.mode = 'camera'; // the atom stays: a tap on it selects (Req 38.12)
-  if (emit) g.mode = 'press'; // a tap places a source, a drag aims its beam
-  g.tap = arb !== 'camera';
-  return { kind: explore ? 'pan' : emit ? 'tool' : arb, g };
+      : toolId === ELECTRON && emit
+        ? EMIT_ELECTRON
+        : toolId === SPECTROMETER && emit
+          ? MEASURE_SPECTRUM
+          : emit
+            ? EMIT
+            : aim
+              ? "aim"
+              : "grab";
+  const g = newGesture(arb === "tool" && hit ? hit.id : -1, p, intent, t);
+  if (explore) g.mode = "camera"; // the atom stays: a tap on it selects (Req 38.12)
+  if (emit) g.mode = "press"; // a tap places a source, a drag aims its beam
+  g.tap = arb !== "camera";
+  return { kind: explore ? "pan" : emit ? "tool" : arb, g };
 }
 
 /**

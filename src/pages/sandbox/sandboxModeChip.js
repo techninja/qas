@@ -26,32 +26,45 @@
  *   source changed), and RADIATION_GATE_EVENT (the layer turned on or off).
  * @module pages/sandbox/sandboxModeChip
  */
-import '#atoms/app-icon/app-icon.js';
-import { modeChipFace } from '#utils/modeChip.js';
-import { pointerTrapTool } from '#pages/sandbox/sandboxFieldPointer.js';
-import { PALETTE_EVENT, armed } from '#pages/sandbox/sandboxPalette.js';
-import { SOURCE_EVENT, armedSource } from '#pages/sandbox/sandboxFieldRadiationSource.js';
-import { PHOTON_WAVELENGTH_EVENT, photonWavelength } from '#pages/sandbox/sandboxFieldRadiationPhoton.js';
-import { RADIATION_GATE_EVENT, radiationWhy } from '#pages/sandbox/sandboxFieldRadiationGate.js';
+import "#atoms/app-icon/app-icon.js";
+import { modeChipFace } from "#utils/modeChip.js";
+import { pointerTrapTool } from "#pages/sandbox/sandboxFieldPointer.js";
+import { PALETTE_EVENT, armed } from "#pages/sandbox/sandboxPalette.js";
+import {
+  SOURCE_EVENT,
+  armedSource,
+} from "#pages/sandbox/sandboxFieldRadiationSource.js";
+import {
+  PHOTON_WAVELENGTH_EVENT,
+  photonWavelength,
+} from "#pages/sandbox/sandboxFieldRadiationPhoton.js";
+import {
+  ELECTRON_ENERGY_EVENT,
+  electronEnergy,
+} from "#pages/sandbox/sandboxFieldRadiationElectron.js";
+import {
+  RADIATION_GATE_EVENT,
+  radiationWhy,
+} from "#pages/sandbox/sandboxFieldRadiationGate.js";
 
 /** Id of the Mode_Chip element. */
-export const MODE_CHIP_ID = 'modeChip';
+export const MODE_CHIP_ID = "modeChip";
 
 /** The chip: under the docked bar, ending 4 px left of its axis, never a pointer target. */
 const CHIP_CSS =
-  'position:absolute;top:4.5rem;left:50%;translate:calc(-100% - 0.25rem) 0;pointer-events:none';
+  "position:absolute;top:4.5rem;left:50%;translate:calc(-100% - 0.25rem) 0;pointer-events:none";
 /** The pill: the face's icon and text in its tint, on the bar's dark glass. */
 const PILL_CSS = [
-  'align-items:center;gap:0.375rem;padding:0.25rem 0.75rem 0.25rem 0.5rem',
-  'border:1px solid currentcolor;border-radius:999px;background:rgb(2 6 23 / 85%)',
-  'box-shadow:0 4px 12px rgb(0 0 0 / 35%);font:600 13px/1.5 system-ui,sans-serif',
-  'white-space:nowrap;pointer-events:none',
-].join(';');
+  "align-items:center;gap:0.375rem;padding:0.25rem 0.75rem 0.25rem 0.5rem",
+  "border:1px solid currentcolor;border-radius:999px;background:rgb(2 6 23 / 85%)",
+  "box-shadow:0 4px 12px rgb(0 0 0 / 35%);font:600 13px/1.5 system-ui,sans-serif",
+  "white-space:nowrap;pointer-events:none",
+].join(";");
 
 /** The property, not the attribute: app-icon reads `name` when it connects. @param {Document} doc @param {string} name */
 function icon(doc, name) {
-  const i = Object.assign(doc.createElement('app-icon'), { name });
-  i.setAttribute('aria-hidden', 'true');
+  const i = Object.assign(doc.createElement("app-icon"), { name });
+  i.setAttribute("aria-hidden", "true");
   return i;
 }
 
@@ -63,11 +76,12 @@ export function renderModeChip(chip, f) {
   const pill = /** @type {HTMLElement} */ (chip.firstElementChild);
   const [glyph, text] = /** @type {[any, HTMLElement]} */ ([...pill.children]);
   pill.hidden = !f.shown;
-  pill.style.display = f.shown ? 'flex' : 'none';
+  pill.style.display = f.shown ? "flex" : "none";
   pill.style.color = f.tint;
   if (text.textContent !== f.text) text.textContent = f.text;
   // app-icon resolves its glyph once, on connect: a new name needs a new element.
-  if (f.icon && glyph.name !== f.icon) glyph.replaceWith(icon(chip.ownerDocument, f.icon));
+  if (f.icon && glyph.name !== f.icon)
+    glyph.replaceWith(icon(chip.ownerDocument, f.icon));
 }
 
 /**
@@ -76,20 +90,25 @@ export function renderModeChip(chip, f) {
  * @param {Document} [doc] @param {HTMLElement | null} [mount]
  * @returns {HTMLElement | null} the chip, or null with no mount
  */
-export function mountModeChip(doc = document, mount = doc.getElementById('toolbarMount')) {
+export function mountModeChip(
+  doc = document,
+  mount = doc.getElementById("toolbarMount"),
+) {
   if (!mount) {
-    console.warn('[qas] mountModeChip: no #toolbarMount');
+    console.warn("[qas] mountModeChip: no #toolbarMount");
     return null;
   }
   let chip = doc.getElementById(MODE_CHIP_ID);
   if (!chip) {
-    chip = Object.assign(doc.createElement('div'), { id: MODE_CHIP_ID });
-    chip.setAttribute('role', 'status');
-    chip.setAttribute('aria-live', 'polite');
+    chip = Object.assign(doc.createElement("div"), { id: MODE_CHIP_ID });
+    chip.setAttribute("role", "status");
+    chip.setAttribute("aria-live", "polite");
     chip.style.cssText = CHIP_CSS;
-    const pill = Object.assign(doc.createElement('span'), { className: 'mode-chip-pill' });
+    const pill = Object.assign(doc.createElement("span"), {
+      className: "mode-chip-pill",
+    });
     pill.style.cssText = PILL_CSS;
-    pill.append(icon(doc, 'place'), doc.createElement('span'));
+    pill.append(icon(doc, "place"), doc.createElement("span"));
     chip.append(pill);
     mount.prepend(chip);
   }
@@ -98,11 +117,22 @@ export function mountModeChip(doc = document, mount = doc.getElementById('toolba
   const rad = () => ({
     source: armedSource().mode ?? armedSource().glyph,
     photon: `${photonWavelength()} nm`,
+    electron: `${electronEnergy()} keV`,
     layerOn: !radiationWhy(),
   });
   const render = () =>
-    renderModeChip(el, modeChipFace(pointerTrapTool().tool().id, armed().symbol, rad()));
-  for (const ev of ['toolchange', PALETTE_EVENT, SOURCE_EVENT, PHOTON_WAVELENGTH_EVENT, RADIATION_GATE_EVENT])
+    renderModeChip(
+      el,
+      modeChipFace(pointerTrapTool().tool().id, armed().symbol, rad()),
+    );
+  for (const ev of [
+    "toolchange",
+    PALETTE_EVENT,
+    SOURCE_EVENT,
+    PHOTON_WAVELENGTH_EVENT,
+    ELECTRON_ENERGY_EVENT,
+    RADIATION_GATE_EVENT,
+  ])
     doc.addEventListener(ev, render);
   render();
   return chip;

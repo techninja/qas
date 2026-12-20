@@ -28,64 +28,80 @@
  * the toggle with it.
  * @module utils/toolbarRadiation
  */
-import { GEIGER, PHOTON, SOURCE, SPECTROMETER } from '#sim/trapToolRegistry.js';
+import {
+  ELECTRON,
+  GEIGER,
+  PHOTON,
+  SOURCE,
+  SPECTROMETER,
+} from "#sim/trapToolRegistry.js";
 /** @typedef {import('./toolbarItems.js').ToolbarItem} ToolbarItem */
 /** @typedef {import('./toolbarItems.js').ItemFace} ItemFace */
 /** The item keys: the two Tool ids and the view toggle. */
 export const PHOTON_KEY = PHOTON;
+export const ELECTRON_KEY = ELECTRON;
 export const SOURCE_KEY = SOURCE;
 export const GEIGER_KEY = GEIGER;
 export const SPECTROMETER_KEY = SPECTROMETER;
-export const CHAMBER_KEY = 'chamber';
-export const ANALYSIS_KEY = 'analysis';
+export const CHAMBER_KEY = "chamber";
+export const ANALYSIS_KEY = "analysis";
 
 /** @type {Readonly<ToolbarItem>} */
 export const PHOTON_ITEM = Object.freeze({
   key: PHOTON_KEY,
-  kind: 'tool',
-  icon: 'photon',
+  kind: "tool",
+  icon: "photon",
   label:
-    'Photon source: choose a wavelength, tap for a lamp photon or drag to aim a laser photon',
+    "Photon source: choose a wavelength, tap for a lamp photon or drag to aim a laser photon",
+});
+/** @type {Readonly<ToolbarItem>} */
+export const ELECTRON_ITEM = Object.freeze({
+  key: ELECTRON_KEY,
+  kind: "tool",
+  icon: "electron",
+  label:
+    "Electron gun: choose a kinetic energy, tap to fire right or drag to aim the beam",
 });
 /** @type {Readonly<ToolbarItem>} */
 export const SOURCE_ITEM = Object.freeze({
   key: SOURCE_KEY,
-  kind: 'tool',
-  icon: 'source',
+  kind: "tool",
+  icon: "source",
   label:
-    'Radioactive source: pick α, β or γ, neutrons or a proton beam, tap to place it, drag to aim a beam',
+    "Radioactive source: pick α, β or γ, neutrons or a proton beam, tap to place it, drag to aim a beam",
 });
 /** @type {Readonly<ToolbarItem>} */
 export const GEIGER_ITEM = Object.freeze({
   key: GEIGER_KEY,
-  kind: 'tool',
-  icon: 'geiger',
-  label: 'Geiger counter: tap to place a detector and read its count rate',
+  kind: "tool",
+  icon: "geiger",
+  label: "Geiger counter: tap to place a detector and read its count rate",
 });
 /** @type {Readonly<ToolbarItem>} */
 export const SPECTROMETER_ITEM = Object.freeze({
   key: SPECTROMETER_KEY,
-  kind: 'tool',
-  icon: 'spectrometer',
-  label: 'Spectrometer: tap for the whole scene or drag to select a region',
+  kind: "tool",
+  icon: "spectrometer",
+  label: "Spectrometer: tap for the whole scene or drag to select a region",
 });
 /** @type {Readonly<ToolbarItem>} */
 export const CHAMBER_ITEM = Object.freeze({
   key: CHAMBER_KEY,
-  kind: 'toggle',
-  icon: 'chamber',
-  label: 'Cloud chamber view: show only the particle tracks',
+  kind: "toggle",
+  icon: "chamber",
+  label: "Cloud chamber view: show only the particle tracks",
 });
 /** @type {Readonly<ToolbarItem>} */
 export const ANALYSIS_ITEM = Object.freeze({
   key: ANALYSIS_KEY,
-  kind: 'toggle',
-  icon: 'analysis',
-  label: 'Radiation analysis panel: energy, detector, tracks and spectrum',
+  kind: "toggle",
+  icon: "analysis",
+  label: "Radiation analysis panel: energy, detector, tracks and spectrum",
 });
 /** The Radiation context's items in Toolbar order. @type {readonly ToolbarItem[]} */
 export const RADIATION_ITEMS = Object.freeze([
   PHOTON_ITEM,
+  ELECTRON_ITEM,
   SOURCE_ITEM,
   GEIGER_ITEM,
   SPECTROMETER_ITEM,
@@ -97,8 +113,8 @@ export const isRadiationKey = (key) =>
   RADIATION_ITEMS.some((it) => it.key === key);
 /** The toggles' ToolbarView flags: each is pressed while its flag is on. */
 const PRESSED = Object.freeze({
-  [CHAMBER_KEY]: 'cloudChamber',
-  [ANALYSIS_KEY]: 'analysisOpen',
+  [CHAMBER_KEY]: "cloudChamber",
+  [ANALYSIS_KEY]: "analysisOpen",
 });
 /**
  * The face `f` of the item `key` with the Radiation state of `v` applied:

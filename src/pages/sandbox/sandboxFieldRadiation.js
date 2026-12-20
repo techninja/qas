@@ -25,21 +25,30 @@
  *   picked track selects nothing.
  * @module pages/sandbox/sandboxFieldRadiation
  */
-import { GEIGER, PHOTON, SOURCE, SPECTROMETER } from '#sim/trapToolRegistry.js';
+import {
+  ELECTRON,
+  GEIGER,
+  PHOTON,
+  SOURCE,
+  SPECTROMETER,
+} from "#sim/trapToolRegistry.js";
 
 /** The Radiation Tools, in Toolbar order. */
 export const RADIATION_TOOLS = Object.freeze([
   PHOTON,
+  ELECTRON,
   SOURCE,
   GEIGER,
   SPECTROMETER,
 ]);
 /** The press intent of the Radioactive_Source: a drag aims its beam. */
-export const EMIT = 'emit';
+export const EMIT = "emit";
 /** The press intent of the Photon_Source: a drag aims its laser. */
-export const EMIT_PHOTON = 'emitPhoton';
+export const EMIT_PHOTON = "emitPhoton";
+/** The press intent of the Electron_Gun: a drag aims its electron beam. */
+export const EMIT_ELECTRON = "emitElectron";
 /** The press intent of the Spectrometer: a drag selects its region. */
-export const MEASURE_SPECTRUM = 'measureSpectrum';
+export const MEASURE_SPECTRUM = "measureSpectrum";
 
 /** True for a Radiation Tool. @param {unknown} toolId */
 export const isRadiationTool = (toolId) =>
@@ -96,13 +105,16 @@ export function emitAim(sling, emit) {
   return {
     begin(id, ids, p, intent) {
       on =
-        intent === EMIT || intent === EMIT_PHOTON || intent === MEASURE_SPECTRUM
+        intent === EMIT ||
+        intent === EMIT_PHOTON ||
+        intent === EMIT_ELECTRON ||
+        intent === MEASURE_SPECTRUM
           ? emit
           : sling;
       on.begin(id, ids, p, intent);
     },
     move: (id, p) => on?.move(id, p),
-    release: (id) => end('release', id),
-    cancel: (id) => end('cancel', id),
+    release: (id) => end("release", id),
+    cancel: (id) => end("cancel", id),
   };
 }

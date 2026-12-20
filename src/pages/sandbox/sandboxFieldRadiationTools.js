@@ -19,27 +19,34 @@
  * `sandboxFieldRadiationBind.js`.
  * @module pages/sandbox/sandboxFieldRadiationTools
  */
-import { bridge } from '#sim/wasmBridgeState.js';
-import { GEIGER, PHOTON, SOURCE, SPECTROMETER } from '#sim/trapToolRegistry.js';
-import { DRAG_THRESHOLD_PX } from '#pages/sandbox/sandboxFieldGesture.js';
+import { bridge } from "#sim/wasmBridgeState.js";
 import {
-  EMIT_PHOTON,
-  MEASURE_SPECTRUM,
-} from '#pages/sandbox/sandboxFieldRadiation.js';
-import { photonWavelength } from '#pages/sandbox/sandboxFieldRadiationPhoton.js';
-import { createSpectrometer } from '#pages/sandbox/sandboxFieldSpectrometer.js';
-import { PICK_RADIUS_PX } from '#pages/sandbox/sandboxFieldPointerGeom.js';
+  ELECTRON,
+  GEIGER,
+  PHOTON,
+  SOURCE,
+  SPECTROMETER,
+} from "#sim/trapToolRegistry.js";
+import { createRadiationAim } from "#pages/sandbox/sandboxFieldRadiationAim.js";
+import { photonWavelength } from "#pages/sandbox/sandboxFieldRadiationPhoton.js";
+import { electronEnergy } from "#pages/sandbox/sandboxFieldRadiationElectron.js";
+import {
+  electronEmission,
+  photonEmission,
+} from "#pages/sandbox/sandboxFieldRadiationEmit.js";
+import { createSpectrometer } from "#pages/sandbox/sandboxFieldSpectrometer.js";
+import { PICK_RADIUS_PX } from "#pages/sandbox/sandboxFieldPointerGeom.js";
 import {
   RADIATION_PAGE,
   sourceNear,
-} from '#pages/sandbox/sandboxFieldRadiationToolPage.js';
-import * as src from '#pages/sandbox/sandboxFieldRadiationSource.js';
-export { sourceNear } from '#pages/sandbox/sandboxFieldRadiationToolPage.js';
+} from "#pages/sandbox/sandboxFieldRadiationToolPage.js";
+import * as src from "#pages/sandbox/sandboxFieldRadiationSource.js";
+export { sourceNear } from "#pages/sandbox/sandboxFieldRadiationToolPage.js";
 import {
   inGeiger,
   placeGeiger,
   removeGeiger,
-} from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
+} from "#pages/sandbox/sandboxFieldRadiationGeiger.js";
 
 /** @typedef {import('#pages/sandbox/sandboxFieldRadiationToolPage.js').Pt} Pt */
 /** @typedef {import('#pages/sandbox/sandboxFieldRadiationToolPage.js').SlabPoint} SlabPoint */
@@ -53,25 +60,24 @@ import {
 export function createRadiationTools(
   toSlab,
   page = RADIATION_PAGE,
-  sendPhoton = (args) => bridge.client?.send('emitPhoton', args),
+  sendPhoton = (args) => bridge.client?.send("emitPhoton", args),
   openSpectrum,
+  sendElectron = (args) => bridge.client?.send("emitElectron", args),
 ) {
   const emitPhoton = (at, dir) =>
-    sendPhoton({
-      x: at.x,
-      y: at.y,
-      z: at.z,
-      dx: dir?.[0] ?? 0,
-      dy: dir?.[1] ?? 0,
-      dz: dir?.[2] ?? 0,
-      wavelength: photonWavelength(),
-    });
+    sendPhoton(photonEmission(at, dir, photonWavelength()));
+  const emitElectron = (at, dir = [1, 0, 0]) =>
+    sendElectron(electronEmission(at, dir, electronEnergy()));
   const spectrometer = createSpectrometer(toSlab, page.layerOn, openSpectrum);
   /** @type {(toolId: string, p: Pt) => boolean} */
   const tap = (toolId, p) => {
     if (!page.layerOn()) return false;
     if (toolId === PHOTON) {
       emitPhoton(toSlab(p), null); // zero direction: keyed isotropic lamp
+      return true;
+    }
+    if (toolId === ELECTRON) {
+      emitElectron(toSlab(p)); // accessible tap: a +x beam
       return true;
     }
     if (toolId === SPECTROMETER) return spectrometer.tap();
@@ -87,44 +93,12 @@ export function createRadiationTools(
     else src.placeSource(toSlab(p), null, page.frame());
     return true;
   };
-  let [photonAim, spectrumAim] = [false, false];
-  const aim = {
-    begin: (
-      /** @type {unknown} */ _id,
-      /** @type {unknown} */ _ids,
-      /** @type {Pt} */ p,
-      intent,
-    ) => {
-      photonAim = intent === EMIT_PHOTON;
-      spectrumAim = intent === MEASURE_SPECTRUM;
-      if (spectrumAim) spectrometer.begin(p);
-      else
-        src.setSourceAim(page.layerOn() ? { p0: { ...p }, p: { ...p } } : null);
-    },
-    move(/** @type {unknown} */ _id, /** @type {Pt} */ p) {
-      if (spectrumAim) spectrometer.move(p);
-      else {
-        const a = src.sourceAim();
-        if (a) a.p = { ...p };
-      }
-    },
-    release() {
-      if (spectrumAim) return void spectrometer.release();
-      const a = src.sourceAim();
-      src.setSourceAim(null);
-      if (!a || !page.layerOn()) return;
-      const [dx, dy] = [a.p.x - a.p0.x, a.p.y - a.p0.y];
-      const len = Math.hypot(dx, dy);
-      /** @type {[number, number, number] | null} */
-      const dir = len > DRAG_THRESHOLD_PX ? [dx / len, dy / len, 0] : null;
-      const at = toSlab(a.p0);
-      if (photonAim) emitPhoton(at, dir);
-      else src.placeSource(at, dir, page.frame());
-    },
-    cancel() {
-      src.setSourceAim(null);
-      spectrometer.cancel();
-    },
-  };
+  const aim = createRadiationAim(
+    toSlab,
+    page,
+    emitPhoton,
+    emitElectron,
+    spectrometer,
+  );
   return { tap, aim };
 }

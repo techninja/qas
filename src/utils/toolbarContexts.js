@@ -29,41 +29,42 @@
 export const CONTEXTS = Object.freeze(
   [
     {
-      key: 'explore',
-      label: 'Explore',
-      tint: '#60a5fa',
-      items: ['explore', 'fit'],
+      key: "explore",
+      label: "Explore",
+      tint: "#60a5fa",
+      items: ["explore", "fit"],
     },
     {
-      key: 'pushpull',
-      label: 'Push/pull',
-      tint: '#fb923c',
-      items: ['tweezer', 'afm', 'hand', 'slingshot'],
+      key: "pushpull",
+      label: "Push/pull",
+      tint: "#fb923c",
+      items: ["tweezer", "afm", "hand", "slingshot"],
     },
     {
-      key: 'build',
-      label: 'Build',
-      tint: '#34d399',
-      items: ['place', 'erase', 'undo'],
+      key: "build",
+      label: "Build",
+      tint: "#34d399",
+      items: ["place", "erase", "undo"],
     },
     {
-      key: 'radiation',
-      label: 'Radiation',
-      tint: '#facc15',
+      key: "radiation",
+      label: "Radiation",
+      tint: "#facc15",
       items: [
-        'photon',
-        'source',
-        'geiger',
-        'spectrometer',
-        'chamber',
-        'analysis',
+        "photon",
+        "electron",
+        "source",
+        "geiger",
+        "spectrometer",
+        "chamber",
+        "analysis",
       ],
     },
   ].map((c) => Object.freeze({ ...c, items: Object.freeze(c.items) })),
 );
 
 /** The items drawn before the context groups: the Brand_Button. */
-export const LEAD_KEYS = Object.freeze(['brand']);
+export const LEAD_KEYS = Object.freeze(["brand"]);
 
 /** @param {string} key */
 const isLead = (key) => LEAD_KEYS.includes(key);
