@@ -97,9 +97,9 @@ jobs:
 
   browser-wasm:
     name: Wasm build and browser tests
-    # Binaryen's wasm-opt output differs by host architecture. The committed
-    # bundle was produced on ARM64; keep the reproducibility gate on Linux ARM64.
-    runs-on: ubuntu-24.04-arm
+    # Binaryen's wasm-opt output differs by host OS. The committed bundle was
+    # produced on macOS ARM64; keep the byte-reproducibility gate there.
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -115,7 +115,7 @@ jobs:
             ~/.cargo/bin/wasm-pack
             ~/.cargo/registry
             ~/.cargo/git
-            ~/.cache/ms-playwright
+            ~/Library/Caches/ms-playwright
             wasm-kernel/target
           key: ${{ runner.os }}-${{ runner.arch }}-browser-final-${{ hashFiles('package-lock.json', 'wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.lock') }}
           restore-keys: |
@@ -126,7 +126,7 @@ jobs:
         run: |
           rustup target add wasm32-unknown-unknown
           cargo install wasm-pack --locked --version 0.15.1
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - run: npm run check:browser
 
   rust-focused:
