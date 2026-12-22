@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { main } from '../check.js';
@@ -78,8 +78,9 @@ test("check main appends this run's target results to the history", async () => 
 test('check main ignores a validate.json left over from an earlier run', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'qas-hist-'));
   try {
-    writeFileSync(join(dir, 'validate.json'), JSON.stringify(DOC));
-    await new Promise((r) => setTimeout(r, 20));
+    const validateJson = join(dir, 'validate.json');
+    writeFileSync(validateJson, JSON.stringify(DOC));
+    utimesSync(validateJson, new Date(0), new Date(0));
     assert.equal(await runCheck(dir, { writeDoc: false }), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });

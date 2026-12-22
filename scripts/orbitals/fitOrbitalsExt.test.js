@@ -1,9 +1,9 @@
 /**
  * Orbital_Fit_Builder extension (subatomic-expansion task 11.9; Req 29.3,
- * 29.5, 29.7): fresh fits reproduce the committed extension modules number
- * for number (the n* = 4.2 s shape, the five Density_Mode fits, and the n* =
- * 4.2 p_z by EM and Adam, the seeded path); every extension fit is within the
- * Orbital_Fit_Bound, with the worst of each family as stored and no form that
+ * 29.5, 29.7): fresh fits reproduce the committed extension modules within
+ * a last-place coefficient tolerance (the n* = 4.2 s shape, the five
+ * Density_Mode fits, and the n* = 4.2 p_z by EM and Adam, the seeded path);
+ * every extension fit is within the Orbital_Fit_Bound, with the worst of each family as stored and no form that
  * `orbitalFits.js` already has; every valence subshell of Z 1–118 in every
  * charge state has a shape; and the new shapes scaled to the lightest and the
  * heaviest element that uses them, in pm, keep their stored error against
@@ -25,6 +25,7 @@ import { GAUSS_STRIDE, transformMixture } from '#sim/splat/orbitalMixture.js';
 import { FIT_GRID, SHAPE_DIGITS, buildDensity, target } from './build.js';
 import { roundMixture } from './emit.js';
 import { EXT_DENSITY } from './extModules.js';
+import { assertFitCoefficients } from './fitAssertions.js';
 import { mixtureError } from './fitShape.js';
 import { sample, sphereGrid } from './grid.js';
 import { HYBRID_ROTATIONS, fitPz, sShape } from './shapes.js';
@@ -36,14 +37,18 @@ const family = (/** @type {string} */ f) =>
 /** The shape of n* and form, committed or extension. @param {number} ns @param {string} form */
 const shape = (ns, form) => ORBITAL_SHAPES[ns]?.[form] ?? ORBITAL_SHAPES_EXT[ns]?.[form];
 
-test('the n* = 4.2 s shape and the He, Li, Be, B and Ne Density_Mode fits rebuild exactly', () => {
-  assert.deepEqual(roundMixture(sShape(4.2), SHAPE_DIGITS, 1), ORBITAL_SHAPES_EXT[4.2].s.g);
+test('the n* = 4.2 s shape and the He, Li, Be, B and Ne Density_Mode fits rebuild within rounding tolerance', () => {
+  assertFitCoefficients(
+    roundMixture(sShape(4.2), SHAPE_DIGITS, 1),
+    ORBITAL_SHAPES_EXT[4.2].s.g,
+    'n* = 4.2 s',
+  );
   assert.deepEqual(Object.keys(DENSITY_FITS_EXT), Object.keys(DISPLAY_ELEMENTS));
   for (const [sym, Z] of Object.entries(EXT_DENSITY)) {
     assert.equal(Z, DISPLAY_ELEMENTS[sym].Z, `${sym} Z`);
     const d = buildDensity(sym, Z);
-    assert.deepEqual(d.w, DENSITY_FITS_EXT[sym].w, `${sym} weights`);
-    assert.deepEqual(d.sigma, DENSITY_FITS_EXT[sym].sigma, `${sym} widths`);
+    assertFitCoefficients(d.w, DENSITY_FITS_EXT[sym].w, `${sym} weights`);
+    assertFitCoefficients(d.sigma, DENSITY_FITS_EXT[sym].sigma, `${sym} widths`);
     assert.equal(Number(d.error.toFixed(4)), DENSITY_FITS_EXT[sym].error, `${sym} error`);
     const valence = valenceShell(Z, 0).reduce((t, s) => t + s.e, 0);
     assert.equal(DENSITY_FITS_EXT[sym].valence, valence, `${sym} valence`);
@@ -52,9 +57,9 @@ test('the n* = 4.2 s shape and the He, Li, Be, B and Ne Density_Mode fits rebuil
   }
 });
 
-test('the seeded EM + Adam fit of n* = 4.2 p_z rebuilds exactly', () => {
+test('the seeded EM + Adam fit of n* = 4.2 p_z rebuilds within rounding tolerance', () => {
   const pz = roundMixture(fitPz(4.2, sphereGrid(4.2, FIT_GRID)), SHAPE_DIGITS, 1);
-  assert.deepEqual(pz, ORBITAL_SHAPES_EXT[4.2].pz.g);
+  assertFitCoefficients(pz, ORBITAL_SHAPES_EXT[4.2].pz.g, 'n* = 4.2 p_z');
 });
 
 test('every extension fit is within the bound, new, and the worst of its family as stored', () => {

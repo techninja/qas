@@ -1,9 +1,9 @@
 /**
  * Orbital_Fit_Builder (canvas-first-ui task 21.1; Req 30.3, 30.5, 30.6):
- * fresh fits reproduce the committed modules number for number (the 1s
- * shape, three Density_Mode fits, and the n* = 2 p_z by EM and Adam, the
- * seeded path), and every element's mixtures in pm, checked against the
- * analytic |ψ|² of its own Slater Z_eff, keep the error at the stored value
+ * fresh fits reproduce the committed modules within a last-place coefficient
+ * tolerance (the 1s shape, three Density_Mode fits, and the n* = 2 p_z by
+ * EM and Adam, the seeded path), and every element's mixtures in pm, checked
+ * against the analytic |ψ|² of its own Slater Z_eff, keep the error at the stored value
  * and under the Orbital_Fit_Bound. The full byte-for-byte check of every
  * module is `node scripts/orbitals/fitOrbitals.js --check`.
  */
@@ -16,6 +16,7 @@ import { DENSITY_FITS, ORBITAL_FIT_BOUND, ORBITAL_SHAPES } from '#sim/splat/orbi
 import { HYBRIDS, hybridFit, orbitalFit, shellUnit } from '#sim/splat/orbitalFitLookup.js';
 import { FIT_GRID, SHAPE_DIGITS, buildDensity, target } from './build.js';
 import { roundMixture } from './emit.js';
+import { assertFitCoefficients } from './fitAssertions.js';
 import { mixtureError } from './fitShape.js';
 import { sample, sphereGrid } from './grid.js';
 import { HYBRID_ROTATIONS, fitPz, sShape } from './shapes.js';
@@ -38,19 +39,23 @@ const pmDensity =
   (psi, u) => (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) =>
     psi(x / u, y / u, z / u) ** 2 / u ** 3;
 
-test('the 1s shape and the O, Fe and I Density_Mode fits rebuild exactly', () => {
-  assert.deepEqual(roundMixture(sShape(1), SHAPE_DIGITS, 1), Array.from(ORBITAL_SHAPES[1].s.g));
+test('the 1s shape and the O, Fe and I Density_Mode fits rebuild within rounding tolerance', () => {
+  assertFitCoefficients(
+    roundMixture(sShape(1), SHAPE_DIGITS, 1),
+    Array.from(ORBITAL_SHAPES[1].s.g),
+    '1s shape',
+  );
   for (const sym of ['O', 'Fe', 'I']) {
     const d = buildDensity(sym);
-    assert.deepEqual(d.w, DENSITY_FITS[sym].w, `${sym} weights`);
-    assert.deepEqual(d.sigma, DENSITY_FITS[sym].sigma, `${sym} widths`);
+    assertFitCoefficients(d.w, DENSITY_FITS[sym].w, `${sym} weights`);
+    assertFitCoefficients(d.sigma, DENSITY_FITS[sym].sigma, `${sym} widths`);
     assert.equal(Number(d.error.toFixed(4)), DENSITY_FITS[sym].error, `${sym} error`);
   }
 });
 
-test('the seeded EM + Adam fit of n* = 2 p_z rebuilds exactly', () => {
+test('the seeded EM + Adam fit of n* = 2 p_z rebuilds within rounding tolerance', () => {
   const pz = roundMixture(fitPz(2, sphereGrid(2, FIT_GRID)), SHAPE_DIGITS, 1);
-  assert.deepEqual(pz, Array.from(ORBITAL_SHAPES[2].pz.g));
+  assertFitCoefficients(pz, Array.from(ORBITAL_SHAPES[2].pz.g), 'n* = 2 p_z');
 });
 
 test("every element's orbitals and hybrid lobes, in pm, keep their error under the bound", () => {

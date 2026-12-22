@@ -1,9 +1,9 @@
 /**
  * Textbook_Lobe fit builder (canvas-first-ui task 25.1; Req 32.7): a fresh
- * seeded fit of the textbook p_z rebuilds the committed shape number for
- * number, every committed textbook fit is at or below the Orbital_Fit_Bound
- * with the worst of each shape family as stored, and every element's
- * textbook lobes in pm, from the lookup, keep that error against the
+ * seeded fit of the textbook p_z rebuilds the committed shape within a
+ * last-place coefficient tolerance, every committed textbook fit is at or
+ * below the Orbital_Fit_Bound with the worst of each shape family as stored,
+ * and every element's textbook lobes in pm, from the lookup, keep that error against the
  * analytic textbook density at the element's own ⟨r⟩. The byte-for-byte check
  * of every module is `node scripts/orbitals/fitTextbook.js --check`.
  */
@@ -17,6 +17,7 @@ import { TEXTBOOK_FIT_WORST, TEXTBOOK_SHAPES } from '#sim/splat/orbitalTextbookF
 import { HYBRIDS, hybridFit, orbitalFit } from '#sim/splat/orbitalFitLookup.js';
 import { SHAPE_DIGITS, target } from './build.js';
 import { roundMixture } from './emit.js';
+import { assertFitCoefficients } from './fitAssertions.js';
 import { mixtureError } from './fitShape.js';
 import { sample, sphereGrid } from './grid.js';
 import { HYBRID_ROTATIONS, fitPz } from './shapes.js';
@@ -25,9 +26,13 @@ import { TEXTBOOK_AMP, TEXTBOOK_ERROR_GRID, TEXTBOOK_FIT_GRID } from './textbook
 const FORMS = { 1: ['pz', 'px', 'py'], 2: ['dz2', 'dxz', 'dyz', 'dxy', 'dx2y2'] };
 const family = (/** @type {string} */ f) => (f[0] === 'p' ? 'p' : f[0] === 'd' ? 'd' : 'hybrid');
 
-test('the seeded EM + Adam fit of the textbook p_z rebuilds exactly', () => {
+test('the seeded EM + Adam fit of the textbook p_z rebuilds within rounding tolerance', () => {
   const g = fitPz(1, sphereGrid(1, TEXTBOOK_FIT_GRID), TEXTBOOK_AMP);
-  assert.deepEqual(roundMixture(g, SHAPE_DIGITS, 1), Array.from(TEXTBOOK_SHAPES.pz.g));
+  assertFitCoefficients(
+    roundMixture(g, SHAPE_DIGITS, 1),
+    Array.from(TEXTBOOK_SHAPES.pz.g),
+    'textbook p_z',
+  );
 });
 
 test('every textbook fit is at or below the Orbital_Fit_Bound, the worst of each family as stored', () => {

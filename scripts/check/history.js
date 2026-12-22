@@ -43,7 +43,9 @@ export function appendHistoryEntry(history, { runId, targetResults }) {
 export function readValidateDoc(path, { ran, since }) {
   if (!ran) return null;
   try {
-    if (statSync(path).mtimeMs < since.getTime()) return null;
+    // Some Linux filesystems report mtimes below a just-captured JS timestamp
+    // by one resolution tick. A previous check run is much older than 1 s.
+    if (statSync(path).mtimeMs < since.getTime() - 1000) return null;
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
     return null;
