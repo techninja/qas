@@ -95,12 +95,12 @@ jobs:
         run: npx playwright install --with-deps chromium
       - run: npm run check:node -- --shard ${{ matrix.shard }}/3
 
-  browser-wasm:
-    name: Wasm build and browser tests
+  wasm-build:
+    name: Reproducible Wasm build
     # Binaryen's wasm-opt output differs by host OS. The committed bundle was
     # produced on macOS ARM64; keep the byte-reproducibility gate there.
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -115,19 +115,36 @@ jobs:
             ~/.cargo/bin/wasm-pack
             ~/.cargo/registry
             ~/.cargo/git
-            ~/Library/Caches/ms-playwright
             wasm-kernel/target
-          key: ${{ runner.os }}-${{ runner.arch }}-browser-final-${{ hashFiles('package-lock.json', 'wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-browser-final-
-            ${{ runner.os }}-${{ runner.arch }}-cargo-
+          key: ${{ runner.os }}-${{ runner.arch }}-wasm-final-${{ hashFiles('wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-wasm-final-
       - run: npm ci
-      - name: Install pinned Wasm and browser tools
+      - name: Install pinned Wasm tools
         run: |
           rustup target add wasm32-unknown-unknown
           cargo install wasm-pack --locked --version 0.15.1
-          npx playwright install chromium
-      - run: npm run check:browser
+      - run: npm run check:browser -- --group wasm
+
+  browser-tests:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-final-${{ hashFiles('package-lock.json') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-playwright-final-
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check:browser -- --group tests
 
   rust-focused:
     name: Rust (${{ matrix.group }})
