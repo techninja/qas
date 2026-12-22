@@ -30,6 +30,7 @@ export async function lepsMetrics(presets, run = defaultRun) {
     id: `leps.${r}.barrier`,
     ref: `rxn.${r}.barrier`,
     block: null,
-    compute: (/** @type {any} */ _rows, /** @type {string} */ preset) => barriers[r][preset] ?? null,
+    compute: (/** @type {any} */ _rows, /** @type {string} */ preset) =>
+      barriers[r][preset] ?? null,
   }));
 }

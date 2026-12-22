@@ -43,11 +43,9 @@ export function onSpectrometerRegion(fn) {
 }
 
 /** Stable accumulator key for a scope. @param {SpectrumRegion | null} [r] */
-export const spectrumScopeKey = (r = region) =>
-  r ? `${r.x0}:${r.x1}:${r.y0}:${r.y1}` : 'scene';
+export const spectrumScopeKey = (r = region) => (r ? `${r.x0}:${r.x1}:${r.y0}:${r.y1}` : 'scene');
 /** Accessible scope text. @param {SpectrumRegion | null} [r] */
-export const spectrumScopeText = (r = region) =>
-  r ? 'selected region' : 'whole scene';
+export const spectrumScopeText = (r = region) => (r ? 'selected region' : 'whole scene');
 
 /** True when the ring record at `o` lies in `r`; every record is in the whole scene. */
 export function recordInRegion(r, ring, o) {

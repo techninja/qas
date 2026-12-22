@@ -75,7 +75,11 @@ test('seed blocks: one per test on knallgas/h2_f2/methane_burn, seeds +0..+5, ou
   assert.deepEqual(bs.T9.axes.spark, [40]);
   assert.deepEqual(bs.T9.axes.frames, [540]);
   assert.deepEqual(bs.T4.axes.frames, [30]);
-  assert.deepEqual(seedBlocks({ seeds: parseSeeds('+0..+2') }, md)[0].axes.seed, ['+0', '+1', '+2']);
+  assert.deepEqual(seedBlocks({ seeds: parseSeeds('+0..+2') }, md)[0].axes.seed, [
+    '+0',
+    '+1',
+    '+2',
+  ]);
   assert.deepEqual(seedBlocks({ seeds: parseSeeds('7,9') }, md)[0].axes.seed, [7, 9]);
 });
 test('seed blocks with the task 5.40 rows approved: T5, T9 and T21 leave the sweep', () => {

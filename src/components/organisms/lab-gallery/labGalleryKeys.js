@@ -5,7 +5,8 @@
  * @module components/organisms/lab-gallery/labGalleryKeys
  */
 
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 const CARD = '.lab-card-stage';
 /** Arrow key → card step. */
 const STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };

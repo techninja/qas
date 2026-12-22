@@ -103,7 +103,9 @@ describe('app-toolbar Toolbar_Handle and Tool_Chip', () => {
   });
 
   it('a tap on the handle outside the chip, or on the grip, reveals the bar; a chip tap does not', async () => {
-    let { el, tab, chip, grip } = await hidden({ attrs: 'idle-ms="60000"' });
+    const first = await hidden({ attrs: 'idle-ms="60000"' });
+    let { el, grip } = first;
+    const { tab, chip } = first;
     const actions = record(el, 'toolbar-action');
     tap(chip);
     await settle();

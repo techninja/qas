@@ -15,7 +15,7 @@
 //!
 //! Run: `cargo test --release --features cli --test val_pi_gradient`
 use proptest::prelude::*;
-use wasm_kernel::physics::{accumulate_forces, find_config, KernelConfig, State, ATOM_STRIDE};
+use wasm_kernel::physics::{accumulate_forces, find_config, KernelConfig, State, ATOM_STRIDE, F_MAX};
 use wasm_kernel::scenes::{load_scene_def, Geometry, Ignition, SceneDef, A};
 const EL_H: usize = 0;
 const EL_N: usize = 2;
@@ -48,6 +48,12 @@ fn eval(st: &mut State) -> (f64, Vec<f64>) {
 fn val_pi() -> &'static KernelConfig { find_config("val-pi").unwrap() }
 fn without_pi() -> &'static KernelConfig { Box::leak(Box::new(KernelConfig { valence_pi: false, ..*val_pi() })) }
 fn without_nn() -> &'static KernelConfig { Box::leak(Box::new(KernelConfig { nn_triple: (0.0, 0.0, 0.0, 1.0), ..*val_pi() })) }
+/// The finite-difference property applies before the kernel's safety cap.
+fn force_capped(atoms: &[(usize, [f64; 3])], cfg: &'static KernelConfig) -> bool {
+    let mut st = build(atoms, cfg);
+    let (_, forces) = eval(&mut st);
+    forces.iter().any(|f| f.abs() >= F_MAX - 1e-12)
+}
 /// (largest |ΔF|, |ΔE|) or the first coordinate where ΔF ≠ −∇ΔE.
 fn check(atoms: &[(usize, [f64; 3])], on: &'static KernelConfig, off: &'static KernelConfig) -> Result<(f64, f64), String> {
     let (mut a, mut b) = (build(atoms, on), build(atoms, off));
@@ -119,12 +125,14 @@ proptest! {
     fn oo_pi_valence_force_is_neg_gradient(j in jitter(), k in 0usize..3) {
         let atoms = o_shape(k, &j);
         prop_assume!(!near_kink(&atoms));
+        prop_assume!(!force_capped(&atoms, val_pi()) && !force_capped(&atoms, without_pi()));
         check(&atoms, val_pi(), without_pi()).map_err(TestCaseError::fail)?;
     }
     #[test]
     fn nn_blend_force_is_neg_gradient(j in jitter(), k in 0usize..3) {
         let atoms = n_shape(k, &j);
         prop_assume!(!near_kink(&atoms));
+        prop_assume!(!force_capped(&atoms, val_pi()) && !force_capped(&atoms, without_nn()));
         check(&atoms, val_pi(), without_nn()).map_err(TestCaseError::fail)?;
     }
 }

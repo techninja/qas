@@ -41,7 +41,8 @@ export function parseArgs(argv) {
   // T22/T25/T48/T53 timings (`fidelityPhase.js`). Absent → no `phase` key.
   if (argv.includes('--phase')) {
     const p = String(get('--phase') ?? '').toUpperCase();
-    if (!PHASES.includes(p)) throw new Error(`--phase must be one of ${PHASES.join(', ')}\n${USAGE}`);
+    if (!PHASES.includes(p))
+      throw new Error(`--phase must be one of ${PHASES.join(', ')}\n${USAGE}`);
     return { ...a, phase: p };
   }
   if (a.baseline === a.candidate)
@@ -68,11 +69,21 @@ export function referencesFor(doc, item) {
  * (the `--phase` Target_Test and Seed_Sweep blocks, `fidelityPhase.phaseBlocks`);
  * `cases` and `experiments` are the definitions in force for the approvals read.
  */
-export function fidelitySpec(canonical, presets, required, extra = [], cases = CASES, experiments = EXPERIMENTS) {
+export function fidelitySpec(
+  canonical,
+  presets,
+  required,
+  extra = [],
+  cases = CASES,
+  experiments = EXPERIMENTS,
+) {
   const metrics = buildSpec([{ id: 'M', matrix: metricBlocks(canonical, presets) }]).blocks;
   const gates = experiments.filter((e) => e.kind === 'gate' || required.includes(e.id));
   const tests = foldSpec(cases, presets, SPARK_FRAMES, gates).blocks;
-  return { spec: { name: `fidelity-${canonical}`, blocks: [...metrics, ...tests, ...extra] }, gates };
+  return {
+    spec: { name: `fidelity-${canonical}`, blocks: [...metrics, ...tests, ...extra] },
+    gates,
+  };
 }
 /** Rows of variant `k` (0 baseline, 1 candidate) by the preset coordinate. */
 export const variant = (rows, k, name) =>

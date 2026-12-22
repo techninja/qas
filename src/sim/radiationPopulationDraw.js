@@ -24,23 +24,34 @@ export const populationColour = (z) => z === 0 ? '#67e8f9' : ELEMENTS_ALL[z - 1]
  *   dash: readonly number[], peak: number, latest: number, sum: number }} PopulationSeries
  */
 /** The most populous nuclides over `samples`, in deterministic order. */
-export function populationSeries(/** @type {import('#sim/nuclidePopulation.js').PopulationSample[]} */ samples, limit = MAX_SERIES) {
+export function populationSeries(
+  /** @type {import('#sim/nuclidePopulation.js').PopulationSample[]} */ samples,
+  limit = MAX_SERIES,
+) {
   const all = new Map();
-  for (const sample of samples) for (const [key, count] of sample.counts) {
-    const a = all.get(key) ?? { sum: 0, peak: 0, latest: 0 };
-    [a.sum, a.peak] = [a.sum + count, Math.max(a.peak, count)];
-    all.set(key, a);
-  }
+  for (const sample of samples)
+    for (const [key, count] of sample.counts) {
+      const a = all.get(key) ?? { sum: 0, peak: 0, latest: 0 };
+      [a.sum, a.peak] = [a.sum + count, Math.max(a.peak, count)];
+      all.set(key, a);
+    }
   const latest = samples.at(-1)?.counts ?? new Map();
   const sameZ = new Map();
   return [...all]
     .map(([key, a]) => ({ key, ...populationNuclide(key), ...a, latest: latest.get(key) ?? 0 }))
-    .sort((a, b) => b.sum - a.sum || b.peak - a.peak || b.latest - a.latest || a.z - b.z || a.n - b.n)
+    .sort(
+      (a, b) => b.sum - a.sum || b.peak - a.peak || b.latest - a.latest || a.z - b.z || a.n - b.n,
+    )
     .slice(0, limit)
     .map((a) => {
       const i = sameZ.get(a.z) ?? 0;
       sameZ.set(a.z, i + 1);
-      return { ...a, label: nuclideText(a.z, a.n), color: populationColour(a.z), dash: DASHES[i % DASHES.length] };
+      return {
+        ...a,
+        label: nuclideText(a.z, a.n),
+        color: populationColour(a.z),
+        dash: DASHES[i % DASHES.length],
+      };
     });
 }
 
@@ -50,7 +61,11 @@ function axes(/** @type {CanvasRenderingContext2D} */ g, p, top) {
   g.strokeRect(p.x0 + 0.5, p.y0 + 0.5, p.x1 - p.x0 - 1, p.y1 - p.y0);
   for (const n of [0, top / 2, top]) g.fillText(String(n), p.x0 - 3, p.y(n) + 3.5);
   const seconds = Math.max(0, Math.round((p.f1 - p.f0) / 60));
-  for (const [f, text, align] of [[p.f0, seconds ? `−${seconds} s` : 'start', 'left'], [p.f1, 'now', 'right']]) { // prettier-ignore
+  for (const [f, text, align] of [
+    [p.f0, seconds ? `−${seconds} s` : 'start', 'left'],
+    [p.f1, 'now', 'right'],
+  ]) {
+    // prettier-ignore
     const x = p.x(f);
     g.fillRect(Math.round(x), p.y1, 1, 3);
     g.textAlign = align;

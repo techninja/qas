@@ -8,12 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { createRadiationStore, ingestRadiation } from './radiationIngest.js';
-import {
-  N_BINS,
-  binOf,
-  createHistogram,
-  syncHistogram,
-} from './radiationHistogram.js';
+import { N_BINS, binOf, createHistogram, syncHistogram } from './radiationHistogram.js';
 import { seriesTotal, wavelengthSeries } from './radiationSpectrum.js';
 
 const birth = fc.record({
@@ -67,10 +62,8 @@ test('Property 36: each birth counts once in energy and each photon once in wave
         const expected = Array(6).fill(0);
         for (const b of births) if (b.frame > now - frames) expected[b.kind]++;
         assert.deepEqual([...h.totals], expected);
-        for (let kind = 0; kind < 6; kind++)
-          assert.equal(sumBins(h, kind), expected[kind]);
-        const wavelengthCount =
-          seriesTotal(wavelengthSeries(h)) + h.under[0] + h.over[0];
+        for (let kind = 0; kind < 6; kind++) assert.equal(sumBins(h, kind), expected[kind]);
+        const wavelengthCount = seriesTotal(wavelengthSeries(h)) + h.under[0] + h.over[0];
         assert.equal(
           wavelengthCount,
           h.totals[0],

@@ -43,11 +43,13 @@ export const T31_LEFT_PM = 350;
 export const T31_DR = 5;
 /** Reference_Dataset entries of T31. */
 export const T31_REFS = Object.freeze({ r: 'na_aq.r_nao', n: 'na_aq.n_hyd' });
-const fmt = (/** @type {number | null | undefined} */ x, d = 1) => (x == null || !Number.isFinite(x) ? 'n/a' : x.toFixed(d));
+const fmt = (/** @type {number | null | undefined} */ x, d = 1) =>
+  x === null || x === undefined || !Number.isFinite(x) ? 'n/a' : x.toFixed(d);
 /** Na with no Cl within `T31_LEFT_PM` in one atom snapshot. @param {import('../metrics.js').Atom[]} atoms */
 export function naLeft(atoms, box = T31_BOX) {
   const cl = atoms.filter((a) => a.el === 'Cl');
-  return atoms.filter((a) => a.el === 'Na' && !cl.some((c) => micDist(a, c, box) < T31_LEFT_PM)).length;
+  return atoms.filter((a) => a.el === 'Na' && !cl.some((c) => micDist(a, c, box) < T31_LEFT_PM))
+    .length;
 }
 /**
  * T31 metrics of one row: `{ left, n_na, r, cn, frames }`, or `{ error }`.
@@ -83,7 +85,8 @@ export function checkT31(rows) {
     left: `reported (Na⁺ with no Cl within ${T31_LEFT_PM} pm at frame ${T31_FRAMES})`,
   };
   const runs = rows.filter((r) => r.block === 'run');
-  if (!runs.length) return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
+  if (!runs.length)
+    return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
   /** @type {Record<string, string>} */
   const metrics = {};
   const lines = runs.map((r) => {
@@ -92,17 +95,31 @@ export function checkT31(rows) {
     const okN = !!m && !m.error && withinBand(/** @type {number} */ (m.cn), bands.n);
     const bad = !m
       ? `status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}`
-      : m.error ? m.error
-        : [okR ? '' : `r_NaO ${fmt(m.r)} outside ${bands.r.text}`, okN ? '' : `n_hyd ${fmt(m.cn, 2)} outside ${bands.n.text}`]
-            .filter(Boolean).join('; ');
-    metrics[`seed ${r.seed}`] = m && !m.error
-      ? `left:${m.left}/${m.n_na} r_NaO:${fmt(m.r)} n_hyd:${fmt(m.cn, 2)} (${m.frames} frames)`
-      : 'n/a';
-    return { pass: !bad, text: `seed ${r.seed}: ${bad ? `FAIL ${bad}` : 'PASS'} ${metrics[`seed ${r.seed}`]}` };
+      : m.error
+        ? m.error
+        : [
+            okR ? '' : `r_NaO ${fmt(m.r)} outside ${bands.r.text}`,
+            okN ? '' : `n_hyd ${fmt(m.cn, 2)} outside ${bands.n.text}`,
+          ]
+            .filter(Boolean)
+            .join('; ');
+    metrics[`seed ${r.seed}`] =
+      m && !m.error
+        ? `left:${m.left}/${m.n_na} r_NaO:${fmt(m.r)} n_hyd:${fmt(m.cn, 2)} (${m.frames} frames)`
+        : 'n/a';
+    return {
+      pass: !bad,
+      text: `seed ${r.seed}: ${bad ? `FAIL ${bad}` : 'PASS'} ${metrics[`seed ${r.seed}`]}`,
+    };
   });
   const passed = lines.filter((l) => l.pass).length;
   metrics.seeds = `${passed}/${lines.length}`;
-  return { pass: passed === lines.length, metrics, expected, detail: lines.map((l) => l.text).join('\n  ') };
+  return {
+    pass: passed === lines.length,
+    metrics,
+    expected,
+    detail: lines.map((l) => l.text).join('\n  '),
+  };
 }
 /** T31 definition: one block over the six seeds of `nacl_dissolve_3d`. */
 export const T31 = {
@@ -110,7 +127,11 @@ export const T31 = {
   kind: /** @type {const} */ ('target'),
   name: 'NaCl dissolution (nacl_dissolve_3d)',
   matrix: [
-    block('run', { scene: 'nacl_dissolve_3d', frames: T31_FRAMES, seed: T31_SEEDS }, { detail: [`traj:${T31_STRIDE}`] }),
+    block(
+      'run',
+      { scene: 'nacl_dissolve_3d', frames: T31_FRAMES, seed: T31_SEEDS },
+      { detail: [`traj:${T31_STRIDE}`] },
+    ),
   ],
   check: checkT31,
 };

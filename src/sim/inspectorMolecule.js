@@ -13,11 +13,7 @@ import { getBondParams, computePaulingIonicPercent } from '#data/bondHelpers.js'
 import { getAtomById, getAtomBonds } from '#sim/atomManager.js';
 import { moleculeChargeOf } from '#sim/moleculeCharge.js';
 import { formatNet, formatDipole } from '#sim/chargeFormat.js';
-import {
-  setText,
-  inspectedAtom,
-  renderAtomCharges,
-} from '#sim/inspectorAtom.js';
+import { setText, inspectedAtom, renderAtomCharges } from '#sim/inspectorAtom.js';
 import { renderSelectionInspector } from '#sim/inspectorPanel.js';
 import { renderNucleusViews } from '#sim/nucleusView.js';
 import { refreshCompButtons } from '#sim/inspectorCompButtons.js';

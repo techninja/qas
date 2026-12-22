@@ -68,53 +68,66 @@ beforeEach(() => {
   SimState.view = { mode: 'ortho', locality: 1 };
 });
 
-test('paused: frame and readouts constant over N render frames; a step changes them once', { timeout: 30000 }, async () => {
-  const w = new Worker(WORKER, { workerData: { wasmPath: WASM } });
-  const c = createSimClient(workerPort(w), { onError: () => {} });
-  try {
-    await c.ready;
-    c.pause(true);
-    await c.request('loadScene', { id: 'knallgas', idBase: 1 });
-    Object.assign(bridge, { client: c, ready: true, lastSeq: -1, lastEpoch: -1, sentPaused: true });
-    SimState.atoms = [];
-    SimState.paused = false; // running: the mirror sends the resume
-    for (let k = 0; k < 20; k++, await sleep(16)) renderFrame();
-    SimState.paused = true; // the toolbar pause (wasmSetPaused)
-    renderFrame();
-    await sleep(150); // the pause reaches the worker and its last Snapshot lands
-    const r0 = renderFrame();
-    assert.ok(r0.frame > 0, 'the scene ran before the pause');
-    assert.ok(r0.labels.length > 0, 'molecule labels are drawn');
-    for (let k = 0; k < N; k++) {
-      await sleep(16);
-      assert.deepEqual(renderFrame(), r0, `render frame ${k + 1} while paused`);
-    }
-    assert.equal(c.latest().frame, r0.frame, 'the worker published no new frame');
+test(
+  'paused: frame and readouts constant over N render frames; a step changes them once',
+  { timeout: 30000 },
+  async () => {
+    const w = new Worker(WORKER, { workerData: { wasmPath: WASM } });
+    const c = createSimClient(workerPort(w), { onError: () => {} });
+    try {
+      await c.ready;
+      c.pause(true);
+      await c.request('loadScene', { id: 'knallgas', idBase: 1 });
+      Object.assign(bridge, {
+        client: c,
+        ready: true,
+        lastSeq: -1,
+        lastEpoch: -1,
+        sentPaused: true,
+      });
+      SimState.atoms = [];
+      SimState.paused = false; // running: the mirror sends the resume
+      for (let k = 0; k < 20; k++, await sleep(16)) renderFrame();
+      SimState.paused = true; // the toolbar pause (wasmSetPaused)
+      renderFrame();
+      await sleep(150); // the pause reaches the worker and its last Snapshot lands
+      const r0 = renderFrame();
+      assert.ok(r0.frame > 0, 'the scene ran before the pause');
+      assert.ok(r0.labels.length > 0, 'molecule labels are drawn');
+      for (let k = 0; k < N; k++) {
+        await sleep(16);
+        assert.deepEqual(renderFrame(), r0, `render frame ${k + 1} while paused`);
+      }
+      assert.equal(c.latest().frame, r0.frame, 'the worker published no new frame');
 
-    // Camera pan while paused: labels move with the view, their values do not change.
-    SimState.view = { mode: 'ortho', locality: 1, panX: 120, panY: -80 };
-    const moved = renderFrame();
-    SimState.view = { mode: 'ortho', locality: 1 };
-    assert.deepEqual(valuesOf(moved), valuesOf(r0));
-    assert.notDeepEqual(moved.labels, r0.labels);
-    assert.deepEqual(renderFrame(), r0, 'back to the first view');
+      // Camera pan while paused: labels move with the view, their values do not change.
+      SimState.view = { mode: 'ortho', locality: 1, panX: 120, panY: -80 };
+      const moved = renderFrame();
+      SimState.view = { mode: 'ortho', locality: 1 };
+      assert.deepEqual(valuesOf(moved), valuesOf(r0));
+      assert.notDeepEqual(moved.labels, r0.labels);
+      assert.deepEqual(renderFrame(), r0, 'back to the first view');
 
-    assert.equal(await c.step(1), r0.frame + 1);
-    const r1 = renderFrame();
-    assert.equal(r1.frame, r0.frame + 1, 'a step advances exactly one frame');
-    assert.notDeepEqual(r1.labels, r0.labels, 'the labels follow the stepped Snapshot');
-    for (let k = 0; k < N; k++) {
-      await sleep(16);
-      assert.deepEqual(renderFrame(), r1, `render frame ${k + 1} after the step`);
+      assert.equal(await c.step(1), r0.frame + 1);
+      const r1 = renderFrame();
+      assert.equal(r1.frame, r0.frame + 1, 'a step advances exactly one frame');
+      assert.notDeepEqual(r1.labels, r0.labels, 'the labels follow the stepped Snapshot');
+      for (let k = 0; k < N; k++) {
+        await sleep(16);
+        assert.deepEqual(renderFrame(), r1, `render frame ${k + 1} after the step`);
+      }
+    } finally {
+      c.terminate();
     }
-  } finally {
-    c.terminate();
-  }
-});
+  },
+);
 
 test('the label model advances its average once per Snapshot frame', () => {
   const cl = (vx) => ({
-    atoms: [{ id: 2, mass: 1, vx, vy: 0 }, { id: 1, mass: 1, vx: -vx, vy: 0 }],
+    atoms: [
+      { id: 2, mass: 1, vx, vy: 0 },
+      { id: 1, mass: 1, vx: -vx, vy: 0 },
+    ],
     cx: 500,
     bottomY: 300,
   });

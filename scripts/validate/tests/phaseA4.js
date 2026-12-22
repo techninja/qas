@@ -31,11 +31,19 @@ export const T66_CONFIG = 'so-quench';
 /** Path_Profiles of T66, in report order. */
 export const T66_REACTIONS = Object.freeze(['oh_h2', 'cl_h2', 'o_h2']);
 /** REF2 entry ids of a reaction's barrier and reaction energy. @param {string} r */
-export const t66Refs = (r) => ({ barrier: `rxn.${r}.barrier_so`, reaction: `rxn.${r}.reaction_energy_so` });
+export const t66Refs = (r) => ({
+  barrier: `rxn.${r}.barrier_so`,
+  reaction: `rxn.${r}.reaction_energy_so`,
+});
 const fmt = (/** @type {number | null | undefined} */ x) =>
   x === null || x === undefined ? 'n/a' : (+x.toPrecision(4)).toString();
 /** `name:S,…` text of an S map. @param {Record<string, number> | null} s */
-const fmtS = (s) => (s && Object.keys(s).length ? Object.entries(s).map(([k, v]) => `${k}:${fmt(v)}`).join(',') : 'n/a');
+const fmtS = (s) =>
+  s && Object.keys(s).length
+    ? Object.entries(s)
+        .map(([k, v]) => `${k}:${fmt(v)}`)
+        .join(',')
+    : 'n/a';
 /**
  * Compare one parsed Path_Profile (run under the spin–orbit preset) with its
  * REF2 barrier and reaction-energy entries.
@@ -63,7 +71,10 @@ export function checkT66Reaction(reaction, p, ref = refEntry) {
   if (p.unconverged) metrics[`${reaction}_unconverged`] = p.unconverged;
   const pass = parts.every((x) => x.pass);
   const text = parts
-    .map((x) => `${x.what}=${fmt(x.value)} ref=${fmt(x.band.reference)} band=${x.band.text} ${x.pass ? 'ok' : 'out'}`)
+    .map(
+      (x) =>
+        `${x.what}=${fmt(x.value)} ref=${fmt(x.band.reference)} band=${x.band.text} ${x.pass ? 'ok' : 'out'}`,
+    )
     .join('; ');
   return {
     pass,
@@ -82,7 +93,12 @@ export async function runT66Reaction(reaction, run = defaultRun) {
     return checkT66Reaction(reaction, parsePathProfile(stdout));
   } catch (e) {
     if (e instanceof SimError)
-      return { pass: false, metrics: { [`${reaction}_exit`]: e.code }, expected: {}, detail: `${reaction}: ${stderrDetail(e.stderr)}` };
+      return {
+        pass: false,
+        metrics: { [`${reaction}_exit`]: e.code },
+        expected: {},
+        detail: `${reaction}: ${stderrDetail(e.stderr)}`,
+      };
     throw e;
   }
 }
@@ -95,7 +111,10 @@ export async function runT66(run = defaultRun) {
   const passed = parts.filter((x) => x.pass).length;
   return {
     pass: passed === parts.length,
-    metrics: Object.assign({ config: T66_CONFIG, reactions: `${passed}/${parts.length}` }, ...parts.map((x) => x.metrics)),
+    metrics: Object.assign(
+      { config: T66_CONFIG, reactions: `${passed}/${parts.length}` },
+      ...parts.map((x) => x.metrics),
+    ),
     expected: Object.assign({}, ...parts.map((x) => x.expected)),
     detail: [`config=${T66_CONFIG}`, ...parts.map((x) => x.detail)].join('\n  '),
   };

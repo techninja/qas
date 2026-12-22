@@ -15,13 +15,33 @@ import {
 } from './subCMetrics.js';
 
 const ray = (from, to, energyEv, flags) => [1, ...from, ...to, energyEv, flags];
-const ix = (type, deposit = 0, bind = 0, secondary = 0) =>
-  [0, type, 0, 0, 0, 1, 0, 0, deposit, bind, 1, secondary, 0, 0, 0];
+const ix = (type, deposit = 0, bind = 0, secondary = 0) => [
+  0,
+  type,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  deposit,
+  bind,
+  1,
+  secondary,
+  0,
+  0,
+  0,
+];
 
 test('subC registers four non-phase Target_Tests', () => {
   const reg = createRegistry();
   register(reg);
-  assert.deepEqual(reg.ids(), ['sub.balmer', 'sub.photoelectric', 'sub.compton', 'sub.annihilation']);
+  assert.deepEqual(reg.ids(), [
+    'sub.balmer',
+    'sub.photoelectric',
+    'sub.compton',
+    'sub.annihilation',
+  ]);
   assert.ok(TESTS.every((x) => x.kind === 'target' && x.phase === undefined));
 });
 
@@ -43,8 +63,8 @@ test('photoelectric metric requires no below event and K = E minus B above', () 
 
 test('Compton metric uses the angle and both kernel Photon_Rays', () => {
   const e0 = 100000;
-  const lambda0Pm = HC_EV_NM * 1000 / e0;
-  const e1 = HC_EV_NM * 1000 / (lambda0Pm + COMPTON_PM);
+  const lambda0Pm = (HC_EV_NM * 1000) / e0;
+  const e1 = (HC_EV_NM * 1000) / (lambda0Pm + COMPTON_PM);
   const rays = [
     // A scattered PR row carries the post-scatter energy, as the kernel does.
     ray([0, 0, 0], [1, 0, 0], e1, 4),
@@ -59,10 +79,7 @@ test('Compton metric uses the angle and both kernel Photon_Rays', () => {
 
 test('annihilation metric requires two equal back-to-back tagged rays', () => {
   const e = ANNIHILATION_KEV * 1000;
-  const pair = [
-    ray([0, 0, 0], [1, 2, 0], e, 9),
-    ray([0, 0, 0], [-1, -2, 0], e, 9),
-  ];
+  const pair = [ray([0, 0, 0], [1, 2, 0], e, 9), ray([0, 0, 0], [-1, -2, 0], e, 9)];
   const good = annihilationMetric([ix(7)], pair);
   assert.equal(good.pass, true, good.detail);
   assert.equal(good.metrics.photons, 2);

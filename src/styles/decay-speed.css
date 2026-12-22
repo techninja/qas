@@ -6,10 +6,12 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+
   &[hidden] {
     display: none;
   }
 }
+
 .decay-speed-btn,
 .decay-speed-item {
   min-height: 44px;
@@ -23,35 +25,43 @@
   cursor: pointer;
   -webkit-touch-callout: none;
   user-select: none;
+
   &:hover {
     background: rgb(51 65 85);
   }
+
   &:focus-visible {
     outline: 2px solid rgb(34 211 238);
     outline-offset: 1px;
   }
 }
+
 .decay-speed-btn {
   align-self: flex-start;
   max-width: 100%;
   text-align: left;
 }
+
 .decay-speed-menu {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
   gap: 0.25rem;
+
   &[hidden] {
     display: none;
   }
 }
+
 .decay-speed-item {
   min-width: 44px;
   padding: 0 0.5rem;
+
   &[aria-checked='true'] {
     border-color: rgb(250 204 21);
     color: rgb(253 224 71);
   }
 }
+
 .decay-speed-note {
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.75rem;

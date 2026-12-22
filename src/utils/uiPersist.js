@@ -106,7 +106,10 @@ export function uiGet(name, fallback, storage = defaultStorage()) {
     warn(`${key} has the wrong shape, using defaults`);
   } catch (e) {
     // `raw` is still unset when getItem threw; set when JSON.parse threw.
-    warn(`${raw == null ? `read ${key} failed` : `corrupt ${key}`}, using defaults:`, e);
+    warn(
+      `${raw === null || raw === undefined ? `read ${key} failed` : `corrupt ${key}`}, using defaults:`,
+      e,
+    );
   }
   return defaults();
 }

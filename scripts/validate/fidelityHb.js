@@ -23,7 +23,10 @@ export async function hbMetrics(presets, run = defaultRun) {
   const got = {};
   for (const p of presets) {
     const ctx = { config: p };
-    const t = checkT44(await relaxScene('water_dimer', ctx, run), await relaxScene('mol_h2o', ctx, run));
+    const t = checkT44(
+      await relaxScene('water_dimer', ctx, run),
+      await relaxScene('mol_h2o', ctx, run),
+    );
     const conv = t.metrics.converged === true;
     got[p] = { de: conv ? t.metrics.D_e_kj : null, r: conv ? t.metrics.R_OO_pm : null };
   }

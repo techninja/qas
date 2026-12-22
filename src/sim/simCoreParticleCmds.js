@@ -16,33 +16,33 @@
  * particle block (`simCoreSnapshot.js`). Relative imports only (worker scope has no import map).
  * @module sim/simCoreParticleCmds
  */
-import { PARTICLE_KINDS } from "./simProtocolLayout.js";
-import { CAPTURE_COMMANDS, CAPTURE_READS } from "./simCoreCaptureCmds.js";
-import { TRACK_COMMANDS, TRACK_READS } from "./simCoreTracks.js";
-import { BEAM_COMMANDS } from "./simCoreBeamCmds.js";
-import { PHOTOLYSIS_COMMANDS, PHOTOLYSIS_READS } from "./simCorePhotolysis.js";
+import { PARTICLE_KINDS } from './simProtocolLayout.js';
+import { CAPTURE_COMMANDS, CAPTURE_READS } from './simCoreCaptureCmds.js';
+import { TRACK_COMMANDS, TRACK_READS } from './simCoreTracks.js';
+import { BEAM_COMMANDS } from './simCoreBeamCmds.js';
+import { PHOTOLYSIS_COMMANDS, PHOTOLYSIS_READS } from './simCorePhotolysis.js';
 export {
   INTERACT_COLUMNS,
   INTERACT_FLAGS,
   INTERACT_STRIDE,
   INTERACT_TYPES,
-} from "./simCoreInteraction.js";
+} from './simCoreInteraction.js';
 /**
  * `particle` replies for a refused spawn, by `wasm_spawn_particle`'s −code
  * (`particles::SpawnError`); a spawn that is not refused replies its id.
  */
 export const PARTICLE_RESULTS = Object.freeze([
-  "ok",
-  "badKind",
-  "badPosition",
-  "badDirection",
-  "badEnergy",
-  "layerOff",
-  "full",
+  'ok',
+  'badKind',
+  'badPosition',
+  'badDirection',
+  'badEnergy',
+  'layerOff',
+  'full',
 ]);
 /** The worker reply to a `wasm_spawn_particle` return value: the id, or the reason. */
 export const particleReply = (/** @type {number} */ v) =>
-  v >= 0 ? v : (PARTICLE_RESULTS[-v] ?? "unknown");
+  v >= 0 ? v : (PARTICLE_RESULTS[-v] ?? 'unknown');
 /** @type {Record<string, (c: any, cmd: any) => any>} */
 export const PARTICLE_COMMANDS = {
   /**
@@ -55,17 +55,17 @@ export const PARTICLE_COMMANDS = {
    */
   particle(c, cmd) {
     const kind = PARTICLE_KINDS.indexOf(cmd.kind);
-    if (kind < 0) return "badKind";
+    if (kind < 0) return 'badKind';
     const n = (k) => Number(cmd[k]);
     const v = c.wasm.wasm_spawn_particle(
       kind,
-      n("x"),
-      n("y"),
-      n("z"),
-      n("dx"),
-      n("dy"),
-      n("dz"),
-      n("ke"),
+      n('x'),
+      n('y'),
+      n('z'),
+      n('dx'),
+      n('dy'),
+      n('dz'),
+      n('ke'),
     );
     return particleReply(v);
   },
@@ -74,12 +74,12 @@ export const PARTICLE_COMMANDS = {
     const n = (k) => Number(cmd[k]);
     const wavelength = Number(cmd.wavelength ?? cmd.wl);
     const v = c.wasm.wasm_emit_photon(
-      n("x"),
-      n("y"),
-      n("z"),
-      n("dx"),
-      n("dy"),
-      n("dz"),
+      n('x'),
+      n('y'),
+      n('z'),
+      n('dx'),
+      n('dy'),
+      n('dz'),
       wavelength,
     );
     return particleReply(v);
@@ -87,15 +87,7 @@ export const PARTICLE_COMMANDS = {
   /** Electron_Gun beam emission; kinetic energy is in keV (task 7.3). */
   emitElectron(c, cmd) {
     const n = (k) => Number(cmd[k]);
-    const v = c.wasm.wasm_emit_electron(
-      n("x"),
-      n("y"),
-      n("z"),
-      n("dx"),
-      n("dy"),
-      n("dz"),
-      n("ke"),
-    );
+    const v = c.wasm.wasm_emit_electron(n('x'), n('y'), n('z'), n('dx'), n('dy'), n('dz'), n('ke'));
     return particleReply(v);
   },
   /**

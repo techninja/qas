@@ -7,18 +7,22 @@ const CM3_PER = { pm3: 1e-30, nm3: 1e-21, cm3: 1 };
 const S_PER = { fs: 1e-15, ps: 1e-12, s: 1 };
 
 function positive(name, v) {
-  if (!(Number.isFinite(v) && v > 0)) throw new RangeError(`${name} must be a finite number > 0, got ${v}`);
+  if (!(Number.isFinite(v) && v > 0))
+    throw new RangeError(`${name} must be a finite number > 0, got ${v}`);
   return v;
 }
 
 function count(name, v) {
-  if (!Number.isInteger(v) || v < 0) throw new RangeError(`${name} must be a non-negative integer, got ${v}`);
+  if (!Number.isInteger(v) || v < 0)
+    throw new RangeError(`${name} must be a non-negative integer, got ${v}`);
   return v;
 }
 
 /** Exactly one of `${base}Pm3|Nm3|Cm3` (volume) or `${base}Fs|Ps|S` (time), converted to cm³ or s. */
 function pick(opts, base, table) {
-  const hits = Object.keys(table).filter((u) => opts[base + u[0].toUpperCase() + u.slice(1)] !== undefined);
+  const hits = Object.keys(table).filter(
+    (u) => opts[base + u[0].toUpperCase() + u.slice(1)] !== undefined,
+  );
   if (hits.length !== 1) {
     const names = Object.keys(table).map((u) => base + u[0].toUpperCase() + u.slice(1));
     throw new TypeError(`give exactly one of ${names.join(', ')}`);

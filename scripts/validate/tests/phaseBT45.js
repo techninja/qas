@@ -28,7 +28,8 @@ export const T45_STRIDE = 100;
 export const T45_BOX = /** @type {[number, number, number]} */ ([1564, 1564, 1564]);
 /** Reference_Dataset entry of T45. */
 export const T45_REF = 'water.hbond_count';
-const fmt = (/** @type {number | null | undefined} */ x, d = 3) => (x == null || !Number.isFinite(x) ? 'n/a' : x.toFixed(d));
+const fmt = (/** @type {number | null | undefined} */ x, d = 3) =>
+  x === null || x === undefined || !Number.isFinite(x) ? 'n/a' : x.toFixed(d);
 /**
  * T45 metrics of one row over snapshots with frame ≥ `equil`: `{ hb, min,
  * max, snaps }` (mean, lowest and highest snapshot H_Bond_Count), or `{ error }`.
@@ -40,7 +41,12 @@ export function t45Metrics(row, { box = T45_BOX, equil = T45_EQUIL } = {}) {
   const win = trajAtoms(traj).filter((_, k) => traj.frames[k].frame >= equil);
   if (!win.length) return { error: `no traj snapshot at frame ≥ ${equil}` };
   const hb = win.map((a) => hbondCount(a, box).mean ?? 0);
-  return { hb: hb.reduce((s, x) => s + x, 0) / hb.length, min: Math.min(...hb), max: Math.max(...hb), snaps: hb.length };
+  return {
+    hb: hb.reduce((s, x) => s + x, 0) / hb.length,
+    min: Math.min(...hb),
+    max: Math.max(...hb),
+    snaps: hb.length,
+  };
 }
 /**
  * T45 check: every seed's row `ok`, no overflow, mean H_Bond_Count in band.
@@ -52,17 +58,22 @@ export function checkT45(rows) {
   const band = bandOf(entry);
   const expected = {
     [entry.id]: `${band.text} (mean over frames ${T45_EQUIL}–${T45_FRAMES}, every ${T45_STRIDE})`,
-    criterion: 'Luzar–Chandler: R(O···O) < 350 pm, β(O_A···O_D–H_D) < 30°; each H-bond counted for donor and acceptor',
+    criterion:
+      'Luzar–Chandler: R(O···O) < 350 pm, β(O_A···O_D–H_D) < 30°; each H-bond counted for donor and acceptor',
   };
   const runs = rows.filter((r) => r.block === 'run');
-  if (!runs.length) return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
+  if (!runs.length)
+    return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
   /** @type {Record<string, string>} */
   const metrics = {};
   const lines = runs.map((r) => {
     const key = `seed ${r.seed}`;
     if (r.status !== 'ok' || Number(r.overflow) > 0) {
       metrics[key] = 'n/a';
-      return { pass: false, text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}` };
+      return {
+        pass: false,
+        text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}`,
+      };
     }
     const m = t45Metrics(r);
     if (m.error) {
@@ -70,13 +81,22 @@ export function checkT45(rows) {
       return { pass: false, text: `${key}: FAIL ${m.error}` };
     }
     const ok = withinBand(/** @type {number} */ (m.hb), band);
-    metrics[key] = `HB/mol:${fmt(m.hb)} (min ${fmt(m.min)}, max ${fmt(m.max)}, ${m.snaps} snapshots)` +
+    metrics[key] =
+      `HB/mol:${fmt(m.hb)} (min ${fmt(m.min)}, max ${fmt(m.max)}, ${m.snaps} snapshots)` +
       (Number.isFinite(Number(r.t_mean_k)) ? ` T_mean:${Number(r.t_mean_k).toFixed(1)} K` : '');
-    return { pass: ok, text: `${key}: ${ok ? 'PASS' : `FAIL HB/mol ${fmt(m.hb)} outside ${band.text}`} ${metrics[key]}` };
+    return {
+      pass: ok,
+      text: `${key}: ${ok ? 'PASS' : `FAIL HB/mol ${fmt(m.hb)} outside ${band.text}`} ${metrics[key]}`,
+    };
   });
   const passed = lines.filter((l) => l.pass).length;
   metrics.seeds = `${passed}/${lines.length}`;
-  return { pass: passed === lines.length, metrics, expected, detail: lines.map((l) => l.text).join('\n  ') };
+  return {
+    pass: passed === lines.length,
+    metrics,
+    expected,
+    detail: lines.map((l) => l.text).join('\n  '),
+  };
 }
 /** T45 definition: one block over the six seeds of `water_liquid`. */
 export const T45 = {
@@ -85,7 +105,11 @@ export const T45 = {
   name: 'liquid water H-bond count, Luzar–Chandler (water_liquid)',
   expected_products: 'H2O',
   matrix: [
-    block('run', { scene: 'water_liquid', frames: T45_FRAMES, seed: T45_SEEDS }, { detail: [`traj:${T45_STRIDE}`] }),
+    block(
+      'run',
+      { scene: 'water_liquid', frames: T45_FRAMES, seed: T45_SEEDS },
+      { detail: [`traj:${T45_STRIDE}`] },
+    ),
   ],
   check: checkT45,
 };

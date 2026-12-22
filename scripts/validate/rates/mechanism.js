@@ -43,14 +43,17 @@ export function arrhenius(f, T) {
 export function integrate({ steps, counts, T, volumePm3, timePs, dtPs = 0.005 }) {
   const V = volumePm3 * CM3_PER_PM3;
   const species = new Set(Object.keys(counts));
-  for (const s of steps) for (const x of [...s.reactants, ...s.products]) if (x !== 'M') species.add(x);
+  for (const s of steps)
+    for (const x of [...s.reactants, ...s.products]) if (x !== 'M') species.add(x);
   const ids = [...species];
   const idx = Object.fromEntries(ids.map((x, i) => [x, i]));
   // Rate of a step in molecules/s from counts c: k · Π c_i / V^(order−1).
   const ks = steps.map((s) => arrhenius(s.k, T) / V ** (s.reactants.length - 1));
   const rates = (/** @type {number[]} */ c) => {
     const m = c.reduce((a, b) => a + b, 0);
-    return steps.map((s, j) => s.reactants.reduce((r, x) => r * (x === 'M' ? m : Math.max(c[idx[x]], 0)), ks[j]));
+    return steps.map((s, j) =>
+      s.reactants.reduce((r, x) => r * (x === 'M' ? m : Math.max(c[idx[x]], 0)), ks[j]),
+    );
   };
   const deriv = (/** @type {number[]} */ c) => {
     const r = rates(c);
@@ -65,14 +68,16 @@ export function integrate({ steps, counts, T, volumePm3, timePs, dtPs = 0.005 })
   const fired = new Array(steps.length).fill(0);
   const n = Math.max(1, Math.ceil(timePs / dtPs));
   const h = (timePs / n) * 1e-12;
-  const add = (/** @type {number[]} */ a, /** @type {number[]} */ b, /** @type {number} */ s) => a.map((v, i) => v + s * b[i]);
+  const add = (/** @type {number[]} */ a, /** @type {number[]} */ b, /** @type {number} */ s) =>
+    a.map((v, i) => v + s * b[i]);
   for (let i = 0; i < n; i++) {
     const [k1, r1] = deriv(c);
     const [k2, r2] = deriv(add(c, k1, h / 2));
     const [k3, r3] = deriv(add(c, k2, h / 2));
     const [k4, r4] = deriv(add(c, k3, h));
     c = c.map((v, q) => v + (h / 6) * (k1[q] + 2 * k2[q] + 2 * k3[q] + k4[q]));
-    for (let j = 0; j < steps.length; j++) fired[j] += (h / 6) * (r1[j] + 2 * r2[j] + 2 * r3[j] + r4[j]);
+    for (let j = 0; j < steps.length; j++)
+      fired[j] += (h / 6) * (r1[j] + 2 * r2[j] + 2 * r3[j] + r4[j]);
   }
   return {
     counts: Object.fromEntries(ids.map((x, i) => [x, c[i]])),

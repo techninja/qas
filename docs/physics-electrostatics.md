@@ -94,7 +94,7 @@ the per-scene fallback under `sqe-*`; not a fold candidate.
   collapse (risk R2) is why the maintainer replaced plain QEq with SQE on
   2026-11-24 (`UPGRADE_TODO.md`, "Charge_Model change").
 
-# Charge_Model: split-charge equilibration (SQE)
+## Charge_Model: split-charge equilibration (SQE)
 
 Realism-expansion task 5.33.1 (design D6, Component 9; Req 21). Code:
 `wasm-kernel/src/physics/sqe.rs`; shared pieces in `qeq.rs`, `elec.rs`,
@@ -325,7 +325,7 @@ The EEQBC Charge_Model (task 5.34: cutoff CG port, open point E1, cutoff
 error, solver statistics, measured cost) is in
 [physics-electrostatics-eeqbc.md](physics-electrostatics-eeqbc.md).
 
-# Charge_Model cost and long-term plan
+## Charge_Model cost and long-term plan
 
 Measured per-frame cost on `water_liquid` (T48, `.check/t534/bench.json`,
 against the pre-fold `baseline`): `sqe-dsf` 1.74×, `polar-1` 1.57×,
@@ -383,7 +383,7 @@ in the preset; preset-first, never `BASELINE`). Design Component 9:
 - The dissipative split-charge formalism (D-SQE, J. Chem. Phys. 161, 184112,
   2024) is background only; its code is GPL-3.0 and is not copied.
 
-# References
+## References
 
 - Fennell, C. J. & Gezelter, J. D., J. Chem. Phys. 124, 234104 (2006): damped
   shifted force.

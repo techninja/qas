@@ -65,7 +65,10 @@ test('the standard API wins when both are present (Safari 16.4+)', () => {
   const { doc } = standardDoc();
   Object.assign(doc, { webkitFullscreenEnabled: true, webkitFullscreenElement: {} });
   const api = fullscreenApi(doc);
-  assert.deepEqual([api.prefixed, api.isActive(), [...api.changeEvents]], [false, false, ['fullscreenchange']]);
+  assert.deepEqual(
+    [api.prefixed, api.isActive(), [...api.changeEvents]],
+    [false, false, ['fullscreenchange']],
+  );
 });
 
 test('neither API (iPhone Safari, a frame without allow=fullscreen): unsupported, requests reject', async () => {
@@ -73,7 +76,10 @@ test('neither API (iPhone Safari, a frame without allow=fullscreen): unsupported
     const api = fullscreenApi(doc);
     assert.deepEqual([api.supported, api.prefixed, api.isActive()], [false, false, false]);
     assert.deepEqual([[...api.changeEvents], [...api.errorEvents]], [[], []]);
-    await assert.rejects(api.request(/** @type {any} */ ({ requestFullscreen: () => {} })), /not supported/);
+    await assert.rejects(
+      api.request(/** @type {any} */ ({ requestFullscreen: () => {} })),
+      /not supported/,
+    );
     await assert.rejects(api.exit(), /not supported/);
   }
 });
@@ -81,7 +87,9 @@ test('neither API (iPhone Safari, a frame without allow=fullscreen): unsupported
 test('a refused, throwing, or missing request rejects and leaves fullscreen inactive', async () => {
   const { doc } = standardDoc();
   const api = fullscreenApi(doc);
-  const refused = fakeElement('requestFullscreen', () => Promise.reject(new TypeError('Permissions check failed')));
+  const refused = fakeElement('requestFullscreen', () =>
+    Promise.reject(new TypeError('Permissions check failed')),
+  );
   await assert.rejects(api.request(/** @type {any} */ (refused)), /Permissions check failed/);
   await assert.rejects(api.request(/** @type {any} */ ({})), /requestFullscreen is not available/);
   assert.equal(api.isActive(), false);

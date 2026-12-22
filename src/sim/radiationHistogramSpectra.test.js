@@ -132,7 +132,10 @@ test('decay_chain: the ²²Na γ and ²¹⁰Po α lines, the ²¹⁰Bi and ²²N
   const r = run('decay_chain', 3600);
   const gamma = line(r, '²²Na γ 1274.5 keV');
   nearBin(gamma.bin, 1274.5, '²²Na γ');
-  assert.ok(gamma.count >= 10 && gamma.count <= r.h.totals[PHOTON], 'the ²²Na γ line among interaction photons');
+  assert.ok(
+    gamma.count >= 10 && gamma.count <= r.h.totals[PHOTON],
+    'the ²²Na γ line among interaction photons',
+  );
   const po = line(r, '²¹⁰Po α 5.30 MeV');
   nearBin(po.bin, 5304, '²¹⁰Po α');
   const poDecays = r.s.parents.filter((p) => p.type === 'decay' && p.row[DX.z0] === 84 && p.row[DX.mode] === 0); // prettier-ignore

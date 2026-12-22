@@ -2,24 +2,18 @@
  * Shared pointer aim for radioactive, photon, electron, and spectrometer tools.
  * @module pages/sandbox/sandboxFieldRadiationAim
  */
-import { DRAG_THRESHOLD_PX } from "#pages/sandbox/sandboxFieldGesture.js";
+import { DRAG_THRESHOLD_PX } from '#pages/sandbox/sandboxFieldGesture.js';
 import {
   EMIT_ELECTRON,
   EMIT_PHOTON,
   MEASURE_SPECTRUM,
-} from "#pages/sandbox/sandboxFieldRadiation.js";
-import * as src from "#pages/sandbox/sandboxFieldRadiationSource.js";
+} from '#pages/sandbox/sandboxFieldRadiation.js';
+import * as src from '#pages/sandbox/sandboxFieldRadiationSource.js';
 
 /** @typedef {import('#pages/sandbox/sandboxFieldRadiationToolPage.js').Pt} Pt */
 
 /** Build the one active aim shared by the Radiation Tools. */
-export function createRadiationAim(
-  toSlab,
-  page,
-  emitPhoton,
-  emitElectron,
-  spectrometer,
-) {
+export function createRadiationAim(toSlab, page, emitPhoton, emitElectron, spectrometer) {
   let [photonAim, electronAim, spectrumAim] = [false, false, false];
   return {
     begin: (
@@ -32,8 +26,7 @@ export function createRadiationAim(
       electronAim = intent === EMIT_ELECTRON;
       spectrumAim = intent === MEASURE_SPECTRUM;
       if (spectrumAim) spectrometer.begin(p);
-      else
-        src.setSourceAim(page.layerOn() ? { p0: { ...p }, p: { ...p } } : null);
+      else src.setSourceAim(page.layerOn() ? { p0: { ...p }, p: { ...p } } : null);
     },
     move(/** @type {unknown} */ _id, /** @type {Pt} */ p) {
       if (spectrumAim) spectrometer.move(p);

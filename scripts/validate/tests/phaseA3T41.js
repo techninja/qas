@@ -27,7 +27,8 @@ export const T41_STRIDE = 500;
 export const T41_BOX = /** @type {[number, number, number]} */ ([1564, 1564, 1564]);
 /** Pass limit on the largest-cluster fraction (Req 20.5). */
 export const T41_LIMIT = 0.9;
-const fmt = (/** @type {number | null | undefined} */ x, d = 3) => (x == null || !Number.isFinite(x) ? 'n/a' : x.toFixed(d));
+const fmt = (/** @type {number | null | undefined} */ x, d = 3) =>
+  x === null || x === undefined || !Number.isFinite(x) ? 'n/a' : x.toFixed(d);
 /**
  * T41 metrics of one row over snapshots with frame ≥ `from`: `{ frac, min,
  * hb, snaps }`, or `{ error }`.
@@ -54,14 +55,18 @@ export function checkT41(rows) {
     criterion: 'Luzar–Chandler: R(O···O) < 350 pm, β(O···O–H) < 30°',
   };
   const runs = rows.filter((r) => r.block === 'run');
-  if (!runs.length) return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
+  if (!runs.length)
+    return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
   /** @type {Record<string, string>} */
   const metrics = {};
   const lines = runs.map((r) => {
     const key = `seed ${r.seed}`;
     if (r.status !== 'ok' || Number(r.overflow) > 0) {
       metrics[key] = 'n/a';
-      return { pass: false, text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}` };
+      return {
+        pass: false,
+        text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}`,
+      };
     }
     const m = t41Metrics(r);
     if (m.error) {
@@ -72,11 +77,19 @@ export function checkT41(rows) {
     metrics[key] =
       `largest:${fmt(m.frac)} min:${fmt(m.min)} HB/mol:${fmt(m.hb, 2)} (${m.snaps} snapshots)` +
       (Number.isFinite(Number(r.t_mean_k)) ? ` T_mean:${Number(r.t_mean_k).toFixed(1)} K` : '');
-    return { pass: ok, text: `${key}: ${ok ? 'PASS' : `FAIL largest ${fmt(m.frac)} <= ${T41_LIMIT}`} ${metrics[key]}` };
+    return {
+      pass: ok,
+      text: `${key}: ${ok ? 'PASS' : `FAIL largest ${fmt(m.frac)} <= ${T41_LIMIT}`} ${metrics[key]}`,
+    };
   });
   const passed = lines.filter((l) => l.pass).length;
   metrics.seeds = `${passed}/${lines.length}`;
-  return { pass: passed === lines.length, metrics, expected, detail: lines.map((l) => l.text).join('\n  ') };
+  return {
+    pass: passed === lines.length,
+    metrics,
+    expected,
+    detail: lines.map((l) => l.text).join('\n  '),
+  };
 }
 /** T41 definition: one block over the six seeds of `water_liquid`. */
 export const T41 = {
@@ -85,9 +98,13 @@ export const T41 = {
   name: 'liquid water H-bond network spans the box (water_liquid)',
   expected_products: 'H2O',
   matrix: [
-    block('run', { scene: 'water_liquid', frames: T41_FRAMES, seed: T41_SEEDS }, {
-      detail: [`traj:${T41_STRIDE}`],
-    }),
+    block(
+      'run',
+      { scene: 'water_liquid', frames: T41_FRAMES, seed: T41_SEEDS },
+      {
+        detail: [`traj:${T41_STRIDE}`],
+      },
+    ),
   ],
   check: checkT41,
 };

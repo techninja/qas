@@ -45,7 +45,9 @@ const KNALLGAS = {
  * same two seeds with the same products (H₂O₂, G49), so the old block adds
  * no thermal reaction here (`.check/t540/p-k60.tsv`).
  */
-export const T5_DEF = /** @type {YieldDef} */ (Object.freeze({ id: 'T5', ...KNALLGAS, control: false }));
+export const T5_DEF = /** @type {YieldDef} */ (
+  Object.freeze({ id: 'T5', ...KNALLGAS, control: false })
+);
 
 /**
  * T9 (gate): `h2_f2` (4 H₂ + 4 F₂, seed 11, 298 K, γ 0.05) with the photon
@@ -90,7 +92,11 @@ export const T24_DEFS = Object.freeze([
     reactants: { H2: 64, O2: 32 },
     photolysed: 4,
     control: /** @type {const} */ ('gate'),
-    mech: { steps: H2_O2_STEPS, counts: { H2: 64, O2: 28, O: 8 }, volumePm3: VOLUME_PM3.knallgas_3d_ign },
+    mech: {
+      steps: H2_O2_STEPS,
+      counts: { H2: 64, O2: 28, O: 8 },
+      volumePm3: VOLUME_PM3.knallgas_3d_ign,
+    },
   }),
 ]);
 

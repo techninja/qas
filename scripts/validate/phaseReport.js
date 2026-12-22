@@ -39,7 +39,14 @@ export function bandOf(entry, opts = {}) {
   const u = unit ? ` ${unit}` : '';
   if (opts.rate === true || entry.arrhenius) {
     const f = RATE_TOLERANCE_FACTOR;
-    return { kind: 'rate', reference, unit, lo: reference / f, hi: reference * f, text: `×/÷${f} of ${num(reference)}${u}` };
+    return {
+      kind: 'rate',
+      reference,
+      unit,
+      lo: reference / f,
+      hi: reference * f,
+      text: `×/÷${f} of ${num(reference)}${u}`,
+    };
   }
   const half = (entry.uncertainty ?? 0) + REFERENCE_MARGIN * Math.abs(reference);
   return {
@@ -101,19 +108,28 @@ export function seedReport(rows, spec) {
       if (typeof m !== 'number' || !Number.isFinite(m)) throw new Error(`no ${name} (${m})`);
       seeds.push({ ...base, metric: m, pass: withinBand(m, band) });
     } catch (e) {
-      seeds.push({ ...base, metric: null, pass: false, error: e instanceof Error ? e.message : String(e) });
+      seeds.push({
+        ...base,
+        metric: null,
+        pass: false,
+        error: e instanceof Error ? e.message : String(e),
+      });
     }
   }
   const pass = seeds.length > 0 && seeds.every((s) => s.pass);
   const passed = seeds.filter((s) => s.pass).length;
   const lines = seeds.map(
-    (s) => `seed ${s.seed}: ${s.pass ? 'PASS' : 'FAIL'} ${name}=${s.metric === null ? s.error : num(s.metric)} ref=${num(s.reference)} band=${s.band}`,
+    (s) =>
+      `seed ${s.seed}: ${s.pass ? 'PASS' : 'FAIL'} ${name}=${s.metric === null ? s.error : num(s.metric)} ref=${num(s.reference)} band=${s.band}`,
   );
   return {
     pass,
     seeds,
     band,
-    metrics: { summary: `${name}: ${seeds.map((s) => `${s.seed}${s.pass ? '✓' : '✗'}`).join(' ') || 'no seeds'}`, seeds: `${passed}/${seeds.length}` },
+    metrics: {
+      summary: `${name}: ${seeds.map((s) => `${s.seed}${s.pass ? '✓' : '✗'}`).join(' ') || 'no seeds'}`,
+      seeds: `${passed}/${seeds.length}`,
+    },
     expected: { [spec.entry.id]: band.text },
     detail: (seeds.length ? lines : ['no Matrix_Rows']).join('\n  '),
   };

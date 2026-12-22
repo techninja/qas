@@ -43,7 +43,12 @@ export function unionFind(/** @type {number} */ n) {
  * @returns {Map<number, number>}
  */
 export function moleculeIds(atoms, { bonds = null, box = null, hCut = H_ATTACH_PM } = {}) {
-  if (atoms.length && atoms.every((a) => /** @type {any} */ (a).mol != null))
+  if (
+    atoms.length &&
+    atoms.every(
+      (a) => /** @type {any} */ (a).mol !== null && /** @type {any} */ (a).mol !== undefined,
+    )
+  )
     return new Map(atoms.map((a) => [a.i, /** @type {any} */ (a).mol]));
   const idx = new Map(atoms.map((a, k) => [a.i, k]));
   const uf = unionFind(atoms.length);
@@ -51,7 +56,7 @@ export function moleculeIds(atoms, { bonds = null, box = null, hCut = H_ATTACH_P
     for (const { i, j } of bonds) {
       const a = idx.get(i),
         b = idx.get(j);
-      if (a != null && b != null) uf.union(a, b);
+      if (a !== undefined && b !== undefined) uf.union(a, b);
     }
   } else {
     const heavy = atoms.map((a, k) => [a, k]).filter(([a]) => /** @type {Atom} */ (a).el !== 'H');

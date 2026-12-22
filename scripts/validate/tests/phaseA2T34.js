@@ -23,8 +23,6 @@
  */
 import { block } from '../matrixTests.js';
 import { bandOf, withinBand } from '../phaseReport.js';
-import { bondAngles, bondLengths } from '../metrics.js';
-import { parseTraj, trajAtoms } from '../parseDumps.js';
 import { refEntry } from './baselineT3.js';
 import { SPARK_D, n } from './experimentsHelpers.js';
 /** Seed offsets of T34. */
@@ -37,55 +35,10 @@ export const T34_BOX = /** @type {[number, number, number]} */ ([2400, 2400, 240
 export const T34_NEED_O3 = 1;
 /** Reference_Dataset entries of T34. */
 export const T34_REFS = Object.freeze({ r: 'o3.r_oo', theta: 'o3.theta_ooo' });
-const fmt = (/** @type {number | null | undefined} */ x, d = 1) => (x == null || !Number.isFinite(x) ? 'n/a' : x.toFixed(d));
-const mean = (/** @type {number[]} */ xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
-/**
- * O₃ fragments of a final snapshot: connected components of `bonds` whose
- * atoms are exactly three O. Returns the atoms and the internal bonds.
- * @param {import('../metrics.js').Atom[]} atoms @param {{i: number, j: number}[]} bonds
- */
-export function o3Fragments(atoms, bonds) {
-  /** @type {Map<number, number>} */
-  const parent = new Map(atoms.map((a) => [a.i, a.i]));
-  const find = (/** @type {number} */ x) => {
-    while (parent.get(x) !== x) x = /** @type {number} */ (parent.get(x));
-    return x;
-  };
-  for (const { i, j } of bonds) if (parent.has(i) && parent.has(j)) parent.set(find(i), find(j));
-  /** @type {Map<number, import('../metrics.js').Atom[]>} */
-  const groups = new Map();
-  for (const a of atoms) groups.set(find(a.i), [...(groups.get(find(a.i)) ?? []), a]);
-  const frags = [...groups.values()].filter((g) => g.length === 3 && g.every((a) => a.el === 'O'));
-  const inFrag = new Set(frags.flat().map((a) => a.i));
-  return { frags, atoms: frags.flat(), bonds: bonds.filter((b) => inFrag.has(b.i) && inFrag.has(b.j)) };
-}
-/**
- * T34 metrics of one row: `{ O3, frags, r, theta, nR, nTheta, others }`, or
- * `{ error }` when the row lacks its `traj`/`bond_list` detail.
- * @param {Record<string, any>} row
- */
-export function t34Metrics(row, box = T34_BOX) {
-  const traj = parseTraj(row);
-  if (!traj?.frames.length || !Array.isArray(row.bond_list)) return { error: 'no traj/bond_list detail' };
-  const snaps = trajAtoms(traj);
-  const last = snaps[snaps.length - 1];
-  const o3 = o3Fragments(last, row.bond_list);
-  const rs = bondLengths(o3.atoms, o3.bonds, 'O', 'O', box);
-  const ths = bondAngles(o3.atoms, o3.bonds, 'O', 'O', box);
-  const others = Object.entries(row.products ?? {})
-    .filter(([k, v]) => k !== 'O2' && k !== 'O3' && Number(v) > 0)
-    .map(([k, v]) => `${k}:${v}`);
-  return {
-    O3: n(row.products, 'O3'),
-    frags: o3.frags.length,
-    r: mean(rs),
-    theta: mean(ths),
-    nR: rs.length,
-    nTheta: ths.length,
-    others,
-    frame: traj.frames[traj.frames.length - 1].frame,
-  };
-}
+const fmt = (/** @type {number | null | undefined} */ x, d = 1) =>
+  x === null || x === undefined || !Number.isFinite(x) ? 'n/a' : x.toFixed(d);
+export { o3Fragments, t34Metrics } from './phaseA2T34Metrics.js';
+import { t34Metrics } from './phaseA2T34Metrics.js';
 /**
  * T34 check: every seed's row must be `ok` with no overflow, have O3 ≥ 1,
  * and have the mean O–O length and O–O–O angle of its final O₃ inside the
@@ -101,14 +54,18 @@ export function checkT34(rows) {
     [refs.theta.id]: `${bands.theta.text} (mean O–O–O of final O₃)`,
   };
   const runs = rows.filter((r) => r.block === 'run');
-  if (!runs.length) return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
+  if (!runs.length)
+    return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
   /** @type {Record<string, string>} */
   const metrics = {};
   const lines = runs.map((r) => {
     const key = `seed ${r.seed}`;
     if (r.status !== 'ok' || Number(r.overflow) > 0) {
       metrics[key] = 'n/a';
-      return { pass: false, text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}` };
+      return {
+        pass: false,
+        text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}`,
+      };
     }
     const m = t34Metrics(r);
     if (m.error) {
@@ -118,10 +75,16 @@ export function checkT34(rows) {
     const geo = /** @type {number} */ (m.frags) > 0;
     const bad = [
       /** @type {number} */ (m.O3) < T34_NEED_O3 && `O3 ${m.O3} < ${T34_NEED_O3}`,
-      geo && !withinBand(/** @type {number} */ (m.r), bands.r) && `r_OO ${fmt(m.r)} outside ${bands.r.text}`,
-      geo && !withinBand(/** @type {number} */ (m.theta), bands.theta) && `θ_OOO ${fmt(m.theta)} outside ${bands.theta.text}`,
+      geo &&
+        !withinBand(/** @type {number} */ (m.r), bands.r) &&
+        `r_OO ${fmt(m.r)} outside ${bands.r.text}`,
+      geo &&
+        !withinBand(/** @type {number} */ (m.theta), bands.theta) &&
+        `θ_OOO ${fmt(m.theta)} outside ${bands.theta.text}`,
       !geo && /** @type {number} */ (m.O3) > 0 && 'O3 counted but no O₃ fragment in bond_list',
-    ].filter(Boolean).join('; ');
+    ]
+      .filter(Boolean)
+      .join('; ');
     metrics[key] =
       `O3:${m.O3} r_OO:${fmt(m.r)} pm (${m.nR}) θ_OOO:${fmt(m.theta)}° (${m.nTheta})` +
       ` other:${/** @type {string[]} */ (m.others).join(',') || 'none'}` +
@@ -130,7 +93,12 @@ export function checkT34(rows) {
   });
   const passed = lines.filter((l) => l.pass).length;
   metrics.seeds = `${passed}/${lines.length}`;
-  return { pass: passed === lines.length, metrics, expected, detail: lines.map((l) => l.text).join('\n  ') };
+  return {
+    pass: passed === lines.length,
+    metrics,
+    expected,
+    detail: lines.map((l) => l.text).join('\n  '),
+  };
 }
 /** T34 definition: one block over the six seeds of `ozone`. */
 export const T34 = {
@@ -139,7 +107,11 @@ export const T34 = {
   name: 'ozone formation and geometry (ozone)',
   expected_products: 'O3',
   matrix: [
-    block('run', { scene: 'ozone', frames: T34_FRAMES, spark: SPARK_D, seed: T34_SEEDS }, { detail: [`traj:${T34_FRAMES}`, 'bond_list'] }),
+    block(
+      'run',
+      { scene: 'ozone', frames: T34_FRAMES, spark: SPARK_D, seed: T34_SEEDS },
+      { detail: [`traj:${T34_FRAMES}`, 'bond_list'] },
+    ),
   ],
   check: checkT34,
 };

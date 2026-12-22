@@ -41,7 +41,13 @@ function atomsOf(core) {
   const s = decodeSnapshot(buf);
   const atoms = Array.from({ length: s.nAtoms }, (_, k) => {
     const [o, X] = [k * ATOM_STRIDE, k * ATOM_STRIDE + ATOM_F.X];
-    return { id: s.atoms[o], mass: s.atoms[o + ATOM_F.MASS], x: s.atoms[X], y: s.atoms[X + 1], z: s.atoms[X + 2] };
+    return {
+      id: s.atoms[o],
+      mass: s.atoms[o + ATOM_F.MASS],
+      x: s.atoms[X],
+      y: s.atoms[X + 1],
+      z: s.atoms[X + 2],
+    };
   });
   return { atoms, box: s.box };
 }
@@ -111,7 +117,10 @@ after(() => {
 
 test('a mouse, pen, and touch drag send the same trap Commands and move the atoms alike', (t) => {
   const store = new Map();
-  globalThis.localStorage = /** @type {any} */ ({ getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) });
+  globalThis.localStorage = /** @type {any} */ ({
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+  });
   const { atoms, box } = atomsOf(loadWater());
   Object.assign(SimState, { domainW: box[0], domainH: box[1], domainDepth: 0, pxPerPm: 0.4 });
   SimState.atoms = atoms;
@@ -133,7 +142,9 @@ test('a mouse, pen, and touch drag send the same trap Commands and move the atom
   for (const r of others) assert.deepEqual(r.trap, mouse.trap, `${r.type} = mouse`);
   for (const r of runs) {
     assert.equal(r.canvas.style.touchAction, 'none', `${r.type}: touch-action`);
-    const extra = [...r.canvas.bound].filter((t) => !/^(pointer|lostpointercapture$|wheel$|contextmenu$)/.test(t));
+    const extra = [...r.canvas.bound].filter(
+      (t) => !/^(pointer|lostpointercapture$|wheel$|contextmenu$)/.test(t),
+    );
     assert.deepEqual(extra, [], `${r.type}: only Pointer Events, wheel, and contextmenu are bound`);
   }
 
@@ -142,5 +153,8 @@ test('a mouse, pen, and touch drag send the same trap Commands and move the atom
   const still = replay(mouse.trap.map(() => null));
   const [pull, pointerPm] = [moved[0].x - still.x, (12 * 15) / 0.4];
   t.diagnostic(`AFM pull ${pull.toFixed(1)} pm of the pointer's ${pointerPm} pm`);
-  assert.ok(pull > 40 && pull < pointerPm, `the AFM Trap pulls the water ${pull.toFixed(1)} pm toward the pointer`);
+  assert.ok(
+    pull > 40 && pull < pointerPm,
+    `the AFM Trap pulls the water ${pull.toFixed(1)} pm toward the pointer`,
+  );
 });

@@ -10,11 +10,7 @@ import { emitSpectraInc } from './emitSpectra.js';
 import { angstromToNm, parseStrongLines } from './parseSpectra.js';
 import { selectStrongLines } from './spectraAssemble.js';
 import { spectraJsonFromSources } from './spectra.js';
-import {
-  SPECTRA_INC_PATH,
-  SPECTRA_JSON_PATH,
-  spectraCached,
-} from './sourcesSpectra.js';
+import { SPECTRA_INC_PATH, SPECTRA_JSON_PATH, spectraCached } from './sourcesSpectra.js';
 import { validateSpectra } from './spectraValidate.js';
 
 const text = readFileSync(SPECTRA_JSON_PATH, 'utf8');
@@ -68,7 +64,10 @@ test('the committed table is cited, small, and includes hydrogen and the sodium 
   assert.deepEqual(doc.elements[0].lines, []);
   assert.equal(doc.elements[0].rydberg, true);
   const sodium = doc.elements.find((e) => e.symbol === 'Na');
-  assert.deepEqual(sodium.lines.map((l) => l.wavelength_nm), ['588.9950', '589.5924']);
+  assert.deepEqual(
+    sodium.lines.map((l) => l.wavelength_nm),
+    ['588.9950', '589.5924'],
+  );
   assert.equal(doc.sources.nist_asd.files.length, 20);
 });
 
@@ -81,6 +80,10 @@ test('the Rust include is exactly the JSON projection', () => {
   assert.match(inc, /\(589\.5924, 0\.5\).*Na I/);
 });
 
-test('the cached NIST source pages regenerate the committed JSON', { skip: !spectraCached() }, () => {
-  assert.equal(spectraJsonFromSources(), text);
-});
+test(
+  'the cached NIST source pages regenerate the committed JSON',
+  { skip: !spectraCached() },
+  () => {
+    assert.equal(spectraJsonFromSources(), text);
+  },
+);

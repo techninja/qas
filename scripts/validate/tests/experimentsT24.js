@@ -81,47 +81,46 @@ export const T24 = {
 };
 /** T24 check of the definition in force today. @param {Row[]} rows */
 function checkT24Old(rows) {
-    const runs = rows.filter((r) => r.block === 'run');
-    const expected = {
-      h2o: `>= ${T24_FRACTION * 100}% of min(H/2, O) on every seed, at frame ${T24_WINDOW[1]} after the spark`,
-    };
-    if (!runs.length)
-      return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
-    /** @type {Record<string, number>} */
-    const h2o = {};
-    /** @type {Record<string, Record<string, number>>} */
-    const products = {};
-    const fails = [];
-    const need = {};
-    runs.forEach((r) => {
-      const key = `${r.scene}@seed=${r.seed}`;
-      const got = n(r.products, 'H2O'),
-        req = waterNeed(waterMax(composition(r)));
-      h2o[key] = got;
-      products[key] = r.products ?? {};
-      need[r.scene] = req;
-      if (r.status !== 'ok' || Number(r.overflow) > 0)
-        fails.push(`${key}: status ${r.status}, overflow ${r.overflow}`);
-      else if (!(req > 0 && got >= req)) fails.push(`${key}: H2O ${got} < ${req}`);
-    });
-    const fmt = (/** @type {Record<string, unknown>} */ m) =>
-      Object.entries(m)
-        .map(([k, v]) => `${k}:${v}`)
-        .join(' ');
-    const prod = Object.entries(products)
-      .map(([k, p]) => `${k} {${fmt(p)}}`)
-      .join('; ');
-    return {
-      pass: fails.length === 0,
-      metrics: {
-        h2o: fmt(h2o),
-        h2o_min: Math.min(...Object.values(h2o)),
-        need: fmt(need),
-      },
-      expected,
-      detail: [
-        fails.length ? `FAIL ${fails.join('; ')}` : 'all seeds pass',
-        `products ${prod}`,
-      ].join(' | '),
-    };
+  const runs = rows.filter((r) => r.block === 'run');
+  const expected = {
+    h2o: `>= ${T24_FRACTION * 100}% of min(H/2, O) on every seed, at frame ${T24_WINDOW[1]} after the spark`,
+  };
+  if (!runs.length)
+    return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
+  /** @type {Record<string, number>} */
+  const h2o = {};
+  /** @type {Record<string, Record<string, number>>} */
+  const products = {};
+  const fails = [];
+  const need = {};
+  runs.forEach((r) => {
+    const key = `${r.scene}@seed=${r.seed}`;
+    const got = n(r.products, 'H2O'),
+      req = waterNeed(waterMax(composition(r)));
+    h2o[key] = got;
+    products[key] = r.products ?? {};
+    need[r.scene] = req;
+    if (r.status !== 'ok' || Number(r.overflow) > 0)
+      fails.push(`${key}: status ${r.status}, overflow ${r.overflow}`);
+    else if (!(req > 0 && got >= req)) fails.push(`${key}: H2O ${got} < ${req}`);
+  });
+  const fmt = (/** @type {Record<string, unknown>} */ m) =>
+    Object.entries(m)
+      .map(([k, v]) => `${k}:${v}`)
+      .join(' ');
+  const prod = Object.entries(products)
+    .map(([k, p]) => `${k} {${fmt(p)}}`)
+    .join('; ');
+  return {
+    pass: fails.length === 0,
+    metrics: {
+      h2o: fmt(h2o),
+      h2o_min: Math.min(...Object.values(h2o)),
+      need: fmt(need),
+    },
+    expected,
+    detail: [fails.length ? `FAIL ${fails.join('; ')}` : 'all seeds pass', `products ${prod}`].join(
+      ' | ',
+    ),
+  };
 }

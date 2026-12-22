@@ -39,11 +39,7 @@
  * @module sim/trapToolRegistry
  */
 import { uiGet } from '#utils/uiPersist.js';
-import {
-  EXPLORE,
-  LATER_TOOL_IDS,
-  NO_TRAP,
-} from '#sim/trapToolNoTrap.js';
+import { EXPLORE, LATER_TOOL_IDS, NO_TRAP } from '#sim/trapToolNoTrap.js';
 export * from '#sim/trapToolNoTrap.js';
 
 /**
@@ -79,11 +75,7 @@ export const TOOLS = Object.freeze({
 });
 
 /** Every selectable Tool id in Toolbar order, each a valid persisted `ui.tool`. */
-export const TOOL_IDS = Object.freeze([
-  EXPLORE,
-  ...Object.keys(TOOLS),
-  ...LATER_TOOL_IDS,
-]);
+export const TOOL_IDS = Object.freeze([EXPLORE, ...Object.keys(TOOLS), ...LATER_TOOL_IDS]);
 
 /**
  * The Tool when no `ui.tool` is persisted and the caller passes no device
@@ -106,9 +98,7 @@ export function toolOf(id) {
  * @param {unknown} id @returns {ToolDef | null}
  */
 export const toolDef = (id) =>
-  typeof id === 'string' && Object.hasOwn(NO_TRAP, id)
-    ? NO_TRAP[id]
-    : toolOf(id);
+  typeof id === 'string' && Object.hasOwn(NO_TRAP, id) ? NO_TRAP[id] : toolOf(id);
 
 /**
  * The active Tool id at boot: the persisted `ui.tool` when it is a Tool id
@@ -123,8 +113,6 @@ export function restoreToolId(storage, fallback) {
   const stored = uiGet(TOOL_KEY, '', storage); // '' when absent or corrupt
   if (stored === '') return fallback;
   if (toolDef(stored)) return stored;
-  console.warn(
-    `[trapTool] ui.tool ${JSON.stringify(stored)} is not a Tool; using ${fallback}`,
-  );
+  console.warn(`[trapTool] ui.tool ${JSON.stringify(stored)} is not a Tool; using ${fallback}`);
   return fallback;
 }

@@ -81,7 +81,11 @@ test('every element placed by Z gets the kernel’s nuclide and its Auto_Clock',
   const clocked = (/** @type {(z: number) => number} */ nOf) =>
     rows.filter(([z, n, , s]) => n === nOf(z) && s !== null).length;
   const counts = [clocked((z) => placementNeutrons(z) ?? -1), clocked(() => -1)];
-  assert.deepEqual(counts, [36, 38], 'Placement_Defaults and Natural_Mode nuclides that decay here');
+  assert.deepEqual(
+    counts,
+    [36, 38],
+    'Placement_Defaults and Natural_Mode nuclides that decay here',
+  );
 });
 
 test('an addAtom of a page element gets the kernel’s nuclide and its Auto_Clock', () => {

@@ -180,7 +180,10 @@ test('--proposed (task 5.40, measurement only) reaches the run context; a defaul
   reg.test({ id: 'T0', kind: 'gate', run: (ctx) => (seen.push(ctx), { pass: true }) });
   await runMain(['--json'], reg);
   await runMain(['--json', '--proposed'], reg);
-  assert.deepEqual(seen.map((c) => c.proposed), [false, true]);
+  assert.deepEqual(
+    seen.map((c) => c.proposed),
+    [false, true],
+  );
   assert.equal(parseArgs(['--proposed']).proposed, true);
   assert.equal(parseArgs([]).proposed, false);
   assert.ok(parseArgs(['--proposed=1']).errors.length > 0);

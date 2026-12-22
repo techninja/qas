@@ -1,5 +1,10 @@
 /** Visible-only Radiation_Store subscription for the Nucleus_View (task 15.18). */
-import { eventList, holdRadiationStore, onRadiationStore, releaseRadiationStore } from '#sim/radiationStore.js';
+import {
+  eventList,
+  holdRadiationStore,
+  onRadiationStore,
+  releaseRadiationStore,
+} from '#sim/radiationStore.js';
 import { radiationNucleusChange } from '#sim/nucleusViewAnim.js';
 
 let listening = false;

@@ -27,7 +27,10 @@ const $ = (id) => document.getElementById(id);
 const text = (id) => $(id).textContent.trim();
 /** The Inspector's molecule scope, name, atom scope and symbol. */
 const inspector = () => ['inspMolScope', 'inspMolName', 'inspAtomScope', 'inspSymbol'].map(text);
-const selection = () => ({ ids: [...SimState.selectedMoleculeIds].sort(), atom: SimState.selectedAtomId });
+const selection = () => ({
+  ids: [...SimState.selectedMoleculeIds].sort(),
+  atom: SimState.selectedAtomId,
+});
 
 let host, canvas;
 
@@ -71,7 +74,9 @@ before(async () => {
   host.innerHTML = `<div id="canvasContainer" style="position:fixed;left:0;top:0;width:${W}px;height:${H}px">
     <canvas id="simCanvas" width="${W}" height="${H}" style="display:block;width:${W}px;height:${H}px"></canvas></div>`;
   const html = await (await fetch('/src/index.html')).text();
-  const shipped = new DOMParser().parseFromString(html, 'text/html').getElementById('panelInspector');
+  const shipped = new DOMParser()
+    .parseFromString(html, 'text/html')
+    .getElementById('panelInspector');
   const panel = document.importNode(shipped, true);
   panel.style.cssText = `position:fixed;left:${W + 10}px;top:0;display:block;width:300px`;
   host.append(panel);
@@ -103,7 +108,11 @@ describe('tap to select on the sim canvas', () => {
       expect($('inspDetail').hidden).to.equal(false);
       draw();
       expect(lastDrawnSelection().kind).to.equal('molecule');
-      expect(lastDrawnSelection().hull.map((c) => c.id).sort()).to.deep.equal(water);
+      expect(
+        lastDrawnSelection()
+          .hull.map((c) => c.id)
+          .sort(),
+      ).to.deep.equal(water);
       expect(ringOn(o)).to.equal('marked');
 
       await tap(drawnPoint(o));

@@ -37,7 +37,15 @@ const report = ({ scene = 'mol_h2o', model = 'sqe', converged = 1, e = -1164.7, 
   ].join('\n');
 
 test('parseRelax reads the header, charge detail, atoms and molecules', () => {
-  const r = parseRelax(report({ atoms: [['O', 2000, 2001.6, 0, -0.684], ['H', 2077.5, 2058, 0, 0.342]], mols: [['H2O', '0,1,2', 1.85063]] }));
+  const r = parseRelax(
+    report({
+      atoms: [
+        ['O', 2000, 2001.6, 0, -0.684],
+        ['H', 2077.5, 2058, 0, 0.342],
+      ],
+      mols: [['H2O', '0,1,2', 1.85063]],
+    }),
+  );
   assert.equal(r.header.charge_model, 'sqe');
   assert.equal(r.chargeDetail, 'elements=- pairs=H-F');
   assert.equal(r.converged, true);
@@ -53,10 +61,18 @@ test('T42 molecule check: band, convergence, and the fallback label', () => {
   assert.match(ok.text, /mol_h2o: PASS dipole_D=1\.85 ref=1\.847/);
   const far = checkDipole(h2o, parseRelax(report({ atoms: [], mols: [['H2O', '0,1,2', 0.755]] })));
   assert.equal(far.pass, false);
-  const stuck = checkDipole(h2o, parseRelax(report({ converged: 0, atoms: [], mols: [['H2O', '0,1,2', 1.85]] })));
+  const stuck = checkDipole(
+    h2o,
+    parseRelax(report({ converged: 0, atoms: [], mols: [['H2O', '0,1,2', 1.85]] })),
+  );
   assert.equal(stuck.pass, false);
   assert.match(stuck.text, /not converged/);
-  const hf = checkDipole(T42_MOLECULES[1], parseRelax(report({ scene: 'mol_hf', model: 'qeq-fallback', atoms: [], mols: [['HF', '0,1', 5.67]] })));
+  const hf = checkDipole(
+    T42_MOLECULES[1],
+    parseRelax(
+      report({ scene: 'mol_hf', model: 'qeq-fallback', atoms: [], mols: [['HF', '0,1', 5.67]] }),
+    ),
+  );
   assert.equal(hf.pass, false);
   assert.equal(hf.model, 'qeq-fallback (elements=- pairs=H-F)');
   assert.equal(checkDipole(h2o, parseRelax(report({ atoms: [], mols: [] }))).pass, false);
@@ -64,8 +80,14 @@ test('T42 molecule check: band, convergence, and the fallback label', () => {
 
 test('T44: D_e = 2 E(monomer) − E(dimer) gates; R_OO gates only with the approval row', () => {
   const mono = parseRelax(report({ e: -1000, atoms: [], mols: [] }));
-  const atoms = [['O', 1000, 2000, 0, -0.7], ['O', 1291, 2000, 0, -0.7]];
-  const good = checkT44(parseRelax(report({ scene: 'water_dimer', e: -2020.9, atoms, mols: [] })), mono);
+  const atoms = [
+    ['O', 1000, 2000, 0, -0.7],
+    ['O', 1291, 2000, 0, -0.7],
+  ];
+  const good = checkT44(
+    parseRelax(report({ scene: 'water_dimer', e: -2020.9, atoms, mols: [] })),
+    mono,
+  );
   assert.equal(good.pass, true);
   assert.equal(good.metrics.D_e_kj, 20.9);
   assert.equal(good.metrics.R_OO_pm, 291);
@@ -73,8 +95,13 @@ test('T44: D_e = 2 E(monomer) − E(dimer) gates; R_OO gates only with the appro
   assert.match(good.expected[T44_R_OO_REF], /^291\.2 ± /);
   assert.match(good.detail, /R_OO=291 pm ref=291\.2 band=.* → PASS \(approved Threshold_Update\)/);
   // Bound at the reference D_e but 20 pm short of the band (± 0.5 + 5 %).
-  const short = [['O', 1000, 2000, 0, -0.7], ['O', 1271, 2000, 0, -0.7]];
-  const dimerShort = parseRelax(report({ scene: 'water_dimer', e: -2020.9, atoms: short, mols: [] }));
+  const short = [
+    ['O', 1000, 2000, 0, -0.7],
+    ['O', 1271, 2000, 0, -0.7],
+  ];
+  const dimerShort = parseRelax(
+    report({ scene: 'water_dimer', e: -2020.9, atoms: short, mols: [] }),
+  );
   // With the approval row (the repo's UPGRADE_TODO.md): R_OO gates, T44 fails.
   const gated = checkT44(dimerShort, mono);
   assert.equal(gated.pass, false);
@@ -93,15 +120,24 @@ test('T44: D_e = 2 E(monomer) − E(dimer) gates; R_OO gates only with the appro
   assert.equal(old.pass, true);
   assert.match(old.detail, /R_OO=271 pm .* → out of band; reported, not gating/);
   assert.equal(checkT44(dimerShort, mono, deE, rE, '').pass, true);
-  const unbound = checkT44(parseRelax(report({ scene: 'water_dimer', e: -2000.1, atoms, mols: [] })), mono);
+  const unbound = checkT44(
+    parseRelax(report({ scene: 'water_dimer', e: -2000.1, atoms, mols: [] })),
+    mono,
+  );
   assert.equal(unbound.pass, false);
-  const stuck = checkT44(parseRelax(report({ scene: 'water_dimer', converged: 0, e: -2020.9, atoms, mols: [] })), mono);
+  const stuck = checkT44(
+    parseRelax(report({ scene: 'water_dimer', converged: 0, e: -2020.9, atoms, mols: [] })),
+    mono,
+  );
   assert.equal(stuck.pass, false);
   assert.match(stuck.detail, /not converged/);
 });
 
 test('T42–T48 are Phase B targets with Reference_Dataset entries', () => {
-  assert.deepEqual(TESTS.map((t) => [t.id, t.kind]), ['T42', 'T43', 'T44', 'T45', 'T46', 'T47', 'T48'].map((id) => [id, 'target']));
+  assert.deepEqual(
+    TESTS.map((t) => [t.id, t.kind]),
+    ['T42', 'T43', 'T44', 'T45', 'T46', 'T47', 'T48'].map((id) => [id, 'target']),
+  );
   for (const m of T42_MOLECULES) assert.equal(refEntry(m.ref).unit, 'D');
   assert.equal(refEntry('water_dimer.D_e').unit, 'kJ/mol');
   assert.equal(refEntry(T43_U_REF).value, 785.13);
@@ -112,7 +148,13 @@ test('T42–T48 are Phase B targets with Reference_Dataset entries', () => {
  * Fake `run` for the T43 scan: E(a)/N = eMin + k·(a − a*)² per formula
  * unit, `e_ion_ref` per formula unit `ref`; `fail(s)` marks a charge failure.
  */
-const fakeScan = ({ aStar = 560, eMin = -780, k = 0.05, ref = 0, fail = (/** @type {number} */ _s) => false }) => {
+const fakeScan = ({
+  aStar = 560,
+  eMin = -780,
+  k = 0.05,
+  ref = 0,
+  fail = (/** @type {number} */ _s) => false,
+}) => {
   /** @type {number[]} */ const calls = [];
   const run = async (/** @type {string[]} */ argv) => {
     const s = Number(argv[argv.indexOf('--box-scale') + 1]);

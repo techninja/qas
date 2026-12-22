@@ -72,7 +72,13 @@ export async function runP3(run = defaultRun, load = loadWasm) {
  * (512 ions, all within reach of the pair list) runs 20.
  */
 export const P4_FRAMES = 300;
-export const P4_SLOW = { water_liquid: 5, knallgas_3d: 50, knallgas_3d_ign: 50, methane_burn_3d: 50, nacl_crystal: 20 };
+export const P4_SLOW = {
+  water_liquid: 5,
+  knallgas_3d: 50,
+  knallgas_3d_ign: 50,
+  methane_burn_3d: 50,
+  nacl_crystal: 20,
+};
 /** Ignition types fired at their frame (CLI `--spark-at`, `wasm_fire_ignition`). */
 export const P4_FIRED = ['spark', 'photolysis', 'thermal_pulse'];
 /** P4 body. @param {typeof defaultRun} run @param {() => Promise<any>} load */

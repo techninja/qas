@@ -9,7 +9,13 @@ import SimState from '#store/SimState.js';
 import { renderAtomCharges } from '#sim/inspectorAtom.js';
 import { renderMoleculeCharges } from '#sim/inspectorMolecule.js';
 import { E_PM_PER_DEBYE } from '#sim/moleculeCharge.js';
-import { initWasm, wasmReady, wasmControls, wasmLoadScene, stepPhysicsWasm } from '#sim/wasmBridge.js';
+import {
+  initWasm,
+  wasmReady,
+  wasmControls,
+  wasmLoadScene,
+  stepPhysicsWasm,
+} from '#sim/wasmBridge.js';
 
 const IDS = ['inspPartialQ', 'inspFormalQ', 'inspMolCharge', 'inspMolDipole'];
 const KEYS = ['atoms', 'bonds', 'selectedAtomId', 'domainW', 'domainH', 'domainDepth'];

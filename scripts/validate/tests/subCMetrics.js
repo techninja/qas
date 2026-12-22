@@ -27,9 +27,10 @@ export const rydbergNm = (lower, upper) =>
 export function balmerMetric(upper, rays) {
   const reference = rydbergNm(2, upper);
   const escaped = rays.filter((r) => (r[8] & 1) !== 0 && r[7] > 0);
-  const observed = escaped
-    .map(wavelengthNm)
-    .sort((a, b) => Math.abs(a - reference) - Math.abs(b - reference))[0] ?? NaN;
+  const observed =
+    escaped
+      .map(wavelengthNm)
+      .sort((a, b) => Math.abs(a - reference) - Math.abs(b - reference))[0] ?? NaN;
   const error = Math.abs(observed - reference);
   return {
     pass: error <= TOL.balmerNm,
@@ -77,7 +78,7 @@ export function comptonMetric(interactions, rays) {
     pass,
     metrics: { events: events.length, angle_deg: g(Math.acos(c) * 180 / Math.PI), shift_pm: g(observed), shift_error_pm: g(error, 4), energy_residual_ev: g(energyResidual, 4) }, // prettier-ignore
     expected: { compton_shift_pm: `λC(1−cos θ), |Δ| ≤ ${TOL.comptonPm} pm` },
-    detail: `Compton θ ${g(Math.acos(c) * 180 / Math.PI)}°, shift ${g(observed)} pm vs ${g(expected)} pm; |Δ| ${g(error, 4)} pm`,
+    detail: `Compton θ ${g((Math.acos(c) * 180) / Math.PI)}°, shift ${g(observed)} pm vs ${g(expected)} pm; |Δ| ${g(error, 4)} pm`,
   };
 }
 
@@ -86,13 +87,22 @@ export function annihilationMetric(interactions, rays) {
   const events = interactions.filter((r) => r[1] === 7);
   const pair = rays.filter((r) => (r[8] & 8) !== 0);
   const energies = pair.map((r) => r[7] * 1e-3);
-  const energyError = energies.length ? Math.max(...energies.map((e) => Math.abs(e - ANNIHILATION_KEV))) : NaN;
-  const opposite = pair.length === 2 ? norm(direction(pair[0]).map((x, i) => x + direction(pair[1])[i])) : NaN;
-  const pass = events.length === 1 && pair.length === 2 && energyError <= TOL.annihilationKev && opposite <= TOL.opposite;
+  const energyError = energies.length
+    ? Math.max(...energies.map((e) => Math.abs(e - ANNIHILATION_KEV)))
+    : NaN;
+  const opposite =
+    pair.length === 2 ? norm(direction(pair[0]).map((x, i) => x + direction(pair[1])[i])) : NaN;
+  const pass =
+    events.length === 1 &&
+    pair.length === 2 &&
+    energyError <= TOL.annihilationKev &&
+    opposite <= TOL.opposite;
   return {
     pass,
     metrics: { photons: pair.length, mean_energy_kev: g(energies.reduce((a, b) => a + b, 0) / energies.length), max_energy_error_kev: g(energyError, 4), momentum_unit_residual: g(opposite, 4) }, // prettier-ignore
-    expected: { annihilation: `2 × ${ANNIHILATION_KEV} keV ± ${TOL.annihilationKev} keV; |u₁+u₂| ≤ ${TOL.opposite}` },
+    expected: {
+      annihilation: `2 × ${ANNIHILATION_KEV} keV ± ${TOL.annihilationKev} keV; |u₁+u₂| ≤ ${TOL.opposite}`,
+    },
     detail: `annihilation: ${pair.length} photons, mean ${g(energies.reduce((a, b) => a + b, 0) / energies.length)} keV; max |ΔE| ${g(energyError, 4)} keV, |u₁+u₂| ${g(opposite, 4)}`,
   };
 }

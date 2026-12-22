@@ -19,34 +19,18 @@
  * `sandboxFieldRadiationBind.js`.
  * @module pages/sandbox/sandboxFieldRadiationTools
  */
-import { bridge } from "#sim/wasmBridgeState.js";
-import {
-  ELECTRON,
-  GEIGER,
-  PHOTON,
-  SOURCE,
-  SPECTROMETER,
-} from "#sim/trapToolRegistry.js";
-import { createRadiationAim } from "#pages/sandbox/sandboxFieldRadiationAim.js";
-import { photonWavelength } from "#pages/sandbox/sandboxFieldRadiationPhoton.js";
-import { electronEnergy } from "#pages/sandbox/sandboxFieldRadiationElectron.js";
-import {
-  electronEmission,
-  photonEmission,
-} from "#pages/sandbox/sandboxFieldRadiationEmit.js";
-import { createSpectrometer } from "#pages/sandbox/sandboxFieldSpectrometer.js";
-import { PICK_RADIUS_PX } from "#pages/sandbox/sandboxFieldPointerGeom.js";
-import {
-  RADIATION_PAGE,
-  sourceNear,
-} from "#pages/sandbox/sandboxFieldRadiationToolPage.js";
-import * as src from "#pages/sandbox/sandboxFieldRadiationSource.js";
-export { sourceNear } from "#pages/sandbox/sandboxFieldRadiationToolPage.js";
-import {
-  inGeiger,
-  placeGeiger,
-  removeGeiger,
-} from "#pages/sandbox/sandboxFieldRadiationGeiger.js";
+import { bridge } from '#sim/wasmBridgeState.js';
+import { ELECTRON, GEIGER, PHOTON, SOURCE, SPECTROMETER } from '#sim/trapToolRegistry.js';
+import { createRadiationAim } from '#pages/sandbox/sandboxFieldRadiationAim.js';
+import { photonWavelength } from '#pages/sandbox/sandboxFieldRadiationPhoton.js';
+import { electronEnergy } from '#pages/sandbox/sandboxFieldRadiationElectron.js';
+import { electronEmission, photonEmission } from '#pages/sandbox/sandboxFieldRadiationEmit.js';
+import { createSpectrometer } from '#pages/sandbox/sandboxFieldSpectrometer.js';
+import { PICK_RADIUS_PX } from '#pages/sandbox/sandboxFieldPointerGeom.js';
+import { RADIATION_PAGE, sourceNear } from '#pages/sandbox/sandboxFieldRadiationToolPage.js';
+import * as src from '#pages/sandbox/sandboxFieldRadiationSource.js';
+export { sourceNear } from '#pages/sandbox/sandboxFieldRadiationToolPage.js';
+import { inGeiger, placeGeiger, removeGeiger } from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
 
 /** @typedef {import('#pages/sandbox/sandboxFieldRadiationToolPage.js').Pt} Pt */
 /** @typedef {import('#pages/sandbox/sandboxFieldRadiationToolPage.js').SlabPoint} SlabPoint */
@@ -60,12 +44,11 @@ import {
 export function createRadiationTools(
   toSlab,
   page = RADIATION_PAGE,
-  sendPhoton = (args) => bridge.client?.send("emitPhoton", args),
+  sendPhoton = (args) => bridge.client?.send('emitPhoton', args),
   openSpectrum,
-  sendElectron = (args) => bridge.client?.send("emitElectron", args),
+  sendElectron = (args) => bridge.client?.send('emitElectron', args),
 ) {
-  const emitPhoton = (at, dir) =>
-    sendPhoton(photonEmission(at, dir, photonWavelength()));
+  const emitPhoton = (at, dir) => sendPhoton(photonEmission(at, dir, photonWavelength()));
   const emitElectron = (at, dir = [1, 0, 0]) =>
     sendElectron(electronEmission(at, dir, electronEnergy()));
   const spectrometer = createSpectrometer(toSlab, page.layerOn, openSpectrum);
@@ -93,12 +76,6 @@ export function createRadiationTools(
     else src.placeSource(toSlab(p), null, page.frame());
     return true;
   };
-  const aim = createRadiationAim(
-    toSlab,
-    page,
-    emitPhoton,
-    emitElectron,
-    spectrometer,
-  );
+  const aim = createRadiationAim(toSlab, page, emitPhoton, emitElectron, spectrometer);
   return { tap, aim };
 }

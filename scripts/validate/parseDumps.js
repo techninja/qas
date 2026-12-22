@@ -111,7 +111,12 @@ export function parseTraj(row) {
           }
         : null,
     };
-    if (out.el.length !== n || out.pos.length !== 3 * n || out.vel.length !== 3 * n || out.q.length !== n)
+    if (
+      out.el.length !== n ||
+      out.pos.length !== 3 * n ||
+      out.vel.length !== 3 * n ||
+      out.q.length !== n
+    )
       throw new Error(`traj frame ${out.frame}: per-atom lists disagree with ${n} atoms`);
     return out;
   });
@@ -125,6 +130,12 @@ export function parseTraj(row) {
  */
 export function trajAtoms(traj) {
   return traj.frames.map((f) =>
-    Array.from(f.i, (i, k) => ({ i, el: f.el[k], x: f.pos[3 * k], y: f.pos[3 * k + 1], z: f.pos[3 * k + 2] })),
+    Array.from(f.i, (i, k) => ({
+      i,
+      el: f.el[k],
+      x: f.pos[3 * k],
+      y: f.pos[3 * k + 1],
+      z: f.pos[3 * k + 2],
+    })),
   );
 }

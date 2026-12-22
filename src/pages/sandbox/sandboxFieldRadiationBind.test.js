@@ -121,9 +121,7 @@ test('the sources send their scheduled particles; the counter counts the beam an
     'stamped with the frame they were applied at',
   );
   const charged = hits.filter((h) => h.kind === 'charged');
-  const alphaIds = new Set(
-    sent.flatMap((e, i) => (e.cmd.kind === 'alpha' ? [replies[i]] : [])),
-  );
+  const alphaIds = new Set(sent.flatMap((e, i) => (e.cmd.kind === 'alpha' ? [replies[i]] : [])));
   assert.equal(
     charged.filter((h) => alphaIds.has(h.id)).length,
     want.alpha,

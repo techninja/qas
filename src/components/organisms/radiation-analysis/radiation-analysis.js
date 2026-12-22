@@ -28,7 +28,12 @@
 import { define } from 'hybrids';
 import { analysisTemplate } from './radiationAnalysisTemplate.js';
 import { MODES, countsOf, modeOf, selectable } from './radiationAnalysisModes.js';
-import { ensureSpeed, modeChanged, openSession, scheduleRedraw } from './radiationAnalysisSession.js';
+import {
+  ensureSpeed,
+  modeChanged,
+  openSession,
+  scheduleRedraw,
+} from './radiationAnalysisSession.js';
 
 /** @typedef {import('./radiationAnalysisSession.js').AnalysisHost & { why: string }} Host */
 

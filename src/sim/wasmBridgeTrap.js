@@ -73,10 +73,7 @@ export function wasmSetTrap(trapId, target, k, cap, txPm, tyPm, c, vtxPm, vtyPm)
   const opt = (/** @type {unknown} */ v) => (v === undefined ? 0 : /** @type {number} */ (v));
   const damped = [c, vtxPm, vtyPm].some((v) => v !== undefined);
   const damp = damped ? { c: opt(c), vx: opt(vtxPm), vy: opt(vtyPm) } : null;
-  need(
-    !damp || (Number.isFinite(damp.c) && damp.c >= 0),
-    'damping c must be a finite number ≥ 0',
-  );
+  need(!damp || (Number.isFinite(damp.c) && damp.c >= 0), 'damping c must be a finite number ≥ 0');
   need(
     !damp || [damp.vx, damp.vy].every((v) => Number.isFinite(v)),
     'target velocity must be finite numbers',

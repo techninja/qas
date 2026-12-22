@@ -9,8 +9,8 @@
  * between bursts (`frames`, from frame 0). Pure.
  * @module sim/sceneBeam
  */
-import { NUCLEON_KINDS } from "#sim/radiationNucleons.js";
-import { PARTICLE_KINDS } from "#sim/simProtocolLayout.js";
+import { NUCLEON_KINDS } from '#sim/radiationNucleons.js';
+import { PARTICLE_KINDS } from '#sim/simProtocolLayout.js';
 
 /**
  * @typedef {{ x: number, y: number, z: number, dir: number[] | null, kind: string,
@@ -26,21 +26,15 @@ import { PARTICLE_KINDS } from "#sim/simProtocolLayout.js";
  * @returns {SceneBeamSource | null}
  */
 export function sceneBeamSource(ign, frame) {
-  if (ign?.type !== "beam" || !Array.isArray(ign.pos) || ign.pos.length !== 3)
-    return null;
+  if (ign?.type !== 'beam' || !Array.isArray(ign.pos) || ign.pos.length !== 3) return null;
   const particle = PARTICLE_KINDS[ign.el_a];
   const same = (/** @type {any} */ k) =>
     k.particle === particle &&
     k.spectrum === ign.mode &&
-    (ign.mode !== "mono" || k.keV === ign.energy_kj);
+    (ign.mode !== 'mono' || k.keV === ign.energy_kj);
   const found = NUCLEON_KINDS.find(same)?.key;
   const kind =
-    found ??
-    (particle === "electron"
-      ? "beta-"
-      : particle === "proton"
-        ? "p-1"
-        : "n-thermal");
+    found ?? (particle === 'electron' ? 'beta-' : particle === 'proton' ? 'p-1' : 'n-thermal');
   const [x, y, z] = ign.pos.map(Number);
   const d = Array.isArray(ign.dir) ? ign.dir.map(Number) : [0, 0, 0];
   const len = Math.hypot(d[0], d[1], d[2]);

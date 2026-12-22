@@ -6,7 +6,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { benchPlan, median, parsePhases, runT48, summarizeT48, t48Presets, T48_EXPECTED } from './phaseBT48.js';
+import {
+  benchPlan,
+  median,
+  parsePhases,
+  runT48,
+  summarizeT48,
+  t48Presets,
+  T48_EXPECTED,
+} from './phaseBT48.js';
 
 const out = (ms, cf = 0, ef = 0) =>
   `bench mean_ms=${ms.toFixed(3)} p95_ms=${(ms * 1.1).toFixed(3)}\n` +
@@ -37,20 +45,44 @@ test('benchPlan rotates the order and runs every preset once per round', () => {
 });
 
 test('t48Presets: default candidate sqe-dsf, sqe-dsf and eeqbc-dsf always timed, no duplicates', () => {
-  assert.deepEqual(t48Presets({}), { cand: 'sqe-dsf', presets: ['baseline', 'sqe-dsf', 'eeqbc-dsf'] });
+  assert.deepEqual(t48Presets({}), {
+    cand: 'sqe-dsf',
+    presets: ['baseline', 'sqe-dsf', 'eeqbc-dsf'],
+  });
   assert.deepEqual(t48Presets({ config: 'baseline' }).cand, 'sqe-dsf');
-  assert.deepEqual(t48Presets({ config: 'eeqbc-dsf' }).presets, ['baseline', 'eeqbc-dsf', 'sqe-dsf']);
-  assert.deepEqual(t48Presets({ config: 'g15-lj' }).presets, ['baseline', 'g15-lj', 'sqe-dsf', 'eeqbc-dsf']);
+  assert.deepEqual(t48Presets({ config: 'eeqbc-dsf' }).presets, [
+    'baseline',
+    'eeqbc-dsf',
+    'sqe-dsf',
+  ]);
+  assert.deepEqual(t48Presets({ config: 'g15-lj' }).presets, [
+    'baseline',
+    'g15-lj',
+    'sqe-dsf',
+    'eeqbc-dsf',
+  ]);
 });
 
 test('summarizeT48 gates on the median per-round ratio', () => {
   assert.equal(median([3, 1, 2]), 2);
   assert.equal(median([4, 1, 2, 3]), 2.5);
   const runs = [
-    { rep: 0, preset: 'baseline', mean_ms: 20 }, { rep: 0, preset: 'c', mean_ms: 38 },
-    { rep: 1, preset: 'baseline', mean_ms: 30 }, { rep: 1, preset: 'c', mean_ms: 57 },
-    { rep: 2, preset: 'baseline', mean_ms: 20 }, { rep: 2, preset: 'c', mean_ms: 50 },
-  ].map((x) => ({ ...x, charge_frac: 0.1, elec_frac: 0.2, rest_frac: 0.7, cg_iters: 9, adj_iters: 0, solves: 1, adj_solves: 0 }));
+    { rep: 0, preset: 'baseline', mean_ms: 20 },
+    { rep: 0, preset: 'c', mean_ms: 38 },
+    { rep: 1, preset: 'baseline', mean_ms: 30 },
+    { rep: 1, preset: 'c', mean_ms: 57 },
+    { rep: 2, preset: 'baseline', mean_ms: 20 },
+    { rep: 2, preset: 'c', mean_ms: 50 },
+  ].map((x) => ({
+    ...x,
+    charge_frac: 0.1,
+    elec_frac: 0.2,
+    rest_frac: 0.7,
+    cg_iters: 9,
+    adj_iters: 0,
+    solves: 1,
+    adj_solves: 0,
+  }));
   const s = summarizeT48(runs, 'c', ['baseline', 'c']);
   // Per-round ratios 1.9, 1.9, 2.5 → median 1.9 (the ratio of medians, 50/20, would be 2.5).
   assert.equal(s.ratio, 1.9);
@@ -65,10 +97,17 @@ test('runT48 interleaves the runs, reports fractions, and writes the table', asy
   const run = async (/** @type {string[]} */ a) => {
     calls.push(a);
     const p = /** @type {keyof typeof ms} */ (a[4]);
-    return { stdout: out(ms[p], p === 'baseline' ? 0 : 0.05, p === 'sqe-dsf' ? 0.37 : 0), stderr: '' };
+    return {
+      stdout: out(ms[p], p === 'baseline' ? 0 : 0.05, p === 'sqe-dsf' ? 0.37 : 0),
+      stderr: '',
+    };
   };
   /** @type {any} */ let written = null;
-  const r = await runT48({}, /** @type {any} */ (run), { frames: 10, reps: 3, write: (_p, d) => (written = d) });
+  const r = await runT48({}, /** @type {any} */ (run), {
+    frames: 10,
+    reps: 3,
+    write: (_p, d) => (written = d),
+  });
   assert.equal(calls.length, 1 + 9);
   assert.deepEqual(calls[0], ['water_liquid', '2', '--bench', '--config', 'baseline']);
   assert.deepEqual(calls[1], ['water_liquid', '10', '--bench', '--config', 'baseline']);
@@ -83,5 +122,8 @@ test('runT48 interleaves the runs, reports fractions, and writes the table', asy
   assert.equal(written.runs.length, 9);
   // Over budget fails.
   ms['sqe-dsf'] = 49;
-  assert.equal((await runT48({}, /** @type {any} */ (run), { frames: 10, reps: 1, write: null })).pass, false);
+  assert.equal(
+    (await runT48({}, /** @type {any} */ (run), { frames: 10, reps: 1, write: null })).pass,
+    false,
+  );
 });

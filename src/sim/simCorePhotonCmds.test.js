@@ -13,12 +13,8 @@ import { fileURLToPath } from 'node:url';
 import * as kernel from '../vendor/wasm-kernel/wasm_kernel.js';
 import { createSimCore } from './simCore.js';
 
-const WASM = fileURLToPath(
-  new URL('../vendor/wasm-kernel/wasm_kernel_bg.wasm', import.meta.url),
-);
-const BIN = fileURLToPath(
-  new URL('../../wasm-kernel/target/release/qas_sim', import.meta.url),
-);
+const WASM = fileURLToPath(new URL('../vendor/wasm-kernel/wasm_kernel_bg.wasm', import.meta.url));
+const BIN = fileURLToPath(new URL('../../wasm-kernel/target/release/qas_sim', import.meta.url));
 const out = kernel.initSync({ module: readFileSync(WASM) });
 const HC = 1239.8419843320026;
 
@@ -53,9 +49,7 @@ test('emitPhoton converts wavelength in the kernel and logs command order', () =
     300 * 300 + 600 * 600,
     'particle rows carry position, not direction',
   );
-  const log = ask({ type: 'eventLog' }).filter(
-    (e) => e.cmd.type === 'emitPhoton',
-  );
+  const log = ask({ type: 'eventLog' }).filter((e) => e.cmd.type === 'emitPhoton');
   assert.deepEqual(
     log.map((e) => [e.frame, e.cmd.wavelength]),
     [
@@ -67,50 +61,43 @@ test('emitPhoton converts wavelength in the kernel and logs command order', () =
 
 test('emitPhoton names layer, wavelength, direction and capacity refusals', () => {
   const { ask } = builder();
-  assert.equal(
-    ask({ type: 'emitPhoton', ...laser, wavelength: 0 }),
-    'badEnergy',
-  );
+  assert.equal(ask({ type: 'emitPhoton', ...laser, wavelength: 0 }), 'badEnergy');
   assert.equal(ask({ type: 'emitPhoton', ...laser, dx: NaN }), 'badDirection');
   ask({ type: 'subatomic', on: false });
   assert.equal(ask({ type: 'emitPhoton', ...laser }), 'layerOff');
 });
 
-test(
-  'emitPhoton Commands_File reaches CLI/Wasm/Worker parity',
-  { skip: !existsSync(BIN) },
-  () => {
-    const { core, ask } = builder();
-    const commands = [
-      { atFrame: 1, type: 'emitPhoton', ...laser },
-      {
-        atFrame: 3,
-        type: 'emitPhoton',
-        ...laser,
-        dx: 0,
-        dy: 0,
-        wavelength: 254,
-      },
-    ];
-    for (const cmd of commands) core.submit(cmd);
-    for (let i = 0; i < 5; i++) core.submit({ type: 'step', n: 1 });
-    const file = join(mkdtempSync(join(tmpdir(), 'qas-5.6-')), 'commands.json');
-    writeFileSync(file, JSON.stringify(commands));
-    const cli = spawnSync(
-      BIN,
-      ['atom_builder', '5', '--commands', file, '--no-timing', '--state-hash'],
-      { encoding: 'utf8' },
-    );
-    assert.equal(cli.status, 0, cli.stderr);
-    assert.equal(
-      cli.stderr.trim().split('\n').at(-1),
-      `HASH\t${core.stateHash().toString(16).padStart(16, '0')}`,
-    );
-    assert.deepEqual(
-      ask({ type: 'eventLog' })
-        .filter((e) => e.cmd.type === 'emitPhoton')
-        .map((e) => e.frame),
-      [1, 3],
-    );
-  },
-);
+test('emitPhoton Commands_File reaches CLI/Wasm/Worker parity', { skip: !existsSync(BIN) }, () => {
+  const { core, ask } = builder();
+  const commands = [
+    { atFrame: 1, type: 'emitPhoton', ...laser },
+    {
+      atFrame: 3,
+      type: 'emitPhoton',
+      ...laser,
+      dx: 0,
+      dy: 0,
+      wavelength: 254,
+    },
+  ];
+  for (const cmd of commands) core.submit(cmd);
+  for (let i = 0; i < 5; i++) core.submit({ type: 'step', n: 1 });
+  const file = join(mkdtempSync(join(tmpdir(), 'qas-5.6-')), 'commands.json');
+  writeFileSync(file, JSON.stringify(commands));
+  const cli = spawnSync(
+    BIN,
+    ['atom_builder', '5', '--commands', file, '--no-timing', '--state-hash'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.equal(
+    cli.stderr.trim().split('\n').at(-1),
+    `HASH\t${core.stateHash().toString(16).padStart(16, '0')}`,
+  );
+  assert.deepEqual(
+    ask({ type: 'eventLog' })
+      .filter((e) => e.cmd.type === 'emitPhoton')
+      .map((e) => e.frame),
+    [1, 3],
+  );
+});

@@ -62,7 +62,7 @@ async function selectTrial(page, a) {
   await waitFrames(page, 4);
   const log = await takeLog(page);
   const up = log.input.findLast((e) => e.type === 'pointerup');
-  const hit = up && reflectAfter(log.frames, up.at, (f) => f.sel != null);
+  const hit = up && reflectAfter(log.frames, up.at, (f) => f.sel !== null && f.sel !== undefined);
   return hit && { frames: hit.frames, ms: hit.frame.t - up.t, queueMs: up.at - up.t };
 }
 
@@ -95,7 +95,8 @@ async function aimTrial(page, a) {
   await page.mouse.up();
   const down = log.input.findLast((e) => e.type === 'pointerdown');
   const start = log.aims[0];
-  const hit = down && start != null && reflectAfter(log.frames, start, (f) => f.aim);
+  const hit =
+    down && start !== null && start !== undefined && reflectAfter(log.frames, start, (f) => f.aim);
   return hit && { frames: hit.frames, ms: hit.frame.t - (down.t + LONG_PRESS_MS) };
 }
 

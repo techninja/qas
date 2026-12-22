@@ -13,11 +13,7 @@ import assert from 'node:assert/strict';
 import { createSimClient } from '#sim/simClient.js';
 import { bridge } from '#sim/wasmBridgeState.js';
 import { MAX_TRAPS } from '#sim/wasmBridge.js';
-import {
-  SLINGSHOT_TOOL,
-  TOOLS,
-  createTrapTool,
-} from '#sim/trapTool.js';
+import { TOOLS, createTrapTool } from '#sim/trapTool.js';
 import { SETTLE_MS, dampingFor } from '#sim/trapToolHand.js';
 
 const { tweezer: T, afm: A, hand: H } = TOOLS;
@@ -41,9 +37,7 @@ function handDeps() {
     massOf: (t) => [t].flat().reduce((m, id) => m + (MASS[id] ?? 1), 0),
   };
   const settle = () =>
-    [...clock.timers.keys()].forEach(
-      (h) => (clock.timers.get(h)(), clock.timers.delete(h)),
-    );
+    [...clock.timers.keys()].forEach((h) => (clock.timers.get(h)(), clock.timers.delete(h)));
   return { clock, hand, settle };
 }
 
@@ -92,10 +86,7 @@ test('the Slingshot holds no Trap: a grab under it is refused and sends nothing'
     hand,
   });
   const [id, warnings] = withWarnings(() => tt.grabAtom(1, 5, { x: 0, y: 0 }));
-  assert.deepEqual(
-    [id, warnings.length, posted, tt.trapOf(1)],
-    [null, 1, [], null],
-  );
+  assert.deepEqual([id, warnings.length, posted, tt.trapOf(1)], [null, 1, [], null]);
   tt.selectTool('hand');
   assert.equal(tt.grabAtom(1, 5, { x: 1, y: 2 }), 0);
   const c = dampingFor(H.k, 1, 1.008);
@@ -225,18 +216,9 @@ test('grabSelection: molecule → group trap, atom → single trap, empty → no
   const posted = attachClient();
   const tt = createTrapTool({ storage: memoryStorage() });
   const at = { x: 10, y: 20 };
-  assert.equal(
-    tt.grabSelection(1, { moleculeIds: new Set([8, 9]), atomId: 9 }, at),
-    0,
-  );
-  assert.equal(
-    tt.grabSelection(2, { moleculeIds: new Set(), atomId: 9 }, at),
-    1,
-  );
-  assert.equal(
-    tt.grabSelection(3, { moleculeIds: new Set(), atomId: null }, at),
-    null,
-  );
+  assert.equal(tt.grabSelection(1, { moleculeIds: new Set([8, 9]), atomId: 9 }, at), 0);
+  assert.equal(tt.grabSelection(2, { moleculeIds: new Set(), atomId: 9 }, at), 1);
+  assert.equal(tt.grabSelection(3, { moleculeIds: new Set(), atomId: null }, at), null);
   assert.equal(tt.grabSelection(4, null, at), null);
   assert.deepEqual(posted, [
     { type: 'trap', trapId: 0, ids: [8, 9], k: T.k, cap: T.cap, x: 10, y: 20 },
@@ -248,13 +230,8 @@ test('trap ids: lowest free per pointer, reused on release, exhaustion refused',
   const posted = attachClient();
   const tt = createTrapTool({ storage: memoryStorage() });
   const at = { x: 0, y: 0 };
-  for (let p = 0; p < MAX_TRAPS; p++)
-    assert.equal(tt.grabAtom(100 + p, p, at), p);
-  assert.equal(
-    tt.grabAtom(100, 50, at),
-    0,
-    'a held pointer re-targets its own id',
-  );
+  for (let p = 0; p < MAX_TRAPS; p++) assert.equal(tt.grabAtom(100 + p, p, at), p);
+  assert.equal(tt.grabAtom(100, 50, at), 0, 'a held pointer re-targets its own id');
   const [refused, warnings] = withWarnings(() => tt.grabAtom(999, 99, at));
   assert.equal(refused, null);
   assert.equal(warnings.length, 1);

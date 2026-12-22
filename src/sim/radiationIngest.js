@@ -14,35 +14,10 @@
  * - A new epoch (a load, a reset, a clear) empties it.
  * @module sim/radiationIngest
  */
-import {
-  BIRTH_F,
-  BIRTH_STRIDE,
-  RAY_F,
-  RAY_FLAG,
-  RAY_STRIDE,
-} from '#sim/simProtocolTracks.js';
-import {
-  clearIndex,
-  createTrackIndex,
-  indexBirth,
-  indexVertices,
-} from '#sim/trackIndex.js';
-import {
-  EVENT_CAP,
-  clearLinks,
-  createLinks,
-  linkEvents,
-  listEvent,
-} from '#sim/radiationLinks.js';
-import {
-  BIRTH_CAP,
-  BIRTH_FIELDS,
-  KIND_COUNT,
-  RING_F,
-  clearSeries,
-  createSeries,
-  ringRecord,
-} from '#sim/radiationSeries.js';
+import { BIRTH_F, BIRTH_STRIDE, RAY_F, RAY_FLAG, RAY_STRIDE } from '#sim/simProtocolTracks.js';
+import { clearIndex, createTrackIndex, indexBirth, indexVertices } from '#sim/trackIndex.js';
+import { EVENT_CAP, clearLinks, createLinks, linkEvents, listEvent } from '#sim/radiationLinks.js';
+import { KIND_COUNT, clearSeries, createSeries, ringRecord } from '#sim/radiationSeries.js';
 export { BIRTH_CAP, BIRTH_FIELDS, KIND_COUNT, RING_F, ringAt } from '#sim/radiationSeries.js';
 
 /**
@@ -74,7 +49,6 @@ export function createRadiationStore() {
   };
 }
 
-
 /** Forget every birth, absorption, link, event and track (the rings stay allocated). @param {RadiationStore} s */
 export function clearRadiation(s) {
   Object.assign(s, { head: 0, count: 0, total: 0, deliveries: 0 });
@@ -104,17 +78,12 @@ export function ingestRadiation(s, d, now = 0) {
   const [B, n] = [d.births, d.nBirths ?? 0];
   for (let i = 0; B && i < n; i++) {
     const o = i * BIRTH_STRIDE;
-    const [id, kind, keV] = [
-      B[o + BIRTH_F.ID],
-      B[o + BIRTH_F.KIND],
-      B[o + BIRTH_F.KE],
-    ];
+    const [id, kind, keV] = [B[o + BIRTH_F.ID], B[o + BIRTH_F.KIND], B[o + BIRTH_F.KE]];
     const event = s.links.get(id) ?? null;
     ringRecord(s, d.frame, kind, keV, event ? event.parent : -1, [B[o + BIRTH_F.X], B[o + BIRTH_F.X + 1], B[o + BIRTH_F.X + 2]]); // prettier-ignore
     indexBirth(s.index, id, kind, keV, d.frame, event, now);
     // Only a delivery's last EVENT_CAP births can stay in the event list.
-    if (i >= n - EVENT_CAP)
-      listEvent(s, { type: 'birth', frame: d.frame, id, kind, keV, event });
+    if (i >= n - EVENT_CAP) listEvent(s, { type: 'birth', frame: d.frame, id, kind, keV, event });
   }
   const [R, nr] = [d.photonRays, d.nPhotonRays ?? 0];
   for (let i = 0; R && i < nr; i++) {

@@ -109,8 +109,20 @@ test('the optional damping c, vx, vy rides on the message; absent ones are 0 (Re
     { type: 'trap', seq: 2, trapId: 2, ids: [5, 6], ...H, c: 3.4, vx: 0, vy: 0 },
     { type: 'trap', seq: 3, trapId: 3, id: 4, ...H, c: 0, vx: 2, vy: 0 },
   ]);
-  for (const bad of [[-0.1], [NaN], [Infinity], ['1'], [null], [1, NaN], [1, 0, Infinity], [1, '2']]) {
-    assert.throws(() => wasmSetTrap(0, 1, 0.5, 1.5, 0, 0, .../** @type {any[]} */ (bad)), RangeError);
+  for (const bad of [
+    [-0.1],
+    [NaN],
+    [Infinity],
+    ['1'],
+    [null],
+    [1, NaN],
+    [1, 0, Infinity],
+    [1, '2'],
+  ]) {
+    assert.throws(
+      () => wasmSetTrap(0, 1, 0.5, 1.5, 0, 0, .../** @type {any[]} */ (bad)),
+      RangeError,
+    );
   }
   assert.equal(posted.length, 3, 'an invalid damping posts nothing');
 });

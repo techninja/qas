@@ -3,11 +3,7 @@
  * hydrogen Rydberg marker (subatomic-expansion task 5.1, Req 7.2, 7.7).
  * @module scripts/tables/subatomic/spectraAssemble
  */
-import {
-  SPECTRAL_ELEMENTS,
-  SPECTRA_SOURCES,
-  spectralSourceFiles,
-} from './sourcesSpectra.js';
+import { SPECTRAL_ELEMENTS, SPECTRA_SOURCES, spectralSourceFiles } from './sourcesSpectra.js';
 
 const VISIBLE_ANGSTROM = Object.freeze([3800, 7800]);
 const TAKE = 2;
@@ -17,7 +13,11 @@ const decimal = (value) => Number(value.toPrecision(12)).toString();
 /** Two strongest visible and two strongest overall neutral lines, deduplicated. */
 export function selectStrongLines(rows) {
   const visible = rows
-    .filter((r) => Number(r.wavelength_angstrom) >= VISIBLE_ANGSTROM[0] && Number(r.wavelength_angstrom) <= VISIBLE_ANGSTROM[1])
+    .filter(
+      (r) =>
+        Number(r.wavelength_angstrom) >= VISIBLE_ANGSTROM[0] &&
+        Number(r.wavelength_angstrom) <= VISIBLE_ANGSTROM[1],
+    )
     .sort(byStrength)
     .slice(0, TAKE);
   const overall = [...rows].sort(byStrength).slice(0, TAKE);
@@ -68,8 +68,17 @@ export function assembleSpectra(parsed, manifest) {
     description:
       'Hydrogen is computed from the Rydberg formula. Each other kernel Element_Table element keeps the two strongest numeric-intensity neutral lines in the visible interval 380-780 nm and the two strongest neutral lines overall from its NIST Handbook strong-line page, deduplicated.',
     sources: { rydberg: SPECTRA_SOURCES.rydberg, nist_asd: { ...SPECTRA_SOURCES.nist_asd, files } },
-    selection: { spectra: 'neutral atoms (I)', visible_nm: [380, 780], strongest_visible: TAKE, strongest_overall: TAKE },
-    counts: { elements: elements.length, tabulated_elements: elements.length - 1, lines: elements.reduce((n, e) => n + e.lines.length, 0) },
+    selection: {
+      spectra: 'neutral atoms (I)',
+      visible_nm: [380, 780],
+      strongest_visible: TAKE,
+      strongest_overall: TAKE,
+    },
+    counts: {
+      elements: elements.length,
+      tabulated_elements: elements.length - 1,
+      lines: elements.reduce((n, e) => n + e.lines.length, 0),
+    },
     elements,
   };
 }

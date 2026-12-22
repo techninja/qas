@@ -83,7 +83,9 @@ test(
       { encoding: 'utf8' },
     );
     // The `── Summary` block (with the dipole lines) goes to stderr.
-    const lines = [...(cli.stdout + cli.stderr).matchAll(/dipole\s+\S+ atoms=([\d,]+) q=(\S+) dipole_D=(\S+)/g)];
+    const lines = [
+      ...(cli.stdout + cli.stderr).matchAll(/dipole\s+\S+ atoms=([\d,]+) q=(\S+) dipole_D=(\S+)/g),
+    ];
     assert.ok(lines.length > 0, `no dipole lines in:\n${cli.stdout}${cli.stderr}`);
     const core = createSimCore(kernel, () => out.memory);
     core.submit({ type: 'config', name: 'sqe-dsf' });
@@ -92,7 +94,10 @@ test(
     const { atoms, bonds, box } = snapAtoms(core);
     // The Charge_Model moved the charges off the scene's fixed ±0.33/−0.66.
     assert.ok(atoms.some((a) => Math.abs(Math.abs(a.qPartial) - 0.33) > 1e-3));
-    assert.ok(atoms.every((a) => a.formal === 0), 'water: every Formal_Charge is 0');
+    assert.ok(
+      atoms.every((a) => a.formal === 0),
+      'water: every Formal_Charge is 0',
+    );
     const js = moleculeCharges(atoms, bonds, box);
     assert.equal(js.length, lines.length);
     js.forEach((m, k) => {

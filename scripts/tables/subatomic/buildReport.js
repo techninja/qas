@@ -1,24 +1,15 @@
 /** Human-readable summary of generated subatomic Reference_Tables. */
-import { JS_PATH } from "./emitJs.js";
-import { INC_PATH, JSON_PATH } from "./sources.js";
-import * as F from "./sourcesFull.js";
-import { CAPTURE_JSON_PATH } from "./sourcesCapture.js";
-import { ION_JSON_PATH } from "./sourcesIon.js";
-import { STOPPING_JSON_PATH } from "./sourcesStopping.js";
-import { SPECTRA_JSON_PATH } from "./sourcesSpectra.js";
-import { XRAY_JSON_PATH } from "./sourcesXray.js";
+import { JS_PATH } from './emitJs.js';
+import { INC_PATH, JSON_PATH } from './sources.js';
+import * as F from './sourcesFull.js';
+import { CAPTURE_JSON_PATH } from './sourcesCapture.js';
+import { ION_JSON_PATH } from './sourcesIon.js';
+import { STOPPING_JSON_PATH } from './sourcesStopping.js';
+import { SPECTRA_JSON_PATH } from './sourcesSpectra.js';
+import { XRAY_JSON_PATH } from './sourcesXray.js';
 
 /** Print the generated table counts and output locations. */
-export function reportBuild({
-  doc,
-  full,
-  ion,
-  capture,
-  stopping,
-  spectra,
-  xray,
-  fullOutput,
-}) {
+export function reportBuild({ doc, full, ion, capture, stopping, spectra, xray, fullOutput }) {
   const radioactive = doc.nuclides.filter((entry) => !entry.stable).length;
   console.log(
     `build: ${doc.nuclides.length} nuclides (${radioactive} radioactive) → ${JSON_PATH}, ${INC_PATH}, ${JS_PATH}`,

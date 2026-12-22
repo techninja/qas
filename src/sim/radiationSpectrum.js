@@ -14,8 +14,7 @@ export const VISIBLE_NM = Object.freeze([380, 750]);
 /** Photon count in a histogram, including energies outside its plotted bins. */
 export const photonCount = (h) => h.totals[PHOTON_KIND];
 /** Wavelength (nm) at the geometric centre of energy bin `b`. */
-export const binWavelengthNm = (b) =>
-  HC_EV_NM / (1000 * Math.sqrt(binLow(b) * binHigh(b)));
+export const binWavelengthNm = (b) => HC_EV_NM / (1000 * Math.sqrt(binLow(b) * binHigh(b)));
 
 /** Non-empty photon bins as wavelength/count points, increasing in wavelength. */
 export function wavelengthSeries(h) {
@@ -30,9 +29,7 @@ export function wavelengthSeries(h) {
 
 /** Whole log-nm decades holding both series and the visible strip, at least three decades. */
 export function wavelengthRange(emitted, absorbed) {
-  const nm = [...emitted, ...absorbed]
-    .map((p) => p.nm)
-    .filter((x) => x > 0 && Number.isFinite(x));
+  const nm = [...emitted, ...absorbed].map((p) => p.nm).filter((x) => x > 0 && Number.isFinite(x));
   nm.push(...VISIBLE_NM);
   let lo = Math.floor(Math.log10(Math.min(...nm)));
   let hi = Math.ceil(Math.log10(Math.max(...nm)));

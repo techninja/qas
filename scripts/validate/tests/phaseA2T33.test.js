@@ -4,12 +4,27 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { T33, T33_BATH_K, T33_FRAMES, T33_N0, checkT33, t33Metrics, t33Reference } from './phaseA2T33.js';
+import {
+  T33,
+  T33_BATH_K,
+  T33_FRAMES,
+  T33_N0,
+  checkT33,
+  t33Metrics,
+  t33Reference,
+} from './phaseA2T33.js';
 import { TESTS } from './phaseA2.js';
 import { refEntry } from './baselineT3.js';
 import { referenceValue } from '../reference.js';
 const ENTRY = refEntry('rxn.h2o2.k_inf');
-const row = (seed, products, more = {}) => ({ block: 'run', seed, status: 'ok', overflow: 0, products, ...more });
+const row = (seed, products, more = {}) => ({
+  block: 'run',
+  seed,
+  status: 'ok',
+  overflow: 0,
+  products,
+  ...more,
+});
 test('T33 is in phaseA2 TESTS with one run block over six seeds at 6000 frames', () => {
   assert.ok(TESTS.includes(T33));
   assert.equal(T33.kind, 'target');
@@ -28,7 +43,9 @@ test('t33Reference: Troe form at the bath, flagged as extrapolated above 1500 K'
   assert.ok(T33_N0 * hot.k * T33_FRAMES * 1.5e-15 >= 10);
   const inRange = t33Reference(ENTRY, 1000);
   assert.equal(inRange.extrapolated, false);
-  assert.ok(Math.abs(inRange.k / /** @type {number} */ (referenceValue(ENTRY, { T_K: 1000 })) - 1) < 1e-12);
+  assert.ok(
+    Math.abs(inRange.k / /** @type {number} */ (referenceValue(ENTRY, { T_K: 1000 })) - 1) < 1e-12,
+  );
 });
 test('t33Metrics: first-order k from H₂O₂ survival over 9 ps', () => {
   const m = t33Metrics(row('34', { H2O2: 16, H2O: 10, O2: 2 }));
@@ -41,7 +58,10 @@ test('t33Metrics: first-order k from H₂O₂ survival over 9 ps', () => {
 });
 test('checkT33 passes on k within ×/÷3 and O₂ ≥ 1 on every seed', () => {
   // k_ref·t = 0.443, so 32·e^−0.443 ≈ 20.5 survivors.
-  const ok = checkT33([row('34', { H2O2: 20, H2O: 8, O2: 1 }), row('35', { H2O2: 22, H2O: 6, O2: 2 })], ENTRY);
+  const ok = checkT33(
+    [row('34', { H2O2: 20, H2O: 8, O2: 1 }), row('35', { H2O2: 22, H2O: 6, O2: 2 })],
+    ENTRY,
+  );
   assert.equal(ok.pass, true, ok.detail);
   assert.equal(ok.metrics.seeds, '2/2');
   assert.match(ok.expected['rxn.h2o2.k_inf'], /extrapolated/);

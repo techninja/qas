@@ -65,7 +65,7 @@ export function nucleusLayout(z, n, limit = MAX_NUCLEON_MARKERS) {
     const angle = source * GOLDEN_ANGLE;
     nucleons.push({
       index: source,
-      kind: isProton(source, protons, a) ? "proton" : "neutron",
+      kind: isProton(source, protons, a) ? 'proton' : 'neutron',
       x: r * ring * Math.cos(angle),
       y: r * ring * Math.sin(angle),
       depth: r * pole,

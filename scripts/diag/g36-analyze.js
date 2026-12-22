@@ -42,7 +42,8 @@ const atomsOf = (f) =>
 const q = (/** @type {number[]} */ a, /** @type {number} */ p) =>
   [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(p * a.length))];
 const mean = (/** @type {number[]} */ a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
-const f1 = (/** @type {number | null | undefined} */ x, d = 1) => (x == null ? '-' : x.toFixed(d));
+const f1 = (/** @type {number | null | undefined} */ x, d = 1) =>
+  x === null || x === undefined ? '-' : x.toFixed(d);
 /** @type {Map<string, any[][]>} */
 const byPreset = new Map();
 for (const r of rows) {
@@ -94,7 +95,12 @@ for (const [preset, frames] of byPreset) {
     if (r > 230 && r < 400 && (k5 < 0 || g5.g[k] > g5.g[k5])) k5 = k;
   });
   const gAt = (/** @type {number} */ r) => f1(g5.g[Math.floor(r / 5)], 2);
-  curves.push(`${preset}\t${g5.g.slice(44, 90).map((x) => x.toFixed(2)).join(' ')}`);
+  curves.push(
+    `${preset}\t${g5.g
+      .slice(44, 90)
+      .map((x) => x.toFixed(2))
+      .join(' ')}`,
+  );
   const hb = s.hoNear.filter((/** @type {number} */ d) => d < 250).length / (s.hoNear.length || 1);
   const out = [preset, frames.length, f1(rdfFirstPeak(g5)), f1(g5.r[k5]), f1(g5.g[k5], 2)];
   out.push(gAt(262), gAt(282), gAt(302), gAt(317));

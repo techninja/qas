@@ -24,10 +24,7 @@
  */
 import { BARRIER_HINT, NUCLEON_KINDS, NUCLEON_NOTE } from '#sim/radiationNucleons.js';
 import { SPRITES } from '#sim/rendererParticles.js';
-import {
-  sceneBeamChildren,
-  sceneBeamMeta,
-} from '#pages/sandbox/sandboxFieldBeamControl.js';
+import { sceneBeamChildren, sceneBeamMeta } from '#pages/sandbox/sandboxFieldBeamControl.js';
 
 /** The accessible name of a nucleon kind's toggle. @param {import('#sim/radiationSources.js').SourceKind} k */
 export function nucleonName(k) {

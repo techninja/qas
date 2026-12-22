@@ -60,6 +60,8 @@ export function seedBlocks(ctx = {}, md = readUpgradeTodo()) {
     delete axes.preset;
     return block(c.id, { ...axes, seed }, { output: b.output, detail: ['output'] });
   });
-  const exp = seedExperiments(md).map((e) => block(e.id, { ...e.axes, seed }, { detail: e.detail }));
+  const exp = seedExperiments(md).map((e) =>
+    block(e.id, { ...e.axes, seed }, { detail: e.detail }),
+  );
   return [...base, ...exp];
 }

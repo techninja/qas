@@ -13,7 +13,7 @@ const UNIT = { fps: ' fps', ms: ' ms', '%': ' %', frames: ' frame' };
  * @param {number | null} value @param {string} unit
  */
 export function formatValue(value, unit) {
-  if (value == null || !Number.isFinite(value)) return '—';
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
   const v = unit === 'frames' ? String(value) : value.toFixed(1);
   const u = UNIT[unit] ?? ` ${unit}`;
   return `${v}${u}${unit === 'frames' && value !== 1 ? 's' : ''}`;

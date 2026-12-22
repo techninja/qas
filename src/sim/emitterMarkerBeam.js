@@ -1,8 +1,8 @@
 /** Scene-beam Emitter_Marker labels and energies. */
-import { sceneBeamSource } from "#sim/sceneBeam.js";
-import { NUCLEON_KINDS } from "#sim/radiationNucleons.js";
-import { PARTICLE_KINDS } from "#sim/simProtocolLayout.js";
-import { energyText } from "#sim/particlePalette.js";
+import { sceneBeamSource } from '#sim/sceneBeam.js';
+import { NUCLEON_KINDS } from '#sim/radiationNucleons.js';
+import { PARTICLE_KINDS } from '#sim/simProtocolLayout.js';
+import { energyText } from '#sim/particlePalette.js';
 
 /** Boltzmann's constant, eV/K (R / KJ_PER_EV, as the kernel's kT). */
 export const KB_EV = 8.617333262e-5;
@@ -25,28 +25,28 @@ export function beamEmitter(ign, { bathK = NaN, frame = 0 } = {}) {
   if (!source) return null;
   const particle = PARTICLE_KINDS[ign.el_a];
   const kind =
-    particle === "electron"
-      ? { particle, name: "Electron", like: "an electron gun" }
+    particle === 'electron'
+      ? { particle, name: 'Electron', like: 'an electron gun' }
       : /** @type {any} */ (NUCLEON_KINDS.find((k) => k.key === source.kind));
   if (!kind) return null;
   const eV =
-    ign.mode === "thermal"
+    ign.mode === 'thermal'
       ? thermalEv(bathK)
-      : ign.mode === "ambe"
+      : ign.mode === 'ambe'
         ? null
         : Number(ign.energy_kj) * 1e3;
-  const energy = eV === null ? "mean 4.2 MeV" : energyText(eV);
+  const energy = eV === null ? 'mean 4.2 MeV' : energyText(eV);
   const name =
-    kind.particle === "proton"
-      ? "Protons"
-      : kind.particle === "electron"
-        ? "Electrons"
+    kind.particle === 'proton'
+      ? 'Protons'
+      : kind.particle === 'electron'
+        ? 'Electrons'
         : `${kind.name}s`;
   const title = `${name} · ${energy}`;
-  const detail = String(kind.like).replace(/^an? /, "");
+  const detail = String(kind.like).replace(/^an? /, '');
   return {
     ...source,
-    type: "beam",
+    type: 'beam',
     particle: kind.particle,
     eV,
     title,

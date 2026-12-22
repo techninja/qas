@@ -18,7 +18,10 @@ import {
 /** A fake matchMedia whose `(pointer: fine)` answer is `fine`; it records each query. */
 function fakeMatchMedia(fine) {
   const queries = [];
-  const fn = (q) => (queries.push(q), { matches: q === FINE_POINTER_QUERY ? fine : !fine, media: q });
+  const fn = (q) => (
+    queries.push(q),
+    { matches: q === FINE_POINTER_QUERY ? fine : !fine, media: q }
+  );
   return Object.assign(fn, { queries });
 }
 
@@ -45,8 +48,16 @@ test('a fine Primary_Pointer defaults to the Slingshot, a coarse one to the Forc
   assert.equal(deviceDefaultTool(fine), 'slingshot');
   assert.deepEqual(fine.queries, ['(pointer: fine)']);
   assert.equal(deviceDefaultTool(fakeMatchMedia(false)), 'hand');
-  assert.deepEqual(pointerProfile(fakeMatchMedia(true)), { fine: true, tool: 'slingshot', longPressAim: false });
-  assert.deepEqual(pointerProfile(fakeMatchMedia(false)), { fine: false, tool: 'hand', longPressAim: true });
+  assert.deepEqual(pointerProfile(fakeMatchMedia(true)), {
+    fine: true,
+    tool: 'slingshot',
+    longPressAim: false,
+  });
+  assert.deepEqual(pointerProfile(fakeMatchMedia(false)), {
+    fine: false,
+    tool: 'hand',
+    longPressAim: true,
+  });
 });
 
 test('without a usable matchMedia the pointer counts as fine, with a warning', () => {
@@ -75,7 +86,9 @@ test('a persisted ui.tool overrides the device default; with none the default is
       const tool = createTrapTool({ storage: storageWith(id), fallback }).tool().id;
       assert.equal(tool, id, `${id} persisted on a ${fine ? 'fine' : 'coarse'} pointer`);
     }
-    const [tool] = withWarnings(() => createTrapTool({ storage: storageWith('bogus'), fallback }).tool().id);
+    const [tool] = withWarnings(
+      () => createTrapTool({ storage: storageWith('bogus'), fallback }).tool().id,
+    );
     assert.equal(tool, fallback, 'an unknown stored Tool falls back to the device default');
   }
 });

@@ -14,7 +14,11 @@ test('so metrics measure full values against REF2 and the nr barrier against REF
   const defs = await soMetrics(presets);
   assert.deepEqual(
     defs.map((d) => d.ref),
-    SO_REACTIONS.flatMap((r) => [`rxn.${r}.barrier_so`, `rxn.${r}.reaction_energy_so`, `rxn.${r}.barrier`]),
+    SO_REACTIONS.flatMap((r) => [
+      `rxn.${r}.barrier_so`,
+      `rxn.${r}.reaction_energy_so`,
+      `rxn.${r}.barrier`,
+    ]),
   );
   const { entries } = referencesFor(loadReference(), 'so');
   const m = Object.fromEntries(measure('so', entries, [], [], presets, defs).map((x) => [x.id, x]));
@@ -23,7 +27,8 @@ test('so metrics measure full values against REF2 and the nr barrier against REF
     assert.ok(Number.isFinite(x.baseValue) && Number.isFinite(x.candValue), x.id);
   }
   // Without the term the full barrier is the nr barrier.
-  for (const r of SO_REACTIONS) assert.equal(m[`so.${r}.barrier`].baseValue, m[`so.${r}.barrier_nr`].baseValue, r);
+  for (const r of SO_REACTIONS)
+    assert.equal(m[`so.${r}.barrier`].baseValue, m[`so.${r}.barrier_nr`].baseValue, r);
   // With S = 0 at the barrier the full barrier is the nr barrier + ε of the reactant centre.
   for (const [r, eps] of Object.entries(EPS)) {
     const d = m[`so.${r}.barrier`].candValue - m[`so.${r}.barrier_nr`].candValue;

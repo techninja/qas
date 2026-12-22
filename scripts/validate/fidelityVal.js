@@ -44,13 +44,22 @@ export function n2Lengths(row, box = T34_BOX) {
     while (parent.get(x) !== x) x = /** @type {number} */ (parent.get(x));
     return x;
   };
-  for (const { i, j } of row.bond_list) if (parent.has(i) && parent.has(j)) parent.set(find(i), find(j));
+  for (const { i, j } of row.bond_list)
+    if (parent.has(i) && parent.has(j)) parent.set(find(i), find(j));
   /** @type {Map<number, typeof atoms>} */
   const groups = new Map();
   for (const a of atoms) groups.set(find(a.i), [...(groups.get(find(a.i)) ?? []), a]);
-  const n2 = [...groups.values()].filter((g) => g.length === 2 && g.every((a) => a.el === 'N')).flat();
+  const n2 = [...groups.values()]
+    .filter((g) => g.length === 2 && g.every((a) => a.el === 'N'))
+    .flat();
   const ids = new Set(n2.map((a) => a.i));
-  return bondLengths(n2, row.bond_list.filter((/** @type {any} */ b) => ids.has(b.i) && ids.has(b.j)), 'N', 'N', box);
+  return bondLengths(
+    n2,
+    row.bond_list.filter((/** @type {any} */ b) => ids.has(b.i) && ids.has(b.j)),
+    'N',
+    'N',
+    box,
+  );
 }
 /**
  * One metric block with the axes and detail of Target_Test `def`'s only
@@ -81,25 +90,29 @@ export const VAL_METRICS = {
     id: 'o3.r_oo',
     ref: 'o3.r_oo',
     block: 'ozone',
-    compute: (/** @type {Row[]} */ rows) => pooled(t34(rows).map((m) => [m.r ?? null, Number(m.nR ?? 0)])),
+    compute: (/** @type {Row[]} */ rows) =>
+      pooled(t34(rows).map((m) => [m.r ?? null, Number(m.nR ?? 0)])),
   },
   'o3.theta_ooo': {
     id: 'o3.theta_ooo',
     ref: 'o3.theta_ooo',
     block: 'ozone',
-    compute: (/** @type {Row[]} */ rows) => pooled(t34(rows).map((m) => [m.theta ?? null, Number(m.nTheta ?? 0)])),
+    compute: (/** @type {Row[]} */ rows) =>
+      pooled(t34(rows).map((m) => [m.theta ?? null, Number(m.nTheta ?? 0)])),
   },
   'nh3.r_nh': {
     id: 'nh3.r_nh',
     ref: 'nh3.r_nh',
     block: 'nh3',
-    compute: (/** @type {Row[]} */ rows) => pooled(t35(rows).map((m) => [m.r ?? null, Number(m.nR ?? 0)])),
+    compute: (/** @type {Row[]} */ rows) =>
+      pooled(t35(rows).map((m) => [m.r ?? null, Number(m.nR ?? 0)])),
   },
   'nh3.theta_hnh': {
     id: 'nh3.theta_hnh',
     ref: 'nh3.theta_hnh',
     block: 'nh3',
-    compute: (/** @type {Row[]} */ rows) => pooled(t35(rows).map((m) => [m.theta ?? null, Number(m.nTheta ?? 0)])),
+    compute: (/** @type {Row[]} */ rows) =>
+      pooled(t35(rows).map((m) => [m.theta ?? null, Number(m.nTheta ?? 0)])),
   },
   'n2.r_nn': {
     id: 'n2.r_nn',

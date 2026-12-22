@@ -1,18 +1,10 @@
 /** Popover markup kept beside the toolbar row. */
-import { html } from "hybrids";
-import { PANES_ID, PANES_KEY } from "#utils/toolbarPanes.js";
-import {
-  PALETTE_ID,
-  PLACE_KEY,
-  SOURCE_PALETTE_ID,
-} from "#utils/toolbarPlace.js";
-import {
-  ELECTRON_KEY,
-  PHOTON_KEY,
-  SOURCE_KEY,
-} from "#utils/toolbarRadiation.js";
-import { MORE_ID, MORE_KEY } from "./appToolbarOverflow.js";
-import { aboutSheet } from "./appToolbarBrand.js";
+import { html } from 'hybrids';
+import { PANES_ID, PANES_KEY } from '#utils/toolbarPanes.js';
+import { PALETTE_ID, PLACE_KEY, SOURCE_PALETTE_ID } from '#utils/toolbarPlace.js';
+import { ELECTRON_KEY, PHOTON_KEY, SOURCE_KEY } from '#utils/toolbarRadiation.js';
+import { MORE_ID, MORE_KEY } from './appToolbarOverflow.js';
+import { aboutSheet } from './appToolbarBrand.js';
 
 /** Render the overflow, About, Panels, element, and radiation popovers. */
 export const toolbarPopovers = (host, h) => html`

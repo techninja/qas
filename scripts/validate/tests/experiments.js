@@ -31,7 +31,9 @@ export const T21_RETIRED = 0;
  * once its retirement row is approved. @param {string} [md]
  */
 export const activeExperiments = (md = readUpgradeTodo()) =>
-  definitionApproved(md, 'T21', T21_RETIRED) ? ALL_EXPERIMENTS.filter((e) => e.id !== 'T21') : ALL_EXPERIMENTS;
+  definitionApproved(md, 'T21', T21_RETIRED)
+    ? ALL_EXPERIMENTS.filter((e) => e.id !== 'T21')
+    : ALL_EXPERIMENTS;
 export const EXPERIMENTS = activeExperiments();
 export {
   T24_SCENES,

@@ -70,20 +70,27 @@ export function checkT33(rows, entry = refEntry(T33_REF_ID)) {
     O2: `>= ${T33_NEED_O2} on every seed at frame ${T33_FRAMES}`,
   };
   const runs = rows.filter((r) => r.block === 'run');
-  if (!runs.length) return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
+  if (!runs.length)
+    return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
   /** @type {Record<string, string>} */
   const metrics = {};
   const lines = runs.map((r) => {
     const key = `seed ${r.seed}`;
     if (r.status !== 'ok' || Number(r.overflow) > 0) {
       metrics[key] = 'n/a';
-      return { pass: false, text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}` };
+      return {
+        pass: false,
+        text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}`,
+      };
     }
     const m = t33Metrics(r);
     const bad = [
-      !withinRateTolerance(m.rate.k, ref.k) && `k ${fmt(m.rate.k)} outside ×/÷${RATE_TOLERANCE_FACTOR} of ${fmt(ref.k)}`,
+      !withinRateTolerance(m.rate.k, ref.k) &&
+        `k ${fmt(m.rate.k)} outside ×/÷${RATE_TOLERANCE_FACTOR} of ${fmt(ref.k)}`,
       m.O2 < T33_NEED_O2 && `O2 ${m.O2} < ${T33_NEED_O2}`,
-    ].filter(Boolean).join(', ');
+    ]
+      .filter(Boolean)
+      .join(', ');
     const ratio = m.rate.k / ref.k;
     metrics[key] =
       `H2O2:${m.nT}/${T33_N0} k:${fmt(m.rate.k)} s^-1 [${fmt(m.rate.ci[0])}, ${fmt(m.rate.ci[1])}] ` +
@@ -94,7 +101,12 @@ export function checkT33(rows, entry = refEntry(T33_REF_ID)) {
   const passed = lines.filter((l) => l.pass).length;
   metrics.seeds = `${passed}/${lines.length}`;
   metrics.k_ref = `${fmt(ref.k)} s^-1 at ${ref.T} K${where}`;
-  return { pass: passed === lines.length, metrics, expected, detail: lines.map((l) => l.text).join('\n  ') };
+  return {
+    pass: passed === lines.length,
+    metrics,
+    expected,
+    detail: lines.map((l) => l.text).join('\n  '),
+  };
 }
 /** T33 definition: one block over the six seeds of `peroxide_hot_3d`. */
 export const T33 = {

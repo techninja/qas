@@ -90,7 +90,9 @@ describe('app-toolbar source palette: the scene-beam toggle', () => {
       const presets = [...palette().querySelectorAll('[data-beam-preset]')];
       expect([Boolean(group), caps.indexOf('Scene beam') === caps.indexOf('Beam control') + 1]).to.deep.equal([true, true]); // prettier-ignore
       expect(presets.map((p) => p.getAttribute('data-source-kind'))).to.deep.equal(NUCLEON_KINDS.map((k) => k.key)); // prettier-ignore
-      expect(palette().querySelector('[data-beam-aim]')?.textContent).to.match(/drag in the box.*beam aim/i);
+      expect(palette().querySelector('[data-beam-aim]')?.textContent).to.match(
+        /drag in the box.*beam aim/i,
+      );
       const b = /** @type {HTMLElement} */ (toggle());
       b.scrollIntoView({ block: 'nearest' });
       const r = b.getBoundingClientRect();
@@ -116,14 +118,18 @@ describe('app-toolbar source palette: the scene-beam toggle', () => {
       await settle();
       expect([toggle()?.getAttribute('aria-pressed'), sb.sceneBeamOn()]).to.deep.equal(['true', true]); // prettier-ignore
 
-      const proton = /** @type {HTMLElement} */ (palette().querySelector('[data-source-kind="p-20"]'));
+      const proton = /** @type {HTMLElement} */ (
+        palette().querySelector('[data-source-kind="p-20"]')
+      );
       proton.click(); // capture stops the scene beam; the source palette then arms the preset
       await settle();
       expect([sent.at(-1), sb.sceneBeamOn(), source.armedSource().key, el.popover]).to.deep.equal([['sceneBeam', { on: false }], false, 'p-20', '']); // prettier-ignore
-      const tools = createRadiationTools(
-        (p) => ({ x: p.x, y: p.y, z: 0 }),
-        { layerOn: () => true, box: () => [2000, 1200, 400], frame: () => 90, project: () => null },
-      );
+      const tools = createRadiationTools((p) => ({ x: p.x, y: p.y, z: 0 }), {
+        layerOn: () => true,
+        box: () => [2000, 1200, 400],
+        frame: () => 90,
+        project: () => null,
+      });
       tools.aim.begin(1, new Set(), { x: 60, y: 600 });
       tools.aim.move(1, { x: 160, y: 600 });
       tools.aim.release(1);
@@ -133,10 +139,24 @@ describe('app-toolbar source palette: the scene-beam toggle', () => {
       expect(bursts).to.deep.equal([
         [
           'emitNucleon',
-          { kind: 'proton', x: 60, y: 600, z: 0, dx: 1, dy: 0, dz: 0, spectrum: 'mono', ke: 20000, count: 1 },
+          {
+            kind: 'proton',
+            x: 60,
+            y: 600,
+            z: 0,
+            dx: 1,
+            dy: 0,
+            dz: 0,
+            spectrum: 'mono',
+            ke: 20000,
+            count: 1,
+          },
         ],
       ]);
-      expect(await wasmAddAtomZ({ id: 9000, x: 1000, y: 600, z: 0, protons: 79 })).to.deep.equal({ slot: 0, code: 0 }); // the beam axis, through Z_Placement
+      expect(await wasmAddAtomZ({ id: 9000, x: 1000, y: 600, z: 0, protons: 79 })).to.deep.equal({
+        slot: 0,
+        code: 0,
+      }); // the beam axis, through Z_Placement
       expect(placed).to.deep.equal([{ id: 9000, x: 1000, y: 600, z: 0, protons: 79, tEff: SimState.bathTemp }]); // prettier-ignore
       bridge.pendingAdd.delete(9000);
 

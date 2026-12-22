@@ -69,7 +69,8 @@ export function disposePopulation(p) {
  * @param {{ epoch?: number, frame?: number, nAtoms?: number, comp?: Float64Array | null }} snap
  */
 export function samplePopulation(p, snap) {
-  if (!p.ring || !snap?.comp || !Number.isFinite(snap.frame) || !Number.isFinite(snap.epoch)) return false;
+  if (!p.ring || !snap?.comp || !Number.isFinite(snap.frame) || !Number.isFinite(snap.epoch))
+    return false;
   const [epoch, frame] = [Number(snap.epoch), Number(snap.frame)];
   if (!Object.is(epoch, p.epoch) || frame < p.lastFrame) resetPopulation(p, epoch);
   if (p.size && frame - p.lastFrame < p.every) return false;

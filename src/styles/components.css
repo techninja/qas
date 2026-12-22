@@ -23,8 +23,10 @@
 
 /* The Inspector's composition section (light DOM in #panelInspector, task 1.13) */
 @import './inspector-comp.css';
+
 /* The selected atom's visible-only nucleus canvas and enlarged panel (subatomic task 15.18) */
 @import './nucleus-view.css';
+
 /* The Decay_Speed_Control (Inspector, Radiation_Analysis header; subatomic task 13.5) */
 @import './decay-speed.css';
 
@@ -44,8 +46,10 @@
 @import '../components/organisms/app-toolbar/app-toolbar-audio.css';
 @import '../components/organisms/developer-drawer/developer-drawer.css';
 @import '../components/organisms/developer-drawer/developer-drawer-readout.css';
+
 /* The Radiation_Analysis panel's content (subatomic task 13.17) */
 @import '../components/organisms/radiation-analysis/radiation-analysis.css';
 @import '../components/organisms/radiation-analysis/radiation-analysis-charts.css';
+
 /* Its Tracks mode: the track details and the event list (subatomic task 13.22) */
 @import '../components/organisms/radiation-analysis/radiation-analysis-tracks.css';

@@ -26,7 +26,7 @@ test('garwood 95 % interval matches the exact Poisson table', () => {
     1: [0.0253, 5.572],
     2: [0.2422, 7.225],
     5: [1.623, 11.668],
-    10: [4.795, 18.390],
+    10: [4.795, 18.39],
     20: [12.217, 30.889],
   };
   for (const [k, [lo, hi]] of Object.entries(table)) {
@@ -53,7 +53,13 @@ test('bimolecular gives the same k in the kernel pm³ box with fs time and from 
   const ref = bimolecular({ events: 12, nA: 4, nB: 30, volumeNm3: 125, timePs: 50 });
   const pm = bimolecular({ events: 12, nA: 4, nB: 30, volumePm3: 125e9, timeFs: 50_000 });
   // densities in molecule cm⁻³: 4/125 nm⁻³ = 3.2e19 cm⁻³, 30/125 nm⁻³ = 2.4e20 cm⁻³
-  const dens = bimolecular({ events: 12, cA: 3.2e19, cB: 2.4e20, volumeCm3: 125e-21, timeS: 50e-12 });
+  const dens = bimolecular({
+    events: 12,
+    cA: 3.2e19,
+    cB: 2.4e20,
+    volumeCm3: 125e-21,
+    timeS: 50e-12,
+  });
   close(pm.k, ref.k, 1e-12);
   close(dens.k, ref.k, 1e-12);
   close(ref.k, (12 * 125e-21) / (50e-12 * 4 * 30), 1e-12);
@@ -69,17 +75,23 @@ test('bimolecular with zero events reports k = 0 and a finite upper bound', () =
 });
 
 test('bimolecular rejects ambiguous or missing units', () => {
-  assert.throws(() => bimolecular({ events: 1, nA: 1, nB: 1, volumeNm3: 1, volumePm3: 1e9, timePs: 1 }), TypeError);
+  assert.throws(
+    () => bimolecular({ events: 1, nA: 1, nB: 1, volumeNm3: 1, volumePm3: 1e9, timePs: 1 }),
+    TypeError,
+  );
   assert.throws(() => bimolecular({ events: 1, nA: 1, nB: 1, volumeNm3: 1 }), TypeError);
-  assert.throws(() => bimolecular({ events: 1, nA: 0, nB: 1, volumeNm3: 1, timePs: 1 }), RangeError);
+  assert.throws(
+    () => bimolecular({ events: 1, nA: 0, nB: 1, volumeNm3: 1, timePs: 1 }),
+    RangeError,
+  );
 });
 
 test('unimolecular k = events / (n·t) in s⁻¹', () => {
   const r = unimolecular({ events: 10, n: 100, timePs: 20 });
   close(r.k, 10 / (100 * 20e-12), 1e-12);
   assert.equal(r.events, 10);
-  close(r.ci[0], (4.795 / (100 * 20e-12)), 1e-3);
-  close(r.ci[1], (18.39 / (100 * 20e-12)), 1e-3);
+  close(r.ci[0], 4.795 / (100 * 20e-12), 1e-3);
+  close(r.ci[1], 18.39 / (100 * 20e-12), 1e-3);
   close(unimolecular({ events: 10, n: 100, timeFs: 20_000 }).k, r.k, 1e-12);
 });
 

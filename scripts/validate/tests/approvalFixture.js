@@ -12,7 +12,9 @@ export const approvalMd = (rows) =>
     '',
     '| Test | Key | Old | New | Reference | Approved by |',
     '|---|---|---|---|---|---|',
-    ...rows.map(([id, v]) => `| ${id} | definition | old | \`${v}\` frames | derivation | maintainer |`),
+    ...rows.map(
+      ([id, v]) => `| ${id} | definition | old | \`${v}\` frames | derivation | maintainer |`,
+    ),
     '',
   ].join('\n');
 /** The task 5.40 rows: T5 40000, T9 6000, T24 40000, T29 20000, T21 0. */

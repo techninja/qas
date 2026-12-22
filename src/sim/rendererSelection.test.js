@@ -75,7 +75,10 @@ function drawnAt(view, id) {
 beforeEach(() => {
   Object.assign(SimState, { domainW: 2000, domainH: 1200, domainDepth: 600, pxPerPm: 0.41 });
   SimState.atoms = ATOMS.map((a) => ({ ...a }));
-  SimState.bonds = [{ a: 1, b: 2 }, { a: 1, b: 3 }];
+  SimState.bonds = [
+    { a: 1, b: 2 },
+    { a: 1, b: 3 },
+  ];
 });
 
 test('selectionRings: none, a culled atom, or an unmarked molecule draw no ring', () => {
@@ -95,8 +98,14 @@ for (const mode of ['ortho', 'persp']) {
     SimState.selectedAtomId = 1;
     const mol = draw(view, k);
     assert.deepEqual(mol.drawn, lastDrawnSelection());
-    assert.deepEqual([mol.drawn.kind, mol.drawn.moleculeIds, mol.drawn.atomId], ['molecule', [1, 2, 3], 1]);
-    assert.deepEqual(mol.drawn.hull.map((c) => c.id), [1, 2, 3]);
+    assert.deepEqual(
+      [mol.drawn.kind, mol.drawn.moleculeIds, mol.drawn.atomId],
+      ['molecule', [1, 2, 3], 1],
+    );
+    assert.deepEqual(
+      mol.drawn.hull.map((c) => c.id),
+      [1, 2, 3],
+    );
     for (const c of mol.drawn.hull) {
       const v = view.byId.get(c.id);
       close(c.x, v._sx, `hull ${c.id} x`);
@@ -109,8 +118,14 @@ for (const mode of ['ortho', 'persp']) {
     close(marked.y, o.y, 'marked y');
     close(marked.r, hullRadius('O', k) - MARK_INSET_PX * k, 'marked r');
     const arcs = mol.ops.filter((op) => op[0] === 'arc');
-    assert.ok(arcs.length > 3 && arcs.every((a) => a.slice(1, 4).every(Number.isFinite)), 'finite arcs');
-    assert.ok(mol.ops.some((op) => op[0] === 'set' && op[2] === RING_COLOUR), 'ring colour');
+    assert.ok(
+      arcs.length > 3 && arcs.every((a) => a.slice(1, 4).every(Number.isFinite)),
+      'finite arcs',
+    );
+    assert.ok(
+      mol.ops.some((op) => op[0] === 'set' && op[2] === RING_COLOUR),
+      'ring colour',
+    );
 
     SimState.selectedMoleculeIds = new Set();
     SimState.selectedAtomId = 2;

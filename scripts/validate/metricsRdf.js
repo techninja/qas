@@ -119,7 +119,7 @@ export function coordinationNumber(rdfOut, rCut) {
   const { g, dr, rho } = rdfOut;
   const m = rdfFirstMin(rdfOut);
   const cut = rCut ?? (m ? (m.k + 1) * dr : null);
-  if (cut == null) return null;
+  if (cut === null) return null;
   let n = 0;
   for (let k = 0; k < g.length && (k + 1) * dr <= cut + 1e-9; k++) n += rho * g[k] * shell(k, dr);
   return n;

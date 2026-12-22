@@ -17,7 +17,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   color: rgb(203 213 225);
-  font-family: "JetBrains Mono", monospace;
+  font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   line-height: 1.25;
 }

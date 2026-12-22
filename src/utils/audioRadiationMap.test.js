@@ -28,7 +28,10 @@ const exponent = fc.double({ min: -6, max: 6, noNaN: true });
 const wavelength = fc.double({ min: 10, max: 750, noNaN: true });
 
 test('visible and ultraviolet line wavelengths have quantised photon tones', () => {
-  assert.deepEqual(PHOTON_LINE_POINTS.map((p) => p.note), [36, 48, 60, 60, 96]);
+  assert.deepEqual(
+    PHOTON_LINE_POINTS.map((p) => p.note),
+    [36, 48, 60, 60, 96],
+  );
   assert.deepEqual(
     [750, 380, 10].map((nm) => bandNote('photon', HC_KEV_NM / nm)),
     [36, 48, 60],

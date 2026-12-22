@@ -43,7 +43,8 @@ test('header chips show one decimal without floating-point noise', () => {
     [-0, '0.0'],
   ];
   for (const [v, want] of cases) assert.equal(formatChipKj(v), want, String(v));
-  for (const v of [null, undefined, NaN, Infinity]) assert.equal(formatChipKj(/** @type {any} */ (v)), DASH);
+  for (const v of [null, undefined, NaN, Infinity])
+    assert.equal(formatChipKj(/** @type {any} */ (v)), DASH);
 });
 
 test('a signed header chip marks positive (endothermic) values with +', () => {

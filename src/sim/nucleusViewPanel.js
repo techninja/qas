@@ -3,10 +3,10 @@
  * (subatomic-expansion task 15.18; Req 60.2, 60.7).
  * @module sim/nucleusViewPanel
  */
-import "#molecules/floating-panel/index.js";
-import { REOPEN_STATE, loadPanel, savePanel } from "#utils/panelState.js";
+import '#molecules/floating-panel/index.js';
+import { REOPEN_STATE, loadPanel, savePanel } from '#utils/panelState.js';
 
-export const NUCLEUS_PANEL_ID = "nucleus-view";
+export const NUCLEUS_PANEL_ID = 'nucleus-view';
 const bound = new WeakSet();
 const MARKUP = `
   <floating-panel panel-id="${NUCLEUS_PANEL_ID}" label="Nucleus view" icon="panel-inspector"
@@ -27,14 +27,10 @@ const MARKUP = `
 
 /** The enlarged panel, if open. */
 export const nucleusPanel = (doc = document) =>
-  doc.querySelector(
-    `#panelLayer > floating-panel[panel-id="${NUCLEUS_PANEL_ID}"]`,
-  );
+  doc.querySelector(`#panelLayer > floating-panel[panel-id="${NUCLEUS_PANEL_ID}"]`);
 
 function focusButton(doc) {
-  requestAnimationFrame(() =>
-    doc.querySelector("[data-open-nucleus]")?.focus(),
-  );
+  requestAnimationFrame(() => doc.querySelector('[data-open-nucleus]')?.focus());
 }
 
 /** Open or reveal the enlarged Nucleus_View. */
@@ -45,18 +41,17 @@ export function openNucleusPanel(doc = document) {
     existing.state = REOPEN_STATE;
     return existing;
   }
-  const layer = doc.getElementById("panelLayer");
+  const layer = doc.getElementById('panelLayer');
   if (!layer) return null;
   const rec = loadPanel(NUCLEUS_PANEL_ID, {
     state: REOPEN_STATE,
     x: 24,
     y: 72,
   });
-  if (rec.closed)
-    savePanel(NUCLEUS_PANEL_ID, { ...rec, state: REOPEN_STATE, closed: false });
-  layer.insertAdjacentHTML("beforeend", MARKUP);
+  if (rec.closed) savePanel(NUCLEUS_PANEL_ID, { ...rec, state: REOPEN_STATE, closed: false });
+  layer.insertAdjacentHTML('beforeend', MARKUP);
   const panel = nucleusPanel(doc);
-  panel?.addEventListener("close", (event) => {
+  panel?.addEventListener('close', (event) => {
     event.stopPropagation();
     panel.remove();
     if (event.detail?.keyboard) focusButton(doc);
@@ -68,7 +63,7 @@ export function openNucleusPanel(doc = document) {
 export function bindNucleusViewPanel(doc = document) {
   if (bound.has(doc)) return;
   bound.add(doc);
-  doc.addEventListener("click", (event) => {
-    if (event.target?.closest?.("[data-open-nucleus]")) openNucleusPanel(doc);
+  doc.addEventListener('click', (event) => {
+    if (event.target?.closest?.('[data-open-nucleus]')) openNucleusPanel(doc);
   });
 }

@@ -9,16 +9,16 @@
  * Run alone: `node scripts/validate.js sub.moseley`.
  * @module scripts/validate/tests/subD
  */
-import { registry } from "../registry.js";
-import { registerPhase } from "../registryPhase.js";
-import { runMoseley } from "./subDRuns.js";
+import { registry } from '../registry.js';
+import { registerPhase } from '../registryPhase.js';
+import { runMoseley } from './subDRuns.js';
 
 /** @type {readonly import('../registry.js').TestDef[]} */
 export const TESTS = Object.freeze([
   {
-    id: "sub.moseley",
-    kind: "target",
-    name: "kernel-emitted Kα lines vs Xray_Table and Moseley trend (5% relative)",
+    id: 'sub.moseley',
+    kind: 'target',
+    name: 'kernel-emitted Kα lines vs Xray_Table and Moseley trend (5% relative)',
     run: () => runMoseley(),
   },
 ]);

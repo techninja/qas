@@ -91,7 +91,7 @@ export function createHandMotion(deps = {}) {
   /** Forget `pid`'s samples and its pending settle. @param {unknown} pid */
   function drop(pid) {
     const tr = tracks.get(pid);
-    if (tr?.settle != null) timer.clear(tr.settle);
+    if (tr?.settle !== null && tr?.settle !== undefined) timer.clear(tr.settle);
     tracks.delete(pid);
   }
 
@@ -121,7 +121,7 @@ export function createHandMotion(deps = {}) {
       const t = now();
       tr.samples.push({ t, x: at?.x, y: at?.y });
       while (tr.samples.length > 2 && t - tr.samples[0].t > VELOCITY_WINDOW_MS) tr.samples.shift();
-      if (tr.settle != null) timer.clear(tr.settle);
+      if (tr.settle !== null && tr.settle !== undefined) timer.clear(tr.settle);
       tr.settle = timer.set(() => {
         tr.settle = null;
         tr.samples = tr.samples.slice(-1);

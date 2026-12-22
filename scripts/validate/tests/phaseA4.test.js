@@ -15,7 +15,9 @@ const profile = (r, b, e, s = 'Cl0.atom:0.000000') =>
   ].join('\n');
 /** The REF2 values T66 compares with (kJ/mol). */
 const REF2 = { oh_h2: [21.34, -67.36], cl_h2: [36.4, 12.55], o_h2: [54.81, 10.04] };
-const fakeRun = (by, seen = []) => async (argv) => (seen.push(argv), { stdout: by(argv[1]), stderr: '' });
+const fakeRun =
+  (by, seen = []) =>
+  async (argv) => (seen.push(argv), { stdout: by(argv[1]), stderr: '' });
 test('T66 is a phase A target test over oh_h2, cl_h2, o_h2 with REF2 entries', () => {
   const t = TESTS.find((x) => x.id === 'T66');
   assert.equal(t.kind, 'target');
@@ -29,7 +31,10 @@ test('T66 runs every profile under so-quench regardless of --config and passes a
   const seen = [];
   const r = await runT66(fakeRun((rx) => profile(rx, ...REF2[rx]), seen));
   assert.equal(T66_CONFIG, 'so-quench');
-  assert.deepEqual(seen.map((a) => a.slice(-2)), T66_REACTIONS.map(() => ['--config', 'so-quench']));
+  assert.deepEqual(
+    seen.map((a) => a.slice(-2)),
+    T66_REACTIONS.map(() => ['--config', 'so-quench']),
+  );
   assert.equal(r.pass, true, r.detail);
   assert.equal(r.metrics.reactions, '3/3');
   assert.equal(r.metrics.cl_h2_barrier_kj, 36.4);
@@ -51,7 +56,8 @@ test('T66 compares the full barrier, not barrier_nr_kj, and fails on either quan
 });
 test('a non-zero qas_sim exit fails only that reaction and T66', async () => {
   const run = async (argv) => {
-    if (argv[1] === 'o_h2') throw new SimError(argv, { code: 2, stdout: '', stderr: 'unknown reaction' });
+    if (argv[1] === 'o_h2')
+      throw new SimError(argv, { code: 2, stdout: '', stderr: 'unknown reaction' });
     return { stdout: profile(argv[1], ...REF2[argv[1]]), stderr: '' };
   };
   const r = await runT66(run);

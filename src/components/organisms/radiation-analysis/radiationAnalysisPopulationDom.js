@@ -54,12 +54,14 @@ export function paintPopulationMarker(el) {
 
 /** Paint the lines in the chart's selected order. */
 export function paintPopulationLegend(el, series) {
-  el.replaceChildren(...series.map((s) => {
-    const li = Object.assign(document.createElement('li'), { textContent: `${s.label} · now ${s.latest} · peak ${s.peak}` }); // prettier-ignore
-    li.style.setProperty('--ra-c', s.color);
-    li.style.setProperty('--ra-dash', s.dash.length ? 'dashed' : 'solid');
-    return li;
-  }));
+  el.replaceChildren(
+    ...series.map((s) => {
+      const li = Object.assign(document.createElement('li'), { textContent: `${s.label} · now ${s.latest} · peak ${s.peak}` }); // prettier-ignore
+      li.style.setProperty('--ra-c', s.color);
+      li.style.setProperty('--ra-dash', s.dash.length ? 'dashed' : 'solid');
+      return li;
+    }),
+  );
 }
 
 /** Accessible chart text from the newest sample and selected series. */

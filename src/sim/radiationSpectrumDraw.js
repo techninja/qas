@@ -23,11 +23,7 @@ const PLOT = Object.freeze({ left: 30, right: 8, top: 25, bottom: 18 });
 const FONT = '10px system-ui, sans-serif';
 
 const wavelengthText = (d) =>
-  d < 0
-    ? `${10 ** (d + 3)} pm`
-    : d < 3
-      ? `${10 ** d} nm`
-      : `${10 ** (d - 3)} µm`;
+  d < 0 ? `${10 ** (d + 3)} pm` : d < 3 ? `${10 ** d} nm` : `${10 ** (d - 3)} µm`;
 
 /** Draw the visible-colour strip at the top of the axis. */
 function drawVisible(ctx, xOf) {
@@ -51,10 +47,7 @@ function drawSeries(ctx, points, xOf, yOf, y0, color, dash) {
   ctx.setLineDash(dash);
   ctx.beginPath();
   for (const p of points) {
-    const [a, b] = [
-      HC_EV_NM / (1000 * binHigh(p.bin)),
-      HC_EV_NM / (1000 * binLow(p.bin)),
-    ];
+    const [a, b] = [HC_EV_NM / (1000 * binHigh(p.bin)), HC_EV_NM / (1000 * binLow(p.bin))];
     const [x0, x1, y] = [xOf(a), xOf(b), yOf(p.count)];
     ctx.moveTo(x0, y0);
     ctx.lineTo(x0, y);
@@ -72,29 +65,16 @@ function drawSeries(ctx, points, xOf, yOf, y0, color, dash) {
 export function drawSpectrum(ctx, size, em, abs, log = false) {
   const [emitted, absorbed] = [wavelengthSeries(em), wavelengthSeries(abs)];
   const [d0, d1] = wavelengthRange(emitted, absorbed);
-  const [x0, x1, y0, y1] = [
-    PLOT.left,
-    size.w - PLOT.right,
-    PLOT.top,
-    size.h - PLOT.bottom,
-  ];
+  const [x0, x1, y0, y1] = [PLOT.left, size.w - PLOT.right, PLOT.top, size.h - PLOT.bottom];
   const xOf = (nm) => x0 + ((Math.log10(nm) - d0) / (d1 - d0)) * (x1 - x0);
-  const max = Math.max(
-    0,
-    ...emitted.map((p) => p.count),
-    ...absorbed.map((p) => p.count),
-  );
+  const max = Math.max(0, ...emitted.map((p) => p.count), ...absorbed.map((p) => p.count));
   const scale = countScale(max, log);
   const yOf = (n) => y1 - scale.y(n) * (y1 - y0);
   ctx.save();
   [ctx.font, ctx.fillStyle] = [FONT, SPECTRUM_STYLE.bg];
   ctx.fillRect(0, 0, size.w, size.h);
   drawVisible(ctx, xOf);
-  [ctx.strokeStyle, ctx.fillStyle, ctx.lineWidth] = [
-    'rgb(71 85 105)',
-    'rgb(148 163 184)',
-    1,
-  ];
+  [ctx.strokeStyle, ctx.fillStyle, ctx.lineWidth] = ['rgb(71 85 105)', 'rgb(148 163 184)', 1];
   ctx.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0);
   ctx.textAlign = 'right';
   for (const n of scale.ticks) ctx.fillText(String(n), x0 - 3, yOf(n) + 3.5);
@@ -102,11 +82,7 @@ export function drawSpectrum(ctx, size, em, abs, log = false) {
   for (let d = d0; d <= d1; d++) {
     const x = xOf(10 ** d);
     ctx.fillRect(Math.round(x), y1, 1, 3);
-    ctx.fillText(
-      wavelengthText(d),
-      Math.min(Math.max(x, 18), size.w - 20),
-      y1 + 14,
-    );
+    ctx.fillText(wavelengthText(d), Math.min(Math.max(x, 18), size.w - 20), y1 + 14);
   }
   drawSeries(ctx, emitted, xOf, yOf, y1, SPECTRUM_STYLE.emitted, []);
   drawSeries(ctx, absorbed, xOf, yOf, y1, SPECTRUM_STYLE.absorbed, [4, 3]);

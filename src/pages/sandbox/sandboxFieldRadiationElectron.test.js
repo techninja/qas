@@ -5,8 +5,8 @@
  * Illustrative_Marker separates that input from the reduced transport,
  * cross-section and X-ray model. **Validates: Requirements 17.3, 23.1**
  */
-import { test, beforeEach } from "node:test";
-import assert from "node:assert/strict";
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
 import {
   ELECTRON_ENERGY_EVENT,
   ELECTRON_ENERGY_MAX,
@@ -14,7 +14,7 @@ import {
   ELECTRON_MODEL_WHY,
   electronEnergy,
   setElectronEnergy,
-} from "./sandboxFieldRadiationElectron.js";
+} from './sandboxFieldRadiationElectron.js';
 
 const doc = () => {
   const events = [];
@@ -23,7 +23,7 @@ const doc = () => {
 
 beforeEach(() => setElectronEnergy(100, doc()));
 
-test("electron energy rounds and clamps to the 1–300 keV picker range", () => {
+test('electron energy rounds and clamps to the 1–300 keV picker range', () => {
   const d = doc();
   assert.equal(setElectronEnergy(40.6, d), true);
   assert.equal(electronEnergy(), 41);
@@ -31,23 +31,17 @@ test("electron energy rounds and clamps to the 1–300 keV picker range", () => 
   assert.equal(electronEnergy(), ELECTRON_ENERGY_MIN);
   setElectronEnergy(1000, d);
   assert.equal(electronEnergy(), ELECTRON_ENERGY_MAX);
-  assert.equal(setElectronEnergy("not an energy", d), false);
+  assert.equal(setElectronEnergy('not an energy', d), false);
   assert.equal(electronEnergy(), ELECTRON_ENERGY_MAX);
 });
 
-test("the Electron_Gun marker separates input energy from illustrative cross sections and X-rays", () => {
-  assert.match(
-    ELECTRON_MODEL_WHY,
-    /selected kinetic energy is used as entered/,
-  );
+test('the Electron_Gun marker separates input energy from illustrative cross sections and X-rays', () => {
+  assert.match(ELECTRON_MODEL_WHY, /selected kinetic energy is used as entered/);
   assert.match(ELECTRON_MODEL_WHY, /100 pm.*cross sections.*Range_Scale.*85:15 Kα\/Kβ.*uniform bremsstrahlung/); // prettier-ignore
-  assert.match(
-    ELECTRON_MODEL_WHY,
-    /Xray_Table line energies.*sourced or equation-based/,
-  );
+  assert.match(ELECTRON_MODEL_WHY, /Xray_Table line energies.*sourced or equation-based/);
 });
 
-test("electron energy changes dispatch the selected value", () => {
+test('electron energy changes dispatch the selected value', () => {
   const d = doc();
   setElectronEnergy(125, d);
   assert.deepEqual(

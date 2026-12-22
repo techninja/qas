@@ -22,7 +22,9 @@ import { DRAG_THRESHOLD_PX, LONG_PRESS_MS } from '#pages/sandbox/sandboxFieldRou
 import { bindPointerEvents, pointerTrapTool } from '#pages/sandbox/sandboxFieldPointer.js';
 
 // A tablet: `(pointer: fine)` does not match. Read once, at the first bind.
-globalThis.matchMedia = /** @type {any} */ ((q) => ({ matches: q !== '(pointer: fine)', media: q }));
+globalThis.matchMedia = /** @type {any} */ (
+  (q) => ({ matches: q !== '(pointer: fine)', media: q })
+);
 
 /** A canvas stand-in: an EventTarget with a size and a box at the page origin. */
 class FakeCanvas extends EventTarget {

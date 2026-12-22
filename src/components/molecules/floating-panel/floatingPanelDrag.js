@@ -75,7 +75,14 @@ export function onDragStart(host, e) {
     // Synthetic or already-released pointer: move and up still reach the panel.
   }
   const o = drawnAt(host);
-  drags.set(host, { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: o.x, oy: o.y, moved: false });
+  drags.set(host, {
+    id: e.pointerId,
+    sx: e.clientX,
+    sy: e.clientY,
+    ox: o.x,
+    oy: o.y,
+    moved: false,
+  });
   host.dragging = true;
 }
 

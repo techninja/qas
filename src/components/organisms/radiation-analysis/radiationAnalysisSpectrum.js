@@ -8,11 +8,7 @@
  */
 import SimState from '#store/SimState.js';
 import { bridge } from '#sim/wasmBridgeState.js';
-import {
-  createHistogram,
-  histogramStale,
-  syncHistogram,
-} from '#sim/radiationHistogram.js';
+import { createHistogram, histogramStale, syncHistogram } from '#sim/radiationHistogram.js';
 import { drawSpectrum } from '#sim/radiationSpectrumDraw.js';
 import { photonCount } from '#sim/radiationSpectrum.js';
 import {
@@ -21,15 +17,11 @@ import {
   spectrometerRegion,
   spectrumScopeKey,
 } from '#sim/spectrometerRegion.js';
-import {
-  SPECTRUM_MARKUP,
-  paintSpectrumNote,
-} from './radiationAnalysisSpectrumDom.js';
+import { SPECTRUM_MARKUP, paintSpectrumNote } from './radiationAnalysisSpectrumDom.js';
 
 export const SPECTRUM_CANVAS_H = 180;
 /** @typedef {import('./radiationAnalysisModes.js').ModeContext} ModeContext */
-const storeOf = (c) =>
-  c.store && !(bridge.lastEpoch > c.store.epoch) ? c.store : null;
+const storeOf = (c) => (c.store && !(bridge.lastEpoch > c.store.epoch) ? c.store : null);
 
 /** The shared histogram window plus this tool's scene/region predicate. */
 function spectrumWindow(c, region) {
@@ -51,10 +43,7 @@ export function mountSpectrum(el, ctx) {
   const placeholder = /** @type {HTMLElement | null} */ (el.parentElement?.querySelector('[data-ra-placeholder]') ?? null); // prettier-ignore
   if (placeholder) placeholder.hidden = true;
   const q = (s) => /** @type {HTMLElement} */ (el.querySelector(s));
-  const [canvas, note] = [
-    q('[data-ra-spectrum-canvas]'),
-    q('[data-ra-spectrum-note]'),
-  ];
+  const [canvas, note] = [q('[data-ra-spectrum-canvas]'), q('[data-ra-spectrum-note]')];
   const [emitted, absorbed] = [createHistogram(), createHistogram()];
   const view = {
     log: false,
@@ -67,19 +56,10 @@ export function mountSpectrum(el, ctx) {
     const w = Math.round(el.clientWidth);
     if (w > 0) {
       const dpr = globalThis.devicePixelRatio || 1;
-      [canvas.width, canvas.height] = [
-        Math.round(w * dpr),
-        Math.round(SPECTRUM_CANVAS_H * dpr),
-      ];
+      [canvas.width, canvas.height] = [Math.round(w * dpr), Math.round(SPECTRUM_CANVAS_H * dpr)];
       const g = /** @type {HTMLCanvasElement} */ (canvas).getContext('2d');
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      view.drawn = drawSpectrum(
-        g,
-        { w, h: SPECTRUM_CANVAS_H },
-        emitted,
-        absorbed,
-        view.log,
-      );
+      view.drawn = drawSpectrum(g, { w, h: SPECTRUM_CANVAS_H }, emitted, absorbed, view.log);
     }
     canvas.setAttribute('aria-label', `Photon spectrum for the ${view.region ? 'selected region' : 'whole scene'}: ${photonCount(emitted)} emitted, ${photonCount(absorbed)} absorbed; ${view.log ? 'logarithmic' : 'linear'} intensity`); // prettier-ignore
     paintSpectrumNote(note, view.drawn, view.region);
@@ -90,10 +70,8 @@ export function mountSpectrum(el, ctx) {
     const b = /** @type {HTMLElement | null} */ (
       /** @type {HTMLElement} */ (e.target).closest?.('button')
     );
-    if (b?.dataset.raSpectrumAxis)
-      view.log = b.dataset.raSpectrumAxis === 'log';
-    else if (b?.hasAttribute('data-ra-spectrum-scene'))
-      view.region = setSpectrometerRegion(null);
+    if (b?.dataset.raSpectrumAxis) view.log = b.dataset.raSpectrumAxis === 'log';
+    else if (b?.hasAttribute('data-ra-spectrum-scene')) view.region = setSpectrometerRegion(null);
     else return;
     draw(view.last);
   });
@@ -111,10 +89,7 @@ export function mountSpectrum(el, ctx) {
     tick: () => {
       const s = storeOf(view.last);
       const w = spectrumWindow(view.last, spectrometerRegion());
-      return (
-        histogramStale(emitted, s, w) ||
-        histogramStale(absorbed, s?.absorbed ?? null, w)
-      );
+      return histogramStale(emitted, s, w) || histogramStale(absorbed, s?.absorbed ?? null, w);
     },
     destroy() {
       el.replaceChildren();

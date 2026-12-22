@@ -26,7 +26,7 @@
  * refused because another pointer aims) resolves to nothing.
  * @module pages/sandbox/sandboxFieldGesture
  */
-import { selectionKind } from "#pages/sandbox/sandboxFieldSelect.js";
+import { selectionKind } from '#pages/sandbox/sandboxFieldSelect.js';
 
 /** ms after a first pointer down in which a second pointer makes the gesture the Camera (Gesture_Window). */
 export const GESTURE_WINDOW_MS = 200;
@@ -64,9 +64,9 @@ export const SECONDARY_BUTTON = 2;
  * @param {number} atomId @param {Pt} p @param {Intent} [intent] @param {number} [t0]
  * @returns {Gesture}
  */
-export function newGesture(atomId, p, intent = "grab", t0 = 0) {
+export function newGesture(atomId, p, intent = 'grab', t0 = 0) {
   return {
-    mode: atomId >= 0 ? "press" : "camera",
+    mode: atomId >= 0 ? 'press' : 'camera',
     intent,
     atomId,
     p0: { x: p.x, y: p.y },
@@ -92,7 +92,7 @@ export const isDrag = (g) => moved(g) > DRAG_THRESHOLD_PX;
  * @param {Gesture} g
  */
 export const pressLimit = (g) =>
-  g.intent === "grab" && g.timer != null
+  g.intent === 'grab' && g.timer !== null && g.timer !== undefined
     ? LONG_PRESS_SLOP_PX
     : DRAG_THRESHOLD_PX;
 
@@ -104,9 +104,7 @@ export const pressResolves = (g) => moved(g) > pressLimit(g);
  * @param {Selection} sel @param {number} atomId @returns {Selection | null}
  */
 export function moleculeHolding(sel, atomId) {
-  return selectionKind(sel) === "molecule" && sel.moleculeIds.has(atomId)
-    ? sel
-    : null;
+  return selectionKind(sel) === 'molecule' && sel.moleculeIds.has(atomId) ? sel : null;
 }
 
 /**
@@ -123,8 +121,7 @@ export function trapPlan(gestures, pid, atomId, sel) {
   /** @type {[unknown, Gesture][]} */
   const partners = [];
   for (const [q, o] of gestures) {
-    if (q !== pid && o.mode === "trap" && o.ids?.has(atomId))
-      partners.push([q, o]);
+    if (q !== pid && o.mode === 'trap' && o.ids?.has(atomId)) partners.push([q, o]);
   }
   return {
     group: partners.length ? null : moleculeHolding(sel, atomId),

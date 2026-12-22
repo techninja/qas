@@ -1,18 +1,12 @@
 /** Moseley Kα metrics over committed table rows and kernel-emitted lines. */
-import { readFileSync } from "node:fs";
+import { readFileSync } from 'node:fs';
 
-const TABLE_URL = new URL(
-  "../../../reference/xray.subatomic.v1.json",
-  import.meta.url,
-);
-export const XRAY_TABLE = Object.freeze(
-  JSON.parse(readFileSync(TABLE_URL, "utf8")),
-);
+const TABLE_URL = new URL('../../../reference/xray.subatomic.v1.json', import.meta.url);
+export const XRAY_TABLE = Object.freeze(JSON.parse(readFileSync(TABLE_URL, 'utf8')));
 /** Text round-trip allowance between the CLI's keV PB row and the table's eV value. */
 export const OUTPUT_TOLERANCE_EV = 1e-9;
 const g = (x, n = 8) => (Number.isFinite(x) ? +x.toPrecision(n) : x);
-const alphaOf = (element) =>
-  element.lines.find((line) => line.family === "Kalpha");
+const alphaOf = (element) => element.lines.find((line) => line.family === 'Kalpha');
 
 /**
  * Compare actual Particle_Birth output with the Xray_Table and Moseley's trend.
@@ -39,9 +33,7 @@ export function moseleyMetric(samples, table = XRAY_TABLE) {
     };
   });
   const observed = rows.filter((row) => Number.isFinite(row.emitted));
-  const monotonic = rows
-    .slice(1)
-    .filter((row, i) => row.emitted > rows[i].emitted).length;
+  const monotonic = rows.slice(1).filter((row, i) => row.emitted > rows[i].emitted).length;
   const maxTableError = Math.max(...rows.map((row) => row.tableError));
   const maxRelativeError = Math.max(...rows.map((row) => row.relativeError));
   const eventCases = rows.filter((row) => row.events > 0).length;
@@ -71,6 +63,6 @@ export function moseleyMetric(samples, table = XRAY_TABLE) {
           `Moseley ${g(row.moseleyEv)} eV, relative error ${g(row.relativeError, 6)}, ` +
           `photoelectric events ${row.events}`,
       )
-      .join("\n  "),
+      .join('\n  '),
   };
 }

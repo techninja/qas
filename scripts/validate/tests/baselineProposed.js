@@ -25,9 +25,21 @@ export const seedsOf = () => YIELD_SEEDS.map((s) => GRID_SEED + Number(s));
  * no-ignition runs over the same total frames. @param {YieldDef} def
  */
 export function yieldArgvs(def) {
-  const tail = (/** @type {number} */ s) => ['--bath', String(def.bath), '--seed', String(s), '--molecules'];
+  const tail = (/** @type {number} */ s) => [
+    '--bath',
+    String(def.bath),
+    '--seed',
+    String(s),
+    '--molecules',
+  ];
   const photon = def.photon ? ['--photon', String(def.photon)] : [];
-  const run = seedsOf().map((s) => [def.scene, String(def.frames), '--spark', ...photon, ...tail(s)]);
+  const run = seedsOf().map((s) => [
+    def.scene,
+    String(def.frames),
+    '--spark',
+    ...photon,
+    ...tail(s),
+  ]);
   const ctl = seedsOf().map((s) => [def.scene, String(def.frames + def.spark), ...tail(s)]);
   return def.control ? [...run, ...ctl] : run;
 }
@@ -35,11 +47,16 @@ export function yieldArgvs(def) {
 /** Matrix_Row-like record of one single run. @param {string} stderr @param {number} seed */
 const rowOf = (stderr, seed) => {
   const products = parseMolecules(String(stderr ?? ''));
-  return products ? { seed, products, status: 'ok', overflow: 0 } : { seed, products: {}, status: 'error', error: 'no molecules line' };
+  return products
+    ? { seed, products, status: 'ok', overflow: 0 }
+    : { seed, products: {}, status: 'error', error: 'no molecules line' };
 };
 
 /** `{k: v}` as `k=v` words. @param {Record<string, unknown>} o */
-const words = (o) => Object.entries(o).map(([k, v]) => `${k}=${v}`).join(' ');
+const words = (o) =>
+  Object.entries(o)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(' ');
 
 /**
  * Baseline_Test case of a yield definition (multi-run: `check(stdouts, stderrs)`).

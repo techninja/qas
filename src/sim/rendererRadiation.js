@@ -25,14 +25,8 @@ import { mic } from '#sim/renderCull.js';
 import { sourceKind } from '#sim/radiationSources.js';
 import { subatomicOn } from '#sim/wasmBridgeComp.js';
 import { contextOf } from '#utils/toolbarContexts.js';
-import {
-  sourceAim,
-  sources,
-} from '#pages/sandbox/sandboxFieldRadiationSource.js';
-import {
-  geiger,
-  geigerReading,
-} from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
+import { sourceAim, sources } from '#pages/sandbox/sandboxFieldRadiationSource.js';
+import { geiger, geigerReading } from '#pages/sandbox/sandboxFieldRadiationGeiger.js';
 import { spectrometerDraft } from '#sim/spectrometerRegion.js';
 import { drawRadiationArrow } from '#sim/rendererRadiationArrow.js';
 import { drawSpectrometerDraft } from '#sim/rendererRadiationSpectrumRegion.js';
@@ -68,8 +62,7 @@ export function drawSource(ctx, view, s, now) {
     ctx.stroke();
     ctx.restore();
   }
-  if (s.dir)
-    drawRadiationArrow(ctx, x + s.dir[0] * 8, y + s.dir[1] * 8, s.dir[0], s.dir[1], 18);
+  if (s.dir) drawRadiationArrow(ctx, x + s.dir[0] * 8, y + s.dir[1] * 8, s.dir[0], s.dir[1], 18);
   ctx.beginPath();
   ctx.arc(x, y, 7, 0, 2 * Math.PI);
   ctx.fillStyle = GLASS;
@@ -117,12 +110,7 @@ function drawGeiger(ctx, view, det) {
  * @param {CanvasRenderingContext2D} ctx @param {{ view: any }} g  the renderer's frame geometry
  */
 export function drawRadiationTools(ctx, g) {
-  const [list, det, aim, spectrum] = [
-    sources(),
-    geiger(),
-    sourceAim(),
-    spectrometerDraft(),
-  ];
+  const [list, det, aim, spectrum] = [sources(), geiger(), sourceAim(), spectrometerDraft()];
   if (!list.length && !det && !aim && !spectrum) return;
   ctx.save();
   ctx.globalAlpha = subatomicOn() ? 1 : 0.4;

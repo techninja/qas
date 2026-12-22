@@ -9,24 +9,11 @@ import assert from 'node:assert/strict';
 import { createRadiationStore, ingestRadiation } from './radiationIngest.js';
 import { createHistogram, syncHistogram } from './radiationHistogram.js';
 import { HC_EV_NM } from './particlePalette.js';
-import {
-  photonCount,
-  wavelengthRange,
-  wavelengthSeries,
-} from './radiationSpectrum.js';
+import { photonCount, wavelengthRange, wavelengthSeries } from './radiationSpectrum.js';
 import { recordInRegion, spectrumScopeKey } from './spectrometerRegion.js';
 import { RAY_FLAG } from './simProtocolTracks.js';
 
-const ray = (x, y, eV, flags = RAY_FLAG.ABSORBED) => [
-  0,
-  0,
-  0,
-  x,
-  y,
-  0,
-  eV,
-  flags,
-];
+const ray = (x, y, eV, flags = RAY_FLAG.ABSORBED) => [0, 0, 0, x, y, 0, eV, flags];
 const d = {
   epoch: 1,
   frame: 10,
@@ -84,23 +71,14 @@ test('emitted and absorbed photons use separate shared accumulators and region p
   const region = { x0: 0, x1: 500, y0: 0, y1: 500 };
   syncHistogram(em, s, window(region));
   syncHistogram(abs, s.absorbed, window(region));
-  assert.deepEqual(
-    [photonCount(em), em.totals[1], photonCount(abs)],
-    [1, 1, 1],
-  );
+  assert.deepEqual([photonCount(em), em.totals[1], photonCount(abs)], [1, 1, 1]);
   const [e, a] = [wavelengthSeries(em), wavelengthSeries(abs)];
   assert.equal(e.length, 1);
   assert.equal(a.length, 1);
-  assert.ok(
-    Math.abs(e[0].nm / 589 - 1) < 0.012,
-    'one 1/100-decade wavelength bin',
-  );
+  assert.ok(Math.abs(e[0].nm / 589 - 1) < 0.012, 'one 1/100-decade wavelength bin');
   assert.ok(Math.abs(a[0].nm / 589 - 1) < 0.012);
   const range = wavelengthRange(e, a);
-  assert.ok(
-    range[0] <= Math.log10(380) && range[1] >= Math.log10(750),
-    'visible strip fits',
-  );
+  assert.ok(range[0] <= Math.log10(380) && range[1] >= Math.log10(750), 'visible strip fits');
 });
 
 test('whole-scene scope counts both emitted photons and both absorptions', () => {

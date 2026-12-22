@@ -5,9 +5,9 @@
  * @module sim/inspectorAtom
  */
 
-import SimState from "#store/SimState.js";
-import { getAtomById } from "#sim/atomManager.js";
-import { formatPartial, formatFormal } from "#sim/chargeFormat.js";
+import SimState from '#store/SimState.js';
+import { getAtomById } from '#sim/atomManager.js';
+import { formatPartial, formatFormal } from '#sim/chargeFormat.js';
 
 /** Set an element's text only when it changed (called several times per second). */
 export function setText(id, text) {
@@ -21,6 +21,6 @@ export const inspectedAtom = () => getAtomById(SimState.selectedAtomId) || SimSt
 /** Show partial charge and Formal_Charge from the latest Snapshot. */
 export function renderAtomCharges() {
   const atom = inspectedAtom();
-  setText("inspPartialQ", atom ? formatPartial(atom.qPartial ?? atom.charge) : "—");
-  setText("inspFormalQ", atom ? formatFormal(atom.formal) : "—");
+  setText('inspPartialQ', atom ? formatPartial(atom.qPartial ?? atom.charge) : '—');
+  setText('inspFormalQ', atom ? formatFormal(atom.formal) : '—');
 }

@@ -46,20 +46,26 @@ export function checkT36(rows) {
     'formed.H-N': `0 on every seed over ${T36_FRAMES} frames`,
   };
   const runs = rows.filter((r) => r.block === 'run');
-  if (!runs.length) return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
+  if (!runs.length)
+    return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
   /** @type {Record<string, string>} */
   const metrics = {};
   const lines = runs.map((r) => {
     const key = `seed ${r.seed}`;
     if (r.status !== 'ok' || Number(r.overflow) > 0) {
       metrics[key] = 'n/a';
-      return { pass: false, text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}` };
+      return {
+        pass: false,
+        text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}`,
+      };
     }
     const m = t36Metrics(r);
     const bad = [
       m.brokenNN > 0 && `broken N-N ${m.brokenNN}`,
       m.formedNH > 0 && `formed H-N ${m.formedNH}`,
-    ].filter(Boolean).join('; ');
+    ]
+      .filter(Boolean)
+      .join('; ');
     metrics[key] =
       `broken.N-N:${m.brokenNN} formed.H-N:${m.formedNH} formed.N-N:${m.formedNN} broken.H-H:${m.brokenHH}` +
       ` N2:${m.N2} H2:${m.H2} other:${m.others.join(',') || 'none'}` +
@@ -68,7 +74,12 @@ export function checkT36(rows) {
   });
   const passed = lines.filter((l) => l.pass).length;
   metrics.seeds = `${passed}/${lines.length}`;
-  return { pass: passed === lines.length, metrics, expected, detail: lines.map((l) => l.text).join('\n  ') };
+  return {
+    pass: passed === lines.length,
+    metrics,
+    expected,
+    detail: lines.map((l) => l.text).join('\n  '),
+  };
 }
 /** T36 definition: one block over the six seeds of `n2_h2`. */
 export const T36 = {

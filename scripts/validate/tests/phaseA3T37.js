@@ -20,10 +20,6 @@
  */
 import { block } from '../matrixTests.js';
 import { bandOf, withinBand } from '../phaseReport.js';
-import { FRAME_FS, blockAverage } from '../metrics.js';
-import { diffusionFromMsd, msd } from '../metricsDiffusion.js';
-import { partialRdf } from '../metricsRdf.js';
-import { parseTraj, trajAtoms } from '../parseDumps.js';
 import { refEntry } from './baselineT3.js';
 /** Seed offsets of T37. */
 export const T37_SEEDS = ['+0', '+1', '+2', '+3', '+4', '+5'];
@@ -36,43 +32,17 @@ export const T37_STRIDE = 100;
 /** Periodic box of `argon_liquid` (pm). */
 export const T37_BOX = /** @type {[number, number, number]} */ ([2292.4, 2292.4, 2292.4]);
 /** Reference_Dataset entries of T37. */
-export const T37_REFS = Object.freeze({ peak: 'ar_l.rdf_peak', p: 'ar_l.p_sat', d: 'ar_l.self_diffusion' });
-const fmt = (/** @type {number | null | undefined} */ x, d = 1) => (x == null || !Number.isFinite(x) ? 'n/a' : x.toFixed(d));
-const sci = (/** @type {number | null | undefined} */ x) => (x == null || !Number.isFinite(x) ? 'n/a' : x.toExponential(3));
-/**
- * Per-frame `P_bar` of the `--obs` frame table in `stdout`, as `{ frame, p }`.
- * The separator is the header's (tab, else comma). Empty without a `P_bar` column.
- * @param {string} stdout
- */
-export function obsPressure(stdout) {
-  const lines = String(stdout ?? '').split('\n').filter((l) => l.length);
-  const h = lines.findIndex((l) => l.startsWith('frame'));
-  if (h < 0) return [];
-  const sep = lines[h].includes('\t') ? '\t' : ',';
-  const cols = lines[h].split(sep);
-  const kp = cols.indexOf('P_bar');
-  if (kp < 0) return [];
-  return lines.slice(h + 1).map((l) => l.split(sep)).filter((f) => f.length >= cols.length)
-    .map((f) => ({ frame: Number(f[0]), p: Number(f[f.length - cols.length + kp]) }))
-    .filter((x) => Number.isFinite(x.frame) && Number.isFinite(x.p));
-}
-/**
- * T37 metrics of one row over frames > `equil`: `{ peak, g, p, pSe, nP, d,
- * snaps }`, or `{ error }` when the row lacks its detail.
- * @param {Record<string, any>} row
- */
-export function t37Metrics(row, { box = T37_BOX, equil = T37_EQUIL } = {}) {
-  const traj = parseTraj(row);
-  const stdout = row.output?.stdout;
-  if (!traj?.frames.length || typeof stdout !== 'string') return { error: 'no traj/output detail' };
-  const all = trajAtoms(traj);
-  const snaps = all.filter((_, k) => traj.frames[k].frame >= equil);
-  const fit = snaps.length ? partialRdf(snaps, 'Ar', 'Ar', box).peak : null;
-  const ps = obsPressure(stdout).filter((x) => x.frame > equil).map((x) => x.p);
-  const ba = blockAverage(ps, 10);
-  const d = snaps.length > 2 ? diffusionFromMsd(msd(snaps, box, 'Ar'), traj.stride * FRAME_FS) : null;
-  return { peak: fit?.r ?? null, g: fit?.g ?? null, p: ba.mean, pSe: ba.se, nP: ps.length, d, snaps: snaps.length };
-}
+export const T37_REFS = Object.freeze({
+  peak: 'ar_l.rdf_peak',
+  p: 'ar_l.p_sat',
+  d: 'ar_l.self_diffusion',
+});
+const fmt = (/** @type {number | null | undefined} */ x, d = 1) =>
+  x === null || x === undefined || !Number.isFinite(x) ? 'n/a' : x.toFixed(d);
+const sci = (/** @type {number | null | undefined} */ x) =>
+  x === null || x === undefined || !Number.isFinite(x) ? 'n/a' : x.toExponential(3);
+export { obsPressure, t37Metrics } from './phaseA3T37Metrics.js';
+import { t37Metrics } from './phaseA3T37Metrics.js';
 /**
  * T37 check: every seed's row must be `ok` with no overflow and have the
  * g(r) peak, block-averaged P, and D inside their Reference_Tolerance bands.
@@ -88,14 +58,18 @@ export function checkT37(rows) {
     [refs.d.id]: `${bands.d.text} (MSD slope, ${win})`,
   };
   const runs = rows.filter((r) => r.block === 'run');
-  if (!runs.length) return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
+  if (!runs.length)
+    return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
   /** @type {Record<string, string>} */
   const metrics = {};
   const lines = runs.map((r) => {
     const key = `seed ${r.seed}`;
     if (r.status !== 'ok' || Number(r.overflow) > 0) {
       metrics[key] = 'n/a';
-      return { pass: false, text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}` };
+      return {
+        pass: false,
+        text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}`,
+      };
     }
     const m = t37Metrics(r);
     if (m.error) {
@@ -103,10 +77,14 @@ export function checkT37(rows) {
       return { pass: false, text: `${key}: FAIL ${m.error}` };
     }
     const bad = [
-      !withinBand(/** @type {number} */ (m.peak), bands.peak) && `r_peak ${fmt(m.peak)} outside ${bands.peak.text}`,
-      !withinBand(/** @type {number} */ (m.p), bands.p) && `P ${fmt(m.p, 2)} outside ${bands.p.text}`,
+      !withinBand(/** @type {number} */ (m.peak), bands.peak) &&
+        `r_peak ${fmt(m.peak)} outside ${bands.peak.text}`,
+      !withinBand(/** @type {number} */ (m.p), bands.p) &&
+        `P ${fmt(m.p, 2)} outside ${bands.p.text}`,
       !withinBand(/** @type {number} */ (m.d), bands.d) && `D ${sci(m.d)} outside ${bands.d.text}`,
-    ].filter(Boolean).join('; ');
+    ]
+      .filter(Boolean)
+      .join('; ');
     metrics[key] =
       `r_peak:${fmt(m.peak)} pm g_max:${fmt(m.g, 2)} P:${fmt(m.p, 2)}±${fmt(m.pSe, 2)} bar (${m.nP} frames)` +
       ` D:${sci(m.d)} m²/s (${m.snaps} snapshots)` +
@@ -115,7 +93,12 @@ export function checkT37(rows) {
   });
   const passed = lines.filter((l) => l.pass).length;
   metrics.seeds = `${passed}/${lines.length}`;
-  return { pass: passed === lines.length, metrics, expected, detail: lines.map((l) => l.text).join('\n  ') };
+  return {
+    pass: passed === lines.length,
+    metrics,
+    expected,
+    detail: lines.map((l) => l.text).join('\n  '),
+  };
 }
 /** T37 definition: one block over the six seeds of `argon_liquid`. */
 export const T37 = {
@@ -124,11 +107,15 @@ export const T37 = {
   name: 'liquid argon structure, pressure, diffusion (argon_liquid)',
   expected_products: 'Ar',
   matrix: [
-    block('run', { scene: 'argon_liquid', frames: T37_FRAMES, seed: T37_SEEDS }, {
-      output: ['obs'],
-      detail: [`traj:${T37_STRIDE}`, 'output'],
-      obs_window: [T37_EQUIL, T37_FRAMES],
-    }),
+    block(
+      'run',
+      { scene: 'argon_liquid', frames: T37_FRAMES, seed: T37_SEEDS },
+      {
+        output: ['obs'],
+        detail: [`traj:${T37_STRIDE}`, 'output'],
+        obs_window: [T37_EQUIL, T37_FRAMES],
+      },
+    ),
   ],
   check: checkT37,
 };

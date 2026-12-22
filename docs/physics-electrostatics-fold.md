@@ -98,7 +98,6 @@ it rejects `water_vapor`) and was folded into `baseline` (maintainer choice:
 fold the better of `coul-dsf` and `polar-1`). The Charge_Model presets
 (`sqe-*`, `eeqbc-*`, `polar-1`) stay opt-in and are built on `baseline-pre-b`.
 
-
 ## Task 5.28: deferred Phase A tests under the folded `baseline` and `polar-1`
 
 `node scripts/validate.js T24 T27 T28 T30 T31 T32 T33 T34 T37 T38 T39 T41

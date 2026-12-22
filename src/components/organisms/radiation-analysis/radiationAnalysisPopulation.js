@@ -34,7 +34,10 @@ export function mountPopulation(el, ctx) {
   const v = { last: ctx, frozen: null, drawn: null };
 
   function window(c) {
-    const now = Math.max(population.lastFrame === -Infinity ? 0 : population.lastFrame, SimState.simFrame ?? 0);
+    const now = Math.max(
+      population.lastFrame === -Infinity ? 0 : population.lastFrame,
+      SimState.simFrame ?? 0,
+    );
     return populationWindow(population, { frames: c.frames, now, since: c.opened });
   }
 

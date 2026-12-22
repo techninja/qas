@@ -36,7 +36,7 @@ const COLOR_MAP = {
   ],
 };
 
-function classes({ color, variant, mono, size, disabled }) {
+function classes({ color, variant, mono, size }) {
   const [tint, solid] = COLOR_MAP[color] ?? COLOR_MAP.slate;
   const base =
     'border transition font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
@@ -78,7 +78,7 @@ export default define({
   render: {
     value: (host) => html`
       <button class="${classes(host)}" disabled="${host.disabled}" onclick="${handleClick}">
-        <slot>${host.label}</slot>
+        ${host.label}
       </button>
     `,
     shadow: false,

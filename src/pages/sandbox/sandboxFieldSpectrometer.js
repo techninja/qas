@@ -13,7 +13,9 @@ import {
 
 let openPanel = () => {};
 /** Bind the page's Spectrum-mode opener without importing DOM components here. */
-export const setSpectrumPanel = (fn) => { openPanel = fn; };
+export const setSpectrumPanel = (fn) => {
+  openPanel = fn;
+};
 
 /**
  * @param {(p: {x:number,y:number}) => {x:number,y:number,z:number}} toSlab

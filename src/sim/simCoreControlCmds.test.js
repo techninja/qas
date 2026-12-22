@@ -146,12 +146,27 @@ test('an out-of-range trapId or empty ids is ignored with no kernel call', () =>
 test('the optional damping c, vx, vy reaches the kernel; absent fields are 0 (Req 12.7)', () => {
   const H = { k: 0.16, cap: 30 };
   const single = { type: 'trap', atFrame: 1, trapId: 3, id: BASE + 2, ...H, x: 700, y: 300 };
-  const group = { type: 'trap', atFrame: 2, trapId: 6, ids: [BASE + 5, BASE + 6], ...H, x: 1500, y: 900 };
+  const group = {
+    type: 'trap',
+    atFrame: 2,
+    trapId: 6,
+    ids: [BASE + 5, BASE + 6],
+    ...H,
+    x: 1500,
+    y: 900,
+  };
   const ref = cliRun(10, [
     [1, (s) => kernel.wasm_set_trap(3, s[2], 0.16, 30, 700, 300, 0.8, 6, -3)],
-    [2, (s) => kernel.wasm_set_group_trap(6, Uint32Array.of(s[5], s[6]), 0.16, 30, 1500, 900, 3.4, 2, 1)],
+    [
+      2,
+      (s) =>
+        kernel.wasm_set_group_trap(6, Uint32Array.of(s[5], s[6]), 0.16, 30, 1500, 900, 3.4, 2, 1),
+    ],
   ]);
-  const damped = [{ ...single, c: 0.8, vx: 6, vy: -3 }, { ...group, c: 3.4, vtx: 2, vty: 1 }];
+  const damped = [
+    { ...single, c: 0.8, vx: 6, vy: -3 },
+    { ...group, c: 3.4, vtx: 2, vty: 1 },
+  ];
   const w = workerRun(10, damped, [3]);
   assert.deepEqual([w.hash, w.results], [ref, [true, true]]);
   // Undamped: absent fields, explicit zeros, and c = 0 with a velocity are the 6-argument call.
@@ -159,7 +174,11 @@ test('the optional damping c, vx, vy reaches the kernel; absent fields are 0 (Re
   assert.notEqual(plain, ref);
   for (const extra of [{}, { c: 0, vx: 0, vy: 0 }, { vx: 5, vy: -5 }])
     assert.equal(workerRun(10, [{ ...single, ...extra }]).hash, plain, JSON.stringify(extra));
-  assert.deepEqual(workerRun(4, [{ ...single, atFrame: 0, c: -1 }]).results, [false], 'c < 0 rejected');
+  assert.deepEqual(
+    workerRun(4, [{ ...single, atFrame: 0, c: -1 }]).results,
+    [false],
+    'c < 0 rejected',
+  );
 });
 
 test('the Commands_File target names tx, ty are accepted', () => {

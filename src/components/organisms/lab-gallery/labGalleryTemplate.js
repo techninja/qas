@@ -11,7 +11,11 @@ import { group, icon } from './labGalleryCards.js';
 /** @typedef {import('./labGalleryCards.js').Handlers} Handlers */
 
 /** Tag filter chip; `aria-pressed` marks the active tag. */
-const tagChip = (/** @type {string} */ t, /** @type {string} */ active, /** @type {Handlers} */ h) =>
+const tagChip = (
+  /** @type {string} */ t,
+  /** @type {string} */ active,
+  /** @type {Handlers} */ h,
+) =>
   html`<button
     type="button"
     class="lab-tag"
@@ -76,9 +80,13 @@ export function galleryTemplate(host, h) {
       </div>
       <p class="lab-status" role="status">
         <span class="lab-count">${view.count} experiments</span>
-        ${filtered
-          ? html`<button type="button" class="lab-clear" onclick="${h.clear}">Clear filters</button>`
-          : ''}
+        ${
+          filtered
+            ? html`<button type="button" class="lab-clear" onclick="${h.clear}">
+                Clear filters
+              </button>`
+            : ''
+        }
       </p>
       <div class="lab-body">
         ${view.groups.map((g) => group(g, h))}

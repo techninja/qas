@@ -15,10 +15,24 @@ import {
 } from './subCMetrics.js';
 
 const SOURCE = Object.freeze({ x: 900, y: 380, z: 0, dx: 1, dy: 0, dz: 0 });
-const emitted = (wavelength, atFrame = 0, source = SOURCE) =>
-  ({ atFrame, type: 'emitPhoton', ...source, wavelength });
-const particle = (kind, ke) =>
-  ({ atFrame: 0, type: 'particle', kind, x: 300, y: 900, z: 0, dx: 1, dy: 0, dz: 0, ke });
+const emitted = (wavelength, atFrame = 0, source = SOURCE) => ({
+  atFrame,
+  type: 'emitPhoton',
+  ...source,
+  wavelength,
+});
+const particle = (kind, ke) => ({
+  atFrame: 0,
+  type: 'particle',
+  kind,
+  x: 300,
+  y: 900,
+  z: 0,
+  dx: 1,
+  dy: 0,
+  dz: 0,
+  ke,
+});
 
 /** Run atom_builder through the real Commands_File parser and kernel paths. */
 export async function runCommands(commands, { frames = 3, seed = 1 } = {}) {
@@ -49,7 +63,11 @@ export async function runBalmer() {
       const seed = 53000 + upper * 100 + trial;
       const { stderr } = await runCommands([emitted(rydbergNm(1, upper))], { frames: 64, seed });
       const metric = balmerMetric(upper, cliRays(stderr));
-      best = { ...metric, metrics: { ...metric.metrics, [`H${upper}_seed`]: seed }, detail: `${metric.detail}; seed ${seed}` };
+      best = {
+        ...metric,
+        metrics: { ...metric.metrics, [`H${upper}_seed`]: seed },
+        detail: `${metric.detail}; seed ${seed}`,
+      };
       if (best.pass) break;
     }
     parts.push(best);
@@ -64,7 +82,10 @@ export async function runPhotoelectric() {
     runCommands([emitted(100)], { seed: 54100 }),
     runCommands([emitted(80)], { seed: 54101 }),
   ]);
-  return combined([photoelectricMetric(cliInteracts(below.stderr), cliInteracts(above.stderr))], t0);
+  return combined(
+    [photoelectricMetric(cliInteracts(below.stderr), cliInteracts(above.stderr))],
+    t0,
+  );
 }
 
 /** A 100 keV Photon_Source ray at 50 pm impact parameter from the lone H. */
@@ -72,7 +93,10 @@ export async function runCompton() {
   const t0 = performance.now();
   const source = { ...SOURCE, y: 430 };
   const wavelength = HC_EV_NM / 100000;
-  const { stderr } = await runCommands([emitted(wavelength, 0, source)], { frames: 3, seed: 54200 });
+  const { stderr } = await runCommands([emitted(wavelength, 0, source)], {
+    frames: 3,
+    seed: 54200,
+  });
   return combined([comptonMetric(cliInteracts(stderr), cliRays(stderr))], t0);
 }
 

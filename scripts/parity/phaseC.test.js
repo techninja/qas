@@ -39,19 +39,42 @@ async function matched(c) {
 
 const skip = existsSync(BIN) ? false : 'qas_sim not built';
 
-test('Phase C scene flame_sodium has full three-leg emission parity', { skip, timeout: 180000 }, async () => {
-  assert.ok(LAB_EXPERIMENTS.some((e) => e.id === 'flame_sodium'), 'scene missing from parity catalog');
-  const c = { scene: 'flame_sodium', seed: null, preset: null, frames: 180, autoTrigger: false, sparkAt: null, commands: [] }; // prettier-ignore
-  const { cli } = await matched(c);
-  assert.ok(cli.births.some((r) => r[2] === 0), 'the focused window emitted no photons');
-  assert.ok(cli.rays.length > 0, 'the focused window produced no Photon_Rays');
-});
+test(
+  'Phase C scene flame_sodium has full three-leg emission parity',
+  { skip, timeout: 180000 },
+  async () => {
+    assert.ok(
+      LAB_EXPERIMENTS.some((e) => e.id === 'flame_sodium'),
+      'scene missing from parity catalog',
+    );
+    const c = { scene: 'flame_sodium', seed: null, preset: null, frames: 180, autoTrigger: false, sparkAt: null, commands: [] }; // prettier-ignore
+    const { cli } = await matched(c);
+    assert.ok(
+      cli.births.some((r) => r[2] === 0),
+      'the focused window emitted no photons',
+    );
+    assert.ok(cli.rays.length > 0, 'the focused window produced no Photon_Rays');
+  },
+);
 
-test('emitPhoton Compton interaction has full three-leg command parity', { skip, timeout: 120000 }, async () => {
-  const command = { atFrame: 0, type: 'emitPhoton', x: 900, y: 430, z: 0, dx: 1, dy: 0, dz: 0, wavelength: 1239.8419843320026 / 100000 }; // prettier-ignore
-  const c = { scene: 'atom_builder', seed: 54200, preset: null, frames: 3, autoTrigger: false, sparkAt: null, commands: [command] }; // prettier-ignore
-  const { cli, wasm, worker } = await matched(c);
-  assert.equal(particleReplyMismatch(c.commands, wasm.replies, worker.applied, cli.particleRefusals), null);
-  assert.ok(cli.interacts.some((r) => r[1] === 6), 'expected a Compton event');
-  assert.ok(cli.rays.some((r) => (r[8] & 4) !== 0), 'expected one scattered Photon_Ray');
-});
+test(
+  'emitPhoton Compton interaction has full three-leg command parity',
+  { skip, timeout: 120000 },
+  async () => {
+    const command = { atFrame: 0, type: 'emitPhoton', x: 900, y: 430, z: 0, dx: 1, dy: 0, dz: 0, wavelength: 1239.8419843320026 / 100000 }; // prettier-ignore
+    const c = { scene: 'atom_builder', seed: 54200, preset: null, frames: 3, autoTrigger: false, sparkAt: null, commands: [command] }; // prettier-ignore
+    const { cli, wasm, worker } = await matched(c);
+    assert.equal(
+      particleReplyMismatch(c.commands, wasm.replies, worker.applied, cli.particleRefusals),
+      null,
+    );
+    assert.ok(
+      cli.interacts.some((r) => r[1] === 6),
+      'expected a Compton event',
+    );
+    assert.ok(
+      cli.rays.some((r) => (r[8] & 4) !== 0),
+      'expected one scattered Photon_Ray',
+    );
+  },
+);

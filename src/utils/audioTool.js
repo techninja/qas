@@ -87,7 +87,7 @@ export function createToolAudio(engine, { consonance = () => null } = {}) {
      */
     tetherHum(f) {
       const ctx = live();
-      if (!ctx || f == null || !(f >= 0)) {
+      if (!ctx || f === null || f === undefined || !(f >= 0)) {
         humOff(HUM_TAU.fade); // null >= 0 is true, so null is tested on its own
         return null;
       }

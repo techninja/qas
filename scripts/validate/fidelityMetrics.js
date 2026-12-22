@@ -9,17 +9,10 @@
  * are re-exported here.
  * @module scripts/validate/fidelityMetrics
  */
-import {
-  bondAngles,
-  bondLengths,
-  diffusionInitFinal,
-  FRAME_FS,
-  rdf,
-  rdfFirstPeak,
-} from './metrics.js';
-import { BLOCKS, BOXES, ITEM_METRICS, VEL, finals, meanOf, ok } from './fidelityScenes.js';
+import { BLOCKS, VEL, ok } from './fidelityScenes.js';
 import { argonPmf, elementTemp, speedKs } from './fidelityMeasures.js';
 import { VAL_METRICS } from './fidelityVal.js';
+import { CORE_METRICS } from './fidelityMetricCore.js';
 export {
   R_KJ,
   BOXES,
@@ -33,58 +26,13 @@ export {
 } from './fidelityScenes.js';
 export { argonPmf, rayleighSample, speeds, elementTemp, speedKs } from './fidelityMeasures.js';
 /** @typedef {Record<string, any>} Row */
-const box = /** @type {[number, number, number]} */ (BOXES.water_liquid);
 /**
  * @typedef {{ id: string, ref: string | null, block: keyof typeof BLOCKS,
  *   target?: { value: number, unit: string, note: string }, compute: (rows: Row[]) => number | null }} MetricDef
  */
 /** Metric definitions by metric id. `ref` is the Reference_Dataset id; `target` is a derived exact target. @type {Record<string, MetricDef>} */
 export const METRICS = {
-  'h2o.r_oh': {
-    id: 'h2o.r_oh',
-    ref: 'h2o.r_oh',
-    block: 'water',
-    compute: (rows) =>
-      meanOf(finals(rows).flatMap((f) => bondLengths(f.atoms, f.bonds, 'H', 'O', box))),
-  },
-  'h2o.theta_hoh': {
-    id: 'h2o.theta_hoh',
-    ref: 'h2o.theta_hoh',
-    block: 'water',
-    compute: (rows) =>
-      meanOf(finals(rows).flatMap((f) => bondAngles(f.atoms, f.bonds, 'O', 'H', box))),
-  },
-  'water.rdf_oo_peak': {
-    id: 'water.rdf_oo_peak',
-    ref: 'water.rdf_oo_peak',
-    block: 'water',
-    compute: (rows) => {
-      const f = finals(rows);
-      return f.length
-        ? rdfFirstPeak(
-            rdf(
-              f.map((x) => x.atoms),
-              'O',
-              'O',
-              box,
-              { dr: 5 },
-            ),
-          )
-        : null;
-    },
-  },
-  'water.self_diffusion': {
-    id: 'water.self_diffusion',
-    ref: 'water.self_diffusion',
-    block: 'water',
-    compute: (rows) => {
-      const f = finals(rows);
-      if (f.length < 2) return null;
-      const a = f[0],
-        b = f.at(-1);
-      return diffusionInitFinal(a.atoms, b.atoms, box, (b.frames - a.frames) * FRAME_FS, 'O');
-    },
-  },
+  ...CORE_METRICS,
   'ar2.r_e': {
     id: 'ar2.r_e',
     ref: 'ar2.r_e',
@@ -119,7 +67,11 @@ export const METRICS = {
           id: `baoab.t.${el}`,
           ref: null,
           block: 'vel',
-          target: { value: VEL.bath, unit: 'K', note: `mean kinetic temperature of ${el} vs bath` },
+          target: {
+            value: VEL.bath,
+            unit: 'K',
+            note: `mean kinetic temperature of ${el} vs bath`,
+          },
           compute: (rows) => elementTemp(rows, el),
         },
       ],
@@ -141,12 +93,4 @@ export const METRICS = {
   },
   ...VAL_METRICS,
 };
-/** Reference ids the item's metrics need (Req 19.3: a missing one stops the report). @param {string} item */
-export const requiredRefs = (item) => [
-  ...new Set((ITEM_METRICS[item] ?? []).map((m) => METRICS[m].ref).filter(Boolean)),
-];
-/** Blocks of the item's metrics. @param {string} item @param {string[]} presets */
-export const metricBlocks = (item, presets) =>
-  [...new Set((ITEM_METRICS[item] ?? []).map((m) => METRICS[m].block))].map((k) =>
-    BLOCKS[k](presets),
-  );
+export { requiredRefs, metricBlocks } from './fidelityMetricBlocks.js';

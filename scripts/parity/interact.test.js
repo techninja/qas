@@ -23,7 +23,15 @@ const ix =
 test('the IX line reads back to the kernel row and a difference names its column', () => {
   assert.equal(INTERACT_STRIDE, 15);
   assert.equal(INTERACT_COLUMNS.length, INTERACT_STRIDE);
-  assert.deepEqual(INTERACT_TYPES.slice(1), ['ionization', 'capture', 'detachment', 'guard', 'photoelectric', 'compton', 'annihilation']);
+  assert.deepEqual(INTERACT_TYPES.slice(1), [
+    'ionization',
+    'capture',
+    'detachment',
+    'guard',
+    'photoelectric',
+    'compton',
+    'annihilation',
+  ]);
   assert.ok(PARTICLE_READS.includes('interactLog'), 'the read is not logged');
   const err = ['A\t1\t0\tH', ix, 'HASH\t00ff'].join('\n');
   assert.deepEqual(cliInteracts(err), [row]);

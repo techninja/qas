@@ -34,7 +34,7 @@ Differences from the design text, from the reference code:
   (`norm_exp` 0.75 applies to the distance normalization as well as to the
   width normalization avg_cn^0.75).
 - The force's response term has the sign dE/dr = ∂E_elec/∂r|_q + zᵀ∂(Cx −
-  Aq)/∂r with [A 1; 1ᵀ 0][z; μ] = [∂E_elec/∂q; 0] (the design writes
+  Aq)/∂r with `[A 1; 1ᵀ 0][z; μ] = [∂E_elec/∂q; 0]` (the design writes
   F = −∂E/∂r + zᵀ∂(Cx − Aq)/∂r). Finite differences confirm the sign.
 
 Parameters: `reference/realism.v1.json` entries `eeqbc.*` (304 entries: 9
@@ -202,4 +202,3 @@ Electrostatics_Solver kernels; chain-rule accumulation; chain-rule forces);
 once per frame it adds the adjoint right-hand side (one more pass, plus the
 k-space potential under Ewald) and about 11 charge and 11 adjoint CG
 iterations. No optimization has been done.
-

@@ -20,8 +20,10 @@ const drawn = async () => {
   await wait(REDRAW_MS + 30);
   await settle();
 };
-const populationTab = () => /** @type {HTMLElement} */ (content().querySelector('[data-ra-tab="population"]'));
-const energyTab = () => /** @type {HTMLElement} */ (content().querySelector('[data-ra-tab="energy"]'));
+const populationTab = () =>
+  /** @type {HTMLElement} */ (content().querySelector('[data-ra-tab="population"]'));
+const energyTab = () =>
+  /** @type {HTMLElement} */ (content().querySelector('[data-ra-tab="energy"]'));
 const view = () => /** @type {any} */ (sessionOf(content())?.views.get('population'));
 const snapshot = (frame, comps) => ({
   epoch: 1,
@@ -60,9 +62,18 @@ describe('Radiation_Analysis Nuclide_Population', () => {
       await drawn();
       expect(view()?.population.ring, `${w}×${h}: allocated only on mount`).to.be.an('array');
 
-      send(0, [[53, 74], [53, 74]]); // two ¹²⁷I targets
-      send(15, [[53, 74], [53, 75]]); // one neutron capture made ¹²⁸I
-      send(30, [[53, 75], [54, 74]]); // β⁻ made ¹²⁸Xe
+      send(0, [
+        [53, 74],
+        [53, 74],
+      ]); // two ¹²⁷I targets
+      send(15, [
+        [53, 74],
+        [53, 75],
+      ]); // one neutron capture made ¹²⁸I
+      send(30, [
+        [53, 75],
+        [54, 74],
+      ]); // β⁻ made ¹²⁸Xe
       await drawn();
 
       const canvas = /** @type {HTMLCanvasElement} */ ($('[data-ra-population-canvas]'));
@@ -71,18 +82,26 @@ describe('Radiation_Analysis Nuclide_Population', () => {
       expect(legend()).to.deep.equal(['¹²⁷I · now 0 · peak 2', '¹²⁸I · now 1 · peak 1', '¹²⁸Xe · now 1 · peak 1']); // prettier-ignore
       expect($('[data-ra-population-note]').textContent).to.equal('2 atoms in 2 nuclides; 3 samples shown.'); // prettier-ignore
       const marker = $('[data-ra-population-marker]');
-      expect(marker.textContent).to.contain('cross sections ×10⁸ · decay clock Auto · illustrative');
+      expect(marker.textContent).to.contain(
+        'cross sections ×10⁸ · decay clock Auto · illustrative',
+      );
       expect(marker.querySelector('.illustrative-tag')?.getAttribute('aria-label')).to.match(/^illustrative: /); // prettier-ignore
 
       const old = view();
       energyTab().click();
       await settle();
       expect([sessionOf(content())?.views.has('population'), old.population.ring], `${w}×${h}: hidden`).to.deep.equal([false, null]); // prettier-ignore
-      send(45, [[54, 74], [54, 74]]); // must not enter a hidden series
+      send(45, [
+        [54, 74],
+        [54, 74],
+      ]); // must not enter a hidden series
       populationTab().click();
       await drawn();
       expect($('[data-ra-population-note]').textContent).to.equal('Waiting for the first sampled Snapshot.'); // prettier-ignore
-      send(60, [[54, 74], [54, 74]]);
+      send(60, [
+        [54, 74],
+        [54, 74],
+      ]);
       await drawn();
       expect([view().population.size, legend()]).to.deep.equal([1, ['¹²⁸Xe · now 2 · peak 2']]);
       await leave();

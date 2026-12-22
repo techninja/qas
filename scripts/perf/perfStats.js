@@ -22,7 +22,7 @@ export function percentile(xs, p) {
 }
 
 /** `v` rounded to one decimal, null kept. @param {number | null | undefined} v */
-export const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
+export const r1 = (v) => (v === null || v === undefined ? null : Math.round(v * 10) / 10);
 
 /**
  * Summary of one measurement window: drawn `frames` [{ t, begin }] (ms) over

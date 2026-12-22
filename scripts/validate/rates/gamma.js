@@ -82,7 +82,8 @@ export function chi2Quantile(p, nu) {
  * [χ²(α/2; 2k)/2, χ²(1−α/2; 2k+2)/2], lower = 0 when k = 0.
  */
 export function garwood(k, level = 0.95) {
-  if (!Number.isInteger(k) || k < 0) throw new RangeError(`garwood: count must be a non-negative integer, got ${k}`);
+  if (!Number.isInteger(k) || k < 0)
+    throw new RangeError(`garwood: count must be a non-negative integer, got ${k}`);
   const alpha = 1 - level;
   const lower = k === 0 ? 0 : chi2Quantile(alpha / 2, 2 * k) / 2;
   const upper = chi2Quantile(1 - alpha / 2, 2 * k + 2) / 2;

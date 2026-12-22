@@ -5,14 +5,14 @@
  */
 import { HYDROGEN_RYDBERG_M_INV, SPECTRAL_ELEMENTS } from './sourcesSpectra.js';
 
-const sourceComplete = (source) =>
-  Boolean(source?.citation && (source?.doi || source?.url));
+const sourceComplete = (source) => Boolean(source?.citation && (source?.doi || source?.url));
 
 /** @param {any} doc @returns {string[]} */
 export function validateSpectra(doc) {
   const errs = [];
   for (const key of ['rydberg', 'nist_asd'])
-    if (!sourceComplete(doc.sources?.[key])) errs.push(`source ${key}: citation and DOI or URL missing`);
+    if (!sourceComplete(doc.sources?.[key]))
+      errs.push(`source ${key}: citation and DOI or URL missing`);
   const expected = SPECTRAL_ELEMENTS.map(([z, symbol]) => `${z}:${symbol}`);
   const got = (doc.elements ?? []).map((e) => `${e.z}:${e.symbol}`);
   if (got.join() !== expected.join()) errs.push(`elements: ${got.join()} != ${expected.join()}`);
@@ -40,25 +40,35 @@ export function validateSpectra(doc) {
       const wavelength = Number(line.wavelength_nm);
       const intensity = Number(line.intensity);
       const relative = Number(line.rel_intensity);
-      if (!(wavelength > 0) || wavelength < previous) errs.push(`${id}: wavelength invalid or unsorted`);
-      if (!(intensity > 0) || !(relative > 0 && relative <= 1)) errs.push(`${id}: intensity invalid`);
+      if (!(wavelength > 0) || wavelength < previous)
+        errs.push(`${id}: wavelength invalid or unsorted`);
+      if (!(intensity > 0) || !(relative > 0 && relative <= 1))
+        errs.push(`${id}: intensity invalid`);
       if (!['air', 'vacuum'].includes(line.medium)) errs.push(`${id}: medium ${line.medium}`);
-      if (!line.line_ref || line.source !== 'nist_asd') errs.push(`${id}: NIST source or line_ref missing`);
+      if (!line.line_ref || line.source !== 'nist_asd')
+        errs.push(`${id}: NIST source or line_ref missing`);
       if (line.wavelength_uncertainty_nm !== null)
         errs.push(`${id}: Handbook uncertainty must be explicit null`);
       previous = wavelength;
       max = Math.max(max, relative);
     }
-    if (element.symbol !== 'H' && max !== 1) errs.push(`${element.symbol}: strongest line is ${max}, not 1`);
+    if (element.symbol !== 'H' && max !== 1)
+      errs.push(`${element.symbol}: strongest line is ${max}, not 1`);
   }
   const files = doc.sources?.nist_asd?.files ?? [];
-  if (files.length !== SPECTRAL_ELEMENTS.length - 1) errs.push(`source nist_asd: ${files.length} files`);
+  if (files.length !== SPECTRAL_ELEMENTS.length - 1)
+    errs.push(`source nist_asd: ${files.length} files`);
   for (const f of files)
     if (!f.symbol || !f.url || !f.retrieved || !/^[0-9a-f]{64}$/.test(f.sha256 ?? ''))
       errs.push(`source nist_asd ${f.symbol ?? '?'}: URL, date or SHA-256 missing`);
   if (!doc.sources?.nist_asd?.wavelength_uncertainty)
     errs.push('source nist_asd: wavelength uncertainty note missing');
-  if (doc.counts?.elements !== expected.length || doc.counts?.tabulated_elements !== expected.length - 1 || doc.counts?.lines !== nLines) // prettier-ignore
+  if (
+    doc.counts?.elements !== expected.length ||
+    doc.counts?.tabulated_elements !== expected.length - 1 ||
+    doc.counts?.lines !== nLines
+  )
+    // prettier-ignore
     errs.push(`counts: ${JSON.stringify(doc.counts)} != ${expected.length}/20/${nLines}`);
   const na = doc.elements?.find((e) => e.symbol === 'Na');
   const sodium = (na?.lines ?? []).map((l) => l.wavelength_nm);

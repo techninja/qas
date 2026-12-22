@@ -98,9 +98,9 @@ describe('shipped developer drawer', () => {
       '.pc-step',
     ];
     for (const sel of kernel) expect(pc.querySelector(sel), sel).to.exist;
-    const quark = drawer.querySelector("#quarkCanvas");
-    expect(quark.matches("[data-nucleus-canvas]")).to.equal(true);
-    expect(quark.closest("[data-nucleus-root]")).to.exist;
+    const quark = drawer.querySelector('#quarkCanvas');
+    expect(quark.matches('[data-nucleus-canvas]')).to.equal(true);
+    expect(quark.closest('[data-nucleus-root]')).to.exist;
     const thermo = drawer.querySelector('[data-dd-section="thermo"]');
     expect([
       thermo.querySelector('thermo-readout'),

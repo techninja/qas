@@ -31,7 +31,13 @@ function phaseSection(s) {
   L.push(...(p.blockers.length ? p.blockers.map((x) => `- ${x}`) : ['- No budget exceeded.']));
   if (p.missingModules.length)
     L.push(`- Phase registry files not present yet: ${p.missingModules.join(', ')}`);
-  L.push('', `### Timings (single-process \`--bench\`, ${c})`, '', '| Test | Status | Measured | Budget |', '|---|---|---|---|');
+  L.push(
+    '',
+    `### Timings (single-process \`--bench\`, ${c})`,
+    '',
+    '| Test | Status | Measured | Budget |',
+    '|---|---|---|---|',
+  );
   for (const t of p.timings)
     L.push(
       `| ${t.id} | ${t.status === 'measured' ? (t.pass ? 'PASS' : t.budget.approved ? 'EXCEEDED (approved)' : 'EXCEEDED') : t.status} | ${words(t.metrics ?? t.detail ?? '')} | ${t.expected ?? '—'} |`,
@@ -41,12 +47,22 @@ function phaseSection(s) {
   if (!p.targets.length) L.push(`No Target_Tests registered for phase ${p.phase}.`);
   else {
     L.push(`| Test | ${b} | ${c} |`, '|---|---|---|');
-    const r = (/** @type {any} */ x) => `${x.pass ? 'PASS' : 'FAIL'} ${words(x.metrics ?? x.detail)}`.trim();
+    const r = (/** @type {any} */ x) =>
+      `${x.pass ? 'PASS' : 'FAIL'} ${words(x.metrics ?? x.detail)}`.trim();
     for (const t of p.targets)
-      L.push(`| ${t.id}${t.secondary ? ' (secondary)' : ''} | ${r(t.results[b])} | ${r(t.results[c])} |`);
+      L.push(
+        `| ${t.id}${t.secondary ? ' (secondary)' : ''} | ${r(t.results[b])} | ${r(t.results[c])} |`,
+      );
   }
-  L.push('', '### Seed_Sweep (grid_fill scenes, seeds +0..+5)', '', `| Test | ${b} | ${c} |`, '|---|---|---|');
-  const seeds = (/** @type {any[]} */ rs) => (rs ?? []).map((x) => `${x.seed}${x.pass ? '✓' : '✗'}`).join(' ') || '—';
+  L.push(
+    '',
+    '### Seed_Sweep (grid_fill scenes, seeds +0..+5)',
+    '',
+    `| Test | ${b} | ${c} |`,
+    '|---|---|---|',
+  );
+  const seeds = (/** @type {any[]} */ rs) =>
+    (rs ?? []).map((x) => `${x.seed}${x.pass ? '✓' : '✗'}`).join(' ') || '—';
   for (const id of Object.keys(p.seedSweep[c] ?? {}))
     L.push(`| ${id} | ${seeds(p.seedSweep[b]?.[id])} | ${seeds(p.seedSweep[c][id])} |`);
   return L;

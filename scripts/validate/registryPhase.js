@@ -13,7 +13,8 @@
 /** Phase letters a test's `phase` field may name. */
 export const PHASE_LETTERS = Object.freeze(/** @type {Phase[]} */ (['A', 'B', 'C', 'D']));
 /** Phases of a def or result, as a list. @param {{ phase?: Phase | Phase[] }} t */
-export const phasesOf = (t) => /** @type {Phase[]} */ ([].concat(/** @type {any} */ (t.phase ?? [])));
+export const phasesOf = (t) =>
+  /** @type {Phase[]} */ ([].concat(/** @type {any} */ (t.phase ?? [])));
 /**
  * Check the optional `phase` and `secondary` fields of a test def: `phase`
  * is a letter or a non-empty list of distinct letters; `secondary` is a

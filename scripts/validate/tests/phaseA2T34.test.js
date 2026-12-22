@@ -19,13 +19,42 @@ const bent = (r, th, x0 = 0) => [
  * at x0 = 2390 so that the minimum image matters.
  */
 const ozRow = (seed, products, { r = 127.2, th = 116.8, more = {} } = {}) => {
-  const pos = [...bent(r, th, 2390), [500, 500, 500], [620, 500, 500],
-    [1000, 1000, 1000], [1130, 1000, 1000], [1260, 1000, 1000], [1390, 1000, 1000]]
-    .map((p) => p.map((v) => ((v % 2400) + 2400) % 2400));
-  const bonds = [[0, 1], [1, 2], [3, 4], [5, 6], [6, 7], [7, 8]];
+  const pos = [
+    ...bent(r, th, 2390),
+    [500, 500, 500],
+    [620, 500, 500],
+    [1000, 1000, 1000],
+    [1130, 1000, 1000],
+    [1260, 1000, 1000],
+    [1390, 1000, 1000],
+  ].map((p) => p.map((v) => ((v % 2400) + 2400) % 2400));
+  const bonds = [
+    [0, 1],
+    [1, 2],
+    [3, 4],
+    [5, 6],
+    [6, 7],
+    [7, 8],
+  ];
   return {
-    block: 'run', seed, status: 'ok', overflow: 0, products,
-    traj: { stride: T34_FRAMES, frames: [{ frame: T34_FRAMES, i: [...Array(9).keys()], el: Array(9).fill('O'), pos: pos.flat(), vel: Array(27).fill(0), q: Array(9).fill(0) }] },
+    block: 'run',
+    seed,
+    status: 'ok',
+    overflow: 0,
+    products,
+    traj: {
+      stride: T34_FRAMES,
+      frames: [
+        {
+          frame: T34_FRAMES,
+          i: [...Array(9).keys()],
+          el: Array(9).fill('O'),
+          pos: pos.flat(),
+          vel: Array(27).fill(0),
+          q: Array(9).fill(0),
+        },
+      ],
+    },
     bond_list: bonds.map(([i, j]) => ({ i, j, pair: 'O-O' })),
     ...more,
   };
@@ -42,9 +71,18 @@ test('T34 is in phaseA2 TESTS with one run block over six seeds at 6000 frames, 
 });
 test('o3Fragments keeps only three-O components', () => {
   const atoms = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ i, el: 'O', x: 0, y: 0, z: 0 }));
-  const f = o3Fragments(atoms, [{ i: 0, j: 1 }, { i: 1, j: 2 }, { i: 3, j: 4 }, { i: 4, j: 5 }, { i: 5, j: 6 }]);
+  const f = o3Fragments(atoms, [
+    { i: 0, j: 1 },
+    { i: 1, j: 2 },
+    { i: 3, j: 4 },
+    { i: 4, j: 5 },
+    { i: 5, j: 6 },
+  ]);
   assert.equal(f.frags.length, 1);
-  assert.deepEqual(f.atoms.map((a) => a.i), [0, 1, 2]);
+  assert.deepEqual(
+    f.atoms.map((a) => a.i),
+    [0, 1, 2],
+  );
   assert.equal(f.bonds.length, 2);
 });
 test('t34Metrics: mean O–O and O–O–O of the final O₃ across the periodic boundary; others reported', () => {
@@ -57,7 +95,10 @@ test('t34Metrics: mean O–O and O–O–O of the final O₃ across the periodic
   assert.equal(t34Metrics({ block: 'run', products: {} }).error, 'no traj/bond_list detail');
 });
 test('checkT34 passes on O₃ ≥ 1 with reference geometry on every seed', () => {
-  const ok = checkT34([ozRow('35', { O3: 1, O2: 1, O4: 1 }), ozRow('36', { O3: 1, O2: 1, O4: 1 }, { r: 130, th: 118 })]);
+  const ok = checkT34([
+    ozRow('35', { O3: 1, O2: 1, O4: 1 }),
+    ozRow('36', { O3: 1, O2: 1, O4: 1 }, { r: 130, th: 118 }),
+  ]);
   assert.equal(ok.pass, true, ok.detail);
   assert.equal(ok.metrics.seeds, '2/2');
   assert.match(ok.metrics['seed 35'], /other:O4:1/);

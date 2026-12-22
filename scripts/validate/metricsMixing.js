@@ -23,7 +23,11 @@ export function likeNeighbourFraction(atoms, box, opt = {}) {
   const { k = 6, species = (a) => a.el, bonds = null } = opt;
   const heavy = atoms.filter((a) => a.el !== 'H');
   if (heavy.length < k + 1) return null;
-  const hasMol = bonds != null || atoms.every((a) => /** @type {any} */ (a).mol != null);
+  const hasMol =
+    bonds !== null ||
+    atoms.every(
+      (a) => /** @type {any} */ (a).mol !== null && /** @type {any} */ (a).mol !== undefined,
+    );
   const mol = hasMol ? moleculeIds(atoms, { bonds, box }) : null;
   let sum = 0,
     n = 0;
@@ -47,5 +51,9 @@ export function likeNeighbourFraction(atoms, box, opt = {}) {
 export function mixingChange(first, last, box, opt = {}) {
   const a = likeNeighbourFraction(first, box, opt),
     b = likeNeighbourFraction(last, box, opt);
-  return { first: a, last: b, delta: a == null || b == null ? null : b - a };
+  return {
+    first: a,
+    last: b,
+    delta: a === null || b === null ? null : b - a,
+  };
 }

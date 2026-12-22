@@ -22,25 +22,15 @@
  * there from the load.
  * @module sim/emitterMarker
  */
-import {
-  beamEmitter,
-  KB_EV,
-  thermalEv,
-  THERMAL_REF_K,
-} from "#sim/emitterMarkerBeam.js";
-import {
-  energyText,
-  photonBand,
-  photonCss,
-  wavelengthNm,
-} from "#sim/particlePalette.js";
+import { beamEmitter, KB_EV, thermalEv, THERMAL_REF_K } from '#sim/emitterMarkerBeam.js';
+import { energyText, photonBand, photonCss, wavelengthNm } from '#sim/particlePalette.js';
 
 export { beamEmitter, KB_EV, thermalEv, THERMAL_REF_K };
 
 /** kJ/mol per eV (`qeq::KJ_PER_EV`). */
 export const KJ_PER_EV = 96.48533212;
 /** A Light_Source's kind by its Photolysis_Record source code (`PHOTOLYSIS_SOURCES`). */
-export const LIGHT_KINDS = Object.freeze({ 1: "lamp", 2: "flash" });
+export const LIGHT_KINDS = Object.freeze({ 1: 'lamp', 2: 'flash' });
 /** The colour name of a visible wavelength: the first whose upper edge (nm) is above it. */
 const HUES = [[450, 'Violet'], [495, 'Blue'], [570, 'Green'], [590, 'Yellow'], [620, 'Orange'], [Infinity, 'Red']]; // prettier-ignore
 
@@ -59,11 +49,7 @@ const HUES = [[450, 'Violet'], [495, 'Blue'], [570, 'Green'], [590, 'Yellow'], [
  * @param {any} ign
  */
 export const lightCode = (ign) =>
-  ign?.type === "photolysis"
-    ? 1
-    : ign?.type === "spark" && ign.mode === "photon"
-      ? 2
-      : 0;
+  ign?.type === 'photolysis' ? 1 : ign?.type === 'spark' && ign.mode === 'photon' ? 2 : 0;
 
 /**
  * The Light_Source placement: the box's left face, centred, world pm (x 0,
@@ -78,9 +64,7 @@ export const lightSourceAt = (box) => ({
 /** "UV", "Blue", "IR": the band of a photon of `eV`, a visible one by its colour. */
 function bandName(/** @type {number} */ eV, /** @type {number} */ nm) {
   const b = photonBand(eV);
-  return b.key === "visible"
-    ? /** @type {any[]} */ (HUES.find(([to]) => nm < to))[1]
-    : b.short;
+  return b.key === 'visible' ? /** @type {any[]} */ (HUES.find(([to]) => nm < to))[1] : b.short;
 }
 
 /**

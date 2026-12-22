@@ -59,7 +59,11 @@ test('pause for the aim, then restore the speed and the paused flag, for every p
       assert.equal(restoreAfterAim(), true);
       const value = Number.isFinite(speed) ? speed : null;
       const resume = paused ? [] : [{ type: 'pause', on: false }];
-      assert.deepEqual(posted, [{ type: 'speed', value }, ...resume], 'speed first, then the run state');
+      assert.deepEqual(
+        posted,
+        [{ type: 'speed', value }, ...resume],
+        'speed first, then the run state',
+      );
       assert.deepEqual([SimState.paused, SimState.timeScale, isAimPaused()], [paused, 0.7, false]);
       assert.equal(restoreAfterAim(), false, 'nothing left to restore');
     }

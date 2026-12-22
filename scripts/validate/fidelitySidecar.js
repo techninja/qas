@@ -72,7 +72,9 @@ export function buildSidecar(r, b) {
     method: [
       ...new Set([
         ...ITEM_METRICS[canonical].map((id) => METRICS[id].block),
-        ...(extra.length ? [canonical === 'leps' ? 'path' : canonical === 'so' ? 'so' : 'table'] : []),
+        ...(extra.length
+          ? [canonical === 'leps' ? 'path' : canonical === 'so' ? 'so' : 'table']
+          : []),
       ]),
     ]
       .map((k) => METHOD_BLOCKS[k])

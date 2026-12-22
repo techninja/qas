@@ -9,58 +9,36 @@
  * Full Nuclide tiers, ionization, capture, stopping, spectra, and X-ray lines.
  * @module scripts/tables/subatomic/build
  */
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
-import { reportBuild } from "./buildReport.js";
-import { assemble, serialize, sourceFiles } from "./assemble.js";
-import {
-  captureJsonFromSources,
-  captureOutputs,
-  groundStateKeys,
-} from "./capture.js";
-import { validateCapture } from "./captureValidate.js";
-import { emitJs, JS_PATH } from "./emitJs.js";
-import { emitRust } from "./emitRust.js";
-import { fullJsonFromSources, fullOutputs } from "./fullTier.js";
-import { validateFull } from "./fullValidate.js";
-import { ionJsonFromSources, ionOutputs } from "./ionTier.js";
-import { validateIon } from "./ionValidate.js";
-import {
-  INC_PATH,
-  JSON_PATH,
-  cached,
-  fetchSources,
-  readManifest,
-  readSource,
-} from "./sources.js";
-import * as F from "./sourcesFull.js";
-import { CAPTURE_JSON_PATH, fetchNcnr, ncnrCached } from "./sourcesCapture.js";
-import { ION_JSON_PATH, fetchNist, nistCached } from "./sourcesIon.js";
-import {
-  STOPPING_JSON_PATH,
-  fetchStopping,
-  stoppingCached,
-} from "./sourcesStopping.js";
-import {
-  SPECTRA_JSON_PATH,
-  fetchSpectra,
-  spectraCached,
-} from "./sourcesSpectra.js";
-import { XRAY_JSON_PATH, fetchXray, xrayCached } from "./sourcesXray.js";
-import { spectraJsonFromSources, spectraOutputs } from "./spectra.js";
-import { validateSpectra } from "./spectraValidate.js";
-import { stoppingJsonFromSources, stoppingOutputs } from "./stopping.js";
-import { validateStopping } from "./stoppingValidate.js";
-import { validate } from "./validate.js";
-import { xrayJsonFromSources, xrayOutputs } from "./xray.js";
-import { validateXray } from "./xrayValidate.js";
-const offline = process.argv.includes("--offline");
-const refresh = process.argv.includes("--refresh");
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { reportBuild } from './buildReport.js';
+import { assemble, serialize, sourceFiles } from './assemble.js';
+import { captureJsonFromSources, captureOutputs, groundStateKeys } from './capture.js';
+import { validateCapture } from './captureValidate.js';
+import { emitJs, JS_PATH } from './emitJs.js';
+import { emitRust } from './emitRust.js';
+import { fullJsonFromSources, fullOutputs } from './fullTier.js';
+import { validateFull } from './fullValidate.js';
+import { ionJsonFromSources, ionOutputs } from './ionTier.js';
+import { validateIon } from './ionValidate.js';
+import { INC_PATH, JSON_PATH, cached, fetchSources, readManifest, readSource } from './sources.js';
+import * as F from './sourcesFull.js';
+import { CAPTURE_JSON_PATH, fetchNcnr, ncnrCached } from './sourcesCapture.js';
+import { ION_JSON_PATH, fetchNist, nistCached } from './sourcesIon.js';
+import { STOPPING_JSON_PATH, fetchStopping, stoppingCached } from './sourcesStopping.js';
+import { SPECTRA_JSON_PATH, fetchSpectra, spectraCached } from './sourcesSpectra.js';
+import { XRAY_JSON_PATH, fetchXray, xrayCached } from './sourcesXray.js';
+import { spectraJsonFromSources, spectraOutputs } from './spectra.js';
+import { validateSpectra } from './spectraValidate.js';
+import { stoppingJsonFromSources, stoppingOutputs } from './stopping.js';
+import { validateStopping } from './stoppingValidate.js';
+import { validate } from './validate.js';
+import { xrayJsonFromSources, xrayOutputs } from './xray.js';
+import { validateXray } from './xrayValidate.js';
+const offline = process.argv.includes('--offline');
+const refresh = process.argv.includes('--refresh');
 const names = new Set(sourceFiles().map((f) => f.file));
-const files = [
-  ...sourceFiles(),
-  ...F.fullSourceFiles().filter((f) => !names.has(f.file)),
-];
+const files = [...sourceFiles(), ...F.fullSourceFiles().filter((f) => !names.has(f.file))];
 if (offline) {
   if (
     !cached(files.map((f) => f.file)) ||
@@ -70,9 +48,7 @@ if (offline) {
     !spectraCached() ||
     !xrayCached()
   ) {
-    console.error(
-      "build: --offline but sources are not cached; run without --offline once",
-    );
+    console.error('build: --offline but sources are not cached; run without --offline once');
     process.exit(1);
   }
 } else {

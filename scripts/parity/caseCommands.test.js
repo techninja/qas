@@ -78,7 +78,13 @@ test('trap and impulse: CLI by kernel slot, worker by atom id', () => {
   });
   assert.deepEqual(workerCommand(kick, 1), ['impulse', { dvx: 10, dvy: -2, ids: [7, 5] }]);
   const D = { k: 0.16, cap: 30, tx: 3, ty: 4, c: 0.8, vtx: 6, vty: -3 };
-  assert.deepEqual(cliCommand(damped), { atFrame: 20, type: 'trap', trapId: 2, slots: [9, 8], ...D });
+  assert.deepEqual(cliCommand(damped), {
+    atFrame: 20,
+    type: 'trap',
+    trapId: 2,
+    slots: [9, 8],
+    ...D,
+  });
   assert.deepEqual(workerCommand(damped, 100), [
     'trap',
     { trapId: 2, k: 0.16, cap: 30, x: 3, y: 4, c: 0.8, vx: 6, vy: -3, ids: [106, 104] },
@@ -132,13 +138,22 @@ test('generated commands keep to the parity notes', () => {
     all.some((m) => m.slots) && all.some((m) => m.slot >= 0) && all.some((m) => m.slot === -1),
   );
   const sets = all.filter((m) => m.type === 'trap' && m.slot !== -1);
-  assert.ok(sets.some((m) => m.c !== undefined) && sets.some((m) => m.c === undefined), 'damped sometimes');
+  assert.ok(
+    sets.some((m) => m.c !== undefined) && sets.some((m) => m.c === undefined),
+    'damped sometimes',
+  );
   for (const m of sets.filter((m) => m.c !== undefined)) {
     const [lo, hi] = DAMPING; // log-uniform: 10^log10(hi) may round 1 ulp past hi
-    assert.ok(m.c >= lo * (1 - 1e-12) && m.c <= hi * (1 + 1e-12) && m.cap >= CAPS.hand[0], JSON.stringify(m));
+    assert.ok(
+      m.c >= lo * (1 - 1e-12) && m.c <= hi * (1 + 1e-12) && m.cap >= CAPS.hand[0],
+      JSON.stringify(m),
+    );
     assert.ok(Math.hypot(m.vx, m.vy) <= SPEED_CAP * (1 + 1e-12), JSON.stringify(m));
   }
-  assert.ok(sets.every((m) => m.c !== undefined || !('vx' in m)), 'no velocity without damping');
+  assert.ok(
+    sets.every((m) => m.c !== undefined || !('vx' in m)),
+    'no velocity without damping',
+  );
   for (const m of all) {
     assert.ok(Number.isInteger(m.atFrame) && m.atFrame >= 0 && m.atFrame < 30, JSON.stringify(m));
     const atoms = m.atoms ?? [m.atom];

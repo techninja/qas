@@ -4,7 +4,7 @@
  * 6.6, 6.7) or start the one Slingshot aim (Req 8.1, 8.7, 8.8).
  * @module pages/sandbox/sandboxFieldRouteStart
  */
-import * as G from "#pages/sandbox/sandboxFieldGesture.js";
+import * as G from '#pages/sandbox/sandboxFieldGesture.js';
 
 /** @typedef {import('#pages/sandbox/sandboxFieldGesture.js').Pt} Pt */
 /** @typedef {import('#pages/sandbox/sandboxFieldGesture.js').Gesture} Gesture */
@@ -46,21 +46,16 @@ export function createStarters(deps, gestures, timer) {
 
   /** Stop `g`'s long-press timer. @param {Gesture} g */
   function stopTimer(g) {
-    if (g.timer != null) timer.clear(g.timer);
+    if (g.timer !== null && g.timer !== undefined) timer.clear(g.timer);
     g.timer = null;
   }
 
   /** The press of `pid` became a drag: grab. @param {unknown} pid @param {Gesture} g */
   function startTrap(pid, g) {
     stopTimer(g);
-    g.mode = "trap";
+    g.mode = 'trap';
     g.at = toWorld(g.p, g.atomId);
-    const { group, partners } = G.trapPlan(
-      gestures,
-      pid,
-      g.atomId,
-      selection.get(),
-    );
+    const { group, partners } = G.trapPlan(gestures, pid, g.atomId, selection.get());
     if (group) {
       g.ids = new Set(group.moleculeIds);
       traps.grabSelection(pid, group, g.at);
@@ -79,17 +74,17 @@ export function createStarters(deps, gestures, timer) {
    * @returns {boolean} false, with nothing changed, while another pointer aims
    */
   function startAim(pid, g, from) {
-    if ([...gestures.values()].some((o) => o.mode === "aim")) return false;
+    if ([...gestures.values()].some((o) => o.mode === 'aim')) return false;
     stopTimer(g);
-    g.mode = "aim";
+    g.mode = 'aim';
     const sel = G.moleculeHolding(selection.get(), g.atomId);
     const ids = new Set(sel ? sel.moleculeIds : [g.atomId]);
     // The Radioactive_Source's beam aim is told its intent (`emitAim`, subatomic task 3.13).
     if (
-      g.intent === "emit" ||
-      g.intent === "emitPhoton" ||
-      g.intent === "emitElectron" ||
-      g.intent === "measureSpectrum"
+      g.intent === 'emit' ||
+      g.intent === 'emitPhoton' ||
+      g.intent === 'emitElectron' ||
+      g.intent === 'measureSpectrum'
     )
       aim.begin(pid, ids, { ...from }, g.intent);
     else aim.begin(pid, ids, { ...from });

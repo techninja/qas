@@ -14,8 +14,12 @@ const frame = (k, rNaO, rCl) => {
   const c = 800;
   const at = [
     ['Na', c, c, 0],
-    ['O', c + rNaO, c, 0], ['O', c - rNaO, c, 0], ['O', c, c + rNaO, 0],
-    ['O', c, c - rNaO, 0], ['O', c, c, rNaO], ['O', c, c, -rNaO],
+    ['O', c + rNaO, c, 0],
+    ['O', c - rNaO, c, 0],
+    ['O', c, c + rNaO, 0],
+    ['O', c, c - rNaO, 0],
+    ['O', c, c, rNaO],
+    ['O', c, c, -rNaO],
     ['O', c + 600, c, 0],
     ['Cl', c + rCl / Math.SQRT2, c + rCl / Math.SQRT2, 0],
   ];
@@ -30,7 +34,10 @@ const frame = (k, rNaO, rCl) => {
   };
 };
 const row = (seed, rNaO, rCl, more = {}) => ({
-  block: 'run', seed, status: 'ok', overflow: 0,
+  block: 'run',
+  seed,
+  status: 'ok',
+  overflow: 0,
   traj: { stride: 1000, frames: [0, 20000, 30000, 40000].map((k) => frame(k, rNaO, rCl)) },
   ...more,
 });
@@ -59,6 +66,9 @@ test('T31 passes with six O at 243 pm and fails a shell at 300 pm', () => {
   assert.equal(bad.pass, false);
   assert.match(bad.detail, /seed 31: FAIL r_NaO 30\d\.\d outside 243 ± 14.15 pm/);
   assert.equal(checkT31([row('31', 243, 800, { status: 'error', error: 'x' })]).pass, false);
-  assert.match(checkT31([{ block: 'run', seed: '31', status: 'ok', overflow: 0 }]).detail, /no traj detail/);
+  assert.match(
+    checkT31([{ block: 'run', seed: '31', status: 'ok', overflow: 0 }]).detail,
+    /no traj detail/,
+  );
   assert.equal(checkT31([]).pass, false);
 });

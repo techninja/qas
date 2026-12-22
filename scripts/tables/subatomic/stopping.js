@@ -9,39 +9,29 @@
  * skipped. `build.js` writes the files; `check.js` runs `checkStopping`.
  * @module scripts/tables/subatomic/stopping
  */
-import { existsSync, readFileSync } from "node:fs";
-import { parseApstar, parseEstar, parsePdgAir } from "./parseStopping.js";
-import { assembleStopping, serializeStopping } from "./stoppingAssemble.js";
-import { validateStopping } from "./stoppingValidate.js";
-import { emitStoppingInc, emitStoppingPage } from "./emitStopping.js";
-import { readManifest, readSource } from "./sources.js";
-import * as S from "./sourcesStopping.js";
+import { existsSync, readFileSync } from 'node:fs';
+import { parseApstar, parseEstar, parsePdgAir } from './parseStopping.js';
+import { assembleStopping, serializeStopping } from './stoppingAssemble.js';
+import { validateStopping } from './stoppingValidate.js';
+import { emitStoppingInc, emitStoppingPage } from './emitStopping.js';
+import { readManifest, readSource } from './sources.js';
+import * as S from './sourcesStopping.js';
 
 /** The JSON text from the cached pages. */
 export function stoppingJsonFromSources() {
   const parsed = {
     electron: parseEstar(readSource(S.FORMS.electron.file)),
-    proton: parseApstar(readSource(S.FORMS.proton.file), "PROTON"),
-    alpha: parseApstar(readSource(S.FORMS.alpha.file), "ALPHA PARTICLE"),
+    proton: parseApstar(readSource(S.FORMS.proton.file), 'PROTON'),
+    alpha: parseApstar(readSource(S.FORMS.alpha.file), 'ALPHA PARTICLE'),
     air: parsePdgAir(readSource(S.FORMS.air.file)),
-    water_electron: parseEstar(
-      readSource(S.FORMS.water_electron.file),
-      "WATER, LIQUID",
-    ),
+    water_electron: parseEstar(readSource(S.FORMS.water_electron.file), 'WATER, LIQUID'),
     water_alpha: parseApstar(
       readSource(S.FORMS.water_alpha.file),
-      "ALPHA PARTICLE",
-      "WATER, LIQUID",
+      'ALPHA PARTICLE',
+      'WATER, LIQUID',
     ),
-    argon_electron: parseEstar(
-      readSource(S.FORMS.argon_electron.file),
-      "ARGON",
-    ),
-    argon_alpha: parseApstar(
-      readSource(S.FORMS.argon_alpha.file),
-      "ALPHA PARTICLE",
-      "ARGON",
-    ),
+    argon_electron: parseEstar(readSource(S.FORMS.argon_electron.file), 'ARGON'),
+    argon_alpha: parseApstar(readSource(S.FORMS.argon_alpha.file), 'ALPHA PARTICLE', 'ARGON'),
   };
   return serializeStopping(assembleStopping(parsed, readManifest()));
 }
@@ -59,13 +49,12 @@ export const stoppingOutputs = (doc) =>
  * @returns {string[]} problems
  */
 export function checkStopping({ rel, firstDiff, log = console.log }) {
-  if (!existsSync(S.STOPPING_JSON_PATH))
-    return [`${rel(S.STOPPING_JSON_PATH)} missing`];
-  const text = readFileSync(S.STOPPING_JSON_PATH, "utf8");
+  if (!existsSync(S.STOPPING_JSON_PATH)) return [`${rel(S.STOPPING_JSON_PATH)} missing`];
+  const text = readFileSync(S.STOPPING_JSON_PATH, 'utf8');
   const doc = JSON.parse(text);
   const errs = validateStopping(doc);
   for (const [path, want] of stoppingOutputs(doc)) {
-    const got = existsSync(path) ? readFileSync(path, "utf8") : null;
+    const got = existsSync(path) ? readFileSync(path, 'utf8') : null;
     if (got === null) errs.push(`${rel(path)} missing`);
     else if (got !== want)
       errs.push(`${rel(path)} differs from the JSON (${firstDiff(got, want)})`);
@@ -78,7 +67,7 @@ export function checkStopping({ rel, firstDiff, log = console.log }) {
       );
   } else {
     log(
-      "check: ESTAR/PSTAR/ASTAR pages not cached; Stopping_Table not rebuilt from the sources (build.js fetches them)",
+      'check: ESTAR/PSTAR/ASTAR pages not cached; Stopping_Table not rebuilt from the sources (build.js fetches them)',
     );
   }
   return errs;

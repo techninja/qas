@@ -109,7 +109,10 @@ export function drawTraps(ctx, g, opts = {}) {
     const phase = hintPhase(d.hint.period, now, still);
     drawFieldHint(ctx, d.a, d.hint, phase);
     drawTether(ctx, d.a, d.b, d.tether, phase);
-    const text = formatTrapReadout(d.force.mag, work == null ? NaN : work - t.workAtGrab);
+    const text = formatTrapReadout(
+      d.force.mag,
+      work === null || work === undefined ? NaN : work - t.workAtGrab,
+    );
     drawReadout(ctx, d.b, text, d.tether.colour, g.w, g.h);
     drawn.push(d);
   }

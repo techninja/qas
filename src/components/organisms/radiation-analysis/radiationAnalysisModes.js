@@ -84,7 +84,8 @@ export const MODES = Object.freeze([
   {
     key: 'spectrum',
     label: 'Spectrum',
-    placeholder: () => 'Photon intensity against wavelength for the whole scene or a Spectrometer region.',
+    placeholder: () =>
+      'Photon intensity against wavelength for the whole scene or a Spectrometer region.',
     mount: mountSpectrum,
   },
 ]);

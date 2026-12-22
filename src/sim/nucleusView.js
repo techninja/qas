@@ -1,35 +1,26 @@
-/**
- * Visible-only Nucleus_View coordinator (tasks 15.18, 15.20; Req 60–61).
- * @module sim/nucleusView
- */
-import SimState from "#store/SimState.js";
-import { getAtomById } from "#sim/atomManager.js";
-import { nucleusLayout } from "#sim/nucleusLayout.js";
+/** Visible-only Nucleus_View coordinator (tasks 15.18, 15.20; Req 60–61). */
+import SimState from '#store/SimState.js';
+import { getAtomById } from '#sim/atomManager.js';
+import { nucleusLayout } from '#sim/nucleusLayout.js';
 import {
   changeKey,
   classifyNucleusChange,
   nucleusAnimation,
   nucleusAnimationFrame,
-} from "#sim/nucleusViewAnim.js";
-import { drawNucleusCanvas, NUCLEUS_FRAME_BUDGET_MS } from "#sim/nucleusViewDraw.js";
-import { syncNucleusEvents, visibleNucleusCanvases } from "#sim/nucleusViewEvents.js";
-import { drawNucleonZoom, nucleonAtPoint } from "#sim/nucleusZoom.js";
+} from '#sim/nucleusViewAnim.js';
+import { drawNucleusCanvas, NUCLEUS_FRAME_BUDGET_MS } from '#sim/nucleusViewDraw.js';
+import { syncNucleusEvents, visibleNucleusCanvases } from '#sim/nucleusViewEvents.js';
+import { drawNucleonZoom, nucleonAtPoint } from '#sim/nucleusZoom.js';
 
-const state = {
-  id: null,
-  comp: null,
-  layoutKey: "",
-  layout: null,
-  animation: null,
-  zoom: null,
-  pending: [],
-};
-const canvasState = new WeakMap();
-const boundCanvases = new WeakSet();
-const stats = { draws: 0, lastMs: 0, maxMs: 0, markers: 0, overBudget: 0, visible: 0 };
-const same = (a, b) => a && b && a.z === b.z && a.n === b.n && a.ne === b.ne;
-const sameNucleus = (a, b) => a && b && a.z === b.z && a.n === b.n;
-const copyComp = (c) => ({ z: c.z, n: c.n, ne: c.ne });
+import {
+  boundCanvases,
+  canvasState,
+  copyComp,
+  same,
+  sameNucleus,
+  state,
+  stats,
+} from '#sim/nucleusViewState.js';
 
 /** A late delivery upgrades a generic diff; another transition waits its turn. */
 function receiveEvent(change) {
@@ -48,7 +39,7 @@ function matchingEvent(before, after) {
 
 function nextEvent() {
   const i = state.pending.findIndex(
-    (c) => c.id === state.id && (c.type === "gamma" || sameNucleus(c.after, state.comp)),
+    (c) => c.id === state.id && (c.type === 'gamma' || sameNucleus(c.after, state.comp)),
   );
   return i < 0 ? null : state.pending.splice(i, 1)[0];
 }
@@ -58,7 +49,7 @@ function sleep() {
   Object.assign(state, {
     id: null,
     comp: null,
-    layoutKey: "",
+    layoutKey: '',
     layout: null,
     animation: null,
     zoom: null,
@@ -69,7 +60,7 @@ function sleep() {
 function bindCanvas(canvas) {
   if (boundCanvases.has(canvas)) return;
   boundCanvases.add(canvas);
-  canvas.addEventListener("click", (event) => {
+  canvas.addEventListener('click', (event) => {
     if (state.zoom) {
       state.zoom = null;
       return;
@@ -78,8 +69,8 @@ function bindCanvas(canvas) {
     const point = nucleonAtPoint(canvas, state.layout, event.clientX, event.clientY);
     if (point) state.zoom = { index: point.index, kind: point.kind };
   });
-  canvas.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && state.zoom) {
+  canvas.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && state.zoom) {
       event.preventDefault();
       state.zoom = null;
     }
@@ -99,7 +90,8 @@ export function renderNucleusViews(now = performance.now(), reduced = null) {
   const next = atom?.comp ? copyComp(atom.comp) : { z: 0, n: 0, ne: 0 };
   const id = atom?.id ?? null;
   syncNucleusEvents(true, id, next.ne, receiveEvent);
-  const still = reduced ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  const still =
+    reduced ?? globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   if (state.id !== id || !state.comp) {
     Object.assign(state, { id, comp: next, animation: null, zoom: null });
     state.pending.length = 0;
@@ -126,7 +118,7 @@ export function renderNucleusViews(now = performance.now(), reduced = null) {
 
 function draw(canvas, key, ne, frame, now, still) {
   const r = canvas.getBoundingClientRect();
-  const zoomKey = state.zoom ? `${state.zoom.kind}:${state.zoom.index}` : "nucleus";
+  const zoomKey = state.zoom ? `${state.zoom.kind}:${state.zoom.index}` : 'nucleus';
   const motionKey = state.zoom && !still ? Math.floor(now / 80) : 0;
   const drawKey = `${key}:${ne}:${Math.round(r.width)}:${Math.round(r.height)}:${state.animation?.start ?? 0}:${frame.active ? Math.round(frame.progress * 1000) : 1000}:${zoomKey}:${motionKey}`;
   if (canvasState.get(canvas) === drawKey) return;

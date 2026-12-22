@@ -12,7 +12,14 @@ import { T48_JSON } from './tests/phaseBT48.js';
 /** Presets the Charge_Model decision compares. */
 export const BENCH_PRESETS = Object.freeze(['baseline', 'sqe-dsf', 'eeqbc-dsf']);
 /** Fields every preset row must hold. */
-export const BENCH_FIELDS = Object.freeze(['mean_ms', 'ratio', 'charge_frac', 'elec_frac', 'cg_iters', 'adj_iters']);
+export const BENCH_FIELDS = Object.freeze([
+  'mean_ms',
+  'ratio',
+  'charge_frac',
+  'elec_frac',
+  'cg_iters',
+  'adj_iters',
+]);
 const defaultRead = (/** @type {string} */ p) => readFileSync(p, 'utf8');
 /**
  * Read and check the T48 table. Never throws: a missing file is
@@ -35,11 +42,23 @@ export function loadChargeModelBench({ path = T48_JSON, read = defaultRead } = {
   const bad = BENCH_PRESETS.flatMap((p) =>
     BENCH_FIELDS.filter((k) => !Number.isFinite(doc?.presets?.[p]?.[k])).map((k) => `${p}.${k}`),
   );
-  if (bad.length) return { status: 'invalid', path, detail: `missing or non-numeric: ${bad.join(', ')}` };
+  if (bad.length)
+    return { status: 'invalid', path, detail: `missing or non-numeric: ${bad.join(', ')}` };
   const presets = Object.fromEntries(
-    BENCH_PRESETS.map((p) => [p, Object.fromEntries(BENCH_FIELDS.map((k) => [k, doc.presets[p][k]]))]),
+    BENCH_PRESETS.map((p) => [
+      p,
+      Object.fromEntries(BENCH_FIELDS.map((k) => [k, doc.presets[p][k]])),
+    ]),
   );
-  return { status: 'ok', path, scene: doc.scene, frames: doc.frames, reps: doc.reps, method: doc.method, presets };
+  return {
+    status: 'ok',
+    path,
+    scene: doc.scene,
+    frames: doc.frames,
+    reps: doc.reps,
+    method: doc.method,
+    presets,
+  };
 }
 const pct = (/** @type {number} */ x) => `${(100 * x).toFixed(1)}%`;
 /**
@@ -49,7 +68,9 @@ const pct = (/** @type {number} */ x) => `${(100 * x).toFixed(1)}%`;
 export function benchSection(b) {
   const L = ['', '### Charge_Model cost (T48, `.check/t534/bench.json`)', ''];
   if (!b || b.status !== 'ok') {
-    L.push(`- Not available (${b?.status ?? 'not read'}${b?.detail ? `: ${String(b.detail).replace(/\|/g, '/')}` : ''}); run \`node scripts/validate.js T48\`.`);
+    L.push(
+      `- Not available (${b?.status ?? 'not read'}${b?.detail ? `: ${String(b.detail).replace(/\|/g, '/')}` : ''}); run \`node scripts/validate.js T48\`.`,
+    );
     return L;
   }
   L.push(
@@ -59,9 +80,16 @@ export function benchSection(b) {
     '|---|---|---|---|---|---|---|',
   );
   for (const [p, r] of Object.entries(b.presets))
-    L.push(`| ${p} | ${r.mean_ms} | ${r.ratio} | ${pct(r.charge_frac)} | ${pct(r.elec_frac)} | ${r.cg_iters} | ${r.adj_iters} |`);
-  const shared = Object.entries(b.presets).filter(([, r]) => r.charge_frac > 0 && r.elec_frac === 0).map(([p]) => p);
+    L.push(
+      `| ${p} | ${r.mean_ms} | ${r.ratio} | ${pct(r.charge_frac)} | ${pct(r.elec_frac)} | ${r.cg_iters} | ${r.adj_iters} |`,
+    );
+  const shared = Object.entries(b.presets)
+    .filter(([, r]) => r.charge_frac > 0 && r.elec_frac === 0)
+    .map(([p]) => p);
   if (shared.length)
-    L.push('', `${shared.join(', ')}: Electrostatics_Solver 0 % because its Coulomb pass runs inside the Charge_Model kernel loop, so the Charge_Model fraction includes it.`);
+    L.push(
+      '',
+      `${shared.join(', ')}: Electrostatics_Solver 0 % because its Coulomb pass runs inside the Charge_Model kernel loop, so the Charge_Model fraction includes it.`,
+    );
   return L;
 }

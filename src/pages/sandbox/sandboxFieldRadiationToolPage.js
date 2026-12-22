@@ -24,11 +24,7 @@ function pageProject(/** @type {SlabPoint} */ s) {
   const [W, H, D] = v.box;
   const c = v.center ?? v.focus;
   const z = D > 0 ? c[2] + mic(s.z - c[2], D) : 0;
-  const [sx, sy] = v.project(
-    c[0] + mic(s.x - c[0], W),
-    c[1] + mic(s.y - c[1], H),
-    z,
-  );
+  const [sx, sy] = v.project(c[0] + mic(s.x - c[0], W), c[1] + mic(s.y - c[1], H), z);
   return [sx, sy];
 }
 

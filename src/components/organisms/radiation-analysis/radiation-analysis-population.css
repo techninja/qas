@@ -6,12 +6,14 @@ radiation-analysis {
     flex-direction: column;
     gap: 0.25rem;
   }
+
   & .ra-population-canvas {
     display: block;
     width: 100%;
     height: 180px;
     border-radius: 0.375rem;
   }
+
   & .ra-population-legend {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
@@ -21,9 +23,11 @@ radiation-analysis {
     color: rgb(203 213 225);
     font-size: 0.75rem;
     list-style: none;
+
     &:empty {
       display: none;
     }
+
     & li::before {
       display: inline-block;
       width: 0.75rem;

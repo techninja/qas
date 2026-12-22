@@ -23,7 +23,11 @@ describe('lab-gallery dialog', () => {
   before(async () => {
     const load = (f) =>
       new Promise((ok, fail) => {
-        const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', onload: ok, onerror: fail });
+        const link = Object.assign(document.createElement('link'), {
+          rel: 'stylesheet',
+          onload: ok,
+          onerror: fail,
+        });
         link.href = `/src/components/organisms/lab-gallery/${f}.css`;
         document.head.append(link);
       });
@@ -92,7 +96,9 @@ describe('lab-gallery dialog', () => {
     for (const b of el.querySelectorAll('button')) {
       expect((b.getAttribute('aria-label') || b.textContent).trim(), b.className).to.not.equal('');
     }
-    expect(el.querySelector('.lab-search-input').getAttribute('aria-label')).to.equal('Search experiments');
+    expect(el.querySelector('.lab-search-input').getAttribute('aria-label')).to.equal(
+      'Search experiments',
+    );
   });
 
   it('drops the open animation under prefers-reduced-motion', async () => {

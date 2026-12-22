@@ -27,7 +27,8 @@ export const T40_BOX = /** @type {[number, number, number]} */ ([12000, 12000, 1
 /** Cluster size counted (Req 20.4) and the pass limit. */
 export const T40_MIN_SIZE = 3;
 export const T40_LIMIT = 0.2;
-const fmt = (/** @type {number | null | undefined} */ x, d = 3) => (x == null || !Number.isFinite(x) ? 'n/a' : x.toFixed(d));
+const fmt = (/** @type {number | null | undefined} */ x, d = 3) =>
+  x === null || x === undefined || !Number.isFinite(x) ? 'n/a' : x.toFixed(d);
 /**
  * T40 metrics of one row: `{ max, mean, final, largest, snaps }` (largest: biggest cluster seen) over every
  * traj snapshot, or `{ error }`.
@@ -57,14 +58,18 @@ export function checkT40(rows) {
     criterion: 'Luzar–Chandler: R(O···O) < 350 pm, β(O···O–H) < 30°',
   };
   const runs = rows.filter((r) => r.block === 'run');
-  if (!runs.length) return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
+  if (!runs.length)
+    return { pass: false, metrics: {}, expected, detail: 'no Matrix_Row for block run' };
   /** @type {Record<string, string>} */
   const metrics = {};
   const lines = runs.map((r) => {
     const key = `seed ${r.seed}`;
     if (r.status !== 'ok' || Number(r.overflow) > 0) {
       metrics[key] = 'n/a';
-      return { pass: false, text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}` };
+      return {
+        pass: false,
+        text: `${key}: FAIL status ${r.status}${r.error ? ` (${r.error})` : ''}, overflow ${r.overflow}`,
+      };
     }
     const m = t40Metrics(r);
     if (m.error) {
@@ -75,11 +80,19 @@ export function checkT40(rows) {
     metrics[key] =
       `max:${fmt(m.max)} mean:${fmt(m.mean)} final:${fmt(m.final)} largest:${m.largest} (${m.snaps} snapshots)` +
       (Number.isFinite(Number(r.t_mean_k)) ? ` T_mean:${Number(r.t_mean_k).toFixed(1)} K` : '');
-    return { pass: ok, text: `${key}: ${ok ? 'PASS' : `FAIL max ${fmt(m.max)} >= ${T40_LIMIT}`} ${metrics[key]}` };
+    return {
+      pass: ok,
+      text: `${key}: ${ok ? 'PASS' : `FAIL max ${fmt(m.max)} >= ${T40_LIMIT}`} ${metrics[key]}`,
+    };
   });
   const passed = lines.filter((l) => l.pass).length;
   metrics.seeds = `${passed}/${lines.length}`;
-  return { pass: passed === lines.length, metrics, expected, detail: lines.map((l) => l.text).join('\n  ') };
+  return {
+    pass: passed === lines.length,
+    metrics,
+    expected,
+    detail: lines.map((l) => l.text).join('\n  '),
+  };
 }
 /** T40 definition: one block over the six seeds of `water_vapor`. */
 export const T40 = {
@@ -88,9 +101,13 @@ export const T40 = {
   name: 'water vapour stays unclustered at 400 K (water_vapor)',
   expected_products: 'H2O',
   matrix: [
-    block('run', { scene: 'water_vapor', frames: T40_FRAMES, seed: T40_SEEDS }, {
-      detail: [`traj:${T40_STRIDE}`],
-    }),
+    block(
+      'run',
+      { scene: 'water_vapor', frames: T40_FRAMES, seed: T40_SEEDS },
+      {
+        detail: [`traj:${T40_STRIDE}`],
+      },
+    ),
   ],
   check: checkT40,
 };
