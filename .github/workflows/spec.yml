@@ -90,11 +90,16 @@ jobs:
           key: ${{ runner.os }}-cargo-final-${{ hashFiles('wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.toml', 'wasm-kernel/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-
       - run: npm ci
+      - name: Install Chromium for the Node clip-render test
+        if: matrix.shard == 2
+        run: npx playwright install --with-deps chromium
       - run: npm run check:node -- --shard ${{ matrix.shard }}/3
 
   browser-wasm:
     name: Wasm build and browser tests
-    runs-on: ubuntu-latest
+    # Binaryen's wasm-opt output differs by host architecture. The committed
+    # bundle was produced on ARM64; keep the reproducibility gate on Linux ARM64.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -112,10 +117,10 @@ jobs:
             ~/.cargo/git
             ~/.cache/ms-playwright
             wasm-kernel/target
-          key: ${{ runner.os }}-browser-final-${{ hashFiles('package-lock.json', 'wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-browser-final-${{ hashFiles('package-lock.json', 'wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-browser-final-
-            ${{ runner.os }}-cargo-
+            ${{ runner.os }}-${{ runner.arch }}-browser-final-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-
       - run: npm ci
       - name: Install pinned Wasm and browser tools
         run: |
@@ -162,6 +167,8 @@ jobs:
           key: ${{ runner.os }}-cargo-final-${{ hashFiles('wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.toml', 'wasm-kernel/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-
       - run: npm run check:rust -- ${{ matrix.args }}
+        env:
+          QAS_ALLOC_TRACE: ${{ matrix.group == 'allocations' && '1' || '' }}
 
   gates-parity:
     name: Gates and parity (${{ matrix.group }})

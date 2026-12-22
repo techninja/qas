@@ -43,5 +43,5 @@ if (existsSync(outDir)) rmSync(outDir, { recursive: true });
 cpSync(resolve(kernelDir, 'pkg'), outDir, { recursive: true });
 
 const wasm = readFileSync(resolve(outDir, 'wasm_kernel_bg.wasm'));
-const hash = createHash('sha256').update(wasm).digest('hex').slice(0, 8);
+const hash = createHash('sha256').update(wasm).digest('hex');
 console.log(`✅ wasm-kernel → src/vendor/wasm-kernel/  sha256=${hash}`);
