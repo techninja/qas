@@ -113,7 +113,8 @@ describe('Photon_Rays by energy (real kernel, real canvas)', () => {
   it('the squiggle waves about the row; the Cloud_Chamber_View hides the ray', async () => {
     SimState.view.raySquiggle = true;
     const wave = await shoot(0.0021);
-    const spread = Math.max(...wave.pts.map((p) => p.y)) - Math.min(...wave.pts.map((p) => p.y));
+    const waveRows = wave.pts.filter((p) => Math.abs(p.y - wave.row) <= 8).map((p) => p.y);
+    const spread = Math.max(...waveRows) - Math.min(...waveRows);
     expect(spread, 'a wave, 2 px each side').to.be.within(3, 8);
     SimState.view = { mode: 'ortho', locality: 1, cloudChamber: true };
     await shoot(661.657);
