@@ -120,7 +120,7 @@ jobs:
       - name: Install pinned Wasm and browser tools
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo install wasm-pack --locked --version 0.15.2
+          cargo install wasm-pack --locked --version 0.15.1
           npx playwright install --with-deps chromium
       - run: npm run check:browser
 
