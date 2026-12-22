@@ -15,7 +15,6 @@
 //! Run: `cargo test --release --features cli --test alloc`
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use wasm_kernel::physics::{spark, step_frame_inner, State};
 use wasm_kernel::scenes::{load_scene_def_seeded, SCENES};
@@ -24,9 +23,11 @@ const FRAMES: usize = 50;
 
 struct Counting;
 
-static ALLOCS: AtomicUsize = AtomicUsize::new(0);
-
 thread_local! {
+    /// Counted allocations on this thread only. Keeping the count thread-local
+    /// prevents the allocator's intentional self-test from contaminating a
+    /// concurrently running zero-allocation test.
+    static ALLOCS: Cell<usize> = const { Cell::new(0) };
     /// Counting is on for this thread.
     static ON: Cell<bool> = const { Cell::new(false) };
     /// Inside the allocator's own bookkeeping (backtrace capture).
@@ -45,7 +46,7 @@ impl Counting {
         if busy {
             return;
         }
-        ALLOCS.fetch_add(1, Ordering::SeqCst);
+        ALLOCS.with(|n| n.set(n.get() + 1));
         if TRACE.with(|t| t.get()) {
             eprintln!(
                 "counted allocation:\n{}",
@@ -81,11 +82,11 @@ static GLOBAL: Counting = Counting;
 fn count_allocs(f: impl FnOnce()) -> usize {
     let trace = std::env::var_os("QAS_ALLOC_TRACE").is_some();
     TRACE.with(|t| t.set(trace));
-    let before = ALLOCS.load(Ordering::SeqCst);
+    let before = ALLOCS.with(|n| n.get());
     ON.with(|c| c.set(true));
     f();
     ON.with(|c| c.set(false));
-    ALLOCS.load(Ordering::SeqCst) - before
+    ALLOCS.with(|n| n.get()) - before
 }
 
 fn loaded(id: &str) -> Box<State> {
@@ -113,6 +114,22 @@ fn counter_sees_allocations() {
         std::hint::black_box(vec![0u8; 64]);
     });
     assert!(n >= 1, "counting allocator is not active");
+}
+
+#[test]
+fn parallel_counters_are_isolated() {
+    let before = ALLOCS.with(|n| n.get());
+    let worker = std::thread::spawn(|| {
+        count_allocs(|| {
+            std::hint::black_box(vec![0u8; 64]);
+        })
+    });
+    assert!(worker.join().unwrap() >= 1, "worker allocation was not counted");
+    assert_eq!(
+        ALLOCS.with(|n| n.get()),
+        before,
+        "another test thread contaminated this count"
+    );
 }
 
 #[test]

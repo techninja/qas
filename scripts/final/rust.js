@@ -5,8 +5,8 @@ import { finish, KERNEL, MINUTE, run } from './runner.js';
 import { integrationTargets, parseShard, shardTargets, targetArgs } from './rustTargets.js';
 
 const BASE = ['cargo', 'test', '--release', '--features', 'cli'];
-const cargo = (args, label) =>
-  run([...BASE, ...args], { cwd: KERNEL, label, timeoutMs: 55 * MINUTE });
+const cargo = (args, label, env = {}) =>
+  run([...BASE, ...args], { cwd: KERNEL, env, label, timeoutMs: 55 * MINUTE });
 
 await finish(() => {
   const argv = process.argv.slice(2);
@@ -17,8 +17,10 @@ await finish(() => {
   if (group === 'core')
     return cargo(['--lib', '--bin', 'qas_sim'], 'Rust library and CLI unit tests');
   if (group === 'docs') return cargo(['--doc'], 'Rust documentation tests');
-  if (group === 'alloc')
-    return cargo(['--test', 'alloc'], 'Rust allocation and no-allocation tests');
+  if (group === 'alloc') {
+    const trace = process.env.QAS_ALLOC_TRACE === '1' ? { QAS_ALLOC_TRACE: '1' } : {};
+    return cargo(['--test', 'alloc'], 'Rust allocation and no-allocation tests', trace);
+  }
   if (group) throw new Error(`unknown Rust group: ${group}`);
 
   const all = integrationTargets(KERNEL);
