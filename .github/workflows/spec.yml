@@ -6,50 +6,210 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: spec-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: '1'
+  FORCE_COLOR: '0'
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: '0'
+  TZ: UTC
+  LANG: C
+  LC_ALL: C
+
+# The former 60-minute Full Spec Compliance job timed out inside the Rust
+# suite. These bounded jobs call the same wrappers as `npm run check:final`;
+# the exhaustive aggregate intentionally remains local.
 jobs:
-  spec:
-    name: Full Spec Compliance
+  static:
+    name: Static, imports, and tables
     runs-on: ubuntu-latest
-    # Rust property tests alone take ~5 min; each check stage has a 20 min cap.
-    timeout-minutes: 60
-
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
           cache: npm
-
-      - name: Cache Rust toolchain and build
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/bin
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.rustup
-            wasm-kernel/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.toml', 'wasm-kernel/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      # npm ci runs before the bootstrap: the bootstrap installs Playwright
-      # Chromium through node_modules/.bin/playwright, which npm ci provides.
       - run: npm ci
+      - run: npm run check:static
 
-      - name: Toolchain bootstrap
-        run: sh scripts/bootstrap.sh --ci # --ci adds --with-deps for Chromium
-
-      - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-
-      - name: Check (all stages, including the sweep smoke stage)
-        run: npm run check
-
-      - name: Upload check report
+  size-file-gates:
+    name: Size record and file gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check:size
+      - name: Upload the final machine-readable size record
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: check-report
-          path: .check/
+          name: final-size-file-gate
+          path: .check/final/size-file-gate.json
           if-no-files-found: warn
+          retention-days: 7
+
+  node-unit:
+    name: Node tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            wasm-kernel/target
+          key: ${{ runner.os }}-cargo-final-${{ hashFiles('wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.toml', 'wasm-kernel/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - run: npm ci
+      - run: npm run check:node -- --shard ${{ matrix.shard }}/3
+
+  browser-wasm:
+    name: Wasm build and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/bin/wasm-pack
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/ms-playwright
+            wasm-kernel/target
+          key: ${{ runner.os }}-browser-final-${{ hashFiles('package-lock.json', 'wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-browser-final-
+            ${{ runner.os }}-cargo-
+      - run: npm ci
+      - name: Install pinned Wasm and browser tools
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install wasm-pack --locked --version 0.15.2
+          npx playwright install --with-deps chromium
+      - run: npm run check:browser
+
+  rust-focused:
+    name: Rust (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: core
+            args: --group core
+          - group: docs
+            args: --group docs
+          - group: allocations
+            args: --group alloc
+          - group: integration-1
+            args: --shard 1/4
+          - group: integration-2
+            args: --shard 2/4
+          - group: integration-3
+            args: --shard 3/4
+          - group: integration-4
+            args: --shard 4/4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            wasm-kernel/target
+          key: ${{ runner.os }}-cargo-final-${{ hashFiles('wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.toml', 'wasm-kernel/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - run: npm run check:rust -- ${{ matrix.args }}
+
+  gates-parity:
+    name: Gates and parity (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [gates, parity-baseline, parity-all, experiments]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            wasm-kernel/target
+          key: ${{ runner.os }}-cargo-final-${{ hashFiles('wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.toml', 'wasm-kernel/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - run: npm ci
+      - run: npm run check:gates -- --group ${{ matrix.group }}
+
+  hashes-golden:
+    name: Hashes and golden (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [golden, start, property, manifest]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            wasm-kernel/target
+          key: ${{ runner.os }}-cargo-final-${{ hashFiles('wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.toml', 'wasm-kernel/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - run: npm run check:hashes -- --group ${{ matrix.group }}

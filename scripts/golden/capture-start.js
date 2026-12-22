@@ -28,10 +28,8 @@
  * @module scripts/golden/capture-start
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KERNEL_DIR, buildCli, runSim } from '../lib/cli.js';
-import { runMatrix } from '../sweep/run.js';
+import { KERNEL_DIR, runSim } from '../lib/cli.js';
 
 export const START_DIR = join(KERNEL_DIR, 'tests', 'golden', 'start');
 export const MANIFEST_PATH = join(START_DIR, 'manifest.json');
@@ -51,7 +49,7 @@ export const LOAD_REJECTION = /Ewald kmax buffer too small/;
 export const sha256 = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 
 /** Parse the JSON array printed by `qas_sim --list-scenes` / `--list-configs`. */
-async function listFlag(flag) {
+export async function listFlag(flag) {
   const r = await runSim([flag]);
   if (r.code !== 0) throw new Error(`qas_sim ${flag} exited ${r.code}\n${r.stderr}`);
   return JSON.parse(r.stdout);
@@ -119,139 +117,21 @@ export function allowedIds(manifest) {
     for (const id of e.cells ?? []) {
       const c = byId.get(id);
       if (!c) throw new Error(`allowed_changes (${e.preset}) names unknown cell ${id}`);
-      if (c.preset !== 'baseline') throw new Error(`allowed_changes (${e.preset}) names non-baseline cell ${id}`);
+      if (c.preset !== 'baseline')
+        throw new Error(`allowed_changes (${e.preset}) names non-baseline cell ${id}`);
       out.add(id);
     }
   return out;
 }
 /** A cell of a preset or scene that the manifest does not list yet. */
-export const isNewCell = (manifest, c) => !manifest.presets.includes(c.preset) || !manifest.scenes.includes(c.scene);
-
-async function main() {
-  const argv = process.argv.slice(2);
-  const check = argv.includes('--check');
-  // With --check: append the cells of presets/scenes missing from the
-  // manifest instead of failing on them (existing cells are compared first).
-  const addNew = argv.includes('--add-new');
-  const ti = argv.indexOf('--threads');
-  const threads = ti >= 0 ? Number(argv[ti + 1]) : undefined;
-  await buildCli();
-  const [scenes, presets] = await Promise.all([listFlag('--list-scenes'), listFlag('--list-configs')]);
-  const spec = captureSpec(scenes, presets);
-  const n = scenes.length * presets.length * SEEDS.length;
-  console.error(`start hashes: ${scenes.length} scenes × ${presets.length} presets × ${SEEDS.length} seeds = ${n} cells`);
-  const t0 = Date.now();
-  const r = await runMatrix(spec, { maxCells: n, threads, noTiming: true });
-  const secs = ((Date.now() - t0) / 1000).toFixed(1);
-  const isRejected = (row) => row.status === 'error' && LOAD_REJECTION.test(row.error ?? '');
-  const nRejected = r.rows.filter(isRejected).length;
-  // The matrix exits 1 when any row has status `error`; allowed only when
-  // every such row is a design load rejection.
-  const errors = r.rows.filter((row) => row.status === 'error').length;
-  if (r.rows.length !== n || (r.code !== 0 && !(r.code === 1 && errors === nRejected && errors > 0))) {
-    console.error(r.stderr);
-    throw new Error(`matrix exited ${r.code} with ${r.rows.length}/${n} rows`);
-  }
-  // Rows are in Cell_Coordinates order: [block, scene, preset, seed, …].
-  const rejected = r.rows.filter(isRejected).map((row) => ({
-    id: `${row.scene}__${row.preset}__seed${SEEDS[row.coords[3]]}__f${row.frames}`,
-    scene: row.scene,
-    preset: row.preset,
-    seed_axis: SEEDS[row.coords[3]],
-    error: row.error,
-  }));
-  const cells = r.rows.filter((row) => !isRejected(row)).map((row) => manifestCell(row, SEEDS[row.coords[3]]));
-  const ids = new Set(cells.map((c) => c.id));
-  if (ids.size !== cells.length) throw new Error('duplicate cell ids');
-  const manifest = {
-    version: 1,
-    description:
-      'Start-of-feature hashes (realism-expansion Req 3.2). Each cell is `target/release/qas_sim <argv>` run ' +
-      'from wasm-kernel/; state_hash is the final HASH line (FNV-1a, hex) and stdout_sha256 the SHA-256 of the ' +
-      'whole stdout. No timing fields. Only `baseline` cells listed in an allowed_changes entry may differ.',
-    cwd: 'wasm-kernel',
-    binary: 'target/release/qas_sim',
-    frames: FRAMES,
-    seeds: SEEDS,
-    outputs: OUTPUTS,
-    scenes,
-    presets,
-    notes: [`Captured with one ${n}-cell Matrix_Sweep at ${FRAMES} frames for every scene (no frame cuts).`],
-    allowed_changes: [],
-    rejected,
-    cells,
-  };
-  if (check) {
-    if (!existsSync(MANIFEST_PATH)) throw new Error(`missing ${MANIFEST_PATH}`);
-    const old = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
-    const byId = new Map(old.cells.map((c) => [c.id, c]));
-    const allowed = allowedIds(old);
-    const diffs = [];
-    const added = [];
-    let nAllowed = 0;
-    for (const c of cells) {
-      const o = byId.get(c.id);
-      if (!o) {
-        if (addNew && isNewCell(old, c)) added.push(c);
-        else diffs.push(`new ${c.id}`);
-      } else if (o.state_hash !== c.state_hash || o.stdout_sha256 !== c.stdout_sha256) {
-        if (allowed.has(c.id)) nAllowed++;
-        else diffs.push(`differs ${c.id}`);
-      }
-      byId.delete(c.id);
-    }
-    for (const id of byId.keys()) diffs.push(`missing ${id}`);
-    const oldRej = new Map((old.rejected ?? []).map((c) => [c.id, c]));
-    const addedRej = [];
-    for (const c of rejected) {
-      const o = oldRej.get(c.id);
-      if (!o) {
-        if (addNew && isNewCell(old, c)) addedRej.push(c);
-        else diffs.push(`newly rejected ${c.id}`);
-      } else if (o.error !== c.error) diffs.push(`rejection differs ${c.id}`);
-      oldRej.delete(c.id);
-    }
-    for (const id of oldRej.keys()) diffs.push(`no longer rejected ${id}`);
-    if (diffs.length) {
-      console.error(diffs.join('\n'));
-      console.error(`start hashes: ${diffs.length} cell(s) differ (${secs} s)`);
-      process.exit(1);
-    }
-    const kept = cells.length - added.length - nAllowed;
-    console.log(
-      `start hashes: ${kept} cells identical, ${nAllowed} baseline cells differ as allowed by allowed_changes, ` +
-        `${rejected.length - addedRej.length} load rejections unchanged (${secs} s)`,
-    );
-    if (addNew && (added.length || addedRej.length)) {
-      const newPresets = presets.filter((p) => !old.presets.includes(p));
-      const newScenes = scenes.filter((s) => !old.scenes.includes(s));
-      const merged = {
-        ...old,
-        scenes: [...old.scenes, ...newScenes],
-        presets: [...old.presets, ...newPresets],
-        notes: [
-          ...old.notes,
-          `Added by --check --add-new: ${added.length} cells and ${addedRej.length} load rejection(s) for new ` +
-            `presets [${newPresets.join(', ')}] and scenes [${newScenes.join(', ')}]; every existing cell was compared first.`,
-        ],
-        rejected: [...(old.rejected ?? []), ...addedRej],
-        cells: [...old.cells, ...added],
-      };
-      writeFileSync(MANIFEST_PATH, `${JSON.stringify(merged, null, 2)}\n`);
-      console.log(`added ${added.length} cells and ${addedRej.length} load rejections to the manifest`);
-    }
-    return;
-  }
-  mkdirSync(START_DIR, { recursive: true });
-  writeFileSync(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(
-    `wrote ${cells.length} cells and ${rejected.length} load rejections to wasm-kernel/tests/golden/start/manifest.json (${secs} s)`,
-  );
-}
+export const isNewCell = (manifest, c) =>
+  !manifest.presets.includes(c.preset) || !manifest.scenes.includes(c.scene);
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  main().catch((e) => {
-    console.error(e.message);
-    process.exit(1);
-  });
+  import('./capture-start-run.js')
+    .then(({ main }) => main())
+    .catch((e) => {
+      console.error(e.message);
+      process.exit(1);
+    });
 }

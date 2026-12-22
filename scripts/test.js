@@ -19,6 +19,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findTests } from './lib/findTests.js';
 import { buildCli } from './lib/cli.js';
+import { testShardArgs } from './testShard.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -57,7 +58,12 @@ const SUITES = {
       `\n── node (${files.length} file${files.length > 1 ? 's' : ''}) ──────────────────────────────────────────\n`,
     );
     const env = built ? { ...process.env, QAS_SIM_PREBUILT: '1' } : process.env;
-    execSync(`node --test ${files.join(' ')}`, { cwd: ROOT, stdio: 'inherit', env });
+    const shardArgs = testShardArgs(process.env.QAS_NODE_TEST_SHARD);
+    execSync(`node --test ${shardArgs.join(' ')} ${files.join(' ')}`, {
+      cwd: ROOT,
+      stdio: 'inherit',
+      env,
+    });
     if (!built) throw new Error('qas_sim build failed');
   },
 

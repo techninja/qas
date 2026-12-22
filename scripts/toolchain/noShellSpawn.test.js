@@ -29,7 +29,17 @@ const TOOLS = new Set(['wasm-pack', 'cargo', 'rustc', 'rustup']);
 /** Identifier names that hold a toolchain binary path (e.g. `${cargo}`). */
 const TOOL_IDENT = /^(?:wasmPack|wasm_pack|cargo|rustc|rustup)\w*$/i;
 /** Command prefixes that run the next word as the command. */
-const WRAPPERS = new Set(['env', 'exec', 'command', 'time', 'nice', 'nohup', 'sudo', 'xargs', 'npx']);
+const WRAPPERS = new Set([
+  'env',
+  'exec',
+  'command',
+  'time',
+  'nice',
+  'nohup',
+  'sudo',
+  'xargs',
+  'npx',
+]);
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
 
 /**
@@ -115,7 +125,14 @@ export function invokedTools(cmd) {
     const name = expr !== undefined ? (expr.split('.').pop() ?? '') : basename(word);
     if (expr !== undefined ? TOOL_IDENT.test(name) : TOOLS.has(name)) hits.push(name);
     else if (SHELLS.has(name) && words[i + 1] === '-c')
-      hits.push(...invokedTools(words.slice(i + 2).join(' ').replace(/^["']|["']$/g, '')));
+      hits.push(
+        ...invokedTools(
+          words
+            .slice(i + 2)
+            .join(' ')
+            .replace(/^["']|["']$/g, ''),
+        ),
+      );
   }
   return hits;
 }
@@ -130,7 +147,9 @@ export function scanSource(file, source) {
   const src = blankCommentLines(source);
   /** @type {Map<string, string>} */
   const consts = new Map();
-  for (const m of src.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(['"`])((?:\\.|(?!\2)[^\\])*)\2/g))
+  for (const m of src.matchAll(
+    /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(['"`])((?:\\.|(?!\2)[^\\])*)\2/g,
+  ))
     consts.set(m[1], m[3]);
   /** @type {Set<number>} */
   const starts = new Set();

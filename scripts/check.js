@@ -6,7 +6,7 @@
  *   npm run check                      # every stage
  *   npm run check -- doctor node       # named stages plus their dependencies
  *   npm run check -- --quick           # Validation_Suite with Gate_Tests only
- *   npm run check -- --timeout 600     # per-stage timeout in seconds (default 1200)
+ *   npm run check -- --timeout 600     # override the 2700-second per-stage timeout
  *
  * Writes `.check/report.json`, appends Target_Test results to
  * `.check/history.json` (promotion candidates, Req 12.11), prints a summary table, and exits non-zero if
@@ -59,7 +59,7 @@ export const STAGES = [
     cwd: KERNEL,
     cmd: () => ['cargo', 'test', '--release', '--features', 'cli'],
   },
-  { name: 'spec', deps: ['doctor'], cmd: () => ['node', 'scripts/spec.js', 'all'] },
+  { name: 'spec', deps: ['doctor'], cmd: () => ['node', 'scripts/check/specStage.js'] },
   { name: 'node', deps: ['doctor'], cmd: () => ['node', 'scripts/test.js', 'node'] },
   { name: 'browser', deps: ['wasm'], cmd: () => ['node', 'scripts/test.js', 'browser'] },
   { name: 'sweep', deps: ['cli'], cmd: () => ['node', 'scripts/sweep/smoke.js'] },

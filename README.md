@@ -110,7 +110,7 @@ cargo build --release --features cli --bin qas_sim
 npm run check                      # every stage
 npm run check -- doctor node       # named stages plus the stages they depend on
 npm run check -- --quick           # validate stage runs Gate_Tests only
-npm run check -- --timeout 600     # per-stage timeout in seconds (default 1200)
+npm run check -- --timeout 600     # per-stage timeout in seconds (default 2700)
 ```
 
 Stages, in order: `doctor`, `wasm`, `cli`, `rust-test`, `spec`, `node`,
@@ -125,6 +125,39 @@ Outputs (all under the gitignored `.check/`):
 | `.check/report.json`   | Check_Report: per-stage status, duration, and output        |
 | `.check/validate.json` | Validation_Suite results from the `validate` stage          |
 | `.check/history.json`  | Target_Test results appended per run (promotion candidates) |
+
+### Final checkpoint groups
+
+`npm run check:final` is the exhaustive local final check. It sets the same
+non-interactive deterministic environment as CI, then runs the toolchain
+probe and every group below. The group commands are also useful on their own:
+
+```bash
+npm run check:static    # lint, format, types, audit, imports, generated tables
+npm run check:size      # Size_Record and checkpoint File_Size_Gate
+npm run check:node      # every Node test; add -- --shard 1/3 in CI only
+npm run check:browser   # reproducible Wasm build and browser tests
+npm run check:rust      # all non-hash Rust targets
+npm run check:gates     # all 15 gates, sweep smoke, and every parity group
+npm run check:hashes    # Golden_Test, Start_Hash_Test, Property 1, manifest
+npm run check:final     # all groups, exhaustive and sequential
+```
+
+The `Spec Check` workflow calls these wrappers in bounded parallel jobs. Its
+Rust integration, parity, and hash matrices replace the obsolete hour-long
+`Full Spec Compliance` job. CI does not run either sequential aggregate. The
+existing `npm run check` remains the local all-Target_Test command;
+`npm run check:final` adds the final size, parity, and hash groups without
+repeating that multi-hour target sweep. The machine-readable final size and
+file-gate record is written to `.check/final/size-file-gate.json` and uploaded
+by its CI job.
+
+Every wrapper sets `CI=1`, `FORCE_COLOR=0`, `CARGO_TERM_COLOR=never`,
+`CARGO_INCREMENTAL=0`, `TZ=UTC`, `LANG=C`, and `LC_ALL=C`. It clears ambient
+QAS debug, binary, shard, seed, and golden-config selectors before applying an
+explicit `--shard`. The isolated clearstack type child removes `CI` and
+`FORCE_COLOR`, because clearstack otherwise relocates its jsconfig or parses
+the colour setting as a diagnostic.
 
 ### Fidelity reports
 

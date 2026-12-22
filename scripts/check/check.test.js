@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { STAGES, VALIDATE_JSON, main, parseArgs } from '../check.js';
-import { runStages } from './run.js';
+import { DEFAULT_TIMEOUT_MS, runStages } from './run.js';
 
 /** Stage order from Req 3.1. */
 const EXPECTED_ORDER = [
@@ -144,6 +144,8 @@ test('unknown option and bad --timeout exit 1', async () => {
 });
 
 test('parseArgs reads stage names, --quick and --timeout', () => {
+  assert.equal(parseArgs([]).timeoutMs, DEFAULT_TIMEOUT_MS);
+  assert.equal(DEFAULT_TIMEOUT_MS, 45 * 60 * 1000);
   assert.deepEqual(parseArgs(['node', '--quick', '--timeout', '5']), {
     stages: ['node'],
     quick: true,
@@ -160,7 +162,7 @@ test('--timeout is forwarded to spawn in milliseconds', async () => {
 
 test('a failing non-doctor stage exits 1 and independent stages still run', async () => {
   const { code, calls, report } = await runMain([], {
-    failWhen: (argv) => argv.includes('scripts/spec.js'),
+    failWhen: (argv) => argv.includes('scripts/check/specStage.js'),
   });
   assert.equal(code, 1);
   // Every stage after `spec` still ran; nothing depends on `spec`.

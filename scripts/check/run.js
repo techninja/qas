@@ -13,8 +13,8 @@ import { RingBuffer } from './ringBuffer.js';
 export { RingBuffer };
 import { ROOT, childEnv, resolveBin } from '../toolchain/probe.js';
 
-/** Default per-stage timeout: 20 minutes. */
-export const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000;
+/** Default per-stage timeout: 45 minutes for the exhaustive start-hash suite. */
+export const DEFAULT_TIMEOUT_MS = 45 * 60 * 1000;
 
 /**
  * @typedef {{ quick: boolean }} CheckOpts
