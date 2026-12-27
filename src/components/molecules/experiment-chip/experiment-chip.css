@@ -5,7 +5,7 @@
 
 experiment-chip {
   position: fixed;
-  z-index: 45; /* above panels (z-20), toolbar (z-40), below lab-gallery (z-50) */
+  z-index: 35; /* below toolbar (z-40) and lab-gallery (z-50), above panels (z-20) */
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -13,11 +13,11 @@ experiment-chip {
   min-height: 44px;
   padding: 0 12px;
   border-radius: 999px;
-  background: rgb(2 6 23 / 88%);
-  border: 1px solid rgb(148 163 184 / 25%);
-  backdrop-filter: blur(8px);
-  color: #e2e8f0;
-  font-size: 12px;
+  background: rgb(2 6 23 / 75%);
+  border: 1px solid rgb(148 163 184 / 18%);
+  backdrop-filter: blur(6px);
+  color: #94a3b8;
+  font-size: 11px;
   font-family: 'Inter', system-ui, sans-serif;
   font-weight: 500;
   cursor: pointer;
@@ -29,8 +29,9 @@ experiment-chip {
 }
 
 experiment-chip:hover {
-  background: rgb(15 23 42 / 92%);
-  border-color: rgb(148 163 184 / 45%);
+  background: rgb(15 23 42 / 88%);
+  border-color: rgb(148 163 184 / 35%);
+  color: #e2e8f0;
 }
 
 experiment-chip:focus-visible {
