@@ -6,6 +6,7 @@
 
 import SimState from '#store/SimState.js';
 import { wasmReset, wasmReady, wasmClear } from '#sim/wasmBridge.js';
+import { noteClear } from '#sim/experimentState.js';
 
 export function resetField() {
   if (wasmReady()) wasmReset();
@@ -21,6 +22,7 @@ export function resetField() {
 export function clearField() {
   wasmClear();
   clearPageState();
+  noteClear();
   SimState.activeExperiment = null;
   SimState.activeExperimentSpec = null;
   SimState.experimentCompleted = false;
