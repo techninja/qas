@@ -18,6 +18,9 @@
 //! same run and `LEGACY_TABLE_ARGS` is empty. See the TODO there.
 //!
 //! Run: `cargo test --release --features cli --test start_hashes`
+//!
+//! Set `QAS_START_SHARD=I/N` (e.g. `1/4`) to replay only the 1-in-N round-robin
+//! slice of cells. CI uses this to split the 6 000+ cells across parallel jobs.
 #![cfg(feature = "cli")]
 
 // Feature: realism-expansion, Property 1: Existing scenes and presets reproduce their start-of-feature output
@@ -100,10 +103,27 @@ fn start_of_feature_hashes_reproduce() {
         variants.push(("legacy 16-element tables", LEGACY_TABLE_ARGS));
     }
 
-    let jobs: Vec<(&Cell, &str, &[&str])> = m
+    // Optional CI sharding: QAS_START_SHARD=I/N keeps every cell whose
+    // position in the manifest satisfies `position % N == I-1`.
+    let shard: Option<(usize, usize)> = std::env::var("QAS_START_SHARD").ok().and_then(|v| {
+        let (a, b) = v.split_once('/')?;
+        let i: usize = a.parse().ok()?;
+        let n: usize = b.parse().ok()?;
+        if i >= 1 && i <= n && n >= 1 { Some((i - 1, n)) } else { None }
+    });
+    let cells: Vec<&Cell> = m
         .cells
         .iter()
-        .flat_map(|c| variants.iter().map(move |(name, extra)| (c, *name, *extra)))
+        .enumerate()
+        .filter(|(pos, _)| shard.map_or(true, |(rem, n)| pos % n == rem))
+        .map(|(_, c)| c)
+        .collect();
+    if let Some((rem, n)) = shard {
+        eprintln!("start_hashes: shard {}/{n}: {} of {} cells", rem + 1, cells.len(), m.cells.len());
+    }
+    let jobs: Vec<(&Cell, &str, &[&str])> = cells
+        .iter()
+        .flat_map(|c| variants.iter().map(move |(name, extra)| (*c, *name, *extra)))
         .collect();
     let next = AtomicUsize::new(0);
     let failures = Mutex::new(Vec::<String>::new());
@@ -146,9 +166,10 @@ fn start_of_feature_hashes_reproduce() {
         jobs.len(),
         failures.join("\n")
     );
+    let shard_note = shard.map_or(String::new(), |(rem, n)| format!(" (shard {}/{})", rem + 1, n));
     eprintln!(
-        "start_hashes: {} cell(s) × {} table variant(s) reproduce ({} allowed to differ)",
-        m.cells.len(),
+        "start_hashes: {} cell(s) × {} table variant(s) reproduce ({} allowed to differ){shard_note}",
+        cells.len(),
         variants.len(),
         m.allowed.len()
     );

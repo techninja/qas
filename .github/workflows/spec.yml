@@ -221,7 +221,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [golden, start, property, manifest]
+        group: [golden, property]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -238,3 +238,29 @@ jobs:
           key: ${{ runner.os }}-cargo-final-${{ hashFiles('wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.toml', 'wasm-kernel/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-
       - run: npm run check:hashes -- --group ${{ matrix.group }}
+
+  hashes-start:
+    name: Hashes and golden (${{ matrix.group }} ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [start, manifest]
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            wasm-kernel/target
+          key: ${{ runner.os }}-cargo-final-${{ hashFiles('wasm-kernel/rust-toolchain.toml', 'wasm-kernel/Cargo.toml', 'wasm-kernel/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - run: npm run check:hashes -- --group ${{ matrix.group }} --shard ${{ matrix.shard }}/4

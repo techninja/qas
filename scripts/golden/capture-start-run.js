@@ -23,11 +23,25 @@ export async function main() {
   const addNew = argv.includes('--add-new');
   const ti = argv.indexOf('--threads');
   const threads = ti >= 0 ? Number(argv[ti + 1]) : undefined;
+  // --shard I/N: round-robin slice of scenes for parallel CI jobs.
+  const si = argv.indexOf('--shard');
+  const shardArg = si >= 0 ? argv[si + 1] : undefined;
+  const shard = shardArg ? (() => {
+    const m = /^(\d+)\/(\d+)$/.exec(shardArg);
+    if (!m) throw new Error(`--shard must be I/N, got ${shardArg}`);
+    const index = Number(m[1]); const total = Number(m[2]);
+    if (index < 1 || index > total) throw new Error(`--shard must satisfy 1 <= I <= N, got ${shardArg}`);
+    return { index, total };
+  })() : undefined;
   await buildCli();
-  const [scenes, presets] = await Promise.all([
+  const [allScenes, presets] = await Promise.all([
     listFlag('--list-scenes'),
     listFlag('--list-configs'),
   ]);
+  const scenes = shard
+    ? allScenes.filter((_, pos) => pos % shard.total === shard.index - 1)
+    : allScenes;
+  if (shard) console.error(`start hashes: shard ${shard.index}/${shard.total}: ${scenes.length} of ${allScenes.length} scenes`);
   const spec = captureSpec(scenes, presets);
   const n = scenes.length * presets.length * SEEDS.length;
   console.error(
@@ -70,6 +84,12 @@ export async function main() {
     const diffs = [];
     const added = [];
     let nAllowed = 0;
+    // When sharding, only check cells whose scene is in this shard.
+    const shardSceneSet = shard ? new Set(scenes) : null;
+    for (const id of byId.keys()) {
+      const c = byId.get(id);
+      if (shardSceneSet && !shardSceneSet.has(c.scene)) byId.delete(id);
+    }
     for (const c of cells) {
       const o = byId.get(c.id);
       if (!o) {
@@ -83,6 +103,7 @@ export async function main() {
     }
     for (const id of byId.keys()) diffs.push(`missing ${id}`);
     const oldRej = new Map((old.rejected ?? []).map((c) => [c.id, c]));
+    if (shardSceneSet) for (const [id, c] of oldRej) { if (!shardSceneSet.has(c.scene)) oldRej.delete(id); }
     const addedRej = [];
     for (const c of rejected) {
       const o = oldRej.get(c.id);
