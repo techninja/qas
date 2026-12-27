@@ -16,13 +16,17 @@ function runHashGroup(group, shard) {
   if (group === 'golden') return cargo('determinism', 'Golden_Test: every legacy fixture');
   if (group === 'start') {
     const env = shard ? { QAS_START_SHARD: shard } : {};
-    const label = shard ? `Start_Hash_Test: shard ${shard}` : 'Start_Hash_Test: every manifest cell';
+    const label = shard
+      ? `Start_Hash_Test: shard ${shard}`
+      : 'Start_Hash_Test: every manifest cell';
     return cargo('start_hashes', label, env);
   }
   if (group === 'property') return cargo('subatomic_inactive', 'Property 1: layer-off regressions');
   if (group === 'manifest') {
     const shardArgs = shard ? ['--shard', shard] : [];
-    const label = shard ? `start manifest: shard ${shard}` : 'start manifest: all scenes and presets, no unrecorded baseline';
+    const label = shard
+      ? `start manifest: shard ${shard}`
+      : 'start manifest: all scenes and presets, no unrecorded baseline';
     return run(['node', 'scripts/golden/capture-start.js', '--check', ...shardArgs], {
       label,
       timeoutMs: 70 * MINUTE,
