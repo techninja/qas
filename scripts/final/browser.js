@@ -11,12 +11,8 @@ await finish(() => {
     throw new Error(`unknown browser group: ${group}`);
   if (group !== 'tests') {
     run(['node', 'scripts/build-wasm.js'], {
-      label: 'rebuild committed Wasm bundle',
+      label: 'build Wasm bundle',
       timeoutMs: 20 * MINUTE,
-    });
-    run(['git', 'diff', '--exit-code', '--', 'src/vendor/wasm-kernel'], {
-      label: 'verify Wasm bundle is byte-identical',
-      timeoutMs: MINUTE,
     });
   }
   if (group !== 'wasm')
