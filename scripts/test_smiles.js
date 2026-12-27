@@ -7,11 +7,13 @@
 import { parseSmiles, expandHydrogens } from '../src/data/smiles.js';
 import { fromSmiles, splitSmiles } from '../src/data/smilesLayout.js';
 
-let pass = 0, fail = 0;
+let pass = 0,
+  fail = 0;
 const check = (label, got, expected) => {
   const ok = JSON.stringify(got) === JSON.stringify(expected);
   console.log(`${ok ? '✓' : '✗'} ${label}`);
-  if (!ok) console.log(`  got:      ${JSON.stringify(got)}\n  expected: ${JSON.stringify(expected)}`);
+  if (!ok)
+    console.log(`  got:      ${JSON.stringify(got)}\n  expected: ${JSON.stringify(expected)}`);
   ok ? pass++ : fail++;
 };
 
@@ -84,5 +86,5 @@ const oo_bond = mol_knall.bonds[0];
 check('O=O has params', !!oo_bond.params, true);
 check('O=O De', oo_bond.params?.De, 498);
 
-console.log(`\n${pass}/${pass+fail} passed`);
+console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail > 0 ? 1 : 0);

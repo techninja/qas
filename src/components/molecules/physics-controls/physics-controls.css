@@ -1,0 +1,62 @@
+physics-controls {
+  display: block;
+
+  & .physics-controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    font-size: var(--text-xs);
+  }
+
+  & .pc-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  & .pc-label {
+    min-width: 6.5em;
+  }
+
+  & .pc-row input[type='range'] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  & .pc-value {
+    min-width: 9em;
+    font-family: var(--font-mono, monospace);
+    text-align: right;
+  }
+
+  & .pc-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    flex: 1;
+  }
+
+  & .pc-error {
+    color: var(--color-danger, #f43f5e);
+    margin: 0;
+  }
+}
+
+physics-controls .pc-row select {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgb(51 65 85);
+  border-radius: 4px;
+  font-size: inherit;
+}
+
+physics-controls .pc-row select option {
+  background: #0f172a;
+}
+
+physics-controls .pc-rates {
+  min-width: 15em;
+  opacity: 0.8;
+}

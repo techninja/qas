@@ -1,0 +1,30 @@
+{
+  "name": "diag-water-cbo",
+  "blocks": [
+    {
+      "id": "cbo",
+      "axes": {
+        "scene": ["knallgas"],
+        "preset": ["conservative-bo"],
+        "gamma": [0.005, 0.02, 0.05],
+        "bath": [298, 1000],
+        "spark": [10],
+        "photon": [300, 450, 600],
+        "seed": ["+0..+5"],
+        "frames": [3010]
+      }
+    },
+    {
+      "id": "cbo-long",
+      "axes": {
+        "scene": ["knallgas"],
+        "preset": ["conservative-bo"],
+        "gamma": [0.005, 0.02],
+        "bath": [298, 1000],
+        "spark": [10],
+        "seed": ["+0..+5"],
+        "frames": [10010]
+      }
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+/* Focal-depth gauge (task 14.2): a narrow strip at the left edge of the canvas, shown in the 3D
+   view only. Centred 2.5rem below the middle, clear of the staged-experiment card
+   (#expGuideHud, top left) and the bottom panel bars. 44 px targets; the fade-in drops under
+   reduced motion. */
+focal-depth-gauge {
+  position: absolute;
+  left: 0.5rem;
+  top: calc(50% + 2.5rem);
+  z-index: 10;
+  transform: translateY(-50%);
+  pointer-events: none;
+
+  & .fdg {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 52px;
+    padding: 4px 0;
+    border: 1px solid rgb(51 65 85 / 70%);
+    border-radius: 8px;
+    background: rgb(2 6 23 / 70%);
+    color: rgb(148 163 184);
+    pointer-events: auto;
+    animation: fdg-in 160ms ease-out;
+  }
+
+  & .fdg-head {
+    display: inline-flex;
+    padding: 2px 0;
+    color: rgb(125 211 252);
+  }
+
+  & .fdg-btn {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: 600 18px/1 var(--font-mono, monospace);
+    cursor: pointer;
+    touch-action: manipulation;
+
+    &:hover {
+      background: rgb(30 41 59 / 80%);
+      color: rgb(226 232 240);
+    }
+  }
+
+  & .fdg-track {
+    position: relative;
+    width: 44px;
+    height: clamp(96px, 22vh, 176px);
+    border-radius: 6px;
+    background: linear-gradient(rgb(30 41 59 / 70%), rgb(15 23 42 / 70%));
+    cursor: ns-resize;
+    touch-action: none;
+  }
+
+  & .fdg-btn:focus-visible,
+  & .fdg-track:focus-visible {
+    outline: 2px solid rgb(56 189 248);
+    outline-offset: 1px;
+  }
+
+  & .fdg-band {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    box-sizing: border-box;
+    min-height: 3px;
+    border: 1px solid rgb(56 189 248 / 75%);
+    border-radius: 3px;
+    background: rgb(56 189 248 / 28%);
+    pointer-events: none;
+  }
+
+  & .fdg-focus {
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    height: 2px;
+    margin-top: -1px;
+    background: rgb(186 230 253);
+    pointer-events: none;
+  }
+
+  & .fdg-readout {
+    padding-bottom: 2px;
+    font: 10px/1.2 var(--font-mono, monospace);
+  }
+}
+
+@keyframes fdg-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  focal-depth-gauge .fdg {
+    animation: none;
+  }
+}

@@ -5,8 +5,10 @@
 
 import { ELEMENTS, BOND_TABLE } from '../src/data/elements.js';
 import { writeFileSync, mkdirSync } from 'fs';
+import { EL_SYMBOLS } from '../src/sim/elementTable.js';
 
-const EL_ORDER = ['H','C','N','O','F','Na','Mg','P','S','Cl','Ar','K','Ca','Fe','Br','I'];
+/** Kernel element order (`EL_TABLE` in scenes.rs). */
+const EL_ORDER = EL_SYMBOLS;
 const N = EL_ORDER.length;
 
 const el_table = [];
@@ -19,22 +21,26 @@ const pair_table = new Array(N * N * 4).fill(0);
 for (let a = 0; a < N; a++) {
   for (let b = 0; b < N; b++) {
     const base = (a * N + b) * 4;
-    const symA = EL_ORDER[a], symB = EL_ORDER[b];
+    const symA = EL_ORDER[a],
+      symB = EL_ORDER[b];
     const key = [symA, symB].sort().join('-');
     const bp = BOND_TABLE[key] ?? { De: 310, r0: 135, alpha: 1.8 };
-    const noble = (symA === 'Ar' || symB === 'Ar');
-    pair_table[base  ] = bp.De;
-    pair_table[base+1] = bp.r0;
-    pair_table[base+2] = bp.alpha;
-    pair_table[base+3] = noble ? 1 : 0;
+    const noble = symA === 'Ar' || symB === 'Ar';
+    pair_table[base] = bp.De;
+    pair_table[base + 1] = bp.r0;
+    pair_table[base + 2] = bp.alpha;
+    pair_table[base + 3] = noble ? 1 : 0;
   }
 }
 
 const HH = BOND_TABLE['H-H'];
 const OO = BOND_TABLE['O-O'];
 
-const W = 2000, H_DIM = 1200;
-const OO_HALF = 60, H2_DIST = 240, H2_LEN = 74;
+const W = 2000,
+  H_DIM = 1200;
+const OO_HALF = 60,
+  H2_DIST = 240,
+  H2_LEN = 74;
 const CLUSTER_HALF = OO_HALF + H2_DIST + H2_LEN;
 const COL = 2 * CLUSTER_HALF + 300;
 const ROW = 400;
@@ -46,8 +52,18 @@ let idx = 0;
 function atom(sym, x, y, z = 0) {
   const elIdx = EL_ORDER.indexOf(sym);
   const el = ELEMENTS[sym];
-  atoms.push({ x, y, z, vx: 0, vy: 0, vz: 0,
-    mass: el.defaultMass, charge: 0, el_idx: elIdx, symbol: sym });
+  atoms.push({
+    x,
+    y,
+    z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    mass: el.defaultMass,
+    charge: 0,
+    el_idx: elIdx,
+    symbol: sym,
+  });
   return idx++;
 }
 function bond(i, j, bp) {
@@ -55,12 +71,13 @@ function bond(i, j, bp) {
 }
 
 // 4-cluster 2×2 grid. z-spread ±80pm for 3D collision geometry.
-const cx = W * 0.5, cy = H_DIM * 0.5;
+const cx = W * 0.5,
+  cy = H_DIM * 0.5;
 const positions = [
-  [cx - COL/2, cy - ROW/2],
-  [cx + COL/2, cy - ROW/2],
-  [cx - COL/2, cy + ROW/2],
-  [cx + COL/2, cy + ROW/2],
+  [cx - COL / 2, cy - ROW / 2],
+  [cx + COL / 2, cy - ROW / 2],
+  [cx - COL / 2, cy + ROW / 2],
+  [cx + COL / 2, cy + ROW / 2],
 ];
 const zOffsets = [-60, 60, 40, -40]; // pm — clusters at different z planes
 
@@ -72,11 +89,11 @@ for (let ci = 0; ci < 4; ci++) {
   const oR = atom('O', ox + OO_HALF, oy, oz);
   bond(oL, oR, OO);
 
-  const hLA = atom('H', ox - OO_HALF - H2_DIST,          oy, oz + 20);
+  const hLA = atom('H', ox - OO_HALF - H2_DIST, oy, oz + 20);
   const hLB = atom('H', ox - OO_HALF - H2_DIST - H2_LEN, oy, oz + 20);
   bond(hLA, hLB, HH);
 
-  const hRA = atom('H', ox + OO_HALF + H2_DIST,          oy, oz - 20);
+  const hRA = atom('H', ox + OO_HALF + H2_DIST, oy, oz - 20);
   const hRB = atom('H', ox + OO_HALF + H2_DIST + H2_LEN, oy, oz - 20);
   bond(hRA, hRB, HH);
 }

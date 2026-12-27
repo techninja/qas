@@ -1,0 +1,29 @@
+/* app-toolbar Audio toggle: the armed face (canvas-first-ui task 32.1;
+   Req 42.7; toolbarAudio.js). While the stored Audio_Arm waits for the
+   first gesture, the toggle shows the audio-on glyph dimmed, not pressed,
+   with an amber badge on the glyph's top-right corner, on the row and in
+   the "more" menu alike. Its name reads "Audio armed, starts on your first
+   touch" and its Toolbar_Label "Armed". The badge does not move, so
+   Reduced_Motion needs no rule. */
+app-toolbar .tb-btn[data-armed] {
+  & app-icon {
+    position: relative;
+  }
+
+  & app-icon .icon {
+    opacity: 0.5;
+  }
+
+  & app-icon::after {
+    position: absolute;
+    top: -3px;
+    right: -4px;
+    width: 8px;
+    height: 8px;
+    box-sizing: border-box;
+    border: 1.5px solid rgb(2 6 23);
+    border-radius: 50%;
+    background: rgb(251 191 36);
+    content: '';
+  }
+}

@@ -1,0 +1,3 @@
+block,cell,i_block,i_scene,i_preset,i_seed,i_bath,i_gamma,i_morse,i_spark,i_photon,i_frames,scene,preset,seed,bath,gamma,morse,spark,photon,frames,ke_ratio_final,ke_ratio_mean,t_final_k,t_mean_k,p_mean_bar,etot0_kj,etot_final_kj,etot_drift_max,frame_ms_mean,frame_ms_p95,spark_fired,state_hash,overflow,status,error,bonds.H-H,bonds.O-O,products
+cli,0,0,0,0,0,0,0,0,0,0,0,knallgas,baseline,11,298.0,0.005,1.0,,,5,0.11375191193182387,0.07722175263628664,,,,,,,,,false,7bce1ad9936fe6d3,0,ok,,8,4,H2:8;O2:4
+cli,1,0,0,0,1,0,0,0,0,0,0,knallgas,baseline,12,298.0,0.005,1.0,,,5,0.10331877946765157,0.07548284085932999,,,,,,,,,false,86ce8a60e935e5fc,0,ok,,8,4,H2:8;O2:4

@@ -1,0 +1,1827 @@
+{
+  "pbtResults": {
+    "3.25 Write the parity property test in `scripts/parity/experiments.test.js`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795530496408
+    },
+    "5.10 Re-enable the rigid-motion property tests": {
+      "status": "passed",
+      "lastRunTimestamp": 1795554014448
+    },
+    "5.20 Write the inactive-models regression test in `wasm-kernel/tests/inactive_models.rs`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795569157059
+    }
+  },
+  "executionHistory": {
+    "1.1 Reproduce and confirm the R1 root cause": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458445747
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458462790
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795459025555
+      }
+    ],
+    "1.2 Implement `scripts/toolchain/wasmTools.js` and use it in `scripts/build-wasm.js`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458445786
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795459033292
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795460540444
+      }
+    ],
+    "1.3 Write node tests for the toolchain resolution": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458445821
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795460548822
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795461353436
+      }
+    ],
+    "1.4 Capture start-of-feature hashes": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458445854
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458463738
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795459025774
+      }
+    ],
+    "1.5 Write the start-of-feature regression test in `wasm-kernel/tests/start_hashes.rs`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458445891
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795459034348
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795460541274
+      }
+    ],
+    "1.6 Implement Random_Streams in `wasm-kernel/src/physics/rng.rs`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458445942
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795459034949
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795460542338
+      }
+    ],
+    "1.8 Extend the Reference_Dataset schema and validator": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458445975
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458464740
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795459027241
+      }
+    ],
+    "1.10 Implement the Rate_Estimator in `scripts/validate/rates/estimator.js`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446004
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458465305
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795459027492
+      }
+    ],
+    "1.12 Add `--phase` and timing rows to the Fidelity_Tool": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446037
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795461361355
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795465521246
+      }
+    ],
+    "1.14 Add the `traj:<stride>` Matrix_Row detail item": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446073
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795460549806
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795461354108
+      }
+    ],
+    "1.15 Implement the metrics modules": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446109
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795460550808
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795461354985
+      }
+    ],
+    "1.17 Implement the Path_Profile CLI mode": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446136
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795461361781
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795465521530
+      }
+    ],
+    "1.19 Add the `Photolysis` and `ThermalPulse` ignition kinds": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446167
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795460551146
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795461355899
+      }
+    ],
+    "1.20 Scaffold the Validation_Suite phase test files": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446193
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795465526244
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795465796984
+      }
+    ],
+    "2. Checkpoint - Setup complete": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446220
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795465797534
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795466721808
+      }
+    ],
+    "3.1 Add the Phase A Reference_Dataset entries": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446258
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795466727774
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795470270105
+      }
+    ],
+    "3.2 Add T27 and the Path_Profile barrier checks": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446298
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795470275501
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795471389070
+      }
+    ],
+    "3.3 Implement the `leps-oh` candidate preset": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446330
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795470276213
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795471389192
+      }
+    ],
+    "3.4 Add `knallgas_3d_ign` and choose its ignition": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446367
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795471396598
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795472808445
+      }
+    ],
+    "3.5 Fold decision for `leps-oh`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446393
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795472813133
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795473203171
+      }
+    ],
+    "3.6 Add `methane_burn_3d` and T28": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446420
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795473210837
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795474252811
+      }
+    ],
+    "3.7 Add `h2_cl2` and T29": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446445
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795474252912
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795474973821
+      }
+    ],
+    "3.8 Add `neutralization_3d`, T30, and the T18 report": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446476
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795474973898
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795484124158
+      }
+    ],
+    "3.9 Add `nacl_dissolve_3d` and T31": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446502
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795484128545
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795486280723
+      }
+    ],
+    "3.10 Add `caf2_precipitate`, `caf2_control`, and T32": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446529
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795486280854
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795487641957
+      }
+    ],
+    "3.11 Add `peroxide_hot_3d` and T33": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446558
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795487642057
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795488154685
+      }
+    ],
+    "3.12 Add `ozone` and T34": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446586
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795488155648
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795489098899
+      }
+    ],
+    "3.13 Add `ammonia_gas`, `n2_h2`, T35, and T36": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446612
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795489099524
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795489755787
+      }
+    ],
+    "3.14 Add `argon_liquid`, `argon_phase`, T37, and T38": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446650
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795489756513
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795493551754
+      }
+    ],
+    "3.15 Diagnose G36": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446685
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795489761588
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795493552719
+      }
+    ],
+    "3.16 Add T39, T40, T41 and `water_vapor`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446711
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795493557701
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795494475150
+      }
+    ],
+    "3.17 Add the spin–orbit and REF2 Reference_Dataset entries": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446740
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795494479744
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795494804001
+      }
+    ],
+    "3.18 Implement the `so-quench` preset and the Path_Profile spin–orbit columns": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446766
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795494804681
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795497590795
+      }
+    ],
+    "3.21 Add T66": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446795
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795497595675
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795497847591
+      }
+    ],
+    "3.22 Fold decision for `so-quench`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446825
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795497848335
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795503215842
+      }
+    ],
+    "3.23 Verify the Phase A experiments in the Lab_Drawer": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446850
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795503222287
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795528900713
+      }
+    ],
+    "3.24 Drive the Sim_Worker path for the Phase A experiments": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446876
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795503222624
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795528901522
+      }
+    ],
+    "3.25 Write the parity property test in `scripts/parity/experiments.test.js`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446903
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795528907463
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795530660998
+      }
+    ],
+    "3.26 Update the Phase A documentation": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446929
+      },
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795528908911
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795530682481
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795531004158
+      }
+    ],
+    "4. Checkpoint - Phase A experiments": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458446972
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795531548856
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795541360822
+      }
+    ],
+    "5.1 Implement the `g15-lj` preset": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447021
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795541789867
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795543997619
+      }
+    ],
+    "5.3 Implement the `g17-excl` preset": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447046
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544002692
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544011964
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795547274903
+      }
+    ],
+    "5.5 Implement the `g18-cells` preset": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447072
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544002778
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795547280222
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795549607273
+      }
+    ],
+    "5.7 Implement the `g19-bo-dyn` preset": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447101
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544002814
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795549610991
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795551985097
+      }
+    ],
+    "5.9 Diagnose and fix G37": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447130
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544002859
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795551989227
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795553923297
+      }
+    ],
+    "5.10 Re-enable the rigid-motion property tests": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447161
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544002910
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795553928936
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795557677276
+      }
+    ],
+    "5.11 Implement the Electrostatics_Solver pair kernels and `coul-dsf`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447193
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003010
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795553929018
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795557677357
+      }
+    ],
+    "5.12 Implement Ewald summation and `coul-ewald`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447223
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003073
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795557691783
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795561707134
+      }
+    ],
+    "5.16 Implement the Charge_Model in `wasm-kernel/src/physics/qeq.rs`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447249
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003119
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795561711312
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795568902339
+      }
+    ],
+    "5.20 Write the inactive-models regression test in `wasm-kernel/tests/inactive_models.rs`": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447278
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003169
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795568910799
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795569176329
+      }
+    ],
+    "5.21 Extend allocation coverage for electrostatics": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447308
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003204
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795731852340
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795745992589
+      }
+    ],
+    "5.22 Add `--relax`, molecule scenes, dipole output, T42, and T44": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447337
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003285
+      },
+      {
+        "executionId": "5cc27449-00e8-45f8-985e-cd88b1b3dd95",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795677189999
+      },
+      {
+        "executionId": "5cc27449-00e8-45f8-985e-cd88b1b3dd95",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795719929450
+      }
+    ],
+    "5.23 Add `nacl_crystal` and T43": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447367
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003345
+      },
+      {
+        "executionId": "5cc27449-00e8-45f8-985e-cd88b1b3dd95",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795719935239
+      },
+      {
+        "executionId": "8f209689-4687-46a7-8632-7b9cf5e03672",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795720283404
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795720860826
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795731845134
+      }
+    ],
+    "5.24 Add T45, T67, `oil_water` with T46, and `nh3_hcl` with T47": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447394
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003413
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795731852779
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795745993524
+      }
+    ],
+    "5.25 Add T48 with per-phase timing fractions": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447424
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003476
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795746004292
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795757469854
+      }
+    ],
+    "5.26 Show charges and dipoles in the Sandbox_UI": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447451
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003509
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795746004423
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795757470074
+      }
+    ],
+    "5.27 Fold decisions for the Phase B presets": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447479
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003564
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795757804868
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795816894806
+      }
+    ],
+    "5.28 Document the electrostatics and re-run deferred Phase A tests": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447506
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003611
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795816915731
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795826292513
+      }
+    ],
+    "6. Checkpoint - Phase B polarity": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447534
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003965
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972801126
+      }
+    ],
+    "7.1 Replace `MAX_ATOMS` with a scene-load Atom_Capacity": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447561
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004098
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972801206
+      }
+    ],
+    "7.2 Build the Nuclide_Table and Element_Table sources and generators": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447590
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004279
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972801276
+      }
+    ],
+    "7.5 Expand the element set to 24 indices": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447621
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004365
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972801366
+      }
+    ],
+    "7.6 Implement the Atom_Composition model": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447648
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004409
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972801453
+      }
+    ],
+    "7.8 Implement the Energy_Ledger": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447675
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004445
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972801547
+      }
+    ],
+    "7.9 Implement the Composition_API": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447706
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004500
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972801602
+      }
+    ],
+    "7.10 Extend the inactive-models test to composition code paths": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447731
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004577
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972801654
+      }
+    ],
+    "7.13 Implement electron transfer and `harpoon_nacl` with T52": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447760
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004621
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972801742
+      }
+    ],
+    "7.15 Implement the Decay_Engine": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447788
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004653
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972801893
+      }
+    ],
+    "7.19 Implement Particle_Transport": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447817
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004733
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802057
+      }
+    ],
+    "7.22 Add the composition experiments T49, T50, T51, and T53": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447845
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004808
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802143
+      }
+    ],
+    "7.23 Expose composition and decay in the browser": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447873
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004865
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802226
+      }
+    ],
+    "7.25 Extend parity to composition and decay": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447900
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544004949
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802291
+      }
+    ],
+    "7.26 Allocation coverage, fold decisions, and documentation for Phase C": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447927
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005031
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802363
+      }
+    ],
+    "8. Checkpoint - Phase C composition": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447959
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005092
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802448
+      }
+    ],
+    "9.1 Add ZPE reporting to the pair profile": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458447988
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005121
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802526
+      }
+    ],
+    "9.3 Add T56 and evaluate the `hh-de` preset": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458448021
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005155
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802606
+      }
+    ],
+    "9.4 Implement the Feynman–Hibbs Tunneling_Model": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458448051
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005188
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802685
+      }
+    ],
+    "9.5 Extend the regression and ledger tests to tunneling": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458448080
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005219
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802793
+      }
+    ],
+    "9.7 Implement the rare-event rate tooling": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458448115
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005300
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802871
+      }
+    ],
+    "9.8 Add the KIE experiment T57": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458448151
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005342
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972802958
+      }
+    ],
+    "9.9 Add the low-temperature exchange experiment T58": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458448180
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005430
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972803072
+      }
+    ],
+    "9.10 Add the Secondary_Target_Test T65 for H + H₂ against quantum theory": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458448211
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005529
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972803162
+      }
+    ],
+    "9.11 Fold decisions and documentation for Phase D": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458448241
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005586
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972803297
+      }
+    ],
+    "10. Checkpoint - Phase D quantum effects": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458448271
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005710
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972803470
+      }
+    ],
+    "12. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795458448301
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544005747
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972803547
+      }
+    ],
+    "1. Setup, build toolchain, and shared infrastructure": [
+      {
+        "executionId": "9877aac0-f18b-4cd6-b512-e154ae961eeb",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795465797019
+      }
+    ],
+    "3. Phase A: experiment coverage": [
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795531004346
+      }
+    ],
+    "5.30 B-LEPS: smooth LEPS gate and conservative barrier surface (G38, G44)": [
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003679
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795816907372
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795816915577
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795826299108
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795867359206
+      }
+    ],
+    "5.31 B-HB: hydrogen-bond cohesion in water (G39, G40)": [
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003763
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795867359463
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795899182610
+      }
+    ],
+    "5.32 B-VAL: π valence, formed-fragment angles, N≡N, and per-element θ₀ (G41, G42, G43, G45)": [
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795544003815
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795899185645
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795939208436
+      }
+    ],
+    "5.33.1 Implement the split-charge model in `wasm-kernel/src/physics/sqe.rs`": [
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795573844124
+      },
+      {
+        "executionId": "025b1e9b-e008-4f79-bbba-a99e5fde52db",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795573854457
+      },
+      {
+        "executionId": "3cf66372-ffb2-4248-a2f1-872ed59a184e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795583165609
+      },
+      {
+        "executionId": "e7fd4c37-7585-4887-a61d-8f935862e55e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795585977920
+      },
+      {
+        "executionId": "5cc27449-00e8-45f8-985e-cd88b1b3dd95",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795635778647
+      },
+      {
+        "executionId": "5cc27449-00e8-45f8-985e-cd88b1b3dd95",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795644289833
+      },
+      {
+        "executionId": "5cc27449-00e8-45f8-985e-cd88b1b3dd95",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795650603526
+      },
+      {
+        "executionId": "5cc27449-00e8-45f8-985e-cd88b1b3dd95",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795657098256
+      }
+    ],
+    "5.33 Split-charge Charge_Model (SQE), replaces plain QEq (maintainer decision 2026-11-24, design D6)": [
+      {
+        "executionId": "5cc27449-00e8-45f8-985e-cd88b1b3dd95",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795644289981
+      }
+    ],
+    "5.34.1 Implement EEQBC in `wasm-kernel/src/physics/eeqbc.rs`": [
+      {
+        "executionId": "5cc27449-00e8-45f8-985e-cd88b1b3dd95",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795657111150
+      },
+      {
+        "executionId": "5cc27449-00e8-45f8-985e-cd88b1b3dd95",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795677181736
+      }
+    ],
+    "5.34.5 Bench the per-frame cost of `eeqbc-dsf` against `sqe-dsf` and `baseline`": [
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795757478242
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795757791352
+      }
+    ],
+    "5.34 EEQBC bond-capacitor Charge_Model, cutoff CG port (maintainer decision 2026-11-24, design D6, Component 9)": [
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795757791415
+      }
+    ],
+    "5. Phase B: polarity and electrostatics": [
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795939208636
+      }
+    ],
+    "5.35 B-LEPS2: conservative reactive entrance channel (G38, follow-up of 5.30)": [
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972800529
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796001965426
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796021388629
+      }
+    ],
+    "5.36 Restore T24 `knallgas` and T5 on every seed": [
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972800655
+      }
+    ],
+    "5.37 Scope the `hb-intermol` small-bond-order overcoordination force to the damped H···O pairs": [
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972800726
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795979503807
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796001965130
+      }
+    ],
+    "5.38 Fix the T30 OH⁻ identification and the Property 3 preset generator": [
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972800798
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972808440
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795979502235
+      }
+    ],
+    "5.39 Gate T44 on R_OO": [
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972800916
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795972809410
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1795979503367
+      }
+    ],
+    "5.40 Redefine the reaction Target/Gate tests for a conservative surface": [
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796046119727
+      },
+      {
+        "executionId": "54f5cbe4-efee-4987-bc0b-4dfbf204fd66",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796046125142
+      },
+      {
+        "executionId": "d49975db-2b7c-421c-8334-4531eb8d9f48",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796059640495
+      },
+      {
+        "executionId": "64bb32af-6e0c-4631-aa22-36e4e860699a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796091886602
+      },
+      {
+        "executionId": "64bb32af-6e0c-4631-aa22-36e4e860699a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796099367424
+      }
+    ]
+  }
+}

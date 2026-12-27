@@ -1,0 +1,9 @@
+
+── Summary ──────────────────────────────────────────
+  gamma        = 0.005 fs⁻¹  (τ = 200.0 fs)
+  verdict      = STABLE
+  spikes       = none
+  final bonds  = 12 / 12
+  final KE     = 1.33×
+  bond types   = OH:0 OO:4 HH:8
+  reaction     = INCOMPLETE

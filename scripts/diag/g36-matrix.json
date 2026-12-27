@@ -1,0 +1,40 @@
+{
+  "name": "diag-g36",
+  "blocks": [
+    {
+      "id": "off-one",
+      "axes": {
+        "scene": ["water_liquid"],
+        "preset": [
+          "baseline",
+          "baseline-pre-wf3",
+          "diag-g36-no-taper",
+          "diag-g36-no-cons",
+          "diag-g36-no-oclin",
+          "diag-g36-no-ooblend",
+          "diag-g36-no-hoh",
+          "diag-g36-no-hode"
+        ],
+        "seed": ["+0..+1"],
+        "frames": [2000]
+      },
+      "detail": ["traj:50"]
+    },
+    {
+      "id": "add-one",
+      "axes": {
+        "scene": ["water_liquid"],
+        "preset": [
+          "conservative-bo",
+          "morse-taper",
+          "overcoord-linear",
+          "taper-oc-linear",
+          "water-fix-2"
+        ],
+        "seed": ["+0..+1"],
+        "frames": [2000]
+      },
+      "detail": ["traj:50"]
+    }
+  ]
+}

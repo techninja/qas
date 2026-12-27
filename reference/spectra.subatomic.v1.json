@@ -1,0 +1,1156 @@
+{
+  "title": "QAS Spectral_Table v1 (subatomic-expansion Requirement 7.2)",
+  "description": "Hydrogen is computed from the Rydberg formula. Each other kernel Element_Table element keeps the two strongest numeric-intensity neutral lines in the visible interval 380-780 nm and the two strongest neutral lines overall from its NIST Handbook strong-line page, deduplicated.",
+  "sources": {
+    "rydberg": {
+      "citation": "Rydberg formula for neutral hydrogen; hydrogen wavelengths are computed from 1/lambda = R_H (1/n_low^2 - 1/n_high^2)",
+      "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/hydrogentable3.htm",
+      "constant_m_inv": "1.0967758e7"
+    },
+    "nist_asd": {
+      "citation": "J. E. Sansonetti and W. C. Martin, Handbook of Basic Atomic Spectroscopic Data, J. Phys. Chem. Ref. Data 34, 1559-2259 (2005), neutral-atom strong-line tables",
+      "doi": "10.1063/1.1800011",
+      "url": "https://physics.nist.gov/PhysRefData/Handbook/periodictable.htm",
+      "wavelength_uncertainty": "The Handbook strong-line tables do not state wavelength uncertainties; each line retains its underlying reference id.",
+      "files": [
+        {
+          "symbol": "He",
+          "file": "nist-asd-strong-helium-He-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/heliumtable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "e516e11a4515c7518cf5cfbb6aaca95aed33e2aba99747f35a368810fe946d11"
+        },
+        {
+          "symbol": "Li",
+          "file": "nist-asd-strong-lithium-Li-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/lithiumtable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "f9e5eb4207f6ea965188da8d8a7cd2aee4f6ec8353208cd06dfe8ad27a844d84"
+        },
+        {
+          "symbol": "Be",
+          "file": "nist-asd-strong-beryllium-Be-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/berylliumtable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "c74570de9874d2787195a8f1e61e87060c6157163ebec7e10bcd6e53d0278f50"
+        },
+        {
+          "symbol": "B",
+          "file": "nist-asd-strong-boron-B-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/borontable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "972e275e341fc445811995732767be2c4b44d4cc2857e71ea6bf47b744c304fd"
+        },
+        {
+          "symbol": "C",
+          "file": "nist-asd-strong-carbon-C-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/carbontable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "8b47591073a88dda00cc2503e64b6aafff2fe086fade3b1c26e517224863edaa"
+        },
+        {
+          "symbol": "N",
+          "file": "nist-asd-strong-nitrogen-N-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/nitrogentable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "aecf381d27a304d7562ffbcb4a6aec5ea790f7c38be75b7a3f239b81b8f0629a"
+        },
+        {
+          "symbol": "O",
+          "file": "nist-asd-strong-oxygen-O-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/oxygentable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "ce55a47a066d8daf653daca50126cc86a1bc0b0abed11bbd56a92923645b8e64"
+        },
+        {
+          "symbol": "F",
+          "file": "nist-asd-strong-fluorine-F-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/fluorinetable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "fd15a8c1d99a19c49958e147aa38b0d5eae206b723ee24fb8b204442a4cd2f88"
+        },
+        {
+          "symbol": "Ne",
+          "file": "nist-asd-strong-neon-Ne-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/neontable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "5f1ada37afe63e003210164b15b8623f8d40636f92536379ff8b57a6420aa438"
+        },
+        {
+          "symbol": "Na",
+          "file": "nist-asd-strong-sodium-Na-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/sodiumtable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "07d3ae7704402a7254ea3bd11a7f116fb3316ef42ed59bdeec29063614067f63"
+        },
+        {
+          "symbol": "Mg",
+          "file": "nist-asd-strong-magnesium-Mg-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/magnesiumtable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "6fe5449b5bbd621fa5faaba9c4f478965261e67a967bdd6c0843150eb659cd7a"
+        },
+        {
+          "symbol": "P",
+          "file": "nist-asd-strong-phosphorus-P-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/phosphorustable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "172184919bd0c07a69074b295bae9a69afdd13598cd7445e1c339f8735f6db24"
+        },
+        {
+          "symbol": "S",
+          "file": "nist-asd-strong-sulfur-S-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/sulfurtable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "fd04284d98bf6eb01f0d16ac3fe852afb5a762f3ee626369fdfbf4c3c53058d9"
+        },
+        {
+          "symbol": "Cl",
+          "file": "nist-asd-strong-chlorine-Cl-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/chlorinetable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "2268efb9e1993971a710e92507deeba619c0832302e5e6a0e8d24053c9201b20"
+        },
+        {
+          "symbol": "Ar",
+          "file": "nist-asd-strong-argon-Ar-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/argontable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "7a62df1f66f754710ada0e9883bc86978997a424ea6f17254fbcadf26e343b72"
+        },
+        {
+          "symbol": "K",
+          "file": "nist-asd-strong-potassium-K-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/potassiumtable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "6fdbdf96813806bcb9543dc94c96bef17ba05b3f0b6af753bb01b1f3fd153739"
+        },
+        {
+          "symbol": "Ca",
+          "file": "nist-asd-strong-calcium-Ca-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/calciumtable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "5049e51871c5d279e2becb8dee2741e56219a88fd1201a2afb3a627cf8c4f10b"
+        },
+        {
+          "symbol": "Fe",
+          "file": "nist-asd-strong-iron-Fe-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/irontable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "fa297304fe99ccc842df6b2e945f5dc27a92c9da1030b2d5d3966437cd8cef24"
+        },
+        {
+          "symbol": "Br",
+          "file": "nist-asd-strong-bromine-Br-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/brominetable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "43df1a9fd4c8a4baf7864a30f724653b329067de148ef018ee545290b5da5144"
+        },
+        {
+          "symbol": "I",
+          "file": "nist-asd-strong-iodine-I-I.html",
+          "url": "https://physics.nist.gov/PhysRefData/Handbook/Tables/iodinetable2_a.htm",
+          "retrieved": "2026-12-19",
+          "sha256": "078dc1877a10d76c5ec56c653c87a2f349f5433a19492bed65093d322d3ef4c1"
+        }
+      ]
+    }
+  },
+  "selection": {
+    "spectra": "neutral atoms (I)",
+    "visible_nm": [
+      380,
+      780
+    ],
+    "strongest_visible": 2,
+    "strongest_overall": 2
+  },
+  "counts": {
+    "elements": 21,
+    "tabulated_elements": 20,
+    "lines": 68
+  },
+  "elements": [
+    {
+      "z": 1,
+      "symbol": "H",
+      "rydberg": true,
+      "source": "rydberg",
+      "used_by": [
+        "Excitation_Engine",
+        "knallgas"
+      ],
+      "lines": []
+    },
+    {
+      "z": 2,
+      "symbol": "He",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "584.33436A",
+          "wavelength_nm": "58.433436",
+          "wavelength_angstrom": "584.33436",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M02",
+          "source": "nist_asd"
+        },
+        {
+          "id": "3888.6489A",
+          "wavelength_nm": "388.86489",
+          "wavelength_angstrom": "3888.6489",
+          "rel_intensity": "0.3",
+          "intensity": "300",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M02",
+          "source": "nist_asd"
+        },
+        {
+          "id": "5875.6148A",
+          "wavelength_nm": "587.56148",
+          "wavelength_angstrom": "5875.6148",
+          "rel_intensity": "0.5",
+          "intensity": "500",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M02",
+          "source": "nist_asd"
+        },
+        {
+          "id": "10830.3398A",
+          "wavelength_nm": "1083.03398",
+          "wavelength_angstrom": "10830.3398",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M02",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 3,
+      "symbol": "Li",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "6707.775A",
+          "wavelength_nm": "670.7775",
+          "wavelength_angstrom": "6707.775",
+          "rel_intensity": "0.5",
+          "intensity": "500",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "REB95",
+          "source": "nist_asd"
+        },
+        {
+          "id": "6707.926A",
+          "wavelength_nm": "670.7926",
+          "wavelength_angstrom": "6707.926",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "REB95",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 4,
+      "symbol": "Be",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "2348.610A",
+          "wavelength_nm": "234.8610",
+          "wavelength_angstrom": "2348.610",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KM97",
+          "source": "nist_asd"
+        },
+        {
+          "id": "2350.829A",
+          "wavelength_nm": "235.0829",
+          "wavelength_angstrom": "2350.829",
+          "rel_intensity": "0.3",
+          "intensity": "300",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KM97",
+          "source": "nist_asd"
+        },
+        {
+          "id": "3813.454A",
+          "wavelength_nm": "381.3454",
+          "wavelength_angstrom": "3813.454",
+          "rel_intensity": "0.015",
+          "intensity": "15",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KM97",
+          "source": "nist_asd"
+        },
+        {
+          "id": "4572.664A",
+          "wavelength_nm": "457.2664",
+          "wavelength_angstrom": "4572.664",
+          "rel_intensity": "0.012",
+          "intensity": "12",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KM97",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 5,
+      "symbol": "B",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "1825.894A",
+          "wavelength_nm": "182.5894",
+          "wavelength_angstrom": "1825.894",
+          "rel_intensity": "0.8",
+          "intensity": "800",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "EL01",
+          "source": "nist_asd"
+        },
+        {
+          "id": "1826.400A",
+          "wavelength_nm": "182.6400",
+          "wavelength_angstrom": "1826.400",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "EL01",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 6,
+      "symbol": "C",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "1277.5497A",
+          "wavelength_nm": "127.75497",
+          "wavelength_angstrom": "1277.5497",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KE74",
+          "source": "nist_asd"
+        },
+        {
+          "id": "1657.008A",
+          "wavelength_nm": "165.7008",
+          "wavelength_angstrom": "1657.008",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KE74",
+          "source": "nist_asd"
+        },
+        {
+          "id": "5380.34A",
+          "wavelength_nm": "538.034",
+          "wavelength_angstrom": "5380.34",
+          "rel_intensity": "0.15",
+          "intensity": "150",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "J66",
+          "source": "nist_asd"
+        },
+        {
+          "id": "6013.22A",
+          "wavelength_nm": "601.322",
+          "wavelength_angstrom": "6013.22",
+          "rel_intensity": "0.15",
+          "intensity": "150",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "J66",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 7,
+      "symbol": "N",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "1199.550A",
+          "wavelength_nm": "119.9550",
+          "wavelength_angstrom": "1199.550",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M75a",
+          "source": "nist_asd"
+        },
+        {
+          "id": "1200.223A",
+          "wavelength_nm": "120.0223",
+          "wavelength_angstrom": "1200.223",
+          "rel_intensity": "0.7",
+          "intensity": "700",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M75a",
+          "source": "nist_asd"
+        },
+        {
+          "id": "7442.29A",
+          "wavelength_nm": "744.229",
+          "wavelength_angstrom": "7442.29",
+          "rel_intensity": "0.2",
+          "intensity": "200",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M75a",
+          "source": "nist_asd"
+        },
+        {
+          "id": "7468.31A",
+          "wavelength_nm": "746.831",
+          "wavelength_angstrom": "7468.31",
+          "rel_intensity": "0.2",
+          "intensity": "200",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M75a",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 8,
+      "symbol": "O",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine",
+        "knallgas"
+      ],
+      "lines": [
+        {
+          "id": "1302.168A",
+          "wavelength_nm": "130.2168",
+          "wavelength_angstrom": "1302.168",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M75b",
+          "source": "nist_asd"
+        },
+        {
+          "id": "1304.858A",
+          "wavelength_nm": "130.4858",
+          "wavelength_angstrom": "1304.858",
+          "rel_intensity": "0.7",
+          "intensity": "700",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M75b",
+          "source": "nist_asd"
+        },
+        {
+          "id": "7771.94A",
+          "wavelength_nm": "777.194",
+          "wavelength_angstrom": "7771.94",
+          "rel_intensity": "0.3",
+          "intensity": "300",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M75b",
+          "source": "nist_asd"
+        },
+        {
+          "id": "7774.17A",
+          "wavelength_nm": "777.417",
+          "wavelength_angstrom": "7774.17",
+          "rel_intensity": "0.25",
+          "intensity": "250",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "M75b",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 9,
+      "symbol": "F",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "954.826A",
+          "wavelength_nm": "95.4826",
+          "wavelength_angstrom": "954.826",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "L49",
+          "source": "nist_asd"
+        },
+        {
+          "id": "955.546A",
+          "wavelength_nm": "95.5546",
+          "wavelength_angstrom": "955.546",
+          "rel_intensity": "0.8",
+          "intensity": "800",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "L49",
+          "source": "nist_asd"
+        },
+        {
+          "id": "6856.030A",
+          "wavelength_nm": "685.6030",
+          "wavelength_angstrom": "6856.030",
+          "rel_intensity": "0.5",
+          "intensity": "500",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "L49",
+          "source": "nist_asd"
+        },
+        {
+          "id": "7037.469A",
+          "wavelength_nm": "703.7469",
+          "wavelength_angstrom": "7037.469",
+          "rel_intensity": "0.5",
+          "intensity": "500",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "L49",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 10,
+      "symbol": "Ne",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "735.8962A",
+          "wavelength_nm": "73.58962",
+          "wavelength_angstrom": "735.8962",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "SS04",
+          "source": "nist_asd"
+        },
+        {
+          "id": "6929.4673A",
+          "wavelength_nm": "692.94673",
+          "wavelength_angstrom": "6929.4673",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "SS04",
+          "source": "nist_asd"
+        },
+        {
+          "id": "7032.4131A",
+          "wavelength_nm": "703.24131",
+          "wavelength_angstrom": "7032.4131",
+          "rel_intensity": "0.8",
+          "intensity": "800",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "SS04",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 11,
+      "symbol": "Na",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine",
+        "flame_test"
+      ],
+      "lines": [
+        {
+          "id": "5889.950A",
+          "wavelength_nm": "588.9950",
+          "wavelength_angstrom": "5889.950",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "R56",
+          "source": "nist_asd"
+        },
+        {
+          "id": "5895.924A",
+          "wavelength_nm": "589.5924",
+          "wavelength_angstrom": "5895.924",
+          "rel_intensity": "0.5",
+          "intensity": "500",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "R56",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 12,
+      "symbol": "Mg",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "2852.1251A",
+          "wavelength_nm": "285.21251",
+          "wavelength_angstrom": "2852.1251",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "PTW98",
+          "source": "nist_asd"
+        },
+        {
+          "id": "3838.292A",
+          "wavelength_nm": "383.8292",
+          "wavelength_angstrom": "3838.292",
+          "rel_intensity": "0.08",
+          "intensity": "80",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KM91a",
+          "source": "nist_asd"
+        },
+        {
+          "id": "5183.604A",
+          "wavelength_nm": "518.3604",
+          "wavelength_angstrom": "5183.604",
+          "rel_intensity": "0.07",
+          "intensity": "70",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KM91a",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 15,
+      "symbol": "P",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "1679.695A",
+          "wavelength_nm": "167.9695",
+          "wavelength_angstrom": "1679.695",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "S80",
+          "source": "nist_asd"
+        },
+        {
+          "id": "1774.951A",
+          "wavelength_nm": "177.4951",
+          "wavelength_angstrom": "1774.951",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "S80",
+          "source": "nist_asd"
+        },
+        {
+          "id": "6199.024A",
+          "wavelength_nm": "619.9024",
+          "wavelength_angstrom": "6199.024",
+          "rel_intensity": "0.06",
+          "intensity": "60",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "S80",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 16,
+      "symbol": "S",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "1425.030A",
+          "wavelength_nm": "142.5030",
+          "wavelength_angstrom": "1425.030",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KM93",
+          "source": "nist_asd"
+        },
+        {
+          "id": "1473.995A",
+          "wavelength_nm": "147.3995",
+          "wavelength_angstrom": "1473.995",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KM93",
+          "source": "nist_asd"
+        },
+        {
+          "id": "4694.13A",
+          "wavelength_nm": "469.413",
+          "wavelength_angstrom": "4694.13",
+          "rel_intensity": "0.04",
+          "intensity": "40",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KM93",
+          "source": "nist_asd"
+        },
+        {
+          "id": "6757.16A",
+          "wavelength_nm": "675.716",
+          "wavelength_angstrom": "6757.16",
+          "rel_intensity": "0.04",
+          "intensity": "40",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KM93",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 17,
+      "symbol": "Cl",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "1347.240A",
+          "wavelength_nm": "134.7240",
+          "wavelength_angstrom": "1347.240",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "RK69",
+          "source": "nist_asd"
+        },
+        {
+          "id": "1351.657A",
+          "wavelength_nm": "135.1657",
+          "wavelength_angstrom": "1351.657",
+          "rel_intensity": "0.5",
+          "intensity": "500",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "RK69",
+          "source": "nist_asd"
+        },
+        {
+          "id": "7547.072A",
+          "wavelength_nm": "754.7072",
+          "wavelength_angstrom": "7547.072",
+          "rel_intensity": "0.06",
+          "intensity": "60",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "RK69",
+          "source": "nist_asd"
+        },
+        {
+          "id": "7744.970A",
+          "wavelength_nm": "774.4970",
+          "wavelength_angstrom": "7744.970",
+          "rel_intensity": "0.05",
+          "intensity": "50",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "RK69",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 18,
+      "symbol": "Ar",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "1048.21987A",
+          "wavelength_nm": "104.821987",
+          "wavelength_angstrom": "1048.21987",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "VHU99",
+          "source": "nist_asd"
+        },
+        {
+          "id": "7503.869A",
+          "wavelength_nm": "750.3869",
+          "wavelength_angstrom": "7503.869",
+          "rel_intensity": "0.6",
+          "intensity": "600",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "N73",
+          "source": "nist_asd"
+        },
+        {
+          "id": "7635.106A",
+          "wavelength_nm": "763.5106",
+          "wavelength_angstrom": "7635.106",
+          "rel_intensity": "0.7",
+          "intensity": "700",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "N73",
+          "source": "nist_asd"
+        },
+        {
+          "id": "8115.311A",
+          "wavelength_nm": "811.5311",
+          "wavelength_angstrom": "8115.311",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "N73",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 19,
+      "symbol": "K",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "7664.8991A",
+          "wavelength_nm": "766.48991",
+          "wavelength_angstrom": "7664.8991",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "E99",
+          "source": "nist_asd"
+        },
+        {
+          "id": "7698.9645A",
+          "wavelength_nm": "769.89645",
+          "wavelength_angstrom": "7698.9645",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "E99",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 20,
+      "symbol": "Ca",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "4226.727A",
+          "wavelength_nm": "422.6727",
+          "wavelength_angstrom": "4226.727",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "R68",
+          "source": "nist_asd"
+        },
+        {
+          "id": "6439.073A",
+          "wavelength_nm": "643.9073",
+          "wavelength_angstrom": "6439.073",
+          "rel_intensity": "0.7",
+          "intensity": "700",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "R68",
+          "source": "nist_asd"
+        },
+        {
+          "id": "19309.20A",
+          "wavelength_nm": "1930.920",
+          "wavelength_angstrom": "19309.20",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "R68",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 26,
+      "symbol": "Fe",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "2483.2708A",
+          "wavelength_nm": "248.32708",
+          "wavelength_angstrom": "2483.2708",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "NJLT94",
+          "source": "nist_asd"
+        },
+        {
+          "id": "3734.8638A",
+          "wavelength_nm": "373.48638",
+          "wavelength_angstrom": "3734.8638",
+          "rel_intensity": "0.7",
+          "intensity": "700",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "NJLT94",
+          "source": "nist_asd"
+        },
+        {
+          "id": "3820.4253A",
+          "wavelength_nm": "382.04253",
+          "wavelength_angstrom": "3820.4253",
+          "rel_intensity": "0.5",
+          "intensity": "500",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "NJLT94",
+          "source": "nist_asd"
+        },
+        {
+          "id": "3859.9114A",
+          "wavelength_nm": "385.99114",
+          "wavelength_angstrom": "3859.9114",
+          "rel_intensity": "0.5",
+          "intensity": "500",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "NJLT94",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 35,
+      "symbol": "Br",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "1633.40A",
+          "wavelength_nm": "163.340",
+          "wavelength_angstrom": "1633.40",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "T63",
+          "source": "nist_asd"
+        },
+        {
+          "id": "6350.73A",
+          "wavelength_nm": "635.073",
+          "wavelength_angstrom": "6350.73",
+          "rel_intensity": "0.8",
+          "intensity": "800",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "T63",
+          "source": "nist_asd"
+        },
+        {
+          "id": "6559.80A",
+          "wavelength_nm": "655.980",
+          "wavelength_angstrom": "6559.80",
+          "rel_intensity": "0.7",
+          "intensity": "700",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "T63",
+          "source": "nist_asd"
+        },
+        {
+          "id": "8272.44A",
+          "wavelength_nm": "827.244",
+          "wavelength_angstrom": "8272.44",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "T63",
+          "source": "nist_asd"
+        }
+      ]
+    },
+    {
+      "z": 53,
+      "symbol": "I",
+      "rydberg": false,
+      "source": "nist_asd",
+      "used_by": [
+        "Excitation_Engine"
+      ],
+      "lines": [
+        {
+          "id": "1518.05A",
+          "wavelength_nm": "151.805",
+          "wavelength_angstrom": "1518.05",
+          "rel_intensity": "0.2",
+          "intensity": "200",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KC59",
+          "source": "nist_asd"
+        },
+        {
+          "id": "1830.38A",
+          "wavelength_nm": "183.038",
+          "wavelength_angstrom": "1830.38",
+          "rel_intensity": "1",
+          "intensity": "1000",
+          "medium": "vacuum",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KC59",
+          "source": "nist_asd"
+        },
+        {
+          "id": "5119.29A",
+          "wavelength_nm": "511.929",
+          "wavelength_angstrom": "5119.29",
+          "rel_intensity": "0.13",
+          "intensity": "130",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KC59",
+          "source": "nist_asd"
+        },
+        {
+          "id": "6619.66A",
+          "wavelength_nm": "661.966",
+          "wavelength_angstrom": "6619.66",
+          "rel_intensity": "0.07",
+          "intensity": "70",
+          "medium": "air",
+          "wavelength_uncertainty_nm": null,
+          "line_ref": "KC59",
+          "source": "nist_asd"
+        }
+      ]
+    }
+  ]
+}

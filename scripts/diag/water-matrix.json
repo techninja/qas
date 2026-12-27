@@ -1,0 +1,51 @@
+{
+  "name": "diag-water",
+  "blocks": [
+    {
+      "id": "main",
+      "axes": {
+        "scene": ["knallgas"],
+        "preset": ["baseline", "legacy-40a8639", "conservative-bo", "overcoord-inner"],
+        "gamma": [0.005, 0.05, 0.3],
+        "bath": [298, 1000],
+        "spark": [10, "off"],
+        "seed": ["+0..+5"],
+        "frames": [3010]
+      }
+    },
+    {
+      "id": "gapfix",
+      "axes": {
+        "scene": ["knallgas"],
+        "preset": ["noble-wall", "backstop-r0half", "uff-geometric", "bt-h-h"],
+        "gamma": [0.005, 0.3],
+        "spark": [10],
+        "seed": ["+0..+5"],
+        "frames": [3010]
+      }
+    },
+    {
+      "id": "photon",
+      "axes": {
+        "scene": ["knallgas"],
+        "preset": ["baseline"],
+        "gamma": [0.005, 0.05, 0.3],
+        "spark": [10],
+        "photon": [150, 300, 450, 1000],
+        "seed": ["+0..+5"],
+        "frames": [3010]
+      }
+    },
+    {
+      "id": "long",
+      "axes": {
+        "scene": ["knallgas"],
+        "preset": ["baseline"],
+        "gamma": [0.05, 0.3],
+        "spark": [10],
+        "seed": ["+0..+5"],
+        "frames": [10010]
+      }
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+# Electron affinities of the elements Z = 1-118:
+# C. Ning and Y. Lu, "Electron Affinities of Atoms and Structures of Atomic Negative Ions",
+# J. Phys. Chem. Ref. Data 51, 021502 (2022), doi:10.1063/5.0080243.
+# Transcribed by hand for subatomic-expansion task 3.17, because the paper has no
+# machine-readable form, from the authors' copy
+# https://info.phys.tsinghua.edu.cn/henucl/ning/148.pdf (retrieved 2026-12-12, SHA-256
+# 5504c5ac167a70ec591b4292ee1563b241c1743240309a32af330536fbec9c8d). Read twice: once from
+# the text layer (pdftotext -layout) and once against the page images at 220 dpi; check.js
+# also requires the cm-1 and eV columns of each row to agree (1 eV/hc = 8065.543937 cm-1).
+# where: "Table 3" = recommended values Z 1-92; "Table 2" = the theoretical values for
+# Z 93-103 (Ref. 157, Md Ref. 173); "Sec. 7" = the theoretical values the Conclusions quote
+# for Rg, Nh, Fl, Mc, Lv, Ts and Og. The paper gives none for Rf-Ds and Cn: "unlisted".
+# ea_ev and ea_cm are as printed, digit-group spaces removed; "<0" = no bound anion,
+# "<0.005" = an upper limit; the parenthesis is the uncertainty in the last digits.
+# status: bound, unbound (the paper lists no bound state of the anion) or unlisted.
+z,symbol,status,ea_ev,ea_cm,method,refs,where
+1,H,bound,0.754203832(4),6083.064145(30),Calc.,3 and 82,Table 3
+2,He,unbound,<0,<0,Calc.; SE,3,Table 3
+3,Li,bound,0.618049(22),4984.90(17),LPT,198,Table 3
+4,Be,unbound,<0,<0,"Calc., SE",3,Table 3
+5,B,bound,0.279723(26),2256.12(20),LPT,199,Table 3
+6,C,bound,1.2621226(12),10179.705(10),LPM,7,Table 3
+7,N,unbound,<0,<0,"DEA, Calc.",3,Table 3
+8,O,bound,1.4611136(9),11784.676(7),LPM,29,Table 3
+9,F,bound,3.4011898(24),27432.446(19),LPT/LPM,200/201,Table 3
+10,Ne,unbound,<0,<0,"Calc., SE",3,Table 3
+11,Na,bound,0.547926(25),4419.32(20),LPT,3,Table 3
+12,Mg,unbound,<0,<0,Calc.; e− scatt.,3,Table 3
+13,Al,bound,0.43283(5),3491.0(4),LPT,202,Table 3
+14,Si,bound,1.3895212(7),11207.244(6),LPM,29,Table 3
+15,P,bound,0.746609(9),6021.81(8),LPM,203,Table 3
+16,S,bound,2.0771042(6),16752.9753(41),LPM,63,Table 3
+17,Cl,bound,3.612725(28),29138.59(22),LPT,204,Table 3
+18,Ar,unbound,<0,<0,"Calc., SE",3,Table 3
+19,K,bound,0.501459(13),4044.54(10),LPT,205,Table 3
+20,Ca,bound,0.02455(10),198.0(9),LPT,24,Table 3
+21,Sc,bound,0.179380(22),1446.80(18),SEVI,206,Table 3
+22,Ti,bound,0.07554(5),609.29(34),SEVI,48,Table 3
+23,V,bound,0.52766(20),4255.9(16),SEVI,207,Table 3
+24,Cr,bound,0.675928(27),5451.73(21),SEVI,206,Table 3
+25,Mn,unbound,<0,<0,Calc./AMS,3/90,Table 3
+26,Fe,bound,0.153236(34),1235.93(28),SEVI,208,Table 3
+27,Co,bound,0.662255(47),5341.45(37),SEVI,209,Table 3
+28,Ni,bound,1.157368(58),9334.80(46),SEVI,206,Table 3
+29,Cu,bound,1.23578(4),9967.2(3),LPT,140,Table 3
+30,Zn,unbound,<0,<0,e− scatt./AMS,3/90,Table 3
+31,Ga,bound,0.301166(15),2429.07(12),SEVI,65,Table 3
+32,Ge,bound,1.2326764(12),9942.206(10),LPM,210,Table 3
+33,As,bound,0.8048(2),6491.1(17),LPT,113,Table 3
+34,Se,bound,2.0206047(11),16297.276(9),LPM,211,Table 3
+35,Br,bound,3.363588(3),27129.170(15),LPT,200,Table 3
+36,Kr,unbound,<0,<0,SE,3,Table 3
+37,Rb,bound,0.485916(21),3919.18(16),LPT,212,Table 3
+38,Sr,bound,0.05206(6),419.9(5),LPT,213,Table 3
+39,Y,bound,0.31129(21),2510.7(17),SEVI,206,Table 3
+40,Zr,bound,0.433283(89),3494.67(72),SEVI,214,Table 3
+41,Nb,bound,0.91740(7),7399.35(51),SEVI,37,Table 3
+42,Mo,bound,0.74723(8),6026.85(58),SEVI,206,Table 3
+43,Tc,bound,0.636,5130,"Calc., SE",132,Table 3
+44,Ru,bound,1.046270(20),8438.74(16),SEVI,206,Table 3
+45,Rh,bound,1.14289(20),9218.0(15),LPT,137,Table 3
+46,Pd,bound,0.56214(12),4534.0(10),LPT,137,Table 3
+47,Ag,bound,1.30447(2),10521.3(2),LPT,140,Table 3
+48,Cd,unbound,<0,<0,e− scatt./AMS,3/90,Table 3
+49,In,bound,0.38392(6),3096.5(5),LPT,114,Table 3
+50,Sn,bound,1.112070(2),8969.447(13),LPM,215,Table 3
+51,Sb,bound,1.047401(19),8447.86(15),LPT,46,Table 3
+52,Te,bound,1.970875(7),15896.18(5),LPT,216,Table 3
+53,I,bound,3.0590465(36),24672.874(29),LPM,62,Table 3
+54,Xe,unbound,<0,<0,SE,3,Table 3
+55,Cs,bound,0.471626(25),3803.92(20),LPT,"3, 217, and 218",Table 3
+56,Ba,bound,0.14462(6),1166.4(5),LPT,89,Table 3
+57,La,bound,0.557546(20),4496.91(17),SEVI,79 and 80,Table 3
+58,Ce,bound,0.600160(26),4840.62(21),SEVI,69,Table 3
+59,Pr,bound,0.10923(46),881.0(37),SEVI,150,Table 3
+60,Nd,bound,0.09748(31),786.3(26),SEVI,150,Table 3
+61,Pm,bound,0.154,1242,Calc.,155,Table 3
+62,Sm,bound,0.130,1049,Calc.,155,Table 3
+63,Eu,bound,0.116(13),936(105),VMI,168,Table 3
+64,Gd,bound,0.212(30),1712(240),SEVI,206,Table 3
+65,Tb,bound,0.13131(80),1059.1(64),SEVI,150,Table 3
+66,Dy,bound,0.015(3),125(24),AMS,90,Table 3
+67,Ho,bound,<0.005,<40,AMS,90,Table 3
+68,Er,bound,<0.005,<40,AMS,90,Table 3
+69,Tm,bound,0.032(7),258(56),AMS,90,Table 3
+70,Yb,unbound,<0.0036,<0,AMS/Calc.,172/155,Table 3
+71,Lu,bound,0.23882(62),1926.2(50),SEVI,163,Table 3
+72,Hf,bound,0.1780(6),1436(5),SEVI,68,Table 3
+73,Ta,bound,0.328859(22),2652.43(18),SEVI,206,Table 3
+74,W,bound,0.816500(82),6585.52(66),SEVI,206,Table 3
+75,Re,bound,0.060396(63),487.13(51),SEVI,129,Table 3
+76,Os,bound,1.077661(24),8691.92(19),SEVI,206,Table 3
+77,Ir,bound,1.564057(11),12614.97(9),SEVI,139,Table 3
+78,Pt,bound,2.12510(5),17140.1(4),LPT,138,Table 3
+79,Au,bound,2.30861(3),18620.2(2),LPT,3,Table 3
+80,Hg,unbound,<0,<0,e− scatt./AMS,3/90,Table 3
+81,Tl,bound,0.320053(19),2581.40(15),LPT,118,Table 3
+82,Pb,bound,0.356721(2),2877.149(15),LPM,116,Table 3
+83,Bi,bound,0.942362(13),7600.66(10),LPT,219,Table 3
+84,Po,bound,1.483(26),11965(210),Calc.,124,Table 3
+85,At,bound,2.41578(7),19484.6(6),LPT,119,Table 3
+86,Rn,unbound,<0,<0,SE,3,Table 3
+87,Fr,bound,0.491(5),3960(41),Calc.,126,Table 3
+88,Ra,bound,0.17,1371,AMS,90,Table 3
+89,Ac,bound,0.491,3960,Calc.,157,Table 3
+90,Th,bound,0.607690(60),4901.35(48),SEVI,165,Table 3
+91,Pa,bound,0.384,3097,Calc.,157,Table 3
+92,U,bound,0.31497(9),2540.4(7),SEVI,64,Table 3
+93,Np,bound,0.313,,Calc.,157,Table 2
+94,Pu,bound,0.085,,Calc.,157,Table 2
+95,Am,bound,0.076,,Calc.,157,Table 2
+96,Cm,bound,0.321,,Calc.,157,Table 2
+97,Bk,bound,0.031,,Calc.,157,Table 2
+98,Cf,bound,0.018,,Calc.,157,Table 2
+99,Es,bound,0.002,,Calc.,157,Table 2
+100,Fm,unbound,<0,,Calc.,157,Table 2
+101,Md,bound,0.169,,Calc.,173,Table 2
+102,No,unbound,<0,,Calc.,157,Table 2
+103,Lr,bound,0.465,,Calc.,157,Table 2
+104,Rf,unlisted,,,,,
+105,Db,unlisted,,,,,
+106,Sg,unlisted,,,,,
+107,Bh,unlisted,,,,,
+108,Hs,unlisted,,,,,
+109,Mt,unlisted,,,,,
+110,Ds,unlisted,,,,,
+111,Rg,bound,1.565,,Calc.,194,Sec. 7
+112,Cn,unlisted,,,,,
+113,Nh,bound,0.68,,Calc.,196,Sec. 7
+114,Fl,unbound,,,Calc.,197,Sec. 7
+115,Mc,bound,0.313,,Calc.,122,Sec. 7
+116,Lv,bound,0.776,,Calc.,122,Sec. 7
+117,Ts,bound,1.602,,Calc.,122,Sec. 7
+118,Og,bound,0.095,,Calc.,"174-177, 195",Sec. 7

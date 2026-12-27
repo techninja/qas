@@ -1,0 +1,412 @@
+{
+  "item": "uff-geometric",
+  "canonicalItem": "g1",
+  "baseline": "baseline",
+  "candidate": "uff-geometric",
+  "generated": "2026-11-22T05:51:55.732Z",
+  "referenceVersion": "realism.v1",
+  "referenceIds": [
+    "h2o.r_oh",
+    "h2o.theta_hoh",
+    "water.rdf_oo_peak",
+    "water.self_diffusion",
+    "ar2.r_e",
+    "ar2.well_depth"
+  ],
+  "unmeasured": [],
+  "metrics": [
+    {
+      "id": "h2o.r_oh",
+      "ref": "h2o.r_oh",
+      "refValue": 95.78,
+      "unit": "pm",
+      "uncertainty": 0.05,
+      "note": "",
+      "baseValue": 97.6505943264424,
+      "candValue": 125.17702466907676,
+      "base": 0.019530114078538326,
+      "cand": 0.30692237073581913,
+      "missing": []
+    },
+    {
+      "id": "h2o.theta_hoh",
+      "ref": "h2o.theta_hoh",
+      "refValue": 104.48,
+      "unit": "deg",
+      "uncertainty": 0.1,
+      "note": "",
+      "baseValue": 112.25153885503694,
+      "candValue": 90.66690347618768,
+      "base": 0.07438302885755108,
+      "cand": 0.13220804482975038,
+      "missing": []
+    },
+    {
+      "id": "water.rdf_oo_peak",
+      "ref": "water.rdf_oo_peak",
+      "refValue": 280,
+      "unit": "pm",
+      "uncertainty": 2,
+      "note": "",
+      "baseValue": 272.5,
+      "candValue": 122.5,
+      "base": 0.026785714285714284,
+      "cand": 0.5625,
+      "missing": []
+    },
+    {
+      "id": "water.self_diffusion",
+      "ref": "water.self_diffusion",
+      "refValue": 2.299e-9,
+      "unit": "m^2/s",
+      "uncertainty": 2e-11,
+      "note": "",
+      "baseValue": 1.7850497579303223e-9,
+      "candValue": 9.769416021352726e-9,
+      "base": 0.2235538243017302,
+      "cand": 3.249419757004231,
+      "missing": []
+    },
+    {
+      "id": "ar2.r_e",
+      "ref": "ar2.r_e",
+      "refValue": 375.7,
+      "unit": "pm",
+      "uncertainty": 0.5,
+      "note": "",
+      "baseValue": 435,
+      "candValue": 535,
+      "base": 0.15783870109129627,
+      "cand": 0.424008517434123,
+      "missing": []
+    },
+    {
+      "id": "ar2.well_depth",
+      "ref": "ar2.well_depth",
+      "refValue": 1.191,
+      "unit": "kJ/mol",
+      "uncertainty": 0.01,
+      "note": "",
+      "baseValue": 0.14610858918672293,
+      "candValue": 0.5893755844279254,
+      "base": 0.8773227630674031,
+      "cand": 0.5051422464920862,
+      "missing": []
+    }
+  ],
+  "score": {
+    "base": 0.2299023576137055,
+    "cand": 0.863366822749335
+  },
+  "realismGain": false,
+  "baselineTests": {
+    "base": "10/11",
+    "cand": "6/11",
+    "required": [],
+    "failing": [
+      "T1",
+      "T3",
+      "T4",
+      "T5",
+      "T10"
+    ],
+    "unapproved": [
+      "T1",
+      "T3",
+      "T4",
+      "T5",
+      "T10"
+    ],
+    "missing": [],
+    "knownFailures": [],
+    "approvedUpdates": [],
+    "results": {
+      "base": {
+        "T1": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.67 break=false",
+          "expected": "bonds=30 ke<2 break=false"
+        },
+        "T2": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.41",
+          "expected": "bonds>=25 ke<4"
+        },
+        "T3": {
+          "pass": true,
+          "metric": "first_break=1500K",
+          "expected": "1500–3500K"
+        },
+        "T4": {
+          "pass": true,
+          "metric": "bonds=12 break=false",
+          "expected": "bonds=12 break=false"
+        },
+        "T5": {
+          "pass": false,
+          "metric": "oh=3 oo=3 hh=0",
+          "expected": "oh>=4 oo<=2"
+        },
+        "T7": {
+          "pass": true,
+          "metric": "mean=106.0° σ=22.8°",
+          "expected": "100–109° σ<25°"
+        },
+        "T8": {
+          "pass": true,
+          "metric": "H=0.89× O=1.10×",
+          "expected": "0.7–1.5× each"
+        },
+        "T9": {
+          "pass": true,
+          "metric": "HF=2 FF=0",
+          "expected": "HF>=2 FF<=2"
+        },
+        "T10": {
+          "pass": true,
+          "metric": "mean=108.6° σ=17.6°",
+          "expected": "105–114° σ<25°"
+        },
+        "T11": {
+          "pass": true,
+          "metric": "OO=6 HO=12",
+          "expected": "OO=6 HO>=9 at 220K"
+        },
+        "T6": {
+          "pass": true,
+          "metric": "ar_bonds=0",
+          "expected": "ar_bonds=== 0"
+        }
+      },
+      "cand": {
+        "T1": {
+          "pass": false,
+          "metric": "bonds=30 ke=3.99 break=false",
+          "expected": "bonds=30 ke<2 break=false"
+        },
+        "T2": {
+          "pass": true,
+          "metric": "bonds=29 ke=1.77",
+          "expected": "bonds>=25 ke<4"
+        },
+        "T3": {
+          "pass": false,
+          "metric": "first_break=500K",
+          "expected": "1500–3500K"
+        },
+        "T4": {
+          "pass": false,
+          "metric": "bonds=12 break=true",
+          "expected": "bonds=12 break=false"
+        },
+        "T5": {
+          "pass": false,
+          "metric": "oh=2 oo=4 hh=2",
+          "expected": "oh>=4 oo<=2"
+        },
+        "T7": {
+          "pass": true,
+          "metric": "mean=104.8° σ=18.6°",
+          "expected": "100–109° σ<25°"
+        },
+        "T8": {
+          "pass": true,
+          "metric": "H=1.18× O=0.99×",
+          "expected": "0.7–1.5× each"
+        },
+        "T9": {
+          "pass": true,
+          "metric": "HF=2 FF=0",
+          "expected": "HF>=2 FF<=2"
+        },
+        "T10": {
+          "pass": false,
+          "metric": "mean=86.4° σ=20.0°",
+          "expected": "105–114° σ<25°"
+        },
+        "T11": {
+          "pass": true,
+          "metric": "OO=6 HO=12",
+          "expected": "OO=6 HO>=9 at 220K"
+        },
+        "T6": {
+          "pass": true,
+          "metric": "ar_bonds=0",
+          "expected": "ar_bonds=== 0"
+        }
+      }
+    }
+  },
+  "failingDetails": [
+    {
+      "test": "T1",
+      "oldThreshold": {
+        "expected": "bonds=30 ke<2 break=false",
+        "records": [
+          {
+            "key": "ke_ratio",
+            "direction": "max",
+            "value": 2
+          }
+        ]
+      },
+      "measured": "bonds=30 ke=3.99 break=false",
+      "reference": {
+        "id": "bond.H-O.D",
+        "value": 487.09,
+        "unit": "kJ/mol",
+        "uncertainty": 1,
+        "kind": "D_e_mean",
+        "citation": "Ruscic & Bross, Active Thermochemical Tables (ATcT) v1.220, 0 K enthalpies of formation; harmonic ZPE from NIST CCCBDB (H2O)"
+      },
+      "suggestedUpdates": [
+        {
+          "key": "ke_ratio",
+          "old": 2,
+          "new": 3.99
+        }
+      ],
+      "approved": false,
+      "approvals": []
+    },
+    {
+      "test": "T3",
+      "oldThreshold": {
+        "expected": "1500–3500K",
+        "records": [
+          {
+            "key": "first_break_k.min",
+            "direction": "min",
+            "value": 1500
+          }
+        ]
+      },
+      "measured": "first_break=500K",
+      "reference": {
+        "id": "bond.H-O.D",
+        "value": 487.09,
+        "unit": "kJ/mol",
+        "uncertainty": 1,
+        "kind": "D_e_mean",
+        "citation": "Ruscic & Bross, Active Thermochemical Tables (ATcT) v1.220, 0 K enthalpies of formation; harmonic ZPE from NIST CCCBDB (H2O)"
+      },
+      "suggestedUpdates": [
+        {
+          "key": "first_break_k.min",
+          "old": 1500,
+          "new": 500
+        }
+      ],
+      "approved": false,
+      "approvals": []
+    },
+    {
+      "test": "T4",
+      "oldThreshold": {
+        "expected": "bonds=12 break=false",
+        "records": [
+          {
+            "key": "breaks",
+            "direction": "eq",
+            "value": 0
+          }
+        ]
+      },
+      "measured": "bonds=12 break=true",
+      "reference": {
+        "id": "bond.H-H.D",
+        "value": 458.39,
+        "unit": "kJ/mol",
+        "uncertainty": 0.4,
+        "kind": "D_e",
+        "citation": "Ruscic & Bross, Active Thermochemical Tables (ATcT) v1.220, 0 K enthalpies of formation; ω_e from Huber & Herzberg"
+      },
+      "suggestedUpdates": [
+        {
+          "key": "breaks",
+          "old": 0,
+          "new": 1
+        }
+      ],
+      "approved": false,
+      "approvals": []
+    },
+    {
+      "test": "T5",
+      "oldThreshold": {
+        "expected": "oh>=4 oo<=2",
+        "records": [
+          {
+            "key": "oh",
+            "direction": "min",
+            "value": 4
+          },
+          {
+            "key": "oo",
+            "direction": "max",
+            "value": 2
+          }
+        ]
+      },
+      "measured": "oh=2 oo=4 hh=2",
+      "reference": {
+        "id": "bond.H-O.D",
+        "value": 487.09,
+        "unit": "kJ/mol",
+        "uncertainty": 1,
+        "kind": "D_e_mean",
+        "citation": "Ruscic & Bross, Active Thermochemical Tables (ATcT) v1.220, 0 K enthalpies of formation; harmonic ZPE from NIST CCCBDB (H2O)"
+      },
+      "suggestedUpdates": [
+        {
+          "key": "oh",
+          "old": 4,
+          "new": 2
+        },
+        {
+          "key": "oo",
+          "old": 2,
+          "new": 4
+        }
+      ],
+      "approved": false,
+      "approvals": []
+    },
+    {
+      "test": "T10",
+      "oldThreshold": {
+        "expected": "105–114° σ<25°",
+        "records": [
+          {
+            "key": "mean_deg.min",
+            "direction": "min",
+            "value": 105
+          }
+        ]
+      },
+      "measured": "mean=86.4° σ=20.0°",
+      "reference": null,
+      "suggestedUpdates": [
+        {
+          "key": "mean_deg.min",
+          "old": 105,
+          "new": 86.4
+        }
+      ],
+      "approved": false,
+      "approvals": []
+    }
+  ],
+  "verdict": "keep-baseline",
+  "sweep": {
+    "cells": 294,
+    "jsonlPath": ".check/sweeps/fidelity-g1-20261122T055155Z.jsonl",
+    "matrixPath": ".check/sweeps/fidelity-g1-20261122T055155Z.matrix.json"
+  },
+  "method": [
+    "water: water_liquid bath 298 K, frames 300 and 900; O–H, H–O–H, g_OO pooled over both finals; D from MSD(O) between the finals over 600 frames (1.5 fs each).",
+    "Ar₂: argon_cluster at 150 K bath, 1000 frames, 128 seeds; r_e and well depth from w(r) = −RT ln g_ArAr(r) at the measured T (dilute gas, dr 10 pm, 3-bin pooling, first well with g − 1 > 3σ_Poisson).",
+    "Error = |sim − ref|/|ref| (absolute when ref = 0); a metric that cannot be measured counts as 100%.",
+    "Realism_Gain: score(cand) < score(base) and no metric error grows by more than 0.05. Accept: gain and every Baseline_Test (and required test) passes, counting approved Threshold_Updates."
+  ]
+}

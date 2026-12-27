@@ -1,0 +1,426 @@
+{
+  "title": "QAS Xray_Table v1 (subatomic-expansion Requirement 7.3)",
+  "description": "Selected K-alpha1 and K-beta1 characteristic energies from X-Ray Data Booklet Table 1-2. Coverage is the current kernel element set with both lines, plus copper for the X-ray-tube target. The source gives no uncertainties, so every line is explicitly flagged uncertainty_not_reported.",
+  "sources": {
+    "xray_data_booklet": {
+      "citation": "A. C. Thompson et al., X-Ray Data Booklet, 3rd ed., LBNL/PUB-490 Rev. 3 (2009), Table 1-2",
+      "url": "https://xdb.lbl.gov/Section1/Sec_1-2.html",
+      "table_url": "https://xdb.lbl.gov/Section1/Table_1-2.pdf",
+      "based_on": {
+        "citation": "J. A. Bearden, “X-Ray Wavelengths”, Rev. Mod. Phys. 39, 78 (1967)",
+        "doi": "10.1103/RevModPhys.39.78"
+      },
+      "energy_uncertainty": "Table 1-2 states no energy uncertainties; values retain the printed precision and carry uncertainty_not_reported.",
+      "file": "xray-data-booklet-table-1-2.pdf",
+      "retrieved": "2026-12-20",
+      "sha256": "7f7d412c1fc1b9ddaa5729b2987d597e58ef0ba435491d502deeb44de6868d81"
+    },
+    "moseley": {
+      "citation": "Moseley K-alpha trend, E approximately 10.2 eV times (Z - 1)^2",
+      "url": "https://hyperphysics.phy-astr.gsu.edu/hbasees/quantum/moseley.html",
+      "coefficient_ev": "10.2"
+    },
+    "transcription": {
+      "file": "scripts/tables/subatomic/data/xray-data-booklet-table-1-2.csv",
+      "sha256": "3791bfc163cb5374c858386fbc43ab577afdad7622344fce06ef53519978f6f8"
+    }
+  },
+  "selection": {
+    "lines": [
+      "Kalpha1",
+      "Kbeta1"
+    ],
+    "moseley_tolerance_relative": 0.05,
+    "uncertainty_policy": "null plus uncertainty_not_reported flag"
+  },
+  "counts": {
+    "elements": 12,
+    "lines": 24
+  },
+  "elements": [
+    {
+      "z": 11,
+      "symbol": "Na",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "1040.98",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "1071.1",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    },
+    {
+      "z": 12,
+      "symbol": "Mg",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "1253.60",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "1302.2",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    },
+    {
+      "z": 15,
+      "symbol": "P",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "2013.7",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "2139.1",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    },
+    {
+      "z": 16,
+      "symbol": "S",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "2307.84",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "2464.04",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    },
+    {
+      "z": 17,
+      "symbol": "Cl",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "2622.39",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "2815.6",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    },
+    {
+      "z": 18,
+      "symbol": "Ar",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "2957.70",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "3190.5",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    },
+    {
+      "z": 19,
+      "symbol": "K",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "3313.8",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "3589.6",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    },
+    {
+      "z": 20,
+      "symbol": "Ca",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "3691.68",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "4012.7",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    },
+    {
+      "z": 26,
+      "symbol": "Fe",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "6403.84",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "7057.98",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    },
+    {
+      "z": 29,
+      "symbol": "Cu",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "8047.78",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "8905.29",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    },
+    {
+      "z": 35,
+      "symbol": "Br",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "11924.2",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "13291.4",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    },
+    {
+      "z": 53,
+      "symbol": "I",
+      "used_by": [
+        "Xray_Engine",
+        "Moseley_validation"
+      ],
+      "lines": [
+        {
+          "id": "Kalpha1",
+          "family": "Kalpha",
+          "transition": "K-L3",
+          "energy_ev": "28612.0",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        },
+        {
+          "id": "Kbeta1",
+          "family": "Kbeta",
+          "transition": "K-M3",
+          "energy_ev": "32294.7",
+          "energy_uncertainty_ev": null,
+          "flags": [
+            "uncertainty_not_reported"
+          ],
+          "source": "xray_data_booklet"
+        }
+      ]
+    }
+  ]
+}

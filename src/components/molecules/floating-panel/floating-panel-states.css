@@ -1,0 +1,92 @@
+/* floating-panel states — the three Panel_States and the window resize grip
+   (Req 3.3, 3.4, 3.7, 3.8, 3.12); the base box is floating-panel.css.
+   bar: the Panel_Header only, one 44 px row; window: content-fit up to 40 %
+   of the layer height (or the grip-set height); docked: placed by
+   floatingPanelDock.js against the left or right edge. */
+floating-panel {
+  /* bar: one header row — handle, title, summary line, buttons. The head's
+     children and the body share the row; the body shows only its summary
+     and unmarked content, clipped to the row. */
+  & .fp[data-state='bar'] {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  & .fp[data-state='bar'] .fp-head {
+    display: contents;
+  }
+
+  & .fp[data-state='bar'] .fp-title {
+    flex: 0 1 auto;
+    padding-inline: 0.125rem 0.375rem;
+  }
+
+  & .fp[data-state='bar'] .fp-body {
+    display: flex;
+    flex: 1 1 0;
+    order: 1;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    height: 44px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  & .fp[data-state='bar'] :is([data-fp-to], [data-fp-close]) {
+    order: 2;
+  }
+
+  /* window and docked: content scrolls inside the panel. */
+  & .fp[data-state='window'] {
+    max-height: 40%;
+  }
+
+  & .fp:not([data-state='bar']) .fp-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 0.75rem 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  & .fp[data-dock='left'] {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  & .fp[data-dock='right'] {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  & .fp-grip {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: 14px;
+    margin-top: -0.375rem;
+    cursor: ns-resize;
+    touch-action: none;
+
+    &::before {
+      width: 2.5rem;
+      height: 4px;
+      border-radius: 2px;
+      background: rgb(71 85 105 / 70%);
+      content: '';
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  /* Content parts: [data-fp-summary] is the summary line shown only in `bar`,
+     [data-fp-detail] the full content shown only in `window` and `docked`. */
+  &[state='bar'] [data-fp-detail],
+  &:not([state='bar']) [data-fp-summary] {
+    display: none;
+  }
+}

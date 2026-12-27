@@ -4,7 +4,20 @@ src/icons.json
 data/db.json
 .env.local
 wasm-kernel/target/
+wasm-kernel/target-*/
 wasm-kernel/pkg/
-wasm-kernel/Cargo.lock
+# Check_Command output (report, history, sweeps)
+.check/
 # Generated scene geometry — never commit xyz output, only recipes in scenes.rs
 scenes/
+# Local env overrides (keep .env and examples tracked)
+.env.*
+!.env.example
+# OS / tooling noise
+.DS_Store
+*.log
+test-results/
+playwright-report/
+tmp/
+*.orig
+*.bak

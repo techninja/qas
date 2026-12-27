@@ -1,0 +1,606 @@
+{
+  "version": 1,
+  "description": "Golden qas_sim outputs. Run `target/release/qas_sim <argv>` from wasm-kernel/ and compare bytes. stdout = full stdout; final_atoms = stderr lines starting with \"A\\t\" whose second tab field equals that of the last such line; stderr = all stderr lines not starting with \"A\\t\", joined with \"\\n\".",
+  "cwd": "wasm-kernel",
+  "binary": "target/release/qas_sim",
+  "entries": [
+    {
+      "id": "single__h2_f2__seed-default__f100",
+      "kind": "single",
+      "argv": [
+        "h2_f2",
+        "100",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__h2_f2__seed-default__f100.stdout.tsv",
+        "final_atoms": "single__h2_f2__seed-default__f100.final_atoms.tsv",
+        "stderr": "single__h2_f2__seed-default__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__h2_f2__seed-default__f300",
+      "kind": "single",
+      "argv": [
+        "h2_f2",
+        "300",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__h2_f2__seed-default__f300.stdout.tsv",
+        "final_atoms": "single__h2_f2__seed-default__f300.final_atoms.tsv",
+        "stderr": "single__h2_f2__seed-default__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__h2_f2__seed-7__f100",
+      "kind": "single",
+      "argv": [
+        "h2_f2",
+        "100",
+        "--seed",
+        "7",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__h2_f2__seed-7__f100.stdout.tsv",
+        "final_atoms": "single__h2_f2__seed-7__f100.final_atoms.tsv",
+        "stderr": "single__h2_f2__seed-7__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__h2_f2__seed-7__f300",
+      "kind": "single",
+      "argv": [
+        "h2_f2",
+        "300",
+        "--seed",
+        "7",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__h2_f2__seed-7__f300.stdout.tsv",
+        "final_atoms": "single__h2_f2__seed-7__f300.final_atoms.tsv",
+        "stderr": "single__h2_f2__seed-7__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__h2_f2__seed-42__f100",
+      "kind": "single",
+      "argv": [
+        "h2_f2",
+        "100",
+        "--seed",
+        "42",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__h2_f2__seed-42__f100.stdout.tsv",
+        "final_atoms": "single__h2_f2__seed-42__f100.final_atoms.tsv",
+        "stderr": "single__h2_f2__seed-42__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__h2_f2__seed-42__f300",
+      "kind": "single",
+      "argv": [
+        "h2_f2",
+        "300",
+        "--seed",
+        "42",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__h2_f2__seed-42__f300.stdout.tsv",
+        "final_atoms": "single__h2_f2__seed-42__f300.final_atoms.tsv",
+        "stderr": "single__h2_f2__seed-42__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__knallgas__seed-default__f100",
+      "kind": "single",
+      "argv": [
+        "knallgas",
+        "100",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__knallgas__seed-default__f100.stdout.tsv",
+        "final_atoms": "single__knallgas__seed-default__f100.final_atoms.tsv",
+        "stderr": "single__knallgas__seed-default__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__knallgas__seed-default__f300",
+      "kind": "single",
+      "argv": [
+        "knallgas",
+        "300",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__knallgas__seed-default__f300.stdout.tsv",
+        "final_atoms": "single__knallgas__seed-default__f300.final_atoms.tsv",
+        "stderr": "single__knallgas__seed-default__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__knallgas__seed-7__f100",
+      "kind": "single",
+      "argv": [
+        "knallgas",
+        "100",
+        "--seed",
+        "7",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__knallgas__seed-7__f100.stdout.tsv",
+        "final_atoms": "single__knallgas__seed-7__f100.final_atoms.tsv",
+        "stderr": "single__knallgas__seed-7__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__knallgas__seed-7__f300",
+      "kind": "single",
+      "argv": [
+        "knallgas",
+        "300",
+        "--seed",
+        "7",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__knallgas__seed-7__f300.stdout.tsv",
+        "final_atoms": "single__knallgas__seed-7__f300.final_atoms.tsv",
+        "stderr": "single__knallgas__seed-7__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__knallgas__seed-42__f100",
+      "kind": "single",
+      "argv": [
+        "knallgas",
+        "100",
+        "--seed",
+        "42",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__knallgas__seed-42__f100.stdout.tsv",
+        "final_atoms": "single__knallgas__seed-42__f100.final_atoms.tsv",
+        "stderr": "single__knallgas__seed-42__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__knallgas__seed-42__f300",
+      "kind": "single",
+      "argv": [
+        "knallgas",
+        "300",
+        "--seed",
+        "42",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__knallgas__seed-42__f300.stdout.tsv",
+        "final_atoms": "single__knallgas__seed-42__f300.final_atoms.tsv",
+        "stderr": "single__knallgas__seed-42__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__methane_burn__seed-default__f100",
+      "kind": "single",
+      "argv": [
+        "methane_burn",
+        "100",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__methane_burn__seed-default__f100.stdout.tsv",
+        "final_atoms": "single__methane_burn__seed-default__f100.final_atoms.tsv",
+        "stderr": "single__methane_burn__seed-default__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__methane_burn__seed-default__f300",
+      "kind": "single",
+      "argv": [
+        "methane_burn",
+        "300",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__methane_burn__seed-default__f300.stdout.tsv",
+        "final_atoms": "single__methane_burn__seed-default__f300.final_atoms.tsv",
+        "stderr": "single__methane_burn__seed-default__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__methane_burn__seed-7__f100",
+      "kind": "single",
+      "argv": [
+        "methane_burn",
+        "100",
+        "--seed",
+        "7",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__methane_burn__seed-7__f100.stdout.tsv",
+        "final_atoms": "single__methane_burn__seed-7__f100.final_atoms.tsv",
+        "stderr": "single__methane_burn__seed-7__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__methane_burn__seed-7__f300",
+      "kind": "single",
+      "argv": [
+        "methane_burn",
+        "300",
+        "--seed",
+        "7",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__methane_burn__seed-7__f300.stdout.tsv",
+        "final_atoms": "single__methane_burn__seed-7__f300.final_atoms.tsv",
+        "stderr": "single__methane_burn__seed-7__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__methane_burn__seed-42__f100",
+      "kind": "single",
+      "argv": [
+        "methane_burn",
+        "100",
+        "--seed",
+        "42",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__methane_burn__seed-42__f100.stdout.tsv",
+        "final_atoms": "single__methane_burn__seed-42__f100.final_atoms.tsv",
+        "stderr": "single__methane_burn__seed-42__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__methane_burn__seed-42__f300",
+      "kind": "single",
+      "argv": [
+        "methane_burn",
+        "300",
+        "--seed",
+        "42",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__methane_burn__seed-42__f300.stdout.tsv",
+        "final_atoms": "single__methane_burn__seed-42__f300.final_atoms.tsv",
+        "stderr": "single__methane_burn__seed-42__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "spark__h2_f2__seed-default__f250",
+      "kind": "single",
+      "argv": [
+        "h2_f2",
+        "250",
+        "--spark",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "spark__h2_f2__seed-default__f250.stdout.tsv",
+        "final_atoms": "spark__h2_f2__seed-default__f250.final_atoms.tsv",
+        "stderr": "spark__h2_f2__seed-default__f250.stderr.txt"
+      }
+    },
+    {
+      "id": "spark__h2_f2__seed-7__f250",
+      "kind": "single",
+      "argv": [
+        "h2_f2",
+        "250",
+        "--seed",
+        "7",
+        "--spark",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "spark__h2_f2__seed-7__f250.stdout.tsv",
+        "final_atoms": "spark__h2_f2__seed-7__f250.final_atoms.tsv",
+        "stderr": "spark__h2_f2__seed-7__f250.stderr.txt"
+      }
+    },
+    {
+      "id": "spark__knallgas__seed-default__f250",
+      "kind": "single",
+      "argv": [
+        "knallgas",
+        "250",
+        "--spark",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "spark__knallgas__seed-default__f250.stdout.tsv",
+        "final_atoms": "spark__knallgas__seed-default__f250.final_atoms.tsv",
+        "stderr": "spark__knallgas__seed-default__f250.stderr.txt"
+      }
+    },
+    {
+      "id": "spark__knallgas__seed-7__f250",
+      "kind": "single",
+      "argv": [
+        "knallgas",
+        "250",
+        "--seed",
+        "7",
+        "--spark",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "spark__knallgas__seed-7__f250.stdout.tsv",
+        "final_atoms": "spark__knallgas__seed-7__f250.final_atoms.tsv",
+        "stderr": "spark__knallgas__seed-7__f250.stderr.txt"
+      }
+    },
+    {
+      "id": "spark__methane_burn__seed-default__f250",
+      "kind": "single",
+      "argv": [
+        "methane_burn",
+        "250",
+        "--spark",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "spark__methane_burn__seed-default__f250.stdout.tsv",
+        "final_atoms": "spark__methane_burn__seed-default__f250.final_atoms.tsv",
+        "stderr": "spark__methane_burn__seed-default__f250.stderr.txt"
+      }
+    },
+    {
+      "id": "spark__methane_burn__seed-7__f250",
+      "kind": "single",
+      "argv": [
+        "methane_burn",
+        "250",
+        "--seed",
+        "7",
+        "--spark",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "spark__methane_burn__seed-7__f250.stdout.tsv",
+        "final_atoms": "spark__methane_burn__seed-7__f250.final_atoms.tsv",
+        "stderr": "spark__methane_burn__seed-7__f250.stderr.txt"
+      }
+    },
+    {
+      "id": "single__hf_water__seed-default__f100",
+      "kind": "single",
+      "argv": [
+        "hf_water",
+        "100",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__hf_water__seed-default__f100.stdout.tsv",
+        "final_atoms": "single__hf_water__seed-default__f100.final_atoms.tsv",
+        "stderr": "single__hf_water__seed-default__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__hf_water__seed-default__f300",
+      "kind": "single",
+      "argv": [
+        "hf_water",
+        "300",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__hf_water__seed-default__f300.stdout.tsv",
+        "final_atoms": "single__hf_water__seed-default__f300.final_atoms.tsv",
+        "stderr": "single__hf_water__seed-default__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__nacl_water__seed-default__f100",
+      "kind": "single",
+      "argv": [
+        "nacl_water",
+        "100",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__nacl_water__seed-default__f100.stdout.tsv",
+        "final_atoms": "single__nacl_water__seed-default__f100.final_atoms.tsv",
+        "stderr": "single__nacl_water__seed-default__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__nacl_water__seed-default__f300",
+      "kind": "single",
+      "argv": [
+        "nacl_water",
+        "300",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__nacl_water__seed-default__f300.stdout.tsv",
+        "final_atoms": "single__nacl_water__seed-default__f300.final_atoms.tsv",
+        "stderr": "single__nacl_water__seed-default__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__isotope_ch4__seed-default__f100",
+      "kind": "single",
+      "argv": [
+        "isotope_ch4",
+        "100",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__isotope_ch4__seed-default__f100.stdout.tsv",
+        "final_atoms": "single__isotope_ch4__seed-default__f100.final_atoms.tsv",
+        "stderr": "single__isotope_ch4__seed-default__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__isotope_ch4__seed-default__f300",
+      "kind": "single",
+      "argv": [
+        "isotope_ch4",
+        "300",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__isotope_ch4__seed-default__f300.stdout.tsv",
+        "final_atoms": "single__isotope_ch4__seed-default__f300.final_atoms.tsv",
+        "stderr": "single__isotope_ch4__seed-default__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__neutralization__seed-default__f100",
+      "kind": "single",
+      "argv": [
+        "neutralization",
+        "100",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__neutralization__seed-default__f100.stdout.tsv",
+        "final_atoms": "single__neutralization__seed-default__f100.final_atoms.tsv",
+        "stderr": "single__neutralization__seed-default__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__neutralization__seed-default__f300",
+      "kind": "single",
+      "argv": [
+        "neutralization",
+        "300",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__neutralization__seed-default__f300.stdout.tsv",
+        "final_atoms": "single__neutralization__seed-default__f300.final_atoms.tsv",
+        "stderr": "single__neutralization__seed-default__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "single__sodium_water__seed-default__f100",
+      "kind": "single",
+      "argv": [
+        "sodium_water",
+        "100",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__sodium_water__seed-default__f100.stdout.tsv",
+        "final_atoms": "single__sodium_water__seed-default__f100.final_atoms.tsv",
+        "stderr": "single__sodium_water__seed-default__f100.stderr.txt"
+      }
+    },
+    {
+      "id": "single__sodium_water__seed-default__f300",
+      "kind": "single",
+      "argv": [
+        "sodium_water",
+        "300",
+        "--atoms",
+        "--reaction"
+      ],
+      "files": {
+        "stdout": "single__sodium_water__seed-default__f300.stdout.tsv",
+        "final_atoms": "single__sodium_water__seed-default__f300.final_atoms.tsv",
+        "stderr": "single__sodium_water__seed-default__f300.stderr.txt"
+      }
+    },
+    {
+      "id": "sweep__legacy_water__f200",
+      "kind": "legacy_sweep",
+      "argv": [
+        "tests/fixtures/legacy_water.json",
+        "200",
+        "--sweep"
+      ],
+      "files": {
+        "stdout": "sweep__legacy_water__f200.stdout.tsv",
+        "stderr": "sweep__legacy_water__f200.stderr.txt"
+      }
+    },
+    {
+      "id": "sweep-spark__legacy_knallgas__f200",
+      "kind": "legacy_sweep",
+      "argv": [
+        "tests/fixtures/legacy_knallgas.json",
+        "200",
+        "--sweep-spark"
+      ],
+      "files": {
+        "stdout": "sweep-spark__legacy_knallgas__f200.stdout.tsv",
+        "stderr": "sweep-spark__legacy_knallgas__f200.stderr.txt"
+      }
+    },
+    {
+      "id": "sweep-morse__legacy_knallgas__f200",
+      "kind": "legacy_sweep",
+      "argv": [
+        "tests/fixtures/legacy_knallgas.json",
+        "200",
+        "--sweep-morse"
+      ],
+      "files": {
+        "stdout": "sweep-morse__legacy_knallgas__f200.stdout.tsv",
+        "stderr": "sweep-morse__legacy_knallgas__f200.stderr.txt"
+      }
+    },
+    {
+      "id": "sweep-photon__legacy_knallgas__f200",
+      "kind": "legacy_sweep",
+      "argv": [
+        "tests/fixtures/legacy_knallgas.json",
+        "200",
+        "--sweep-photon"
+      ],
+      "files": {
+        "stdout": "sweep-photon__legacy_knallgas__f200.stdout.tsv",
+        "stderr": "sweep-photon__legacy_knallgas__f200.stderr.txt"
+      }
+    }
+  ]
+}

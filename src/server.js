@@ -12,19 +12,43 @@ const app = express();
 /** @type {Set<import('node:http').ServerResponse>} */
 const reloadClients = new Set();
 
+/** This server's start time: a page that sees a new one knows the server restarted. */
+const BOOT = Date.now();
+/** A comment this often keeps an HTTPS proxy from cutting the idle stream (~60-90 s). */
+const PING_MS = 25_000;
+
+// Live reload stream, read by src/utils/liveReload.js. X-Accel-Buffering asks
+// an nginx proxy not to buffer it.
 app.get('/_reload', (req, res) => {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
     Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
   });
   res.write(': connected\n\n');
+  res.write(`event: hello\ndata: ${JSON.stringify({ boot: BOOT })}\n\n`);
   reloadClients.add(res);
-  req.on('close', () => reloadClients.delete(res));
+  const ping = setInterval(() => res.write(': ping\n\n'), PING_MS);
+  req.on('close', () => {
+    clearInterval(ping);
+    reloadClients.delete(res);
+  });
 });
 
 watch('src', { recursive: true }, () => {
   for (const res of reloadClients) res.write('event: reload\ndata: {}\n\n');
+});
+
+// Cross-origin isolation, so the Sim_Worker can publish snapshots through a
+// SharedArrayBuffer (task 24.7). Google Fonts (the only cross-origin assets)
+// send `Cross-Origin-Resource-Policy: cross-origin`, so `require-corp` keeps
+// them loading; without isolation the worker falls back to postMessage.
+app.use((_req, res, next) => {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  next();
 });
 
 app.use(express.static('src'));

@@ -10,18 +10,20 @@ describe('app-button', () => {
     expect(btn.textContent).to.contain('Click me');
   });
 
-  it('applies variant class', async () => {
-    const el = await fixture(`<app-button label="Go" variant="danger"></app-button>`);
+  it('applies solid variant colour classes', async () => {
+    const el = await fixture(`<app-button label="Go" color="rose" variant="solid"></app-button>`);
     await new Promise((r) => requestAnimationFrame(r));
     const btn = el.querySelector('button');
-    expect(btn.classList.contains('btn-danger')).to.be.true;
+    expect(btn.classList.contains('bg-rose-600')).to.be.true;
   });
 
-  it('defaults to primary variant', async () => {
+  it('defaults to slate tint variant with a plain label (no slot)', async () => {
     const el = await fixture(`<app-button label="Go"></app-button>`);
     await new Promise((r) => requestAnimationFrame(r));
     const btn = el.querySelector('button');
-    expect(btn.classList.contains('btn-primary')).to.be.true;
+    expect(btn.classList.contains('bg-slate-900')).to.be.true;
+    expect(btn.querySelector('slot')).to.not.exist;
+    expect(btn.textContent.trim()).to.equal('Go');
   });
 
   it('reflects disabled attribute to button', async () => {

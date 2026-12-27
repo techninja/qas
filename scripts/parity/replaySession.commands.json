@@ -1,0 +1,78 @@
+[
+  {
+    "atFrame": 4,
+    "type": "trap",
+    "trapId": 0,
+    "slot": 0,
+    "k": 0.0004,
+    "cap": 0.03,
+    "tx": 323.4305611239074,
+    "ty": 194.5450922479131
+  },
+  {
+    "atFrame": 18,
+    "type": "trap",
+    "trapId": 3,
+    "slots": [2, 3],
+    "k": 0.05,
+    "cap": 1.5,
+    "tx": 1522.6346299364104,
+    "ty": 471.58119463713274
+  },
+  { "atFrame": 33, "type": "impulse", "slot": 5, "dvx": 18.5, "dvy": -11.25 },
+  {
+    "atFrame": 41,
+    "type": "trap",
+    "trapId": 0,
+    "slot": 0,
+    "k": 0.0004,
+    "cap": 0.03,
+    "tx": 338.4305611239074,
+    "ty": 214.5450922479131
+  },
+  { "atFrame": 57, "type": "trap", "trapId": 7, "slot": -1 },
+  {
+    "atFrame": 76,
+    "type": "trap",
+    "trapId": 0,
+    "slot": 0,
+    "k": 0.0004,
+    "cap": 0.03,
+    "tx": 303.4305611239074,
+    "ty": 259.5450922479131
+  },
+  {
+    "atFrame": 90,
+    "type": "trap",
+    "trapId": 3,
+    "slots": [2, 3],
+    "k": 0.05,
+    "cap": 1.5,
+    "tx": 772.6346299364104,
+    "ty": 521.5811946371327
+  },
+  { "atFrame": 122, "type": "trap", "trapId": 0, "slot": -1 },
+  { "atFrame": 140, "type": "impulse", "slots": [22, 23], "dvx": -4.5, "dvy": 7.75 },
+  { "atFrame": 161, "type": "trap", "trapId": 3, "slot": -1 },
+  {
+    "atFrame": 205,
+    "type": "trap",
+    "trapId": 11,
+    "slot": 5,
+    "k": 0.2,
+    "cap": 2,
+    "tx": 152.09341507429917,
+    "ty": 750.9861029003387
+  },
+  { "atFrame": 233, "type": "impulse", "slot": 5, "dvx": -9, "dvy": 3.5 },
+  {
+    "atFrame": 260,
+    "type": "trap",
+    "trapId": 11,
+    "slot": 5,
+    "k": 0.2,
+    "cap": 2,
+    "tx": 422.0934150742992,
+    "ty": 600.9861029003387
+  }
+]

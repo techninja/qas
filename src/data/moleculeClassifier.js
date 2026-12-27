@@ -5,6 +5,22 @@
 
 import { MOLECULE_BY_KEY } from '#data/moleculeCatalog.js';
 import { ELEMENTS } from '#data/elements.js';
+import { DISPLAY_ELEMENTS } from '#data/elementsDisplay.js';
+import { unsupportedElementOf } from '#data/elementsUnsupported.js';
+
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+/**
+ * The charge a lone ion's formula shows (subatomic-expansion checkpoint 12):
+ * the magnitude of an integer charge of 2 or more (He²⁺, Mg²⁺, O²⁻), else
+ * the sign as before, `plus` for a positive charge. Display only: the
+ * cluster `key`, which the expected products match, stays the symbol.
+ * @param {number} q @param {string} plus
+ */
+function ionCharge(q, plus) {
+  const m = Math.abs(q);
+  if (!Number.isInteger(m) || m < 2) return q > 0 ? plus : '⁻';
+  return `${String(m).replace(/\d/g, (d) => SUP[Number(d)])}${q > 0 ? '⁺' : '⁻'}`;
+}
 
 /**
  * @param {{ symbol:string, mass:number, charge:number }[]} atoms
@@ -32,10 +48,21 @@ export function classifyCluster(atoms) {
         'https://en.wikipedia.org/wiki/Hydronium',
         'Unbound hydrogen nucleus; rapidly protonates water to form H₃O⁺.',
       );
+    // He, Li, Be, B, Ne (a transmuted atom, subatomic task 1.14) and every
+    // Unsupported_Element by its IUPAC name (Xe, task 11.7) form no bonds here.
+    const shown = DISPLAY_ELEMENTS[a.symbol] ?? unsupportedElementOf(a.symbol);
+    if (shown)
+      return stub(
+        a.symbol,
+        a.charge ? `${a.symbol}${ionCharge(a.charge, '⁺')}` : a.symbol,
+        `${shown.name} ${a.charge ? 'Ion' : 'Atom'}`,
+        `https://en.wikipedia.org/wiki/${shown.name}`,
+        `Lone ${shown.name.toLowerCase()}; every pair with it is non-bonding in this model.`,
+      );
     const el = ELEMENTS[a.symbol]?.name ?? a.symbol;
     return stub(
       a.symbol,
-      a.charge !== 0 ? `${a.symbol}${a.charge > 0 ? '+' : '⁻'}` : `${a.symbol}·`,
+      a.charge !== 0 ? `${a.symbol}${ionCharge(a.charge, '+')}` : `${a.symbol}·`,
       `${el} ${a.charge !== 0 ? 'Ion' : 'Radical'}`,
       `https://en.wikipedia.org/wiki/${el}`,
       `Unbonded ${el.toLowerCase()} species seeking valence completion.`,
@@ -77,7 +104,14 @@ export function classifyCluster(atoms) {
   if (n === 4 && h === 2 && o === 2) return MOLECULE_BY_KEY['H2O2'];
   if (n === 2 && h === 2) return MOLECULE_BY_KEY['H2'];
   if (n === 2 && o === 2) return MOLECULE_BY_KEY['O2'];
-  if (n === 3 && o === 3) return stub('O3','O₃','Ozone','https://en.wikipedia.org/wiki/Ozone','Triatomic oxygen; bent geometry, strong UV absorber.');
+  if (n === 3 && o === 3)
+    return stub(
+      'O3',
+      'O₃',
+      'Ozone',
+      'https://en.wikipedia.org/wiki/Ozone',
+      'Triatomic oxygen; bent geometry, strong UV absorber.',
+    );
   if (n === 2 && f === 2) return MOLECULE_BY_KEY['F2'];
   if (n === 2 && cl === 2) return MOLECULE_BY_KEY['Cl2'];
 

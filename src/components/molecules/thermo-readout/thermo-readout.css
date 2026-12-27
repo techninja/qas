@@ -1,0 +1,36 @@
+thermo-readout {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+
+  & .thermo-readout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+    margin: 0;
+  }
+
+  & .thermo-item {
+    display: flex;
+    gap: var(--space-xs);
+    align-items: baseline;
+  }
+
+  & dt {
+    color: var(--color-text-muted);
+  }
+
+  & dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .unit {
+    color: var(--color-text-muted);
+  }
+
+  & .thermo-warning {
+    margin: var(--space-xs) 0 0;
+    color: var(--color-warning);
+  }
+}

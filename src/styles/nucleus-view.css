@@ -1,0 +1,112 @@
+/* Nucleus_View in the Inspector and its enlarged Floating_Panel (task 15.18). */
+.nucleus-view {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.45rem;
+  border: 1px solid rgb(51 65 85 / 75%);
+  border-radius: 0.65rem;
+  background: rgb(2 6 23 / 84%);
+}
+
+.nucleus-view-head,
+.nucleus-view-foot {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: rgb(203 213 225);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.nucleus-view-head [data-nucleus-count] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nucleus-view canvas {
+  display: block;
+  width: 100%;
+  height: 9.5rem;
+  border-radius: 0.5rem;
+  background: #04070e;
+}
+
+[data-nucleus-canvas] {
+  cursor: zoom-in;
+  touch-action: manipulation;
+
+  &[data-nucleus-zoom] {
+    cursor: zoom-out;
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgb(34 211 238);
+    outline-offset: 2px;
+  }
+}
+
+.nucleus-zoom-note {
+  margin: 0;
+  color: rgb(148 163 184);
+  font-size: 10px;
+  line-height: 1.35;
+
+  & a {
+    color: rgb(103 232 249);
+    text-decoration: underline;
+  }
+}
+
+.nucleus-view-large canvas {
+  height: min(22rem, 45vh);
+}
+
+.nucleus-view-open {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgb(71 85 105);
+  border-radius: 0.5rem;
+  background: rgb(30 41 59);
+  color: rgb(165 180 252);
+  cursor: pointer;
+  font-size: 1rem;
+
+  &:hover {
+    background: rgb(51 65 85);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgb(34 211 238);
+    outline-offset: 1px;
+  }
+}
+
+.nucleus-view-status {
+  min-height: 0.8rem;
+  margin: 0;
+  overflow: hidden;
+  color: rgb(252 211 77);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nucleus-panel-summary {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: rgb(203 213 225);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

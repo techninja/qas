@@ -1,0 +1,107 @@
+/**
+ * The Radioactive_Source's source palette (subatomic-expansion task 3.13;
+ * Req 17.4; design Component 10), in the toolbar's `<div
+ * data-tb-popover="source">` (index.html), which the toolbar shows as
+ * `#toolbarSourcePalette` under the bar while the Source Tool's popover is
+ * open (`toolbarPlace.js` TOOL_POPOVERS), like the Element_Palette.
+ *
+ * - A hint: pick a source, then tap to place it or drag to aim a beam.
+ * - One 44 × 44 toggle per SOURCE_KINDS kind (α, β⁻, β⁺, γ): its glyph over
+ *   its energy in the particle's sprite colour (`rendererParticles.js`), the
+ *   armed one pressed, named with the kind, the energy, the nuclide it is
+ *   like, and the rate, for example "Alpha source, 5.49 MeV, like ²⁴¹Am, 1
+ *   per second at 1×". The row is one roving tab stop (arrow keys, Home, End).
+ * - An Illustrative_Marker note: the energies are the named nuclides', the
+ *   mean rates (random times, task 3.16) are chosen to be seen, and the
+ *   ranges are shortened by the Range_Scale.
+ * - The Neutron_Source's section (task 3.32, sandboxFieldRadiationNeutron.js):
+ *   the thermal and Am-Be neutron and the 0.1–20 MeV proton toggles, picked
+ *   like the kinds above, the Coulomb barrier hint and their note.
+ * - The stop control: "Stop all sources", a 44 px button that removes every
+ *   placed source; `aria-disabled`, and saying so, while none is placed.
+ * - Under it the Photon_Ray section (task 3.29, sandboxFieldRadiationRays.js):
+ *   the ray and wave toggles, the photon colour legend and the help.
+ * Choosing a kind arms it, closes the palette, and puts focus back on the
+ * Source button, so a user picks once and then taps; stopping keeps it open.
+ * @module pages/sandbox/sandboxFieldRadiationPalette
+ */
+import {
+  paletteElement,
+  sourceKindRow,
+  sourceStop,
+} from '#pages/sandbox/sandboxFieldRadiationPaletteView.js';
+import { SOURCE_NOTE } from '#pages/sandbox/sandboxFieldRadiationPaletteKinds.js';
+import { SOURCE_KEY } from '#utils/toolbarRadiation.js';
+import { rove } from '#pages/sandbox/sandboxPaletteView.js';
+import * as src from '#pages/sandbox/sandboxFieldRadiationSource.js';
+import { bindRayOptions, rayOptionsChildren } from '#pages/sandbox/sandboxFieldRadiationRays.js';
+import { nucleonPaletteChildren } from '#pages/sandbox/sandboxFieldRadiationNeutron.js';
+import {
+  bindPhotonPicker,
+  photonPickerChildren,
+} from '#pages/sandbox/sandboxFieldRadiationPhoton.js';
+import {
+  bindElectronPicker,
+  electronPickerChildren,
+} from '#pages/sandbox/sandboxFieldRadiationElectron.js';
+export * from '#pages/sandbox/sandboxFieldRadiationPaletteKinds.js';
+
+/**
+ * The palette's content for the armed kind `kind` and `count` placed sources.
+ * @param {Document} doc @param {{ kind: string, count: number }} s
+ * @returns {HTMLElement[]}
+ */
+export function sourcePaletteChildren(doc, s) {
+  const hint =
+    'Pick a source, then tap to place it or drag to aim a beam; tap a source to remove it';
+  const row = sourceKindRow(doc, s.kind);
+  const stop = sourceStop(doc, s.count);
+  const note = paletteElement(doc, 'p', { class: 'tb-pal-hint', role: 'note' }, SOURCE_NOTE);
+  const nucleons = nucleonPaletteChildren(doc, s.kind); // the Neutron_Source (task 3.32)
+  const photons = photonPickerChildren(doc); // the Photon_Source (task 5.6)
+  const electrons = electronPickerChildren(doc); // the Electron_Gun (task 7.3)
+  return [paletteElement(doc, 'p', { class: 'tb-pal-hint' }, hint), row, note, ...nucleons, ...photons, ...electrons, stop, ...rayOptionsChildren(doc)]; // prettier-ignore
+}
+
+/** The palette's container, wherever the toolbar put it. @param {Document} doc */
+export const sourceBoxOf = (doc) =>
+  /** @type {HTMLElement | null} */ (doc.querySelector('[data-tb-popover="source"]'));
+
+/** Re-render the palette from the state. @param {Document} [doc] */
+export function renderSourcePalette(doc = document) {
+  const s = { kind: src.armedSource().key, count: src.sources().length };
+  sourceBoxOf(doc)?.replaceChildren(...sourcePaletteChildren(doc, s));
+}
+
+/** Choose kind `key`: arm it, close the palette, focus back on the Source button. @param {Document} doc @param {string} key */
+function pick(doc, key) {
+  const box = sourceBoxOf(doc);
+  const tb = /** @type {any} */ (doc.querySelector('app-toolbar'));
+  const held = Boolean(box?.contains(doc.activeElement));
+  src.chooseSourceKind(key, doc);
+  if (tb?.popover === SOURCE_KEY) tb.popover = '';
+  const back = tb?.querySelector(`[data-toolbar-item="${SOURCE_KEY}"]`);
+  if (held) /** @type {HTMLElement | null | undefined} */ (back)?.focus();
+}
+
+/** Wire the source palette's clicks and keys, and re-render it on every change. @param {Document} [doc] */
+export function bindSourcePalette(doc = document) {
+  const box = sourceBoxOf(doc);
+  box?.addEventListener('click', (e) => {
+    const b = /** @type {HTMLElement | null} */ (
+      /** @type {Element} */ (e.target).closest('button')
+    );
+    if (b?.dataset.sourceKind) return pick(doc, b.dataset.sourceKind);
+    if (!b || !('sourceStop' in b.dataset) || b.getAttribute('aria-disabled') === 'true') return;
+    const held = doc.activeElement === b;
+    src.stopSources(doc); // re-renders the palette: keep the focus in it
+    if (held)
+      /** @type {HTMLElement | null} */ (box?.querySelector('[tabindex="0"]'))?.focus();
+  });
+  box?.addEventListener('keydown', rove);
+  bindPhotonPicker(box, doc); // wavelength picker (task 5.6)
+  bindElectronPicker(box, doc); // kinetic-energy picker (task 7.3)
+  bindRayOptions(box); // the Photon_Ray toggles under the kinds (task 3.29)
+  doc.addEventListener(src.SOURCE_EVENT, () => renderSourcePalette(doc));
+  renderSourcePalette(doc);
+}

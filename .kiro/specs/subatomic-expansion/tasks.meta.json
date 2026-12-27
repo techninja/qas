@@ -1,0 +1,1828 @@
+{
+  "pbtResults": {
+    "1.3 Write the start-of-feature regression test (required)": {
+      "status": "passed",
+      "lastRunTimestamp": 1797795268872
+    },
+    "1.15 Write the parity and determinism property test (required)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796988443437
+    },
+    "13.19 Write the property test for the Energy_Histogram": {
+      "status": "passed",
+      "lastRunTimestamp": 1797717634136
+    },
+    "13.11 Write the property test for the radiation pitch": {
+      "status": "passed",
+      "lastRunTimestamp": 1797723726687
+    }
+  },
+  "executionHistory": {
+    "1.1 Add the Subatomic_Layer flag and gate the frame pipeline": [
+      {
+        "executionId": "1ae9d0cc-1fc4-4149-8a35-05cb2b89a5ff",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796876718817
+      },
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796877695554
+      },
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714652
+      }
+    ],
+    "1.2 Add the new Random_Stream ids and confirm start-of-feature hashes": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714744
+      },
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911722520
+      },
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796915466183
+      }
+    ],
+    "1.3 Write the start-of-feature regression test (required)": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714769
+      },
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796915471132
+      },
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796925134660
+      }
+    ],
+    "1.4 Build the Nuclide_Table and expand the element set": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714792
+      },
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796925138676
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796939216652
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796944681801
+      }
+    ],
+    "1.6 Implement the Atom_Composition model": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714818
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796944686319
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796950844590
+      }
+    ],
+    "1.9 Implement the Composition_API and the pending-ops ring": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714843
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796950849162
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796957473099
+      }
+    ],
+    "1.11 Extend the Snapshot to v2 with composition": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714869
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796957478337
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796963311453
+      }
+    ],
+    "1.13 Show composition in the Inspector": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714890
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796963316350
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796969775406
+      }
+    ],
+    "1.14 Extend parity and golden to composition": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714917
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796969780223
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796978182809
+      }
+    ],
+    "1.15 Write the parity and determinism property test (required)": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714943
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796978189019
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796984257133
+      }
+    ],
+    "2. Checkpoint - Phase A composition": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714968
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796984262286
+      },
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796998810348
+      }
+    ],
+    "3.1 Implement the Energy ledger": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911714998
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114544
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797062634085
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797082591982
+      }
+    ],
+    "3.2 Implement the Decay_Engine and Decay_Clock": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715027
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114570
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797088002405
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797097880430
+      }
+    ],
+    "3.5 Implement the Particle_System and transport": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715054
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114599
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797097884591
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797105015105
+      }
+    ],
+    "3.6 Wire decay products to particles and close conservation": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715093
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114624
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797105015526
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797116610605
+      }
+    ],
+    "3.9 Couple radiation to molecular dynamics and close the ledger": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715118
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114651
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797135241249
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797143777333
+      }
+    ],
+    "3.11 Add the decay scenes, catalog, and gallery cards": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715142
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114675
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797196429123
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797209166149
+      }
+    ],
+    "3.13 Add the Radiation context, the Radioactive_Source tool, and particle rendering": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715167
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114699
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797209170665
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797217624629
+      }
+    ],
+    "3.14 Add the Geiger audio channel": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715186
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114724
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797291355090
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797306585320
+      }
+    ],
+    "3.15 Register the Phase B validation and parity": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715210
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114749
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797306590393
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797309121263
+      }
+    ],
+    "3.16 Document Phase B and mark the illustrative quantities": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715237
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114773
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797309130910
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797343950716
+      }
+    ],
+    "4. Checkpoint - Phase B decay and particles": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715259
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115173
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797343958589
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797381398650
+      }
+    ],
+    "5.1 Build the Spectral_Table": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715282
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115207
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797678440900
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797700669447
+      }
+    ],
+    "5.2 Implement the Excitation_Engine": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715307
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115236
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797700672748
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797705536972
+      }
+    ],
+    "5.5 Add flame and thermal excitation and the visible palette": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715326
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115270
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797705542238
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797708946735
+      }
+    ],
+    "5.6 Add the Photon_Source tool and the photon interactions": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715352
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115310
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797708950109
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797710314002
+      }
+    ],
+    "5.10 Add the Spectrum_Readout, the Spectrometer tool, and the flame scene": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715376
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115345
+      }
+    ],
+    "5.11 Add emission-line audio tones": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715400
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115387
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797723530049
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797723748811
+      }
+    ],
+    "5.12 Register the Phase C validation and parity": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715423
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115430
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797723751977
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797732504611
+      }
+    ],
+    "5.13 Document Phase C and mark the illustrative quantities": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715446
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115467
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797732507739
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797732701360
+      }
+    ],
+    "6. Checkpoint - Phase C photons and excitation": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715470
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115512
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797732705883
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797741256926
+      }
+    ],
+    "7.1 Build the Xray_Table": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715499
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115546
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797741260401
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797741880907
+      }
+    ],
+    "7.2 Add the stopping-power table and charged-particle deposition": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715522
+      }
+    ],
+    "7.3 Add the Electron_Gun tool and beam input": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715545
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115613
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797746083510
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797784212418
+      }
+    ],
+    "7.4 Implement the Xray_Engine": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715568
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115646
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797784216281
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797788541334
+      }
+    ],
+    "7.6 Add the X-ray-tube scene and the spectrometer display": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715593
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115688
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797788544911
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797791086073
+      }
+    ],
+    "7.7 Register the Phase D validation and parity": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715615
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115723
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797791089378
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797791446922
+      }
+    ],
+    "7.8 Verify the performance budgets": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715637
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115750
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797791452378
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797791960308
+      }
+    ],
+    "7.9 Document Phase D, mark illustrative quantities, and check conventions": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715662
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115775
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797791964167
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797792293959
+      }
+    ],
+    "8. Checkpoint - Phase D electrons and X-rays": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715684
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115820
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797792297912
+      },
+      {
+        "executionId": "3f982906-3a1e-46d6-a398-cff4f59fc714",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797799936445
+      }
+    ],
+    "9.1 Record the deferred roadmap": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715707
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115862
+      }
+    ],
+    "10. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "daa60abe-2feb-49f8-8a05-6e3080447858",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796911715732
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115912
+      }
+    ],
+    "1. Phase A: Composition foundation": [
+      {
+        "executionId": "a4b0d29c-5c38-46d5-b8a9-75b49b924246",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1796984257170
+      }
+    ],
+    "11.1 Build the Full_Tier of the Nuclide_Table": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114096
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009124749
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797016389648
+      }
+    ],
+    "11.3 Read the Full_Tier in the kernel and accept every bound nuclide": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114210
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797017869599
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797024433075
+      }
+    ],
+    "11.4 Refuse unbound nuclides with teaching reasons": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114309
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797024453565
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797031991261
+      }
+    ],
+    "11.6 Lazy-load the Nuclide_Page_Data in the Inspector": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114351
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797031998014
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797038149839
+      }
+    ],
+    "11.7 Add the Element_Display_Records and name every atom by Z": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114375
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797031998109
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797038150020
+      }
+    ],
+    "11.9 Extend the orbital fits through the existing pipeline": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114402
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797024453664
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797031991415
+      }
+    ],
+    "11.10 Draw Composition_Clouds for every Z": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114432
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797038155386
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797040735653
+      }
+    ],
+    "11.12 Document the composition model and the Phase A follow-ups": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114485
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797040735781
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797042654861
+      }
+    ],
+    "12. Checkpoint - Phase A follow-ups": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114517
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797042655082
+      },
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797050496842
+      }
+    ],
+    "3.17 Build the Ionization_Table and book electron-op energies (first Phase B task)": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114805
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797055551149
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797062627347
+      }
+    ],
+    "3.19 Let unbound nuclei fall apart (Unbound_Breakup)": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114832
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797124343835
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797133339847
+      }
+    ],
+    "3.21 Add nucleon particle behaviour": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114858
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797116621178
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797124335325
+      }
+    ],
+    "3.22 Build the Capture_Table": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114897
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797133345724
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797135232369
+      }
+    ],
+    "3.23 Implement neutron capture": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114927
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797143781530
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797152353235
+      }
+    ],
+    "3.24 Implement proton capture and show the Coulomb barrier": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114963
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797152357578
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797183383259
+      }
+    ],
+    "3.27 Slow and scatter charged particles, and publish tracks and photon rays": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009114992
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797183387453
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797196421666
+      }
+    ],
+    "3.28 Add the Track_Renderer and the Cloud_Chamber_View": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115017
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797217629122
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797263789132
+      }
+    ],
+    "3.29 Draw Photon_Rays coloured by photon energy": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115045
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797263794906
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797268534322
+      }
+    ],
+    "3.32 Add the Neutron_Source tool and the beam input": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115076
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797268539604
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797278506295
+      }
+    ],
+    "3.33 Add the neutron-activation scene": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115106
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797278511720
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797291347972
+      }
+    ],
+    "3.34 Document capture, the Coulomb barrier and the tracks": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115137
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797309131031
+      },
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797343950508
+      }
+    ],
+    "7.2 Extend the stopping-power table and charged-particle deposition": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797009115580
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797741884270
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797746078388
+      }
+    ],
+    "11. Phase A follow-ups (checkpoint 2 feedback)": [
+      {
+        "executionId": "221a8f6f-32f4-4088-bcc9-087034a90c6a",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797042654913
+      }
+    ],
+    "3. Phase B: Decay and particles": [
+      {
+        "executionId": "ad078a05-88c7-464f-b239-5983e7ebc180",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797343950769
+      }
+    ],
+    "13.1 Record Particle_Births and deliver every frame's events": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027192
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393031815
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797399020985
+      }
+    ],
+    "13.3 Add the Z_Placement channel": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027249
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797399034762
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797405784650
+      }
+    ],
+    "13.5 Add the Decay_Speed_Control and the Auto_Clock": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027301
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797432132269
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797445287087
+      }
+    ],
+    "13.7 Add the Placement_Defaults and the superheavy_chain scene": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027354
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797445292362
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797453171606
+      }
+    ],
+    "13.10 Add the Radiation_Channel and the particle voices": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027532
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797399034974
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797405784997
+      }
+    ],
+    "13.12 Add the Radiation_Budget, the Radiation_Texture and the gates": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027620
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797405796710
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797432126865
+      }
+    ],
+    "13.13 Add the decay motifs and the transmutation sounds": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027672
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797432132573
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797445287510
+      }
+    ],
+    "13.16 Add the radiation review clips": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027726
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797456116344
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797475366598
+      }
+    ],
+    "13.17 Add the Radiation_Analysis panel, its store and the Track_Index": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027773
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797453188116
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797456108779
+      }
+    ],
+    "13.18 Add the Energy_Histogram": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027816
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797456116572
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797475366930
+      }
+    ],
+    "13.20 Add the Detector_Plot": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027857
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797475370905
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797487657427
+      }
+    ],
+    "13.22 Add track inspection": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027898
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797487663258
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797490837540
+      }
+    ],
+    "13.24 Document the Phase B follow-ups": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393027989
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797490842465
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797492473511
+      }
+    ],
+    "14. Checkpoint - Phase B follow-ups": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797393028034
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797492477828
+      },
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797518675862
+      }
+    ],
+    "13. Phase B follow-ups (checkpoint 4 feedback)": [
+      {
+        "executionId": "7c10a127-e3f6-4ab9-9c7d-ae8a8cfe441e",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797492474037
+      }
+    ],
+    "15.1 Make a placement into Auto deterministic": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568332875
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797576834051
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797604163634
+      }
+    ],
+    "15.3 Scope the first-delivery silence to enables and Reset mix": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333056
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797576834902
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797604164587
+      }
+    ],
+    "15.4 Add the unmodelled-branch Inspector note": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333191
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797576835385
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797604164878
+      }
+    ],
+    "15.5 Add the Scene_Beam_Switch": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333315
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797604170696
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797611603101
+      }
+    ],
+    "15.6 Add the Detector_Plot source attribution": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333374
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797611610752
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797638753759
+      }
+    ],
+    "15.8 Record the photolysis targets read-only and deliver them": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333424
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797638759013
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797646826170
+      }
+    ],
+    "15.11 Draw the emitter markers": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333485
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797646832038
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797648951136
+      }
+    ],
+    "15.12 Draw neutrons in flight": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333545
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797646832484
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797648951513
+      }
+    ],
+    "15.13 Draw the photon rays from the light source": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333614
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797648955062
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797650819850
+      }
+    ],
+    "15.14 Add the Beam_Target scene": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333700
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797650824681
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797655351008
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797655351091
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797655361092
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797657659433
+      }
+    ],
+    "15.15 Add the Beam_Control": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333794
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797657663641
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797658026026
+      }
+    ],
+    "15.16 Add the Nuclide_Population mode": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333859
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797657665129
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797658027526
+      }
+    ],
+    "15.18 Add the Nucleus_View": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568333911
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797658032707
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797659353477
+      }
+    ],
+    "15.20 Add the nucleon zoom and the quark structure": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568334022
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797659357016
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797659919447
+      }
+    ],
+    "15.22 Update the Phase E roadmap and document the follow-ups": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568334087
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797659922713
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797660138097
+      }
+    ],
+    "15.23 Add the Bath_Read and carry the Bath_Target in the Snapshot (first group 15 task)": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568334156
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568341533
+      },
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797576829986
+      }
+    ],
+    "16. Checkpoint - Phase B follow-ups, round 2": [
+      {
+        "executionId": "ed36b200-aae1-4c02-a18a-c35071a96a71",
+        "chatSessionId": "sess_b5e76c97-3e9c-4d90-a447-9afb1fbeea60",
+        "timestamp": 1797568334239
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797660146320
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797678437964
+      }
+    ],
+    "15. Phase B follow-ups, round 2 (checkpoint 14 feedback)": [
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797660138187
+      }
+    ],
+    "5.10 Add the Spectrum mode of the Radiation_Analysis, the Spectrometer tool, and the flame scene": [
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797710318034
+      },
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797723524739
+      }
+    ],
+    "5. Phase C: Photons and excitation": [
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797732701458
+      }
+    ],
+    "7. Phase D: Electrons and X-rays": [
+      {
+        "executionId": "9db5daba-eb14-4228-9a84-3be0abbfdc8e",
+        "chatSessionId": "sess_a84ef5bb-0a97-4355-8ea8-45e45736efe7",
+        "timestamp": 1797792294030
+      }
+    ]
+  }
+}

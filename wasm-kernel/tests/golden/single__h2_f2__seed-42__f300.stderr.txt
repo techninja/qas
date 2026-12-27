@@ -1,0 +1,10 @@
+
+── Summary ──────────────────────────────────────────
+  gamma        = 0.050 fs⁻¹  (τ = 20.0 fs)
+  verdict      = SPIKE_PARTIAL
+  first spike  = frame 202 (ke_ratio=5.4×, bonds=4)
+  recovered    = true
+  final bonds  = 3 / 8
+  final KE     = 1.39×
+  bond types   = OH:0 OO:0 HH:3
+  reaction     = INCOMPLETE

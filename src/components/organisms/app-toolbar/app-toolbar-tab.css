@@ -1,0 +1,77 @@
+/* app-toolbar Toolbar_Handle and Tool_Chip (task 29.1; Req 38.6, 38.15,
+   38.16, 38.19): while the bar is autohidden, a pill at its docked position
+   with two separate 44 x 44 buttons, the Tool_Chip (the active Tool's icon
+   in its Interaction_Context's tint) and the grip that shows the bar. */
+app-toolbar {
+  & .tb-tab {
+    position: absolute;
+    display: flex;
+    gap: 0.125rem;
+    padding: 0.125rem;
+    border: 1px solid rgb(51 65 85 / 80%);
+    border-radius: 1.5rem;
+    background: rgb(2 6 23 / 82%);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+    backdrop-filter: blur(6px);
+    pointer-events: auto;
+    animation: tb-tab-in 200ms ease;
+  }
+
+  & .tb-tab[data-docked] {
+    translate: -50% 0;
+  }
+
+  & .tb-tab[hidden] {
+    display: none;
+  }
+
+  & .tb-tab .tb-btn {
+    border-radius: 1.375rem;
+  }
+
+  /* The Tool_Chip: the icon in the context tint on a tinted ring. */
+  & .tb-chip {
+    position: relative;
+    background: color-mix(in srgb, var(--tb-tint, #94a3b8) 16%, transparent);
+    color: var(--tb-tint, rgb(203 213 225));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tb-tint, #94a3b8) 60%, transparent);
+  }
+
+  & .tb-chip:hover {
+    background: color-mix(in srgb, var(--tb-tint, #94a3b8) 28%, transparent);
+    color: var(--tb-tint, rgb(255 255 255));
+  }
+
+  /* The Place_Tool's chosen element, a badge on the chip (task 30). */
+  & .tb-chip-el {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    min-width: 1rem;
+    padding: 0 0.1875rem;
+    border-radius: 0.5rem;
+    background: var(--tb-tint, #94a3b8);
+    color: rgb(2 6 23);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1rem;
+    text-align: center;
+  }
+
+  & .tb-grip {
+    color: rgb(148 163 184);
+  }
+}
+
+@keyframes tb-tab-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Reduced_Motion: the handle appears without a fade (Req 17.3). */
+@media (prefers-reduced-motion: reduce) {
+  app-toolbar .tb-tab {
+    animation: none;
+  }
+}

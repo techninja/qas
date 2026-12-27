@@ -1,0 +1,690 @@
+{
+  "item": "leps",
+  "canonicalItem": "leps",
+  "baseline": "baseline",
+  "candidate": "leps-oh",
+  "generated": "2026-11-23T22:31:45.837Z",
+  "referenceVersion": "realism.v1",
+  "referenceIds": [
+    "rxn.oh_h2.barrier",
+    "rxn.h_h2.barrier",
+    "rxn.o_h2.barrier"
+  ],
+  "unmeasured": [
+    "rxn.oh_h2.reaction_energy",
+    "rxn.cl_h2.barrier",
+    "rxn.cl_h2.reaction_energy",
+    "rxn.o_h2.reaction_energy",
+    "rxn.h_h2.reaction_energy",
+    "rxn.h_cl2.activation_energy",
+    "rxn.oh_h2.k",
+    "rxn.cl_h2.k_low",
+    "rxn.cl_h2.k_high"
+  ],
+  "metrics": [
+    {
+      "id": "leps.oh_h2.barrier",
+      "ref": "rxn.oh_h2.barrier",
+      "refValue": 20.5,
+      "unit": "kJ/mol",
+      "uncertainty": 0.84,
+      "note": "",
+      "baseValue": 27.998008,
+      "candValue": 27.998008,
+      "base": 0.36575648780487796,
+      "cand": 0.36575648780487796,
+      "missing": []
+    },
+    {
+      "id": "leps.h_h2.barrier",
+      "ref": "rxn.h_h2.barrier",
+      "refValue": 40.17,
+      "unit": "kJ/mol",
+      "uncertainty": 0.08,
+      "note": "",
+      "baseValue": 17.193122,
+      "candValue": 17.193122,
+      "base": 0.5719909882997262,
+      "cand": 0.5719909882997262,
+      "missing": []
+    },
+    {
+      "id": "leps.o_h2.barrier",
+      "ref": "rxn.o_h2.barrier",
+      "refValue": 53.85,
+      "unit": "kJ/mol",
+      "uncertainty": 0.96,
+      "note": "",
+      "baseValue": 44.16459,
+      "candValue": 44.16459,
+      "base": 0.17985905292479115,
+      "cand": 0.17985905292479115,
+      "missing": []
+    }
+  ],
+  "score": {
+    "base": 0.3725355096764651,
+    "cand": 0.3725355096764651
+  },
+  "realismGain": false,
+  "baselineTests": {
+    "base": "11/11",
+    "cand": "11/11",
+    "required": [],
+    "failing": [],
+    "unapproved": [],
+    "missing": [],
+    "knownFailures": [],
+    "approvedUpdates": [],
+    "results": {
+      "base": {
+        "T1": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.72 break=false",
+          "expected": "bonds=30 ke<2 break=false"
+        },
+        "T2": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.27",
+          "expected": "bonds>=25 ke<4"
+        },
+        "T3": {
+          "pass": true,
+          "metric": "D_e=486.73kJ/mol r_e=96.0pm pe_well=487.09kJ/mol",
+          "expected": "D_e 461.74–512.44 kJ/mol (bond.H-O.D 487.09 D_e_mean), r_e 90.94–100.62 pm (h2o.r_oh 95.78 r_e)"
+        },
+        "T4": {
+          "pass": true,
+          "metric": "bonds=12 break=false",
+          "expected": "bonds=12 break=false"
+        },
+        "T5": {
+          "pass": true,
+          "metric": "oh=13 oo=1 hh=2",
+          "expected": "oh>=4 oo<=2"
+        },
+        "T7": {
+          "pass": true,
+          "metric": "mean=101.1° σ=21.2°",
+          "expected": "100–109° σ<25°"
+        },
+        "T8": {
+          "pass": true,
+          "metric": "H=1.26× O=0.97×",
+          "expected": "0.7–1.5× each"
+        },
+        "T9": {
+          "pass": true,
+          "metric": "HF=2 FF=1",
+          "expected": "HF>=2 FF<=2"
+        },
+        "T10": {
+          "pass": true,
+          "metric": "mean=109.2° σ=6.9°",
+          "expected": "105–114° σ<25°"
+        },
+        "T11": {
+          "pass": true,
+          "metric": "OO=6 HO=12",
+          "expected": "OO=6 HO>=9 at 220K"
+        },
+        "T6": {
+          "pass": true,
+          "metric": "ar_bonds=0",
+          "expected": "ar_bonds=== 0"
+        }
+      },
+      "cand": {
+        "T1": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.72 break=false",
+          "expected": "bonds=30 ke<2 break=false"
+        },
+        "T2": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.27",
+          "expected": "bonds>=25 ke<4"
+        },
+        "T3": {
+          "pass": true,
+          "metric": "D_e=486.73kJ/mol r_e=96.0pm pe_well=487.09kJ/mol",
+          "expected": "D_e 461.74–512.44 kJ/mol (bond.H-O.D 487.09 D_e_mean), r_e 90.94–100.62 pm (h2o.r_oh 95.78 r_e)"
+        },
+        "T4": {
+          "pass": true,
+          "metric": "bonds=12 break=false",
+          "expected": "bonds=12 break=false"
+        },
+        "T5": {
+          "pass": true,
+          "metric": "oh=13 oo=1 hh=2",
+          "expected": "oh>=4 oo<=2"
+        },
+        "T7": {
+          "pass": true,
+          "metric": "mean=101.1° σ=21.2°",
+          "expected": "100–109° σ<25°"
+        },
+        "T8": {
+          "pass": true,
+          "metric": "H=1.26× O=0.97×",
+          "expected": "0.7–1.5× each"
+        },
+        "T9": {
+          "pass": true,
+          "metric": "HF=2 FF=1",
+          "expected": "HF>=2 FF<=2"
+        },
+        "T10": {
+          "pass": true,
+          "metric": "mean=109.2° σ=6.9°",
+          "expected": "105–114° σ<25°"
+        },
+        "T11": {
+          "pass": true,
+          "metric": "OO=6 HO=12",
+          "expected": "OO=6 HO>=9 at 220K"
+        },
+        "T6": {
+          "pass": true,
+          "metric": "ar_bonds=0",
+          "expected": "ar_bonds=== 0"
+        }
+      }
+    }
+  },
+  "failingDetails": [],
+  "verdict": "keep-baseline",
+  "sweep": {
+    "cells": 80,
+    "jsonlPath": ".check/sweeps/fidelity-leps-20261123T223145Z.jsonl",
+    "matrixPath": ".check/sweeps/fidelity-leps-20261123T223145Z.matrix.json"
+  },
+  "method": [
+    "Path_Profile barriers: `qas_sim --path-profile <reaction> --config <preset>` per variant (oh_h2, h_h2, o_h2), `barrier_nr_kj` when printed else `barrier_kj`, against the REF1 `rxn.<reaction>.barrier` entries; no Matrix_Sweep.",
+    "Error = |sim − ref|/|ref| (absolute when ref = 0); a metric that cannot be measured counts as 100%.",
+    "Realism_Gain: score(cand) < score(base) and no metric error grows by more than 0.05. Accept: gain and every Baseline_Test (and required test) passes, counting approved Threshold_Updates."
+  ],
+  "phase": {
+    "phase": "A",
+    "missingModules": [],
+    "targets": [
+      {
+        "id": "T27",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "oh_h2_barrier_kj": 27.998008,
+              "unconverged": 1
+            },
+            "expected": {
+              "rxn.oh_h2.barrier": "20.5 ± 1.865 kJ/mol"
+            },
+            "detail": "oh_h2 barrier_kj=28 reaction_kj=-93.3 ref=20.5 band=20.5 ± 1.865 kJ/mol → FAIL"
+          },
+          "leps-oh": {
+            "pass": false,
+            "metrics": {
+              "oh_h2_barrier_kj": 27.998008,
+              "unconverged": 1
+            },
+            "expected": {
+              "rxn.oh_h2.barrier": "20.5 ± 1.865 kJ/mol"
+            },
+            "detail": "oh_h2 barrier_kj=28 reaction_kj=-93.3 ref=20.5 band=20.5 ± 1.865 kJ/mol → FAIL"
+          }
+        }
+      }
+    ],
+    "seedSweep": {
+      "baseline": {
+        "T4": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          }
+        ],
+        "T5": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "oh=13 oo=1 hh=2"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "oh=13 oo=1 hh=2"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": true,
+            "metric": "oh=13 oo=1 hh=2"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": true,
+            "metric": "oh=14 oo=1 hh=1"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": true,
+            "metric": "oh=12 oo=2 hh=2"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": false,
+            "metric": "oh=11 oo=3 hh=2"
+          }
+        ],
+        "T9": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "HF=2 FF=1"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "HF=2 FF=0"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": false,
+            "metric": "HF=0 FF=4"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": true,
+            "metric": "HF=4 FF=0"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": false,
+            "metric": "HF=0 FF=4"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": true,
+            "metric": "HF=2 FF=1"
+          }
+        ],
+        "T17": [
+          {
+            "seed": "+0",
+            "absSeed": 5,
+            "pass": true,
+            "metric": "co_formed=8 oh_formed=1"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 6,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=7"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 7,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=9"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 8,
+            "pass": true,
+            "metric": "co_formed=3 oh_formed=3"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 9,
+            "pass": true,
+            "metric": "co_formed=11 oh_formed=3"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 10,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=0"
+          }
+        ],
+        "T21": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": false,
+            "metric": "oh_bonds=13"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": false,
+            "metric": "oh_bonds=13"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": false,
+            "metric": "oh_bonds=13"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": false,
+            "metric": "oh_bonds=14"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": false,
+            "metric": "oh_bonds=12"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": false,
+            "metric": "oh_bonds=11"
+          }
+        ]
+      },
+      "leps-oh": {
+        "T4": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          }
+        ],
+        "T5": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "oh=13 oo=1 hh=2"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "oh=13 oo=1 hh=2"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": true,
+            "metric": "oh=13 oo=1 hh=2"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": true,
+            "metric": "oh=14 oo=1 hh=1"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": true,
+            "metric": "oh=12 oo=2 hh=2"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": false,
+            "metric": "oh=11 oo=3 hh=2"
+          }
+        ],
+        "T9": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "HF=2 FF=1"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "HF=2 FF=0"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": false,
+            "metric": "HF=0 FF=4"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": true,
+            "metric": "HF=4 FF=0"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": false,
+            "metric": "HF=0 FF=4"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": true,
+            "metric": "HF=2 FF=1"
+          }
+        ],
+        "T17": [
+          {
+            "seed": "+0",
+            "absSeed": 5,
+            "pass": true,
+            "metric": "co_formed=8 oh_formed=1"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 6,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=7"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 7,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=9"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 8,
+            "pass": true,
+            "metric": "co_formed=3 oh_formed=3"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 9,
+            "pass": true,
+            "metric": "co_formed=11 oh_formed=3"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 10,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=0"
+          }
+        ],
+        "T21": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": false,
+            "metric": "oh_bonds=13"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": false,
+            "metric": "oh_bonds=13"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": false,
+            "metric": "oh_bonds=13"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": false,
+            "metric": "oh_bonds=14"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": false,
+            "metric": "oh_bonds=12"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": false,
+            "metric": "oh_bonds=11"
+          }
+        ]
+      }
+    },
+    "timings": [
+      {
+        "id": "T22",
+        "status": "measured",
+        "preset": "leps-oh",
+        "pass": true,
+        "metrics": {
+          "mean_ms": 0.405,
+          "p95_ms": 0.448
+        },
+        "expected": "mean_ms<=4",
+        "detail": "",
+        "budget": {
+          "exceeded": false,
+          "approved": false,
+          "budget": {
+            "test": "T22",
+            "key": "mean_ms",
+            "value": 4,
+            "baseline40a8639": 4,
+            "direction": "max"
+          },
+          "measured": null,
+          "line": null
+        }
+      },
+      {
+        "id": "T25",
+        "status": "measured",
+        "preset": "leps-oh",
+        "pass": true,
+        "metrics": {
+          "mean_ms": 2.773,
+          "p95_ms": 3.009
+        },
+        "expected": "mean_ms<=8",
+        "detail": "",
+        "budget": {
+          "exceeded": false,
+          "approved": false,
+          "budget": {
+            "test": "T25",
+            "key": "mean_ms",
+            "value": 8,
+            "baseline40a8639": 8,
+            "direction": "max"
+          },
+          "measured": null,
+          "line": null
+        }
+      },
+      {
+        "id": "T48",
+        "status": "not registered"
+      },
+      {
+        "id": "T53",
+        "status": "not registered"
+      }
+    ],
+    "blockers": []
+  }
+}

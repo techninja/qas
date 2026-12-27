@@ -1,0 +1,11 @@
+thermo-plot {
+  display: block;
+  inline-size: 100%;
+  block-size: 120px;
+
+  .thermo-plot-canvas {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+}

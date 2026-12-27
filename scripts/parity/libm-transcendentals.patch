@@ -1,0 +1,122 @@
+diff -u -r a/src/physics/bonds.rs src/physics/bonds.rs
+--- a/src/physics/bonds.rs	2026-11-22 10:48:16
++++ b/src/physics/bonds.rs	2026-11-22 10:48:22
+@@ -110,9 +110,9 @@
+             let mj = st.atoms[j*ATOM_STRIDE+9].max(1.0);
+             let mu = mi * mj / (mi + mj);
+             let al_pm = al / 100.0;
+-            let r_inflect = r0b + (2.0_f64.ln()) / al_pm;
++            let r_inflect = r0b + libm::log(2.0_f64) / al_pm;
+             let u_inf = al_pm * (r_inflect - r0b);
+-            let pe_inflect = de * (1.0 - (-u_inf).exp()).powi(2);
++            let pe_inflect = de * (1.0 - libm::exp(-u_inf)).powi(2);
+             let v_rel = (2.0 * pe_inflect / mu).sqrt() * 0.6;
+             let va = v_rel * mj / (mi + mj);
+             let vb = v_rel * mi / (mi + mj);
+@@ -144,7 +144,7 @@
+ 
+ pub fn set_gamma(st: &mut State, gamma: f64) {
+     st.gamma = gamma;
+-    st.c1 = (-gamma * DT).exp();
++    st.c1 = libm::exp(-gamma * DT);
+     st.c2 = (1.0 - st.c1 * st.c1).sqrt();
+ }
+ 
+diff -u -r a/src/physics/forces.rs src/physics/forces.rs
+--- a/src/physics/forces.rs	2026-11-22 10:48:16
++++ b/src/physics/forces.rs	2026-11-22 10:48:22
+@@ -283,7 +283,7 @@
+         };
+         let qj_fn = |de: f64, al_pm: f64, r: f64, r0: f64, ks: f64| -> (f64, f64, f64) {
+             let u  = (al_pm * (r - r0)).max(-1.15);
+-            let x  = (-u).exp();
++            let x  = libm::exp(-u);
+             let vm = de * (x*x - 2.0*x);
+             let vt = 0.5 * de * (x*x + 2.0*x);
+             let d  = 2.0 * (1.0 + ks);
+@@ -296,7 +296,7 @@
+         };
+         let dq_dr_fn = |de: f64, al_pm: f64, r: f64, r0: f64, ks: f64| -> f64 {
+             let u  = (al_pm * (r - r0)).max(-1.15);
+-            let x  = (-u).exp();
++            let x  = libm::exp(-u);
+             let dvm_dx = de * (2.0*x - 2.0);
+             let dvt_dx = 0.5 * de * (2.0*x + 2.0);
+             ((1.0+ks)*dvm_dx + (1.0-ks)*dvt_dx) / (2.0*(1.0+ks)) * (-al_pm * x)
+@@ -378,7 +378,7 @@
+                     let w  = (w2 + 1e-12).sqrt();
+                     let wi = 1.0 / (2.0 * w);
+                     let u_bc = (al_bc_pm * (r_bc - r0_bc)).max(-1.15);
+-                    let x_bc = (-u_bc).exp();
++                    let x_bc = libm::exp(-u_bc);
+                     let v_morse_bc = de_bc * (x_bc*x_bc - 2.0*x_bc);
+                     let v_leps = q_ab + q_bc + q_ca - w;
+                     if (v_leps - v_morse_bc).abs() < 1e-8 { continue; }
+diff -u -r a/src/physics/pair.rs src/physics/pair.rs
+--- a/src/physics/pair.rs	2026-11-22 10:48:16
++++ b/src/physics/pair.rs	2026-11-22 10:48:22
+@@ -26,7 +26,7 @@
+ #[inline]
+ fn morse_eu(r: f64, r0: f64, al_pm: f64) -> f64 {
+     let u = (al_pm * (r - r0)).max(MORSE_U_MIN);
+-    (-u).exp()
++    libm::exp(-u)
+ }
+ 
+ /// Combined Morse force 2αDe·s·e^{-u}(e^{-u} − BO_σ) (−dE/dr at fixed BO_σ).
+@@ -53,11 +53,11 @@
+ pub fn morse_energy(r: f64, de: f64, r0: f64, al_pm: f64, bo_s: f64) -> f64 {
+     let u = al_pm * (r - r0);
+     if u >= MORSE_U_MIN {
+-        let eu = (-u).exp();
++        let eu = libm::exp(-u);
+         return de * (eu * eu - 2.0 * bo_s * eu);
+     }
+     let r_c = r0 + MORSE_U_MIN / al_pm;
+-    let eu = (-MORSE_U_MIN).exp();
++    let eu = libm::exp(-MORSE_U_MIN);
+     let e_c = de * (eu * eu - 2.0 * bo_s * eu);
+     e_c + morse_force(r_c, de, r0, al_pm, bo_s, 1.0) * (r_c - r)
+ }
+@@ -167,7 +167,7 @@
+ /// Energy consistent with [`coulomb_force`]:
+ /// E = K·q_i·q_j/(2a) · ln((r² + a)/r²), which → 0 as r → ∞.
+ pub fn coulomb_energy(r2: f64, qi: f64, qj: f64) -> f64 {
+-    super::types::K_COUL * qi * qj / (2.0 * COUL_SOFT) * ((r2 + COUL_SOFT) / r2).ln()
++    super::types::K_COUL * qi * qj / (2.0 * COUL_SOFT) * libm::log((r2 + COUL_SOFT) / r2)
+ }
+ 
+ /// UFF cosine angle parameters with the BO gate's equilibrium bond lengths.
+diff -u -r a/src/physics/types.rs src/physics/types.rs
+--- a/src/physics/types.rs	2026-11-22 10:48:16
++++ b/src/physics/types.rs	2026-11-22 10:48:22
+@@ -212,8 +212,8 @@
+             bath_temp:  298.0,
+             morse_scale: 1.0,
+             gamma:      0.30,
+-            c1:         (-0.30_f64 * DT).exp(),
+-            c2:         { let c1 = (-0.30_f64 * DT).exp(); (1.0 - c1*c1).sqrt() },
++            c1:         libm::exp(-0.30_f64 * DT),
++            c2:         { let c1 = libm::exp(-0.30_f64 * DT); (1.0 - c1*c1).sqrt() },
+             frame_count: 0,
+             events:     vec![0i32; MAX_EVENTS * EVENT_STRIDE],
+             n_events:   0,
+@@ -318,15 +318,15 @@
+     let cutoff = 2.4 * r0;
+     if r >= cutoff { return 0.0; }
+     let s = (r - r0) / r0;
+-    (-ABO * s * s).exp()
++    libm::exp(-ABO * s * s)
+ }
+ 
+ /// π component: ReaxFF BO_pi = exp(p_bo3 * (r/r_pi)^p_bo4). r_pi=0 → no π.
+ #[inline]
+ pub fn bond_order_pi(r: f64, r_pi: f64, p_bo3: f64, p_bo4: f64) -> f64 {
+     if r_pi < 1.0 { return 0.0; }
+-    let x = (r / r_pi).powf(p_bo4);
+-    (p_bo3 * x).exp()
++    let x = libm::pow(r / r_pi, p_bo4);
++    libm::exp(p_bo3 * x)
+ }
+ 
+ #[inline]

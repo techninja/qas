@@ -1,0 +1,148 @@
+/* developer-drawer — the Developer_Drawer (Req 15, 17): a box on the left of
+   #drawerMount, below the docked toolbar, that passes pointer input through
+   except to its .dd panel. Closed, the panel is display: none, so the quark
+   and Morse canvases resize when it opens (sandboxPanels.js `bindDrawer`). */
+developer-drawer {
+  position: absolute;
+  top: 4rem;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  width: min(32rem, calc(100% - 1rem));
+  pointer-events: none;
+
+  & .dd {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: 100%;
+    pointer-events: auto;
+    border: 1px solid rgb(51 65 85 / 80%);
+    border-radius: 0.75rem;
+    background: rgb(2 6 23 / 92%);
+    color: rgb(226 232 240);
+    box-shadow: 0 10px 25px rgb(0 0 0 / 35%);
+    backdrop-filter: blur(6px);
+    outline: none;
+    animation: dd-slide-in 180ms ease-out;
+  }
+
+  & .dd[hidden] {
+    display: none;
+  }
+
+  & .dd-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.125rem 0.125rem 0.125rem 0.75rem;
+    border-bottom: 1px solid rgb(30 41 59);
+  }
+
+  & .dd-title {
+    flex: 1;
+    margin: 0;
+    color: rgb(148 163 184);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  & .dd-scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 0;
+    padding: 0.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  & .dd-body {
+    display: contents;
+  }
+
+  & .dd-section {
+    border: 1px solid rgb(30 41 59);
+    border-radius: 0.6rem;
+    background: rgb(15 23 42 / 60%);
+  }
+
+  /* A list-item keeps the native open/closed marker; one 44 px line. */
+  & .dd-section > summary {
+    display: list-item;
+    padding: 0 0.75rem;
+    line-height: 44px;
+    color: rgb(203 213 225);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  & .dd-section-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0 0.75rem 0.75rem;
+  }
+
+  /* 44 x 44 CSS px touch targets (Req 17.1). */
+  & :is(button, select, summary, a, input[type='range'], label:has(> input[type='checkbox'])) {
+    min-height: 44px;
+  }
+
+  & :is(a, label:has(> input[type='checkbox'])) {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  & button {
+    min-width: 44px;
+  }
+
+  & .dd-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 0.6rem;
+    background: transparent;
+    color: rgb(203 213 225);
+    cursor: pointer;
+
+    &:hover {
+      background: rgb(30 41 59 / 80%);
+      color: rgb(255 255 255);
+    }
+  }
+
+  & :is(.dd, button, summary, a):focus-visible {
+    outline: 2px solid rgb(34 211 238);
+    outline-offset: -2px;
+  }
+
+  /* shared.css, which sizes .icon, is not loaded by index.html. */
+  & app-icon :is(.icon, svg) {
+    display: inline-flex;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+@keyframes dd-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+
+/* Reduced_Motion: the drawer appears without sliding (Req 17.3). */
+@media (prefers-reduced-motion: reduce) {
+  developer-drawer .dd {
+    animation: none;
+  }
+}

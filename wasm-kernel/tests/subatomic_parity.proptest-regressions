@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 5be06d871fa54fdf0b9008720309173b909f9ea254b2ae89299b25146a500e37 # shrinks to r = Raw { other: false, scene: 0, preset: None, seed: None, off: None, ops: [(0, 0, 2)], on: 0, frames: 1 }
+cc 3dbda21ab14d4e37c887ed16bf6da9f717d679aaedcdf909690c1dec840b078b # shrinks to r = Raw { other: true, scene: 216, preset: None, seed: None, off: None, ops: [(0, 410, 3)], on: 0, frames: 2, decay: Some(135), particles: [(665, 3, 179, 621, 55, 924)] }

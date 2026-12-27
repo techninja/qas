@@ -1,0 +1,1497 @@
+{
+  "item": "so",
+  "canonicalItem": "so",
+  "baseline": "baseline",
+  "candidate": "so-quench",
+  "generated": "2026-11-28T10:05:56.239Z",
+  "referenceVersion": "realism.v1",
+  "referenceIds": [
+    "rxn.oh_h2.barrier_so",
+    "rxn.oh_h2.reaction_energy_so",
+    "rxn.oh_h2.barrier",
+    "rxn.cl_h2.barrier_so",
+    "rxn.cl_h2.reaction_energy_so",
+    "rxn.cl_h2.barrier",
+    "rxn.o_h2.barrier_so",
+    "rxn.o_h2.reaction_energy_so",
+    "rxn.o_h2.barrier"
+  ],
+  "unmeasured": [
+    "rxn.oh_h2.reaction_energy",
+    "rxn.cl_h2.reaction_energy",
+    "rxn.o_h2.reaction_energy",
+    "so.Cl.eps",
+    "so.O.eps",
+    "so.F.eps",
+    "so.S.eps",
+    "so.C.eps",
+    "so.Br.eps",
+    "so.I.eps",
+    "so.OH.eps"
+  ],
+  "metrics": [
+    {
+      "id": "so.oh_h2.barrier",
+      "ref": "rxn.oh_h2.barrier_so",
+      "refValue": 21.34,
+      "unit": "kJ/mol",
+      "uncertainty": 0.84,
+      "note": "",
+      "baseValue": 28.004784,
+      "candValue": 28.814429,
+      "base": 0.31231415182755395,
+      "cand": 0.3502544048734771,
+      "missing": []
+    },
+    {
+      "id": "so.oh_h2.reaction",
+      "ref": "rxn.oh_h2.reaction_energy_so",
+      "refValue": -67.36,
+      "unit": "kJ/mol",
+      "uncertainty": 0.84,
+      "note": "",
+      "baseValue": -93.303589,
+      "candValue": -92.570944,
+      "base": 0.38514829275534446,
+      "cand": 0.3742717339667458,
+      "missing": []
+    },
+    {
+      "id": "so.oh_h2.barrier_nr",
+      "ref": "rxn.oh_h2.barrier",
+      "refValue": 20.5,
+      "unit": "kJ/mol",
+      "uncertainty": 0.84,
+      "note": "",
+      "baseValue": 28.004784,
+      "candValue": 27.981729,
+      "base": 0.36608702439024393,
+      "cand": 0.36496239024390253,
+      "missing": []
+    },
+    {
+      "id": "so.cl_h2.barrier",
+      "ref": "rxn.cl_h2.barrier_so",
+      "refValue": 36.4,
+      "unit": "kJ/mol",
+      "uncertainty": 3.51,
+      "note": "",
+      "baseValue": 81.121733,
+      "candValue": 83.423051,
+      "base": 1.2286190384615387,
+      "cand": 1.2918420604395606,
+      "missing": []
+    },
+    {
+      "id": "so.cl_h2.reaction",
+      "ref": "rxn.cl_h2.reaction_energy_so",
+      "refValue": 12.55,
+      "unit": "kJ/mol",
+      "uncertainty": 3.51,
+      "note": "",
+      "baseValue": 4,
+      "candValue": 4,
+      "base": 0.6812749003984064,
+      "cand": 0.6812749003984064,
+      "missing": []
+    },
+    {
+      "id": "so.cl_h2.barrier_nr",
+      "ref": "rxn.cl_h2.barrier",
+      "refValue": 32.89,
+      "unit": "kJ/mol",
+      "uncertainty": 3.51,
+      "note": "",
+      "baseValue": 81.121733,
+      "candValue": 79.904651,
+      "base": 1.4664558528428095,
+      "cand": 1.4294512313773182,
+      "missing": []
+    },
+    {
+      "id": "so.o_h2.barrier",
+      "ref": "rxn.o_h2.barrier_so",
+      "refValue": 54.81,
+      "unit": "kJ/mol",
+      "uncertainty": 0.96,
+      "note": "",
+      "baseValue": 44.16459,
+      "candValue": 44.856374,
+      "base": 0.19422386425834712,
+      "cand": 0.18160237182995803,
+      "missing": []
+    },
+    {
+      "id": "so.o_h2.reaction",
+      "ref": "rxn.o_h2.reaction_energy_so",
+      "refValue": 10.04,
+      "unit": "kJ/mol",
+      "uncertainty": 0.84,
+      "note": "",
+      "baseValue": -55.09,
+      "candValue": -55.09,
+      "base": 6.4870517928286855,
+      "cand": 6.4870517928286855,
+      "missing": []
+    },
+    {
+      "id": "so.o_h2.barrier_nr",
+      "ref": "rxn.o_h2.barrier",
+      "refValue": 53.85,
+      "unit": "kJ/mol",
+      "uncertainty": 0.96,
+      "note": "",
+      "baseValue": 44.16459,
+      "candValue": 44.134666,
+      "base": 0.17985905292479115,
+      "cand": 0.1804147446610956,
+      "missing": []
+    }
+  ],
+  "score": {
+    "base": 1.2556704411875244,
+    "cand": 1.2601250700687945
+  },
+  "realismGain": false,
+  "baselineTests": {
+    "base": "11/11",
+    "cand": "10/11",
+    "required": [],
+    "failing": [
+      "T5"
+    ],
+    "unapproved": [
+      "T5"
+    ],
+    "missing": [],
+    "knownFailures": [],
+    "approvedUpdates": [],
+    "results": {
+      "base": {
+        "T1": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.47 break=false",
+          "expected": "bonds=30 ke<2 break=false"
+        },
+        "T2": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.39",
+          "expected": "bonds>=25 ke<4"
+        },
+        "T3": {
+          "pass": true,
+          "metric": "D_e=486.73kJ/mol r_e=96.0pm pe_well=487.09kJ/mol",
+          "expected": "D_e 461.74–512.44 kJ/mol (bond.H-O.D 487.09 D_e_mean), r_e 90.94–100.62 pm (h2o.r_oh 95.78 r_e)"
+        },
+        "T4": {
+          "pass": true,
+          "metric": "bonds=12 break=false",
+          "expected": "bonds=12 break=false"
+        },
+        "T5": {
+          "pass": true,
+          "metric": "oh=11 oo=1 hh=3",
+          "expected": "oh>=4 oo<=2"
+        },
+        "T7": {
+          "pass": true,
+          "metric": "mean=106.9° σ=2.9°",
+          "expected": "100–109° σ<25°"
+        },
+        "T8": {
+          "pass": true,
+          "metric": "H=1.13× O=0.88×",
+          "expected": "0.7–1.5× each"
+        },
+        "T9": {
+          "pass": true,
+          "metric": "HF=3 FF=0",
+          "expected": "HF>=2 FF<=2"
+        },
+        "T10": {
+          "pass": true,
+          "metric": "mean=109.2° σ=6.9°",
+          "expected": "105–114° σ<25°"
+        },
+        "T11": {
+          "pass": true,
+          "metric": "OO=6 HO=12",
+          "expected": "OO=6 HO>=9 at 220K"
+        },
+        "T6": {
+          "pass": true,
+          "metric": "ar_bonds=0",
+          "expected": "ar_bonds=== 0"
+        }
+      },
+      "cand": {
+        "T1": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.72 break=false",
+          "expected": "bonds=30 ke<2 break=false"
+        },
+        "T2": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.27",
+          "expected": "bonds>=25 ke<4"
+        },
+        "T3": {
+          "pass": true,
+          "metric": "D_e=486.73kJ/mol r_e=96.0pm pe_well=487.09kJ/mol",
+          "expected": "D_e 461.74–512.44 kJ/mol (bond.H-O.D 487.09 D_e_mean), r_e 90.94–100.62 pm (h2o.r_oh 95.78 r_e)"
+        },
+        "T4": {
+          "pass": true,
+          "metric": "bonds=12 break=false",
+          "expected": "bonds=12 break=false"
+        },
+        "T5": {
+          "pass": false,
+          "metric": "oh=8 oo=3 hh=2",
+          "expected": "oh>=4 oo<=2"
+        },
+        "T7": {
+          "pass": true,
+          "metric": "mean=101.1° σ=21.2°",
+          "expected": "100–109° σ<25°"
+        },
+        "T8": {
+          "pass": true,
+          "metric": "H=1.26× O=0.97×",
+          "expected": "0.7–1.5× each"
+        },
+        "T9": {
+          "pass": true,
+          "metric": "HF=3 FF=2",
+          "expected": "HF>=2 FF<=2"
+        },
+        "T10": {
+          "pass": true,
+          "metric": "mean=109.5° σ=3.9°",
+          "expected": "105–114° σ<25°"
+        },
+        "T11": {
+          "pass": true,
+          "metric": "OO=6 HO=12",
+          "expected": "OO=6 HO>=9 at 220K"
+        },
+        "T6": {
+          "pass": true,
+          "metric": "ar_bonds=0",
+          "expected": "ar_bonds=== 0"
+        }
+      }
+    }
+  },
+  "failingDetails": [
+    {
+      "test": "T5",
+      "oldThreshold": {
+        "expected": "oh>=4 oo<=2",
+        "records": [
+          {
+            "key": "oo",
+            "direction": "max",
+            "value": 2
+          }
+        ]
+      },
+      "measured": "oh=8 oo=3 hh=2",
+      "reference": {
+        "id": "bond.H-O.D",
+        "value": 487.09,
+        "unit": "kJ/mol",
+        "uncertainty": 1,
+        "kind": "D_e_mean",
+        "citation": "Ruscic & Bross, Active Thermochemical Tables (ATcT) v1.220, 0 K enthalpies of formation; harmonic ZPE from NIST CCCBDB (H2O)"
+      },
+      "suggestedUpdates": [
+        {
+          "key": "oo",
+          "old": 2,
+          "new": 3
+        }
+      ],
+      "approved": false,
+      "approvals": []
+    }
+  ],
+  "verdict": "keep-baseline",
+  "sweep": {
+    "cells": 272,
+    "jsonlPath": ".check/sweeps/fidelity-so-20261128T100556Z.jsonl",
+    "matrixPath": ".check/sweeps/fidelity-so-20261128T100556Z.matrix.json"
+  },
+  "method": [
+    "Spin–orbit Path_Profiles: `qas_sim --path-profile <reaction> --config <preset>` per variant (oh_h2, cl_h2, o_h2); `so.<r>.barrier`/`.reaction` are the full `barrier_kj`/`reaction_kj` (spin–orbit term included under a preset with it) against the REF2 `rxn.<r>.barrier_so`/`reaction_energy_so` entries (T66); `so.<r>.barrier_nr` is `barrier_nr_kj` (else `barrier_kj`) against the REF1 `rxn.<r>.barrier` (T27/T29); no Matrix_Sweep.",
+    "Error = |sim − ref|/|ref| (absolute when ref = 0); a metric that cannot be measured counts as 100%.",
+    "Realism_Gain: score(cand) < score(base) and no metric error grows by more than 0.05. Accept: gain and every Baseline_Test (and required test) passes, counting approved Threshold_Updates."
+  ],
+  "phase": {
+    "phase": "A",
+    "missingModules": [],
+    "targets": [
+      {
+        "id": "T27",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "oh_h2_barrier_kj": 28.004784,
+              "unconverged": 1
+            },
+            "expected": {
+              "rxn.oh_h2.barrier": "20.5 ± 1.865 kJ/mol"
+            },
+            "detail": "oh_h2 barrier_kj=28 reaction_kj=-93.3 ref=20.5 band=20.5 ± 1.865 kJ/mol → FAIL"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "oh_h2_barrier_kj": 27.981729,
+              "unconverged": 1
+            },
+            "expected": {
+              "rxn.oh_h2.barrier": "20.5 ± 1.865 kJ/mol"
+            },
+            "detail": "oh_h2 barrier_nr_kj=27.98 reaction_nr_kj=-93.4 ref=20.5 band=20.5 ± 1.865 kJ/mol → FAIL"
+          }
+        }
+      },
+      {
+        "id": "T28",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "seed 28": "CO2:0 H2O:0 CO:0 CH4:24",
+              "seed 29": "CO2:0 H2O:0 CO:0 CH4:23",
+              "seed 30": "CO2:0 H2O:0 CO:0 CH4:23",
+              "seed 31": "CO2:0 H2O:0 CO:0 CH4:23",
+              "seed 32": "CO2:0 H2O:0 CO:0 CH4:22",
+              "seed 33": "CO2:0 H2O:0 CO:0 CH4:22",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "products": "CO2 >= 12, H2O >= 24 on every seed at frame 20000"
+            },
+            "detail": "seed 28: FAIL CO2 0 < 12, H2O 0 < 24 CO2:0 H2O:0 CO:0 CH4:24\n  seed 29: FAIL CO2 0 < 12, H2O 0 < 24 CO2:0 H2O:0 CO:0 CH4:23\n  seed 30: FAIL CO2 0 < 12, H2O 0 < 24 CO2:0 H2O:0 CO:0 CH4:23\n  seed 31: FAIL CO2 0 < 12, H2O 0 < 24 CO2:0 H2O:0 CO:0 CH4:23\n  seed 32: FAIL CO2 0 < 12, H2O 0 < 24 CO2:0 H2O:0 CO:0 CH4:22\n  seed 33: FAIL CO2 0 < 12, H2O 0 < 24 CO2:0 H2O:0 CO:0 CH4:22"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "seed 28": "CO2:0 H2O:0 CO:0 CH4:24",
+              "seed 29": "CO2:0 H2O:0 CO:0 CH4:24",
+              "seed 30": "CO2:0 H2O:0 CO:0 CH4:24",
+              "seed 31": "CO2:0 H2O:0 CO:0 CH4:23",
+              "seed 32": "CO2:0 H2O:1 CO:0 CH4:22",
+              "seed 33": "CO2:0 H2O:0 CO:0 CH4:23",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "products": "CO2 >= 12, H2O >= 24 on every seed at frame 20000"
+            },
+            "detail": "seed 28: FAIL CO2 0 < 12, H2O 0 < 24 CO2:0 H2O:0 CO:0 CH4:24\n  seed 29: FAIL CO2 0 < 12, H2O 0 < 24 CO2:0 H2O:0 CO:0 CH4:24\n  seed 30: FAIL CO2 0 < 12, H2O 0 < 24 CO2:0 H2O:0 CO:0 CH4:24\n  seed 31: FAIL CO2 0 < 12, H2O 0 < 24 CO2:0 H2O:0 CO:0 CH4:23\n  seed 32: FAIL CO2 0 < 12, H2O 1 < 24 CO2:0 H2O:1 CO:0 CH4:22\n  seed 33: FAIL CO2 0 < 12, H2O 0 < 24 CO2:0 H2O:0 CO:0 CH4:23"
+          }
+        }
+      },
+      {
+        "id": "T29",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": true,
+            "metrics": {
+              "seed 29": "HCl:48 H2:2 Cl2:6 chain:6",
+              "seed 30": "HCl:50 H2:5 Cl2:6 chain:6.25",
+              "seed 31": "HCl:37 H2:4 Cl2:9 chain:4.625",
+              "seed 32": "HCl:50 H2:3 Cl2:5 chain:6.25",
+              "seed 33": "HCl:46 H2:3 Cl2:6 chain:5.75",
+              "seed 34": "HCl:47 H2:1 Cl2:5 chain:5.875",
+              "seeds": "6/6",
+              "chain_length_mean": 5.792,
+              "cl_h2_barrier_kj": 81.121733,
+              "unconverged": 3,
+              "h_cl2_barrier_kj": 39.49025
+            },
+            "expected": {
+              "products": "HCl >= 32 on every seed at frame 20000",
+              "rxn.cl_h2.barrier": "32.89 ± 5.154 kJ/mol",
+              "rxn.h_cl2.activation_energy": "7.11 ± 1.196 kJ/mol"
+            },
+            "detail": "seed 29: PASS HCl:48 H2:2 Cl2:6 chain:6\n  seed 30: PASS HCl:50 H2:5 Cl2:6 chain:6.25\n  seed 31: PASS HCl:37 H2:4 Cl2:9 chain:4.625\n  seed 32: PASS HCl:50 H2:3 Cl2:5 chain:6.25\n  seed 33: PASS HCl:46 H2:3 Cl2:6 chain:5.75\n  seed 34: PASS HCl:47 H2:1 Cl2:5 chain:5.875\n  cl_h2 barrier_kj=81.12 reaction_kj=4 ref=32.89 band=32.89 ± 5.154 kJ/mol → FAIL (reported, not gating)\n  h_cl2 barrier_kj=39.49 reaction_kj=-188 ref=7.11 band=7.11 ± 1.196 kJ/mol → FAIL (reported, not gating)"
+          },
+          "so-quench": {
+            "pass": true,
+            "metrics": {
+              "seed 29": "HCl:47 H2:2 Cl2:5 chain:5.875",
+              "seed 30": "HCl:50 H2:3 Cl2:5 chain:6.25",
+              "seed 31": "HCl:52 H2:4 Cl2:5 chain:6.5",
+              "seed 32": "HCl:40 H2:5 Cl2:8 chain:5",
+              "seed 33": "HCl:46 H2:3 Cl2:6 chain:5.75",
+              "seed 34": "HCl:49 H2:4 Cl2:6 chain:6.125",
+              "seeds": "6/6",
+              "chain_length_mean": 5.917,
+              "cl_h2_barrier_kj": 79.904651,
+              "unconverged": 3,
+              "h_cl2_barrier_kj": 38.653084
+            },
+            "expected": {
+              "products": "HCl >= 32 on every seed at frame 20000",
+              "rxn.cl_h2.barrier": "32.89 ± 5.154 kJ/mol",
+              "rxn.h_cl2.activation_energy": "7.11 ± 1.196 kJ/mol"
+            },
+            "detail": "seed 29: PASS HCl:47 H2:2 Cl2:5 chain:5.875\n  seed 30: PASS HCl:50 H2:3 Cl2:5 chain:6.25\n  seed 31: PASS HCl:52 H2:4 Cl2:5 chain:6.5\n  seed 32: PASS HCl:40 H2:5 Cl2:8 chain:5\n  seed 33: PASS HCl:46 H2:3 Cl2:6 chain:5.75\n  seed 34: PASS HCl:49 H2:4 Cl2:6 chain:6.125\n  cl_h2 barrier_nr_kj=79.9 reaction_nr_kj=0.4816 ref=32.89 band=32.89 ± 5.154 kJ/mol → FAIL (reported, not gating)\n  h_cl2 barrier_nr_kj=38.65 reaction_nr_kj=-184.5 ref=7.11 band=7.11 ± 1.196 kJ/mol → FAIL (reported, not gating)"
+          }
+        }
+      },
+      {
+        "id": "T30",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "seed 30": "converted:1/4 H3O:3 HO:3 H2O:122 OH⁻ in HO,HO,HO",
+              "seed 31": "converted:2/4 H3O:2 HO:2 H2O:124 OH⁻ in HO,HO",
+              "seed 32": "converted:0/4 H3O:4 HO:4 H2O:120 OH⁻ in HO,HO,HO,HO",
+              "seed 33": "converted:2/4 H3O:2 HO:2 H2O:124 OH⁻ in HO,HO",
+              "seed 34": "converted:2/4 H3O:2 HO:2 H2O:124 OH⁻ in HO,HO",
+              "seed 35": "converted:2/4 H3O:2 HO:2 H2O:124 OH⁻ in HO,HO",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "oh_converted": ">= 4/4 (90 % rounded up) on every seed at frame 20000"
+            },
+            "detail": "seed 30: FAIL converted 1/4 < 4 converted:1/4 H3O:3 HO:3 H2O:122 OH⁻ in HO,HO,HO\n  seed 31: FAIL converted 2/4 < 4 converted:2/4 H3O:2 HO:2 H2O:124 OH⁻ in HO,HO\n  seed 32: FAIL converted 0/4 < 4 converted:0/4 H3O:4 HO:4 H2O:120 OH⁻ in HO,HO,HO,HO\n  seed 33: FAIL converted 2/4 < 4 converted:2/4 H3O:2 HO:2 H2O:124 OH⁻ in HO,HO\n  seed 34: FAIL converted 2/4 < 4 converted:2/4 H3O:2 HO:2 H2O:124 OH⁻ in HO,HO\n  seed 35: FAIL converted 2/4 < 4 converted:2/4 H3O:2 HO:2 H2O:124 OH⁻ in HO,HO"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "seed 30": "converted:1/4 H3O:3 HO:1 H2O:122 OH⁻ in H2O2,HO,H2O2",
+              "seed 31": "converted:1/4 H3O:3 HO:1 H2O:122 OH⁻ in H2O2,H2O2,HO",
+              "seed 32": "converted:0/4 H3O:4 HO:2 H2O:120 OH⁻ in H2O2,HO,H2O2,HO",
+              "seed 33": "converted:0/4 H3O:4 HO:2 H2O:120 OH⁻ in HO,H2O2,HO,H2O2",
+              "seed 34": "converted:0/4 H3O:4 HO:2 H2O:120 OH⁻ in H2O2,HO,HO,H2O2",
+              "seed 35": "converted:1/4 H3O:3 HO:1 H2O:122 OH⁻ in H2O2,H2O2,HO",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "oh_converted": ">= 4/4 (90 % rounded up) on every seed at frame 20000"
+            },
+            "detail": "seed 30: FAIL converted 1/4 < 4 converted:1/4 H3O:3 HO:1 H2O:122 OH⁻ in H2O2,HO,H2O2\n  seed 31: FAIL converted 1/4 < 4 converted:1/4 H3O:3 HO:1 H2O:122 OH⁻ in H2O2,H2O2,HO\n  seed 32: FAIL converted 0/4 < 4 converted:0/4 H3O:4 HO:2 H2O:120 OH⁻ in H2O2,HO,H2O2,HO\n  seed 33: FAIL converted 0/4 < 4 converted:0/4 H3O:4 HO:2 H2O:120 OH⁻ in HO,H2O2,HO,H2O2\n  seed 34: FAIL converted 0/4 < 4 converted:0/4 H3O:4 HO:2 H2O:120 OH⁻ in H2O2,HO,HO,H2O2\n  seed 35: FAIL converted 1/4 < 4 converted:1/4 H3O:3 HO:1 H2O:122 OH⁻ in H2O2,H2O2,HO"
+          }
+        }
+      },
+      {
+        "id": "T31",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "seed 31": "left:1/8 r_NaO:277.3 n_hyd:5.98 (21 frames)",
+              "seed 32": "left:1/8 r_NaO:279.1 n_hyd:5.98 (21 frames)",
+              "seed 33": "left:2/8 r_NaO:283.8 n_hyd:5.64 (21 frames)",
+              "seed 34": "left:1/8 r_NaO:281.5 n_hyd:4.61 (21 frames)",
+              "seed 35": "left:2/8 r_NaO:281.1 n_hyd:6.34 (21 frames)",
+              "seed 36": "left:2/8 r_NaO:277.8 n_hyd:5.84 (21 frames)",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "na_aq.r_nao": "243 ± 14.15 pm",
+              "na_aq.n_hyd": "6 ± 1.7 1",
+              "left": "reported (Na⁺ with no Cl within 350 pm at frame 40000)"
+            },
+            "detail": "seed 31: FAIL r_NaO 277.3 outside 243 ± 14.15 pm left:1/8 r_NaO:277.3 n_hyd:5.98 (21 frames)\n  seed 32: FAIL r_NaO 279.1 outside 243 ± 14.15 pm left:1/8 r_NaO:279.1 n_hyd:5.98 (21 frames)\n  seed 33: FAIL r_NaO 283.8 outside 243 ± 14.15 pm left:2/8 r_NaO:283.8 n_hyd:5.64 (21 frames)\n  seed 34: FAIL r_NaO 281.5 outside 243 ± 14.15 pm left:1/8 r_NaO:281.5 n_hyd:4.61 (21 frames)\n  seed 35: FAIL r_NaO 281.1 outside 243 ± 14.15 pm left:2/8 r_NaO:281.1 n_hyd:6.34 (21 frames)\n  seed 36: FAIL r_NaO 277.8 outside 243 ± 14.15 pm left:2/8 r_NaO:277.8 n_hyd:5.84 (21 frames)"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "seed 31": "left:0/8 r_NaO:325.7 n_hyd:1.39 (21 frames)",
+              "seed 32": "left:0/8 r_NaO:304.6 n_hyd:1.76 (21 frames)",
+              "seed 33": "left:0/8 r_NaO:311.3 n_hyd:1.61 (21 frames)",
+              "seed 34": "left:0/8 r_NaO:328.4 n_hyd:1.39 (21 frames)",
+              "seed 35": "left:1/8 r_NaO:314.5 n_hyd:1.36 (21 frames)",
+              "seed 36": "left:0/8 r_NaO:321.9 n_hyd:1.70 (21 frames)",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "na_aq.r_nao": "243 ± 14.15 pm",
+              "na_aq.n_hyd": "6 ± 1.7 1",
+              "left": "reported (Na⁺ with no Cl within 350 pm at frame 40000)"
+            },
+            "detail": "seed 31: FAIL r_NaO 325.7 outside 243 ± 14.15 pm; n_hyd 1.39 outside 6 ± 1.7 1 left:0/8 r_NaO:325.7 n_hyd:1.39 (21 frames)\n  seed 32: FAIL r_NaO 304.6 outside 243 ± 14.15 pm; n_hyd 1.76 outside 6 ± 1.7 1 left:0/8 r_NaO:304.6 n_hyd:1.76 (21 frames)\n  seed 33: FAIL r_NaO 311.3 outside 243 ± 14.15 pm; n_hyd 1.61 outside 6 ± 1.7 1 left:0/8 r_NaO:311.3 n_hyd:1.61 (21 frames)\n  seed 34: FAIL r_NaO 328.4 outside 243 ± 14.15 pm; n_hyd 1.39 outside 6 ± 1.7 1 left:0/8 r_NaO:328.4 n_hyd:1.39 (21 frames)\n  seed 35: FAIL r_NaO 314.5 outside 243 ± 14.15 pm; n_hyd 1.36 outside 6 ± 1.7 1 left:1/8 r_NaO:314.5 n_hyd:1.36 (21 frames)\n  seed 36: FAIL r_NaO 321.9 outside 243 ± 14.15 pm; n_hyd 1.70 outside 6 ± 1.7 1 left:0/8 r_NaO:321.9 n_hyd:1.70 (21 frames)"
+          }
+        }
+      },
+      {
+        "id": "T32",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "seed +0": "f_CaF:0.807 (final 0.875, 8 Ca) f_NaCl:0.500 (final 0.500, 8 Na) diff:0.307 (11 frames)",
+              "seed +1": "f_CaF:0.750 (final 0.750, 8 Ca) f_NaCl:0.625 (final 0.625, 8 Na) diff:0.125 (11 frames)",
+              "seed +2": "f_CaF:0.875 (final 0.875, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:0.500 (11 frames)",
+              "seed +3": "f_CaF:0.739 (final 0.750, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:0.364 (11 frames)",
+              "seed +4": "f_CaF:0.625 (final 0.625, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:0.250 (11 frames)",
+              "seed +5": "f_CaF:0.864 (final 0.875, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:0.489 (11 frames)",
+              "seeds": "4/6"
+            },
+            "expected": {
+              "diff": "f_CaF − f_NaCl >= 0.3 on every seed (mean over traj frames 10000–20000)",
+              "f_CaF": "Ca²⁺ with >= 2 F⁻ within 300 pm",
+              "f_NaCl": "Na⁺ with >= 1 Cl⁻ within 350 pm"
+            },
+            "detail": "seed +0: PASS f_CaF:0.807 (final 0.875, 8 Ca) f_NaCl:0.500 (final 0.500, 8 Na) diff:0.307 (11 frames)\n  seed +1: FAIL diff 0.125 < 0.3 f_CaF:0.750 (final 0.750, 8 Ca) f_NaCl:0.625 (final 0.625, 8 Na) diff:0.125 (11 frames)\n  seed +2: PASS f_CaF:0.875 (final 0.875, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:0.500 (11 frames)\n  seed +3: PASS f_CaF:0.739 (final 0.750, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:0.364 (11 frames)\n  seed +4: FAIL diff 0.250 < 0.3 f_CaF:0.625 (final 0.625, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:0.250 (11 frames)\n  seed +5: PASS f_CaF:0.864 (final 0.875, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:0.489 (11 frames)"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "seed +0": "f_CaF:0.352 (final 0.250, 8 Ca) f_NaCl:0.625 (final 0.625, 8 Na) diff:-0.273 (11 frames)",
+              "seed +1": "f_CaF:0.341 (final 0.375, 8 Ca) f_NaCl:0.625 (final 0.625, 8 Na) diff:-0.284 (11 frames)",
+              "seed +2": "f_CaF:0.284 (final 0.375, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:-0.091 (11 frames)",
+              "seed +3": "f_CaF:0.261 (final 0.375, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:-0.114 (11 frames)",
+              "seed +4": "f_CaF:0.443 (final 0.500, 8 Ca) f_NaCl:0.625 (final 0.625, 8 Na) diff:-0.182 (11 frames)",
+              "seed +5": "f_CaF:0.159 (final 0.125, 8 Ca) f_NaCl:0.500 (final 0.500, 8 Na) diff:-0.341 (11 frames)",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "diff": "f_CaF − f_NaCl >= 0.3 on every seed (mean over traj frames 10000–20000)",
+              "f_CaF": "Ca²⁺ with >= 2 F⁻ within 300 pm",
+              "f_NaCl": "Na⁺ with >= 1 Cl⁻ within 350 pm"
+            },
+            "detail": "seed +0: FAIL diff -0.273 < 0.3 f_CaF:0.352 (final 0.250, 8 Ca) f_NaCl:0.625 (final 0.625, 8 Na) diff:-0.273 (11 frames)\n  seed +1: FAIL diff -0.284 < 0.3 f_CaF:0.341 (final 0.375, 8 Ca) f_NaCl:0.625 (final 0.625, 8 Na) diff:-0.284 (11 frames)\n  seed +2: FAIL diff -0.091 < 0.3 f_CaF:0.284 (final 0.375, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:-0.091 (11 frames)\n  seed +3: FAIL diff -0.114 < 0.3 f_CaF:0.261 (final 0.375, 8 Ca) f_NaCl:0.375 (final 0.375, 8 Na) diff:-0.114 (11 frames)\n  seed +4: FAIL diff -0.182 < 0.3 f_CaF:0.443 (final 0.500, 8 Ca) f_NaCl:0.625 (final 0.625, 8 Na) diff:-0.182 (11 frames)\n  seed +5: FAIL diff -0.341 < 0.3 f_CaF:0.159 (final 0.125, 8 Ca) f_NaCl:0.500 (final 0.500, 8 Na) diff:-0.341 (11 frames)"
+          }
+        }
+      },
+      {
+        "id": "T33",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "seed 34": "H2O2:20/32 k:5.22e+10 s^-1 [2.39e+10, 1.18e+11] k/k_ref:1.06 H2O:0 O2:0 T_mean:2272 K",
+              "seed 35": "H2O2:17/32 k:7.03e+10 s^-1 [3.38e+10, 1.65e+11] k/k_ref:1.43 H2O:2 O2:1 T_mean:2301 K",
+              "seed 36": "H2O2:21/32 k:4.68e+10 s^-1 [2.09e+10, 1.06e+11] k/k_ref:0.95 H2O:1 O2:0 T_mean:2372 K",
+              "seed 37": "H2O2:20/32 k:5.22e+10 s^-1 [2.39e+10, 1.18e+11] k/k_ref:1.06 H2O:0 O2:0 T_mean:2308 K",
+              "seed 38": "H2O2:21/32 k:4.68e+10 s^-1 [2.09e+10, 1.06e+11] k/k_ref:0.95 H2O:0 O2:0 T_mean:2294 K",
+              "seed 39": "H2O2:24/32 k:3.20e+10 s^-1 [1.27e+10, 7.54e+10] k/k_ref:0.65 H2O:0 O2:0 T_mean:2304 K",
+              "seeds": "1/6",
+              "k_ref": "4.93e+10 s^-1 at 2300 K, extrapolated beyond 500–1500 K"
+            },
+            "expected": {
+              "rxn.h2o2.k_inf": "k within ×/÷3 of 4.93e+10 s^-1 at 2300 K, extrapolated beyond 500–1500 K",
+              "O2": ">= 1 on every seed at frame 6000"
+            },
+            "detail": "seed 34: FAIL O2 0 < 1 H2O2:20/32 k:5.22e+10 s^-1 [2.39e+10, 1.18e+11] k/k_ref:1.06 H2O:0 O2:0 T_mean:2272 K\n  seed 35: PASS H2O2:17/32 k:7.03e+10 s^-1 [3.38e+10, 1.65e+11] k/k_ref:1.43 H2O:2 O2:1 T_mean:2301 K\n  seed 36: FAIL O2 0 < 1 H2O2:21/32 k:4.68e+10 s^-1 [2.09e+10, 1.06e+11] k/k_ref:0.95 H2O:1 O2:0 T_mean:2372 K\n  seed 37: FAIL O2 0 < 1 H2O2:20/32 k:5.22e+10 s^-1 [2.39e+10, 1.18e+11] k/k_ref:1.06 H2O:0 O2:0 T_mean:2308 K\n  seed 38: FAIL O2 0 < 1 H2O2:21/32 k:4.68e+10 s^-1 [2.09e+10, 1.06e+11] k/k_ref:0.95 H2O:0 O2:0 T_mean:2294 K\n  seed 39: FAIL O2 0 < 1 H2O2:24/32 k:3.20e+10 s^-1 [1.27e+10, 7.54e+10] k/k_ref:0.65 H2O:0 O2:0 T_mean:2304 K"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "seed 34": "H2O2:23/32 k:3.67e+10 s^-1 [1.53e+10, 8.48e+10] k/k_ref:0.74 H2O:1 O2:0 T_mean:2292 K",
+              "seed 35": "H2O2:19/32 k:5.79e+10 s^-1 [2.71e+10, 1.32e+11] k/k_ref:1.18 H2O:5 O2:0 T_mean:2315 K",
+              "seed 36": "H2O2:25/32 k:2.74e+10 s^-1 [1.02e+10, 6.66e+10] k/k_ref:0.56 H2O:0 O2:0 T_mean:2307 K",
+              "seed 37": "H2O2:24/32 k:3.20e+10 s^-1 [1.27e+10, 7.54e+10] k/k_ref:0.65 H2O:2 O2:1 T_mean:2263 K",
+              "seed 38": "H2O2:21/32 k:4.68e+10 s^-1 [2.09e+10, 1.06e+11] k/k_ref:0.95 H2O:3 O2:0 T_mean:2299 K",
+              "seed 39": "H2O2:24/32 k:3.20e+10 s^-1 [1.27e+10, 7.54e+10] k/k_ref:0.65 H2O:1 O2:0 T_mean:2280 K",
+              "seeds": "1/6",
+              "k_ref": "4.93e+10 s^-1 at 2300 K, extrapolated beyond 500–1500 K"
+            },
+            "expected": {
+              "rxn.h2o2.k_inf": "k within ×/÷3 of 4.93e+10 s^-1 at 2300 K, extrapolated beyond 500–1500 K",
+              "O2": ">= 1 on every seed at frame 6000"
+            },
+            "detail": "seed 34: FAIL O2 0 < 1 H2O2:23/32 k:3.67e+10 s^-1 [1.53e+10, 8.48e+10] k/k_ref:0.74 H2O:1 O2:0 T_mean:2292 K\n  seed 35: FAIL O2 0 < 1 H2O2:19/32 k:5.79e+10 s^-1 [2.71e+10, 1.32e+11] k/k_ref:1.18 H2O:5 O2:0 T_mean:2315 K\n  seed 36: FAIL O2 0 < 1 H2O2:25/32 k:2.74e+10 s^-1 [1.02e+10, 6.66e+10] k/k_ref:0.56 H2O:0 O2:0 T_mean:2307 K\n  seed 37: PASS H2O2:24/32 k:3.20e+10 s^-1 [1.27e+10, 7.54e+10] k/k_ref:0.65 H2O:2 O2:1 T_mean:2263 K\n  seed 38: FAIL O2 0 < 1 H2O2:21/32 k:4.68e+10 s^-1 [2.09e+10, 1.06e+11] k/k_ref:0.95 H2O:3 O2:0 T_mean:2299 K\n  seed 39: FAIL O2 0 < 1 H2O2:24/32 k:3.20e+10 s^-1 [1.27e+10, 7.54e+10] k/k_ref:0.65 H2O:1 O2:0 T_mean:2280 K"
+          }
+        }
+      },
+      {
+        "id": "T34",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "seed 35": "O3:4 r_OO:153.4 pm (12) θ_OOO:60.0° (12) other:O:2,O4:5,O5:2,O6:4,O7:1,O8:1,O9:1 T_mean:306 K",
+              "seed 36": "O3:1 r_OO:153.8 pm (3) θ_OOO:60.0° (3) other:O10:1,O12:1,O4:5,O5:1,O6:5,O8:3 T_mean:307 K",
+              "seed 37": "O3:4 r_OO:153.5 pm (12) θ_OOO:60.0° (12) other:O:3,O11:1,O13:1,O4:7,O6:2,O7:1,O8:1 T_mean:306 K",
+              "seed 38": "O3:2 r_OO:155.2 pm (6) θ_OOO:60.0° (6) other:O:1,O10:1,O14:1,O4:9,O5:3,O6:3,O8:1 T_mean:306 K",
+              "seed 39": "O3:2 r_OO:154.5 pm (6) θ_OOO:60.0° (6) other:O:2,O10:2,O12:1,O4:6,O5:1,O7:1,O8:2 T_mean:306 K",
+              "seed 40": "O3:5 r_OO:153.5 pm (15) θ_OOO:60.0° (15) other:O:2,O10:2,O16:1,O4:5,O8:2,O9:1 T_mean:306 K",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "O3": ">= 1 on every seed at frame 6000",
+              "o3.r_oo": "127.2 ± 6.969 pm (mean O–O of final O₃)",
+              "o3.theta_ooo": "116.8 ± 5.94 deg (mean O–O–O of final O₃)"
+            },
+            "detail": "seed 35: FAIL r_OO 153.4 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:4 r_OO:153.4 pm (12) θ_OOO:60.0° (12) other:O:2,O4:5,O5:2,O6:4,O7:1,O8:1,O9:1 T_mean:306 K\n  seed 36: FAIL r_OO 153.8 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:1 r_OO:153.8 pm (3) θ_OOO:60.0° (3) other:O10:1,O12:1,O4:5,O5:1,O6:5,O8:3 T_mean:307 K\n  seed 37: FAIL r_OO 153.5 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:4 r_OO:153.5 pm (12) θ_OOO:60.0° (12) other:O:3,O11:1,O13:1,O4:7,O6:2,O7:1,O8:1 T_mean:306 K\n  seed 38: FAIL r_OO 155.2 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:2 r_OO:155.2 pm (6) θ_OOO:60.0° (6) other:O:1,O10:1,O14:1,O4:9,O5:3,O6:3,O8:1 T_mean:306 K\n  seed 39: FAIL r_OO 154.5 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:2 r_OO:154.5 pm (6) θ_OOO:60.0° (6) other:O:2,O10:2,O12:1,O4:6,O5:1,O7:1,O8:2 T_mean:306 K\n  seed 40: FAIL r_OO 153.5 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:5 r_OO:153.5 pm (15) θ_OOO:60.0° (15) other:O:2,O10:2,O16:1,O4:5,O8:2,O9:1 T_mean:306 K"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "seed 35": "O3:4 r_OO:154.0 pm (12) θ_OOO:60.0° (12) other:O:3,O4:6,O5:1,O6:4,O7:1,O8:1,O9:1 T_mean:306 K",
+              "seed 36": "O3:1 r_OO:153.8 pm (3) θ_OOO:60.0° (3) other:O10:1,O12:1,O4:4,O5:1,O6:5,O8:3 T_mean:307 K",
+              "seed 37": "O3:4 r_OO:153.5 pm (12) θ_OOO:60.0° (12) other:O:3,O11:1,O13:1,O4:7,O6:2,O7:1,O8:1 T_mean:306 K",
+              "seed 38": "O3:2 r_OO:155.2 pm (6) θ_OOO:60.0° (6) other:O:1,O10:1,O14:1,O4:9,O5:3,O6:3,O8:1 T_mean:306 K",
+              "seed 39": "O3:2 r_OO:154.5 pm (6) θ_OOO:60.0° (6) other:O:2,O10:2,O12:1,O4:6,O5:1,O7:1,O8:2 T_mean:306 K",
+              "seed 40": "O3:5 r_OO:153.6 pm (15) θ_OOO:60.0° (15) other:O:2,O10:2,O16:1,O4:5,O8:2,O9:1 T_mean:307 K",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "O3": ">= 1 on every seed at frame 6000",
+              "o3.r_oo": "127.2 ± 6.969 pm (mean O–O of final O₃)",
+              "o3.theta_ooo": "116.8 ± 5.94 deg (mean O–O–O of final O₃)"
+            },
+            "detail": "seed 35: FAIL r_OO 154.0 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:4 r_OO:154.0 pm (12) θ_OOO:60.0° (12) other:O:3,O4:6,O5:1,O6:4,O7:1,O8:1,O9:1 T_mean:306 K\n  seed 36: FAIL r_OO 153.8 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:1 r_OO:153.8 pm (3) θ_OOO:60.0° (3) other:O10:1,O12:1,O4:4,O5:1,O6:5,O8:3 T_mean:307 K\n  seed 37: FAIL r_OO 153.5 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:4 r_OO:153.5 pm (12) θ_OOO:60.0° (12) other:O:3,O11:1,O13:1,O4:7,O6:2,O7:1,O8:1 T_mean:306 K\n  seed 38: FAIL r_OO 155.2 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:2 r_OO:155.2 pm (6) θ_OOO:60.0° (6) other:O:1,O10:1,O14:1,O4:9,O5:3,O6:3,O8:1 T_mean:306 K\n  seed 39: FAIL r_OO 154.5 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:2 r_OO:154.5 pm (6) θ_OOO:60.0° (6) other:O:2,O10:2,O12:1,O4:6,O5:1,O7:1,O8:2 T_mean:306 K\n  seed 40: FAIL r_OO 153.6 outside 127.2 ± 6.969 pm; θ_OOO 60.0 outside 116.8 ± 5.94 deg O3:5 r_OO:153.6 pm (15) θ_OOO:60.0° (15) other:O:2,O10:2,O16:1,O4:5,O8:2,O9:1 T_mean:307 K"
+          }
+        }
+      },
+      {
+        "id": "T35",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": true,
+            "metrics": {
+              "seed 36": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.47 pm (960) θ_HNH:110.94° (960, 10 frames) other:none T_mean:298 K",
+              "seed 37": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.45 pm (960) θ_HNH:111.11° (960, 10 frames) other:none T_mean:295 K",
+              "seed 38": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.47 pm (960) θ_HNH:110.98° (960, 10 frames) other:none T_mean:298 K",
+              "seed 39": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.44 pm (960) θ_HNH:111.34° (960, 10 frames) other:none T_mean:300 K",
+              "seed 40": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.64 pm (960) θ_HNH:110.66° (960, 10 frames) other:none T_mean:295 K",
+              "seed 41": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.46 pm (960) θ_HNH:111.29° (960, 10 frames) other:none T_mean:295 K",
+              "seeds": "6/6"
+            },
+            "expected": {
+              "nh3_intact": "32/32 NH₃ fragments at frame 500 and broken H-N = 0 on every seed",
+              "nh3.r_nh": "101.2 ± 5.56 pm (mean N–H, traj frames 50–500)",
+              "nh3.theta_hnh": "106.7 ± 5.434 deg (mean H–N–H, traj frames 50–500)"
+            },
+            "detail": "seed 36: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.47 pm (960) θ_HNH:110.94° (960, 10 frames) other:none T_mean:298 K\n  seed 37: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.45 pm (960) θ_HNH:111.11° (960, 10 frames) other:none T_mean:295 K\n  seed 38: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.47 pm (960) θ_HNH:110.98° (960, 10 frames) other:none T_mean:298 K\n  seed 39: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.44 pm (960) θ_HNH:111.34° (960, 10 frames) other:none T_mean:300 K\n  seed 40: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.64 pm (960) θ_HNH:110.66° (960, 10 frames) other:none T_mean:295 K\n  seed 41: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.46 pm (960) θ_HNH:111.29° (960, 10 frames) other:none T_mean:295 K"
+          },
+          "so-quench": {
+            "pass": true,
+            "metrics": {
+              "seed 36": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.47 pm (960) θ_HNH:110.94° (960, 10 frames) other:none T_mean:298 K",
+              "seed 37": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.45 pm (960) θ_HNH:111.11° (960, 10 frames) other:none T_mean:295 K",
+              "seed 38": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.47 pm (960) θ_HNH:110.98° (960, 10 frames) other:none T_mean:298 K",
+              "seed 39": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.44 pm (960) θ_HNH:111.34° (960, 10 frames) other:none T_mean:300 K",
+              "seed 40": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.64 pm (960) θ_HNH:110.66° (960, 10 frames) other:none T_mean:295 K",
+              "seed 41": "NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.46 pm (960) θ_HNH:111.29° (960, 10 frames) other:none T_mean:295 K",
+              "seeds": "6/6"
+            },
+            "expected": {
+              "nh3_intact": "32/32 NH₃ fragments at frame 500 and broken H-N = 0 on every seed",
+              "nh3.r_nh": "101.2 ± 5.56 pm (mean N–H, traj frames 50–500)",
+              "nh3.theta_hnh": "106.7 ± 5.434 deg (mean H–N–H, traj frames 50–500)"
+            },
+            "detail": "seed 36: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.47 pm (960) θ_HNH:110.94° (960, 10 frames) other:none T_mean:298 K\n  seed 37: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.45 pm (960) θ_HNH:111.11° (960, 10 frames) other:none T_mean:295 K\n  seed 38: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.47 pm (960) θ_HNH:110.98° (960, 10 frames) other:none T_mean:298 K\n  seed 39: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.44 pm (960) θ_HNH:111.34° (960, 10 frames) other:none T_mean:300 K\n  seed 40: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.64 pm (960) θ_HNH:110.66° (960, 10 frames) other:none T_mean:295 K\n  seed 41: PASS NH3:32/32 broken.H-N:0 formed.H-N:0 r_NH:101.46 pm (960) θ_HNH:111.29° (960, 10 frames) other:none T_mean:295 K"
+          }
+        }
+      },
+      {
+        "id": "T36",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": true,
+            "metrics": {
+              "seed 37": "broken.N-N:0 formed.H-N:0 formed.N-N:8 broken.H-H:0 N2:12 H2:48 other:N4:2 T_mean:302 K",
+              "seed 38": "broken.N-N:0 formed.H-N:0 formed.N-N:8 broken.H-H:0 N2:12 H2:48 other:N4:2 T_mean:303 K",
+              "seed 39": "broken.N-N:0 formed.H-N:0 formed.N-N:4 broken.H-H:0 N2:14 H2:48 other:N4:1 T_mean:302 K",
+              "seed 40": "broken.N-N:0 formed.H-N:0 formed.N-N:12 broken.H-H:0 N2:9 H2:48 other:N4:2,N6:1 T_mean:303 K",
+              "seed 41": "broken.N-N:0 formed.H-N:0 formed.N-N:16 broken.H-H:0 N2:8 H2:48 other:N4:4 T_mean:304 K",
+              "seed 42": "broken.N-N:0 formed.H-N:0 formed.N-N:18 broken.H-H:0 N2:6 H2:48 other:N4:5 T_mean:305 K",
+              "seeds": "6/6"
+            },
+            "expected": {
+              "broken.N-N": "0 on every seed over 3000 frames",
+              "formed.H-N": "0 on every seed over 3000 frames"
+            },
+            "detail": "seed 37: PASS broken.N-N:0 formed.H-N:0 formed.N-N:8 broken.H-H:0 N2:12 H2:48 other:N4:2 T_mean:302 K\n  seed 38: PASS broken.N-N:0 formed.H-N:0 formed.N-N:8 broken.H-H:0 N2:12 H2:48 other:N4:2 T_mean:303 K\n  seed 39: PASS broken.N-N:0 formed.H-N:0 formed.N-N:4 broken.H-H:0 N2:14 H2:48 other:N4:1 T_mean:302 K\n  seed 40: PASS broken.N-N:0 formed.H-N:0 formed.N-N:12 broken.H-H:0 N2:9 H2:48 other:N4:2,N6:1 T_mean:303 K\n  seed 41: PASS broken.N-N:0 formed.H-N:0 formed.N-N:16 broken.H-H:0 N2:8 H2:48 other:N4:4 T_mean:304 K\n  seed 42: PASS broken.N-N:0 formed.H-N:0 formed.N-N:18 broken.H-H:0 N2:6 H2:48 other:N4:5 T_mean:305 K"
+          },
+          "so-quench": {
+            "pass": true,
+            "metrics": {
+              "seed 37": "broken.N-N:0 formed.H-N:0 formed.N-N:8 broken.H-H:0 N2:12 H2:48 other:N4:2 T_mean:303 K",
+              "seed 38": "broken.N-N:0 formed.H-N:0 formed.N-N:8 broken.H-H:0 N2:12 H2:48 other:N4:2 T_mean:303 K",
+              "seed 39": "broken.N-N:0 formed.H-N:0 formed.N-N:4 broken.H-H:0 N2:14 H2:48 other:N4:1 T_mean:302 K",
+              "seed 40": "broken.N-N:0 formed.H-N:0 formed.N-N:12 broken.H-H:0 N2:9 H2:48 other:N4:2,N6:1 T_mean:303 K",
+              "seed 41": "broken.N-N:0 formed.H-N:0 formed.N-N:16 broken.H-H:0 N2:8 H2:48 other:N4:4 T_mean:304 K",
+              "seed 42": "broken.N-N:0 formed.H-N:0 formed.N-N:18 broken.H-H:0 N2:6 H2:48 other:N4:5 T_mean:305 K",
+              "seeds": "6/6"
+            },
+            "expected": {
+              "broken.N-N": "0 on every seed over 3000 frames",
+              "formed.H-N": "0 on every seed over 3000 frames"
+            },
+            "detail": "seed 37: PASS broken.N-N:0 formed.H-N:0 formed.N-N:8 broken.H-H:0 N2:12 H2:48 other:N4:2 T_mean:303 K\n  seed 38: PASS broken.N-N:0 formed.H-N:0 formed.N-N:8 broken.H-H:0 N2:12 H2:48 other:N4:2 T_mean:303 K\n  seed 39: PASS broken.N-N:0 formed.H-N:0 formed.N-N:4 broken.H-H:0 N2:14 H2:48 other:N4:1 T_mean:302 K\n  seed 40: PASS broken.N-N:0 formed.H-N:0 formed.N-N:12 broken.H-H:0 N2:9 H2:48 other:N4:2,N6:1 T_mean:303 K\n  seed 41: PASS broken.N-N:0 formed.H-N:0 formed.N-N:16 broken.H-H:0 N2:8 H2:48 other:N4:4 T_mean:304 K\n  seed 42: PASS broken.N-N:0 formed.H-N:0 formed.N-N:18 broken.H-H:0 N2:6 H2:48 other:N4:5 T_mean:305 K"
+          }
+        }
+      },
+      {
+        "id": "T37",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "seed 38": "r_peak:305.2 pm g_max:1.15 P:-274.57±46.93 bar (6000 frames) D:1.968e-9 m²/s (61 snapshots) T_mean:269.9 K",
+              "seed 39": "r_peak:279.1 pm g_max:1.02 P:-174.18±52.19 bar (6000 frames) D:1.926e-9 m²/s (61 snapshots) T_mean:240.9 K",
+              "seed 40": "r_peak:281.1 pm g_max:1.07 P:-312.54±34.01 bar (6000 frames) D:1.955e-9 m²/s (61 snapshots) T_mean:271.1 K",
+              "seed 41": "r_peak:287.1 pm g_max:1.06 P:-315.33±66.86 bar (6000 frames) D:1.857e-9 m²/s (61 snapshots) T_mean:258.7 K",
+              "seed 42": "r_peak:291.3 pm g_max:1.04 P:-170.92±61.87 bar (6000 frames) D:1.844e-9 m²/s (61 snapshots) T_mean:237.0 K",
+              "seed 43": "r_peak:288.8 pm g_max:1.11 P:-173.67±63.04 bar (6000 frames) D:1.811e-9 m²/s (61 snapshots) T_mean:250.3 K",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "ar_l.rdf_peak": "370.7 ± 21.93 pm (Ar–Ar g(r) first peak, frames 2000–8000)",
+              "ar_l.p_sat": "0.789 ± 0.03975 bar (block-averaged P, 10 blocks, frames 2000–8000)",
+              "ar_l.self_diffusion": "2.07e-9 ± 1.635e-10 m^2/s (MSD slope, frames 2000–8000)"
+            },
+            "detail": "seed 38: FAIL r_peak 305.2 outside 370.7 ± 21.93 pm; P -274.57 outside 0.789 ± 0.03975 bar r_peak:305.2 pm g_max:1.15 P:-274.57±46.93 bar (6000 frames) D:1.968e-9 m²/s (61 snapshots) T_mean:269.9 K\n  seed 39: FAIL r_peak 279.1 outside 370.7 ± 21.93 pm; P -174.18 outside 0.789 ± 0.03975 bar r_peak:279.1 pm g_max:1.02 P:-174.18±52.19 bar (6000 frames) D:1.926e-9 m²/s (61 snapshots) T_mean:240.9 K\n  seed 40: FAIL r_peak 281.1 outside 370.7 ± 21.93 pm; P -312.54 outside 0.789 ± 0.03975 bar r_peak:281.1 pm g_max:1.07 P:-312.54±34.01 bar (6000 frames) D:1.955e-9 m²/s (61 snapshots) T_mean:271.1 K\n  seed 41: FAIL r_peak 287.1 outside 370.7 ± 21.93 pm; P -315.33 outside 0.789 ± 0.03975 bar; D 1.857e-9 outside 2.07e-9 ± 1.635e-10 m^2/s r_peak:287.1 pm g_max:1.06 P:-315.33±66.86 bar (6000 frames) D:1.857e-9 m²/s (61 snapshots) T_mean:258.7 K\n  seed 42: FAIL r_peak 291.3 outside 370.7 ± 21.93 pm; P -170.92 outside 0.789 ± 0.03975 bar; D 1.844e-9 outside 2.07e-9 ± 1.635e-10 m^2/s r_peak:291.3 pm g_max:1.04 P:-170.92±61.87 bar (6000 frames) D:1.844e-9 m²/s (61 snapshots) T_mean:237.0 K\n  seed 43: FAIL r_peak 288.8 outside 370.7 ± 21.93 pm; P -173.67 outside 0.789 ± 0.03975 bar; D 1.811e-9 outside 2.07e-9 ± 1.635e-10 m^2/s r_peak:288.8 pm g_max:1.11 P:-173.67±63.04 bar (6000 frames) D:1.811e-9 m²/s (61 snapshots) T_mean:250.3 K"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "seed 38": "r_peak:305.2 pm g_max:1.15 P:-274.57±46.93 bar (6000 frames) D:1.968e-9 m²/s (61 snapshots) T_mean:269.9 K",
+              "seed 39": "r_peak:279.1 pm g_max:1.02 P:-174.18±52.19 bar (6000 frames) D:1.926e-9 m²/s (61 snapshots) T_mean:240.9 K",
+              "seed 40": "r_peak:281.1 pm g_max:1.07 P:-312.54±34.01 bar (6000 frames) D:1.955e-9 m²/s (61 snapshots) T_mean:271.1 K",
+              "seed 41": "r_peak:287.1 pm g_max:1.06 P:-315.33±66.86 bar (6000 frames) D:1.857e-9 m²/s (61 snapshots) T_mean:258.7 K",
+              "seed 42": "r_peak:291.3 pm g_max:1.04 P:-170.92±61.87 bar (6000 frames) D:1.844e-9 m²/s (61 snapshots) T_mean:237.0 K",
+              "seed 43": "r_peak:288.8 pm g_max:1.11 P:-173.67±63.04 bar (6000 frames) D:1.811e-9 m²/s (61 snapshots) T_mean:250.3 K",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "ar_l.rdf_peak": "370.7 ± 21.93 pm (Ar–Ar g(r) first peak, frames 2000–8000)",
+              "ar_l.p_sat": "0.789 ± 0.03975 bar (block-averaged P, 10 blocks, frames 2000–8000)",
+              "ar_l.self_diffusion": "2.07e-9 ± 1.635e-10 m^2/s (MSD slope, frames 2000–8000)"
+            },
+            "detail": "seed 38: FAIL r_peak 305.2 outside 370.7 ± 21.93 pm; P -274.57 outside 0.789 ± 0.03975 bar r_peak:305.2 pm g_max:1.15 P:-274.57±46.93 bar (6000 frames) D:1.968e-9 m²/s (61 snapshots) T_mean:269.9 K\n  seed 39: FAIL r_peak 279.1 outside 370.7 ± 21.93 pm; P -174.18 outside 0.789 ± 0.03975 bar r_peak:279.1 pm g_max:1.02 P:-174.18±52.19 bar (6000 frames) D:1.926e-9 m²/s (61 snapshots) T_mean:240.9 K\n  seed 40: FAIL r_peak 281.1 outside 370.7 ± 21.93 pm; P -312.54 outside 0.789 ± 0.03975 bar r_peak:281.1 pm g_max:1.07 P:-312.54±34.01 bar (6000 frames) D:1.955e-9 m²/s (61 snapshots) T_mean:271.1 K\n  seed 41: FAIL r_peak 287.1 outside 370.7 ± 21.93 pm; P -315.33 outside 0.789 ± 0.03975 bar; D 1.857e-9 outside 2.07e-9 ± 1.635e-10 m^2/s r_peak:287.1 pm g_max:1.06 P:-315.33±66.86 bar (6000 frames) D:1.857e-9 m²/s (61 snapshots) T_mean:258.7 K\n  seed 42: FAIL r_peak 291.3 outside 370.7 ± 21.93 pm; P -170.92 outside 0.789 ± 0.03975 bar; D 1.844e-9 outside 2.07e-9 ± 1.635e-10 m^2/s r_peak:291.3 pm g_max:1.04 P:-170.92±61.87 bar (6000 frames) D:1.844e-9 m²/s (61 snapshots) T_mean:237.0 K\n  seed 43: FAIL r_peak 288.8 outside 370.7 ± 21.93 pm; P -173.67 outside 0.789 ± 0.03975 bar; D 1.811e-9 outside 2.07e-9 ± 1.635e-10 m^2/s r_peak:288.8 pm g_max:1.11 P:-173.67±63.04 bar (6000 frames) D:1.811e-9 m²/s (61 snapshots) T_mean:250.3 K"
+          }
+        }
+      },
+      {
+        "id": "T38",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "60 K seed 39": "frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:266.2 K",
+              "150 K seed 39": "frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:970.1 K",
+              "60 K seed 40": "frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:203.8 K",
+              "150 K seed 40": "frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:865.3 K",
+              "60 K seed 41": "frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:216.5 K",
+              "150 K seed 41": "frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:931.4 K",
+              "60 K seed 42": "frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:182.0 K",
+              "150 K seed 42": "frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:975.3 K",
+              "60 K seed 43": "frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:281.1 K",
+              "150 K seed 43": "frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:911.0 K",
+              "60 K seed 44": "frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:199.0 K",
+              "150 K seed 44": "frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:869.0 K",
+              "cold": "0/6",
+              "hot": "6/6"
+            },
+            "expected": {
+              "cold": "fraction in clusters ≥ 10 > 0.5 on every seed at 60 K",
+              "hot": "fraction in clusters ≥ 10 < 0.1 on every seed at 150 K",
+              "criterion": "r ≤ 1.2·2^(1/6)·σ = 253.2 pm (σ_ArAr 188 pm), mean over frames 50000–100000"
+            },
+            "detail": "60 K seed 39: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:266.2 K\n  150 K seed 39: PASS frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:970.1 K\n  60 K seed 40: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:203.8 K\n  150 K seed 40: PASS frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:865.3 K\n  60 K seed 41: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:216.5 K\n  150 K seed 41: PASS frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:931.4 K\n  60 K seed 42: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:182.0 K\n  150 K seed 42: PASS frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:975.3 K\n  60 K seed 43: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:281.1 K\n  150 K seed 43: PASS frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:911.0 K\n  60 K seed 44: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:199.0 K\n  150 K seed 44: PASS frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:869.0 K"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "60 K seed 39": "frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:266.2 K",
+              "150 K seed 39": "frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:970.1 K",
+              "60 K seed 40": "frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:203.8 K",
+              "150 K seed 40": "frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:865.3 K",
+              "60 K seed 41": "frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:216.5 K",
+              "150 K seed 41": "frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:931.4 K",
+              "60 K seed 42": "frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:182.0 K",
+              "150 K seed 42": "frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:975.3 K",
+              "60 K seed 43": "frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:281.1 K",
+              "150 K seed 43": "frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:911.0 K",
+              "60 K seed 44": "frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:199.0 K",
+              "150 K seed 44": "frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:869.0 K",
+              "cold": "0/6",
+              "hot": "6/6"
+            },
+            "expected": {
+              "cold": "fraction in clusters ≥ 10 > 0.5 on every seed at 60 K",
+              "hot": "fraction in clusters ≥ 10 < 0.1 on every seed at 150 K",
+              "criterion": "r ≤ 1.2·2^(1/6)·σ = 253.2 pm (σ_ArAr 188 pm), mean over frames 50000–100000"
+            },
+            "detail": "60 K seed 39: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:266.2 K\n  150 K seed 39: PASS frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:970.1 K\n  60 K seed 40: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:203.8 K\n  150 K seed 40: PASS frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:865.3 K\n  60 K seed 41: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:216.5 K\n  150 K seed 41: PASS frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:931.4 K\n  60 K seed 42: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:182.0 K\n  150 K seed 42: PASS frac:0.000 (6 snapshots) final:0.000 largest:3 T_mean:975.3 K\n  60 K seed 43: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:281.1 K\n  150 K seed 43: PASS frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:911.0 K\n  60 K seed 44: FAIL frac 0.000 <= 0.5 frac:0.000 (6 snapshots) final:0.000 largest:2 T_mean:199.0 K\n  150 K seed 44: PASS frac:0.000 (6 snapshots) final:0.000 largest:4 T_mean:869.0 K"
+          }
+        }
+      },
+      {
+        "id": "T39",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "seed 8": "r_peak:294.3 pm g_max:2.58 rho:1000.9 kg/m³ (128 H2O) P:2695±178 bar (5000 frames) D:1.191e-9 m²/s (51 snapshots) T_mean:297.8 K",
+              "seed 9": "r_peak:263.9 pm g_max:1.04 rho:1000.9 kg/m³ (128 H2O) P:2609±130 bar (5000 frames) D:1.373e-9 m²/s (51 snapshots) T_mean:298.0 K",
+              "seed 10": "r_peak:298.9 pm g_max:2.63 rho:1000.9 kg/m³ (128 H2O) P:2578±151 bar (5000 frames) D:1.290e-9 m²/s (51 snapshots) T_mean:298.3 K",
+              "seed 11": "r_peak:289.1 pm g_max:2.60 rho:1000.9 kg/m³ (128 H2O) P:2702±154 bar (5000 frames) D:1.329e-9 m²/s (51 snapshots) T_mean:298.1 K",
+              "seed 12": "r_peak:298.5 pm g_max:2.71 rho:1000.9 kg/m³ (128 H2O) P:2318±124 bar (5000 frames) D:1.207e-9 m²/s (51 snapshots) T_mean:298.7 K",
+              "seed 13": "r_peak:294.9 pm g_max:2.74 rho:1000.9 kg/m³ (128 H2O) P:2416±151 bar (5000 frames) D:1.286e-9 m²/s (51 snapshots) T_mean:298.2 K",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "water.rdf_oo_peak": "280 ± 16 pm (O–O g(r) first peak, frames 1000–6000)",
+              "water.density": "997 ± 49.85 kg/m^3 (intact H2O at the final frame / box volume; NVT, no barostat; virial P reported vs the 1 bar reference state)",
+              "water.self_diffusion": "2.299e-9 ± 1.35e-10 m^2/s (O MSD slope, frames 1000–6000)"
+            },
+            "detail": "seed 8: FAIL D 1.191e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:294.3 pm g_max:2.58 rho:1000.9 kg/m³ (128 H2O) P:2695±178 bar (5000 frames) D:1.191e-9 m²/s (51 snapshots) T_mean:297.8 K\n  seed 9: FAIL r_peak 263.9 outside 280 ± 16 pm; D 1.373e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:263.9 pm g_max:1.04 rho:1000.9 kg/m³ (128 H2O) P:2609±130 bar (5000 frames) D:1.373e-9 m²/s (51 snapshots) T_mean:298.0 K\n  seed 10: FAIL r_peak 298.9 outside 280 ± 16 pm; D 1.290e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:298.9 pm g_max:2.63 rho:1000.9 kg/m³ (128 H2O) P:2578±151 bar (5000 frames) D:1.290e-9 m²/s (51 snapshots) T_mean:298.3 K\n  seed 11: FAIL D 1.329e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:289.1 pm g_max:2.60 rho:1000.9 kg/m³ (128 H2O) P:2702±154 bar (5000 frames) D:1.329e-9 m²/s (51 snapshots) T_mean:298.1 K\n  seed 12: FAIL r_peak 298.5 outside 280 ± 16 pm; D 1.207e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:298.5 pm g_max:2.71 rho:1000.9 kg/m³ (128 H2O) P:2318±124 bar (5000 frames) D:1.207e-9 m²/s (51 snapshots) T_mean:298.7 K\n  seed 13: FAIL D 1.286e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:294.9 pm g_max:2.74 rho:1000.9 kg/m³ (128 H2O) P:2416±151 bar (5000 frames) D:1.286e-9 m²/s (51 snapshots) T_mean:298.2 K"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "seed 8": "r_peak:296.7 pm g_max:1.96 rho:1000.9 kg/m³ (128 H2O) P:7659±110 bar (5000 frames) D:1.177e-9 m²/s (51 snapshots) T_mean:298.9 K",
+              "seed 9": "r_peak:294.7 pm g_max:1.97 rho:1000.9 kg/m³ (128 H2O) P:7880±93 bar (5000 frames) D:1.366e-9 m²/s (51 snapshots) T_mean:298.9 K",
+              "seed 10": "r_peak:299.3 pm g_max:1.96 rho:1000.9 kg/m³ (128 H2O) P:7691±95 bar (5000 frames) D:1.482e-9 m²/s (51 snapshots) T_mean:298.6 K",
+              "seed 11": "r_peak:302.5 pm g_max:2.02 rho:1000.9 kg/m³ (128 H2O) P:7747±88 bar (5000 frames) D:1.346e-9 m²/s (51 snapshots) T_mean:299.0 K",
+              "seed 12": "r_peak:299.0 pm g_max:1.96 rho:1000.9 kg/m³ (128 H2O) P:7675±81 bar (5000 frames) D:1.217e-9 m²/s (51 snapshots) T_mean:298.4 K",
+              "seed 13": "r_peak:283.0 pm g_max:1.99 rho:1000.9 kg/m³ (128 H2O) P:7683±105 bar (5000 frames) D:1.273e-9 m²/s (51 snapshots) T_mean:298.8 K",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "water.rdf_oo_peak": "280 ± 16 pm (O–O g(r) first peak, frames 1000–6000)",
+              "water.density": "997 ± 49.85 kg/m^3 (intact H2O at the final frame / box volume; NVT, no barostat; virial P reported vs the 1 bar reference state)",
+              "water.self_diffusion": "2.299e-9 ± 1.35e-10 m^2/s (O MSD slope, frames 1000–6000)"
+            },
+            "detail": "seed 8: FAIL r_peak 296.7 outside 280 ± 16 pm; D 1.177e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:296.7 pm g_max:1.96 rho:1000.9 kg/m³ (128 H2O) P:7659±110 bar (5000 frames) D:1.177e-9 m²/s (51 snapshots) T_mean:298.9 K\n  seed 9: FAIL D 1.366e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:294.7 pm g_max:1.97 rho:1000.9 kg/m³ (128 H2O) P:7880±93 bar (5000 frames) D:1.366e-9 m²/s (51 snapshots) T_mean:298.9 K\n  seed 10: FAIL r_peak 299.3 outside 280 ± 16 pm; D 1.482e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:299.3 pm g_max:1.96 rho:1000.9 kg/m³ (128 H2O) P:7691±95 bar (5000 frames) D:1.482e-9 m²/s (51 snapshots) T_mean:298.6 K\n  seed 11: FAIL r_peak 302.5 outside 280 ± 16 pm; D 1.346e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:302.5 pm g_max:2.02 rho:1000.9 kg/m³ (128 H2O) P:7747±88 bar (5000 frames) D:1.346e-9 m²/s (51 snapshots) T_mean:299.0 K\n  seed 12: FAIL r_peak 299.0 outside 280 ± 16 pm; D 1.217e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:299.0 pm g_max:1.96 rho:1000.9 kg/m³ (128 H2O) P:7675±81 bar (5000 frames) D:1.217e-9 m²/s (51 snapshots) T_mean:298.4 K\n  seed 13: FAIL D 1.273e-9 outside 2.299e-9 ± 1.35e-10 m^2/s r_peak:283.0 pm g_max:1.99 rho:1000.9 kg/m³ (128 H2O) P:7683±105 bar (5000 frames) D:1.273e-9 m²/s (51 snapshots) T_mean:298.8 K"
+          }
+        }
+      },
+      {
+        "id": "T40",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": true,
+            "metrics": {
+              "seed 40": "max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:401.3 K",
+              "seed 41": "max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:401.8 K",
+              "seed 42": "max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:401.4 K",
+              "seed 43": "max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.3 K",
+              "seed 44": "max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:400.9 K",
+              "seed 45": "max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:401.0 K",
+              "seeds": "6/6"
+            },
+            "expected": {
+              "clusters": "fraction of H2O in H-bonded clusters >= 3 < 0.2 at every snapshot (every 500 frames, 0–6000) on every seed",
+              "criterion": "Luzar–Chandler: R(O···O) < 350 pm, β(O···O–H) < 30°"
+            },
+            "detail": "seed 40: PASS max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:401.3 K\n  seed 41: PASS max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:401.8 K\n  seed 42: PASS max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:401.4 K\n  seed 43: PASS max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.3 K\n  seed 44: PASS max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:400.9 K\n  seed 45: PASS max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:401.0 K"
+          },
+          "so-quench": {
+            "pass": true,
+            "metrics": {
+              "seed 40": "max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.2 K",
+              "seed 41": "max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:401.3 K",
+              "seed 42": "max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.2 K",
+              "seed 43": "max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.2 K",
+              "seed 44": "max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.2 K",
+              "seed 45": "max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.3 K",
+              "seeds": "6/6"
+            },
+            "expected": {
+              "clusters": "fraction of H2O in H-bonded clusters >= 3 < 0.2 at every snapshot (every 500 frames, 0–6000) on every seed",
+              "criterion": "Luzar–Chandler: R(O···O) < 350 pm, β(O···O–H) < 30°"
+            },
+            "detail": "seed 40: PASS max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.2 K\n  seed 41: PASS max:0.000 mean:0.000 final:0.000 largest:2 (13 snapshots) T_mean:401.3 K\n  seed 42: PASS max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.2 K\n  seed 43: PASS max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.2 K\n  seed 44: PASS max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.2 K\n  seed 45: PASS max:0.000 mean:0.000 final:0.000 largest:1 (13 snapshots) T_mean:401.3 K"
+          }
+        }
+      },
+      {
+        "id": "T41",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "seed 8": "largest:0.741 min:0.625 HB/mol:1.83 (11 snapshots) T_mean:297.9 K",
+              "seed 9": "largest:0.784 min:0.672 HB/mol:1.89 (11 snapshots) T_mean:297.9 K",
+              "seed 10": "largest:0.770 min:0.688 HB/mol:1.85 (11 snapshots) T_mean:298.5 K",
+              "seed 11": "largest:0.755 min:0.359 HB/mol:1.87 (11 snapshots) T_mean:298.2 K",
+              "seed 12": "largest:0.831 min:0.688 HB/mol:1.94 (11 snapshots) T_mean:298.8 K",
+              "seed 13": "largest:0.793 min:0.664 HB/mol:1.87 (11 snapshots) T_mean:298.4 K",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "largest": "fraction of H2O in the largest H-bonded cluster > 0.9 (mean over frames 1000–6000, every 500) on every seed",
+              "criterion": "Luzar–Chandler: R(O···O) < 350 pm, β(O···O–H) < 30°"
+            },
+            "detail": "seed 8: FAIL largest 0.741 <= 0.9 largest:0.741 min:0.625 HB/mol:1.83 (11 snapshots) T_mean:297.9 K\n  seed 9: FAIL largest 0.784 <= 0.9 largest:0.784 min:0.672 HB/mol:1.89 (11 snapshots) T_mean:297.9 K\n  seed 10: FAIL largest 0.770 <= 0.9 largest:0.770 min:0.688 HB/mol:1.85 (11 snapshots) T_mean:298.5 K\n  seed 11: FAIL largest 0.755 <= 0.9 largest:0.755 min:0.359 HB/mol:1.87 (11 snapshots) T_mean:298.2 K\n  seed 12: FAIL largest 0.831 <= 0.9 largest:0.831 min:0.688 HB/mol:1.94 (11 snapshots) T_mean:298.8 K\n  seed 13: FAIL largest 0.793 <= 0.9 largest:0.793 min:0.664 HB/mol:1.87 (11 snapshots) T_mean:298.4 K"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "seed 8": "largest:0.149 min:0.070 HB/mol:1.07 (11 snapshots) T_mean:298.4 K",
+              "seed 9": "largest:0.138 min:0.078 HB/mol:1.05 (11 snapshots) T_mean:298.4 K",
+              "seed 10": "largest:0.142 min:0.063 HB/mol:1.11 (11 snapshots) T_mean:298.1 K",
+              "seed 11": "largest:0.114 min:0.070 HB/mol:1.08 (11 snapshots) T_mean:298.6 K",
+              "seed 12": "largest:0.124 min:0.055 HB/mol:1.11 (11 snapshots) T_mean:298.0 K",
+              "seed 13": "largest:0.128 min:0.078 HB/mol:1.06 (11 snapshots) T_mean:298.4 K",
+              "seeds": "0/6"
+            },
+            "expected": {
+              "largest": "fraction of H2O in the largest H-bonded cluster > 0.9 (mean over frames 1000–6000, every 500) on every seed",
+              "criterion": "Luzar–Chandler: R(O···O) < 350 pm, β(O···O–H) < 30°"
+            },
+            "detail": "seed 8: FAIL largest 0.149 <= 0.9 largest:0.149 min:0.070 HB/mol:1.07 (11 snapshots) T_mean:298.4 K\n  seed 9: FAIL largest 0.138 <= 0.9 largest:0.138 min:0.078 HB/mol:1.05 (11 snapshots) T_mean:298.4 K\n  seed 10: FAIL largest 0.142 <= 0.9 largest:0.142 min:0.063 HB/mol:1.11 (11 snapshots) T_mean:298.1 K\n  seed 11: FAIL largest 0.114 <= 0.9 largest:0.114 min:0.070 HB/mol:1.08 (11 snapshots) T_mean:298.6 K\n  seed 12: FAIL largest 0.124 <= 0.9 largest:0.124 min:0.055 HB/mol:1.11 (11 snapshots) T_mean:298.0 K\n  seed 13: FAIL largest 0.128 <= 0.9 largest:0.128 min:0.078 HB/mol:1.06 (11 snapshots) T_mean:298.4 K"
+          }
+        }
+      },
+      {
+        "id": "T66",
+        "kind": "target",
+        "secondary": false,
+        "results": {
+          "baseline": {
+            "pass": false,
+            "metrics": {
+              "config": "so-quench",
+              "reactions": "0/3",
+              "oh_h2_barrier_kj": 28.814429,
+              "oh_h2_reaction_kj": -92.570944,
+              "oh_h2_barrier_nr_kj": 27.981729,
+              "oh_h2_reaction_nr_kj": -93.403644,
+              "oh_h2_s_at_ts": "O0.atom:0,O0.oh:0",
+              "oh_h2_unconverged": 1,
+              "cl_h2_barrier_kj": 83.423051,
+              "cl_h2_reaction_kj": 4,
+              "cl_h2_barrier_nr_kj": 79.904651,
+              "cl_h2_reaction_nr_kj": 0.4816,
+              "cl_h2_s_at_ts": "Cl0.atom:0",
+              "cl_h2_unconverged": 3,
+              "o_h2_barrier_kj": 44.856374,
+              "o_h2_reaction_kj": -55.09,
+              "o_h2_barrier_nr_kj": 44.134666,
+              "o_h2_reaction_nr_kj": -55.1901,
+              "o_h2_s_at_ts": "O0.atom:0,O0.oh:0",
+              "o_h2_unconverged": 2
+            },
+            "expected": {
+              "rxn.oh_h2.barrier_so": "21.34 ± 1.907 kJ/mol",
+              "rxn.oh_h2.reaction_energy_so": "-67.36 ± 4.208 kJ/mol",
+              "rxn.cl_h2.barrier_so": "36.4 ± 5.33 kJ/mol",
+              "rxn.cl_h2.reaction_energy_so": "12.55 ± 4.138 kJ/mol",
+              "rxn.o_h2.barrier_so": "54.81 ± 3.701 kJ/mol",
+              "rxn.o_h2.reaction_energy_so": "10.04 ± 1.342 kJ/mol"
+            },
+            "detail": "config=so-quench\n  oh_h2: barrier=28.81 ref=21.34 band=21.34 ± 1.907 kJ/mol out; reaction=-92.57 ref=-67.36 band=-67.36 ± 4.208 kJ/mol out; nr barrier=27.98 reaction=-93.4; s_at_ts=O0.atom:0,O0.oh:0 → FAIL\n  cl_h2: barrier=83.42 ref=36.4 band=36.4 ± 5.33 kJ/mol out; reaction=4 ref=12.55 band=12.55 ± 4.138 kJ/mol out; nr barrier=79.9 reaction=0.4816; s_at_ts=Cl0.atom:0 → FAIL\n  o_h2: barrier=44.86 ref=54.81 band=54.81 ± 3.701 kJ/mol out; reaction=-55.09 ref=10.04 band=10.04 ± 1.342 kJ/mol out; nr barrier=44.13 reaction=-55.19; s_at_ts=O0.atom:0,O0.oh:0 → FAIL"
+          },
+          "so-quench": {
+            "pass": false,
+            "metrics": {
+              "config": "so-quench",
+              "reactions": "0/3",
+              "oh_h2_barrier_kj": 28.814429,
+              "oh_h2_reaction_kj": -92.570944,
+              "oh_h2_barrier_nr_kj": 27.981729,
+              "oh_h2_reaction_nr_kj": -93.403644,
+              "oh_h2_s_at_ts": "O0.atom:0,O0.oh:0",
+              "oh_h2_unconverged": 1,
+              "cl_h2_barrier_kj": 83.423051,
+              "cl_h2_reaction_kj": 4,
+              "cl_h2_barrier_nr_kj": 79.904651,
+              "cl_h2_reaction_nr_kj": 0.4816,
+              "cl_h2_s_at_ts": "Cl0.atom:0",
+              "cl_h2_unconverged": 3,
+              "o_h2_barrier_kj": 44.856374,
+              "o_h2_reaction_kj": -55.09,
+              "o_h2_barrier_nr_kj": 44.134666,
+              "o_h2_reaction_nr_kj": -55.1901,
+              "o_h2_s_at_ts": "O0.atom:0,O0.oh:0",
+              "o_h2_unconverged": 2
+            },
+            "expected": {
+              "rxn.oh_h2.barrier_so": "21.34 ± 1.907 kJ/mol",
+              "rxn.oh_h2.reaction_energy_so": "-67.36 ± 4.208 kJ/mol",
+              "rxn.cl_h2.barrier_so": "36.4 ± 5.33 kJ/mol",
+              "rxn.cl_h2.reaction_energy_so": "12.55 ± 4.138 kJ/mol",
+              "rxn.o_h2.barrier_so": "54.81 ± 3.701 kJ/mol",
+              "rxn.o_h2.reaction_energy_so": "10.04 ± 1.342 kJ/mol"
+            },
+            "detail": "config=so-quench\n  oh_h2: barrier=28.81 ref=21.34 band=21.34 ± 1.907 kJ/mol out; reaction=-92.57 ref=-67.36 band=-67.36 ± 4.208 kJ/mol out; nr barrier=27.98 reaction=-93.4; s_at_ts=O0.atom:0,O0.oh:0 → FAIL\n  cl_h2: barrier=83.42 ref=36.4 band=36.4 ± 5.33 kJ/mol out; reaction=4 ref=12.55 band=12.55 ± 4.138 kJ/mol out; nr barrier=79.9 reaction=0.4816; s_at_ts=Cl0.atom:0 → FAIL\n  o_h2: barrier=44.86 ref=54.81 band=54.81 ± 3.701 kJ/mol out; reaction=-55.09 ref=10.04 band=10.04 ± 1.342 kJ/mol out; nr barrier=44.13 reaction=-55.19; s_at_ts=O0.atom:0,O0.oh:0 → FAIL"
+          }
+        }
+      }
+    ],
+    "seedSweep": {
+      "baseline": {
+        "T4": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          }
+        ],
+        "T5": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "oh=11 oo=1 hh=3"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "oh=14 oo=0 hh=1"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": true,
+            "metric": "oh=13 oo=1 hh=1"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": true,
+            "metric": "oh=14 oo=1 hh=0"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": true,
+            "metric": "oh=11 oo=1 hh=2"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": true,
+            "metric": "oh=14 oo=0 hh=0"
+          }
+        ],
+        "T9": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "HF=3 FF=0"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "HF=2 FF=0"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": false,
+            "metric": "HF=0 FF=4"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": true,
+            "metric": "HF=4 FF=0"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": false,
+            "metric": "HF=0 FF=4"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": true,
+            "metric": "HF=2 FF=1"
+          }
+        ],
+        "T17": [
+          {
+            "seed": "+0",
+            "absSeed": 5,
+            "pass": true,
+            "metric": "co_formed=8 oh_formed=1"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 6,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=7"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 7,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=10"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 8,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=3"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 9,
+            "pass": true,
+            "metric": "co_formed=10 oh_formed=3"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 10,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=2"
+          }
+        ],
+        "T21": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": false,
+            "metric": "oh_bonds=11"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": false,
+            "metric": "oh_bonds=14"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": false,
+            "metric": "oh_bonds=13"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": false,
+            "metric": "oh_bonds=14"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": false,
+            "metric": "oh_bonds=11"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": false,
+            "metric": "oh_bonds=14"
+          }
+        ]
+      },
+      "so-quench": {
+        "T4": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": true,
+            "metric": "bonds=12 break=false"
+          }
+        ],
+        "T5": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": false,
+            "metric": "oh=8 oo=3 hh=2"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "oh=13 oo=1 hh=1"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": true,
+            "metric": "oh=14 oo=0 hh=1"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": false,
+            "metric": "oh=10 oo=3 hh=3"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": true,
+            "metric": "oh=11 oo=1 hh=2"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": true,
+            "metric": "oh=10 oo=2 hh=3"
+          }
+        ],
+        "T9": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "HF=3 FF=2"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": true,
+            "metric": "HF=3 FF=0"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": false,
+            "metric": "HF=0 FF=4"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": true,
+            "metric": "HF=2 FF=1"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": false,
+            "metric": "HF=0 FF=4"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": true,
+            "metric": "HF=5 FF=1"
+          }
+        ],
+        "T17": [
+          {
+            "seed": "+0",
+            "absSeed": 5,
+            "pass": true,
+            "metric": "co_formed=11 oh_formed=1"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 6,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=10"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 7,
+            "pass": true,
+            "metric": "co_formed=4 oh_formed=11"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 8,
+            "pass": true,
+            "metric": "co_formed=6 oh_formed=3"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 9,
+            "pass": true,
+            "metric": "co_formed=9 oh_formed=4"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 10,
+            "pass": true,
+            "metric": "co_formed=2 oh_formed=2"
+          }
+        ],
+        "T21": [
+          {
+            "seed": "+0",
+            "absSeed": 11,
+            "pass": true,
+            "metric": "oh_bonds=8"
+          },
+          {
+            "seed": "+1",
+            "absSeed": 12,
+            "pass": false,
+            "metric": "oh_bonds=13"
+          },
+          {
+            "seed": "+2",
+            "absSeed": 13,
+            "pass": false,
+            "metric": "oh_bonds=14"
+          },
+          {
+            "seed": "+3",
+            "absSeed": 14,
+            "pass": false,
+            "metric": "oh_bonds=10"
+          },
+          {
+            "seed": "+4",
+            "absSeed": 15,
+            "pass": false,
+            "metric": "oh_bonds=11"
+          },
+          {
+            "seed": "+5",
+            "absSeed": 16,
+            "pass": false,
+            "metric": "oh_bonds=10"
+          }
+        ]
+      }
+    },
+    "timings": [
+      {
+        "id": "T22",
+        "status": "measured",
+        "preset": "so-quench",
+        "pass": true,
+        "metrics": {
+          "mean_ms": 0.432,
+          "p95_ms": 0.458
+        },
+        "expected": "mean_ms<=4",
+        "detail": "",
+        "budget": {
+          "exceeded": false,
+          "approved": false,
+          "budget": {
+            "test": "T22",
+            "key": "mean_ms",
+            "value": 4,
+            "baseline40a8639": 4,
+            "direction": "max"
+          },
+          "measured": null,
+          "line": null
+        }
+      },
+      {
+        "id": "T25",
+        "status": "measured",
+        "preset": "so-quench",
+        "pass": true,
+        "metrics": {
+          "mean_ms": 2.97,
+          "p95_ms": 3.228
+        },
+        "expected": "mean_ms<=8",
+        "detail": "",
+        "budget": {
+          "exceeded": false,
+          "approved": false,
+          "budget": {
+            "test": "T25",
+            "key": "mean_ms",
+            "value": 8,
+            "baseline40a8639": 8,
+            "direction": "max"
+          },
+          "measured": null,
+          "line": null
+        }
+      },
+      {
+        "id": "T48",
+        "status": "not registered"
+      },
+      {
+        "id": "T53",
+        "status": "not registered"
+      }
+    ],
+    "blockers": []
+  }
+}

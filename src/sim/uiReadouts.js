@@ -6,6 +6,7 @@
 import SimState from '#store/SimState.js';
 import { getAtomBonds } from '#sim/atomManager.js';
 import { getThermalDomain, formatTempUnits } from '#utils/thermalDomain.js';
+import { formatChipKj } from '#sim/energyFormat.js';
 
 export function updateThermalBathUI() {
   const t = SimState.targetBathTemp,
@@ -60,10 +61,10 @@ export function updateMacroscopicReadouts() {
     }
   }
   const eEl = document.getElementById('readoutEnergy');
-  if (eEl) eEl.textContent = `${totalE} kJ/mol`;
+  if (eEl) eEl.textContent = `${formatChipKj(totalE)} kJ/mol`;
   const dhEl = document.getElementById('readoutDeltaH');
   if (dhEl) {
-    dhEl.textContent = `${SimState.lastDeltaH <= 0 ? '' : '+'}${SimState.lastDeltaH} kJ/mol`;
+    dhEl.textContent = `${formatChipKj(SimState.lastDeltaH, true)} kJ/mol`;
     dhEl.className =
       SimState.lastDeltaH <= 0
         ? 'text-xs sm:text-sm font-semibold mono text-emerald-400'

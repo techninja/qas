@@ -1,0 +1,46 @@
+{
+  "name": "water-fix",
+  "blocks": [
+    {
+      "id": "t24",
+      "axes": {
+        "scene": ["knallgas", "knallgas_3d"],
+        "preset": [
+          "baseline",
+          "conservative-bo",
+          "morse-taper",
+          "valence-pi",
+          "overcoord-linear",
+          "taper-overcoord",
+          "taper-valence-pi",
+          "taper-oc-linear",
+          "water-fix"
+        ],
+        "spark": [10],
+        "seed": ["+0..+5"],
+        "frames": [3010]
+      }
+    },
+    {
+      "id": "env",
+      "axes": {
+        "scene": ["knallgas"],
+        "preset": [
+          "conservative-bo",
+          "morse-taper",
+          "valence-pi",
+          "overcoord-linear",
+          "taper-overcoord",
+          "taper-valence-pi",
+          "taper-oc-linear",
+          "water-fix"
+        ],
+        "gamma": [0.005, 0.02],
+        "bath": [298, 1000],
+        "spark": [10],
+        "seed": ["+0..+5"],
+        "frames": [3010]
+      }
+    }
+  ]
+}

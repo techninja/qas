@@ -1,0 +1,323 @@
+{
+  "item": "bond_table",
+  "canonicalItem": "bond_table",
+  "baseline": "baseline",
+  "candidate": "bt-cl-mg",
+  "generated": "2026-11-22T06:22:24.924Z",
+  "referenceVersion": "realism.v1",
+  "referenceIds": [
+    "h2o.r_oh",
+    "bond.Cl-Mg.r",
+    "bond.Cl-Mg.D",
+    "bond.Cl-Mg.omega"
+  ],
+  "unmeasured": [
+    "bond.H-H.r",
+    "bond.H-H.D",
+    "bond.H-H.omega",
+    "bond.F-H.r",
+    "bond.F-H.D",
+    "bond.F-H.omega",
+    "bond.Cl-H.r",
+    "bond.Cl-H.D",
+    "bond.Cl-H.omega",
+    "bond.H-Br.r",
+    "bond.H-Br.D",
+    "bond.H-Br.omega",
+    "bond.H-I.r",
+    "bond.H-I.D",
+    "bond.H-I.omega",
+    "bond.F-F.r",
+    "bond.F-F.D",
+    "bond.F-F.omega",
+    "bond.Cl-Cl.r",
+    "bond.Cl-Cl.D",
+    "bond.Cl-Cl.omega",
+    "bond.Br-Br.r",
+    "bond.Br-Br.D",
+    "bond.Br-Br.omega",
+    "bond.I-I.r",
+    "bond.I-I.D",
+    "bond.I-I.omega",
+    "bond.O-O.r",
+    "bond.O-O.D",
+    "bond.O-O.omega",
+    "bond.Cl-Na.r",
+    "bond.Cl-Na.D",
+    "bond.Cl-Na.omega",
+    "bond.Cl-K.r",
+    "bond.Cl-K.D",
+    "bond.Cl-K.omega",
+    "bond.Cl-Ca.r",
+    "bond.Cl-Ca.D",
+    "bond.Cl-Ca.omega",
+    "bond.Ca-O.r",
+    "bond.Ca-O.D",
+    "bond.Ca-O.omega",
+    "bond.Fe-O.r",
+    "bond.Fe-O.D",
+    "bond.Fe-O.omega",
+    "bond.Mg-O.r",
+    "bond.Mg-O.D",
+    "bond.Mg-O.omega",
+    "bond.O-S.r",
+    "bond.O-S.D",
+    "bond.O-S.omega",
+    "bond.C-H.r",
+    "bond.C-H.D",
+    "bond.C-H.omega",
+    "bond.H-N.r",
+    "bond.H-N.D",
+    "bond.H-N.omega",
+    "bond.H-S.r",
+    "bond.H-S.D",
+    "bond.H-S.omega",
+    "bond.H-O.D",
+    "bond.H-O.omega",
+    "bond.H-P.r",
+    "bond.H-P.D",
+    "bond.H-P.omega",
+    "bond.C-C.r",
+    "bond.C-C.D",
+    "bond.C-C.omega",
+    "bond.C-N.r",
+    "bond.C-N.D",
+    "bond.C-N.omega",
+    "bond.C-O.r",
+    "bond.C-O.D",
+    "bond.C-O.omega",
+    "bond.C-F.r",
+    "bond.C-F.D",
+    "bond.C-F.omega",
+    "bond.C-S.r",
+    "bond.C-S.D",
+    "bond.C-S.omega",
+    "bond.C-Cl.r",
+    "bond.C-Cl.D",
+    "bond.C-Cl.omega",
+    "bond.C-Br.r",
+    "bond.C-Br.D",
+    "bond.C-Br.omega",
+    "bond.N-N.r",
+    "bond.N-N.D",
+    "bond.N-N.omega",
+    "bond.N-O.r",
+    "bond.N-O.D",
+    "bond.N-O.omega",
+    "bond.O-O-single.r",
+    "bond.O-O-single.D",
+    "bond.O-O-single.omega",
+    "bond.P-P.r",
+    "bond.P-P.D",
+    "bond.P-P.omega",
+    "bond.S-S.r",
+    "bond.S-S.D",
+    "bond.S-S.omega",
+    "bond.O-P.r",
+    "bond.O-P.D",
+    "bond.O-P.omega"
+  ],
+  "pairs": [
+    "Cl-Mg"
+  ],
+  "metrics": [
+    {
+      "id": "h2o.r_oh",
+      "ref": "h2o.r_oh",
+      "refValue": 95.78,
+      "unit": "pm",
+      "uncertainty": 0.05,
+      "note": "",
+      "baseValue": 97.6505943264424,
+      "candValue": 97.6505943264424,
+      "base": 0.019530114078538326,
+      "cand": 0.019530114078538326,
+      "missing": []
+    },
+    {
+      "id": "table.Cl-Mg.r0",
+      "ref": "bond.Cl-Mg.r",
+      "refValue": 219.91,
+      "unit": "pm",
+      "uncertainty": 0.05,
+      "note": "",
+      "baseValue": 218,
+      "candValue": 218,
+      "base": 0.00868537128825427,
+      "cand": 0.00868537128825427,
+      "missing": []
+    },
+    {
+      "id": "table.Cl-Mg.De",
+      "ref": "bond.Cl-Mg.D",
+      "refValue": 310.96,
+      "unit": "kJ/mol",
+      "uncertainty": 6,
+      "note": "",
+      "baseValue": 327,
+      "candValue": 327,
+      "base": 0.05158219706714697,
+      "cand": 0.05158219706714697,
+      "missing": []
+    },
+    {
+      "id": "table.Cl-Mg.omega",
+      "ref": "bond.Cl-Mg.omega",
+      "refValue": 462.12,
+      "unit": "cm^-1",
+      "uncertainty": 1,
+      "note": "",
+      "baseValue": 375.41255683218884,
+      "candValue": 462.11498067200387,
+      "base": 0.18762971342467577,
+      "cand": 0.00001086152513662618,
+      "missing": []
+    }
+  ],
+  "score": {
+    "base": 0.06685684896465383,
+    "cand": 0.019952135989769047
+  },
+  "realismGain": true,
+  "baselineTests": {
+    "base": "10/11",
+    "cand": "10/11",
+    "required": [],
+    "failing": [],
+    "unapproved": [],
+    "missing": [],
+    "knownFailures": [
+      "T5"
+    ],
+    "approvedUpdates": [],
+    "results": {
+      "base": {
+        "T1": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.67 break=false",
+          "expected": "bonds=30 ke<2 break=false"
+        },
+        "T2": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.41",
+          "expected": "bonds>=25 ke<4"
+        },
+        "T3": {
+          "pass": true,
+          "metric": "first_break=1500K",
+          "expected": "1500–3500K"
+        },
+        "T4": {
+          "pass": true,
+          "metric": "bonds=12 break=false",
+          "expected": "bonds=12 break=false"
+        },
+        "T5": {
+          "pass": false,
+          "metric": "oh=3 oo=3 hh=0",
+          "expected": "oh>=4 oo<=2"
+        },
+        "T7": {
+          "pass": true,
+          "metric": "mean=106.0° σ=22.8°",
+          "expected": "100–109° σ<25°"
+        },
+        "T8": {
+          "pass": true,
+          "metric": "H=0.89× O=1.10×",
+          "expected": "0.7–1.5× each"
+        },
+        "T9": {
+          "pass": true,
+          "metric": "HF=2 FF=0",
+          "expected": "HF>=2 FF<=2"
+        },
+        "T10": {
+          "pass": true,
+          "metric": "mean=108.6° σ=17.6°",
+          "expected": "105–114° σ<25°"
+        },
+        "T11": {
+          "pass": true,
+          "metric": "OO=6 HO=12",
+          "expected": "OO=6 HO>=9 at 220K"
+        },
+        "T6": {
+          "pass": true,
+          "metric": "ar_bonds=0",
+          "expected": "ar_bonds=== 0"
+        }
+      },
+      "cand": {
+        "T1": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.67 break=false",
+          "expected": "bonds=30 ke<2 break=false"
+        },
+        "T2": {
+          "pass": true,
+          "metric": "bonds=30 ke=1.41",
+          "expected": "bonds>=25 ke<4"
+        },
+        "T3": {
+          "pass": true,
+          "metric": "first_break=1500K",
+          "expected": "1500–3500K"
+        },
+        "T4": {
+          "pass": true,
+          "metric": "bonds=12 break=false",
+          "expected": "bonds=12 break=false"
+        },
+        "T5": {
+          "pass": false,
+          "metric": "oh=3 oo=3 hh=0",
+          "expected": "oh>=4 oo<=2"
+        },
+        "T7": {
+          "pass": true,
+          "metric": "mean=106.0° σ=22.8°",
+          "expected": "100–109° σ<25°"
+        },
+        "T8": {
+          "pass": true,
+          "metric": "H=0.89× O=1.10×",
+          "expected": "0.7–1.5× each"
+        },
+        "T9": {
+          "pass": true,
+          "metric": "HF=2 FF=0",
+          "expected": "HF>=2 FF<=2"
+        },
+        "T10": {
+          "pass": true,
+          "metric": "mean=108.6° σ=17.6°",
+          "expected": "105–114° σ<25°"
+        },
+        "T11": {
+          "pass": true,
+          "metric": "OO=6 HO=12",
+          "expected": "OO=6 HO>=9 at 220K"
+        },
+        "T6": {
+          "pass": true,
+          "metric": "ar_bonds=0",
+          "expected": "ar_bonds=== 0"
+        }
+      }
+    }
+  },
+  "failingDetails": [],
+  "verdict": "accept",
+  "sweep": {
+    "cells": 38,
+    "jsonlPath": ".check/sweeps/fidelity-bond_table-20261122T062224Z.jsonl",
+    "matrixPath": ".check/sweeps/fidelity-bond_table-20261122T062224Z.matrix.json"
+  },
+  "method": [
+    "water: water_liquid bath 298 K, frames 300 and 900; O–H, H–O–H, g_OO pooled over both finals; D from MSD(O) between the finals over 600 frames (1.5 fs each).",
+    "BOND_TABLE pair metrics: r0, De, and ω = α·√(2De/μ) (IUPAC atomic weights) of each pair whose entry differs between the variants, from `BOND_TABLE` with the preset's `pair_overrides` (config.rs) applied; no simulation. Only like-kind reference entries (r_e, D_e, ω_e) count.",
+    "Error = |sim − ref|/|ref| (absolute when ref = 0); a metric that cannot be measured counts as 100%.",
+    "Realism_Gain: score(cand) < score(base) and no metric error grows by more than 0.05. Accept: gain and every Baseline_Test (and required test) passes, counting approved Threshold_Updates."
+  ]
+}

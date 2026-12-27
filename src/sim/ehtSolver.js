@@ -1,11 +1,15 @@
 /**
  * Extended Hückel Theory solver — orbital energies, MO coefficients, bond orders.
  * Operates on the bonded cluster containing up to 8 atoms.
+ * Cluster selection helpers are in `ehtClusters.js` (re-exported here).
+ * Relative imports only: loaded inside the EHT worker (no import map).
  * @module sim/ehtSolver
  */
 
-import { ELEMENTS } from '#data/elements.js';
-import { jacobi, loewdinInvSqrt, matMul } from '#utils/matrixMath.js';
+import { ELEMENTS } from '../data/elements.js';
+import { jacobi, loewdinInvSqrt, matMul } from '../utils/matrixMath.js';
+import { wibergIndices } from './ehtLowdin.js';
+export { ehtClusters, transitionEdges } from './ehtClusters.js';
 
 const K_WH = 1.75; // Wolfsberg-Helmholtz constant
 
@@ -115,28 +119,16 @@ export function solveEHT(atoms) {
   for (let mo = 0; mo < nOcc; mo++)
     for (let i = 0; i < n; i++) density[i] += 2 * sortedC[i * n + mo] * sortedC[i * n + mo];
 
-  // Wiberg Bond Index (Löwdin) — uses C_L = Cprime (eigenvectors in orthonormal Löwdin basis)
-  // P_L[μ][ν] = Σ_k_occ n_k · C_L[μ][k] · C_L[ν][k]
-  // WBI_AB = Σ_{μ∈A} Σ_{ν∈B} (P_L[μ][ν])²   (always ≥ 0, no negative bond orders)
-  // Löwdin charge: q_A = Z_A_val - P_L[μ][μ]
-  const sortedCL = new Float64Array(n * n); // Cprime sorted by energy
-  for (let col = 0; col < n; col++)
-    for (let row = 0; row < n; row++) sortedCL[row * n + col] = Cprime[row * n + order[col]];
-
-  const PL = new Float64Array(n * n);
+  // AO density P = Σ_occ 2·C·Cᵀ; Löwdin P' = S^{1/2}·P·S^{1/2}; W_AB = Σ P'_{μν}² (Req 16.4)
+  const P = new Float64Array(n * n);
   for (let mo = 0; mo < nOcc; mo++)
     for (let mu = 0; mu < n; mu++)
       for (let nu = 0; nu < n; nu++)
-        PL[mu * n + nu] += 2 * sortedCL[mu * n + mo] * sortedCL[nu * n + mo];
-
-  // Overwrite density with Löwdin diagonal
-  for (let i = 0; i < n; i++) density[i] = PL[i * n + i];
-
-  // WBI_AB = Σ_{μ∈A} Σ_{ν∈B} P_L[μ][ν]² — one orbital per atom in this basis, so μ=i, ν=j
+        P[mu * n + nu] += 2 * sortedC[mu * n + mo] * sortedC[nu * n + mo];
+  const { W, Pp } = wibergIndices(S, P, n);
+  for (let i = 0; i < n; i++) density[i] = Pp[i * n + i]; // Löwdin populations
   const bondOrders = new Map();
   for (let i = 0; i < n; i++)
-    for (let j = i + 1; j < n; j++)
-      bondOrders.set(`${sub[i].id}-${sub[j].id}`, PL[i * n + j] ** 2);
-
+    for (let j = i + 1; j < n; j++) bondOrders.set(`${sub[i].id}-${sub[j].id}`, W[i * n + j]);
   return { energies: sortedE, coeffs: sortedC, bondOrders, density, atomIds: sub.map((a) => a.id) };
 }

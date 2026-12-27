@@ -1,89 +1,8 @@
-// QAS physics — bond list computation, energy injection, utility queries.
-// No Schmitt trigger. Bond list is a pure output computed from BO(r) each frame.
+// QAS physics — energy injection and utility queries.
+// The reported bond list is built by the Bond_Reporter in `report.rs`.
 use super::types::*;
-use super::forces::cell_pair_list;
 
-/// BO threshold to add a bond to the output list (render, molecule detection, EHT).
-pub const BO_REPORT_ON:  f64 = 0.40;
-/// BO threshold to remove a bond from the output list.
-pub const BO_REPORT_OFF: f64 = 0.10;
-
-/// Rebuild the bond output buffer from continuous BO(r).
-/// Replaces the Schmitt trigger entirely. No latch state, no cooldowns.
-/// Events (FORMED/BROKEN) are detected by diffing against the previous frame.
-pub fn compute_bond_list(st: &mut State) {
-    // Snapshot previous bond set for event detection
-    const WORDS: usize = MAX_ATOMS / 64;
-    let mut prev = vec![0u64; MAX_ATOMS * WORDS];
-    for b in 0..st.n_bonds {
-        if st.bonds[b*BOND_STRIDE+5] < 0.5 { continue; }
-        let i = st.bonds[b*BOND_STRIDE  ] as usize;
-        let j = st.bonds[b*BOND_STRIDE+1] as usize;
-        let (a, bb) = if i < j { (i, j) } else { (j, i) };
-        prev[a*WORDS + bb/64] |= 1u64 << (bb & 63);
-    }
-
-    // Clear bond buffer
-    for b in 0..st.n_bonds {
-        st.bonds[b*BOND_STRIDE+5] = 0.0;
-        st.bonds[b*BOND_STRIDE+6] = 0.0;
-    }
-    st.n_bonds = 0;
-
-    let pair_list = cell_pair_list(st);
-    for &(i, j) in &pair_list {
-        let ei = st.el_idx[i]; let ej = st.el_idx[j];
-        let (de, r0, alpha, noble, r_pi, p_bo3, p_bo4) = pair_params(st, ei, ej);
-        if noble { continue; }
-        let dx_raw = st.atoms[j*ATOM_STRIDE  ] - st.atoms[i*ATOM_STRIDE  ];
-        let dy_raw = st.atoms[j*ATOM_STRIDE+1] - st.atoms[i*ATOM_STRIDE+1];
-        let dz     = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
-        let (dx, dy, dz) = mic(dx_raw, dy_raw, dz, st.width_pm, st.height_pm, st.depth_pm);
-        let r = (dx*dx+dy*dy+dz*dz).sqrt().max(1.0);
-        let bo = bond_order_total(r, r0, r_pi, p_bo3, p_bo4);
-        // Hysteresis: appear at BO_REPORT_ON, disappear at BO_REPORT_OFF
-        let (a_ord, b_ord) = if i < j { (i, j) } else { (j, i) };
-        let was_present = prev[a_ord*WORDS + b_ord/64] & (1u64 << (b_ord & 63)) != 0;
-        let present = if was_present { bo >= BO_REPORT_OFF } else { bo >= BO_REPORT_ON };
-        if !present { continue; }
-        // Write bond into output buffer
-        let b = st.n_bonds;
-        if b >= MAX_BONDS { break; }
-        st.bonds[b*BOND_STRIDE  ] = i as f64;
-        st.bonds[b*BOND_STRIDE+1] = j as f64;
-        st.bonds[b*BOND_STRIDE+2] = de;
-        st.bonds[b*BOND_STRIDE+3] = r0;
-        st.bonds[b*BOND_STRIDE+4] = alpha;
-        st.bonds[b*BOND_STRIDE+5] = 1.0;
-        st.bonds[b*BOND_STRIDE+6] = 1.0;
-        st.n_bonds += 1;
-        // Event: newly appeared this frame
-        if !was_present { st.push_event(i, j, 1); }
-    }
-
-    // Detect broken bonds: pairs present last frame but absent this frame
-    for b in 0..MAX_ATOMS {
-        if !st.active[b] { continue; }
-        for w in 0..WORDS {
-            let mut bits = prev[b*WORDS + w];
-            while bits != 0 {
-                let bit = bits.trailing_zeros() as usize;
-                bits &= bits - 1;
-                let other = w * 64 + bit;
-                if other >= MAX_ATOMS || !st.active[other] { continue; }
-                // Check if this pair is still in the new bond list
-                let still_present = (0..st.n_bonds).any(|k| {
-                    let ki = st.bonds[k*BOND_STRIDE  ] as usize;
-                    let kj = st.bonds[k*BOND_STRIDE+1] as usize;
-                    (ki==b && kj==other) || (ki==other && kj==b)
-                });
-                if !still_present { st.push_event(b, other, -1); }
-            }
-        }
-    }
-
-    st.angles_dirty = true; // angle list always needs rebuild after bond list changes
-}
+// Bond_Reporter thresholds live in `st.cfg.report_on` / `st.cfg.report_off`.
 
 /// Energy injection modes:
 /// 0 = photon  — targets bonds between el_a/el_b, injects energy_kj as bond-stretch KE
@@ -101,7 +20,7 @@ pub fn inject_energy(st: &mut State, mode: u8, el_a: usize, el_b: usize, energy_
     st.spark_cooldown = 6000;
 }
 
-/// Photon: deposit energy_kj into each pair matching el_a–el_b with BO > BO_REPORT_OFF.
+/// Photon: deposit energy_kj into each pair matching el_a–el_b with BO ≥ cfg.report_off.
 fn inject_photon(st: &mut State, el_a: usize, el_b: usize, energy_kj: f64) {
     let any = 255usize;
     let slots = st.slots.clone();
@@ -121,22 +40,31 @@ fn inject_photon(st: &mut State, el_a: usize, el_b: usize, energy_kj: f64) {
             let dz_raw = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
             let (dx, dy, dz) = mic(dx_raw, dy_raw, dz_raw, st.width_pm, st.height_pm, st.depth_pm);
             let r = (dx*dx+dy*dy+dz*dz).sqrt().max(1.0);
-            if bond_order_total(r, r0, r_pi, p_bo3, p_bo4) < BO_REPORT_OFF { continue; }
-            let nx = dx/r; let ny = dy/r; let nz = dz/r;
-            let mi = st.atoms[i*ATOM_STRIDE+9].max(1.0);
-            let mj = st.atoms[j*ATOM_STRIDE+9].max(1.0);
-            let mu = mi * mj / (mi + mj);
-            let v_rel = (2.0 * energy_kj / mu).sqrt();
-            let vi = v_rel * mj / (mi + mj);
-            let vj = v_rel * mi / (mi + mj);
-            st.atoms[i*ATOM_STRIDE+3] -= nx * vi;
-            st.atoms[i*ATOM_STRIDE+4] -= ny * vi;
-            st.atoms[i*ATOM_STRIDE+5] -= nz * vi;
-            st.atoms[j*ATOM_STRIDE+3] += nx * vj;
-            st.atoms[j*ATOM_STRIDE+4] += ny * vj;
-            st.atoms[j*ATOM_STRIDE+5] += nz * vj;
+            if bond_order_total(r, r0, r_pi, p_bo3, p_bo4) < st.cfg.report_off { continue; }
+            kick_pair(st, i, j, dx/r, dy/r, dz/r, energy_kj, super::tracks::PH_PHOTON);
         }
     }
+}
+/// The photon kick: give the pair (i, j) relative kinetic energy `energy_kj`
+/// along the unit vector (nx, ny, nz) from i to j, momentum conserved. The
+/// one photon-kick path: it also records the pair in the Photolysis_Record
+/// with its `source` (`tracks::PH_*`; subatomic task 15.8), a side buffer
+/// outside `state_hash` that no force or draw reads.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn kick_pair(st: &mut State, i: usize, j: usize, nx: f64, ny: f64, nz: f64, energy_kj: f64, source: u8) {
+    let mi = st.atoms[i*ATOM_STRIDE+9].max(1.0);
+    let mj = st.atoms[j*ATOM_STRIDE+9].max(1.0);
+    let mu = mi * mj / (mi + mj);
+    let v_rel = (2.0 * energy_kj / mu).sqrt();
+    let vi = v_rel * mj / (mi + mj);
+    let vj = v_rel * mi / (mi + mj);
+    st.atoms[i*ATOM_STRIDE+3] -= nx * vi;
+    st.atoms[i*ATOM_STRIDE+4] -= ny * vi;
+    st.atoms[i*ATOM_STRIDE+5] -= nz * vi;
+    st.atoms[j*ATOM_STRIDE+3] += nx * vj;
+    st.atoms[j*ATOM_STRIDE+4] += ny * vj;
+    st.atoms[j*ATOM_STRIDE+5] += nz * vj;
+    super::tracks::photolysis_hit(st, i, j, energy_kj, source);
 }
 
 /// Collision: add random velocity kick to all atoms, total KE ≈ energy_kj.
@@ -185,15 +113,15 @@ fn discharge_inner(st: &mut State, cx: f64, cy: f64) {
             let dz_raw = st.atoms[j*ATOM_STRIDE+2] - st.atoms[i*ATOM_STRIDE+2];
             let (dx, dy, dz) = mic(dx_raw, dy_raw, dz_raw, st.width_pm, st.height_pm, st.depth_pm);
             let r = (dx*dx+dy*dy+dz*dz).sqrt().max(1.0);
-            if bond_order_total(r, r0b, r_pi, p_bo3, p_bo4) < BO_REPORT_OFF { continue; }
+            if bond_order_total(r, r0b, r_pi, p_bo3, p_bo4) < st.cfg.report_off { continue; }
             let nx = dx/r; let ny = dy/r;
             let mi = st.atoms[i*ATOM_STRIDE+9].max(1.0);
             let mj = st.atoms[j*ATOM_STRIDE+9].max(1.0);
             let mu = mi * mj / (mi + mj);
             let al_pm = al / 100.0;
-            let r_inflect = r0b + (2.0_f64.ln()) / al_pm;
+            let r_inflect = r0b + libm::log(2.0_f64) / al_pm;
             let u_inf = al_pm * (r_inflect - r0b);
-            let pe_inflect = de * (1.0 - (-u_inf).exp()).powi(2);
+            let pe_inflect = de * (1.0 - libm::exp(-u_inf)).powi(2);
             let v_rel = (2.0 * pe_inflect / mu).sqrt() * 0.6;
             let va = v_rel * mj / (mi + mj);
             let vb = v_rel * mi / (mi + mj);
@@ -217,15 +145,23 @@ fn discharge_inner(st: &mut State, cx: f64, cy: f64) {
     }
 }
 
+/// Add a velocity impulse (dvx, dvy) in pm/fs to one atom. The kinetic
+/// energy change ½m(|v + Δv|² − |v|²) is added to External_Work
+/// (`st.ext_work`, canvas-first-ui Req 10.1); the velocity update itself is
+/// unchanged.
 pub fn add_impulse(st: &mut State, slot: usize, dvx: f64, dvy: f64) {
     if slot >= MAX_ATOMS || !st.active[slot] { return; }
+    let b = slot * ATOM_STRIDE;
+    let (vx, vy, m) = (st.atoms[b+3], st.atoms[b+4], st.atoms[b+9]);
+    let (nx, ny) = (vx + dvx, vy + dvy);
+    st.ext_work += 0.5 * m * ((nx*nx + ny*ny) - (vx*vx + vy*vy));
     st.atoms[slot*ATOM_STRIDE+3] += dvx;
     st.atoms[slot*ATOM_STRIDE+4] += dvy;
 }
 
 pub fn set_gamma(st: &mut State, gamma: f64) {
     st.gamma = gamma;
-    st.c1 = (-gamma * DT).exp();
+    st.c1 = libm::exp(-gamma * DT);
     st.c2 = (1.0 - st.c1 * st.c1).sqrt();
 }
 
