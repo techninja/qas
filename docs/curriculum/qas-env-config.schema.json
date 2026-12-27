@@ -1,0 +1,404 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qas.tn42.com/schemas/env-config.v1.json",
+  "title": "QAS Shareable Environment & Embed Configuration (v1)",
+  "description": "Zero-override physical environment, initial state, toolbar layout, and step-through script for linking or embedding Quantum Atomic Sandbox (QAS).",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "title",
+    "tier",
+    "regime",
+    "environment",
+    "ui"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "qas.env.v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]+$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "tier": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "storyRef": {
+      "type": "string",
+      "pattern": "^T(0[1-9]|10)-S(0[1-9]|10)$"
+    },
+    "regime": {
+      "type": "string",
+      "enum": [
+        "molecular",
+        "subatomic",
+        "hybrid"
+      ],
+      "description": "Explicitly declares whether the classical reactive chemistry kernel, nuclear/subatomic layer, or both are active."
+    },
+    "physicsPolicy": {
+      "type": "object",
+      "description": "Read-only verification metadata. Force-field constants CANNOT be overridden per scene.",
+      "properties": {
+        "kernelPreset": {
+          "type": "string",
+          "enum": [
+            "baseline",
+            "so-quench"
+          ]
+        },
+        "allowParameterOverrides": {
+          "const": false
+        },
+        "honestyDisclosure": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kernelPreset",
+        "allowParameterOverrides"
+      ]
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "temperatureK",
+        "boxPm",
+        "boundary"
+      ],
+      "properties": {
+        "temperatureK": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 100000
+        },
+        "thermostat": {
+          "type": "string",
+          "enum": [
+            "baoab",
+            "nve",
+            "berendsen-quench"
+          ]
+        },
+        "boxPm": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 200
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "boundary": {
+          "type": "string",
+          "enum": [
+            "periodic",
+            "reflective",
+            "open"
+          ]
+        },
+        "electricFieldVPerNm": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "decayClockScale": {
+          "type": "number",
+          "minimum": 1
+        },
+        "seed": {
+          "type": "integer"
+        }
+      }
+    },
+    "initialState": {
+      "type": "object",
+      "description": "Reference a built-in catalog scene OR declare explicit/grid molecules and beams.",
+      "properties": {
+        "catalogSceneId": {
+          "type": "string"
+        },
+        "geometry": {
+          "type": "string",
+          "enum": [
+            "explicit",
+            "fill",
+            "grid"
+          ]
+        },
+        "species": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "formula",
+              "count"
+            ],
+            "properties": {
+              "formula": {
+                "type": "string"
+              },
+              "smiles": {
+                "type": "string"
+              },
+              "isotope": {
+                "type": "string"
+              },
+              "charge": {
+                "type": "integer"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "positionPm": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "velocityPmPerFs": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            }
+          }
+        },
+        "beams": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "particle",
+              "energyEv",
+              "originPm",
+              "direction"
+            ],
+            "properties": {
+              "particle": {
+                "type": "string",
+                "enum": [
+                  "neutron",
+                  "alpha",
+                  "beta",
+                  "gamma",
+                  "photon",
+                  "electron",
+                  "proton"
+                ]
+              },
+              "energyEv": {
+                "type": "number",
+                "minimum": 0
+              },
+              "originPm": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "direction": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "flux": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ui": {
+      "type": "object",
+      "required": [
+        "activeTool",
+        "toolbar",
+        "panels"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "full",
+            "embed",
+            "guided",
+            "kiosk"
+          ]
+        },
+        "activeTool": {
+          "type": "string",
+          "enum": [
+            "hand",
+            "slingshot",
+            "place",
+            "erase",
+            "pan",
+            "radiation-source",
+            "beam"
+          ]
+        },
+        "toolbar": {
+          "type": "object",
+          "properties": {
+            "visible": {
+              "type": "boolean"
+            },
+            "allowedTools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "paletteElements": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "controls": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "play-pause",
+                  "step",
+                  "reset",
+                  "temp-slider",
+                  "chamber-size",
+                  "orbitals-toggle",
+                  "labels-toggle",
+                  "audio-toggle",
+                  "decay-clock",
+                  "export-csv"
+                ]
+              }
+            }
+          }
+        },
+        "panels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "hud",
+              "inspector",
+              "species",
+              "radiation-analysis",
+              "energy-plot",
+              "verdict"
+            ]
+          }
+        },
+        "visuals": {
+          "type": "object",
+          "properties": {
+            "orbitals": {
+              "type": "boolean"
+            },
+            "electronDensity": {
+              "type": "boolean"
+            },
+            "partialChargeColor": {
+              "type": "boolean"
+            },
+            "bondOrderLines": {
+              "type": "boolean"
+            },
+            "atomLabels": {
+              "type": "boolean"
+            },
+            "scaleBar": {
+              "type": "boolean"
+            }
+          }
+        },
+        "camera": {
+          "type": "object",
+          "properties": {
+            "zoomPm": {
+              "type": "number"
+            },
+            "targetPm": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "followAtomIndex": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "timeline": {
+      "type": "object",
+      "description": "Optional deterministic stepping / video-explainer chapters.",
+      "properties": {
+        "autoplay": {
+          "type": "boolean"
+        },
+        "stepsPerFrame": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "checkpoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "step",
+              "caption"
+            ],
+            "properties": {
+              "step": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "pause": {
+                "type": "boolean"
+              },
+              "caption": {
+                "type": "string"
+              },
+              "highlightAtomIndices": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "setTemperatureK": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
