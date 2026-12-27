@@ -136,6 +136,7 @@
     <script src="/vendor/tailwind/tailwind.js"></script>
     <link rel="stylesheet" href="/styles/tokens.css" onerror="this.dataset.failed = ''" />
     <link rel="stylesheet" href="/styles/components.css" onerror="this.dataset.failed = ''" />
+    <link rel="stylesheet" href="/components/molecules/experiment-chip/experiment-chip.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" onerror="this.dataset.failed = ''" />
@@ -530,6 +531,9 @@
           <div id="sourcePalette" data-tb-popover="source"></div>
         </app-toolbar>
       </div>
+
+      <!-- Current_Experiment_Chip (guided-labs task 1.6): always-visible chip over the canvas -->
+      <experiment-chip id="experimentChip" role="button" tabindex="0"></experiment-chip>
 
       <!-- Lab_Gallery layer (Req 14): full-canvas experiment picker, opened by the toolbar's Lab button -->
       <lab-gallery id="labGallery"></lab-gallery>

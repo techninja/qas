@@ -37,6 +37,7 @@ import * as boot from '#pages/sandbox/sandboxBootReport.js';
 // The Developer_Drawer mounts physics-controls, thermo-readout and thermo-plot (task 9.6).
 import '#organisms/developer-drawer/index.js';
 import '#molecules/sim-hud/index.js';
+import '#molecules/experiment-chip/experiment-chip.js';
 
 console.log('[qas] sandbox-view.js module parsed');
 
