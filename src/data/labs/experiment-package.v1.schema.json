@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qas.local/schemas/experiment-package.v1.json",
+  "title": "Experiment_Package v1",
+  "type": "object",
+  "required": ["format", "schemaVersion", "id", "meta", "scene"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "qas.experiment" },
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,47}$" },
+    "meta": {
+      "type": "object",
+      "required": ["title", "hook"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "hook": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 600 },
+        "author": {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 60 } }
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "type": "string", "minLength": 1, "maxLength": 24, "pattern": "^[a-z0-9 &+\\-]+$" }
+        },
+        "difficulty": { "enum": ["beginner", "intermediate", "advanced"] },
+        "minutes": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "created": { "type": "string" }
+      }
+    },
+    "scene": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["builtin"],
+          "additionalProperties": false,
+          "properties": {
+            "builtin": { "type": "string" },
+            "seed": { "type": "integer", "minimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["empty"],
+          "additionalProperties": false,
+          "properties": {
+            "empty": {
+              "type": "object",
+              "required": ["box_pm", "bath_k", "gamma"],
+              "additionalProperties": false,
+              "properties": {
+                "box_pm": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": { "type": "number" }
+                },
+                "bath_k": { "type": "number", "minimum": 1, "maximum": 5000 },
+                "gamma": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "config": { "type": "string" },
+        "subatomic": { "type": "boolean" },
+        "decayClock": {
+          "oneOf": [{ "type": "number", "minimum": 1 }, { "const": "auto" }]
+        },
+        "crossSection": { "type": "number", "minimum": 1 },
+        "rangeScale": { "type": "number", "minimum": 0 }
+      }
+    },
+    "lab": {
+      "type": "object",
+      "required": ["goal", "steps", "summary"],
+      "additionalProperties": false,
+      "properties": {
+        "goal": { "type": "string", "maxLength": 120 },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "#/$defs/Step" }
+        },
+        "summary": {
+          "type": "object",
+          "required": ["what", "why"],
+          "additionalProperties": false,
+          "properties": {
+            "what": { "type": "string", "maxLength": 600 },
+            "why": { "type": "string", "maxLength": 600 },
+            "equation": { "type": "string", "maxLength": 80 },
+            "dH": { "type": "string", "maxLength": 16 }
+          }
+        },
+        "bonus": { "$ref": "#/$defs/Step" }
+      }
+    },
+    "media": {
+      "type": "object",
+      "required": ["thumbnail"],
+      "additionalProperties": false,
+      "properties": {
+        "thumbnail": { "$ref": "#/$defs/ImageRef" },
+        "screenshots": {
+          "type": "array",
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/ImageRef" }
+        }
+      }
+    },
+    "complexity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "source": { "enum": ["measured", "estimated"] },
+        "atoms": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "ImageRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [
+        { "required": ["file"], "properties": { "file": { "type": "string" } } },
+        { "required": ["data"], "properties": { "data": { "type": "string" } } }
+      ]
+    },
+    "Step": {
+      "type": "object",
+      "required": ["id", "title", "instruction", "success"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]{1,24}$" },
+        "title": { "type": "string", "maxLength": 40 },
+        "instruction": { "type": "string", "maxLength": 280 },
+        "hints": {
+          "type": "array",
+          "maxItems": 3,
+          "items": { "type": "string", "maxLength": 200 }
+        },
+        "success": { "$ref": "#/$defs/Condition" },
+        "tools": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "only": { "type": "array", "items": { "type": "string" } },
+            "highlight": { "type": "array", "items": { "type": "string" } },
+            "why": { "type": "string", "maxLength": 80 }
+          }
+        },
+        "showMe": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/Action" }
+        }
+      }
+    },
+    "Condition": {
+      "oneOf": [
+        { "$ref": "#/$defs/CondLeaf" },
+        {
+          "type": "object",
+          "required": ["kind", "of"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["all", "any"] },
+            "of": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/Condition" } }
+          }
+        }
+      ]
+    },
+    "CondLeaf": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": { "kind": { "type": "string" } }
+    },
+    "Action": {
+      "type": "object",
+      "required": ["do"],
+      "properties": { "do": { "type": "string" } }
+    },
+    "Selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "formula": { "type": "string" },
+        "element": { "type": "string" },
+        "nuclide": { "type": "string" },
+        "nearest": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    }
+  }
+}
