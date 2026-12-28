@@ -8,41 +8,7 @@ import { currentEntry, onEntryChange } from '#sim/experimentState.js';
 import SimState from '#store/SimState.js';
 import { resetExperiment } from '#sim/experiments.js';
 import { openLabPicker } from '#organisms/lab-picker/lab-picker.js';
-
-function productRows() {
-  if (SimState.experimentProducts?.length) return SimState.experimentProducts;
-  return (SimState.activeExperimentSpec?.expected_products ?? []).map((p) => ({
-    formula: p.formula,
-    count: 0,
-    min_count: p.min_count,
-    verdict: p.verdict,
-    met: false,
-  }));
-}
-
-const vc = (v) =>
-  v === 'COMPLETE' ? 'ed-verdict--complete' : v === 'PARTIAL' ? 'ed-verdict--partial' : '';
-
-function positionUnderChip(host) {
-  const chip = document.getElementById('experimentChip');
-  if (!chip) return;
-  const cr = chip.getBoundingClientRect();
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const w = Math.min(420, vw - 16);
-  let left = cr.left;
-  if (left + w > vw - 8) left = vw - w - 8;
-  if (left < 8) left = 8;
-  host.style.width = `${w}px`;
-  host.style.left = `${left}px`;
-  if (cr.top > vh / 2) {
-    host.style.top = '';
-    host.style.bottom = `${vh - cr.top + 6}px`;
-  } else {
-    host.style.bottom = '';
-    host.style.top = `${cr.bottom + 6}px`;
-  }
-}
+import { productRows, verdictClass, positionUnderChip } from './experiment-details-helpers.js';
 
 function renderPanel(entry) {
   const rows = productRows();
@@ -80,7 +46,7 @@ function renderPanel(entry) {
             )}
             <div class="ed-verdict-row">
               <span>Highest verdict</span>
-              <span class="ed-verdict ${vc(best)}">${best}</span>
+              <span class="ed-verdict ${verdictClass(best)}">${best}</span>
             </div>
           </div>
         `
@@ -88,7 +54,16 @@ function renderPanel(entry) {
       ${entry.edited && html`<div class="ed-edited-note">Field edited since load</div>`}
       <div class="ed-controls">
         <button class="ed-btn ed-btn--primary" onclick="${() => resetExperiment()}">Reset</button>
-        <button class="ed-btn" onclick="${(h) => { h.open = false; const p = document.getElementById('labPicker'); if (p) openLabPicker(p); }}">⚗ Change experiment</button>
+        <button
+          class="ed-btn"
+          onclick="${(h) => {
+            h.open = false;
+            const p = document.getElementById('labPicker');
+            if (p) openLabPicker(p);
+          }}"
+        >
+          ⚗ Change experiment
+        </button>
         <button
           class="ed-btn ed-btn--close"
           onclick="${(h) => {
@@ -135,9 +110,14 @@ export default define({
         host[key] = (host[key] + 1) & 0xffff;
         invalidate();
       };
-      document.addEventListener('experiment-products-update', fn, { passive: true });
+      document.addEventListener('experiment-products-update', fn, {
+        passive: true,
+      });
       return () => document.removeEventListener('experiment-products-update', fn);
     },
   },
-  render: { value: ({ open, entry }) => (open ? renderPanel(entry) : html``), shadow: false },
+  render: {
+    value: ({ open, entry }) => (open ? renderPanel(entry) : html``),
+    shadow: false,
+  },
 });
