@@ -62,7 +62,7 @@ export function medianFrameMs() {
  */
 export function currentDeviceSpeed(refMs) {
   const local = medianFrameMs();
-  if (local == null) return null;
+  if (local === null || local === undefined) return null;
   return deviceSpeed(local, refMs);
 }
 

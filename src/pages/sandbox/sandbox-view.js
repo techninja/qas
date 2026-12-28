@@ -40,6 +40,7 @@ import '#organisms/developer-drawer/index.js';
 import '#molecules/sim-hud/index.js';
 import '#molecules/experiment-chip/experiment-chip.js';
 import '#molecules/experiment-details/experiment-details.js';
+import '#organisms/lab-picker/lab-picker.js';
 
 console.log('[qas] sandbox-view.js module parsed');
 

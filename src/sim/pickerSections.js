@@ -115,5 +115,6 @@ export function pickerSections(entries, filter = {}, { activeId = '' } = {}) {
 }
 
 /** Distinct difficulty values present in entries (non-empty). */
-export const pickerDifficulties = (entries) =>
-  [...new Set(entries.map((e) => e.difficulty).filter(Boolean))];
+export const pickerDifficulties = (entries) => [
+  ...new Set(entries.map((e) => e.difficulty).filter(Boolean)),
+];

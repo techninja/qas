@@ -1,0 +1,55 @@
+/*
+ * experiment-details controls — button styles.
+ * Design Component 3 / guided-labs task 1.7.
+ */
+
+.ed-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border-top: 1px solid rgb(148 163 184 / 12%);
+  padding-top: 10px;
+}
+
+.ed-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid rgb(148 163 184 / 20%);
+  background: rgb(148 163 184 / 8%);
+  color: #94a3b8;
+  transition:
+    background 120ms,
+    color 120ms;
+  min-height: 32px;
+}
+
+.ed-btn:hover {
+  background: rgb(148 163 184 / 16%);
+  color: #e2e8f0;
+}
+
+.ed-btn--primary {
+  background: rgb(99 102 241 / 20%);
+  border-color: rgb(99 102 241 / 40%);
+  color: #a5b4fc;
+}
+
+.ed-btn--primary:hover {
+  background: rgb(99 102 241 / 32%);
+  color: #c7d2fe;
+}
+
+.ed-btn--close {
+  margin-left: auto;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-btn {
+    transition: none;
+  }
+}

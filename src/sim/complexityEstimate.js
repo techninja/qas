@@ -8,7 +8,13 @@
  * @module sim/complexityEstimate
  */
 
-import { loadIndex, projectedLoad, ratingNumber, RATING_WORDS, TABLET_FACTOR } from '#sim/complexityRating.js';
+import {
+  loadIndex,
+  projectedLoad,
+  ratingNumber,
+  RATING_WORDS,
+  TABLET_FACTOR,
+} from '#sim/complexityRating.js';
 
 /**
  * @typedef {Object} ModelCoeffs

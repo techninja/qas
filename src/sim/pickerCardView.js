@@ -32,5 +32,15 @@ export function cardView(e) {
   const minLabel = e.minutes > 0 ? `about ${e.minutes} minute${e.minutes !== 1 ? 's' : ''}` : '';
   const metaParts = [kindLabel, diffLabel, minLabel].filter(Boolean);
   const accessibleName = [e.title, metaParts.join(', ')].filter(Boolean).join('. ') + '.';
-  return { id: e.id, title: e.title, hook: e.hook, thumb: e.thumb, tags, difficulty: e.difficulty, minutes: e.minutes, kind: e.kind, accessibleName };
+  return {
+    id: e.id,
+    title: e.title,
+    hook: e.hook,
+    thumb: e.thumb,
+    tags,
+    difficulty: e.difficulty,
+    minutes: e.minutes,
+    kind: e.kind,
+    accessibleName,
+  };
 }

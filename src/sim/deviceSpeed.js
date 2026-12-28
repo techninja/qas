@@ -25,7 +25,7 @@ export function deviceSpeed(localMs, refMs) {
  * @returns {number|null}     - null when d is unknown
  */
 export function predictedLoad(d, entryLoad) {
-  if (d == null) return null;
+  if (d === null || d === undefined) return null;
   return d * entryLoad;
 }
 
@@ -35,8 +35,6 @@ export function predictedLoad(d, entryLoad) {
  * @returns {boolean}
  */
 export function slowWarning({ d, rating, path, cores, load }) {
-  // Known D: warn when predicted load ≥ 0.9
-  if (d != null && load != null) return load >= 0.9;
-  // Unknown D: warn on ratings 4–5 when path is canvas or low core count
+  if (d !== null && d !== undefined && load !== null && load !== undefined) return load >= 0.9;
   return rating >= 4 && (path === 'canvas' || path === 'splat-canvas' || cores <= 4);
 }

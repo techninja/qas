@@ -138,6 +138,9 @@
     <link rel="stylesheet" href="/styles/components.css" onerror="this.dataset.failed = ''" />
     <link rel="stylesheet" href="/components/molecules/experiment-chip/experiment-chip.css" />
     <link rel="stylesheet" href="/components/molecules/experiment-details/experiment-details.css" />
+    <link rel="stylesheet" href="/components/molecules/experiment-details/experiment-details-controls.css" />
+    <link rel="stylesheet" href="/components/organisms/lab-picker/lab-picker.css" />
+    <link rel="stylesheet" href="/components/organisms/lab-picker/lab-picker-cards.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" onerror="this.dataset.failed = ''" />
@@ -531,6 +534,8 @@
 
       <!-- Lab_Gallery layer (Req 14): full-canvas experiment picker, opened by the toolbar's Lab button -->
       <lab-gallery id="labGallery"></lab-gallery>
+      <!-- Lab_Picker sheet (guided-labs task 1.15) -->
+      <lab-picker id="labPicker"></lab-picker>
     </main>
     <!-- The Startup_Loader controller first: module scripts run in document order (task 36.1). -->
     <script type="module" src="/pages/sandbox/sandboxBoot.js"></script>
