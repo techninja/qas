@@ -58,7 +58,7 @@ export function catalogEntries(catalog) {
     tags: e.tags ?? [],
     difficulty: '',
     minutes: 0,
-    thumb: '',
+    thumb: `/data/thumbs/${e.id}.webp`,
     shots: [],
     sceneRef: { builtin: e.id },
     layers: null,
