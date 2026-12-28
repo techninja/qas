@@ -4,8 +4,9 @@
  * Design Component 11 / guided-labs task 3.3.
  * @module sim/labObserve
  */
-import { OBS } from "#sim/wasmBridgeViews.js";
-import { observeMolecules } from "./labObserveMolecules.js";
+import { OBS } from '#sim/wasmBridgeViews.js';
+import { observeMolecules } from './labObserveMolecules.js';
+import { ATOM_F, ATOM_STRIDE } from '#sim/simProtocol.js';
 
 /**
  * @typedef {Object} LabObservation
@@ -16,6 +17,7 @@ import { observeMolecules } from "./labObserveMolecules.js";
  * @property {Map<string,number>} elements    symbol → count
  * @property {Map<string,number>} nuclides    "El-A" → count
  * @property {Map<number,string>} elementOf   atom id → symbol
+ * @property {Map<number,number[]>} posOf     atom id → [x, y] pm
  * @property {Set<string>}        bonds       "minId:maxId" keys
  * @property {Map<string,number>} bondPairs   "El-El" → count
  * @property {number}   formed    cumulative bond-formed counter
@@ -31,10 +33,22 @@ import { observeMolecules } from "./labObserveMolecules.js";
 /**
  * @typedef {Object} PageState
  * @property {string}   tool
- * @property {{ id: number, element: string, formula: string } | null} selection
+ * @property {{ id: number, element: string, nuclide?: string, formula: string } | null} selection
  * @property {{ det: object|null, total: number }} geiger
  * @property {Map<string,number>} actions
  */
+
+/** Build atom-id → [x, y] position map from the snapshot. */
+function buildPosOf(snap) {
+  const m = new Map();
+  for (let k = 0; k < snap.nAtoms; k++) {
+    const id = snap.atoms[k * ATOM_STRIDE + ATOM_F.ID];
+    const x = snap.atoms[k * ATOM_STRIDE + ATOM_F.X];
+    const y = snap.atoms[k * ATOM_STRIDE + (ATOM_F.X + 1)];
+    m.set(id, [x, y]);
+  }
+  return m;
+}
 
 /**
  * Build a Lab_Observation from a decoded snapshot and page state.
@@ -43,8 +57,7 @@ import { observeMolecules } from "./labObserveMolecules.js";
  * @returns {LabObservation}
  */
 export function observe(snap, page) {
-  const { molecules, elements, nuclides, elementOf, bonds, bondPairs } =
-    observeMolecules(snap);
+  const { molecules, elements, nuclides, elementOf, bonds, bondPairs } = observeMolecules(snap);
   return {
     epoch: snap.epoch,
     frame: snap.frame,
@@ -53,13 +66,14 @@ export function observe(snap, page) {
     elements,
     nuclides,
     elementOf,
+    posOf: buildPosOf(snap),
     bonds,
     bondPairs,
     formed: snap.formed,
     broken: snap.broken,
     temperature: snap.obs[OBS.T] ?? 0,
     box: snap.box,
-    tool: page.tool ?? "explore",
+    tool: page.tool ?? 'explore',
     selection: page.selection ?? null,
     geiger: {
       placed: Boolean(page.geiger?.det),

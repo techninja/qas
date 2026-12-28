@@ -6,8 +6,7 @@
  */
 
 /** @param {number} a @param {string} op @param {number} b */
-const cmp = (a, op, b) =>
-  op === ">=" ? a >= b : op === "<=" ? a <= b : a === b;
+const cmp = (a, op, b) => (op === '>=' ? a >= b : op === '<=' ? a <= b : a === b);
 
 /** Minimum-image distance between two points in a periodic box. */
 function minImageDist(ax, ay, bx, by, box) {
@@ -22,24 +21,19 @@ function minImageDist(ax, ay, bx, by, box) {
 function resolveSelector(sel, obs) {
   const ids = new Set();
   if (sel.formula) {
-    // All atoms in molecules matching the formula
-    for (const [id, el] of obs.elementOf) {
-      void el; // elementOf gives us all atom ids; filter by molecule membership
-      ids.add(id);
+    // Approximate: match atoms whose element symbol equals the formula when
+    // it is a single element, otherwise include all (nearest pick narrows it).
+    const f = sel.formula;
+    if (/^[A-Z][a-z]?$/.test(f)) {
+      for (const [id, el] of obs.elementOf) if (el === f) ids.add(id);
+    } else {
+      for (const [id] of obs.elementOf) ids.add(id);
     }
-    // Narrow: only atoms whose molecule formula matches
-    // We need to rebuild from molecules — use elementOf as a proxy
-    // (full molecule membership requires the snap; use elementOf + molecules count)
-    // For near: we just need any atom from a matching molecule cluster.
-    // The observer's molecules map gives counts; we approximate by element.
-    // This is sufficient for the near leaf's distance check.
   } else if (sel.element) {
     for (const [id, el] of obs.elementOf) if (el === sel.element) ids.add(id);
   } else if (sel.nuclide) {
-    for (const [id, el] of obs.elementOf) {
-      void el;
-      ids.add(id); // nuclide filtering requires comp; include all as fallback
-    }
+    const sym = sel.nuclide.split('-')[0];
+    for (const [id, el] of obs.elementOf) if (el === sym) ids.add(id);
   }
   return ids;
 }
@@ -60,27 +54,26 @@ export function evalCondition(cond, baseline, obs) {
 
 function _eval(cond, bl, obs) {
   const { kind } = cond;
-  const op = cond.op ?? ">=";
+  const op = cond.op ?? '>=';
 
-  if (kind === "all") return cond.of.every((c) => _eval(c, bl, obs));
-  if (kind === "any") return cond.of.some((c) => _eval(c, bl, obs));
+  if (kind === 'all') return cond.of.every((c) => _eval(c, bl, obs));
+  if (kind === 'any') return cond.of.some((c) => _eval(c, bl, obs));
 
   switch (kind) {
-    case "molecules": {
+    case 'molecules': {
       const total = obs.molecules.get(cond.formula) ?? 0;
-      const base =
-        cond.measure === "total" ? 0 : (bl.molecules.get(cond.formula) ?? 0);
+      const base = cond.measure === 'total' ? 0 : (bl.molecules.get(cond.formula) ?? 0);
       return cmp(total - base, op, cond.value);
     }
-    case "atoms": {
+    case 'atoms': {
       const key = cond.nuclide ?? cond.element;
       const map = cond.nuclide ? obs.nuclides : obs.elements;
       const bmap = cond.nuclide ? bl.nuclides : bl.elements;
       const total = map.get(key) ?? 0;
-      const base = cond.measure === "total" ? 0 : (bmap.get(key) ?? 0);
+      const base = cond.measure === 'total' ? 0 : (bmap.get(key) ?? 0);
       return cmp(total - base, op, cond.value);
     }
-    case "changed": {
+    case 'changed': {
       let count = 0;
       for (const [id, el] of bl.elementOf) {
         const now = obs.elementOf.get(id);
@@ -91,51 +84,63 @@ function _eval(cond, bl, obs) {
       }
       return cmp(count, op, cond.value);
     }
-    case "bonds": {
+    case 'bonds': {
       if (cond.pair) {
-        const pk = [...cond.pair].sort().join("-");
+        const pk = [...cond.pair].sort().join('-');
         const blCount = bl.bondPairs.get(pk) ?? 0;
         const nowCount = obs.bondPairs.get(pk) ?? 0;
-        const delta =
-          cond.event === "formed" ? nowCount - blCount : blCount - nowCount;
+        const delta = cond.event === 'formed' ? nowCount - blCount : blCount - nowCount;
         return cmp(Math.max(0, delta), op, cond.value);
       }
-      const delta =
-        cond.event === "formed"
-          ? obs.formed - bl.formed
-          : obs.broken - bl.broken;
+      const delta = cond.event === 'formed' ? obs.formed - bl.formed : obs.broken - bl.broken;
       return cmp(Math.max(0, delta), op, cond.value);
     }
-    case "near":
-      // Simplified: check if any atom of selector a is within within_pm of any atom of b
-      // Full implementation requires atom positions from the snapshot (passed via page state)
-      return false; // placeholder — requires positions in obs (added in Wave 3)
-    case "tool":
+    case 'near': {
+      // Requires atom positions — obs must carry a posOf map (added by the page adapter)
+      const posOf = obs.posOf;
+      if (!posOf) return false;
+      const aIds = resolveSelector(cond.a, obs);
+      const bIds = resolveSelector(cond.b, obs);
+      const box = obs.box;
+      for (const aid of aIds) {
+        const ap = posOf.get(aid);
+        if (!ap) continue;
+        for (const bid of bIds) {
+          if (aid === bid) continue;
+          const bp = posOf.get(bid);
+          if (!bp) continue;
+          if (minImageDist(ap[0], ap[1], bp[0], bp[1], box) <= cond.within_pm) return true;
+        }
+      }
+      return false;
+    }
+    case 'tool':
       return obs.tool === cond.tool;
-    case "action": {
+    case 'action': {
       const blCount = bl.actions.get(cond.action) ?? 0;
       const nowCount = obs.actions.get(cond.action) ?? 0;
       return cmp(nowCount - blCount, op, cond.value);
     }
-    case "geiger":
+    case 'geiger':
       if (cond.placed === true) return obs.geiger.placed;
       return cmp(obs.geiger.total - bl.geiger.total, op, cond.value);
-    case "selected":
+    case 'selected':
       if (!obs.selection) return false;
       if (cond.element) return obs.selection.element === cond.element;
+      if (cond.nuclide) return obs.selection.nuclide === cond.nuclide;
       if (cond.formula) return obs.selection.formula === cond.formula;
       return false;
-    case "elapsed":
+    case 'elapsed':
       return obs.frame - bl.frame >= cond.frames;
-    case "temperature":
+    case 'temperature':
       return cmp(obs.temperature, cond.op, cond.kelvin);
-    case "transmuted":
+    case 'transmuted':
       return false; // beam leaf — task 3.31
-    case "placed":
+    case 'placed':
       return false; // beam leaf — task 3.31
-    case "beam":
+    case 'beam':
       return false; // beam leaf — task 3.31
-    case "analysis":
+    case 'analysis':
       return false; // beam leaf — task 3.31
     default:
       return false;

@@ -1,0 +1,41 @@
+.welcome {
+  position: fixed;
+  bottom: max(80px, calc(env(safe-area-inset-bottom) + 80px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(400px, 90vw);
+  background: var(--surface-2, #1e1e2e);
+  border: 1px solid var(--border, #333);
+  border-radius: 12px;
+  padding: 16px;
+  z-index: 120;
+}
+
+.welcome-msg {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  color: var(--text, #eee);
+}
+
+.welcome-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.welcome-actions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #444);
+  background: var(--surface-3, #2a2a3e);
+  color: var(--text, #eee);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.welcome-continue {
+  background: var(--accent, #818cf8) !important;
+  color: #fff !important;
+  border-color: var(--accent, #818cf8) !important;
+}
