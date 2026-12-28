@@ -137,6 +137,7 @@
     <link rel="stylesheet" href="/styles/tokens.css" onerror="this.dataset.failed = ''" />
     <link rel="stylesheet" href="/styles/components.css" onerror="this.dataset.failed = ''" />
     <link rel="stylesheet" href="/components/molecules/experiment-chip/experiment-chip.css" />
+    <link rel="stylesheet" href="/components/molecules/experiment-details/experiment-details.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" onerror="this.dataset.failed = ''" />
@@ -165,16 +166,7 @@
       <div id="canvasContainer" class="absolute inset-0 overflow-hidden">
         <canvas id="simCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
         <div id="speedBadge" class="hidden absolute bottom-2 left-2 pointer-events-none mono text-[11px] px-2 py-0.5 rounded bg-slate-950/80 border border-amber-500/40 text-amber-300">⏱ 1.0×</div>
-        <div id="expGuideHud" class="hidden absolute top-32 left-3 z-10 bg-slate-950/90 backdrop-blur border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-xs max-w-md shadow-xl">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5">
-              <span id="expStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-              <span id="expTitleHud" class="font-bold text-white">Classic Experiment Staged</span>
-            </div>
-            <span id="expStateBadge" class="text-[10px] mono uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">Awaiting Eₐ</span>
-          </div>
-          <p id="expPromptHud" class="text-[11px] text-slate-300 mt-1 leading-snug"></p>
-        </div>
+
 
         <div id="tensionHud" class="hidden absolute top-32 right-3 lg:right-[25.5rem] pointer-events-none bg-slate-950/90 border border-amber-500/40 rounded-lg px-3 py-2 text-xs mono">
           <div class="text-amber-300 font-semibold">Bond Strain</div>
@@ -534,6 +526,8 @@
 
       <!-- Current_Experiment_Chip (guided-labs task 1.6): always-visible chip over the canvas -->
       <experiment-chip id="experimentChip" role="button" tabindex="0"></experiment-chip>
+      <!-- Experiment_Details popover (guided-labs task 1.7) -->
+      <experiment-details id="experimentDetails"></experiment-details>
 
       <!-- Lab_Gallery layer (Req 14): full-canvas experiment picker, opened by the toolbar's Lab button -->
       <lab-gallery id="labGallery"></lab-gallery>

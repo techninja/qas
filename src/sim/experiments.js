@@ -55,7 +55,13 @@ export async function loadClassicExperiment(id, { autoTrigger = false, seed, fra
 
   resetField();
 
-  noteLoadStart({ id, title: meta.layman ?? meta.name, name: meta.name, icon: meta.icon ?? '', kind: 'scene' });
+  noteLoadStart({
+    id,
+    title: meta.layman ?? meta.name,
+    name: meta.name,
+    icon: meta.icon ?? '',
+    kind: 'scene',
+  });
 
   SimState.activeExperiment = id;
   // The reaction watcher polls every frame, also while this load awaits the
@@ -115,7 +121,6 @@ export function resetExperiment() {
   loadClassicExperiment(id, { autoTrigger, seed, frame: true }); // a reset frames the scene (Req 36.8)
   if (!staged) {
     SimState.activeExperiment = null;
-    document.getElementById('expGuideHud')?.classList.add('hidden');
   }
   return true;
 }

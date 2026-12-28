@@ -59,24 +59,64 @@ export default define({
     },
   },
 
+  // Open/close the Experiment_Details on click or Enter/Space
+  _click: {
+    value: false,
+    connect(host) {
+      function toggle() {
+        const det = document.getElementById('experimentDetails');
+        if (det) det.open = !det.open;
+      }
+      const onClick = () => toggle();
+      const onKey = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggle();
+        }
+      };
+      host.addEventListener('click', onClick);
+      host.addEventListener('keydown', onKey);
+      return () => {
+        host.removeEventListener('click', onClick);
+        host.removeEventListener('keydown', onKey);
+      };
+    },
+  },
+
   render: {
     value: ({ face }) => {
-      const dashOffset = face.ringTotal > 0
-        ? 2 * Math.PI * 8 * (1 - face.ringDone / face.ringTotal)
-        : 0;
+      const dashOffset =
+        face.ringTotal > 0 ? 2 * Math.PI * 8 * (1 - face.ringDone / face.ringTotal) : 0;
 
       return html`
-        ${face.ringTotal > 0 && html`
-          <svg class="ec-ring" viewBox="0 0 20 20" aria-hidden="true" width="18" height="18">
-            <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor"
-              stroke-opacity="0.2" stroke-width="2.5"></circle>
-            <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor"
-              stroke-width="2.5"
-              stroke-dasharray="${2 * Math.PI * 8}"
-              stroke-dashoffset="${dashOffset}"
-              stroke-linecap="round" transform="rotate(-90 10 10)"></circle>
-          </svg>
-        `}
+        ${
+          face.ringTotal > 0 &&
+          html`
+            <svg class="ec-ring" viewBox="0 0 20 20" aria-hidden="true" width="18" height="18">
+              <circle
+                cx="10"
+                cy="10"
+                r="8"
+                fill="none"
+                stroke="currentColor"
+                stroke-opacity="0.2"
+                stroke-width="2.5"
+              ></circle>
+              <circle
+                cx="10"
+                cy="10"
+                r="8"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-dasharray="${2 * Math.PI * 8}"
+                stroke-dashoffset="${dashOffset}"
+                stroke-linecap="round"
+                transform="rotate(-90 10 10)"
+              ></circle>
+            </svg>
+          `
+        }
         ${face.dot && html`<span class="ec-dot ec-dot--${face.dot}" aria-hidden="true"></span>`}
         <span class="ec-label">${face.label || '…'}</span>
       `;

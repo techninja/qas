@@ -19,12 +19,7 @@ const GAP = 8;
  * @param {Rect} r @param {number} cx @param {number} cy @param {number} cw @param {number} ch
  */
 function overlaps(r, cx, cy, cw, ch) {
-  return (
-    cx < r.x + r.w + GAP &&
-    cx + cw > r.x - GAP &&
-    cy < r.y + r.h + GAP &&
-    cy + ch > r.y - GAP
-  );
+  return cx < r.x + r.w + GAP && cx + cw > r.x - GAP && cy < r.y + r.h + GAP && cy + ch > r.y - GAP;
 }
 
 /**
@@ -48,12 +43,13 @@ export function chipAnchor(chip, viewport, obstacles) {
   const { w: cw, h: ch } = chip;
   const { w: vw, h: vh } = viewport;
 
-  // Candidate positions: top-left, top-right, bottom-left, bottom-right
+  // Candidate positions: bottom-left first (toolbar defaults to top edge),
+  // then bottom-right, top-right, top-left as last resort.
   const candidates = [
-    { top: GAP + 4, left: GAP + 4 },
-    { top: GAP + 4, left: vw - cw - GAP - 4 },
     { top: vh - ch - GAP - 4, left: GAP + 4 },
     { top: vh - ch - GAP - 4, left: vw - cw - GAP - 4 },
+    { top: GAP + 4, left: vw - cw - GAP - 4 },
+    { top: GAP + 4, left: GAP + 4 },
   ];
 
   for (const pos of candidates) {
@@ -63,6 +59,6 @@ export function chipAnchor(chip, viewport, obstacles) {
     if (!blocked) return pos;
   }
 
-  // Fallback: top-left regardless
-  return { top: GAP + 4, left: GAP + 4 };
+  // Fallback: bottom-left regardless
+  return { top: vh - ch - GAP - 4, left: GAP + 4 };
 }

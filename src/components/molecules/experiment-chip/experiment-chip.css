@@ -13,19 +13,22 @@ experiment-chip {
   min-height: 44px;
   padding: 0 12px;
   border-radius: 999px;
-  background: rgb(2 6 23 / 75%);
-  border: 1px solid rgb(148 163 184 / 18%);
-  backdrop-filter: blur(6px);
-  color: #94a3b8;
-  font-size: 11px;
-  font-family: 'Inter', system-ui, sans-serif;
+  background: rgb(15 23 42 / 88%);
+  border: 1px solid rgb(148 163 184 / 45%);
+  backdrop-filter: blur(8px);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-family: Inter, system-ui, sans-serif;
   font-weight: 500;
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
+
   /* keep pointer events on the chip itself */
   pointer-events: auto;
-  transition: background 150ms, border-color 150ms;
+  transition:
+    background 150ms,
+    border-color 150ms;
 }
 
 experiment-chip:hover {
@@ -59,13 +62,28 @@ experiment-chip[hidden] {
   border-radius: 50%;
 }
 
-.ec-dot--green  { background: #34d399; }
-.ec-dot--amber  { background: #fbbf24; }
-.ec-dot--pulse  { background: #94a3b8; animation: ec-pulse 1.2s ease-in-out infinite; }
+.ec-dot--green {
+  background: #34d399;
+}
+
+.ec-dot--amber {
+  background: #fbbf24;
+}
+
+.ec-dot--pulse {
+  background: #94a3b8;
+  animation: ec-pulse 1.2s ease-in-out infinite;
+}
 
 @keyframes ec-pulse {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.35; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
 }
 
 /* Progress ring */
@@ -75,6 +93,11 @@ experiment-chip[hidden] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ec-dot--pulse { animation: none; }
-  experiment-chip { transition: none; }
+  .ec-dot--pulse {
+    animation: none;
+  }
+
+  experiment-chip {
+    transition: none;
+  }
 }
