@@ -34,6 +34,7 @@ import { persistView, restoreView } from '#pages/sandbox/sandboxViewPersist.js';
 import { mountHud, resizeCanvases, watchResize } from '#pages/sandbox/sandboxCanvas.js';
 import { mountOrbitals, pageOrbitals } from '#pages/sandbox/sandboxOrbitals.js';
 import * as boot from '#pages/sandbox/sandboxBootReport.js';
+import { probeFrameStart, probeFrameEnd } from '#pages/sandbox/sandboxDeviceProbe.js';
 // The Developer_Drawer mounts physics-controls, thermo-readout and thermo-plot (task 9.6).
 import '#organisms/developer-drawer/index.js';
 import '#molecules/sim-hud/index.js';
@@ -68,7 +69,9 @@ function loop() {
     // Mirror the newest Sim_Worker snapshot, then draw it. Neither call
     // steps the sim; a slow frame here only skips snapshots.
     stepPhysics(c.width, c.height);
+    probeFrameStart();
     renderFrame();
+    probeFrameEnd();
     noteRenderFrame();
     boot.reportFrame(); // the `frame` Boot_Stage, then Page_Ready (task 36.1)
     renderInspectors();
