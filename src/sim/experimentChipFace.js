@@ -89,5 +89,12 @@ export function chipFace(entry) {
   // Plain scene
   const label = `${title}${editSuffix}`;
   const accessible = `Current experiment: ${title}${entry.edited ? ', edited' : ''}. Open details.`;
-  return { label, accessibleName: accessible, dot: 'none', ringDone: 0, ringTotal: 0, loading: false };
+  return {
+    label,
+    accessibleName: accessible,
+    dot: 'none',
+    ringDone: 0,
+    ringTotal: 0,
+    loading: false,
+  };
 }

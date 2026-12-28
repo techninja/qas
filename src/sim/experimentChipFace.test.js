@@ -44,31 +44,91 @@ const entryArb = fc.record({
 
 describe('experimentChipFace — Property 1: Chip face states the entry and its progress', () => {
   it('loading state shows "Loading" in label', () => {
-    const face = chipFace({ id: 'x', kind: 'scene', title: 'Test', name: '', icon: '', loading: true, edited: false, epoch: -1, verdict: null, badge: '', lab: null });
+    const face = chipFace({
+      id: 'x',
+      kind: 'scene',
+      title: 'Test',
+      name: '',
+      icon: '',
+      loading: true,
+      edited: false,
+      epoch: -1,
+      verdict: null,
+      badge: '',
+      lab: null,
+    });
     assert.ok(face.loading);
     assert.ok(face.label.includes('Loading'));
   });
 
   it('empty kind shows "Empty field"', () => {
-    const face = chipFace({ id: '', kind: 'empty', title: '', name: '', icon: '', loading: false, edited: false, epoch: 0, verdict: null, badge: '', lab: null });
+    const face = chipFace({
+      id: '',
+      kind: 'empty',
+      title: '',
+      name: '',
+      icon: '',
+      loading: false,
+      edited: false,
+      epoch: 0,
+      verdict: null,
+      badge: '',
+      lab: null,
+    });
     assert.equal(face.label, 'Empty field');
   });
 
   it('lab running shows step progress', () => {
-    const face = chipFace({ id: 'x', kind: 'lab', title: 'Make water', name: '', icon: '', loading: false, edited: false, epoch: 1, verdict: null, badge: '', lab: { id: 'x', step: 2, steps: 3, done: 1 } });
+    const face = chipFace({
+      id: 'x',
+      kind: 'lab',
+      title: 'Make water',
+      name: '',
+      icon: '',
+      loading: false,
+      edited: false,
+      epoch: 1,
+      verdict: null,
+      badge: '',
+      lab: { id: 'x', step: 2, steps: 3, done: 1 },
+    });
     assert.ok(face.label.includes('Step 2 of 3'));
     assert.equal(face.ringDone, 1);
     assert.equal(face.ringTotal, 3);
   });
 
   it('edited entry adds "edited" suffix', () => {
-    const face = chipFace({ id: 'x', kind: 'scene', title: 'Test', name: '', icon: '', loading: false, edited: true, epoch: 1, verdict: null, badge: '', lab: null });
+    const face = chipFace({
+      id: 'x',
+      kind: 'scene',
+      title: 'Test',
+      name: '',
+      icon: '',
+      loading: false,
+      edited: true,
+      epoch: 1,
+      verdict: null,
+      badge: '',
+      lab: null,
+    });
     assert.ok(face.label.includes('edited'));
     assert.ok(face.accessibleName.includes('edited'));
   });
 
   it('COMPLETE verdict shows green dot', () => {
-    const face = chipFace({ id: 'x', kind: 'scene', title: 'Test', name: '', icon: '', loading: false, edited: false, epoch: 1, verdict: 'COMPLETE', badge: '', lab: null });
+    const face = chipFace({
+      id: 'x',
+      kind: 'scene',
+      title: 'Test',
+      name: '',
+      icon: '',
+      loading: false,
+      edited: false,
+      epoch: 1,
+      verdict: 'COMPLETE',
+      badge: '',
+      lab: null,
+    });
     assert.equal(face.dot, 'green');
     assert.ok(face.label.includes('Complete'));
   });

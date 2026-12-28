@@ -8,7 +8,7 @@
  * @module sim/experimentState.test
  */
 
-import { describe, it, before, afterEach } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 
@@ -22,15 +22,8 @@ if (typeof globalThis.document === 'undefined') {
   };
 }
 
-const {
-  currentEntry,
-  noteLoadStart,
-  noteLoadDone,
-  noteEdit,
-  noteClear,
-  noteVerdict,
-  noteLab,
-} = await import('#sim/experimentState.js');
+const { currentEntry, noteLoadStart, noteLoadDone, noteEdit, noteClear, noteVerdict, noteLab } =
+  await import('#sim/experimentState.js');
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 

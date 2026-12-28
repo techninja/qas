@@ -95,8 +95,12 @@ export function packageEntry(pkg, source, featuredIndex = 0) {
     tags: meta.tags ?? [],
     difficulty: meta.difficulty ?? '',
     minutes: meta.minutes ?? 0,
-    thumb: media.thumbnail?.file ? `/data/thumbs/${media.thumbnail.file}` : (media.thumbnail?.data ?? ''),
-    shots: (media.screenshots ?? []).map((s) => s.file ? `/data/thumbs/${s.file}` : (s.data ?? '')),
+    thumb: media.thumbnail?.file
+      ? `/data/thumbs/${media.thumbnail.file}`
+      : (media.thumbnail?.data ?? ''),
+    shots: (media.screenshots ?? []).map((s) =>
+      s.file ? `/data/thumbs/${s.file}` : (s.data ?? ''),
+    ),
     sceneRef: pkg.scene ?? null,
     layers: pkg.layers ?? null,
     markers: [],
