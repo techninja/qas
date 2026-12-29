@@ -4,15 +4,13 @@
  * Design Component 11 / guided-labs task 3.3.
  * @module sim/labObserveMolecules
  */
-import { classifyCluster } from "#data/moleculeClassifier.js";
-import {
-  ATOM_F,
-  ATOM_STRIDE,
-  BOND_STRIDE,
-  COMP_F,
-  COMP_STRIDE,
-} from "#sim/simProtocol.js";
-import { EL_SYMBOLS } from "#sim/simCoreReads.js";
+import { classifyCluster } from '#data/moleculeClassifier.js';
+import { ATOM_F, ATOM_STRIDE, BOND_STRIDE, COMP_F, COMP_STRIDE } from '#sim/simProtocol.js';
+import { EL_SYMBOLS } from '#sim/simCoreReads.js';
+import { ELEMENTS_ALL } from '#data/elementsAll.js';
+
+/** Symbol for atomic number Z (1-based), using the full 118-element table. */
+const symOfZ = (z) => ELEMENTS_ALL[z - 1]?.[1] ?? '?';
 
 /**
  * Element symbol for atom at index `k` in the snapshot.
@@ -23,9 +21,9 @@ import { EL_SYMBOLS } from "#sim/simCoreReads.js";
 export function elSymbol(atoms, comp, k, subatomic) {
   if (subatomic && comp) {
     const z = comp[k * COMP_STRIDE + COMP_F.Z];
-    return EL_SYMBOLS[z - 1] ?? "?";
+    return symOfZ(z);
   }
-  return EL_SYMBOLS[atoms[k * ATOM_STRIDE + ATOM_F.EL]] ?? "?";
+  return EL_SYMBOLS[atoms[k * ATOM_STRIDE + ATOM_F.EL]] ?? '?';
 }
 
 /**
@@ -34,10 +32,10 @@ export function elSymbol(atoms, comp, k, subatomic) {
  * @param {number} k @param {boolean} subatomic
  */
 export function nuclideStr(atoms, comp, k, subatomic) {
-  if (!subatomic || !comp) return "";
+  if (!subatomic || !comp) return '';
   const z = comp[k * COMP_STRIDE + COMP_F.Z];
   const n = comp[k * COMP_STRIDE + COMP_F.N];
-  const sym = EL_SYMBOLS[z - 1] ?? "?";
+  const sym = symOfZ(z);
   return `${sym}-${z + n}`;
 }
 
@@ -55,8 +53,7 @@ export function observeMolecules(snap) {
 
   // Build id→index and adjacency
   const idToK = new Map();
-  for (let k = 0; k < nAtoms; k++)
-    idToK.set(atoms[k * ATOM_STRIDE + ATOM_F.ID], k);
+  for (let k = 0; k < nAtoms; k++) idToK.set(atoms[k * ATOM_STRIDE + ATOM_F.ID], k);
 
   const adj = new Map();
   const bondSet = new Set();
@@ -75,7 +72,7 @@ export function observeMolecules(snap) {
     if (ka !== undefined && kb !== undefined) {
       const ea = elSymbol(atoms, comp, ka, subatomic);
       const eb = elSymbol(atoms, comp, kb, subatomic);
-      const pk = [ea, eb].sort().join("-");
+      const pk = [ea, eb].sort().join('-');
       bondPairs.set(pk, (bondPairs.get(pk) ?? 0) + 1);
     }
   }
@@ -103,12 +100,16 @@ export function observeMolecules(snap) {
       if (visited.has(cur)) continue;
       visited.add(cur);
       const ki = idToK.get(cur);
-      if (ki !== undefined)
-        cluster.push({ id: cur, el: elSymbol(atoms, comp, ki, subatomic) });
+      if (ki !== undefined) {
+        const sym = elSymbol(atoms, comp, ki, subatomic);
+        const mass = atoms[ki * ATOM_STRIDE + ATOM_F.MASS];
+        const charge = atoms[ki * ATOM_STRIDE + ATOM_F.Q];
+        cluster.push({ id: cur, el: sym, symbol: sym, mass, charge });
+      }
       for (const nb of adj.get(cur) ?? []) if (!visited.has(nb)) queue.push(nb);
     }
     const info = classifyCluster(cluster);
-    const formula = info?.formula ?? el;
+    const formula = info?.key ?? el;
     molecules.set(formula, (molecules.get(formula) ?? 0) + 1);
   }
 
