@@ -1,0 +1,72 @@
+{
+  "format": "qas.experiment",
+  "schemaVersion": 1,
+  "id": "snap-a-bond",
+  "meta": {
+    "title": "Snap a bond",
+    "hook": "Pull a hydrogen chloride molecule apart with the Force hand",
+    "description": "A single HCl molecule sits in the field. Grab the hydrogen with the Force hand and pull until the bond snaps.",
+    "author": { "name": "QAS" },
+    "tags": ["bonding", "force"],
+    "difficulty": "beginner",
+    "minutes": 2,
+    "category": "Bonding"
+  },
+  "scene": { "builtin": "mol_hcl" },
+  "lab": {
+    "goal": "Break the H\u2013Cl bond by pulling.",
+    "steps": [
+      {
+        "id": "hand",
+        "title": "Pick the Force hand",
+        "instruction": "Select the Force hand tool to grab and pull atoms.",
+        "hints": ["The Force hand is in the Push/pull group in the toolbar."],
+        "success": { "kind": "tool", "tool": "hand" },
+        "tools": { "only": ["hand", "tweezer"], "highlight": ["hand"] },
+        "showMe": [{ "do": "tool", "tool": "hand" }]
+      },
+      {
+        "id": "pull",
+        "title": "Pull until it snaps",
+        "instruction": "Grab the hydrogen atom and drag it away from the chlorine. Keep pulling until the bond breaks.",
+        "hints": [
+          "Click and hold on the hydrogen (the smaller atom), then drag.",
+          "Pull steadily \u2014 the bond stretches before it snaps."
+        ],
+        "success": {
+          "kind": "bonds",
+          "event": "broken",
+          "pair": ["H", "Cl"],
+          "op": ">=",
+          "value": 1
+        },
+        "tools": { "only": ["hand", "tweezer"] },
+        "showMe": [
+          { "do": "tool", "tool": "hand" },
+          {
+            "do": "drag",
+            "target": { "element": "H" },
+            "to": [0.9, 0.5],
+            "ms": 2000,
+            "with": "hand"
+          }
+        ]
+      },
+      {
+        "id": "watch",
+        "title": "Let go",
+        "instruction": "Release the atom and watch what happens. The ions drift apart or recombine.",
+        "hints": ["Just wait a moment after releasing."],
+        "success": { "kind": "elapsed", "frames": 120 },
+        "tools": { "only": ["hand", "tweezer"] },
+        "showMe": [{ "do": "wait", "frames": 120 }]
+      }
+    ],
+    "summary": {
+      "what": "You stretched the H\u2013Cl bond until it broke. The hydrogen and chlorine separated as ions or neutral atoms depending on how far you pulled.",
+      "why": "The H\u2013Cl bond holds with about 431 kJ/mol. The Force hand is a sandbox force, not a real instrument. The Morse potential models the bond: it rises steeply at short range and flattens to zero at large separation, so pulling far enough always breaks it.",
+      "equation": "HCl \u2192 H + Cl"
+    }
+  },
+  "media": { "thumbnail": { "file": "mol_hcl.webp" }, "screenshots": [] }
+}

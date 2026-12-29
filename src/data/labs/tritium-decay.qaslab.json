@@ -1,0 +1,89 @@
+{
+  "format": "qas.experiment",
+  "schemaVersion": 1,
+  "id": "tritium-decay",
+  "meta": {
+    "title": "Watch tritium decay",
+    "hook": "See radioactive hydrogen turn into helium one atom at a time",
+    "description": "A flask of tritium (\u00b3H) sits in the field. Watch atoms change element, place a Geiger counter, and count the radiation.",
+    "author": { "name": "QAS" },
+    "tags": ["radioactivity", "decay", "geiger"],
+    "difficulty": "intermediate",
+    "minutes": 4,
+    "category": "Radioactivity"
+  },
+  "scene": { "builtin": "tritium_decay" },
+  "layers": { "subatomic": true },
+  "lab": {
+    "goal": "Observe tritium \u03b2\u207b decay and count the radiation.",
+    "steps": [
+      {
+        "id": "decay",
+        "title": "Watch atoms change",
+        "instruction": "Tritium (\u00b3H) is unstable. Watch the atoms \u2014 some will change colour as they \u03b2\u207b-decay into helium-3.",
+        "hints": [
+          "The decay clock is sped up so you don\u2019t have to wait 12 years.",
+          "Look for atoms changing from white (hydrogen) to a different colour (helium)."
+        ],
+        "success": {
+          "kind": "changed",
+          "from": "H",
+          "to": "He",
+          "op": ">=",
+          "value": 3
+        },
+        "tools": { "only": ["geiger", "source"] },
+        "showMe": [{ "do": "wait", "until": "success", "max": 1800 }]
+      },
+      {
+        "id": "geiger-tool",
+        "title": "Pick the Geiger counter",
+        "instruction": "Select the Geiger counter tool to measure the radiation.",
+        "hints": ["The Geiger counter is in the Radiation tools group."],
+        "success": { "kind": "tool", "tool": "geiger" },
+        "tools": { "only": ["geiger", "source"], "highlight": ["geiger"] },
+        "showMe": [{ "do": "tool", "tool": "geiger" }]
+      },
+      {
+        "id": "detector",
+        "title": "Place the detector",
+        "instruction": "Tap the canvas to place the Geiger counter detector in the field.",
+        "hints": ["Tap anywhere in the middle of the field."],
+        "success": { "kind": "geiger", "placed": true },
+        "tools": { "only": ["geiger", "source"] },
+        "showMe": [{ "do": "geiger", "at": [0.5, 0.5] }]
+      },
+      {
+        "id": "count",
+        "title": "Count 10 clicks",
+        "instruction": "Tritium\u2019s electrons are slow and stop within a few atoms, so few reach the detector. Aim a stronger \u03b2\u207b source at it to reach 10 counts.",
+        "hints": [
+          "Place a radioactive source and aim it at the detector.",
+          "The source tool lets you drag to aim a beam directly at the detector."
+        ],
+        "success": { "kind": "geiger", "op": ">=", "value": 10 },
+        "tools": { "only": ["geiger", "source"], "highlight": ["source"] },
+        "showMe": [
+          { "do": "tool", "tool": "source" },
+          { "do": "source", "kind": "beta-", "at": [0.3, 0.5], "aim": [0.5, 0.5] },
+          { "do": "wait", "until": "success", "max": 1200 }
+        ]
+      },
+      {
+        "id": "helium",
+        "title": "Find a helium-3",
+        "instruction": "Tap one of the changed atoms to inspect it. The Nucleus_View shows 2 protons and 1 neutron \u2014 that\u2019s helium-3.",
+        "hints": ["Tap a lighter-coloured atom to select it and open the inspector."],
+        "success": { "kind": "selected", "nuclide": "He-3" },
+        "tools": { "only": ["geiger", "source"] },
+        "showMe": [{ "do": "select", "target": { "nuclide": "He-3" } }]
+      }
+    ],
+    "summary": {
+      "what": "You watched tritium atoms emit a \u03b2\u207b particle (an electron and an antineutrino) and become helium-3. The Geiger counter counted the electrons that reached it.",
+      "why": "Tritium has one proton and two neutrons. One neutron converts to a proton via the weak force, emitting an electron and an antineutrino. The result is helium-3: two protons, one neutron. Tritium\u2019s half-life is 12.3 years; the decay clock here is sped up by a factor of about 4.3\u00d710\u00b2\u2070.",
+      "equation": "\u00b3H \u2192 \u00b3He + e\u207b + \u03bd\u0305\u2091"
+    }
+  },
+  "media": { "thumbnail": { "file": "tritium_decay.webp" }, "screenshots": [] }
+}

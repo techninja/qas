@@ -8,6 +8,7 @@ import { celebrate } from './sandboxLabCelebrate.js';
 import { startLab } from './sandboxLab.js';
 import { loadProgress } from '#sim/labProgress.js';
 import { loadPreset } from '#sim/presets.js';
+import { LAB_LIST } from '#data/labs/labList.js';
 
 /** Wire the summary card and welcome-back card. Call once after DOM ready. */
 export function initLabSurfaces() {
@@ -32,8 +33,15 @@ function _onComplete(e) {
 
 function _onNext(e) {
   _hideSummary();
-  // Next lab: look up in labList (deferred to task 3.26 when labList exists)
-  void e;
+  const lab = e.detail?.lab;
+  if (!lab) return;
+  const idx = LAB_LIST.indexOf(lab.id ?? '');
+  const nextId = idx >= 0 ? LAB_LIST[idx + 1] : null;
+  if (nextId)
+    fetch(`/data/labs/${nextId}.qaslab.json`)
+      .then((r) => r.json())
+      .then((pkg) => startLab(pkg))
+      .catch(() => {});
 }
 
 function _onReplay(e) {

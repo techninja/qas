@@ -1,0 +1,95 @@
+{
+  "format": "qas.experiment",
+  "schemaVersion": 1,
+  "id": "build-water",
+  "meta": {
+    "title": "Build a water molecule",
+    "hook": "Place an oxygen and two hydrogens and watch them bond",
+    "description": "Start with an empty field. Place one oxygen and two hydrogen atoms, then nudge them together and watch a water molecule form.",
+    "author": { "name": "QAS" },
+    "tags": ["bonding", "place"],
+    "difficulty": "beginner",
+    "minutes": 3,
+    "category": "Bonding"
+  },
+  "scene": {
+    "empty": {
+      "box_pm": [1600, 1000, 400],
+      "bath_k": 298,
+      "gamma": 0.05
+    }
+  },
+  "lab": {
+    "goal": "Build a water molecule from scratch.",
+    "steps": [
+      {
+        "id": "place-tool",
+        "title": "Pick Place",
+        "instruction": "Open the Place tool to add atoms to the field.",
+        "hints": ["The Place tool looks like a plus sign in the toolbar."],
+        "success": { "kind": "tool", "tool": "place" },
+        "tools": { "only": ["place"], "highlight": ["place"] },
+        "showMe": [{ "do": "tool", "tool": "place" }]
+      },
+      {
+        "id": "oxygen",
+        "title": "Place an oxygen",
+        "instruction": "Choose oxygen (O) from the palette and tap the centre of the field.",
+        "hints": ["Tap O in the element palette, then tap the canvas."],
+        "success": { "kind": "atoms", "element": "O", "op": ">=", "value": 1 },
+        "tools": { "only": ["place", "tweezer"] },
+        "showMe": [
+          { "do": "arm", "element": "O" },
+          { "do": "place", "at": [0.5, 0.5] }
+        ]
+      },
+      {
+        "id": "hydrogen",
+        "title": "Add two hydrogens",
+        "instruction": "Choose hydrogen (H) and place two atoms near the oxygen.",
+        "hints": [
+          "Place them on opposite sides of the oxygen so they don\u2019t pair with each other.",
+          "Try placing one at about 1/3 and one at 2/3 across the field."
+        ],
+        "success": { "kind": "atoms", "element": "H", "op": ">=", "value": 2 },
+        "tools": { "only": ["place", "tweezer"] },
+        "showMe": [
+          { "do": "arm", "element": "H" },
+          { "do": "place", "at": [0.47, 0.5] },
+          { "do": "place", "at": [0.53, 0.5] }
+        ]
+      },
+      {
+        "id": "bond",
+        "title": "They bond",
+        "instruction": "Drag a hydrogen toward the oxygen with the tweezer and watch the bond form.",
+        "hints": [
+          "Use the tweezer to gently pull a hydrogen atom close to the oxygen.",
+          "If two hydrogens bonded together first, drag one away and try again."
+        ],
+        "success": { "kind": "molecules", "formula": "H2O", "op": ">=", "value": 1 },
+        "tools": {
+          "only": ["place", "tweezer", "erase", "undo"],
+          "highlight": ["tweezer"]
+        },
+        "showMe": [
+          { "do": "tool", "tool": "tweezer" },
+          {
+            "do": "drag",
+            "target": { "element": "H", "nearest": [0.47, 0.5] },
+            "to": { "element": "O" },
+            "ms": 800,
+            "with": "tweezer"
+          },
+          { "do": "wait", "until": "success", "max": 600 }
+        ]
+      }
+    ],
+    "summary": {
+      "what": "You placed atoms one by one and they bonded into water. Oxygen has room for two bonds and hydrogen for one, so the geometry settled near 104.5\u00b0.",
+      "why": "Oxygen\u2019s two unpaired electrons each form a covalent bond with a hydrogen. The bond angle comes from the repulsion between the two lone pairs on oxygen pushing the hydrogens apart. The O\u2013H bond length is about 96 pm.",
+      "equation": "O + 2H \u2192 H\u2082O"
+    }
+  },
+  "media": { "thumbnail": { "file": "mol_h2o.webp" }, "screenshots": [] }
+}

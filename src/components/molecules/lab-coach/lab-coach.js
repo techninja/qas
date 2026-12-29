@@ -42,9 +42,9 @@ export default define({
   /** Current step index (0-based). */
   step: 0,
   /** Array of completed step ids. */
-  done: { value: () => [] },
+  done: { value: Object.freeze([]) },
   /** HintState { revealed, nudged }. */
-  hints: { value: () => ({ revealed: 0, nudged: false }) },
+  hints: { value: Object.freeze({ revealed: 0, nudged: false }) },
   /** Whether Show Me is the primary action. */
   showMePrimary: false,
   /** Whether the card is collapsed. */
