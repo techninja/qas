@@ -21,17 +21,24 @@ export default define({
   labTitle: '',
   hidden: true,
 
-  render: ({ labId, labTitle, hidden }) => {
-    if (hidden || !labId) return html`<div hidden></div>`;
-    return html` <div class="welcome" role="dialog" aria-modal="false" aria-label="Welcome back">
-      <p class="welcome-msg">Welcome back. Continue <strong>${labTitle}</strong>?</p>
-      <div class="welcome-actions">
-        <button class="welcome-continue" onclick="${onContinue}" aria-label="Continue ${labTitle}">
-          Continue
-        </button>
-        <button onclick="${onPick}">Pick a lab</button>
-        <button onclick="${onFree}">Free play</button>
-      </div>
-    </div>`;
+  render: {
+    shadow: false,
+    value: ({ labId, labTitle, hidden }) => {
+      if (hidden || !labId) return html`<div hidden></div>`;
+      return html` <div class="welcome" role="dialog" aria-modal="false" aria-label="Welcome back">
+        <p class="welcome-msg">Welcome back. Continue <strong>${labTitle}</strong>?</p>
+        <div class="welcome-actions">
+          <button
+            class="welcome-continue"
+            onclick="${onContinue}"
+            aria-label="Continue ${labTitle}"
+          >
+            Continue
+          </button>
+          <button onclick="${onPick}">Pick a lab</button>
+          <button onclick="${onFree}">Free play</button>
+        </div>
+      </div>`;
+    },
   },
 });

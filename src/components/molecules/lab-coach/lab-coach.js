@@ -50,63 +50,66 @@ export default define({
   /** Whether the card is collapsed. */
   collapsed: false,
 
-  render: ({ lab, step, done, hints, showMePrimary, collapsed }) => {
-    if (!lab) return html`<div hidden></div>`;
-    const steps = lab.steps ?? [];
-    const current = steps[step];
-    if (!current) return html`<div hidden></div>`;
-    const total = steps.length;
-    const hintText = current.hints?.[hints.revealed - 1] ?? '';
-    const nudge = hints.nudged && !showMePrimary;
+  render: {
+    shadow: false,
+    value: ({ lab, step, done, hints, showMePrimary, collapsed }) => {
+      if (!lab) return html`<div hidden></div>`;
+      const steps = lab.steps ?? [];
+      const current = steps[step];
+      if (!current) return html`<div hidden></div>`;
+      const total = steps.length;
+      const hintText = current.hints?.[hints.revealed - 1] ?? '';
+      const nudge = hints.nudged && !showMePrimary;
 
-    if (collapsed) {
+      if (collapsed) {
+        return html` <div
+          id="labCoach"
+          class="coach coach--collapsed"
+          role="complementary"
+          aria-label="Lab guide"
+        >
+          <button class="coach-summary" aria-expanded="false" onclick="${onCollapse}">
+            Step ${step + 1} of ${total} · ${current.title}
+          </button>
+        </div>`;
+      }
+
       return html` <div
         id="labCoach"
-        class="coach coach--collapsed"
+        class="coach"
         role="complementary"
-        aria-label="Lab guide"
+        aria-label="Lab guide, step ${step + 1} of ${total}"
       >
-        <button class="coach-summary" aria-expanded="false" onclick="${onCollapse}">
-          Step ${step + 1} of ${total} · ${current.title}
-        </button>
-      </div>`;
-    }
-
-    return html` <div
-      id="labCoach"
-      class="coach"
-      role="complementary"
-      aria-label="Lab guide, step ${step + 1} of ${total}"
-    >
-      <div class="coach-header">
-        <div class="coach-dots" role="list" aria-label="Steps">
-          ${{ __html: dots(steps, step, done) }}
+        <div class="coach-header">
+          <div class="coach-dots" role="list" aria-label="Steps">
+            ${{ __html: dots(steps, step, done) }}
+          </div>
+          <span class="coach-step-label">Step ${step + 1} of ${total} · ${current.title}</span>
+          <button class="coach-collapse" aria-label="Collapse guide" onclick="${onCollapse}">
+            –
+          </button>
         </div>
-        <span class="coach-step-label">Step ${step + 1} of ${total} · ${current.title}</span>
-        <button class="coach-collapse" aria-label="Collapse guide" onclick="${onCollapse}">
-          –
-        </button>
-      </div>
-      <p class="coach-instruction">${current.instruction}</p>
-      ${hintText ? html`<p class="coach-hint">${hintText}</p>` : ''}
-      <div class="coach-actions">
-        <button
-          class="coach-hint-btn${nudge ? ' coach-hint-btn--nudge' : ''}"
-          onclick="${onHint}"
-          aria-label="${nudge ? 'Need a hint?' : 'Hint'}"
-        >
-          ${nudge ? 'Need a hint?' : 'Hint'}
-        </button>
-        <button
-          class="coach-show-me${showMePrimary ? ' coach-show-me--primary' : ''}"
-          onclick="${onShowMe}"
-          aria-label="Show me"
-        >
-          Show me
-        </button>
-        <button class="coach-skip" onclick="${onSkip}" aria-label="Skip lab">Skip</button>
-      </div>
-      <div aria-live="polite" aria-atomic="true" class="coach-live"></div>
-    </div>`;
+        <p class="coach-instruction">${current.instruction}</p>
+        ${hintText ? html`<p class="coach-hint">${hintText}</p>` : ''}
+        <div class="coach-actions">
+          <button
+            class="coach-hint-btn${nudge ? ' coach-hint-btn--nudge' : ''}"
+            onclick="${onHint}"
+            aria-label="${nudge ? 'Need a hint?' : 'Hint'}"
+          >
+            ${nudge ? 'Need a hint?' : 'Hint'}
+          </button>
+          <button
+            class="coach-show-me${showMePrimary ? ' coach-show-me--primary' : ''}"
+            onclick="${onShowMe}"
+            aria-label="Show me"
+          >
+            Show me
+          </button>
+          <button class="coach-skip" onclick="${onSkip}" aria-label="Skip lab">Skip</button>
+        </div>
+        <div aria-live="polite" aria-atomic="true" class="coach-live"></div>
+      </div>`;
+    },
   },
 });

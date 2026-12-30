@@ -37,6 +37,7 @@ export function prefetchStarter() {
  * Returns the load promise that the Startup_Loader's scene Boot_Stage waits on.
  */
 export async function labBoot() {
+  await _fetchPromise; // ensure prefetch has settled before reading _starterPkg
   const progress = loadProgress();
   const starterOk = Boolean(_starterPkg);
   const choice = bootChoice({

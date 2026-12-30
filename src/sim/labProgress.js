@@ -5,16 +5,16 @@
  * Design Component 17 / guided-labs task 3.19.
  * @module sim/labProgress
  */
-import { uiGet, uiSet } from "#utils/uiPersist.js";
+import { uiGet, uiSet } from '#utils/uiPersist.js';
 
-const KEY = "labs";
+const KEY = 'labs';
 const MAX_LABS = 64;
 const WRITE_INTERVAL_MS = 1000;
 
 const DEFAULTS = Object.freeze({
   v: 1,
   firstVisitDone: false,
-  last: "",
+  last: '',
   labs: {},
 });
 
@@ -32,18 +32,13 @@ export function loadProgress() {
   return {
     v: 1,
     firstVisitDone: Boolean(raw.firstVisitDone),
-    last: raw.last ?? "",
+    last: raw.last ?? '',
     labs,
   };
 }
 
 function isValidEntry(e) {
-  return (
-    e &&
-    typeof e === "object" &&
-    typeof e.step === "number" &&
-    Array.isArray(e.doneSteps)
-  );
+  return e && typeof e === 'object' && typeof e.step === 'number' && Array.isArray(e.doneSteps);
 }
 
 function flush() {
@@ -63,7 +58,7 @@ export function saveProgress(progress) {
 function trimProgress(p) {
   const entries = Object.entries(p.labs);
   if (entries.length <= MAX_LABS) return p;
-  entries.sort((a, b) => ((b[1].played ?? "") < (a[1].played ?? "") ? -1 : 1));
+  entries.sort((a, b) => ((b[1].played ?? '') < (a[1].played ?? '') ? -1 : 1));
   return { ...p, labs: Object.fromEntries(entries.slice(0, MAX_LABS)) };
 }
 
@@ -75,9 +70,7 @@ export function markStep(progress, labId, stepId, meta = {}) {
     hints: 0,
     demos: 0,
   };
-  const doneSteps = prev.doneSteps.includes(stepId)
-    ? prev.doneSteps
-    : [...prev.doneSteps, stepId];
+  const doneSteps = prev.doneSteps.includes(stepId) ? prev.doneSteps : [...prev.doneSteps, stepId];
   const next = {
     ...progress,
     last: labId,
@@ -122,10 +115,21 @@ export function markDone(progress, labId, meta = {}) {
   return next;
 }
 
+/** Touch a lab entry with title and played time (call when a lab starts). */
+export function touchProgress(progress, labId, title) {
+  const prev = progress.labs[labId] ?? { step: 0, doneSteps: [], hints: 0, demos: 0 };
+  const next = {
+    ...progress,
+    labs: { ...progress.labs, [labId]: { ...prev, title, played: new Date().toISOString() } },
+  };
+  saveProgress(next);
+  return next;
+}
+
 /** Flush immediately (call on pagehide). */
 export function flushProgress() {
   flush();
 }
 
-if (typeof window !== "undefined")
-  window.addEventListener("pagehide", flushProgress, { passive: true });
+if (typeof window !== 'undefined')
+  window.addEventListener('pagehide', flushProgress, { passive: true });

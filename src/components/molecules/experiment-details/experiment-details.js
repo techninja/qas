@@ -10,10 +10,25 @@ import { resetExperiment } from '#sim/experiments.js';
 import { openLabPicker } from '#organisms/lab-picker/lab-picker.js';
 import { productRows, verdictClass, positionUnderChip } from './experiment-details-helpers.js';
 
+function dispatch(type) {
+  document.dispatchEvent(new CustomEvent(type, { bubbles: true }));
+}
+
+function stepList(lab, step, done) {
+  if (!lab?.steps?.length) return '';
+  return lab.steps
+    .map((s, i) => {
+      const state = done?.includes(s.id) ? 'done' : i === step ? 'current' : 'upcoming';
+      return `<li class="ed-step ed-step--${state}">${s.title}</li>`;
+    })
+    .join('');
+}
+
 function renderPanel(entry) {
   const rows = productRows();
   const best = SimState.experimentHighestVerdict ?? 'NONE';
   const spec = SimState.activeExperimentSpec;
+  const labProg = entry.lab;
   return html`
     <div
       class="ed-backdrop"
@@ -33,27 +48,34 @@ function renderPanel(entry) {
         ${entry.badge && html`<span class="ed-badge">${entry.badge}</span>`}
       </div>
       ${
-        rows.length > 0 &&
-        html`
-          <div class="ed-products">
-            ${rows.map(
-              (r) => html`
-                <div class="ed-product-row ${r.met ? 'ed-product-row--met' : ''}">
-                  <span>${r.met ? '✓' : '·'} ${r.formula} ${r.count}/${r.min_count}</span>
-                  <span class="ed-product-verdict">${r.verdict}</span>
+        labProg
+          ? html`<ol class="ed-steps">
+              ${{ __html: stepList(labProg.lab, labProg.step, labProg.doneIds) }}
+            </ol>`
+          : rows.length > 0 &&
+            html`
+              <div class="ed-products">
+                ${rows.map(
+                  (r) => html`
+                    <div class="ed-product-row ${r.met ? 'ed-product-row--met' : ''}">
+                      <span>${r.met ? '✓' : '·'} ${r.formula} ${r.count}/${r.min_count}</span>
+                      <span class="ed-product-verdict">${r.verdict}</span>
+                    </div>
+                  `,
+                )}
+                <div class="ed-verdict-row">
+                  <span>Highest verdict</span>
+                  <span class="ed-verdict ${verdictClass(best)}">${best}</span>
                 </div>
-              `,
-            )}
-            <div class="ed-verdict-row">
-              <span>Highest verdict</span>
-              <span class="ed-verdict ${verdictClass(best)}">${best}</span>
-            </div>
-          </div>
-        `
+              </div>
+            `
       }
       ${entry.edited && html`<div class="ed-edited-note">Field edited since load</div>`}
       <div class="ed-controls">
         <button class="ed-btn ed-btn--primary" onclick="${() => resetExperiment()}">Reset</button>
+        ${labProg && html`<button class="ed-btn" onclick="${() => dispatch('lab-restart')}">Restart lab</button>`}
+        ${labProg && html`<button class="ed-btn" onclick="${() => dispatch('lab-exit-guide')}">Exit guide</button>`}
+        ${labProg && html`<button class="ed-btn" onclick="${() => dispatch('lab-reset-progress')}">Reset progress</button>`}
         <button
           class="ed-btn"
           onclick="${(h) => {
