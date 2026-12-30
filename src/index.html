@@ -3,8 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Quantum Atomic Sandbox</title>
+    <title>PsiLab — Interactive Chemistry &amp; Physics</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="256x256 64x64" />
+    <link rel="apple-touch-icon" href="/img/psilab-logo-256.png" />
     <!--
       Critical CSS of the Startup_Loader (task 36.1, Req 44; design §38). The loader below is
       the only visible content until Page_Ready (<html data-ready>): every other child of
@@ -92,7 +94,7 @@
       after the first frame and fades it out, or shows the alert with Retry on a failure or a
       Stage_Timeout. The reload link shows by CSS 60 s after load only if that script never ran.
     -->
-    <div id="startupLoader" role="group" aria-label="Starting Quantum Atomic Sandbox">
+    <div id="startupLoader" role="group" aria-label="Starting PsiLab">
       <div class="bl-col">
         <div class="bl-atom" aria-hidden="true">
           <svg viewBox="-48 -48 96 96" width="96" height="96" focusable="false">
@@ -110,7 +112,7 @@
           <span class="bl-o bl-o2"><span class="bl-ex"><span class="bl-e"></span></span></span>
           <span class="bl-o bl-o3"><span class="bl-ex"><span class="bl-e"></span></span></span>
         </div>
-        <p class="bl-title">Quantum Atomic Sandbox</p>
+        <p class="bl-title">PsiLab</p>
         <div class="bl-bar" aria-hidden="true"><div id="bootBar" class="bl-fill"></div></div>
         <p id="bootStatus" role="status" aria-live="polite">Styling the page… (1 of 6)</p>
         <ol class="bl-stages">
@@ -154,7 +156,7 @@
       bond ΣE / last ΔH readouts with their ids. The page heading stays for
       assistive tech.
     -->
-    <h1 class="sr-only">Quantum Atomic Sandbox</h1>
+    <h1 class="sr-only">PsiLab — Interactive Chemistry &amp; Physics</h1>
     <!--
       Canvas-first shell (Req 1.1, 1.2). #appShell fills the whole viewport;
       #canvasContainer fills #appShell. Every control floats over the
@@ -497,10 +499,12 @@
           <!-- About_Sheet content (task 29.2): the Brand_Button opens it; uiReadouts.js writes the readouts by id. -->
           <div id="aboutSheet" data-tb-popover="brand" class="flex flex-col gap-2.5">
             <div class="flex items-center gap-2.5 pr-11">
-              <div aria-hidden="true" class="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-bold text-white mono text-sm">Ψ²</div>
+              <img src="/img/psilab-logo-64.png" alt="PsiLab" class="w-8 h-8 shrink-0 rounded-lg" />
               <div class="min-w-0">
-                <h2 class="text-sm font-bold tracking-tight text-white">Quantum Atomic Sandbox</h2>
-                <p class="text-[11px] leading-snug text-slate-400">Stochastic Electron Probability Clouds · Morse Potential Bonding · Isotope Inertia · Quark QCD</p>
+                <h2 class="text-sm font-bold tracking-tight text-white">PsiLab</h2>
+                <p class="text-[11px] leading-snug text-slate-400">Named for Ψ² — the Born rule probability density behind every orbital cloud. Real chemistry, no scripted animations.</p>
+                <p class="text-[11px] leading-snug text-slate-500"><a href="https://psilab.science" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline">psilab.science</a> · <a href="https://github.com/techninja/qas" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:underline">open source</a></p>
+                <p class="text-[11px] leading-snug text-slate-500">By <a href="https://tn42.com" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:underline">James Todd</a> · <a href="https://github.com/techninja" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:underline">@techninja</a></p>
               </div>
             </div>
             <dl class="flex flex-col gap-1 text-[11px]">

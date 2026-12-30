@@ -52,7 +52,12 @@ export function brandButton(host, it, h, tab) {
       onclick="${h.click}"
     >
       <span class="tb-brand-face">
-        <span class="tb-mark" aria-hidden="true">Ψ²</span>${glyph(f.icon)}
+        <img
+          src="/img/psilab-logo-64.png"
+          alt=""
+          aria-hidden="true"
+          class="tb-brand-img"
+        />${glyph(f.icon)}
       </span>
       ${label(itemText(it.key))}<span class="tb-text">${f.label}</span>
     </button>
