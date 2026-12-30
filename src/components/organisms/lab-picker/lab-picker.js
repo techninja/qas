@@ -35,13 +35,17 @@ function onOpenChange(host, open, last) {
 
 function bindMq(host, _key) {
   const mq = window.matchMedia(MQ);
-  const fn = () => { if (host.open) host._shape = mq.matches ? 'side' : 'bottom'; };
+  const fn = () => {
+    if (host.open) host._shape = mq.matches ? 'side' : 'bottom';
+  };
   mq.addEventListener('change', fn);
   return () => mq.removeEventListener('change', fn);
 }
 
 function bindEscape(host, key) {
-  const fn = (e) => { if (host[key] && e.key === 'Escape') closeAndReturn(host); };
+  const fn = (e) => {
+    if (host[key] && e.key === 'Escape') closeAndReturn(host);
+  };
   document.addEventListener('keydown', fn);
   return () => document.removeEventListener('keydown', fn);
 }
@@ -56,12 +60,13 @@ export default define({
   _shape: { value: 'side', connect: bindMq },
   _entries: () => allEntries({ catalog: EXPERIMENT_CATALOG }),
   sections: ({ query, filterKind, filterDiff, filterTag, _entries }) =>
-    pickerSections(_entries, { query, kind: filterKind, difficulty: filterDiff, tag: filterTag },
-      { activeId: currentEntry().id }),
+    pickerSections(
+      _entries,
+      { query, kind: filterKind, difficulty: filterDiff, tag: filterTag },
+      { activeId: currentEntry().id },
+    ),
   render: {
-    value: (host) => host.open
-      ? pickerTemplate(host, (h) => closeAndReturn(h))
-      : html``,
+    value: (host) => (host.open ? pickerTemplate(host, (h) => closeAndReturn(h)) : html``),
     shadow: false,
   },
 });

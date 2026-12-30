@@ -10,8 +10,7 @@ const MAX_ERRORS = 5;
 const MAX_DEPTH = 12;
 
 /** @param {unknown} v @returns {string} */
-const type = (v) =>
-  v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
+const type = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
 
 /**
  * @param {unknown} value
@@ -26,7 +25,7 @@ function walk(value, schema, ptr, root, errors, depth) {
 
   // $ref
   if (schema.$ref) {
-    const key = schema.$ref.replace("#/$defs/", "");
+    const key = schema.$ref.replace('#/$defs/', '');
     const def = root.$defs?.[key];
     if (!def) {
       errors.push(`${ptr}: unknown $ref ${schema.$ref}`);
@@ -37,18 +36,15 @@ function walk(value, schema, ptr, root, errors, depth) {
   }
 
   // const
-  if ("const" in schema) {
-    if (value !== schema.const)
-      errors.push(`${ptr}: expected ${JSON.stringify(schema.const)}`);
+  if ('const' in schema) {
+    if (value !== schema.const) errors.push(`${ptr}: expected ${JSON.stringify(schema.const)}`);
     return;
   }
 
   // enum
   if (schema.enum) {
     if (!schema.enum.includes(value))
-      errors.push(
-        `${ptr}: must be one of ${schema.enum.map((v) => JSON.stringify(v)).join(", ")}`,
-      );
+      errors.push(`${ptr}: must be one of ${schema.enum.map((v) => JSON.stringify(v)).join(', ')}`);
     return;
   }
 
@@ -71,16 +67,16 @@ function walk(value, schema, ptr, root, errors, depth) {
     const t = type(value);
     const expected = schema.type;
     const ok =
-      expected === "integer"
+      expected === 'integer'
         ? Number.isInteger(value)
-        : expected === t || (expected === "number" && t === "number");
+        : expected === t || (expected === 'number' && t === 'number');
     if (!ok) {
       errors.push(`${ptr}: expected ${expected}, got ${t}`);
       return;
     }
   }
 
-  if (type(value) === "string") {
+  if (type(value) === 'string') {
     if (schema.minLength !== undefined && value.length < schema.minLength)
       errors.push(`${ptr}: minLength ${schema.minLength}`);
     if (schema.maxLength !== undefined && value.length > schema.maxLength)
@@ -89,14 +85,14 @@ function walk(value, schema, ptr, root, errors, depth) {
       errors.push(`${ptr}: pattern ${schema.pattern}`);
   }
 
-  if (type(value) === "number" || Number.isInteger(value)) {
+  if (type(value) === 'number' || Number.isInteger(value)) {
     if (schema.minimum !== undefined && value < schema.minimum)
       errors.push(`${ptr}: minimum ${schema.minimum}`);
     if (schema.maximum !== undefined && value > schema.maximum)
       errors.push(`${ptr}: maximum ${schema.maximum}`);
   }
 
-  if (type(value) === "array") {
+  if (type(value) === 'array') {
     if (schema.minItems !== undefined && value.length < schema.minItems)
       errors.push(`${ptr}: minItems ${schema.minItems}`);
     if (schema.maxItems !== undefined && value.length > schema.maxItems)
@@ -106,14 +102,13 @@ function walk(value, schema, ptr, root, errors, depth) {
         walk(value[i], schema.items, `${ptr}/${i}`, root, errors, depth + 1);
   }
 
-  if (type(value) === "object") {
+  if (type(value) === 'object') {
     if (schema.required)
       for (const k of schema.required)
         if (!(k in value)) errors.push(`${ptr}: missing required "${k}"`);
     if (schema.additionalProperties === false && schema.properties)
       for (const k of Object.keys(value))
-        if (!(k in schema.properties))
-          errors.push(`${ptr}: unknown key "${k}"`);
+        if (!(k in schema.properties)) errors.push(`${ptr}: unknown key "${k}"`);
     if (schema.properties)
       for (const [k, s] of Object.entries(schema.properties))
         if (k in value && errors.length < MAX_ERRORS)
@@ -130,7 +125,7 @@ function walk(value, schema, ptr, root, errors, depth) {
 export function schemaCheck(value, schema) {
   const errors = [];
   try {
-    walk(value, schema, "", schema, errors, 0);
+    walk(value, schema, '', schema, errors, 0);
   } catch (e) {
     errors.push(`internal: ${e instanceof Error ? e.message : String(e)}`);
   }

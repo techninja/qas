@@ -38,7 +38,8 @@ export function checkLeaf(cond) {
       if (!isMeasure(cond.measure)) errs.push('molecules: invalid measure');
       break;
     case 'atoms':
-      if (!('element' in cond) && !('nuclide' in cond)) errs.push('atoms: needs element or nuclide');
+      if (!('element' in cond) && !('nuclide' in cond))
+        errs.push('atoms: needs element or nuclide');
       if ('element' in cond && !isElement(cond.element)) errs.push('atoms: invalid element');
       if ('nuclide' in cond && !isNuclide(cond.nuclide)) errs.push('atoms: invalid nuclide');
       if (!isCount(cond.value)) errs.push('atoms: value must be 0–10000');
@@ -75,7 +76,8 @@ export function checkLeaf(cond) {
       if (!isCount(cond.value)) errs.push('action: value must be 0–10000');
       break;
     case 'geiger':
-      if (cond.placed !== true && !isCount(cond.value)) errs.push('geiger: needs placed:true or value');
+      if (cond.placed !== true && !isCount(cond.value))
+        errs.push('geiger: needs placed:true or value');
       break;
     case 'selected':
       if (!('element' in cond) && !('nuclide' in cond) && !('formula' in cond))

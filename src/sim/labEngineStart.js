@@ -3,7 +3,7 @@
  * Split from labEngine.js to stay within the 150-line gate.
  * @module sim/labEngineStart
  */
-import { layerEffects } from "./labLayers.js";
+import { layerEffects } from './labLayers.js';
 
 /**
  * @typedef {'idle'|'loading'|'running'|'completing'|'summary'} EngineStatus
@@ -16,7 +16,7 @@ import { layerEffects } from "./labLayers.js";
 /** @returns {EngineState} */
 export const idle = () => ({
   lab: null,
-  status: "idle",
+  status: 'idle',
   step: 0,
   baseline: null,
   epoch: -1,
@@ -36,7 +36,7 @@ export const idle = () => ({
 export function start(lab, scene, layers = {}, { doneBefore = [] } = {}) {
   const state = {
     lab,
-    status: "loading",
+    status: 'loading',
     step: 0,
     baseline: null,
     epoch: -1,
@@ -45,13 +45,13 @@ export function start(lab, scene, layers = {}, { doneBefore = [] } = {}) {
     startedAt: Date.now(),
   };
   const effects = [
-    ...layerEffects(scene, layers).map((e) => ({ kind: "effect", effect: e })),
+    ...layerEffects(scene, layers).map((e) => ({ kind: 'effect', effect: e })),
     {
-      kind: "gate",
+      kind: 'gate',
       allow: lab.steps[0]?.tools?.only ?? null,
       why: lab.steps[0]?.tools?.why,
     },
-    { kind: "coach", step: 0, lab },
+    { kind: 'coach', step: 0, lab },
   ];
   return { state, effects };
 }

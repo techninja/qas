@@ -32,8 +32,7 @@ export function hint(s, total) {
  */
 export function tick(s, frames = 1) {
   const next = s.frames + frames;
-  if (!s.nudged && next >= NUDGE_FRAMES)
-    return { ...s, frames: next, nudged: true };
+  if (!s.nudged && next >= NUDGE_FRAMES) return { ...s, frames: next, nudged: true };
   return s.frames === next ? s : { ...s, frames: next };
 }
 
