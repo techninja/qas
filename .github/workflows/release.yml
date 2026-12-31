@@ -1,51 +1,127 @@
-name: Release
+name: Release from Dev
+run-name: "Release ${{ inputs.bump }}${{ inputs.custom_version && format(' → v{0}', inputs.custom_version) || '' }}"
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump type'
+        required: true
+        default: 'minor'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+      custom_version:
+        description: 'Custom version (leave empty to auto-bump)'
+        required: false
+        type: string
 
 permissions:
   contents: write
-  id-token: write
 
 jobs:
   release:
-    name: Publish to npm + GitHub Release
+    name: 🚀 Release
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@v4
         with:
+          ref: dev
           fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
 
       - run: npm ci
 
-      - name: Publish to npm
-        run: NODE_AUTH_TOKEN="" npm publish --provenance --access public
+      - name: Compute version
+        id: version
+        run: |
+          CURRENT=$(node -p "require('./package.json').version")
+          if [ -n "${{ inputs.custom_version }}" ]; then
+            NEW="${{ inputs.custom_version }}"
+          else
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
+            case "${{ inputs.bump }}" in
+              major) NEW="$((MAJOR+1)).0.0" ;;
+              minor) NEW="${MAJOR}.$((MINOR+1)).0" ;;
+              patch) NEW="${MAJOR}.${MINOR}.$((PATCH+1))" ;;
+            esac
+          fi
+          echo "current=$CURRENT" >> $GITHUB_OUTPUT
+          echo "new=$NEW" >> $GITHUB_OUTPUT
+          echo "🏷️ Releasing: $CURRENT → $NEW"
 
-      - name: Generate changelog from commits
+      - name: Bump version in package.json
+        run: |
+          node -e "
+            const pkg = JSON.parse(require('fs').readFileSync('package.json','utf8'));
+            pkg.version = '${{ steps.version.outputs.new }}';
+            require('fs').writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          "
+
+      - name: Commit version bump
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          git commit -m "release: v${{ steps.version.outputs.new }}"
+          git push origin dev
+
+      - name: Merge dev → main
+        run: |
+          git checkout main
+          git pull origin main
+          git merge dev --no-edit
+          git push origin main
+
+      - name: Create tag
+        run: |
+          git tag "v${{ steps.version.outputs.new }}"
+          git push origin "v${{ steps.version.outputs.new }}"
+
+      - name: Generate changelog
         id: changelog
         run: |
-          PREV_TAG=$(git tag --sort=-v:refname | sed -n '2p')
-          if [ -z "$PREV_TAG" ]; then
-            LOG=$(git log --pretty=format:"- %s (%h)" HEAD)
+          PREV_TAG=$(git tag --sort=-creatordate | grep -v "v${{ steps.version.outputs.new }}" | head -1)
+          echo "prev=$PREV_TAG" >> $GITHUB_OUTPUT
+          if [ -n "$PREV_TAG" ]; then
+            NOTES=$(git log --oneline --no-decorate ${PREV_TAG}..v${{ steps.version.outputs.new }} | grep -v "^.*release: v")
           else
-            LOG=$(git log --pretty=format:"- %s (%h)" "$PREV_TAG"..HEAD)
+            NOTES=$(git log --oneline --no-decorate -20)
           fi
-          echo "log<<EOF" >> "$GITHUB_OUTPUT"
-          echo "$LOG" >> "$GITHUB_OUTPUT"
-          echo "EOF" >> "$GITHUB_OUTPUT"
+          echo "notes<<EOF" >> $GITHUB_OUTPUT
+          echo "$NOTES" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Install Rust + wasm-pack
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+          wasm-pack --version 2>/dev/null | grep -q '0.15.2' || cargo install wasm-pack --locked --version 0.15.2 --force
+
+      - name: Build
+        run: node scripts/build.js
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=psilab --branch=main
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.new }}
+          name: v${{ steps.version.outputs.new }}
           body: |
-            ## Changes
-            ${{ steps.changelog.outputs.log }}
+            ## Changes since ${{ steps.changelog.outputs.prev || 'initial' }}
+
+            ${{ steps.changelog.outputs.notes }}
           generate_release_notes: true
