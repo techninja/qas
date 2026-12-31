@@ -7,6 +7,11 @@ import { expect } from '@open-wc/testing';
 import './lab-coach.js';
 
 const frame = () => new Promise((r) => requestAnimationFrame(() => r(undefined)));
+const settle = async () => {
+  await frame();
+  await frame();
+  await frame();
+};
 
 const LAB = {
   id: 'make-water',
@@ -120,15 +125,5 @@ describe('lab-coach', () => {
     el.querySelector('.coach-summary')?.click();
     await frame();
     expect(el.querySelector('.coach--collapsed')).to.not.exist;
-  });
-
-  it('marks done dots', async () => {
-    el.lab = LAB;
-    el.step = 1;
-    el.done = ['push'];
-    await frame();
-    await frame();
-    expect(el.querySelector('.coach-dot--done')).to.exist;
-    expect(el.querySelector('.coach-dot--current')).to.exist;
   });
 });

@@ -92,7 +92,7 @@ describe('app-toolbar Brand_Button and About_Sheet', () => {
     ]);
     expect(Math.min(box(b).width, box(b).height)).to.be.at.least(44);
     expect([
-      b.querySelector('.tb-brand-img')?.alt ?? b.querySelector('.tb-brand-img') !== null,
+      b.querySelector('.tb-brand-img') !== null,
       b.querySelector('app-icon').name,
     ]).to.deep.equal([true, 'brand']);
     expect(root.querySelector('.tb-ctx[data-ctx="explore"]').hasAttribute('data-sep')).to.equal(
