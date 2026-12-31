@@ -8,7 +8,7 @@
  * Usage: node scripts/build.js
  * @module scripts/build
  */
-import { cpSync, mkdirSync, rmSync, existsSync, copyFileSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, existsSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
@@ -42,7 +42,22 @@ cpSync(resolve(ROOT, 'src'), DIST, {
   },
 });
 
-// 3. SPA 404 fallback
-copyFileSync(resolve(DIST, 'index.html'), resolve(DIST, '404.html'));
+// 3. Write the debug-config stub (dev server generates this dynamically)
+writeFileSync(resolve(DIST, 'debug-config.js'), 'export const PHYSICS_DEBUG_AUTOSTART = false;\n');
+
+// 4. Strip dev-only content from index.html
+const indexPath = resolve(DIST, 'index.html');
+let html = readFileSync(indexPath, 'utf8');
+// Remove the liveReload inline script block
+html = html.replace(
+  /\s*<script type="module">\s*\n\s*import \{ startLiveReload \}.*?<\/script>/s,
+  '',
+);
+// Remove the favicon.svg link (only .ico is generated)
+html = html.replace(/\s*<link rel="icon" href="\/favicon\.svg"[^>]*\/?>/, '');
+writeFileSync(indexPath, html);
+
+// 4. SPA 404 fallback
+copyFileSync(indexPath, resolve(DIST, '404.html'));
 
 console.log('✓ Build complete → dist/');
