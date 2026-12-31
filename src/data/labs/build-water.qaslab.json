@@ -1,0 +1,77 @@
+{
+  "format": "qas.experiment",
+  "schemaVersion": 1,
+  "id": "build-water",
+  "meta": {
+    "title": "Build a water molecule",
+    "hook": "Pull a hydrogen off water and watch it snap back",
+    "description": "A water molecule sits in the field. Pull one hydrogen away with the Force hand, then release it and watch the O\u2013H bond reform.",
+    "author": { "name": "QAS" },
+    "tags": ["bonding", "force"],
+    "difficulty": "beginner",
+    "minutes": 3,
+    "category": "Bonding"
+  },
+  "scene": { "builtin": "mol_h2o" },
+  "lab": {
+    "goal": "Break and reform an O\u2013H bond in water.",
+    "steps": [
+      {
+        "id": "hand",
+        "title": "Pick the Force hand",
+        "instruction": "Select the Force hand tool to grab and pull atoms.",
+        "hints": ["The Force hand is in the Push/pull group in the toolbar."],
+        "success": { "kind": "tool", "tool": "hand" },
+        "tools": { "only": ["hand", "tweezer"], "highlight": ["hand"] },
+        "showMe": [{ "do": "tool", "tool": "hand" }]
+      },
+      {
+        "id": "pull",
+        "title": "Pull a hydrogen away",
+        "instruction": "Grab one hydrogen atom and drag it away from the oxygen until the bond stretches.",
+        "hints": [
+          "Click and hold on one of the smaller atoms (hydrogen), then drag.",
+          "Pull it about halfway across the field."
+        ],
+        "success": {
+          "kind": "bonds",
+          "event": "broken",
+          "pair": ["H", "O"],
+          "op": ">=",
+          "value": 1
+        },
+        "tools": { "only": ["hand", "tweezer"] },
+        "showMe": [
+          { "do": "tool", "tool": "hand" },
+          {
+            "do": "drag",
+            "target": { "element": "H", "nearest": [0.3, 0.5] },
+            "to": [0.05, 0.5],
+            "ms": 2000,
+            "with": "hand"
+          }
+        ]
+      },
+      {
+        "id": "rebond",
+        "title": "Let it snap back",
+        "instruction": "Release the hydrogen and watch it fly back to the oxygen and reform the bond.",
+        "hints": ["Just wait \u2014 the Morse potential pulls it back."],
+        "success": {
+          "kind": "molecules",
+          "formula": "H2O",
+          "op": ">=",
+          "value": 1
+        },
+        "tools": { "only": ["hand", "tweezer"] },
+        "showMe": [{ "do": "wait", "until": "success", "max": 600 }]
+      }
+    ],
+    "summary": {
+      "what": "You stretched an O\u2013H bond until it broke, then watched the hydrogen snap back and rebond. The Morse potential pulls the atoms together whenever they are within range.",
+      "why": "The O\u2013H bond holds with about 487 kJ/mol. The Morse potential rises steeply at short range and flattens to zero at large separation. Once you release the hydrogen, the attractive well pulls it back to the equilibrium distance of 96 pm.",
+      "equation": "H\u2082O \u2192 OH + H \u2192 H\u2082O"
+    }
+  },
+  "media": { "thumbnail": { "file": "mol_h2o.webp" }, "screenshots": [] }
+}

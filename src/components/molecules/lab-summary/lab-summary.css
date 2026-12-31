@@ -1,0 +1,101 @@
+.summary {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(480px, 92vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--surface-2, #1e1e2e);
+  border: 1px solid var(--border, #333);
+  border-radius: 16px;
+  padding: 24px;
+  z-index: 200;
+}
+
+.summary-badge {
+  font-size: 2.5rem;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.summary-title {
+  font-size: 1.2rem;
+  text-align: center;
+  margin: 0 0 16px;
+  color: var(--text, #eee);
+}
+
+.summary section {
+  margin-bottom: 12px;
+}
+
+.summary h3 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted, #aaa);
+  margin: 0 0 4px;
+}
+
+.summary p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text, #eee);
+}
+
+.summary-equation {
+  font-family: monospace;
+  background: var(--surface-3, #2a2a3e);
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin: 8px 0;
+}
+
+.summary-time {
+  color: var(--text-muted, #aaa);
+  font-size: 0.8rem;
+}
+
+.summary-bonus {
+  font-size: 0.85rem;
+  color: var(--text-muted, #aaa);
+  margin: 8px 0;
+}
+
+.summary-bonus--done {
+  color: var(--accent-green, #4ade80);
+}
+
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.summary-actions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #444);
+  background: var(--surface-3, #2a2a3e);
+  color: var(--text, #eee);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.summary-next {
+  background: var(--accent, #818cf8) !important;
+  color: #fff !important;
+  border-color: var(--accent, #818cf8) !important;
+}
+
+.summary-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

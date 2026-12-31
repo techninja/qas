@@ -147,7 +147,7 @@ test('the Labels toggle is pressed while the Toolbar_Labels show; Explore and Fi
     toolbarFace(ITEM_BY_KEY.brand, { ...VIEW, popover });
   assert.deepEqual(
     [brand('').expanded, brand('panes').expanded, brand('brand').expanded, brand('brand').label],
-    [false, false, true, 'About Quantum Atomic Sandbox'],
+    [false, false, true, 'About PsiLab'],
     'the Brand_Button is expanded while its About_Sheet is open (Req 39.2)',
   );
   const explore = toolbarFace(ITEM_BY_KEY.explore, { ...VIEW, tool: 'explore' });

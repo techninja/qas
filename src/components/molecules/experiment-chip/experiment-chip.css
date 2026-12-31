@@ -1,0 +1,103 @@
+/*
+ * experiment-chip — always-visible chip over the canvas.
+ * Design Component 3 / guided-labs task 1.6.
+ */
+
+experiment-chip {
+  position: fixed;
+  z-index: 35; /* below toolbar (z-40) and lab-gallery (z-50), above panels (z-20) */
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 88%);
+  border: 1px solid rgb(148 163 184 / 45%);
+  backdrop-filter: blur(8px);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-family: Inter, system-ui, sans-serif;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+
+  /* keep pointer events on the chip itself */
+  pointer-events: auto;
+  transition:
+    background 150ms,
+    border-color 150ms;
+}
+
+experiment-chip:hover {
+  background: rgb(15 23 42 / 88%);
+  border-color: rgb(148 163 184 / 35%);
+  color: #e2e8f0;
+}
+
+experiment-chip:focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 2px;
+}
+
+experiment-chip[hidden] {
+  display: none;
+}
+
+/* Label — truncates at max-width */
+.ec-label {
+  max-width: min(60vw, 360px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Status dot */
+.ec-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.ec-dot--green {
+  background: #34d399;
+}
+
+.ec-dot--amber {
+  background: #fbbf24;
+}
+
+.ec-dot--pulse {
+  background: #94a3b8;
+  animation: ec-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ec-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Progress ring */
+.ec-ring {
+  flex-shrink: 0;
+  color: #67e8f9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-dot--pulse {
+    animation: none;
+  }
+
+  experiment-chip {
+    transition: none;
+  }
+}

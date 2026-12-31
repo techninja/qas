@@ -22,6 +22,7 @@ export const APP_TAGS = Object.freeze([
   'floating-panel',
   'developer-drawer',
   'lab-gallery',
+  'lab-picker',
 ]);
 /** The `initWasm` hooks: `worker` and `kernel` done, or the stage that failed. */
 export const bootHooks = Object.freeze({ onStage: bootDone, onFail: bootFail });

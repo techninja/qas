@@ -73,7 +73,7 @@ describe('app-toolbar Brand_Button and About_Sheet', () => {
       }
       const h1 = /** @type {HTMLElement} */ (doc.querySelector('h1'));
       expect([h1.textContent, box(h1).width <= 1], 'the heading stays, for AT').to.deep.equal([
-        'Quantum Atomic Sandbox',
+        'PsiLab — Interactive Chemistry & Physics',
         true,
       ]);
     } finally {
@@ -87,14 +87,14 @@ describe('app-toolbar Brand_Button and About_Sheet', () => {
     expect(keysIn(root.querySelector('.tb-tools'))[0]).to.equal('brand');
     expect(el.overflow.split(' '), 'on the tablet row').to.not.include('brand');
     expect([b.getAttribute('aria-label'), b.getAttribute('aria-controls')]).to.deep.equal([
-      'About Quantum Atomic Sandbox',
+      'About PsiLab',
       ABOUT_ID,
     ]);
     expect(Math.min(box(b).width, box(b).height)).to.be.at.least(44);
     expect([
-      b.querySelector('.tb-mark').textContent,
+      b.querySelector('.tb-brand-img') !== null,
       b.querySelector('app-icon').name,
-    ]).to.deep.equal(['Ψ²', 'brand']);
+    ]).to.deep.equal([true, 'brand']);
     expect(root.querySelector('.tb-ctx[data-ctx="explore"]').hasAttribute('data-sep')).to.equal(
       true,
     );
@@ -114,7 +114,7 @@ describe('app-toolbar Brand_Button and About_Sheet', () => {
     const s = box(sheet);
     expect(s.top, 'under the bar').to.be.at.least(box(root).bottom);
     expect(s.left >= 0 && s.right <= LAYER.width, 'inside the mount').to.equal(true);
-    expect(sheet.textContent).to.contain('Quantum Atomic Sandbox').and.contain('Morse Potential');
+    expect(sheet.textContent).to.contain('PsiLab').and.contain('Born rule');
     expect(box(/** @type {Element} */ (sheet.querySelector('#readoutPh'))).height).to.be.above(0);
     await tap(b);
     expect(state(), 'a second tap closes it').to.deep.equal([true, 'false', '']);

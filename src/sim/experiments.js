@@ -16,6 +16,7 @@ import { updateExperimentHud, updateProductHud } from '#sim/experimentHud.js';
 import { syncSceneState } from '#sim/experimentSync.js';
 import { wasmLoadScene, wasmReady } from '#sim/wasmBridge.js';
 import { EXPERIMENT_CATALOG, getExperiment } from '#data/experimentCatalog.js';
+import { noteLoadStart, noteLoadDone } from '#sim/experimentState.js';
 
 export { updateExperimentHud } from '#sim/experimentHud.js';
 
@@ -54,6 +55,14 @@ export async function loadClassicExperiment(id, { autoTrigger = false, seed, fra
 
   resetField();
 
+  noteLoadStart({
+    id,
+    title: meta.layman ?? meta.name,
+    name: meta.name,
+    icon: meta.icon ?? '',
+    kind: 'scene',
+  });
+
   SimState.activeExperiment = id;
   // The reaction watcher polls every frame, also while this load awaits the
   // kernel: drop the previous scene's spec now, so it cannot write that
@@ -87,6 +96,7 @@ export async function loadClassicExperiment(id, { autoTrigger = false, seed, fra
   };
 
   syncSceneState(scene, autoTrigger, { frame });
+  noteLoadDone(scene.epoch ?? 0);
 
   updateExperimentHud(false);
   _lastLoad = { id, autoTrigger, seed };
@@ -111,7 +121,6 @@ export function resetExperiment() {
   loadClassicExperiment(id, { autoTrigger, seed, frame: true }); // a reset frames the scene (Req 36.8)
   if (!staged) {
     SimState.activeExperiment = null;
-    document.getElementById('expGuideHud')?.classList.add('hidden');
   }
   return true;
 }

@@ -3,8 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Quantum Atomic Sandbox</title>
+    <title>PsiLab — Interactive Chemistry &amp; Physics</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="256x256 64x64" />
+    <link rel="apple-touch-icon" href="/img/psilab-logo-256.png" />
     <!--
       Critical CSS of the Startup_Loader (task 36.1, Req 44; design §38). The loader below is
       the only visible content until Page_Ready (<html data-ready>): every other child of
@@ -92,7 +94,7 @@
       after the first frame and fades it out, or shows the alert with Retry on a failure or a
       Stage_Timeout. The reload link shows by CSS 60 s after load only if that script never ran.
     -->
-    <div id="startupLoader" role="group" aria-label="Starting Quantum Atomic Sandbox">
+    <div id="startupLoader" role="group" aria-label="Starting PsiLab">
       <div class="bl-col">
         <div class="bl-atom" aria-hidden="true">
           <svg viewBox="-48 -48 96 96" width="96" height="96" focusable="false">
@@ -110,7 +112,7 @@
           <span class="bl-o bl-o2"><span class="bl-ex"><span class="bl-e"></span></span></span>
           <span class="bl-o bl-o3"><span class="bl-ex"><span class="bl-e"></span></span></span>
         </div>
-        <p class="bl-title">Quantum Atomic Sandbox</p>
+        <p class="bl-title">PsiLab</p>
         <div class="bl-bar" aria-hidden="true"><div id="bootBar" class="bl-fill"></div></div>
         <p id="bootStatus" role="status" aria-live="polite">Styling the page… (1 of 6)</p>
         <ol class="bl-stages">
@@ -136,6 +138,14 @@
     <script src="/vendor/tailwind/tailwind.js"></script>
     <link rel="stylesheet" href="/styles/tokens.css" onerror="this.dataset.failed = ''" />
     <link rel="stylesheet" href="/styles/components.css" onerror="this.dataset.failed = ''" />
+    <link rel="stylesheet" href="/components/molecules/experiment-chip/experiment-chip.css" />
+    <link rel="stylesheet" href="/components/molecules/lab-coach/lab-coach.css" />
+    <link rel="stylesheet" href="/components/molecules/lab-summary/lab-summary.css" />
+    <link rel="stylesheet" href="/components/molecules/welcome-back/welcome-back.css" />
+    <link rel="stylesheet" href="/components/molecules/experiment-details/experiment-details.css" />
+    <link rel="stylesheet" href="/components/molecules/experiment-details/experiment-details-controls.css" />
+    <link rel="stylesheet" href="/components/organisms/lab-picker/lab-picker.css" />
+    <link rel="stylesheet" href="/components/organisms/lab-picker/lab-picker-cards.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" onerror="this.dataset.failed = ''" />
@@ -146,7 +156,7 @@
       bond ΣE / last ΔH readouts with their ids. The page heading stays for
       assistive tech.
     -->
-    <h1 class="sr-only">Quantum Atomic Sandbox</h1>
+    <h1 class="sr-only">PsiLab — Interactive Chemistry &amp; Physics</h1>
     <!--
       Canvas-first shell (Req 1.1, 1.2). #appShell fills the whole viewport;
       #canvasContainer fills #appShell. Every control floats over the
@@ -164,16 +174,7 @@
       <div id="canvasContainer" class="absolute inset-0 overflow-hidden">
         <canvas id="simCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
         <div id="speedBadge" class="hidden absolute bottom-2 left-2 pointer-events-none mono text-[11px] px-2 py-0.5 rounded bg-slate-950/80 border border-amber-500/40 text-amber-300">⏱ 1.0×</div>
-        <div id="expGuideHud" class="hidden absolute top-32 left-3 z-10 bg-slate-950/90 backdrop-blur border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-xs max-w-md shadow-xl">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5">
-              <span id="expStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-              <span id="expTitleHud" class="font-bold text-white">Classic Experiment Staged</span>
-            </div>
-            <span id="expStateBadge" class="text-[10px] mono uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">Awaiting Eₐ</span>
-          </div>
-          <p id="expPromptHud" class="text-[11px] text-slate-300 mt-1 leading-snug"></p>
-        </div>
+
 
         <div id="tensionHud" class="hidden absolute top-32 right-3 lg:right-[25.5rem] pointer-events-none bg-slate-950/90 border border-amber-500/40 rounded-lg px-3 py-2 text-xs mono">
           <div class="text-amber-300 font-semibold">Bond Strain</div>
@@ -498,10 +499,12 @@
           <!-- About_Sheet content (task 29.2): the Brand_Button opens it; uiReadouts.js writes the readouts by id. -->
           <div id="aboutSheet" data-tb-popover="brand" class="flex flex-col gap-2.5">
             <div class="flex items-center gap-2.5 pr-11">
-              <div aria-hidden="true" class="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-bold text-white mono text-sm">Ψ²</div>
+              <img src="/img/psilab-logo-64.png" alt="PsiLab" class="w-8 h-8 shrink-0 rounded-lg" />
               <div class="min-w-0">
-                <h2 class="text-sm font-bold tracking-tight text-white">Quantum Atomic Sandbox</h2>
-                <p class="text-[11px] leading-snug text-slate-400">Stochastic Electron Probability Clouds · Morse Potential Bonding · Isotope Inertia · Quark QCD</p>
+                <h2 class="text-sm font-bold tracking-tight text-white">PsiLab</h2>
+                <p class="text-[11px] leading-snug text-slate-400">Named for Ψ² — the Born rule probability density behind every orbital cloud. Real chemistry, no scripted animations.</p>
+                <p class="text-[11px] leading-snug text-slate-500"><a href="https://psilab.science" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline">psilab.science</a> · <a href="https://github.com/techninja/qas" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:underline">open source</a></p>
+                <p class="text-[11px] leading-snug text-slate-500">By <a href="https://tn42.com" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:underline">James Todd</a> · <a href="https://github.com/techninja" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:underline">@techninja</a></p>
               </div>
             </div>
             <dl class="flex flex-col gap-1 text-[11px]">
@@ -531,8 +534,21 @@
         </app-toolbar>
       </div>
 
+      <!-- Current_Experiment_Chip (guided-labs task 1.6): always-visible chip over the canvas -->
+      <experiment-chip id="experimentChip" role="button" tabindex="0"></experiment-chip>
+      <!-- Experiment_Details popover (guided-labs task 1.7) -->
+      <experiment-details id="experimentDetails"></experiment-details>
+      <!-- Lab_Coach card (guided-labs task 3.21) -->
+      <lab-coach id="labCoach"></lab-coach>
+      <!-- Lab_Summary card (guided-labs task 3.23) -->
+      <lab-summary id="labSummary" hidden></lab-summary>
+      <!-- Welcome_Back_Card (guided-labs task 3.24) -->
+      <welcome-back id="welcomeBack" hidden></welcome-back>
+
       <!-- Lab_Gallery layer (Req 14): full-canvas experiment picker, opened by the toolbar's Lab button -->
       <lab-gallery id="labGallery"></lab-gallery>
+      <!-- Lab_Picker sheet (guided-labs task 1.15) -->
+      <lab-picker id="labPicker"></lab-picker>
     </main>
     <!-- The Startup_Loader controller first: module scripts run in document order (task 36.1). -->
     <script type="module" src="/pages/sandbox/sandboxBoot.js"></script>

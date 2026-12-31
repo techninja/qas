@@ -23,6 +23,7 @@ import { createEditUndo } from '#sim/sceneEditUndo.js';
 import { ERASING_TINT } from '#utils/modeChip.js';
 import { onAtomPlaced } from '#pages/sandbox/sandboxFieldPlace.js';
 import { onAtomErased } from '#pages/sandbox/sandboxFieldErase.js';
+import { noteEdit } from '#sim/experimentState.js';
 
 /** @type {(HTMLElement & { canUndo?: boolean }) | null} the toolbar whose Undo follows the record */
 let toolbar = null;
@@ -70,9 +71,9 @@ export function bindEdit(tb) {
   toolbar = tb;
   const u = pageUndo();
   const offs = [
-    onAtomPlaced(({ atom }) => u.noteAdd(atom.id)),
+    onAtomPlaced(({ atom }) => (u.noteAdd(atom.id), noteEdit())),
     // The rest of a molecule (a second tap) joins its first atom's erase: one Undo restores both.
-    onAtomErased((e) => (u.noteErase(e.atoms, e.kind === 'molecule'), flash(e))),
+    onAtomErased((e) => (u.noteErase(e.atoms, e.kind === 'molecule'), flash(e), noteEdit())),
   ];
   sync();
   return () => {

@@ -20,7 +20,6 @@ import SimState from '#store/SimState.js';
 import { stepPhysics } from '#sim/physics.js';
 import { renderSimulation } from '#sim/renderer.js';
 import { renderInspectors } from '#sim/inspectorMolecule.js';
-import { loadPreset } from '#sim/presets.js';
 import { updateThermalBathUI } from '#sim/uiReadouts.js';
 import { renderMoleculeCatalog } from '#sim/ui.js';
 import { refreshPanels } from '#pages/sandbox/sandboxPanels.js';
@@ -34,9 +33,17 @@ import { persistView, restoreView } from '#pages/sandbox/sandboxViewPersist.js';
 import { mountHud, resizeCanvases, watchResize } from '#pages/sandbox/sandboxCanvas.js';
 import { mountOrbitals, pageOrbitals } from '#pages/sandbox/sandboxOrbitals.js';
 import * as boot from '#pages/sandbox/sandboxBootReport.js';
+import { probeFrameStart, probeFrameEnd } from '#pages/sandbox/sandboxDeviceProbe.js';
+import { initLabWire, labBoot } from '#pages/sandbox/sandboxLabWire.js';
 // The Developer_Drawer mounts physics-controls, thermo-readout and thermo-plot (task 9.6).
 import '#organisms/developer-drawer/index.js';
 import '#molecules/sim-hud/index.js';
+import '#molecules/experiment-chip/experiment-chip.js';
+import '#molecules/experiment-details/experiment-details.js';
+import '#organisms/lab-picker/lab-picker.js';
+import '#molecules/lab-coach/lab-coach.js';
+import '#molecules/lab-summary/lab-summary.js';
+import '#molecules/welcome-back/welcome-back.js';
 
 console.log('[qas] sandbox-view.js module parsed');
 
@@ -66,7 +73,9 @@ function loop() {
     // Mirror the newest Sim_Worker snapshot, then draw it. Neither call
     // steps the sim; a slow frame here only skips snapshots.
     stepPhysics(c.width, c.height);
+    probeFrameStart();
     renderFrame();
+    probeFrameEnd();
     noteRenderFrame();
     boot.reportFrame(); // the `frame` Boot_Stage, then Page_Ready (task 36.1)
     renderInspectors();
@@ -103,20 +112,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // Toolbar, panels, drawer, Lab_Gallery, pointer and camera handlers (sandboxEvents.js).
   bindEvents();
   mountHud();
+  initLabWire();
   // behind #simCanvas; the canvas glow draws until a splat renderer is built
   boot.watchOrbitals(mountOrbitals());
   boot.reportApp(); // the `app` Boot_Stage (task 36.1, sandboxBootReport.js)
-  loadPreset('hf_water');
+  const _bootLoad = labBoot(); // start the boot load (queues before Wasm is ready)
   initWasm(() => {
     console.info('[qas] Wasm ready —', SimState.atoms.length, 'atoms pending rehydrate');
-    // If loadPreset resolved before Wasm was ready, atoms exist but were never
-    // registered — rehydrate now. If loadPreset hasn't resolved yet, it will
-    // call rehydrateWasm() itself at the end of loadClassicExperiment.
     if (SimState.atoms.length > 0) rehydrateWasm();
-    // The boot preset bails out while Wasm is loading; load it now so the
-    // field starts with a catalog scene that Reset can return to.
-    else if (!loadedSceneId()) return boot.reportScene(loadPreset('hf_water'));
-    boot.reportScene();
+    else if (!loadedSceneId()) return boot.reportScene(labBoot());
+    boot.reportScene(_bootLoad);
   }, boot.bootHooks);
   initPhysicsDebug(PHYSICS_DEBUG_AUTOSTART);
   // Shift+B: dump current Wasm bond list

@@ -12,7 +12,8 @@ import { bindFieldEvents } from '#pages/sandbox/sandboxEventsField.js';
 import { bindSpawnEvents } from '#pages/sandbox/sandboxEventsSpawn.js';
 import { bindControlEvents } from '#pages/sandbox/sandboxEventsControls.js';
 import { bindJsonEvents } from '#pages/sandbox/sandboxEventsJson.js';
-import { bindLabGallery } from '#sim/labGalleryBind.js';
+import { bindLabPicker } from '#sim/labPickerBind.js';
+import '#organisms/lab-gallery/lab-gallery.js';
 import { bindDrawer, bindPanels } from '#pages/sandbox/sandboxPanels.js';
 import { bindToolbar } from '#pages/sandbox/sandboxEventsToolbar.js';
 import { mountDepthGauge } from '#pages/sandbox/sandboxDepthGauge.js';
@@ -29,7 +30,7 @@ export function bindEvents() {
   bindSpawnEvents();
   bindControlEvents();
   bindJsonEvents();
-  bindLabGallery();
+  bindLabPicker();
   bindPanels();
   bindDrawer();
   bindToolbar();

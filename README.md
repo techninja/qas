@@ -1,12 +1,14 @@
-# @techninja/qas
+<p align="center"><img src="src/img/psilab-logo-512.png" width="180" alt="PsiLab logo" /></p>
 
-> Quantum Atomic Sandbox — Interactive Chemistry & Physics Engine
+# PsiLab
 
-An open-source, browser-based atomic simulation built for education. The goal is
-to make real chemistry and physics experiments visible, interactive, and intuitive
-— from a kid dragging hydrogen atoms together to watch them bond, to a student
-exploring orbital theory and reaction energetics without needing a lab or a
-textbook.
+> Named for Ψ² — the Born rule probability density behind every orbital cloud.
+> Interactive chemistry and physics, built for education.
+
+An open-source, browser-based atomic simulation. Real chemistry, no scripted
+animations — from a kid dragging hydrogen atoms together to watch them bond, to
+a student exploring orbital theory and reaction energetics without needing a lab
+or a textbook. Live at **[psilab.science](https://psilab.science)**.
 
 Built with the [Clearstack](https://github.com/techninja/clearstack) no-build web
 component specification. Zero bundler. Runs directly in any modern browser.
@@ -466,7 +468,7 @@ The physics references are in `docs/physics/`. Start with [physics-engine.md](do
 
 ## License
 
-Copyright (C) 2024 techninja
+Copyright (C) 2026–2027 techninja
 
 This program is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free Software

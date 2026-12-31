@@ -1,0 +1,82 @@
+{
+  "format": "qas.experiment",
+  "schemaVersion": 1,
+  "id": "make-water",
+  "meta": {
+    "title": "Make water",
+    "hook": "Push hydrogen and oxygen together and add a spark",
+    "description": "Hydrogen and oxygen sit apart. Push them together, light a spark, and watch water form with a bang.",
+    "author": { "name": "QAS" },
+    "tags": ["combustion", "spark"],
+    "difficulty": "beginner",
+    "minutes": 3,
+    "category": "Combustion"
+  },
+  "scene": { "builtin": "knallgas" },
+  "lab": {
+    "goal": "Make water from hydrogen and oxygen.",
+    "steps": [
+      {
+        "id": "push",
+        "title": "Push them together",
+        "instruction": "White pairs are hydrogen (H\u2082), red pairs are oxygen (O\u2082). Grab an oxygen pair with the Force hand and push it into the hydrogen.",
+        "hints": [
+          "The Force hand is in the Push/pull tools.",
+          "Drag a red pair right into the white ones."
+        ],
+        "success": {
+          "kind": "near",
+          "a": { "formula": "O2" },
+          "b": { "formula": "H2" },
+          "within_pm": 250
+        },
+        "tools": {
+          "only": ["tweezer", "hand"],
+          "highlight": ["hand"],
+          "why": "Mix the gases first"
+        },
+        "showMe": [
+          { "do": "tool", "tool": "hand" },
+          {
+            "do": "drag",
+            "target": { "formula": "O2", "nearest": [0.75, 0.5] },
+            "to": { "formula": "H2" },
+            "ms": 1500,
+            "with": "hand"
+          }
+        ]
+      },
+      {
+        "id": "spark",
+        "title": "Add a spark",
+        "instruction": "Press Spark to give the mixture a kick.",
+        "hints": ["The Spark button is in the toolbar."],
+        "success": { "kind": "action", "action": "spark", "op": ">=", "value": 1 },
+        "tools": {
+          "only": ["tweezer", "hand", "spark"],
+          "highlight": ["spark"]
+        },
+        "showMe": [{ "do": "action", "action": "spark" }]
+      },
+      {
+        "id": "water",
+        "title": "Water!",
+        "instruction": "The spark splits O\u2082 and the oxygen atoms tear into the hydrogen. Watch for a water molecule.",
+        "hints": [
+          "No water yet? Push more oxygen into the hydrogen and press Spark again.",
+          "Try dragging the molecules closer together first."
+        ],
+        "success": { "kind": "molecules", "formula": "H2O", "op": ">=", "value": 1 },
+        "tools": { "only": ["tweezer", "hand", "spark"] },
+        "showMe": [{ "do": "wait", "until": "success", "max": 600 }]
+      }
+    ],
+    "summary": {
+      "what": "You pushed oxygen into hydrogen and sparked it. Water formed, and the heat it released is the bang.",
+      "why": "The spark breaks the O=O bond. Each free oxygen atom pulls a hydrogen off an H\u2082 and frees another atom to attack, a chain reaction. Making 2 mol of water releases 484 kJ. The bond energies are measured values; the tiny box and dense gas are illustrative, so the reaction runs within seconds.",
+      "equation": "2H\u2082 + O\u2082 \u2192 2H\u2082O",
+      "dH": "\u2212484"
+    }
+  },
+  "media": { "thumbnail": { "file": "knallgas.webp" }, "screenshots": [] }
+}

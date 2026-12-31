@@ -50,7 +50,7 @@ export { CLOUD_ICONS, CLOUD_LABELS };
 /** @type {readonly ToolbarItem[]} */
 export const TOOLBAR_ITEMS = Object.freeze(
   /** @type {ToolbarItem[]} */ ([
-    { key: 'brand', kind: 'popover', icon: 'brand', label: 'About Quantum Atomic Sandbox' },
+    { key: 'brand', kind: 'popover', icon: 'brand', label: 'About PsiLab' },
     { key: 'explore', kind: 'tool', icon: 'explore', label: 'Explore: tap to select, drag to pan' },
     { key: 'fit', kind: 'action', icon: 'fit', label: 'Fit view: show the whole stage' },
     { key: 'tweezer', kind: 'tool', icon: 'tweezer', label: 'Optical tweezer: gentle grab' },
