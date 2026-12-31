@@ -130,7 +130,7 @@ jobs:
       - name: Install pinned Wasm tools
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo install wasm-pack --locked --version 0.15.2
+          wasm-pack --version 2>/dev/null | grep -q '0.15.2' || cargo install wasm-pack --locked --version 0.15.2 --force
       - run: npm run check:browser -- --group wasm
       - name: Upload Wasm bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
